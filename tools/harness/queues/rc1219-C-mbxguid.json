@@ -2392,13 +2392,17 @@
     },
     "^ts3native 0\\.36\\.368-cm1216 ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded"
+        "ts3native 0.36.368-cm1216 loaded",
+        "ts3native 0.36.368-cm1216 2026-12-17 20:15:03"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
         "ts3native 0.36.348-int1212c loaded",
         "ts3native 0.36.349-int1212d loaded",
-        "ts3native 0.36.366-cc1216 loaded"
+        "ts3native 0.36.366-cc1216 loaded",
+        "ts3native 0.36.368-cm1217 2026-12-17 20:15:03",
+        "ts3native 0.36.368-cm1216x loaded",
+        "ts3native 0.36.366-cc1216 2026-12-17 20:15:03"
       ]
     },
     "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": {
@@ -2741,8 +2745,8 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.clouding-1216-main-ea169",
-      "iniBase": "game-copy/ts3native.ini.clouding-1216-main",
+      "asi": "game-copy/clouding-1216-main-ea169-r2/ts3native.asi",
+      "iniBase": "game-copy/clouding-1216-main-ea169-r2/ts3native.ini",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219-saves-1217-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,

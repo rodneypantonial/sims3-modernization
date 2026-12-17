@@ -170,3 +170,9 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
 
 ### Pass 9 addendum: direct timing run of the 36 CloudedCore/CbFinish/CbJudge selftests
 All pass except `recloud` (our breakage: the mutant pin for the CloudedBorn.cs try/catch did not know `judged = CbFinish`; fixed, rc 0, 187/187 mutants caught) and `householdexempt` (PRE-EXISTING anchor, not unique at base a13e7c886f).
+
+## Stopped 12-17 night (C2 ea169 r2 repin)
+Head f5dce23991 (nothing committed; uncommitted in worktree: builds.json cherry-pick -n of 3a3902f35a = r2 rows, and tools/harness/queues/rc1219-C-{mbxguid,workday,bpvacsave}.json).
+- Done: repin sv-mbx-guid (only ea169 job) asi/iniBase to game-copy/clouding-1216-main-ea169-r2/; ts3native version regexCases strengthened (real log line form "ts3native 0.36.368-cm1216 <date>", noMatch cm1217 / cm1216x / cc1216); dry-runs preflight ok for all three; morning-decisions.md lines appended.
+- Not done: selftest-all --changed (killed), commit, push to dev, kit rebuild (exchange C2-ea169 folder already holds r2 asi a0373b80), PR #3 comment.
+- Next: `node tools/selftest-all.ts --changed` (no --timing), commit, push dev, confirm kit via tools/harness/send-to-lenovo.ts, then the one PR #3 comment.

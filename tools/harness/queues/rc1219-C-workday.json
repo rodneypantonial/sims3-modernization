@@ -2392,13 +2392,17 @@
     },
     "^ts3native 0\\.36\\.368-cm1216 ": {
       "match": [
-        "ts3native 0.36.368-cm1216 loaded"
+        "ts3native 0.36.368-cm1216 loaded",
+        "ts3native 0.36.368-cm1216 2026-12-17 20:15:03"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
         "ts3native 0.36.348-int1212c loaded",
         "ts3native 0.36.349-int1212d loaded",
-        "ts3native 0.36.366-cc1216 loaded"
+        "ts3native 0.36.366-cc1216 loaded",
+        "ts3native 0.36.368-cm1217 2026-12-17 20:15:03",
+        "ts3native 0.36.368-cm1216x loaded",
+        "ts3native 0.36.366-cc1216 2026-12-17 20:15:03"
       ]
     },
     "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused ": {
