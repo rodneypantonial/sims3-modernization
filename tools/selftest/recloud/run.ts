@@ -225,7 +225,7 @@ const MUTATIONS: [string, string, string][] = [
   // rc1219: dropping the IndexOf(',') guard is an equivalent mutant (a comma never parses as hex); the guard only states the intent
   ['rc1219 JobLot: an unparsable id or other op is a lot', 'out id) ? id : 0UL; }', 'out id) ? id : 1UL; }'],
   ['rc1219 JobLot: a single lot is not named', 'out id) ? id : 0UL; }', 'out id) ? 0UL : 0UL; }'],
-  ['rc1219 JobLot: any recloud op names a lot', 'op.StartsWith("recloud:0x", StringComparison.Ordinal)', 'op.StartsWith("recloud", StringComparison.Ordinal)'],
+  ['rc1219 JobLot: any recloud op names a lot', 'op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && op.IndexOf', 'op != null && op.StartsWith("recloud", StringComparison.Ordinal) && op.IndexOf'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;

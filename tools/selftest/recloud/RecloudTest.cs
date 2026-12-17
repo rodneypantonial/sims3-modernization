@@ -578,6 +578,7 @@ static class RecloudTest
         Chk(RecloudCore.JobLot("recloud:0x0000000000000010,0x0000000000000020") == 0UL, "a lot list names no lot");
         Chk(RecloudCore.JobLot("recloud-npc") == 0UL && RecloudCore.JobLot("recloud") == 0UL && RecloudCore.JobLot(null) == 0UL, "an NPC, any-lot or no job names no lot");
         Chk(RecloudCore.JobLot("recloud:0xZZ") == 0UL, "an unparsable id names no lot");
+        Chk(RecloudCore.JobLot("recloud:6C11001BA64BDAF0") == 0UL, "an id without the 0x prefix names no lot");
         // rerun-open-1209: picking ops keep their pick across retries; explicit lists and units do not pick
         Chk(RecloudCore.PickKept("recloud"), "bare recloud keeps its pick (olfxjig 1209: Bennett Obi faded 4x)");
         Chk(RecloudCore.PickKept("recloud-npc"), "recloud-npc keeps its pick (bp-tpgate-refuse 1208k)");
