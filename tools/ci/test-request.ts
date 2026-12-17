@@ -28,13 +28,22 @@
 // mutant: ["verify ignores mismatch", "if (got !== want)", "if (false)"]
 // mutant: ["branch asi not rewritten for dry-run", "asi: j?.asi === 'branch' ? 'tested' : j?.asi", "asi: j?.asi"]
 // mutant: ["approve lock not taken", "e.fs.move(pend, lock)", "e.fs.write(lock, '')"]
+// mutant: ["host of another name staged", "target !== 'any' && HOST.test(target) && target !== e.host) return null;", "false) return null;"]
+// mutant: ["lost claim still stages", "if (c === 'lost') return null;", ""]
+// mutant: ["claim error still stages", "if (c === 'error') return 'retry';", ""]
+// mutant: ["host key kept in the stored queue", "q = rest; }", "}"]
+// mutant: ["bad host value accepted", "(q.host === 'any' || HOST.test(q.host))", "true"]
+// mutant: ["timeout moves without release", "if (!await e.release(r.id)) continue;", "await e.release(r.id);"]
+// mutant: ["timeout ignores age", "> hours * 3600e3", "> 0"]
+// mutant: ["failed approve keeps the claim", "try { await e.release?.(id); }", "try { 0; }"]
+// mutant: ["reject keeps the claim", "await e.release(id) ? 'posted'", "await Promise.resolve(true) ? 'posted'"]
 // mutant: ["approve not rolled back", "e.fs.move(lock, pend)", "void 0"]
 // mutant: ["ci build mismatch not warned", "if (ciBuildMatch === false) say(", "if (false) say("]
 // mutant: ["sha not pinned in queue", "pinReason: `CI build ${r.branch}", "pinReason: `CI built ${r.branch}"]
 import assert from 'node:assert/strict';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SHA, TOKEN, safeLine } from './ci-common.ts';
+import { HOST, SHA, TOKEN, safeLine } from './ci-common.ts';
 import { createHash } from 'node:crypto';
 
 export const REQ_MAX_BYTES = 262144, MAX_JOBS = 20;
@@ -45,7 +54,7 @@ export const requestId = (branch: string, sha: string) => `${slug(branch)}-${sha
 // WHITELIST of what a request may say (queue.ts keys that name a path, binary, user dir, ini, mod set, content or exit behaviour are OUT: extraAsi, ini,
 // modSet, clearUserDirs, content, quitsGame, preflightGone, ccSet, gameArgs, launch ... ; asi "branch" and the pins are the only way to a binary)
 export const JOB_KEYS = ['id', 'asi', 'save', 'run', 'timeoutMin', 'note', 'regexCases', 'logRequire', 'logForbid', 'scriptErrorsMax', 'minCounters', 'nativeRequire', 'stopQueueOnFail', 'routingFailFast'];
-export const QUEUE_KEYS = ['jobs', 'note'];
+export const QUEUE_KEYS = ['jobs', 'note', 'host'];   // host: "<name>" or "any" (which laptop runs it, docs/1022 §11); stripped before the queue is stored
 // run.profile keys a request may use: numbers, switch names, rules and repro ids only. Refused: profOpts, story, loadWorld, travel, js, noEnv, envGuard,
 // quitJobs, cameraPan, noFrames, svcSplit, loopRule, inroom/f4b/vres/vresDry/livereads2/watchstalk (frida scripts, own paths) and anything unknown.
 export const PROFILE_KEYS = ['minutes', 'seed', 'repro', 'repros', 'ab', 'abOnFirst', 'slice', 'fixedwork', 'fixesOn', 'fixesOff', 'fixesReport', 'fixesRequire', 'hitchTasks', 'frameLead', 'untilCompares', 'mainstack', 'noSamplers', 'noProf', 'taskstall'];
@@ -80,6 +89,7 @@ export function validateQueue(text: string, ctx: Ctx): Verdict {
     if (PIN_KEYS.includes(k)) why.push(`queue-level ${k} is not allowed`);
     else if (!QUEUE_KEYS.includes(k) && !PIN_KEYS.includes(k)) why.push(`queue-level key "${safeLine(k, 40)}" is not allowed (allowed: ${QUEUE_KEYS.join(', ')})`);
   }
+  if (!Array.isArray(q) && q.host !== undefined && !(typeof q.host === 'string' && (q.host === 'any' || HOST.test(q.host)))) why.push('host must be "any" or a host name (a-z, 0-9, -)');
   const seen = new Set<string>();
   let est = 0;
   for (const [i, j] of jobs.entries()) {
@@ -112,6 +122,7 @@ export function validateQueue(text: string, ctx: Ctx): Verdict {
   }
   est = Math.round(est);
   if (est > ctx.capMin) why.push(`estimated ${est} min is over the cap of ${ctx.capMin} min`);
+  if (!why.length && !Array.isArray(q)) { const { host: _h, ...rest } = q; q = rest; }   // the harness queue parser knows no "host"
   return { ok: !why.length, reasons: why.slice(0, 30), estMin: est, queue: why.length ? undefined : q };
 }
 
@@ -125,16 +136,23 @@ export function masterCtx(mainRoot: string, fs: Fs, estMin: (j: any) => number, 
 }
 
 // ---------- staging (the poller, after a PASS build) ----------
-export type StageEnv = { cfg: { git: string; testRequestMaxMin?: number }; ciDir: string; mainRoot: string; fs: Fs; run: Run; now: () => number; estMin: (j: any) => number; node: string };
+export type StageEnv = { cfg: { git: string; testRequestMaxMin?: number }; ciDir: string; mainRoot: string; fs: Fs; run: Run; now: () => number; estMin: (j: any) => number; node: string;
+  host: string; claim?: (id: string, sha: string) => Promise<'won' | 'lost' | 'error'> };   // claim: the PR #3 claim (claims.ts); without it nothing is claimed (self-checks)
 export type Staged = { id: string; state: 'pending' | 'rejected'; note: string; toast?: string };
 const dirs = (ciDir: string) => { const b = join(ciDir, 'test-requests'); return { base: b, pending: join(b, 'pending'), approving: join(b, 'approving'), approved: join(b, 'approved'), rejected: join(b, 'rejected') }; };
 
-export function stageRequest(e: StageEnv, h: { branch: string; sha: string }, built: { steam?: { sha256?: string }; ea?: { sha256?: string } }): Staged | null {
+// null = nothing to stage here (no file, already staged, aimed at another host, or another host holds the claim); 'retry' = the claim could not be posted or read (GitHub API): try again next tick
+export async function stageRequest(e: StageEnv, h: { branch: string; sha: string }, built: { steam?: { sha256?: string }; ea?: { sha256?: string } }): Promise<Staged | null | 'retry'> {
   if (!SHA.test(h.sha)) return null;
   const mirror = join(e.ciDir, 'mirror.git'), spec = `${h.sha}:ci/test-request.json`, d = dirs(e.ciDir), id = requestId(h.branch, h.sha);
   const sz = e.run(e.cfg.git, ['-C', mirror, 'cat-file', '-s', spec]);
   if (sz.code || !/^\d+$/.test(sz.out.trim())) return null;                      // no ci/test-request.json in this commit
   if ([d.pending, d.approving, d.approved, d.rejected].some(x => e.fs.exists(join(x, `${id}.json`)))) return null;   // already staged once
+  // target host: a name other than this host's is that host's request (it must build and serve the branch itself); "any" and no key = whoever built it
+  const raw = e.run(e.cfg.git, ['-C', mirror, 'show', spec]);
+  let target: unknown; try { target = JSON.parse(raw.out)?.host; } catch { /* validated below */ }
+  if (!raw.code && typeof target === 'string' && target !== 'any' && HOST.test(target) && target !== e.host) return null;
+  if (e.claim) { const c = await e.claim(id, h.sha); if (c === 'error') return 'retry'; if (c === 'lost') return null; }
   const who = e.run(e.cfg.git, ['-C', mirror, 'log', '-1', '--format=%an', h.sha]);
   const author = who.code ? 'unknown' : safeLine(who.out.trim(), 60);
   const cap = e.cfg.testRequestMaxMin ?? 180;
@@ -147,8 +165,8 @@ export function stageRequest(e: StageEnv, h: { branch: string; sha: string }, bu
       // master's own parser and audit (tools/harness): the same refusals a hand-written queue gets
       const tmp = join(d.base, `check-${id}.json`);
       // asi "branch" has no file yet: master's parser and audit see a copy with it rewritten to the tested placeholder
-      const chk = JSON.parse(show.out), cj = (Array.isArray(chk) ? chk : chk.jobs).map((j: any) => ({ ...j, asi: j?.asi === 'branch' ? 'tested' : j?.asi }));
-      e.fs.mkdir(d.base); e.fs.write(tmp, JSON.stringify(Array.isArray(chk) ? cj : { ...chk, jobs: cj }));
+      const parsed = JSON.parse(show.out), { host: _th, ...chk } = Array.isArray(parsed) ? { jobs: parsed } : parsed, cj = chk.jobs.map((j: any) => ({ ...j, asi: j?.asi === 'branch' ? 'tested' : j?.asi }));
+      e.fs.mkdir(d.base); e.fs.write(tmp, JSON.stringify({ ...chk, jobs: cj }));
       try {
         const qr = e.run(e.node, [join(e.mainRoot, 'tools', 'harness', 'queue.ts'), tmp, '--dry-run'], { cwd: e.mainRoot });
         if (qr.code) v.reasons.push(`queue.ts --dry-run exit ${qr.code}: ${safeLine(qr.out.split(/\r?\n/).filter(l => /error|refus|must|unknown|V /i.test(l))[0] ?? qr.out.slice(-160), 160)}`);
@@ -161,21 +179,22 @@ export function stageRequest(e: StageEnv, h: { branch: string; sha: string }, bu
   }
   const state = v.ok ? 'pending' : 'rejected';
   const req = {
-    id, branch: h.branch, sha: h.sha, author,
+    id, branch: h.branch, sha: h.sha, author, host: e.host, targetHost: typeof target === 'string' ? target : null,
     artifact: { kind: 'rebuild-on-approve', why: 'the Sandbox keeps no package; approve rebuilds ts3fixes.package (and ts3native.asi for asi "branch" jobs) from this sha', ciBuildSha256: { steam: built.steam?.sha256 ?? null, ea: built.ea?.sha256 ?? null } },
     queue: v.queue ?? null, validation: { ok: v.ok, reasons: v.reasons, capMin: cap }, estMin: v.estMin, createdAt: new Date(e.now()).toISOString(),
   };
   e.fs.mkdir(d[state]); e.fs.write(join(d[state], `${id}.json`), JSON.stringify(req, null, 1));
   const b = safeLine(h.branch, 80), s12 = h.sha.slice(0, 12);
   const note = v.ok
-    ? `Test request staged for \`${b}\` @ \`${s12}\`: ${v.queue.jobs?.length ?? v.queue.length} job(s), about ${v.estMin} min on the real game. Waiting for Rodney's OK (nothing runs before that).`
-    : `Test request for \`${b}\` @ \`${s12}\` rejected:\n${v.reasons.map(r => `- ${safeLine(r, 220)}`).join('\n')}`;
-  return { id, state, note, toast: v.ok ? `TS3 CI: test request from ${b} @${h.sha.slice(0, 8)} waiting for your OK (${v.estMin} min)` : undefined };
+    ? `Test request staged on host \`${e.host}\` for \`${b}\` @ \`${s12}\`: ${v.queue.jobs?.length ?? v.queue.length} job(s), about ${v.estMin} min on the real game. Waiting for Rodney's OK (nothing runs before that).`
+    : `Test request for \`${b}\` @ \`${s12}\` rejected on host \`${e.host}\`:\n${v.reasons.map(r => `- ${safeLine(r, 220)}`).join('\n')}`;
+  return { id, state, note, toast: v.ok ? `TS3 CI (${e.host}): test request from ${b} @${h.sha.slice(0, 8)} waiting for your OK (${v.estMin} min)` : undefined };
 }
 
 // ---------- approve / reject / list (Rodney's side) ----------
 export type AEnv = { ciDir: string; mainRoot: string; fs: Fs; run: Run; now: () => number; log: (s: string) => void; node: string; git: string; tar: string; steamRefDir: string; hash: (p: string) => string;
-  treeOk: (lsTree: string) => { ok: boolean; why?: string }; post: (body: string) => Promise<string>; branchHead: (branch: string) => string | null; dry: boolean };
+  treeOk: (lsTree: string) => { ok: boolean; why?: string }; post: (body: string) => Promise<string>; branchHead: (branch: string) => string | null; dry: boolean;
+  host: string; release?: (id: string) => Promise<boolean> };   // release: posts the PR #3 release marker so another host may claim (claims.ts)
 const read = (e: Pick<AEnv, 'fs'>, p: string) => { try { return JSON.parse(e.fs.read(p) ?? ''); } catch { return null; } };
 export function list(e: Pick<AEnv, 'ciDir' | 'fs' | 'now'>): string[] {
   const d = dirs(e.ciDir);
@@ -184,14 +203,29 @@ export function list(e: Pick<AEnv, 'ciDir' | 'fs' | 'now'>): string[] {
     return r ? `${r.id}  ${r.branch}  ${r.estMin} min  ${r.queue?.jobs?.length ?? r.queue?.length ?? '?'} job(s)  ${Math.round((e.now() - Date.parse(r.createdAt)) / 60000)} min ago` : `${f}  (unreadable)`;
   });
 }
+// pending requests nobody approved within `hours`: the poller releases the claim first (so another host may take it), then moves the file to rejected
+export async function expirePending(e: { ciDir: string; fs: Fs; now: () => number; host: string; release: (id: string) => Promise<boolean>; post: (body: string) => Promise<unknown> }, hours: number): Promise<string[]> {
+  const d = dirs(e.ciDir), done: string[] = [];
+  for (const f of e.fs.list(d.pending).filter(f => f.endsWith('.json'))) {
+    const r = read(e, join(d.pending, f));
+    if (!r || !ID.test(r.id ?? '') || !(e.now() - Date.parse(r.createdAt) > hours * 3600e3)) continue;
+    if (!await e.release(r.id)) continue;                       // no release posted = keep it pending, retry next tick
+    const reason = `no OK within ${hours} h on host ${e.host}; released for another host`;
+    e.fs.mkdir(d.rejected); e.fs.write(join(d.rejected, f), JSON.stringify({ ...r, rejected: { at: new Date(e.now()).toISOString(), reason } }, null, 1)); e.fs.rm(join(d.pending, f));
+    await e.post(`Test request \`${safeLine(r.branch, 80)}\` @ \`${String(r.sha).slice(0, 12)}\` timed out on host \`${e.host}\`: ${reason}.`).catch(() => undefined);
+    done.push(r.id);
+  }
+  return done;
+}
 export async function reject(e: AEnv, id: string, reason: string): Promise<string> {
   if (!ID.test(id)) throw new Error('bad id');
   const d = dirs(e.ciDir), pend = join(d.pending, `${id}.json`), r = read(e, pend);
   if (!e.fs.exists(pend) || !r) throw new Error(`no pending request ${id}`);
   const out = { ...r, rejected: { at: new Date(e.now()).toISOString(), reason: safeLine(reason || 'rejected by Rodney', 200) } };
   if (!e.dry) { e.fs.mkdir(d.rejected); e.fs.write(join(d.rejected, `${id}.json`), JSON.stringify(out, null, 1)); e.fs.rm(pend); }
-  const note = `Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` rejected by Rodney: ${out.rejected.reason}`;
-  return `rejected ${id}; PR note: ${e.dry ? 'not posted (dry run)' : await e.post(note)}`;
+  const note = `Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` rejected by Rodney on host \`${e.host}\`: ${out.rejected.reason}`;
+  const rel = !e.dry && e.release ? ` release marker: ${await e.release(id) ? 'posted' : 'NOT posted (post it by hand: another host cannot claim before)'};` : '';
+  return `rejected ${id};${rel} PR note: ${e.dry ? 'not posted (dry run)' : await e.post(note)}`;
 }
 // lock: pending -> approving is one atomic rename, so a second approve of the same id finds no pending file and refuses; a failed approve moves it back
 export async function approve(e: AEnv, id: string): Promise<string> {
@@ -202,7 +236,7 @@ export async function approve(e: AEnv, id: string): Promise<string> {
   e.fs.mkdir(d.approving);
   try { e.fs.move(pend, lock); } catch { throw new Error(`request ${id} is being approved right now or no longer pending`); }
   try { const out = await approveBody(e, id, lock); e.fs.rm(lock); return out; }
-  catch (x) { try { e.fs.move(lock, pend); } catch { /* keep the lock file: damaged state is visible */ } throw x; }
+  catch (x) { try { e.fs.move(lock, pend); } catch { /* keep the lock file: damaged state is visible */ } try { await e.release?.(id); } catch { /* the failure below is the news */ } throw x; }
 }
 async function approveBody(e: AEnv, id: string, pend: string): Promise<string> {
   const d = dirs(e.ciDir), say = (s: string) => e.log(`${e.dry ? '[dry] ' : ''}${s}`);
@@ -257,7 +291,7 @@ async function approveBody(e: AEnv, id: string, pend: string): Promise<string> {
   e.fs.write(sh, backlogScript({ M, Q, chain, A }));
   const wq = e.run(e.node, [join(e.mainRoot, 'tools', 'harness', 'idle-watchdog.ts'), 'queue', sh, '--nn', '90'], { cwd: e.mainRoot });
   if (wq.code) throw new Error(`backlog registration failed (${wq.code}): ${safeLine(wq.out.slice(-200), 200)}`);
-  const posted = await e.post(`Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` approved by Rodney: queued as chain \`${chain}\` after our own queued work (about ${r.estMin} min).`);
+  const posted = await e.post(`Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` approved by Rodney on host \`${e.host}\`: queued as chain \`${chain}\` after our own queued work (about ${r.estMin} min).`);
   return `approved ${id}: chain ${chain} in the backlog (idle watchdog starts it when the machine is idle); PR note: ${posted}`;
 }
 // sha256 of package, asi, ini and queue against approved/<id>.json, right before the chain starts (files may have been touched since approve)
@@ -350,29 +384,52 @@ export async function selfCheck(): Promise<void> {
     const k = args.includes('cat-file') ? 'cat' : args.includes('show') ? 'show' : args.includes('log') ? 'log' : args.includes('--dry-run') ? 'dry' : args.includes('--at') ? 'audit' : 'other';
     cmds.push(k); if (k === 'dry') dryText = files.get(args[1]) ?? ''; return over[k] ?? ({ cat: { code: 0, out: `${body.length}\n` }, show: { code: 0, out: body }, log: { code: 0, out: 'Redemptor\n' }, dry: { code: 0, out: '' }, audit: { code: 0, out: '' } } as any)[k] ?? { code: 0, out: '' };
   };
-  const env = (run: Run, cap?: number): StageEnv => ({ cfg: { git: 'git', testRequestMaxMin: cap }, ciDir: CI, mainRoot: R, fs, run, now: () => 1e12, estMin: ctx.estMin, node: 'node' });
+  const env = (run: Run, cap?: number): StageEnv => ({ cfg: { git: 'git', testRequestMaxMin: cap }, ciDir: CI, mainRoot: R, fs, run, now: () => 1e12, estMin: ctx.estMin, node: 'node', host: 'lenovo' });
   const built = { steam: { sha256: 'f'.repeat(64) } };
   let dryText = '';
-  assert.equal(stageRequest(env(mkRun({ cat: { code: 128, out: 'fatal' } })), { branch, sha }, built), null, 'no request file: nothing staged');
-  const s = stageRequest(env(mkRun()), { branch, sha }, built)!;
+  assert.equal(await stageRequest(env(mkRun({ cat: { code: 128, out: 'fatal' } })), { branch, sha }, built), null, 'no request file: nothing staged');
+  const s = await stageRequest(env(mkRun()), { branch, sha }, built)!;
   const pf = join(CI, 'test-requests', 'pending', `${s.id}.json`);
-  assert.equal(s.state, 'pending'); assert.match(s.toast!, /^TS3 CI: test request from redemptor\/Fix-Thing_1 @aaaaaaaa waiting for your OK \(30 min\)$/); assert.ok(toastOk(s.toast!));
+  assert.equal(s.state, 'pending'); assert.match(s.toast!, /^TS3 CI \(lenovo\): test request from redemptor\/Fix-Thing_1 @aaaaaaaa waiting for your OK \(30 min\)$/); assert.ok(toastOk(s.toast!));
   const saved = JSON.parse(files.get(pf)!); assert.deepEqual([saved.branch, saved.sha, saved.author, saved.estMin, saved.queue.jobs.length], [branch, sha, 'Redemptor', 30, 1]);
   assert.ok(!files.has(join(CI, 'test-requests', `check-${s.id}.json`)), 'temp check file removed'); assert.match(s.note, /Waiting for Rodney's OK/);
-  assert.equal(stageRequest(env(mkRun()), { branch, sha }, built), null, 'staged once only');
+  assert.equal(await stageRequest(env(mkRun()), { branch, sha }, built), null, 'staged once only');
+  // multi-host (docs/1022 §11): claim before staging, host targeting, retry on API failure
+  {
+    const claims: string[] = []; const withClaim = (r: 'won' | 'lost' | 'error', run: Run = mkRun()): StageEnv => ({ ...env(run), claim: async (id2, s2) => (claims.push(`${id2}:${s2.slice(0, 12)}`), r) });
+    const shaC = '1'.repeat(40), idC = requestId(branch, shaC), pfC = join(CI, 'test-requests', 'pending', `${idC}.json`);
+    assert.equal(await stageRequest(withClaim('lost'), { branch, sha: shaC }, built), null, 'another host holds the claim'); assert.ok(!files.has(pfC), 'nothing written when the claim is lost');
+    assert.equal(await stageRequest(withClaim('error'), { branch, sha: shaC }, built), 'retry', 'claim could not be posted or read: retry next tick'); assert.ok(!files.has(pfC), 'no claim, no staging');
+    const won = await stageRequest(withClaim('won'), { branch, sha: shaC }, built) as Staged; assert.equal(won.state, 'pending'); assert.ok(won.note.includes('on host `lenovo`'), won.note);
+    assert.deepEqual(claims, [`${idC}:111111111111`, `${idC}:111111111111`, `${idC}:111111111111`]); assert.equal(JSON.parse(files.get(pfC)!).host, 'lenovo');
+    // targeting: a request aimed at another host is not staged here and not even claimed; "any" and our own name are
+    const aimed = (h: unknown, run?: Run) => { const b = JSON.stringify({ host: h, jobs: [J()] }); return mkRun({ cat: { code: 0, out: `${b.length}\n` }, show: { code: 0, out: b } }); };
+    claims.length = 0;
+    assert.equal(await stageRequest(withClaim('won', aimed('alienware')), { branch, sha: '2'.repeat(40) }, built), null, 'host alienware: not ours'); assert.equal(claims.length, 0, 'no claim for another host\'s request');
+    for (const [h, sh] of [['any', '3'], ['lenovo', '4']] as const) { const r = await stageRequest(withClaim('won', aimed(h)), { branch, sha: sh.repeat(40) }, built) as Staged; assert.equal(r.state, 'pending', String(h)); assert.equal(JSON.parse(files.get(join(CI, 'test-requests', 'pending', `${r.id}.json`))!).queue.host, undefined, 'host stripped from the stored queue'); }
+    assert.equal(JSON.parse(files.get(join(CI, 'test-requests', 'pending', `${requestId(branch, '4'.repeat(40))}.json`))!).targetHost, 'lenovo');
+    for (const [bad, bs] of [['Bad Host', '5'], [5, '6'], ['', '8']] as const) { const r = await stageRequest(withClaim('won', aimed(bad)), { branch, sha: bs.repeat(40) }, built) as Staged; assert.equal(r.state, 'rejected', String(bad) + JSON.stringify(r)); assert.match(r.note, /host must be "any" or a host name/); }
+    assert.ok(validateQueue(JSON.stringify([J()]), ctx).ok, 'bare array still fine');
+    // timed-out unapproved request: release first, then rejected; a failed release keeps it pending
+    const rels: string[] = [], ex = (ok: boolean, now: number) => ({ ciDir: CI, fs, now: () => now, host: 'lenovo', release: async (i: string) => (rels.push(i), ok), post: async (b: string) => { posts2.push(b); return 'posted'; } }), posts2: string[] = [];
+    assert.deepEqual(await expirePending(ex(true, 1e12 + 23 * 3600e3), 24), [], 'not yet 24 h'); assert.deepEqual(rels, []);
+    assert.deepEqual(await expirePending(ex(false, 1e12 + 25 * 3600e3), 24), [], 'release failed: still pending'); assert.ok(files.has(pfC));
+    const gone = await expirePending(ex(true, 1e12 + 25 * 3600e3), 24); assert.ok(gone.includes(idC) && !files.has(pfC) && files.has(join(CI, 'test-requests', 'rejected', `${idC}.json`)), 'timed out, released, moved');
+    assert.ok(posts2[0].includes('timed out on host `lenovo`'));
+  }
   // rejected: master's own parser or audit says no, a bad request, over the cap
   for (const [name, over, re] of [['dry', { dry: { code: 1, out: 'Error: job x: fixes must be list' } }, /queue.ts --dry-run exit 1/], ['audit', { audit: { code: 2, out: 'V rule-9 q: no smoke | fix: x\n' } }, /test-audit: V rule-9/]] as const) {
     files.clear(); files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]'); files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"save":"Baseline-BP-Spring"}');
-    const r = stageRequest(env(mkRun(over as any)), { branch, sha }, built)!;
+    const r = await stageRequest(env(mkRun(over as any)), { branch, sha }, built)!;
     assert.equal(r.state, 'rejected', name); assert.match(r.note, re); assert.ok(!r.toast); assert.ok(files.has(join(CI, 'test-requests', 'rejected', `${r.id}.json`)));
   }
-  assert.equal(stageRequest(env(mkRun({ cat: { code: 0, out: '999999\n' } })), { branch, sha: 'b'.repeat(40) }, built)!.state, 'rejected');
-  assert.equal(stageRequest(env(mkRun(), 10), { branch, sha: 'c'.repeat(40) }, built)!.state, 'rejected', 'cap from config');
+  assert.equal((await stageRequest(env(mkRun({ cat: { code: 0, out: '999999\n' } })), { branch, sha: 'b'.repeat(40) }, built) as Staged).state, 'rejected');
+  assert.equal((await stageRequest(env(mkRun(), 10), { branch, sha: 'c'.repeat(40) }, built) as Staged).state, 'rejected', 'cap from config');
   // approve / reject
   files.clear(); files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]'); files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"save":"Baseline-BP-Spring"}');
-  const st = stageRequest(env(mkRun()), { branch, sha }, built)!, calls: string[][] = [], posts: string[] = [];
+  const st = await stageRequest(env(mkRun()), { branch, sha }, built)!, calls: string[][] = [], posts: string[] = [];
   const pkg = join(CI, 'test-requests', 'builds', st.id, 'ts3fixes.package');
-  const ae = (o: Partial<AEnv> = {}): AEnv => ({ ciDir: CI, mainRoot: R, fs, now: () => 1e12, log: () => {}, node: 'node', git: 'git', tar: 'tar', steamRefDir: 'C:\\ref', hash: p => `h${p.length}`, treeOk: () => ({ ok: true }), branchHead: () => 'd'.repeat(40), dry: false,
+  const ae = (o: Partial<AEnv> = {}): AEnv => ({ ciDir: CI, mainRoot: R, fs, now: () => 1e12, log: () => {}, node: 'node', git: 'git', tar: 'tar', steamRefDir: 'C:\\ref', hash: p => `h${p.length}`, treeOk: () => ({ ok: true }), branchHead: () => 'd'.repeat(40), dry: false, host: 'lenovo',
     post: async b => (posts.push(b), 'posted'), run: (cmd, args, o) => { calls.push([cmd, ...args]); if (String(args[0]).endsWith('build-fixes.ts')) fs.write(join(o!.env!.TS3_BUILD_DIR, 'ts3fixes.package'), 'pkg'); if (cmd === 'cmd.exe' && args[2]?.endsWith('build.cmd')) fs.write(join(args[3], 'ts3native.asi'), 'asi'), fs.write(join(args[3], 'ts3native.ini'), 'ini'); if (cmd === 'cmd.exe' && args[1] === 'copy') fs.write(args[4], fs.read(args[3]) ?? ''); return { code: 0, out: '' }; }, ...o });
   assert.deepEqual(list({ ciDir: CI, fs, now: () => 1e12 + 120000 }).map(l => l.replace(/\s+/g, ' ')), [`${st.id} ${branch} 30 min 1 job(s) 2 min ago`]);
   await assert.rejects(approve(ae(), '../etc-aaaaaaaaaaaa'), /bad id/); await assert.rejects(reject(ae(), '..\\x-aaaaaaaaaaaa', 'r'), /bad id/); await assert.rejects(approve(ae(), 'nothere-aaaaaaaaaaaa'), /no pending/);
@@ -381,8 +438,9 @@ export async function selfCheck(): Promise<void> {
   const sawScrub: boolean[] = [], ae0 = ae().run;
   const aeS = (o: Partial<AEnv> = {}) => ae({ run: (cmd, args, oo) => { if (String(args[0]).endsWith('build-fixes.ts') || args[2]?.endsWith('build.cmd')) sawScrub.push(oo?.scrub === true); return ae0(cmd, args, oo); }, ...o });
   // lock: a failing approve goes back to pending; a second approve of a finished id refuses
-  const failing = ae({ run: (cmd, args) => ({ code: String(args[0]).endsWith('build-fixes.ts') ? 1 : 0, out: 'boom' }) });
-  await assert.rejects(approve(failing, st.id), /build-fixes failed/); assert.ok(files.has(pf) && !fs.exists(join(CI, 'test-requests', 'approving')), 'rolled back to pending');
+  const relF: string[] = [];
+  const failing = ae({ release: async i => (relF.push(i), true), run: (cmd, args) => ({ code: String(args[0]).endsWith('build-fixes.ts') ? 1 : 0, out: 'boom' }) });
+  await assert.rejects(approve(failing, st.id), /build-fixes failed/); assert.ok(files.has(pf) && !fs.exists(join(CI, 'test-requests', 'approving')), 'rolled back to pending'); assert.deepEqual(relF, [st.id], 'failed approve releases the claim');
   const racing = ae({ fs: { ...fs, move: () => { throw new Error('ENOENT'); } } }); await assert.rejects(approve(racing, st.id), /being approved right now/);
   const logs: string[] = [], msg = await approve(aeS({ log: l => logs.push(l) }), st.id);
   assert.ok(logs.some(l => /WARN: rebuilt package sha256 differs/.test(l)), 'mismatch warned');
@@ -407,7 +465,7 @@ export async function selfCheck(): Promise<void> {
   // asi branch: native built from the pinned sha, sha256 of every installed file recorded, asi + iniBase pinned
   files.clear(); files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]'); files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"save":"Baseline-BP-Spring"}');
   const bsha = 'f'.repeat(40), nb = JSON.stringify({ jobs: [J({ asi: 'branch' }), J({ id: 'j2', asi: 'tested' })] });
-  const stb = stageRequest(env(mkRun({ cat: { code: 0, out: `${nb.length}\n` }, show: { code: 0, out: nb } })), { branch, sha: bsha }, built)!; assert.equal(stb.state, 'pending', stb.note);
+  const stb = await stageRequest(env(mkRun({ cat: { code: 0, out: `${nb.length}\n` }, show: { code: 0, out: nb } })), { branch, sha: bsha }, built)!; assert.equal(stb.state, 'pending', stb.note);
   assert.ok(dryText.includes('"tested"') && !dryText.includes('"branch"'), 'queue.ts dry-run saw asi branch rewritten to the placeholder');
   calls.length = 0; sawScrub.length = 0; await approve(aeS(), stb.id); assert.deepEqual(sawScrub, [true, true], 'build-fixes and native build both scrubbed');
   const qb = JSON.parse(files.get(join(CI, 'test-requests', 'approved', 'queues', `ci-${stb.id}.json`))!), bd = `probe-out/ci/test-requests/builds/${stb.id}`;
@@ -419,8 +477,9 @@ export async function selfCheck(): Promise<void> {
   assert.equal(estMinOf({ run: { profile: { minutes: 5, repro: 'x' } } }), 8);
   // reject
   files.clear(); files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]'); files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"save":"Baseline-BP-Spring"}');
-  const st2 = stageRequest(env(mkRun()), { branch, sha: 'e'.repeat(40) }, built)!;
-  assert.match(await reject(ae(), st2.id, 'not now `@x`'), /rejected .*PR note: posted/); assert.ok(!posts.at(-1)!.includes('`@x`') && posts.at(-1)!.includes('(at)x'));
+  const st2 = await stageRequest(env(mkRun()), { branch, sha: 'e'.repeat(40) }, built)!;
+  const relR: string[] = [];
+  assert.match(await reject(ae({ release: async i => (relR.push(i), true) }), st2.id, 'not now `@x`'), /rejected .*release marker: posted; PR note: posted/); assert.deepEqual(relR, [st2.id], 'reject releases the claim'); assert.ok(posts.at(-1)!.includes('on host `lenovo`')); assert.ok(!posts.at(-1)!.includes('`@x`') && posts.at(-1)!.includes('(at)x'));
   assert.ok(files.has(join(CI, 'test-requests', 'rejected', `${st2.id}.json`)));
   // backlog script and toast
   const bs = backlogScript({ M: '/c/ts3', Q: '/c/ts3/q.json', chain: 'ci-x', A: '/c/ts3/a.json' }); assert.match(bs, /chain\.ts start \$C \/c\/ts3\/q\.json/); assert.throws(() => backlogScript({ M: '/c/a b', Q: '/q', chain: 'x', A: '/a' }), /unsafe/);
@@ -448,9 +507,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void 
     const run: Run = (cmd, args, o) => mp.runReal(cmd, args, o);
     const rfs: Fs = { exists: fsm.existsSync, read: f => { try { return fsm.readFileSync(f, 'utf8'); } catch { return null; } }, write: (f, t) => fsm.writeFileSync(f, t), list: f => { try { return fsm.readdirSync(f); } catch { return []; } },
       mkdir: f => void fsm.mkdirSync(f, { recursive: true }), move: (a, b) => fsm.renameSync(a, b), rm: f => fsm.rmSync(f, { recursive: true, force: true }) };
-    const tok = () => noteToken();
+    const tok = () => noteToken(), cl = await import('./claims.ts'), host = cc.hostOf(cfg);
     const e: AEnv = { ciDir: p.ciDir, mainRoot: p.mainRoot, fs: rfs, run, now: Date.now, log: s => console.log(s), node: process.execPath, git: cfg.git, tar: mp.TAR_EXE, steamRefDir: cfg.steamRefDir,
-      hash: p => createHash('sha256').update(fsm.readFileSync(p)).digest('hex'), treeOk: ls => mp.treeCheck(ls), dry: !!values['dry-run'],
+      hash: p => createHash('sha256').update(fsm.readFileSync(p)).digest('hex'), treeOk: ls => mp.treeCheck(ls), dry: !!values['dry-run'], host,
+      release: async i => { const t = tok(); return t ? cl.release({ repo: cfg.repo, pr: cfg.pr, token: t, host, post: cc.postComment }, i).catch(() => false) : false; },
       post: async body => { const t = tok(); if (!t) return 'not posted (neither TS3_CI_TOKEN nor PERSONAL_GITHUB_TOKEN set in this shell; post by hand)'; const r = await cc.postComment(cfg.repo, cfg.pr, body, t).catch(() => ({ ok: false, status: 0 })); return r.ok ? 'posted' : `not posted (HTTP ${r.status})`; },
       branchHead: b => { const r = run(cfg.git, ['-C', join(p.ciDir, 'mirror.git'), 'rev-parse', `refs/heads/${b}`]); return r.code ? null : r.out.trim(); } };
     const id = positionals[1] ?? '';

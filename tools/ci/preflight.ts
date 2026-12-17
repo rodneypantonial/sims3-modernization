@@ -17,7 +17,7 @@ import { existsSync, readdirSync, readFileSync, statfsSync, statSync } from 'nod
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { busyNow, ciPaths, type Config, parseConfig, type Proc, TOKEN } from './ci-common.ts';
+import { busyNow, ciPaths, type Config, configWarnings, parseConfig, type Proc, TOKEN } from './ci-common.ts';
 import { mapsProblem, sandboxMaps } from './mod-poller.ts';
 
 // the reference assemblies tools/setup/build-fixes.ts compiles against (its REFS list)
@@ -67,6 +67,7 @@ export function preflight(cfg: Config, p: Probe): Line[] {
     add(miss.length ? 'FAIL' : 'OK', what, miss.length ? `missing ${miss.join(', ')}` : `${REFS.length} reference DLLs present`);
   };
   refs('Steam 1.67 reference folder', cfg.steamRefDir, true); refs('EA 1.69 reference folder', cfg.eaRefDir, false);
+  for (const w of configWarnings(cfg)) add('WARN', 'host identity', w);
   if (!cfg.rea) add('WARN', 'REA', 'no rea section: rea-runner answers every request "not set up"');
   else {
     add(p.exists(cfg.rea.headless) ? 'OK' : 'FAIL', 'Ghidra headless', p.exists(cfg.rea.headless) ? 'analyzeHeadless present' : 'not found');
@@ -131,6 +132,8 @@ export function selfCheck(): void {
   assert.deepEqual(fails(preflight(cfg, probe({ exists: f => have.has(f) && f !== 'C:\\Windows\\System32\\WindowsSandbox.exe' }))), ['Windows Sandbox feature']);
   assert.deepEqual(fails(preflight(cfg, probe({ token: () => 'hunter2' }))), ['token']);
   assert.deepEqual(fails(preflight({ ...cfg, tokenFile: join(T, 'token') }, probe())), ['Sandbox maps']);
+  assert.equal(preflight(cfg, probe()).filter(l => l.what === 'host identity').length, 2, 'old config: host and prefixes warned');
+  assert.equal(preflight({ ...cfg, host: 'x', prefixes: ['duet/**'] }, probe()).filter(l => l.what === 'host identity').length, 0);
   assert.ok(preflight(cfg, probe({ elevated: () => true })).some(l => l.what === 'user' && l.s === 'WARN'));
   assert.ok(preflight(cfg, probe({ exists: f => have.has(f) && f !== join(T, 'git', 'cmd', 'git.exe') })).some(l => l.what === 'git for the Sandbox' && l.s === 'WARN'));
   console.log('preflight self-check ok');

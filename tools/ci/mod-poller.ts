@@ -1,5 +1,5 @@
 // R7 Part B (docs/1022 §4): builds ts3fixes (Steam 1.67 and EA 1.69) and runs selftest-all for every new redemptor/* head sha,
-// inside Windows Sandbox on the build laptop, and posts one "From Alienware build" comment per head sha on the dev repo PR.
+// inside Windows Sandbox on the build laptop, and posts one "From <host> build" comment per head sha on the dev repo PR.
 // Run by a scheduled task every few minutes under a low-rights Windows user. The commands are fixed here; the branch only
 // supplies the source tree, which is exported (git archive) and runs nowhere but inside the Sandbox.
 //   node tools/ci/mod-poller.ts tick                one pass: off switch, lock, busy guard, rate limit, fetch, at most one Sandbox run
@@ -48,8 +48,9 @@ import { appendFileSync, closeSync, copyFileSync, existsSync, fstatSync, lstatSy
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { estMinOf, scrubEnv, stageRequest } from './test-request.ts';
-import { absPathOk, branchOk, buildComment, busyNow, ciPaths, type CiPaths, type Config, fetchHeads, type Head, parseConfig, parseHeads, parseResult, type Parsed, ciToken, type Post, postComment, type Proc, RESULT_MAX_BYTES, type Run, SANDBOX_PROC, SHA, withOwners } from './ci-common.ts';
+import { claim, release, trustedOf } from './claims.ts';
+import { estMinOf, expirePending, scrubEnv, stageRequest, type StageEnv } from './test-request.ts';
+import { absPathOk, branchOk, buildComment, busyNow, ciPaths, type CiPaths, type Config, configWarnings, fetchHeads, hostOf, listComments, prefixOk, type Head, parseConfig, parseHeads, parseResult, type Parsed, ciToken, type Post, postComment, type Proc, RESULT_MAX_BYTES, type Run, SANDBOX_PROC, SHA, withOwners } from './ci-common.ts';
 
 export const TREE_MAX_BYTES = 1 << 30;   // an export over 1 GB is refused (the tree is ~250 MB today)
 const MIN = 60000;
@@ -154,10 +155,11 @@ export function runCmd(sha: string): string {
 }
 
 // ---------- state ----------
-export type State = { done: Record<string, { branch: string; verdict: string; at: number }>; starts: number[]; infra: Record<string, number>; pending: { sha: string; body: string }[] };
+export type State = { done: Record<string, { branch: string; verdict: string; at: number }>; starts: number[]; infra: Record<string, number>; pending: { sha: string; body: string }[];
+  reqRetry: Record<string, { branch: string; steam?: string; ea?: string; tries: number }> };   // PASS builds whose test request could not be claimed yet (GitHub API failure): retried each tick
 export const loadState = (text: string | null): State => {
-  try { const o = JSON.parse(text ?? ''); return { done: o.done ?? {}, starts: Array.isArray(o.starts) ? o.starts.filter((n: unknown) => typeof n === 'number') : [], infra: o.infra ?? {}, pending: Array.isArray(o.pending) ? o.pending : [] }; }
-  catch { return { done: {}, starts: [], infra: {}, pending: [] }; }
+  try { const o = JSON.parse(text ?? ''); return { done: o.done ?? {}, starts: Array.isArray(o.starts) ? o.starts.filter((n: unknown) => typeof n === 'number') : [], infra: o.infra ?? {}, pending: Array.isArray(o.pending) ? o.pending : [], reqRetry: o.reqRetry && typeof o.reqRetry === 'object' ? o.reqRetry : {} }; }
+  catch { return { done: {}, starts: [], infra: {}, pending: [], reqRetry: {} }; }
 };
 
 // ---------- environment ----------
@@ -172,6 +174,8 @@ export type TickEnv = {
   now: () => number; sleep: (ms: number) => Promise<void>; procs: () => Proc[]; harnessBusy: (dir: string, procs: Proc[], now: number) => string[];
   fs: Fs; run: Run; launcher: Launcher; post: Post; token: () => string; log: (s: string) => void; alive: (pid: number) => boolean; pid: number;
   me?: string;   // "domain\\user" of this poller (whoami), for the busy guard's unreadable-process rule
+  claim?: (id: string, sha: string) => Promise<'won' | 'lost' | 'error'>;   // PR #3 claim before a test request is staged (claims.ts); absent in self-checks
+  release?: (id: string) => Promise<boolean>;
   heads?: () => Head[];   // dry run from a local clone; default: fetch into mirror.git
 };
 const inside = (ciDir: string, sub: string, p: string) => { const d = norm(join(ciDir, sub)), q = norm(p); return q.startsWith(d + '\\') || q.startsWith(d + '/'); };
@@ -203,6 +207,8 @@ export async function waitRun(e: TickEnv, o: WaitOpts): Promise<string> {
   }
 }
 
+const stageEnvOf = (e: TickEnv): StageEnv => ({ cfg: e.cfg, ciDir: e.ciDir, mainRoot: e.mainRoot, fs: e.fs, run: e.run, now: e.now, estMin: estMinOf, node: process.execPath, host: hostOf(e.cfg), claim: e.claim });
+
 // ---------- one tick ----------
 export async function tick(e: TickEnv): Promise<string> {
   const say = (s: string) => { e.log(s); return s; };
@@ -219,6 +225,7 @@ export async function tick(e: TickEnv): Promise<string> {
 function cleanupLock(e: TickEnv, lock: string) { if (!e.dry) e.fs.rm(lock); }
 
 async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<string> {
+  for (const w of configWarnings(e.cfg)) e.log(`WARN: ${w}`);
   const stFile = join(e.ciDir, 'state.json'), st = loadState(e.fs.read(stFile)), now = e.now();
   const save = () => { if (!e.dry) e.fs.write(stFile, JSON.stringify(st, null, 1)); };
   // comments that failed to post earlier go first (network only, nothing runs)
@@ -228,14 +235,28 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
     if (r.ok) st.pending = st.pending.filter(x => x !== p); else e.log(`comment for ${p.sha.slice(0, 12)} still pending (HTTP ${r.status})`);
   }
   save();
+  // test requests: no OK within requestTimeoutHours = release the claim, reject (docs/1022 §11); a claim that failed on GitHub's side is retried (no claim, no staging)
+  if (!e.dry && e.release) {
+    try { for (const id of await expirePending({ ciDir: e.ciDir, fs: e.fs, now: e.now, host: hostOf(e.cfg), release: e.release, post: async b => { st.pending.push({ sha: 'timeout', body: b }); } }, e.cfg.requestTimeoutHours ?? 24)) e.log(`test request ${id} timed out and was released`); } catch (x: any) { e.log(`test request expiry failed: ${String(x?.message).slice(0, 160)}`); }
+    for (const [sha, r] of Object.entries(st.reqRetry)) {
+      try {
+        const s = await stageRequest(stageEnvOf(e), { branch: r.branch, sha }, { steam: { sha256: r.steam }, ea: { sha256: r.ea } });
+        if (s === 'retry' && ++r.tries < 96) continue;   // about a day of 15-minute ticks
+        delete st.reqRetry[sha];
+        if (s && s !== 'retry') { st.pending.push({ sha, body: s.note }); e.log(`test request ${s.state}: ${s.id}`); if (s.toast) e.launcher.notify?.(s.toast); }
+      } catch (x: any) { delete st.reqRetry[sha]; e.log(`test request staging failed: ${String(x?.message).slice(0, 160)}`); }
+    }
+    save();
+  }
   const busy = busyNow({ queueDir: e.queueDir, mainRoot: e.mainRoot, ciDir: e.ciDir, procs: e.procs(), now, exists: e.fs.exists, read: e.fs.read, list: e.fs.list, harnessBusy: e.harnessBusy, allowedUtcHours: e.cfg.allowedUtcHours, me: e.me });
   if (busy.length) return say(`busy: ${busy.join('; ')}`);
   const recent = st.starts.filter(t => now - t < 60 * MIN);
   if (recent.length >= e.cfg.runsPerHour) return say(`rate: ${recent.length} run(s) in the last hour (max ${e.cfg.runsPerHour})`);
-  const heads = e.heads ? e.heads() : fetchHeads(e.run, e.cfg.git, join(e.ciDir, 'mirror.git'), e.cfg.repo, e.token(), e.fs.exists);
+  // only heads under this host's prefixes: two laptops with disjoint prefixes never build the same push
+  const heads = (e.heads ? e.heads() : fetchHeads(e.run, e.cfg.git, join(e.ciDir, 'mirror.git'), e.cfg.repo, e.token(), e.fs.exists)).filter(h => prefixOk(e.cfg, h.branch));
   const todo = heads.filter(h => !st.done[h.sha] && branchOk(h.branch) && SHA.test(h.sha));
   if (!todo.length) return say(`idle: ${heads.length} redemptor head(s), all built`);
-  const h = todo[0], mirror = join(e.ciDir, 'mirror.git');
+  const h = todo[0], mirror = join(e.ciDir, 'mirror.git'), host = hostOf(e.cfg);
   const dir = join(e.ciDir, 'runs', h.sha.slice(0, 12)), src = join(dir, 'src'), out = join(dir, 'out'), stage = join(dir, 'stage');
   const finish = (verdict: string, body: string) => {
     st.done[h.sha] = { branch: h.branch, verdict, at: now }; st.pending.push({ sha: h.sha, body }); save();
@@ -254,7 +275,7 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
     for (const d of e.fs.list(join(e.ciDir, 'runs'))) cleanup(e, join(e.ciDir, 'runs', d));   // leftovers of a killed tick
     const ls = e.run(e.cfg.git, ['-C', mirror, 'ls-tree', '-r', '-l', '-z', '--full-tree', h.sha]);
     const tc = ls.code ? { ok: false, why: 'git ls-tree failed', bytes: 0, paths: new Set<string>() } : treeCheck(ls.out);
-    if (!tc.ok) { finish('FAIL', buildComment({ sha: h.sha, branch: h.branch, problem: `export refused: ${tc.why}` })); await flush(); return say(`refused ${h.branch} ${h.sha.slice(0, 12)}: ${tc.why}`); }
+    if (!tc.ok) { finish('FAIL', buildComment({ sha: h.sha, branch: h.branch, host, problem: `export refused: ${tc.why}` })); await flush(); return say(`refused ${h.branch} ${h.sha.slice(0, 12)}: ${tc.why}`); }
     known = tc.paths;
     for (const d of [src, out, stage]) e.fs.mkdir(d);
     const tar = join(dir, 'src.tar');
@@ -270,7 +291,7 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
   if (e.dry) {
     e.log(`would build ${h.branch} ${h.sha} (${todo.length} new head(s))`);
     e.log(`--- run.wsb\n${wsb}--- stage/run.cmd\n${cmd}--- sample comment (fake result)`);
-    e.log(buildComment({ sha: h.sha, branch: h.branch, problem: 'dry run: nothing was built' }));
+    e.log(buildComment({ sha: h.sha, branch: h.branch, host, problem: 'dry run: nothing was built' }));
     return `dry: would build ${h.branch} ${h.sha.slice(0, 12)}`;
   }
   e.fs.copy(join(e.selfDir, 'sandbox-run.ts'), join(stage, 'sandbox-run.ts'));
@@ -285,7 +306,7 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
     msg = `waiting: launcher task did not take the job (desktop user not signed in?); ${h.sha.slice(0, 12)} queued, no comment`;
   } else if (how.startsWith('aborted') || how === 'no-start') {
     st.infra[h.sha] = (st.infra[h.sha] ?? 0) + (how === 'no-start' ? 1 : 0);
-    if (st.infra[h.sha] >= 3) finish('FAIL', buildComment({ sha: h.sha, branch: h.branch, problem: 'Windows Sandbox did not start (3 tries)' }));
+    if (st.infra[h.sha] >= 3) finish('FAIL', buildComment({ sha: h.sha, branch: h.branch, host, problem: 'Windows Sandbox did not start (3 tries)' }));
     else save();
     msg = `${how}: ${h.sha.slice(0, 12)} retried later, no comment`;
   } else {
@@ -297,12 +318,14 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
     const problem = how.startsWith('link: ') ? `${how.slice(6)}, Sandbox closed` : op ? op : how === 'timeout' ? `hard timeout after ${e.cfg.timeoutMin} min, Sandbox closed` : how === 'outsize' ? `output over ${e.cfg.maxOutMB} MB, Sandbox closed`
       : how === 'exited' ? 'Sandbox closed before the run finished' : raw === null ? (rp.why === 'missing' ? 'no result.json' : `result.json refused: ${rp.why}`) : undefined;
     const green = !problem && parsed?.ok && parsed.r.steam.verdict === 'PASS' && parsed.r.ea.verdict !== 'FAIL' && parsed.r.selftest.ran && parsed.r.selftest.fail === 0 && parsed.r.selftest.timeout === 0;
-    finish(green ? 'PASS' : 'FAIL', buildComment({ sha: h.sha, branch: h.branch, parsed, problem }));
+    finish(green ? 'PASS' : 'FAIL', buildComment({ sha: h.sha, branch: h.branch, host, parsed, problem }));
     // a PASS build with ci/test-request.json: stage it for Rodney's OK (docs/1022 §10); never enqueued here
     if (green && parsed?.ok) {
       try {
-        const s = stageRequest({ cfg: e.cfg, ciDir: e.ciDir, mainRoot: e.mainRoot, fs: e.fs, run: e.run, now: e.now, estMin: estMinOf, node: process.execPath }, h, parsed.r);
-        if (s) { st.pending.push({ sha: h.sha, body: s.note }); save(); e.log(`test request ${s.state}: ${s.id}`); if (s.toast) e.launcher.notify?.(s.toast); }
+        const built = { steam: { sha256: parsed.r.steam.sha256 }, ea: { sha256: parsed.r.ea.sha256 } };
+        const s = await stageRequest(stageEnvOf(e), h, built);
+        if (s === 'retry') { st.reqRetry[h.sha] = { branch: h.branch, steam: built.steam.sha256, ea: built.ea.sha256, tries: 0 }; save(); e.log(`test request of ${h.sha.slice(0, 12)}: claim not possible now, retrying next tick`); }
+        else if (s) { st.pending.push({ sha: h.sha, body: s.note }); save(); e.log(`test request ${s.state}: ${s.id}`); if (s.toast) e.launcher.notify?.(s.toast); }
       } catch (x: any) { e.log(`test request staging failed: ${String(x?.message).slice(0, 160)}`); }
     }
     msg = `${how}: ${h.branch} ${h.sha.slice(0, 12)} ${green ? 'PASS' : 'FAIL'}`;
@@ -416,6 +439,9 @@ export async function realEnv(dry: boolean, cfgFile: string, paths: CiPaths, loc
       ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)),
     post: postComment,
     token: () => ciToken(),
+    // claims on the shared PR (claims.ts); any failure (no token, API) is 'error' = not staged this tick
+    claim: async (id, sha) => { try { return await claim({ repo: cfg.repo, pr: cfg.pr, token: ciToken(), host: hostOf(cfg), list: listComments, post: postComment, trusted: trustedOf(cfg), log: s => console.log(s) }, id, sha); } catch { return 'error'; } },
+    release: async id => { try { return await release({ repo: cfg.repo, pr: cfg.pr, token: ciToken(), host: hostOf(cfg), post: postComment }, id); } catch { return false; } },
     log: s => { const line = `${new Date().toISOString().slice(0, 19)}Z ${s}`; console.log(line); if (!dry) { try { mkdirSync(CI_DIR, { recursive: true }); appendFileSync(logFile, line.split('\n')[0] + '\n'); } catch { /* log only */ } } },
     alive: pid => { try { process.kill(pid, 0); return true; } catch (x: any) { return x.code === 'EPERM'; } },
     pid: process.pid,
@@ -509,7 +535,7 @@ export async function selfCheck(): Promise<void> {
   let r = await tick(mkEnv({ sleep: finishes(sha, good) }));
   assert.equal(r, 'done: redemptor/a aaaaaaaaaaaa PASS');
   assert.deepEqual(started, [sha]);
-  assert.equal(posted.length, 1); assert.ok(posted[0].startsWith("self-reported by the branch's own run, not a gate") && posted[0].includes('**From Alienware build**') && posted[0].includes('selftest-all: 9 PASS, 0 FAIL'));
+  assert.equal(posted.length, 1); assert.ok(posted[0].startsWith("self-reported by the branch's own run, not a gate") && posted[0].includes('**From unnamed build**') && posted[0].includes('selftest-all: 9 PASS, 0 FAIL'));
   assert.ok(![...files.keys()].some(below(join(CI, 'runs'))), 'run folder deleted');
   assert.ok(!files.has(join(CI, 'tick.lock', 'pid')), 'lock released');
   assert.equal(files.get(join(run(sha), 'stage', 'sandbox-run.ts')), undefined, 'stage deleted with the run');
@@ -634,8 +660,41 @@ export async function selfCheck(): Promise<void> {
   assert.equal(r, 'done: redemptor/m 2f3e4d5c6b00 PASS');
   assert.ok(files.has(join(CI, 'test-requests', 'pending', `redemptor-m-${'2f3e4d5c6b00'}.json`)), 'staged in pending');
   assert.ok(posted.slice(before9 + 1).some(b => b.includes('Test request staged') && b.includes("Waiting for Rodney's OK")));
-  assert.deepEqual(toasts, ['TS3 CI: test request from redemptor/m @2f3e4d5c waiting for your OK (20 min)']);
+  assert.deepEqual(toasts, ['TS3 CI (unnamed): test request from redemptor/m @2f3e4d5c waiting for your OK (20 min)']);
   assert.ok(![...files.keys()].some(k => k.includes('approved')) && !ranGit.some(c => c.includes('idle-watchdog.ts')), 'nothing enqueued');
+  // multi-host (docs/1022 §11): prefixes, host name in comments, claim retry, claim lost, timeout release
+  {
+    clock += 2 * 3600e3;   // out of the rate window
+    const shaZ = '5a6b7c8d9e'.padEnd(40, '0');
+    r = await tick(mkEnv({ dry: true, cfg: { ...cfg, host: 'lenovo', prefixes: ['duet/**'] }, heads: () => [{ branch: 'redemptor/q', sha: '7'.repeat(40), at: 1 }, { branch: 'duet/z', sha: shaZ, at: 2 }] }));
+    assert.equal(r, 'dry: would build duet/z 5a6b7c8d9e00', 'a duet-only host skips redemptor heads');
+    r = await tick(mkEnv({ dry: true, cfg: { ...cfg, host: 'alienware', prefixes: ['redemptor/**'] }, heads: () => [{ branch: 'duet/z', sha: shaZ, at: 2 }] }));
+    assert.match(r, /^idle: 0 redemptor head/, 'a redemptor-only host never builds duet heads');
+    log.length = 0;
+    r = await tick(mkEnv({ dry: true, heads: () => [{ branch: 'duet/z', sha: shaZ, at: 2 }] })); assert.match(r, /^dry: would build duet\/z/, 'no prefixes key: every prefix, as before');
+    assert.ok(log.some(l => l.startsWith('WARN: config has no "prefixes"')) && log.some(l => l.startsWith('WARN: config has no "host"')), 'old config warns');
+    const shaR = '4a5b6c7d8e'.padEnd(40, '0'), shaS = '6b7c8d9e0f'.padEnd(40, '0'), seen: string[] = [], rels: string[] = [];
+    const cfgH = { ...cfg, host: 'alienware', prefixes: ['redemptor/**'], requestTimeoutHours: 24 };
+    let verdict: 'won' | 'lost' | 'error' = 'error';
+    const claimFn: TickEnv['claim'] = async id => (seen.push(id), verdict), relFn: TickEnv['release'] = async id => (rels.push(id), true);
+    const base = (sh: string, br: string, over: Partial<TickEnv> = {}) => mkEnv({ cfg: cfgH, claim: claimFn, release: relFn, run: reqRun(true), launcher: launcher9, heads: () => [{ branch: br, sha: sh, at: 10 }], ...over });
+    const pfR = join(CI, 'test-requests', 'pending', `redemptor-r-${shaR.slice(0, 12)}.json`);
+    const p0 = posted.length;
+    r = await tick(base(shaR, 'redemptor/r', { sleep: finishes(shaR, { ...good, sha: shaR }, ++ticks + 2) }));
+    assert.equal(r, 'done: redemptor/r 4a5b6c7d8e00 PASS'); assert.ok(posted[p0].includes('**From alienware build**'), 'build comment names the host');
+    assert.ok(!files.has(pfR) && stateNow().reqRetry[shaR]?.tries === 0, 'claim API failure: nothing staged, retry queued');
+    verdict = 'won'; r = await tick(base(shaR, 'redemptor/r'));
+    assert.match(r, /^idle/); assert.ok(files.has(pfR), 'retry staged it'); assert.deepEqual(stateNow().reqRetry, {});
+    r = await tick(base(shaR, 'redemptor/r'));   // flushes the staged note
+    assert.ok(posted.some(b => b.includes('staged on host `alienware`')));
+    verdict = 'lost'; const pfS = join(CI, 'test-requests', 'pending', `redemptor-s-${shaS.slice(0, 12)}.json`), p1 = posted.length;
+    await tick(base(shaS, 'redemptor/s', { sleep: finishes(shaS, { ...good, sha: shaS }, ++ticks + 2) }));
+    assert.ok(!files.has(pfS) && !stateNow().reqRetry[shaS], 'claim lost: not staged, no retry'); assert.ok(!posted.slice(p1 + 1).some(b => b.includes('Test request')), 'a loser posts nothing about it');
+    // 25 h later, never approved: released, rejected, noted
+    clock += 25 * 3600e3; r = await tick(base(shaR, 'redemptor/r'));
+    assert.ok(rels.includes(`redemptor-r-${shaR.slice(0, 12)}`), "released"); assert.ok(!files.has(pfR) && files.has(join(CI, 'test-requests', 'rejected', `redemptor-r-${shaR.slice(0, 12)}.json`)));
+    await tick(base(shaR, 'redemptor/r')); assert.ok(posted.some(b => b.includes('timed out on host `alienware`')));
+  }
   // cleanup refuses anything outside probe-out/ci/runs
   assert.throws(() => cleanup(mkEnv(), join(R, 'probe-out', 'queue')), /refusing/);
   assert.throws(() => cleanup(mkEnv(), join(CI, 'runs')), /refusing/);

@@ -595,3 +595,4 @@ tools/ci/rea-runner.ts PURE-TRAP
 tools/ci/sandbox-launcher.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
 tools/ci/test-request.ts PURE-TRAP
+tools/ci/claims.ts PURE

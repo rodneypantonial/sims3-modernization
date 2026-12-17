@@ -6,6 +6,8 @@
 // mutant: ["result size cap off", "if (bytes > RESULT_MAX_BYTES)", "if (false)"]
 // mutant: ["result sha not compared", "if (o.sha !== expectSha)", "if (false)"]
 // mutant: ["unknown result key accepted", "const extra = Object.keys(o).filter(k => !RESULT_KEYS.includes(k));", "const extra: string[] = [];"]
+// mutant: ["prefix filter off", "!c.prefixes || c.prefixes.some(p => branch.startsWith(p.slice(0, -2)))", "true"]
+// mutant: ["host default changed", "c.host ?? 'unnamed'", "c.host ?? 'x'"]
 // mutant: ["verdict set widened", "!VERDICTS.includes(b.verdict)", "typeof b.verdict !== 'string'"]
 // mutant: ["count upper bound off", "n <= max", "true"]
 // mutant: ["too many failing lines accepted", "o.failing.length > FAILING_MAX", "false"]
@@ -61,13 +63,21 @@ export type ReaEdition = { project: string; name: string; program: string; manag
 export type Config = {
   repo: string; pr: number; git: string; steamRefDir: string; eaRefDir?: string; toolsDir: string; tokenFile: string;
   runsPerHour: number; timeoutMin: number; maxOutMB: number; memoryMB: number; testRequestMaxMin?: number; allowedUtcHours?: number[];
+  host?: string; prefixes?: string[]; requestTimeoutHours?: number; claimAuthors?: string[];   // multi-host (docs/1022 §11)
   rea?: { headless: string; editions: Partial<Record<'steam167' | 'ea169' | 'retail167', ReaEdition>> };
 };
+export const HOST = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export const PREFIX = /^[a-z0-9][a-z0-9-]{0,30}\/\*\*$/;
+// host name of this machine in comments and claims; installs without the key get a neutral name (and the poller warns)
+export const hostOf = (c: Pick<Config, 'host'>) => c.host ?? 'unnamed';
+// no prefixes key = every prefix (today's behaviour of old installs)
+export const prefixOk = (c: Pick<Config, 'prefixes'>, branch: string) => !c.prefixes || c.prefixes.some(p => branch.startsWith(p.slice(0, -2)));
+export const configWarnings = (c: Pick<Config, 'host' | 'prefixes'>): string[] => [...(c.host ? [] : ['config has no "host": using "unnamed" in comments and claims (set host in config.json, docs/1022 §11)']), ...(c.prefixes ? [] : ['config has no "prefixes": building and serving every redemptor/** and duet/** branch (set prefixes in config.json, docs/1022 §11)'])];
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 export function parseConfig(text: string, platform = process.platform): Config {
   const o = JSON.parse(text), bad: string[] = [];
   const path = (k: string, v: unknown, need = true) => { if (v === undefined && !need) return; if (typeof v !== 'string' || !absPathOk(v, platform)) bad.push(`${k}: absolute path without special characters`); };
-  const allowed = ['repo', 'pr', 'git', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'testRequestMaxMin', 'allowedUtcHours', 'rea'];
+  const allowed = ['repo', 'pr', 'git', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'testRequestMaxMin', 'allowedUtcHours', 'rea', 'host', 'prefixes', 'requestTimeoutHours', 'claimAuthors'];
   for (const k of Object.keys(o)) if (!allowed.includes(k)) bad.push(`unknown key ${k}`);
   if (typeof o.repo !== 'string' || !REPO.test(o.repo)) bad.push('repo: owner/name');
   if (!int(o.pr, 1, 1e7)) bad.push('pr: a PR number');
@@ -80,6 +90,12 @@ export function parseConfig(text: string, platform = process.platform): Config {
   if (!int(o.memoryMB, 2048, 32768)) bad.push('memoryMB: 2048-32768');
   o.testRequestMaxMin ??= 180;
   if (!int(o.testRequestMaxMin, 15, 1440)) bad.push('testRequestMaxMin: 15-1440 (estimated minutes a staged game test request may take)');
+  // host identity: a short name (goes into PR comments and claims) and the branch prefixes this host builds and serves; both optional for old installs (see hostOf / prefixOk)
+  if (o.host !== undefined && !(typeof o.host === 'string' && HOST.test(o.host))) bad.push('host: 1-32 of a-z, 0-9, - (for example alienware)');
+  if (o.prefixes !== undefined && !(Array.isArray(o.prefixes) && o.prefixes.length >= 1 && o.prefixes.length <= 8 && o.prefixes.every((x: unknown) => typeof x === 'string' && PREFIX.test(x)))) bad.push('prefixes: 1-8 entries like "redemptor/**"');
+  o.requestTimeoutHours ??= 24;
+  if (!int(o.requestTimeoutHours, 1, 720)) bad.push('requestTimeoutHours: 1-720 (an unapproved test request is released for another host after this long)');
+  if (o.claimAuthors !== undefined && !(Array.isArray(o.claimAuthors) && o.claimAuthors.length <= 8 && o.claimAuthors.every((x: unknown) => typeof x === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(x)))) bad.push('claimAuthors: GitHub logins whose claim comments count (default: the repo owner)');
   if (o.allowedUtcHours !== undefined && !(Array.isArray(o.allowedUtcHours) && o.allowedUtcHours.length <= 24 && o.allowedUtcHours.every((h: unknown) => int(h, 0, 23)))) bad.push('allowedUtcHours: hours 0-23');
   if (o.rea !== undefined) {
     path('rea.headless', o.rea?.headless);
@@ -169,8 +185,8 @@ export function parseResult(raw: string | Uint8Array, expectSha: string, known?:
 // the one comment per head sha (docs/1022 §4, rule 3): the self-reported line first (Q8: a branch's own run is never a gate; only a
 // laptop rebuild of the package sha256 counts), the heading, sha, both builds, selftest counts, first failing lines; nothing else
 export const SELF_REPORTED = `self-reported by the branch's own run, not a gate`;
-export function buildComment(o: { sha: string; branch: string; parsed?: Parsed; problem?: string }): string {
-  const L = [`${SELF_REPORTED} (only a laptop rebuild of the package sha256 counts)`, '', '**From Alienware build**', '', `sha \`${o.sha.slice(0, 12)}\` on \`${safeLine(o.branch, 100)}\``];
+export function buildComment(o: { sha: string; branch: string; parsed?: Parsed; problem?: string; host?: string }): string {
+  const L = [`${SELF_REPORTED} (only a laptop rebuild of the package sha256 counts)`, '', `**From ${o.host ?? 'unnamed'} build**`, '', `sha \`${o.sha.slice(0, 12)}\` on \`${safeLine(o.branch, 100)}\``];
   if (o.problem) L.push(`- run: FAIL (${safeLine(o.problem, 160)})`);
   if (o.parsed && !o.parsed.ok) L.push(`- result: FAIL (result.json refused: ${safeLine(o.parsed.why, 160)})`);
   if (o.parsed?.ok) {
@@ -296,6 +312,23 @@ export const postComment: Post = async (repo, pr, body, token) => {
   return { ok: res.ok, status: res.status };
 };
 
+// PR comments of the shared channel, oldest first (claims read these); paged, 100 each, at most 50 pages. ok=false on any API failure.
+export type Cmt = { id: number; body: string; login: string };
+export type List = (repo: string, pr: number, token: string) => Promise<{ ok: boolean; comments: Cmt[] }>;
+export const listComments: List = async (repo, pr, token) => {
+  if (!REPO.test(repo) || !int(pr, 1, 1e7) || !TOKEN.test(token)) throw new Error('bad repo, PR or token');
+  const all: Cmt[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const res = await fetch(`https://api.github.com/repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'ts3-ci-poller' } });
+    if (!res.ok) return { ok: false, comments: [] };
+    const arr = await res.json() as any[];
+    for (const c of arr) all.push({ id: Number(c.id), body: String(c.body ?? ''), login: String(c.user?.login ?? '') });
+    if (arr.length < 100) return { ok: true, comments: all.sort((a, b) => a.id - b.id) };
+  }
+  return { ok: false, comments: [] };   // more than 5000 comments: refuse rather than decide on a partial list
+};
+
 // ---------- self-check ----------
 export function selfCheck(): void {
   const sha = 'a'.repeat(40);
@@ -315,6 +348,12 @@ export function selfCheck(): void {
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, timeoutMin: 45 }), 'win32'), /timeoutMin/);
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, steamRefDir: 'C:\\x & y' }), 'win32'), /steamRefDir/);
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, extra: 1 }), 'win32'), /unknown key/);
+  // multi-host keys
+  const mh = parseConfig(JSON.stringify({ ...cfg, host: 'lenovo', prefixes: ['duet/**'] }), 'win32');
+  assert.deepEqual([hostOf(mh), prefixOk(mh, 'duet/x'), prefixOk(mh, 'redemptor/x'), mh.requestTimeoutHours, configWarnings(mh)], ['lenovo', true, false, 24, []]);
+  assert.deepEqual([hostOf(c), prefixOk(c, 'redemptor/x'), prefixOk(c, 'duet/x'), configWarnings(c).length], ['unnamed', true, true, 2], 'old config: all prefixes, two warnings');
+  for (const bad of [{ host: 'Lenovo' }, { host: 'a b' }, { prefixes: [] }, { prefixes: ['duet/*'] }, { prefixes: ['../**'] }, { requestTimeoutHours: 0 }, { claimAuthors: ['a b'] }]) assert.throws(() => parseConfig(JSON.stringify({ ...cfg, ...bad }), 'win32'), /host|prefixes|requestTimeoutHours|claimAuthors/, JSON.stringify(bad));
+  assert.ok(prefixOk({ prefixes: ['redemptor/**', 'duet/**'] }, 'duet/a/b') && !prefixOk({ prefixes: ['duet/**'] }, 'duetx/a'));
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, git: 'git' }), 'win32'), /git: absolute path/);
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, git: undefined }), 'win32'), /git: absolute path/);
   assert.throws(() => parseConfig(JSON.stringify({ ...cfg, rea: { headless: 'C:\\g\\analyzeHeadless.bat', editions: { steam167: { project: 'C:\\p', name: 'TS3', program: 'TS3W.exe & x' } } } }), 'win32'), /plain file names/);
@@ -373,7 +412,7 @@ export function selfCheck(): void {
   assert.ok(parseResult(JSON.stringify({ ...good, failing: Array(20).fill('x') }), sha).ok, '20 lines are fine');
   // comment
   const body = buildComment({ sha, branch: 'redemptor/x', parsed: p });
-  assert.ok(body.startsWith("self-reported by the branch's own run, not a gate") && body.split('\n')[2] === '**From Alienware build**', body);
+  assert.ok(body.startsWith("self-reported by the branch's own run, not a gate") && body.split('\n')[2] === '**From unnamed build**', body);
   assert.ok(body.includes('ts3fixes Steam 1.67: PASS (70 s), package sha256 `bbbbbbbbbbbb`') && body.includes('900 PASS, 1 FAIL, 0 TIMEOUT, 12 SKIP') && body.includes('steam: mods/ts3fixes/src/Sample.cs:12 CS1002'));
   assert.ok(body.includes('(1 failing line(s) withheld') && !body.includes('fence'));
   assert.equal((body.match(/```/g) ?? []).length, 2, 'one fence, closed');
