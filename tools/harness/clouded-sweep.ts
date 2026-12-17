@@ -67,7 +67,21 @@ export const capNote = (log: string) => /ts3fixes: cloudedborn lines capped at \
 // a first try that lags (rc=-7, census=none: preload or placeholders in flight, docs/370 sec. 58) is retried by the game on its backoff: judge the retry, not the lag
 export const pageInLag = (l: string) => / rc=-7 /.test(l) && /census=none\b/.test(l);
 export const pageInFinalLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l));
+// AW34 (ip-clouded-sweep-1215, Nautical Museum 0x08F30052956C2AB0 "no pagein line in 120 s"): a counted retry refusal ends a page-in
+// too (no "pagein lot=" line follows it; the generic page-in FAIL below names it), and a first refusal read as a lag (rc=-7 census=none)
+// is retried only when someone asks again: with the fill held (repro "hold") and the sliced one-shot recloud-in nobody did. The sweep
+// asks again after the 5 s backoff, at most REASKS times; a stall then names the lot's page-in state (recloud-instate) and its last lines.
+export const pageInRetryRefused = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein-retry-refused lot=0x${hex} `));
+export const pageInLagLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`cloudedborn: pagein lot=0x${hex} `) && pageInLag(l));
+export const lotTail = (log: string, hex: string, n = 2) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`)).slice(-n);
+export const REASK_AFTER_MS = 8000, REASKS = 2;
 export const recloudInLine = (log: string, hex: string) => log.split(/\r?\n/).find(l => l.includes(`recloud in lot=0x${hex} `));
+// an early lot (play paged it in before the sweep asked, maybe before the sweep's start: ip 12-15 lot 0x08F30052956C2AB0): its
+// latest page-in line in the whole job's log, after its latest "recloud out" (an older in line before that is a stale one)
+export const latestInLine = (log: string, hex: string) => {
+  const out = log.lastIndexOf(`recloud out lot=0x${hex} `);
+  return log.slice(out < 0 ? 0 : out).split(/\r?\n/).findLast(l => (l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)) || l.includes(`recloud in lot=0x${hex} `));
+};
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
 // "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
 export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l);
@@ -152,6 +166,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   const act = await d.ag('reflect_get', { path: 'Sims3.Gameplay.CAS.Household.ActiveHousehold.Name' });
   const activeHh = act.ok && typeof act.result === 'string' ? act.result : null;   // null = unknown: every household lot counts as household
   const clouded: { id: string; hh?: string; name?: string }[] = [];
+  // AW34: play's own page-in of a lot listed as clouded is judged from here (before its CbIndex read), not from after the snapshot
   const nameCount = new Map<string, number>();
   for (const l of lots.result) nameCount.set(String(l.name), (nameCount.get(String(l.name)) ?? 0) + 1);
   for (const l of lots.result) {
@@ -218,7 +233,6 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   // the preload ring keeps lots near the household in and refuses their re-cloud while they stay near: off for the sweep (own repros test it)
   const ring = (op: string) => d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.CloudedPreloadCheck', args: [op] });
   await ring('off');
-  const fromSweep = d.logEnd();
   const scriptErrs = () => d.scriptErrors?.() ?? 0;
   let i = 0;
   const work = [...todo], retried = new Set<string>();   // a transient refusal re-queues its lot once at the end
@@ -247,7 +261,31 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     };
     // right after a sliced drop the page-in waits out the flush settle window (RecloudCore.kFlushSettleUs): deferred, it starts on its own
     const startedOrDeferred = (t: string) => /started 1| deferred [1-9]/.test(t);
-    let refNote = '';
+    let refNote = '', reAsks = 0;
+    // AW34: where the lot's page-in stands when a wait ran out (read only op), and the last lines that name it
+    const stallNote = async () => {
+      const st = await call(`recloud-instate:${hex}`), tail = lotTail(d.logSince(from), hex).map(l => one(l, 160));
+      return `; state: ${st.ok && /^recloud: instate /.test(text(st)) ? one(text(st).replace(/^recloud: instate lot=0x[0-9A-F]{16} /, ''), 420) : 'n/a'}; last: ${tail.length ? tail.join(' | ') : 'no line names the lot'}`;
+    };
+    // wait for the first page-in's line (final, re-cloud in, or a counted retry refusal); a lag line is asked again (AW34)
+    const waitPageIn = async (from0: number, earlyLot = false): Promise<string | null> => {
+      const end = d.now() + pageInMs;
+      let lagAt = 0;
+      for (;;) {
+        const log = d.logSince(from0), f = earlyLot ? latestInLine(log, hex) : (pageInFinalLine(log, hex) ?? recloudInLine(log, hex) ?? pageInRetryRefused(log, hex));
+        if (f) return f;
+        if (reAsks < REASKS && pageInLagLine(log, hex)) {
+          if (!lagAt) lagAt = d.now();
+          else if (d.now() - lagAt >= REASK_AFTER_MS) {
+            reAsks++; lagAt = 0;
+            const r = await call(`recloud-in:${hex}`);
+            d.out(`sweep 0x${hex}: page-in refused once (rc=-7 census=none), asked again ${reAsks}/${REASKS}: ${one(text(r), 160)}`);
+          }
+        }
+        if (d.now() > end) return null;
+        await d.sleep(poll);
+      }
+    };
     const runLot = async (): Promise<LotResult | 'retry'> => {
       if (lot.hh && (activeHh === null || lot.hh === activeHh)) return mk('SKIP', `household lot (${lot.hh}${activeHh === null ? ', active household unknown' : ''}): held, never re-clouded`);
       const simsOf = async (): Promise<SimRow[] | null> => { if (!a.simCheck || !lot.name) return null; const r = await d.ag('sims_activity'); return r.ok && Array.isArray(r.result) ? r.result : null; };
@@ -267,8 +305,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         early = true;
       }
       // a lot re-clouded before the sweep (the repro's own recloud step) answers with the "recloud in" line, never "pagein" (CbFinish -> RcFinish)
-      const l1 = isRetry ? 'retry' : await waitLine(early ? fromSweep : from, log => pageInFinalLine(log, hex) ?? recloudInLine(log, hex), pageInMs);
-      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}`);
+      const l1 = isRetry ? 'retry' : await waitPageIn(early ? 0 : from, early);
+      if (!l1) return mk('FAIL', `page-in stalled: no pagein line in ${pageInMs / 1000} s${capNote(d.logSince(0))}${reAsks ? ` (asked again ${reAsks}x after rc=-7)` : ''}${await stallNote()}`);
       if (!pageInOk(l1) && !(recloudInLine(l1, hex) && recloudInOk(l1))) return mk('FAIL', `page-in ${one(l1.slice(Math.max(0, l1.search(/pagein|recloud in/))), 300)}`);
       }
       if (!isRetry) await lane('in');
@@ -301,7 +339,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         if (!still?.ok || Number(still.result) >= 0) return mk('FAIL', `re-cloud page-in refused: ${one(text(pi2))}`);
       }
       const l2 = await waitLine(fromB, log => recloudInLine(log, hex), pageInMs);
-      if (!l2) return mk('FAIL', `re-cloud page-in stalled: no "recloud in" line in ${pageInMs / 1000} s`);
+      if (!l2) return mk('FAIL', `re-cloud page-in stalled: no "recloud in" line in ${pageInMs / 1000} s${await stallNote()}`);
       if (!recloudInOk(l2)) return mk('FAIL', one(l2.slice(l2.indexOf('recloud in')), 400));
       await lane('back');
       if (simsBefore) {   // stuck-Sim check: read again after a short settle, judge the Sims that did not move across the cycle
@@ -359,6 +397,13 @@ async function selfTest() {
   assert.ok(pageInOk(pin) && pageInLine(pin, '00000000000000FF') === pin);
   assert.ok(!pageInOk(pin.replace('census=equal', 'census=differs')) && !pageInOk(pin.replace('rc=0', 'rc=-7')));
   // EA fold china-quit-stone 12-10: a lagging first try (real line) is not the verdict; the retry's line is
+  { // ip 12-15: play's recloud in line before the sweep's start is the early lot's answer; a stale in line before a later out is not
+    const h = '08F30052956C2AB0', inL = 'ts3fixes: recloud in lot=0x' + h + ' census=equal objects=196/196 pose=equal';
+    assert.equal(latestInLine('a\n' + inL + '\nb', h), inL);
+    assert.equal(latestInLine(inL + '\nts3fixes: recloud out lot=0x' + h + ' objects=196', h), undefined);
+    assert.equal(latestInLine('ts3fixes: cloudedborn: pagein lot=0x' + h + ' why=recloud-in rc=-7 ms=0.4 objects=-1 census=none', h), undefined);
+    assert.equal(latestInLine('ts3fixes: recloud in lot=0x' + h + ' census=differs\n' + inL, h), inL);
+  }
   const lag = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=recloud-in rc=-7 ms=0.4 objects=-1 vanilla=949 worth=0 vanilla-worth=393488 census=none';
   const retry = 'ts3fixes: cloudedborn: pagein lot=0xADE50029638144F0 why=must-load: near a household Sim rc=0 ms=0.5 passes=61 objects=949 vanilla=949 random=0 worth=393488 vanilla-worth=393488 census=equal';
   assert.ok(pageInLag(lag) && !pageInLag(retry) && !pageInLag(pin));
@@ -416,6 +461,7 @@ async function selfTest() {
     if (cmd === 'lane_check') return { ok: true, result: args.lot === '2' ? 'N/A: no alarms' : 'alarms ok ' + args.lot };
     if (args?.path === 'Ts3Fixes.Fixes.CbIndex') return { ok: true, result: clouded.has(args.args[0]) ? 0 : -1 };
     const op: string = args.args[0];
+    if (op.startsWith('recloud-instate:')) return { ok: true, result: `recloud: instate lot=0x${op.slice(16)} clouded=${clouded.has(String(Number(BigInt('0x' + op.slice(16))))) ? 1 : 0} sliced=1 queued=0 flight=0 queue=0 loading=0 check=none backoff-s=0 fails=0 settle=none` };
     if (op.startsWith('recloud-in:')) {
       const id = String(Number(BigInt('0x' + op.slice(11))));
       if (id === '6' && clouded.delete('6')) { log += `cloudedborn: pagein lot=0x${hx(6)} why=clouded-create rc=0 ms=5.0 passes=1 objects=9 vanilla=9 random=0 worth=1 vanilla-worth=1 census=equal\n`; return { ok: true, result: 'recloud: in asked 1 started 0 pending 0' }; }
@@ -438,7 +484,7 @@ async function selfTest() {
   const r = await cloudedSweep({ world: 'Fake', pageInS: 10, laneSteps: lane }, deps);
   const k = Object.fromEntries(r.rows.map(x => [x.id, x.kind]));
   assert.deepEqual(k, { 1: 'PASS', 2: 'FAIL', 3: 'SKIP', 4: 'SKIP', 5: 'FAIL', 6: 'PASS' }, JSON.stringify(r.rows));
-  assert.match(r.rows.find(x => x.id === '5')!.detail, /page-in stalled/);
+  assert.match(r.rows.find(x => x.id === '5')!.detail, /page-in stalled: no pagein line in 10 s; state: clouded=1 sliced=1 queued=0 flight=0 .*; last: no line names the lot/);   // AW34: the stall names where it stands
   assert.match(r.rows.find(x => x.id === '6')!.detail, /first page-in by play/);
   assert.match(r.rows.find(x => x.id === '4')!.detail, /rabbit hole/);
   assert.equal(r.rows.find(x => x.id === '1')!.na, 1);              // gate off = N/A, never FAIL
@@ -491,6 +537,50 @@ async function selfTest() {
     assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
     clouded.clear(); for (const x of keep) clouded.add(x);
   }
+  // AW34 (IP Nautical Museum stall): a first refusal read as a lag (rc=-7 census=none, the f == 1 line of CbPageIn) is asked again after the
+  // backoff: the retry pages it in (PASS), is refused (pagein-retry-refused: FAIL naming it, no stall), or stays silent (stall after 2 asks)
+  for (const [second, want, re, asksWant] of [['ok', 'PASS', /census=equal/, 2], ['retry', 'FAIL', /^page-in pagein-retry-refused lot=0x0000000000000001 why=recloud-in rc=-7 tries=2/, 2],
+    ['none', 'FAIL', /^page-in stalled: no pagein line in 30 s \(asked again 2x after rc=-7\); state: clouded=1 .*; last: .*census=none/, 3]] as const) {
+    const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    let asks = 0;
+    const agLag = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] !== `recloud-in:${hx(1)}` || !clouded.has('1')) return ag(cmd, args);
+      asks++;
+      if (asks === 1) log += `ts3fixes: cloudedborn: pagein lot=0x${hx(1)} why=recloud-in rc=-7 ms=0.4 objects=-1 vanilla=12 worth=0 vanilla-worth=900 census=none\n`;
+      else if (second === 'ok') { clouded.delete('1'); log += `ts3fixes: cloudedborn: pagein lot=0x${hx(1)} why=recloud-in rc=0 ms=5.0 passes=1 objects=12 vanilla=12 random=0 worth=900 vanilla-worth=900 census=equal\n`; }
+      else if (second === 'retry') log += `ts3fixes: cloudedborn: pagein-retry-refused lot=0x${hx(1)} why=recloud-in rc=-7 tries=2 next-s=9\n`;
+      return { ok: true, result: 'recloud: in asked 1 started 1 pending 0 deferred 0' };
+    };
+    const o: string[] = [];
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 30 }, { ...deps, ag: agLag, out: l => o.push(l) });
+    assert.deepEqual(rr.rows.map(x => x.kind), [want], JSON.stringify(rr.rows));
+    assert.match(rr.rows[0].detail, re, rr.rows[0].detail);
+    assert.equal(asks, asksWant, second);
+    assert.ok(o.some(l => l === `sweep 0x${hx(1)}: page-in refused once (rc=-7 census=none), asked again 1/2: recloud: in asked 1 started 1 pending 0 deferred 0`), o.join(' | '));
+    clouded.clear(); for (const x of keep) clouded.add(x);
+  }
+  // AW34: a lot the sliced queue leaves out (save guard) is named in the answer: page-in refused, not a stall
+  { const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    const agNq = async (cmd: string, args?: any): Promise<AgRes> => args?.args?.[0] === `recloud-in:${hx(1)}`
+      ? { ok: true, result: `recloud: in asked 1 started 0 pending 0 deferred 0 in lot=0x${hx(1)} not queued: save-guard-hold` } : ag(cmd, args);
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agNq, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => x.kind), ['FAIL']); assert.match(rr.rows[0].detail, /^page-in refused: .* not queued: save-guard-hold/);
+    clouded.clear(); for (const x of keep) clouded.add(x); }
+  // AW34: play paged a listed lot in between the listing and the snapshot: its line counts (from before the CbIndex reads)
+  { const keep = [...clouded];
+    clouded.clear(); clouded.add('6');
+    let firstIn = true;
+    const agEarly = async (cmd: string, args?: any): Promise<AgRes> => {
+      if (args?.args?.[0] === `recloud-in:${hx(6)}` && firstIn) { firstIn = false; return { ok: true, result: 'recloud: in asked 1 started 0 pending 0 deferred 0' }; }   // not clouded: CbIndex < 0, not asked
+      if (cmd === 'reflect_call' && args?.path === 'Ts3Fixes.Fixes.CloudedPreloadCheck' && clouded.delete('6'))
+        log += `ts3fixes: cloudedborn: pagein lot=0x${hx(6)} why=must-load: visitor rc=0 ms=5.0 passes=1 objects=9 vanilla=9 random=0 worth=1 vanilla-worth=1 census=equal\n`;
+      return ag(cmd, args);
+    };
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agEarly, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => x.kind), ['PASS'], JSON.stringify(rr.rows)); assert.match(rr.rows[0].detail, /first page-in by play/);
+    clouded.clear(); for (const x of keep) clouded.add(x); }
   // busy sim (EA fold china-quit-stone 12-10): play paged lot 1 in first, the CbIndex check answers "no reply" then
   // "still pending" before it lands, and alive() is false once: still a PASS, the sweep goes on
   { const keep = [...clouded];
@@ -628,6 +718,9 @@ async function selfTest() {
 
 if (process.argv.includes('--self-test') && import.meta.main) await selfTest();   // also imported by repro.ts / verdict.ts
 // mutants for gate-check --run-mutants (check: its --self-test)
+// mutant: ["early lot keeps a stale in line","log.slice(out < 0 ? 0 : out).split","log.split"]
+// mutant: ["early lot reads the first in line",".findLast(l => (l.includes(`cloudedborn",".find(l => (l.includes(`cloudedborn"]
+// mutant: ["early lot reads a lag line","hex} `) && !pageInLag(l)) || l.includes(`recloud in","hex} `)) || l.includes(`recloud in"]
 // mutant: ["lot id rounded","BigInt(id).toString(16)","Number(id).toString(16)"]
 // mutant: ["late page-in read as a result","l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)","l.includes(`cloudedborn: pagein lot=0x${hex} `)"]
 // mutant: ["pose differs passes","/census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l)","/census=equal/.test(l)"]
@@ -635,3 +728,6 @@ if (process.argv.includes('--self-test') && import.meta.main) await selfTest(); 
 // mutant: ["page-in census passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/ rc=0 /.test(l)"]
 // mutant: ["permanent refusal retried","!refusedSkip(t) && /^recloud: recloud refused","/^recloud: recloud refused"]
 // mutant: ["ended sweep resumes","s.begun && !s.ended","s.begun"]
+// mutant: ["retry refusal ignored","?? recloudInLine(log, hex) ?? pageInRetryRefused(log, hex)","?? recloudInLine(log, hex)"]
+// mutant: ["lag never asked again","if (reAsks < REASKS && pageInLagLine(log, hex)) {","if (false) {"]
+// mutant: ["lag asked without end","if (reAsks < REASKS && pageInLagLine(log, hex)) {","if (pageInLagLine(log, hex)) {"]

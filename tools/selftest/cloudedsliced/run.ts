@@ -114,6 +114,14 @@ if (!/sCbChecks\.Add\(k\);\s+RtIn\(id, why\);[^\n]*\n\s+try \{ FailMemoPageIn\(i
     ['cancel misses', 'if (idOf(q[i]) == id) { q.RemoveAt(i); n++; }', 'if (idOf(q[i]) == id) { n++; }'],
     ['purge keeps stale', 'if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; }', 'if (false) { q.RemoveAt(i); n++; }'],
     ['purge drops live', 'if (!live(idOf(q[i]))) { q.RemoveAt(i); n++; }', 'if (live(idOf(q[i]))) { q.RemoveAt(i); n++; }'],
+    // AW34 (sweep page-in stall): the silent ends of a sliced ask
+    ['want: hold ignored', 'if (sgHold) return "save-guard-hold";', ''],
+    ['want: stuck drop ignored', 'if (dropStuck) return "recloud-drop-stuck";', ''],
+    ['want: deferred row queued', 'if (saveLoadDeferred) return "save-load-deferred";', ''],
+    ['lag never requeued', 'return settling && stillClouded && !queued;', 'return false;'],
+    ['refusal requeued', 'return settling && stillClouded && !queued;', 'return stillClouded && !queued;'],
+    ['whole lot requeued', 'return settling && stillClouded && !queued;', 'return settling && !queued;'],
+    ['second entry', 'return settling && stillClouded && !queued;', 'return settling && stillClouded;'],
   ];
   let killed = 0;
   for (const [name, from, to] of mutants) {
@@ -144,6 +152,32 @@ const cases: [RegExp, string, boolean][] = [
   [reAct, 'sliced-pagein: activated lot=0x7D6F001A00D62480 ticks=1 max-tick-ms=612.4 hidden=0 restored=0 total-ms=1840 path=single', false],
 ];
 for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on "${l}" should be ${want}`);
+// AW34: the sweep's readers of the new lines (tools/harness/clouded-sweep.ts) match what the code writes
+{
+  const lagL = lines.find((l) => l.startsWith('cloudedborn: pagein-lag ')) ?? '', rqL = lines.find((l) => l.startsWith('sliced-pagein: requeued ')) ?? '', nqL = lines.find((l) => l.startsWith('recloud: in lot=')) ?? '';
+  if (!/^cloudedborn: pagein-lag lot=0x08F30052956C2AB0 lag=view why=recloud-in path=sliced \(tried again, no failure counted\)$/.test(lagL)) fail('lag line: ' + lagL);
+  if (!/^sliced-pagein: requeued lot=0x08F30052956C2AB0 lag=view tries=1$/.test(rqL)) fail('requeue line: ' + rqL);
+  if (!/^recloud: in lot=0x08F30052956C2AB0 not queued: save-guard-hold$/.test(nqL)) fail('not-queued line: ' + nqL);
+}
+// AW34 wiring: SpiWantLot's test is WantNo; the harness names a left-out lot instead of counting it; a settle wait marks sCbLagId and
+// logs once per run; both sliced starts requeue a lag; the state op is read only
+{
+  if (!sl.includes('if (id == 0 || CbIndex(id) < 0 || sSpiLoading.ContainsKey(id) || SpiWantNo(id) != null) return;')) fail('SpiWantLot: WantNo decides what is left out');
+  if (!sl.includes('static string SpiWantNo(ulong id) { return CloudedSlicedCore.WantNo(SgHold(id), SgWait(id), RcDropStuck(id), CslDeferred(id)); }')) fail('SpiWantNo: hold, wait, stuck drop, deferred row');
+  const rin = between(src('CloudedRecloud.cs'), 'if (op == "recloud-in" || op.StartsWith("recloud-in:"))', 'if (op == "recloud-poll")');
+  if (!rin.includes('string no = SpiOn() && !CslDeferred(id) ? SpiWantNo(id) : null;') || !rin.includes('if (no != null) { string nl = CloudedSlicedCore.NotQueuedLine(id, no); DiagLine(nl); notQ += " " + nl.Substring(9); continue; }')
+    || rin.indexOf('if (no != null)') > rin.indexOf('SpiWantLot(id,')) fail('recloud-in: a left-out lot is named before the ask and never counted as started');
+  const set = pin.indexOf('st[0]++; sCbLagId = id; return false;'), ll = pin.indexOf('CbDiag(CloudedSlicedCore.LagLine(id, CloudedCore.LagName(lag), why, spi));');
+  if (set < 0 || ll < 0 || ll > set || !pin.slice(Math.max(0, ll - 120), ll).includes('if (st == null) {')) fail('CbPageIn settle wait: one lag line per run, sCbLagId set');
+  const fin = between(sl, 'static void SpiFinishFlight(int rc, string why)', 'static void SpiRequeueLag(');
+  if (!fin.includes('sCbLagId = 0;\n            if (!CbPageIn(id, w.Why)) { SpiRequeueLag(w); return; }')) fail('SpiFinishFlight: a settle wait goes back in the queue');
+  if (!between(sl, 'static bool SpiStart(SpiWant w, double tickMs, bool paused)', 'static void SpiModeGate()').includes('sCbLagId = 0;\n            bool inNow = CbPageIn(id, w.Why);\n            if (!inNow) SpiRequeueLag(w);')) fail('SpiStart single path: a settle wait goes back in the queue');
+  const rq = between(sl, 'static void SpiRequeueLag(SpiWant w)', 'static bool SpiSliceRest(');
+  if (!rq.includes('bool settling = sCbLagId == w.Id;') || !rq.includes('sCbLagId = 0;') || !rq.includes('w.Lagged = true;')) fail('SpiRequeueLag: only the settle wait of this lot, flag cleared, retries marked');
+  if (!sl.includes('if (w.Prio == CloudedSlicedCore.kPrioRing && !w.Lagged) { PatchCounters()[6027]++;')) fail('a lag retry is no new preload request (6027)');
+  const stl = between(sl, 'static string SpiStateLine(ulong id)', 'static Dictionary<ulong, bool> SpiVector(');
+  if (/\.(Add|Remove|Clear)\(|\+\+|= true|= false/.test(stl.replace(/==|!=/g, ''))) fail('SpiStateLine is read only');
+}
 const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-sliced-pagein-1207.json');
 if (!existsSync(qf)) fail('queue clouded-sliced-pagein-1207 missing');
 else {

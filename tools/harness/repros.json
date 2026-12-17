@@ -219953,7 +219953,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {"cmd": "game_state", "path": "sub_state", "maxS": 150}
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -220151,7 +220152,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 85}
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -220282,7 +220284,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 100}
         },
         "soft": true
       },

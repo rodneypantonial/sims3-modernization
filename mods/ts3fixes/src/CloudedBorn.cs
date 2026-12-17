@@ -1770,7 +1770,12 @@ namespace Ts3Fixes
                 return true;
             }
             // docs/370 §58: a lag is no failure: tried again next frame, no backoff, no line (rc1i/rerun19: 14 vacant lots -7 at Play)
-            if (CloudedCore.SettleWait(st == null ? 0 : st[0], lag)) { if (st == null) sCbSettle[id] = st = new int[] { 0, lag }; st[0]++; return false; }
+            // AW34: was silent; one line per settle run, and sCbLagId tells the sliced flight (SpiRequeueLag) that nobody else asks again
+            if (CloudedCore.SettleWait(st == null ? 0 : st[0], lag))
+            {
+                if (st == null) { sCbSettle[id] = st = new int[] { 0, lag }; CbDiag(CloudedSlicedCore.LagLine(id, CloudedCore.LagName(lag), why, spi)); }
+                st[0]++; sCbLagId = id; return false;
+            }
             sCbSettle.Remove(id);
             // the wait for a household ended without one: the lot would stay empty for good (NEVER_LOG)
             if (lag == CloudedCore.kLagHousehold) DiagLine("cloudedborn: no-household refused lot=0x" + id.ToString("X16") + " why=" + why);
