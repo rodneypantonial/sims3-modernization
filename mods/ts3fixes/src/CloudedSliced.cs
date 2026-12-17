@@ -304,7 +304,7 @@ namespace Ts3Fixes
             w.Lagged = true;   // its retries are no new preload request (counter 6027, preload line)
             sSpiQueue.Add(w);
             int[] st; sCbSettle.TryGetValue(w.Id, out st);
-            // no counter slot yet (AW34 needs one; registry.md is reserved by the orchestrator): the line is once per settle run
+            PatchCounters()[9577]++;   // [9577] sliced flights requeued after a settle wait; the line is once per settle run
             if (st != null && st[0] == 1) DiagLine(CloudedSlicedCore.RequeueLine(w.Id, CloudedCore.LagName(st[1]), st[0]));
         }
 
