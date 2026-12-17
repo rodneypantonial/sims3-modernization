@@ -8,7 +8,7 @@
 //   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
 //   Cap 150k, warning at 110k (docs/1023 U1); model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 150k.
 //   Main session (no agent_id): reads its own transcript_path; warning at 120k on every call, at 180k Agent and SendMessage are denied (start a new session from STATUS.md/PLAN.md).
-//   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
+//   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log/stash (bare, push, list, show), docs/handoff + memory handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
 // STATUS.md (CLAUDE.md "Status"): the main session reads it by shell and edits it itself; it sits at a checkout's root, never under docs/ etc.
 // Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
 // Fail open: any hook error or unknown input allows, with a stderr note.
@@ -218,7 +218,7 @@ export function writePathOk(file: string, ctx: Pick<Ctx, 'home' | 'tmp'>): boole
 }
 
 // Past the cap: git add|commit|push|status|diff|log only (leading -C/-c options ok), no chaining outside quotes/heredoc.
-const CAP_GIT = /^git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(add|commit|push|status|diff|log)(\s|$)/;
+const CAP_GIT = /^git(\s+-C\s+\S+|\s+-c\s+\S+)*\s+(add|commit|push|status|diff|log|stash(?=\s+(push|list|show)\b|\s*$))(\s|$)/;
 export function capShellOk(cmd: string): boolean {
   // heredoc / PowerShell here-string bodies (commit messages) are data; only up to the terminator line, later lines stay checked
   let c = cmd.trim().replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1\b/g, '').replace(/@(['"])\s*\n[\s\S]*?\n\1@/g, "''");
@@ -232,7 +232,7 @@ export function capShellOk(cmd: string): boolean {
 }
 // Past the cap, reads (Read limit <= 200, Grep with a path) of: scratchpad, docs/handoff, probe-out/**/*.log
 const capReadOk = (f: string, ctx: Pick<Ctx, 'tmp'>) => { const p = norm(f); return !/(^|\/)\.\.(\/|$)/.test(p) && (capPathOk(f) || /(^|\/)probe-out\/.*\.log$/i.test(p) || (p.toLowerCase().startsWith(norm(ctx.tmp).toLowerCase() + '/') && /\/claude[^/]*\//i.test(p) && /\/scratchpad\//i.test(p))); };
-const capPathOk = (f: string) => /(^|\/)docs\/handoff(\/|-)[^\s]*$/i.test(norm(f)) && !/(^|\/)\.\.(\/|$)/.test(norm(f));
+const capPathOk = (f: string) => /(^|\/)(docs\/handoff(\/|-)|\.claude\/projects\/[^/\s]+\/memory\/[^/\s]*handoff[^/\s]*\.md$)[^\s]*$/i.test(norm(f)) && !/(^|\/)\.\.(\/|$)/.test(norm(f));
 export function capVerdict(input: Input, ctx: Ctx): Verdict {
   const tool = input.tool_name ?? '', ti = input.tool_input ?? {};
   if (tool === 'TaskStop' || tool === 'SendMessage') return ALLOW;
@@ -588,7 +588,7 @@ function selfCheck(): number {
     ['Set-Location "C:\\w\\x"; git add -A; git commit -m a', true], ['Set-Location -LiteralPath C:\\w; git status', true],
     ["$m = @'\nmsg; &\n'@\ngit commit -m $m", false], ["git commit -m @'\nmsg\n'@", true],
     ['git commit -m "a" ; echo ok', false], ['git add -A && curl x', false], ['git status & sleep 9', false],
-    ['git add -A', true], ['git commit -m "x; y"', true], ['git status', true], ['git diff', true], ['git log --oneline -3', true], ['git -C C:/x add .', true],
+    ['git add -A', true], ['git commit -m "x; y"', true], ['git status', true], ['git stash', true], ['git stash push -m wip', true], ['git -C C:/w/x stash list', true], ['git stash drop', false], ['git stash clear', false], ['git stash pop', false], ['git diff', true], ['git log --oneline -3', true], ['git -C C:/x add .', true],
     ['git commit -m "$(cat <<\'EOF\'\nmsg; with & stuff\n\nAssisted with AI\nEOF\n)"', true],
     ["git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo \"password=$PERSONAL_GITHUB_TOKEN\"; }; f' push dev feature/x", true],
     ['git push dev feature/x', true], ['git -C C:/w/x add -A', true], ['git -C C:/w/x commit -F C:/t/m.txt', true], ['cd C:/w/x && git add -A && git commit -F m.txt', true], ['cd "C:/w/x y" && git add . ; git commit -m x', true], ['git add -A; git commit -m x', true], ['Set-Location C:/w/x; git add -A; git commit -m x', true], ['cd C:/w/x && git push dev feature/x', true], ['cd C:/w/x && msbuild x.sln', false], ['git add -A && rm -rf x', false], ['git add -A &', false], ['git add -A | tee x', false], ['cd C:/w/x && git add -A && git commit -m x > o.txt', false], ['git reset --hard; git add .', false], ['git reset --hard', false], ['git checkout x', false], ['git status && rm -rf x', false], ['git status; ls', false], ['git log | head', true],
@@ -600,6 +600,8 @@ function selfCheck(): number {
   t('cap: handoff write allowed', D(sub('Write', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
   t('cap: scratchpad write allowed', D(sub('Write', { file_path: sp }), 210_000).allow);
   t('cap: src edit denied', !D(sub('Edit', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
+  t('cap: memory handoff write allowed', D(sub('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/handoff-1217.md' }), 210_000).allow);
+  t('cap: memory handoff traversal denied', !D(sub('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/../x/handoff.md' }), 210_000).allow);
   t('cap: memory write denied', !D(sub('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), 210_000).allow);
   t('cap: handoff read allowed', D(sub('Read', { file_path: 'C:/r/docs/handoff/lane.md' }), 210_000).allow);
   t('cap: other read denied', !D(sub('Read', { file_path: 'C:/r/src/a.cpp' }), 210_000).allow);
