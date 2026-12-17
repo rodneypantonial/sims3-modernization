@@ -1588,9 +1588,8 @@ namespace Ts3Fixes
             return sc;
         }
 
-        // docs/208 §10 autoffunseen, bcast: the reactors are what changes, so no active-household Sim on the broadcaster's lot
-        // or within the game's query radius (one that walked in since the cut is not among the worker's candidates), the
-        // broadcaster's lot and query circle unseen (UfLotSeen / UfPosUnseen, the checks inside UfWhy: a seen Sim in range must
+        // docs/208 §10 autoffunseen, bcast: the reactors are what changes (household Sims near it get the worker answer too, docs/1024),
+        // the broadcaster's lot and query circle unseen (UfLotSeen / UfPosUnseen, the checks inside UfWhy: a seen Sim in range must
         // get the game's set), a Sim broadcaster and every candidate unseen by SafeUfWhy.
         static int BcScopeOf(ReactionBroadcaster b, BcRes w, float pulseRadius)
         {
@@ -1598,13 +1597,7 @@ namespace Ts3Fixes
             if (o == null) return AutOffloadCore.kScopeUnknown;
             float rq = pulseRadius + sBcBuffer + kBcFoot;
             Lot lot = o.LotCurrent;
-            Sims3.Gameplay.CAS.Household h = Sims3.Gameplay.CAS.Household.ActiveHousehold;
-            if (h == null) return AutOffloadCore.kScopeUnknown;
-            foreach (Sim hs in h.AllActors)
-            {
-                if (hs == null) continue;
-                if ((lot != null && !lot.IsWorldLot && hs.LotCurrent == lot) || o.GetDistanceToObject(hs) <= rq) return AutOffloadCore.kScopeHousehold;
-            }
+            if (Sims3.Gameplay.CAS.Household.ActiveHousehold == null) return AutOffloadCore.kScopeUnknown;
             Sim os = o as Sim;
             int sc = os != null ? AutOffloadCore.Scope(SafeUfWhy(os)) : AutOffloadCore.kScopeApply;
             if (sc == AutOffloadCore.kScopeApply && (UfLotSeen(lot) || !UfPosUnseen(o.Position, rq))) sc = AutOffloadCore.kScopeSeen;

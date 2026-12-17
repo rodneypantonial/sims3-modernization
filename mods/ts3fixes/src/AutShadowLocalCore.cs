@@ -19,11 +19,10 @@ namespace Ts3Fixes
         public static int Post(bool switchOn, bool hhTooOn, bool managerSearch, bool forceLocal, bool overriddenLot, bool forceSolo,
             bool runsLocal, bool busy, int why, bool lift)
         {
-            if (!switchOn || !hhTooOn) return kOff;
+            if (!switchOn) return kOff;  // docs/1024: household too, hhTooOn and lift no longer gate
             if (!managerSearch) return kNotManager;
             if (forceLocal || overriddenLot || forceSolo) return kForced;
-            if (why == UnseenFallbackCore.kHousehold) { if (!lift) return kScopeHh; }
-            else if (why != UnseenFallbackCore.kSeen && !UnseenFallbackCore.SeenNpc(why)) return kScopeUnknown;
+            if (why != UnseenFallbackCore.kHousehold && why != UnseenFallbackCore.kSeen && !UnseenFallbackCore.SeenNpc(why)) return kScopeUnknown;
             if (!runsLocal) return kNoLocal;
             return busy ? kBusy : kPost;
         }
