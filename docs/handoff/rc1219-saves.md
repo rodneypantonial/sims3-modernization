@@ -91,3 +91,29 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
     `ensure-late` (scripts started), not at the check tick; pin in selftests. (2) why `bornscript queued 0` everywhere (ScriptPairs
     empty) - check whether native records pairs on the born page-in path at all (`[Clouded] KeepScriptState=1` is set in that job).
 - Task 4 (bp-vacation-saves ScriptError) and task 7 (#1155 / `SgShortReset` moved to `CbWorldQuit` by d3a8ca1f98) still NOT started.
+
+## Pass 5 (2026-12-17, stopped at the context hook ~111k; no code change in this pass)
+- Task 7 (#1155, d3a8ca1f98: `SgShortReset` only in `CbWorldQuit`, no longer in `SbReset` at `CbWorldLoaded`): SETTLED, no fix.
+  - [verified, log] `ts3fixes: world quit` comes before every later world load: travelhome-sv-1215 0144 (SunsetValley -> quit ->
+    Egypt -> quit -> SunsetValley) and bp-vacation-saves-1215 0102 (3 loads of NewDowntownWorld, a quit before each reload). The first
+    load of a session starts with empty statics. So the save-guard lists never carry from one world/save into the next.
+  - [verified, source] `World.OnWorldQuit` is a native callback (SimIFace World.cs, WorldEvent registration); `CbWorldQuit` is
+    subscribed unconditionally in `ApplyCloudedBorn`. `sSgSaved` was cleared at both points before; now at quit only (a subset change).
+  - Open gap [inferred, low]: a world load that fails and returns to the menu without `OnWorldQuit` would keep load-now entries of
+    that world; only a reload of the same world could match the lot ids (a refused save of that lot, not data loss). No evidence a
+    failed load skips the quit; not fixed.
+- Task 4 (bp-vacation-saves ScriptError `...09-11-52__9D24D586.xml`), cause NOT settled:
+  - Stack [verified, xml l.60-70]: NullReferenceException in `Motives:CreateOrig` IL 0x2a0 <- `Fixes+MotivesHook:CreateMotives` 0x8f
+    <- `Sim:CreOrig` 0xa0 <- `IpSimHook:CreateOrig` <- `RhGateSimHook:OnCreation` <- `GameObject:InitOrig` <- `DrInitHook:Init` <-
+    `ScriptProxy.SetLogic/CreateLogic` (a Sim's script being created).
+  - IL of EA `Motives.CreateMotives` [verified, ilspycmd on game-copy/assemblies]: 0x285 `get_Household` + 0x28a callvirt
+    `UpdateMotivesToLookAfterPets` (pet branch, last statement), 0x290 human branch starts, 0x298 `get_Age` (SimDescription is
+    already read at 0x0 so it cannot be null there). So 0x2a0 is nearest the pet branch's `mSim.Household.UpdateMotivesToLookAfterPets()`
+    with Household null [inferred: Mono's IL offsets for these frames are not exact, see next].
+  - IL of our hook (clouding-1215-steam build/Ts3Fixes.dll, EaFixes.cs unchanged since 12-14): CreateOrig calls at 0x36 (mnh switch off),
+    0x72 (mnh stand-in, inside try/finally 0x78-0x92), 0xc3 (plain path), 0xcc (pet path inside `catch NullReferenceException`).
+    0x8f is not an instruction start (inside the finally's SetValue). A pet with null Household goes to 0xcc (caught, no xml) unless
+    `eanullguards` was off for that job -> 0xc3. Next: check the job's ini for `eanullguards` and the counters [387]/[3996]/[3997] via
+    status.ts/verdict.ts (log-lines.ts hit its 30/h cap in this pass); if eanullguards was ON, the frame is the mnh path (human, stand-in
+    set) and the throw is somewhere else in CreateMotives -> read the human branch past 0x290 (OccultManager null at `simDescription.OccultManager.CreateMotives`
+    is the next candidate). Scratch IL dumps were in the session scratchpad only (regenerate with `ilspycmd -il <dll>`, ~3.4M lines, grep).
