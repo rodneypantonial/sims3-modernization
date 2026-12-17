@@ -6,7 +6,7 @@ name: dev-native
 
 on:
   push:
-    branches: ['redemptor/**']
+    branches: ['redemptor/**', 'duet/**']
     paths:
       - 'native/**'
       - 'tools/ea-ini.ts'
@@ -29,8 +29,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: '22.18'
       - name: Build ts3native and run selftest.exe
@@ -45,7 +45,7 @@ jobs:
         if: always()
         shell: bash
         run: mkdir -p native/ts3native/out && node tools/ci/native-result.ts --write --job native --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out/result.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (= v4.6.2)
         if: always()
         with:
           name: dev-ts3native
@@ -62,8 +62,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: '22.18'
       - name: Build ts3native-retail167.asi (/DTS3A_TABLE /DTS3A_RETAIL)
@@ -78,7 +78,7 @@ jobs:
         if: always()
         shell: bash
         run: mkdir -p native/ts3native/out-retail && node tools/ci/native-result.ts --write --job native-retail167 --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out-retail/result.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (= v4.6.2)
         if: always()
         with:
           name: dev-ts3native-retail167
@@ -95,8 +95,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (= v4.4.0)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (= v4.4.0)
         with:
           node-version: '22.18'
       # same compile line as build.yml native-ea169, then the EA inis (tools/ea-ini.ts, same ALLOW / ALLOW_ON as build.yml)
@@ -125,7 +125,7 @@ jobs:
         if: always()
         shell: bash
         run: mkdir -p native/ts3native/out-ea169 && node tools/ci/native-result.ts --write --job native-ea169 --sha "$GITHUB_SHA" --outcome "${{ steps.build.outcome }}" --log native-build.log --out native/ts3native/out-ea169/result.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (= v4.6.2)
         if: always()
         with:
           name: dev-ts3native-ea169

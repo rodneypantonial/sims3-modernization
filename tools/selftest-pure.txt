@@ -606,6 +606,9 @@ tools/ci/mod-poller.ts PURE-TRAP
 tools/ci/native-result.ts PURE-TRAP
 tools/ci/preflight.ts PURE-TRAP
 tools/ci/rea-runner.ts PURE-TRAP
+tools/ci/sandbox-launcher.ts PURE-TRAP
 tools/ci/sandbox-run.ts PURE-TRAP
 tools/usage-meter.ts TIMING
 tools/gen-retired-modules.ts PURE
+tools/ci/test-request.ts PURE-TRAP
+tools/ci/claims.ts PURE

@@ -12,7 +12,8 @@
     "docs/1022-redemptor-ci-builds.md"
   ],
   "removeMatch": [
-    "^(native/ts3native/out-[^/]+|out-master)/"
+    "^(native/ts3native/out-[^/]+|out-master)/",
+    "^tools/ci/"
   ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_|sims3-modernization(-dev|[(]-dev)",
   "guard": {
