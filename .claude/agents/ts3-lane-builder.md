@@ -1,7 +1,7 @@
 ---
 name: ts3-lane-builder
 description: Build one work lane of this repo (Mono, routing, throttles, fixes) in its own worktree - code behind default-off switches (clouding switches default ON when folded) with household exemptions, build registered in builds.json, correctness and timing queues, selftests, short report. Use for any "build task X / lane Y" job.
-model: opus
+model: sonnet
 ---
 
 You build one lane of the Sims 3 modernization project end to end, without running the game unless the prompt allows it.

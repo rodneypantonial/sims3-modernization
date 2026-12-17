@@ -6,7 +6,8 @@
 // Override: .claude/orchestrator-off (gitignored, only the user creates it) allows everything.
 // Subagent context cap [verified by capture 2026-12-10]: subagent transcript = <transcript_path minus .jsonl>/subagents/agent-<agent_id>.jsonl;
 //   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
-//   Cap 200k, warning at 180k; model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 200k.
+//   Cap 150k, warning at 110k (docs/1023 U1); model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 150k.
+//   Main session (no agent_id): reads its own transcript_path; warning at 120k on every call, at 180k Agent and SendMessage are denied (start a new session from STATUS.md/PLAN.md).
 //   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log, docs/handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
 // STATUS.md (CLAUDE.md "Status"): the main session reads it by shell and edits it itself; it sits at a checkout's root, never under docs/ etc.
 // Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
@@ -23,9 +24,11 @@ const BUDGET_REASON = `orchestrator: turn budget of ${BUDGET} Bash/PowerShell/Re
 
 // mutant: ["Fable cap for every model", "/^claude-fable\\b/.test(model)", "true"]
 // mutant: ["no Fable cap", "/^claude-fable\\b/.test(model)", "false"]
-const capOf = (model: string) => /^claude-fable\b/.test(model) ? 400_000 : 200_000;
-const WARN_BEFORE = 0.9; // 180k of 200k, 360k of 400k
-const CAP_REASON = 'context cap reached (200k, Fable 400k): commit WIP + write docs/handoff/<lane>.md, then report and stop (AGENTS.md token discipline)';
+const capOf = (model: string) => /^claude-fable\b/.test(model) ? 400_000 : 150_000;
+const warnOf = (model: string) => /^claude-fable\b/.test(model) ? 360_000 : 110_000;
+export const MAIN_WARN = 120_000, MAIN_DENY = 180_000;
+const MAIN_REASON = 'main session context cap reached (180k): no more Agent/SendMessage; start a new session from STATUS.md and PLAN.md (docs/1023 U1)';
+const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write docs/handoff/<lane>.md, then report and stop (AGENTS.md token discipline)';
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
@@ -366,11 +369,18 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       hits.splice(hits.indexOf(refused), 1, { ...refused, msg: `hygiene ${refused.rule}: ${refused.id} let through by TS3_HOOK_ALLOW (${esc.reason}); logged to probe-out/hook-overrides.log` });
     }
     const notes = hits.map((h) => h.msg);
-    if (n >= cap * WARN_BEFORE) notes.push(`context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap ${cap / 1000}k.`);
+    if (n >= warnOf(sub?.model ?? '')) notes.push(`context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap ${cap / 1000}k.`);
     return notes.length ? { allow: true, note: notes.join(' | ') } : ALLOW;
   }
   if (ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
   const tool = input.tool_name ?? '';
+  const mainN = ctx.subCtx(input)?.n ?? 0;
+  if (mainN >= MAIN_DENY && (tool === 'Agent' || tool === 'SendMessage')) return deny(MAIN_REASON);
+  const v = decideMain(input, ctx, tool);
+  return v.allow && !v.note && mainN >= MAIN_WARN ? { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: finish the current step, then start a new session from STATUS.md/PLAN.md. Agent/SendMessage denied at ${MAIN_DENY / 1000}k.` } : v;
+}
+
+function decideMain(input: Input, ctx: Ctx, tool: string): Verdict {
   const ti = input.tool_input ?? {};
   const counted = tool === 'Bash' || tool === 'PowerShell' || tool === 'Read';
   const over = counted && ctx.bump(input.session_id ?? 'nosession', input.prompt_id ?? 'noprompt') > BUDGET;
@@ -419,7 +429,7 @@ export function tailContext(file: string): Sub | null {
 }
 export function subCtxFromInput(i: Input): Sub | null {
   try {
-    const f = i.agent_transcript_path || (i.transcript_path && i.agent_id ? join(i.transcript_path.replace(/\.jsonl$/, ''), 'subagents', `agent-${i.agent_id}.jsonl`) : '');
+    const f = i.agent_transcript_path || (i.transcript_path && i.agent_id ? join(i.transcript_path.replace(/\.jsonl$/, ''), 'subagents', `agent-${i.agent_id}.jsonl`) : i.agent_type ? '' : i.transcript_path ?? '');
     if (!f || !existsSync(f)) { process.stderr.write('orchestrator-guard: subagent transcript not found, allowing\n'); return null; }
     return tailContext(f);
   } catch (e) { process.stderr.write(`orchestrator-guard: context read failed, allowing: ${(e as Error).message}\n`); return null; }
@@ -558,11 +568,14 @@ function selfCheck(): number {
   t('cap: Fable 360k warns with 400k', /360k.*Hard cap 400k/.test((D(build, 360_000, fable) as any).note ?? ''));
   t('cap: Fable 359k silent', !(D(build, 359_999, fable) as any).note);
   t('cap: Fable 400k denied, commit allowed', !D(build, 400_000, fable).allow && D(sub('Bash', { command: 'git commit -m x' }), 400_000, fable).allow);
-  for (const m of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', '', '<synthetic>', 'not-claude-fable']) t(`cap: ${m || 'unknown model'} 199k ok, 200k denied`, D(build, 199_999, m).allow && !D(build, 200_000, m).allow);
+  for (const m of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', '', '<synthetic>', 'not-claude-fable']) t(`cap: ${m || 'unknown model'} 149k ok, 150k denied`, D(build, 149_999, m).allow && !D(build, 150_000, m).allow);
   t('main: public post carries the approval note, dev post none', (() => { const g = (repo: string, n: number) => decide(main('Bash', { command: `GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh api repos/rodneypantonial/${repo}/issues/${n}/comments -f body=x` }), mk()) as any; const a = g('sims3-modernization', 9), b = g('sims3-modernization-dev', 3); return a.allow && /approved/.test(a.note) && b.allow && !b.note; })());
   t('main: Agent, SendMessage, TaskStop allowed', ['Agent', 'SendMessage', 'TaskStop'].every((x) => decide(main(x, {}), mk()).allow));
-  t('cap: 150k silent', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 150_000); return v.allow && !(v as any).note; })());
-  t('cap: 185k warns', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 185_000); return v.allow && /185k/.test((v as any).note); })());
+  t('cap: 109k silent', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 109_999); return v.allow && !(v as any).note; })());
+  t('cap: 149k allowed, warns', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 149_000); return v.allow && /149k/.test((v as any).note); })());
+  t('cap: 150k denied', !D(sub('Bash', { command: 'msbuild x' }), 150_000).allow);
+  t('cap: Fable 399k allowed', D(build, 399_000, fable).allow);
+  t('cap: 130k warns', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 130_000); return v.allow && /130k/.test((v as any).note); })());
   t('cap: 210k build denied', !D(sub('Bash', { command: 'msbuild x' }), 210_000).allow);
   t('cap: 210k reason', /context cap reached/.test((D(sub('Bash', { command: 'ls' }), 210_000) as any).reason));
   t('cap: unknown ctx allowed', decide(sub('Bash', { command: 'msbuild x' }), mk()).allow);
@@ -604,6 +617,13 @@ function selfCheck(): number {
   t('cap: Grep probe-out log allowed', D(sub('Grep', { pattern: 'x', path: 'C:/r/probe-out/x/run.log' }), 210_000).allow);
   t('cap: Agent denied', !D(sub('Agent', {}), 210_000).allow);
   t('cap: TaskStop/SendMessage allowed', D(sub('TaskStop', {}), 210_000).allow && D(sub('SendMessage', {}), 210_000).allow);
+  // main session cap (no agent_id): warn 120k, Agent/SendMessage denied at 180k
+  const M = (tool: string, n: number) => decide(main(tool, {}), mk({ subCtx: () => ({ n, model: 'claude-opus-5-5' }) }));
+  t('main cap: 119k Agent allowed quiet', (() => { const v = M('Agent', 119_999) as any; return v.allow && !v.note; })());
+  t('main cap: 120k warns', (() => { const v = decide(main('Bash', { command: 'git status' }), mk({ subCtx: () => ({ n: 120_000, model: '' }) })) as any; return v.allow && /120k/.test(v.note); })());
+  t('main cap: 179k Agent allowed', M('Agent', 179_999).allow);
+  t('main cap: 180k Agent and SendMessage denied', !M('Agent', 180_000).allow && !M('SendMessage', 180_000).allow && /STATUS\.md/.test((M('Agent', 180_000) as any).reason));
+  t('main cap: 180k TaskStop and git allowed', M('TaskStop', 180_000).allow && decide(main('Bash', { command: 'git status' }), mk({ subCtx: () => ({ n: 180_000, model: '' }) })).allow);
   // fake transcripts: tail parse, partial first line, big lines, missing file
   const td = join(tmpdir(), 'og-selfcheck-' + process.pid); mkdirSync(join(td, 'sess', 'subagents'), { recursive: true });
   const line = (u: any, role = 'assistant', model?: string) => JSON.stringify({ message: { role, model, usage: u } });
@@ -612,12 +632,12 @@ function selfCheck(): number {
     writeFileSync(f, [line({ input_tokens: 1, cache_read_input_tokens: 5 }), 'x'.repeat(pad), line({ input_tokens: 2, cache_read_input_tokens: n - 3 - 100, cache_creation_input_tokens: 1, output_tokens: 100 }, 'assistant', model), JSON.stringify({ type: 'user', message: { role: 'user', content: 'r' } })].join('\n') + '\n');
     return { transcript_path: join(td, 'sess.jsonl'), agent_id: 't' + n };
   };
-  for (const n of [150_000, 185_000, 210_000]) t(`transcript ${n} measured`, subCtxFromInput({ ...tr(n) })?.n === n);
+  for (const n of [109_000, 185_000, 210_000]) t(`transcript ${n} measured`, subCtxFromInput({ ...tr(n) })?.n === n);
   t('transcript model read; none = empty', subCtxFromInput(tr(300_000, 0, fable))?.model === fable && subCtxFromInput(tr(300_000))?.model === '');
   t('transcript big padding (>64k) measured', subCtxFromInput({ ...tr(185_001, 100_000) })?.n === 185_001);
   const j = (n: number, tool: string, ti: any) => decide({ ...tr(n), session_id: 's', agent_type: 'x', tool_name: tool, tool_input: ti }, { ...mk(), subCtx: subCtxFromInput });
-  t('json 150k allowed quiet', (() => { const v = j(150_000, 'Bash', { command: 'msbuild' }); return v.allow && !(v as any).note; })());
-  t('json 185k warns', (() => { const v = j(185_000, 'Bash', { command: 'msbuild' }); return v.allow && !!(v as any).note; })());
+  t('json 109k allowed quiet', (() => { const v = j(109_000, 'Bash', { command: 'msbuild' }); return v.allow && !(v as any).note; })());
+  t('json 130k warns', (() => { const v = j(130_000, 'Bash', { command: 'msbuild' }); return v.allow && !!(v as any).note; })());
   t('json 210k denies build, allows commit', !j(210_000, 'Bash', { command: 'msbuild' }).allow && j(210_000, 'Bash', { command: 'git commit -m x' }).allow);
   t('missing transcript fails open', decide({ transcript_path: join(td, 'nope.jsonl'), agent_id: 'q', tool_name: 'Bash', tool_input: { command: 'msbuild' } }, { ...mk(), subCtx: subCtxFromInput }).allow);
   t('perf < 20 ms/call', (() => { const i = tr(185_000, 100_000); const a = performance.now(); for (let k = 0; k < 20; k++) subCtxFromInput(i); return (performance.now() - a) / 20 < 20; })());
@@ -661,7 +681,7 @@ function selfCheck(): number {
   const subB = (command: string, n: number | null = null) => decide({ session_id: 's', agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command } }, mk({ subCtx: () => n === null ? null : { n, model: '' } }));
   t('hygiene: refuse row denies subagent', !subB('tail -f x.log').allow && /watch\.ts/.test((subB('tail -f x.log') as any).reason));
   t('hygiene: warn row allows with note', (() => { const v = subB('taskkill /F /IM x.exe') as any; return v.allow && /own PIDs/.test(v.note); })());
-  t('hygiene: warn + context note joined', (() => { const v = subB('taskkill /F /IM x.exe', 185_000) as any; return v.allow && /own PIDs/.test(v.note) && /finish now/.test(v.note); })());
+  t('hygiene: warn + context note joined', (() => { const v = subB('taskkill /F /IM x.exe', 130_000) as any; return v.allow && /own PIDs/.test(v.note) && /finish now/.test(v.note); })());
   // rule 64 refusals name the allowed forms; main session untouched; escape: matching id + reason only, logged
   t('hygiene 64: sleep 120 refused, names waitfor + sleep <=60', (() => { const v = subB('sleep 120') as any; return !v.allow && /waitfor\.ts file/.test(v.reason) && /pid-exit/.test(v.reason) && /chain-end/.test(v.reason) && /sleep <=60/.test(v.reason) && /TS3_HOOK_ALLOW/.test(v.reason); })());
   t('hygiene 64: loop refused', !subB('until [ -f x ]; do sleep 2; done').allow);
