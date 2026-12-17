@@ -19,6 +19,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // mutant: ["posix: we stop ourselves", "if (p !== process.pid) sig(p, 'SIGSTOP');", "sig(p, 'SIGSTOP');"]
 // mutant: ["posix: not stopped before the scan", "if (p !== process.pid) sig(p, 'SIGSTOP');", ""]
 // mutant: ["posix: nothing killed", "for (const p of tree) sig(p, 'SIGKILL');", ""]
+// mutant: ["spawnSyncTree timeout leaves the tree", "killTree(c.pid!); console.error(`proctree: timed out", "console.error(`proctree: timed out"]
+// mutant: ["spawnSyncTree exit code lost", "process.exit(code ?? 1)", "process.exit(0)"]
 const WIN = process.platform === 'win32';
 const MUT = process.env.PROCTREE_MUTANT ?? '';   // self-check mutants only: a kill site is switched off
 export const MUTANTS = ['tree', 'exit-handler', 'signal-handler'];

@@ -122,6 +122,7 @@ function waitGameGone(log: (s: string) => void, maxMs = 180000) {
     sleep(5000);
   }
 }
+// mutant: ["killTree does nothing", "try { if (!treeKill(c.pid)) c.kill(); } catch { c.kill(); }", "try { } catch { c.kill(); }"]
 const killTree = (c?: ChildProcess) => { if (c?.pid && c.exitCode === null) try { if (!treeKill(c.pid)) c.kill(); } catch { c.kill(); } };
 
 function restoreCmd() {
@@ -289,6 +290,12 @@ function selfCheck() {
     writeFileSync(mk, JSON.stringify({ tag: 't', pid: 1, at: '', bin, before, files: { 'ts3native.asi': sha(join(before, 'ts3native.asi')), 'ts3native.ini': null } } satisfies Marker));
     assert.equal(restoreBin(mk, s => lines.push(s), db, () => {}), true);
     assert.ok(!existsSync(join(bin, 'ts3native.ini')) && lines.some(l => l.startsWith('WARN')), lines.join(' | '));
+    // killTree ends a live child (proctree)
+    const kc = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { windowsHide: true, stdio: 'ignore' }); killTree(kc);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    let alive = true; try { process.kill(kc.pid!, 0); } catch { alive = false; }
+    if (alive) { try { process.kill(kc.pid!, 'SIGKILL'); } catch { /* gone */ } }
+    assert.ok(!alive, 'killTree ends the child');
     console.log('apex-run self-check ok');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }
