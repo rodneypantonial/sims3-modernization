@@ -18,6 +18,8 @@ const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, 
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sb = rd('CloudedSaveBarrier.cs'), ds = rd('DisposeSpread.cs');
 const all = readdirSync(SRC).filter(f => f.endsWith('.cs')).map(f => rd(f).replace(/^\/\/ mutant:.*\n/gm, '')).join('\n');
 const count = (re: RegExp) => (all.match(re) ?? []).length;
+// the kept unused v0.3.4/v0.3.5 hook bodies (docs/1021) call EA's save without the barrier by design: not live forwarders
+const frozenBodies = (born.match(/public static uint SaveGameHook_v03[45]\((?:(?!public static uint SaveGameOrig)[^])*|public static uint SaveTravelHook_v03[45]\(\)[^\n]*/g) ?? []).join('\n');
 const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
@@ -27,7 +29,7 @@ const shape: [string, boolean][] = [
   // load-now fills the lists before CbWorldLoaded, which also runs ScReset / SbReset: a refusal must outlive every reset but world quit
   ['the refusals are cleared at world quit and nowhere else', /static void CbWorldQuit\((?:(?!\n        static )[^])*?ScReset\(\); SgShortReset\(\);/.test(born) && count(/\bSgShortReset\(\)/g) === 2 && ['sSgShort', 'sSgPartial', 'sSgNoScript', 'sSgNoScriptAsked', 'sSgNoScriptKept'].every(n => count(new RegExp('\\b' + n + '\\.Clear\\(', 'g')) === 1)],
   ['no list of refusals is made anew', ['sSgShort', 'sSgPartial', 'sSgNoScript'].every(n => count(new RegExp('\\b' + n + ' = new ', 'g')) === 1)],
-  ['every save of EA asks the guard: both forwarders only run inside the barrier', count(/(?<!static uint )\bSaveGameOrig\(/g) === 1 && count(/(?<!static uint )\bSaveTravelOrig\(/g) === 1 && /SbRun\([^\n]*\n\s*\{\s*(?:uint r = |return )SaveGameOrig\(/.test(born) && /SbRun\([^\n]*return SaveTravelOrig\(/.test(born)],
+  ['every save of EA asks the guard: both forwarders only run inside the barrier', count(/(?<!static uint )\bSaveGameOrig\(/g) - (frozenBodies.match(/(?<!static uint )\bSaveGameOrig\(/g) ?? []).length === 1 && count(/(?<!static uint )\bSaveTravelOrig\(/g) - (frozenBodies.match(/(?<!static uint )\bSaveTravelOrig\(/g) ?? []).length === 1 && /SbRun\([^\n]*\n\s*\{\s*(?:uint r = |return )SaveGameOrig\(/.test(born) && /SbRun\([^\n]*(?:uint r = |return )SaveTravelOrig\(/.test(born)],
   ['load line at world load', /static void CbWorldLoaded\([^]{0,900}SgLoadLine\(\);/.test(born)],
   ['a save inside a running one is refused before its pre-work', /public bool SaveHook\([^)]*\)\s*\{\s*\/\/[^\n]*\n\s*if \(SbBusy\(\) && !CloudedSaveGuardCore\.Ignored\(false, SgSaveKind\(\)\)\) \{[^\n]*return false; \}/.test(ds)],
   ['the last try keeps placeholders in use and names the real count', /bool any = sSgLastTry == id;[^\n]*\n\s*if \(any\) e\.RemoveAll\(g => CbInUse\(g, anySim\)\);/.test(born) && /if \(stay != n - e\.Count && !any\) \{ lag/.test(born) && /Mark\(5, Lo\(id\), Hi\(id\), \(uint\)stay, /.test(born)],

@@ -653,7 +653,7 @@ namespace Ts3Fixes
                 string fr = h.SharedFridgeInventory == null || h.SharedFridgeInventory.Inventory == null ? "-" : h.SharedFridgeInventory.Inventory.NumItemsStored.ToString();
                 now[h.HouseholdId] = "lot 0x" + h.LotHome.LotId.ToString("X16") + " funds " + h.FamilyFunds + " fam " + fam + " fridge " + fr + " sims " + string.Join(",", m.ToArray());
             }
-            if (mode == "mark") { sCslNpcDigest = now; return "cloudedsaveload: npc-digest marked homes " + now.Count; }
+            if (mode == "mark") { sCslNpcDigest = now; string mk = "cloudedsaveload: npc-digest marked homes " + now.Count; DiagLine(mk); return mk; }   // logged too: the queue count-regex reads the log, not the step reply
             if (sCslNpcDigest == null) return "cloudedsaveload: npc-digest check no mark";
             int equal = 0; List<string> diff = new List<string>();
             foreach (KeyValuePair<ulong, string> kv in sCslNpcDigest)

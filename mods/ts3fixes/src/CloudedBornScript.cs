@@ -196,7 +196,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { sBsFail++; DiagLine("bornscript: bind threw " + x.GetType().Name + " obj=0x" + id.ToString("X16")); }
             }
-            if (bound > 0 || sBsHeld.Count > 0) CbDiag("bornscript: lot=0x" + lot.ToString("X16") + " queued " + n + " bound " + bound + " not held " + miss + " held left " + sBsHeld.Count);
+            if (n > 0) CbDiag("bornscript: lot=0x" + lot.ToString("X16") + " queued " + n + " bound " + bound + " not held " + miss + " held left " + sBsHeld.Count);
         }
 
         // DisposeSaveHook, before EA writes. docs/370 §64.6: no page-in. Paging every born lot in drained the cloud at each save and

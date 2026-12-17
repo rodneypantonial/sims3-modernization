@@ -36,7 +36,7 @@ if (!born.includes('Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNativ
 if ((born.match(/CloudedNative\.PageInSlice\(/g) ?? []).length !== 1 || (sl.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n').match(/CloudedNative\./g) ?? []).length !== 0) fail('only CloudedIc.PageInSlice calls the icall');
 // P1 freeze wiring
 if (!src('CloudedHousehold.cs').includes('RcSlicing(id) || SpiLoading(id); }')) fail('HpClouded must answer yes for a Loading lot');
-if (!between(born, 'static void CbFinish(CbCheck k, Lot lot)', 'if (lot != null)').includes('SpiActivate(id, "check");')) fail('CbFinish must activate the lot first');
+if (!between(born, 'static bool CbFinish(CbCheck k, Lot lot)', 'if (lot != null)').includes('SpiActivate(id, "check");')) fail('CbFinish must activate the lot first');
 const pin = between(born, 'static bool CbPageIn(ulong id, string why)', 'static void CbWbdNote(');
 if (!pin.startsWith('static bool CbPageIn(ulong id, string why)\n        {') || pin.indexOf('SpiBeforeSync(id);') < 0 || pin.indexOf('SpiBeforeSync(id);') > pin.indexOf('CloudedIc.PageIn(')) fail('CbPageIn: the flight finishes before any native call');
 if (!pin.includes('if (spi) rc = spiRc;') || !pin.includes('if (!spi && sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(')) fail('CbPageIn: a sliced rc replaces the native call, its data-object note was taken at the start');

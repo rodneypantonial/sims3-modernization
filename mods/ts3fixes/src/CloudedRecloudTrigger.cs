@@ -204,8 +204,7 @@ namespace Ts3Fixes
             c[kRt + 1]++; if (p.Tight) c[kRt + 5]++;
             if (RecloudTriggerCore.TightEarly(p.Tight, p.Force, p.Idles[i])) c[kRt2 + 3]++;
             // the harness begin's own state (RcHarnessOp "recloud:"), without the harness answer: RcStep runs it from the next step
-            sRcNpcT0 = now; sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
-            sRcJob = "recloud:0x" + id.ToString("X16"); sRcJobAnswer = null;
+            RcBegin("recloud:0x" + id.ToString("X16"));
             sRtLast = "start lot=0x" + id.ToString("X16") + " d-m=" + (p.Ds[i] == float.MaxValue ? -1 : (int)p.Ds[i]) + " idle-s=" + (p.Force ? "now" : ((int)p.Idles[i]).ToString()) + " tight=" + (p.Tight ? 1 : 0) + RtDistText();
             DiagLine("recloud-auto: " + sRtLast);
         }

@@ -536,7 +536,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); VgReset(); ScReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -553,7 +553,7 @@ namespace Ts3Fixes
             CdQuit();
             CiResWorld(false);   // docs/370 §65.8
             try { CloudedIc.Quit(); } catch (Exception) { }
-            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
+            sCbMust.Clear(); sCbSeenSit.Clear(); sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear();
         }
 
         // the skip list of this world file (native refuses a save load: no world-file source)
@@ -1634,7 +1634,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
+        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -2011,6 +2011,10 @@ namespace Ts3Fixes
                 Lot lot = LotManager.GetLot(k.Id);
                 int nat, vis = CbStarted(lot, k.Id, out nat);
                 if (lot != null && !CloudedCore.CheckReady(k.Passes, vis, nat)) continue;
+                // rc1219 C2: every object still proxy-less drops out of nat, so CheckReady passes before any script started (the
+                // start-up's own objects, SoilAutoPlant's plant + seed, are not there yet): the replay waits for them up to the ceiling
+                int ens;
+                if (lot != null && !k.Replayed && CloudedCore.CheckHoldUnbound(k.Replayed, k.Passes, CbEnsureState(lot, k.Id, out ens))) continue;
                 PcInitDone(k);   // docs/384 §7: no script proxy of the lot pending init any more
                 // docs/370 §27: EA's world-start fixups for this lot's objects once they finished init; the check comes a pass
                 // later, after the destroyed world-builder data objects left the lot
@@ -2028,7 +2032,9 @@ namespace Ts3Fixes
                 if (!k.Replayed && wbdNote) { wbdNote = false; wbdNotes++; CbWbdNoteJ(); }   // docs/389 N2: the note from the create journal when on   // S2: leaves unreplayed (lot gone)
                 sCbChecks.RemoveAt(i);
                 PcChecks(pk, pt); pk = null;
-                try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
+                try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
             }
@@ -2286,14 +2292,18 @@ namespace Ts3Fixes
             foreach (ulong id in new List<ulong>(sCbEnsureHeld.Keys))
             {
                 Lot lot = LotManager.GetLot(id);
-                if (lot == null) { sCbEnsureHeld.Remove(id); continue; }   // gone with its world
-                try { if (CbEnsure(lot, id, at)) { lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); } }
+                if (lot == null) { sCbEnsureHeld.Remove(id); sCbJudgeLate.Remove(id); continue; }   // gone with its world
+                bool ready = false;
+                try { if (ready = CbEnsure(lot, id, at)) { lot.UpdateCachedValues(true); lot.MakeLotMetricsDirty(); lot.RefreshObjectCaches(); } }
                 catch (Exception x) { DiagLine("cloudedborn: ensure-late lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
+                CbCheck jk;   // rc1219 C2: its born judge waited for this
+                if (sCbJudgeLate.TryGetValue(id, out jk) && CloudedCore.JudgeDue(ready, now, ++jk.LateLooks)) { sCbJudgeLate.Remove(id); CbJudgeLateRun(jk, lot); }
             }
         }
         // ---- end of the ensure gate ----
 
-        static void CbFinish(CbCheck k, Lot lot)
+        // true = judged now (the caller queues the mods' look); false = CbEnsureLate judges it later (rc1219 C2)
+        static bool CbFinish(CbCheck k, Lot lot)
         {
             ulong id = k.Id;
             long pf0 = CbNowUs();   // docs/384 §7: finish (EA's post-load step and ours) / census / catch-up split
@@ -2322,7 +2332,34 @@ namespace Ts3Fixes
             try { k.ReplayFail += MrpPageIn(lot, id); } catch (Exception x) { DiagLine("clouded-masterpush: lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); k.ReplayFail++; }
             long pf1 = CbNowUs();
             // a lot re-clouded this session: checked against its census at re-cloud, not the world-file mark (CloudedRecloud.cs)
-            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            sCbJudgeLate.Remove(id);   // a newer check of this lot judges for itself
+            if (RcIsOut(id)) { sCbKept.Remove(id); TsAfter(id); RcFinish(k, lot); long pfr = CbNowUs(); PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }   // re-cloud check = reattach + census, then the §54.3 catch-up from the page-out clock (RcFinish)
+            // rc1219 C2: a lot EA's ensure still holds (its objects' scripts not started at the check ceiling) is judged by CbEnsureLate
+            // once ready (or after kJudgeLateLooks looks, or at a save); judged now its census misses what the start-up creates
+            if (!CloudedCore.JudgeDue(lot == null || !sCbEnsureHeld.ContainsKey(id), sSaveBarrier, 0))
+            {
+                sCbJudgeLate[id] = k;
+                DiagLine("cloudedborn: judge-late lot=0x" + id.ToString("X16") + " passes=" + k.Passes);
+                return false;
+            }
+            CbJudge(k, lot, pf0, pf1);
+            return true;
+        }
+
+        // rc1219 C2: born page-ins whose judge waits for EA's ensure (CbFinish -> CbEnsureLate); session only
+        static readonly Dictionary<ulong, CbCheck> sCbJudgeLate = new Dictionary<ulong, CbCheck>();
+        static void CbJudgeLateRun(CbCheck k, Lot lot)
+        {
+            long t = CbNowUs();
+            try { CbJudge(k, lot, t, t); } catch (Exception x) { SgFinishThrew(k, x); }
+            MpQueue(k.Id, lot);
+            SmLateRun(k.Id, "finish");
+        }
+
+        // the born judge: census against the mark, save guard, then the catch-up (CbFinish now, or CbEnsureLate for a held lot)
+        static void CbJudge(CbCheck k, Lot lot, long pf0, long pf1)
+        {
+            ulong id = k.Id;
             // without the random fruit, as the mark recorded it (docs/370 §16), and without the kept script spawns (§17)
             if (lot != null)
                 try { CbTreasureCheck(lot, id); }   // §170: a spawn point's first roll this session (ours or EA's TravelComplete) is kept, not content

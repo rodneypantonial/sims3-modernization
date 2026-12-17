@@ -913,6 +913,8 @@ namespace Ts3Fixes
             if (sinceCancelUs < kRtCeilingUs) return kRtWait;
             return reach ? kRtFade : kRtClear;
         }
+        // rc1219: the lot a single-lot job "recloud:0x<id>" names (0 = a list, kind or NPC op); the queued-take-out limit line names it
+        public static ulong JobLot(string op) { ulong id; return op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && op.IndexOf(',') < 0 && ulong.TryParse(op.Substring(10), System.Globalization.NumberStyles.HexNumber, null, out id) ? id : 0UL; }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
 
         // rerun-open-1209: a picking op keeps its first pick across "in flight" retries (the Sims it faded leave, then that lot goes

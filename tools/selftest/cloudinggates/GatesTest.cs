@@ -386,6 +386,17 @@ static class GatesTest
         Eq(true, CloudedCore.CheckReady(2, 5, 5), "check: two passes and all visible");
         Eq(false, CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses - 1, 0, 5), "check: still waiting under the ceiling");
         Eq(true, CloudedCore.CheckReady(CloudedCore.kCheckMaxPasses, 0, 5), "check: ceiling");
+        // rc1219 C2: hold while unbound before the replay, judge late once ensured / after the looks / at a save
+        Eq(true, CloudedCore.CheckHoldUnbound(false, 2, CloudedCore.kEnsureUnbound), "hold: unbound before replay");
+        Eq(false, CloudedCore.CheckHoldUnbound(true, 2, CloudedCore.kEnsureUnbound), "hold: never after replay");
+        Eq(false, CloudedCore.CheckHoldUnbound(false, CloudedCore.kCheckMaxPasses, CloudedCore.kEnsureUnbound), "hold: ceiling");
+        Eq(true, CloudedCore.CheckHoldUnbound(false, CloudedCore.kCheckMaxPasses - 1, CloudedCore.kEnsureUnbound), "hold: under ceiling");
+        Eq(false, CloudedCore.CheckHoldUnbound(false, 2, CloudedCore.kEnsureReady), "hold: ready goes");
+        Eq(false, CloudedCore.CheckHoldUnbound(false, 2, CloudedCore.kEnsurePending), "hold: pending is CheckReady's");
+        Eq(true, CloudedCore.JudgeDue(true, false, 0), "judge: ensured");
+        Eq(true, CloudedCore.JudgeDue(false, true, 0), "judge: saving");
+        Eq(false, CloudedCore.JudgeDue(false, false, CloudedCore.kJudgeLateLooks - 1), "judge: waits under the looks");
+        Eq(true, CloudedCore.JudgeDue(false, false, CloudedCore.kJudgeLateLooks), "judge: looks cap");
         Eq(true, CloudedCore.CheckAfterReplay(CloudedCore.kWbdMaxPasses, 3), "replay check: ceiling");
         Eq(true, CloudedCore.SaveDrainMore(false, 2, CloudedCore.kSaveDrainFrames - 1), "save drain: waits");
         Eq(false, CloudedCore.SaveDrainMore(false, 2, CloudedCore.kSaveDrainFrames), "save drain: ceiling");

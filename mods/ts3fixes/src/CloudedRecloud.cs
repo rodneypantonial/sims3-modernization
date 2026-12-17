@@ -2699,8 +2699,7 @@ namespace Ts3Fixes
                 if (sRcJob != null) return "recloud: REFUSED busy with " + sRcJob;
                 if (!CbEnsureTask()) return "recloud: REFUSED clouded native not live";   // starts the task if it ended (born fill done, world reload)
                 if (op.StartsWith("recloud:") && RcParseList(op.Substring(8)) == null) return "recloud: REFUSED bad lot id";
-                sRcNpcT0 = CbNowUs(); sRcNpcPick = 0;
-                sRcJob = op; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+                RcBegin(op);
                 DiagLine("recloud begun " + op);
                 return "recloud: begun " + op;
             }
@@ -2964,6 +2963,9 @@ namespace Ts3Fixes
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
         }
         static long sRcNpcT0, sRcHeldSince;
+        // rc1219: every job owner (harness, trigger, ep-venue, save-complete) starts its job here, so the 60 s "in flight" retry window
+        // of RcStep counts from this job, not from an older one (a stale sRcNpcT0 refused the first retry: queued-take-out lot=0 ms=193000)
+        static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); }
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()
