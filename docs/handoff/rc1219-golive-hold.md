@@ -42,6 +42,35 @@ Also check Redemptor's untested venue-gate change R12 on dev `redemptor/*` branc
 - Bug 2 and bug 3 not started. For bug 3: swap-stack-audit.csv l.575 and docs/1016 / docs/1021 describe the stub RunOrig remap;
   question is whether a saved stack holding a `VnRunGate.RunHook` frame resumes correctly after a reload / hook swap.
 
+## Pass 2 (bug 1 only): hypothesis checked statically, fix site found, nothing built
+The context hook stopped this pass too; read only this section and the files named here.
+- [verified, decompiled PlayFlowModel.cs l.551-1000] `PlayExisting(lotId)` -> `ActivateExisting` -> `MiniLoad.Show(waitForSims: true, lotId, ActivateSimScreenMaskedFunc...)`
+  -> `ActivateSimScreenMaskedFuncFromHousehold` -> `BinCommon.ActivateSim` (BinCommon.cs l.946) picks the first member whose
+  `CreatedSim != null`. With no Sim objects, the flow has nothing to activate: this matches `active none`, `[none]`, ChosenState.
+- [verified] The harness `picker_play` (ts3agent StartPathHandlers.cs l.111, HarnessHandlers.cs l.882) and the player's Play arrow
+  both reach `PlayFlowModel.PlayExisting`. Our only hook there is `PlayTrace.cs PlayHooks.PlayExistingHook` (l.229), which only logs.
+  Nothing pages in the picked home or makes its Sims before EA's MiniLoad.
+- [verified] Why the residents have no Sim on a save load: `CloudedSaveLoad.cs` l.587-593 marks an NPC home from the save
+  (`NpcHomeLift`, cloudedsaveloadnpc) WITHOUT the vacant flag (`vac` needs Occupied==kNo), so the play-flow `CbPageAll(vacantOnly)`
+  skips it. `UnloadDesim.cs UdReinstate` (l.432) then holds the residents far (`UdRsHoldFar` -> `FarTake.cs UhHoldAtLoad`, sFt4
+  record, no placeholder) or queues them for `UdReinstateLaterTick`, which needs `CbLive()`. Ft4 wakes run only live. So in Play Flow
+  nothing ever makes them.
+- [inferred, docs/51 entry still to write] This is the cause of bug 1. One check is left: confirm the 12-16 Dalexlol ts3native.log
+  shows `clouded-desim: far-held-load sim=<Angelista member>` or `desim: reinstate ... far-held=N` for Floodgate's lot. Our
+  `node tools/harness/triage-diff.ts int1212e-night --last` returns only the IP sweep row; pass `--job` for the bp job.
+- Fix design (build exactly this; not a retry): in `PlayHooks.PlayExistingHook`, before `PlayExistingOrig`, when `CbLive()` and
+  `cloudedborn` is on, call a new `Fixes.PlayPickPageIn(lotId)` (new file `CloudedPlayPick.cs`):
+  1. if `HlBorn(lotId)`: page the lot in whole and synchronously, as `HlPageSync` does (`CloudedHomesCore.PageBefore` with kHlTries).
+     `CbClearEnsure` allows it in Play Flow (`BornHouseholdPageIn`: no active household yet, so hhKnown is true and the lot is not the active household's).
+  2. for every `lot.Household.AllSimDescriptions` with `CreatedSim == null` that is not away (`UdAway`): if `sFt4.Has(id)` (or the stub took it), call
+     `Ft4Wake(d, <kind>)` (rebuild through `SimDescription.Instantiate`; add a T4 kind "pick" if none fits). If it is on `sUdRsLater`,
+     remove it and `UdRsMake(d, home, 1)`.
+  3. log one line `cloudedborn: play pick lot=0x.. born=<0|1> paged=<0|1> made=N left=N` (queue regex). `left > 0` is a FAIL line.
+  Household rule: this makes the picked household's own Sims exist as in vanilla (page-in and reinstatement, no skip or fake), so no
+  exemption question. Put the decision (which members to make) in a pure core function with selftests and mutants.
+  Also do the same in `PlayBinHook` only if its lot is born (a bin family moves onto a born lot): `Lot.MoveIn` already pages in via HlPageSync, so probably not needed; check.
+- Queues still to write: `rc1219-B-bp`, `rc1219-B-bpfar` (bp / bp-far-search-clouded, two loads, regex on the play-pick line and on `live True`).
+
 ## Next agent: start here
 1. Reserve counters/versions via `ts3-agent-merge` skill before building.
 2. Verify the bug-1 hypothesis statically, then fix + selftest + mutants.
