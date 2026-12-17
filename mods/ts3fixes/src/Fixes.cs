@@ -710,7 +710,8 @@ namespace Ts3Fixes
             ApplyReachMemo();          // docs/721 (ReachMemo.cs): reachmemofire / reachmemofirehh, off by default; installed only when one is on at load; swaps Fire.PlanRouteToExtinguish after reachuse
             ApplyWindowReachMemo();    // docs/714 (WindowReachMemo.cs): windowreachmemo / windowreachmemohh, off by default; installed only when one is on at load; swaps Windows.PlanRouteToExtinguish, Windows.TestCanBeSetOnFire
             ApplyInvBuffSweep();       // docs/793 (InvBuffSweep.cs): inventorybuffsweep / inventorybuffsweephh, off by default; no swap, its sweep alarm starts at world load only when inventorybuffsweep is on at load
-            ApplyVnInst();             // docs/1016 (CloudedVenues.cs): venue page-in and run gate at interaction start, swaps RunInteractionWithoutCleanup (VnRunGate) only with kCloudedVenues on
+            ApplyVnInst();             // docs/1016 (CloudedVenues.cs): venue page-in at interaction start, swaps PushRunningInteraction and get_StandardEntryCalled only with kCloudedVenues on
+            ApplyVenueGateTuned();     // R12 (CloudedVenueGate.cs): with kCloudedVenues, the test-stage refusal on InteractionQueue.RunTest; with kCloudedVenueRunGate (off) the fallback VnRunGate instead
             ApplyModGuard();  // docs/402 G1 (ModGuard.cs): placement / slot / inventory hooks, patched only with kCloudedModGuardG1 (tuned)
             ApplyCloudedCreate();      // docs/370 §49 (CloudedCreate.cs): cloudedcreatedetect, off; swaps Simulator.CreateObject (3-arg) and Objects.Clone
             ApplyBasementSweep();      // docs/728 (BasementSweep.cs): randposbasement / sprinklersnowshelter, off by default (counts either way); swaps Lot.GetRandomPosition and Sprinkler.TurnOnUpgradedSprinkler

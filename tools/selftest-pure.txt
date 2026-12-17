@@ -594,6 +594,7 @@ tools/save-objs.ts PURE
 tools/selftest/careerssettle/run.ts PURE
 tools/selftest/cloudedalarmcarry/run.ts PURE
 tools/selftest/cloudedarrive/run.ts PURE
+tools/selftest/venuegate/run.ts PURE
 tools/selftest/cloudedcache/run.ts SLOW
 tools/selftest/cloudedcarry/run.ts TIMING
 tools/selftest/cloudedcensusflags/run.ts TIMING

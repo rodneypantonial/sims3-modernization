@@ -498,21 +498,21 @@ namespace Ts3Fixes
             return CloudedSlicedCore.EtaMs(distM, sp);
         }
 
-        // VnQueue.InsertHook: true = refuse (an NPC onto a Loading lot). A household / selected / unknown Sim queues the lot with its ETA.
-        static bool SpiQueueHook(InteractionInstance entry, Lot lot)
+        // VnQueue.InsertHook, after the venue gate: a household / selected / unknown Sim queues the lot with its ETA. R12: the refusal
+        // of an NPC onto a Loading lot moved to the gate (VgInsert, CloudedVenueGate.cs: same rule, plus the loop cap), so an NPC the
+        // gate let through is never refused here (kActRefuse is ignored)
+        static void SpiQueueWant(InteractionInstance entry, Lot lot)
         {
-            if (lot == null || !SpiOn()) return false;
+            if (lot == null || !SpiOn()) return;
             ulong id = lot.LotId;
             Sim a = entry.InstanceActor as Sim;
             bool p = IsPlayerSim(a);
             int act = CloudedSlicedCore.QueueAct(p, SpiLoading(id), SpiEtaOn(), p && CbIndex(id) >= 0);   // CbIndex only for a player Sim
-            if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(id, "queue")); return true; }
             if (act == CloudedSlicedCore.kActWait)
             {
                 float d = a == null ? 0 : CldDist(a.Position, lot);
                 SpiWantLot(id, CloudedSlicedCore.kPrioHousehold, CbNowUs() + (long)(SpiEtaMs(d) * 1000), d, false, "queue " + entry.GetType().Name);
             }
-            return false;
         }
         // true = the lot is the sliced path's now (VnDest's sync page-in is skipped)
         static bool SpiOwnsDest(Lot lot) { return lot != null && SpiEtaOn() && SpiPipeline(lot.LotId); }

@@ -116,7 +116,7 @@ namespace Ts3Fixes
             return etaOn ? kActWait : kActRun;
         }
 
-        // H2 (SpiQueueHook): an NPC queueing onto a Loading lot is refused; a player Sim's destination that is still clouded is
+        // H2 (R12: VgInsert refuses, SpiQueueWant queues): an NPC queueing onto a Loading lot is refused; a player Sim's destination that is still clouded is
         // queued with its ETA (kActWait = want the lot, the insert goes on); nothing else changes
         public static int QueueAct(bool player, bool loading, bool etaOn, bool clouded)
         {
