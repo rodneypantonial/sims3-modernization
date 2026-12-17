@@ -7,8 +7,8 @@
     "class:DragonValleyEgg": "dragon-egg-clouded-todo"
   },
   "split": {
-    "main": ["bp", "ip", "ap", "china", "mf"],
-    "ea-laptop": ["tb", "rv", "ol"]
+    "main": ["bp", "ip", "ap", "china", "mf", "sv", "france"],
+    "ea-laptop": ["tb", "rv", "ol", "su"]
   },
   "machines": { "main": "Alienware (Steam)", "ea-laptop": "Lenovo (EA)" }
 }
