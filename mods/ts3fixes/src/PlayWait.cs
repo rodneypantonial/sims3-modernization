@@ -223,6 +223,16 @@ namespace Ts3Fixes
             try { Lot lot = LotManager.GetLot(lotId); b.Append(lot == null ? " not loaded" : " \"" + lot.Name + "\" loaded"); } catch (Exception) { b.Append(" ?"); }
             try { b.Append(", row ").Append(RcSlicing(lotId) ? "slicing" : SpiLoading(lotId) ? "loading" : RcIsOut(lotId) ? "out" : CbIndex(lotId) >= 0 ? "born" : "none"); } catch (Exception) { b.Append(", row ?"); }
             b.Append(", objects ").Append(PwNum(f.LotObjects)).Append(", sims ").Append(PwNum(f.LotSims));
+            // light: the objects of the lot that are not in the world yet (what EA's wait can still be counting), 3 at most
+            try
+            {
+                Lot lo = LotManager.GetLot(lotId); int k = 0, m = 0;
+                if (lo != null)
+                    foreach (GameObject o in lo.GetObjects<GameObject>())
+                        if (o != null && !o.InWorld) { if (k++ < 3) b.Append(k == 1 ? ", not in world: " : ", ").Append(o.GetType().Name).Append(" 0x").Append(o.ObjectId.Value.ToString("X")); else m++; }
+                if (m > 0) b.Append(" +").Append(m);
+            }
+            catch (Exception) { }
             try
             {
                 int n = 0;
