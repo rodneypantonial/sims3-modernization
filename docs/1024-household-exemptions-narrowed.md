@@ -54,3 +54,9 @@ Tests: native `selftest.exe` (blocks Ds, AskLent/DoorMemoX, FglProf, PlanCand, R
 answers). The `*-host-test.cpp` host builds need clang (not installed here); they include the same test headers the selftest runs.
 Mutants (6, each a full native build + selftest): see the gate record. No game run: a correctness queue (BP 10 min, switch
 read-back, `scriptErrorsMax: 0`) belongs to the lane build.
+
+## Pre-mortem (native rows)
+
+- A memo answer served to a household Sim is stale: the DmxShadow/NmServe shadow compare turns the memo off for the session on the first mismatch; the 6 mutants (own gate, memo scope, door kind, mode 1 memo, seen-NPC cut, FGL memo shadow) are all killed. [verified]
+- A dead switch (DoorShareHousehold, NeighbourMemoAll, WaterScanAll) is read by a stale ini and expected to act: the ini now says it is dead; retire list in the lane handoff.
+- Build output committed by mistake (native/ts3native/C): removed from the index; check .gitignore on the next fold.
