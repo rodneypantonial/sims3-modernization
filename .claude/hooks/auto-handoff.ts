@@ -95,7 +95,7 @@ export function render(s: Scan, g: { branch: string; head: string; worktrees: nu
 function gather(cwd: string) {
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const root = common ? dirname(common) : cwd;
-  const since = Date.now() / 1000 - 6 * 3600;
+  const since = Date.now() / 1000 - 6 * 3600; // selftest-slow-ok: wall clock only picks the 6 h git window, never asserted
   const recent = git(root, ['for-each-ref', '--sort=-committerdate', '--format=%(refname:short) %(objectname:short) %(committerdate:unix)', 'refs/heads'])
     .split('\n').map((l) => l.split(' ')).filter((p) => p.length === 3 && Number(p[2]) > since).slice(0, 12).map((p) => `${p[0]} ${p[1]}`);
   return {
