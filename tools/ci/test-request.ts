@@ -19,6 +19,17 @@
 // mutant: ["asi branch refused", "j.asi !== 'none' && j.asi !== 'branch')", "j.asi !== 'none')"]
 // mutant: ["personal token fallback lost", "['TS3_CI_TOKEN', 'PERSONAL_GITHUB_TOKEN']", "['TS3_CI_TOKEN']"]
 // mutant: ["asi sha256 not recorded", "'ts3native.asi': e.hash(asi), ", ""]
+// mutant: ["unknown job key accepted", "if (!JOB_KEYS.includes(k) && !PIN_KEYS.includes(k))", "if (false)"]
+// mutant: ["unknown queue key accepted", "if (!QUEUE_KEYS.includes(k) && !PIN_KEYS.includes(k))", "if (false)"]
+// mutant: ["env not scrubbed", "SECRET|PASSWORD|KEY|CRED", "SECRETX|PASSWORDX|KEYX|CREDX"]
+// mutant: ["build-fixes not scrubbed", "{ cwd: src, scrub: true, env: { TS3_REF_DIR", "{ cwd: src, env: { TS3_REF_DIR"]
+// mutant: ["native build not scrubbed", "{ cwd: src, scrub: true, timeoutMs: 900000 }", "{ cwd: src, timeoutMs: 900000 }"]
+// mutant: ["backlog skips verify", "node tools/ci/test-request.ts verify", "true tools/ci/test-request.ts verify"]
+// mutant: ["verify ignores mismatch", "if (got !== want)", "if (false)"]
+// mutant: ["branch asi not rewritten for dry-run", "asi: j?.asi === 'branch' ? 'tested' : j?.asi", "asi: j?.asi"]
+// mutant: ["approve lock not taken", "e.fs.move(pend, lock)", "e.fs.write(lock, '')"]
+// mutant: ["approve not rolled back", "e.fs.move(lock, pend)", "void 0"]
+// mutant: ["ci build mismatch not warned", "if (ciBuildMatch === false) say(", "if (false) say("]
 // mutant: ["sha not pinned in queue", "pinReason: `CI build ${r.branch}", "pinReason: `CI built ${r.branch}"]
 import assert from 'node:assert/strict';
 import { join, relative, sep } from 'node:path';
@@ -31,6 +42,10 @@ export const ID = /^[a-z0-9][a-z0-9-]{0,70}-[0-9a-f]{12}$/;
 export const slug = (b: string) => b.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'branch';
 export const requestId = (branch: string, sha: string) => `${slug(branch)}-${sha.slice(0, 12)}`;
 // job keys that name a file or a build: the request may not bring its own (approve pins the CI-built package itself)
+// WHITELIST of what a request may say (queue.ts keys that name a path, binary, user dir, ini, mod set, content or exit behaviour are OUT: extraAsi, ini,
+// modSet, clearUserDirs, content, quitsGame, preflightGone, ccSet, gameArgs, launch ... ; asi "branch" and the pins are the only way to a binary)
+export const JOB_KEYS = ['id', 'asi', 'save', 'run', 'timeoutMin', 'note', 'regexCases', 'logRequire', 'logForbid', 'scriptErrorsMax', 'minCounters', 'nativeRequire', 'stopQueueOnFail', 'routingFailFast'];
+export const QUEUE_KEYS = ['jobs', 'note'];
 const PIN_KEYS = ['fixesBuild', 'fixesPackage', 'iniBase', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'];
 
 // the one estimator: tools/harness/queue-merge.ts re-exports it as estMin (this module is light, queue-merge pulls apply-queue)
@@ -40,9 +55,13 @@ export const estMinOf = (j: any): number => {
   if (p) return (p.repros ? p.repros.reduce((s: number, r: any) => s + Number((typeof r === 'object' && r.minutes) || p.minutes), 0) : Number(p.minutes)) + 3;
   return Number(j?.timeoutMin ?? 60);
 };
-export type Fs = { exists: (p: string) => boolean; read: (p: string) => string | null; write: (p: string, t: string) => void; list: (p: string) => string[];
+export type Fs = { move: (from: string, to: string) => void; exists: (p: string) => boolean; read: (p: string) => string | null; write: (p: string, t: string) => void; list: (p: string) => string[];
   mkdir: (p: string) => void; rm: (p: string) => void };
-export type Run = (cmd: string, args: string[], o?: { cwd?: string; env?: Record<string, string>; timeoutMs?: number }) => { code: number; out: string };
+export type Run = (cmd: string, args: string[], o?: { cwd?: string; env?: Record<string, string>; timeoutMs?: number; scrub?: boolean }) => { code: number; out: string };
+
+// contributor code runs on the host (build-fixes.ts, build.cmd): no secret of ours in its environment
+export const scrubEnv = (env: Record<string, string | undefined>): Record<string, string> =>
+  Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== undefined && !/TOKEN|SECRET|PASSWORD|KEY|CRED/i.test(k) && !/^(GH_|GITHUB_|AWS_)/i.test(k))) as Record<string, string>;
 
 // ---------- validation (pure: master's facts come in through ctx) ----------
 export type Ctx = { repros: Set<string>; scriptExists: (rel: string) => boolean; saveKnown: (name: string) => boolean; estMin: (job: any) => number; capMin: number };
@@ -53,7 +72,10 @@ export function validateQueue(text: string, ctx: Ctx): Verdict {
   const jobs = Array.isArray(q) ? q : q?.jobs;
   if (!Array.isArray(jobs) || !jobs.length) return { ok: false, reasons: ['expected a non-empty list of jobs (or { "jobs": [...] })'], estMin: 0 };
   if (jobs.length > MAX_JOBS) why.push(`${jobs.length} jobs (max ${MAX_JOBS})`);
-  if (!Array.isArray(q)) for (const k of PIN_KEYS) if (q[k] !== undefined) why.push(`queue-level ${k} is not allowed`);
+  if (!Array.isArray(q)) for (const k of Object.keys(q)) {
+    if (PIN_KEYS.includes(k)) why.push(`queue-level ${k} is not allowed`);
+    else if (!QUEUE_KEYS.includes(k) && !PIN_KEYS.includes(k)) why.push(`queue-level key "${safeLine(k, 40)}" is not allowed (allowed: ${QUEUE_KEYS.join(', ')})`);
+  }
   const seen = new Set<string>();
   let est = 0;
   for (const [i, j] of jobs.entries()) {
@@ -61,6 +83,7 @@ export function validateQueue(text: string, ctx: Ctx): Verdict {
     if (!/^[\w.-]{1,60}$/.test(id)) { why.push(`${at}: id must be 1-60 of letters, digits, . _ -`); continue; }
     if (seen.has(id)) why.push(`${at}: duplicate id`); seen.add(id);
     for (const k of PIN_KEYS) if (j[k] !== undefined) why.push(`${at}: ${k} is not allowed (the approved CI build is pinned for you)`);
+    for (const k of Object.keys(j)) if (!JOB_KEYS.includes(k) && !PIN_KEYS.includes(k)) why.push(`${at}: key "${safeLine(k, 40)}" is not allowed (allowed: ${JOB_KEYS.join(', ')})`);
     if (j.asi !== undefined && j.asi !== 'tested' && j.asi !== 'none' && j.asi !== 'branch') why.push(`${at}: asi must be "tested", "none" or "branch" (the ts3native.asi built from your commit on approve)`);
     const run = ['repro', 'script', 'profile'].filter(k => j.run?.[k] !== undefined);
     if (!run.length || run.length > 1 || Object.keys(j.run ?? {}).length !== 1) { why.push(`${at}: run needs exactly one of repro, script or profile`); continue; }
@@ -98,14 +121,14 @@ export function masterCtx(mainRoot: string, fs: Fs, estMin: (j: any) => number, 
 // ---------- staging (the poller, after a PASS build) ----------
 export type StageEnv = { cfg: { git: string; testRequestMaxMin?: number }; ciDir: string; mainRoot: string; fs: Fs; run: Run; now: () => number; estMin: (j: any) => number; node: string };
 export type Staged = { id: string; state: 'pending' | 'rejected'; note: string; toast?: string };
-const dirs = (ciDir: string) => { const b = join(ciDir, 'test-requests'); return { base: b, pending: join(b, 'pending'), approved: join(b, 'approved'), rejected: join(b, 'rejected') }; };
+const dirs = (ciDir: string) => { const b = join(ciDir, 'test-requests'); return { base: b, pending: join(b, 'pending'), approving: join(b, 'approving'), approved: join(b, 'approved'), rejected: join(b, 'rejected') }; };
 
 export function stageRequest(e: StageEnv, h: { branch: string; sha: string }, built: { steam?: { sha256?: string }; ea?: { sha256?: string } }): Staged | null {
   if (!SHA.test(h.sha)) return null;
   const mirror = join(e.ciDir, 'mirror.git'), spec = `${h.sha}:ci/test-request.json`, d = dirs(e.ciDir), id = requestId(h.branch, h.sha);
   const sz = e.run(e.cfg.git, ['-C', mirror, 'cat-file', '-s', spec]);
   if (sz.code || !/^\d+$/.test(sz.out.trim())) return null;                      // no ci/test-request.json in this commit
-  if ([d.pending, d.approved, d.rejected].some(x => e.fs.exists(join(x, `${id}.json`)))) return null;   // already staged once
+  if ([d.pending, d.approving, d.approved, d.rejected].some(x => e.fs.exists(join(x, `${id}.json`)))) return null;   // already staged once
   const who = e.run(e.cfg.git, ['-C', mirror, 'log', '-1', '--format=%an', h.sha]);
   const author = who.code ? 'unknown' : safeLine(who.out.trim(), 60);
   const cap = e.cfg.testRequestMaxMin ?? 180;
@@ -117,7 +140,9 @@ export function stageRequest(e: StageEnv, h: { branch: string; sha: string }, bu
     if (v.ok) {
       // master's own parser and audit (tools/harness): the same refusals a hand-written queue gets
       const tmp = join(d.base, `check-${id}.json`);
-      e.fs.mkdir(d.base); e.fs.write(tmp, show.out);
+      // asi "branch" has no file yet: master's parser and audit see a copy with it rewritten to the tested placeholder
+      const chk = JSON.parse(show.out), cj = (Array.isArray(chk) ? chk : chk.jobs).map((j: any) => ({ ...j, asi: j?.asi === 'branch' ? 'tested' : j?.asi }));
+      e.fs.mkdir(d.base); e.fs.write(tmp, JSON.stringify(Array.isArray(chk) ? cj : { ...chk, jobs: cj }));
       try {
         const qr = e.run(e.node, [join(e.mainRoot, 'tools', 'harness', 'queue.ts'), tmp, '--dry-run'], { cwd: e.mainRoot });
         if (qr.code) v.reasons.push(`queue.ts --dry-run exit ${qr.code}: ${safeLine(qr.out.split(/\r?\n/).filter(l => /error|refus|must|unknown|V /i.test(l))[0] ?? qr.out.slice(-160), 160)}`);
@@ -162,10 +187,19 @@ export async function reject(e: AEnv, id: string, reason: string): Promise<strin
   const note = `Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` rejected by Rodney: ${out.rejected.reason}`;
   return `rejected ${id}; PR note: ${e.dry ? 'not posted (dry run)' : await e.post(note)}`;
 }
+// lock: pending -> approving is one atomic rename, so a second approve of the same id finds no pending file and refuses; a failed approve moves it back
 export async function approve(e: AEnv, id: string): Promise<string> {
   if (!ID.test(id)) throw new Error('bad id');
-  const d = dirs(e.ciDir), pend = join(d.pending, `${id}.json`), say = (s: string) => e.log(`${e.dry ? '[dry] ' : ''}${s}`);
-  if (!e.fs.exists(pend)) throw new Error(`no pending request ${id} (see: node tools/ci/test-request.ts list)`);
+  const d = dirs(e.ciDir), pend = join(d.pending, `${id}.json`), lock = join(d.approving, `${id}.json`);
+  if (!e.fs.exists(pend)) throw new Error(e.fs.exists(lock) ? `request ${id} is being approved right now` : e.fs.exists(join(d.approved, `${id}.json`)) ? `request ${id} is already approved` : `no pending request ${id} (see: node tools/ci/test-request.ts list)`);
+  if (e.dry) return approveBody(e, id, pend);
+  e.fs.mkdir(d.approving);
+  try { e.fs.move(pend, lock); } catch { throw new Error(`request ${id} is being approved right now or no longer pending`); }
+  try { const out = await approveBody(e, id, lock); e.fs.rm(lock); return out; }
+  catch (x) { try { e.fs.move(lock, pend); } catch { /* keep the lock file: damaged state is visible */ } throw x; }
+}
+async function approveBody(e: AEnv, id: string, pend: string): Promise<string> {
+  const d = dirs(e.ciDir), say = (s: string) => e.log(`${e.dry ? '[dry] ' : ''}${s}`);
   const r = read(e, pend);
   if (!r || !SHA.test(r.sha) || !r.queue || requestId(r.branch, r.sha) !== id) throw new Error(`request ${id} is damaged`);
   const head = e.branchHead(r.branch);
@@ -191,40 +225,59 @@ export async function approve(e: AEnv, id: string): Promise<string> {
   const x = a.code ? a : e.run(e.tar, ['-xf', tar, '-C', src]);
   e.fs.rm(tar);
   if (x.code) throw new Error(`export failed: ${x.out.slice(0, 200)}`);
-  const b = e.run(e.node, [join(src, 'tools', 'setup', 'build-fixes.ts')], { cwd: src, env: { TS3_REF_DIR: e.steamRefDir, TS3_BUILD_DIR: bdir } });
+  const b = e.run(e.node, [join(src, 'tools', 'setup', 'build-fixes.ts')], { cwd: src, scrub: true, env: { TS3_REF_DIR: e.steamRefDir, TS3_BUILD_DIR: bdir } });
   if (b.code || !e.fs.exists(pkg)) throw new Error(`build-fixes failed (${b.code}): ${safeLine(b.out.slice(-300), 300)}`);
   let hashes: Record<string, string> = { 'ts3fixes.package': e.hash(pkg) };
   if (wantAsi) {
     const nout = join(bdir, 'native-out'), asi = join(bdir, 'ts3native.asi'), ini = join(bdir, 'ts3native.ini');
     if (/\s/.test(nout)) throw new Error('native build folder must not contain spaces');
-    const n = e.run('cmd.exe', ['/c', 'call', join(src, 'native', 'ts3native', 'build.cmd'), nout], { cwd: src, timeoutMs: 900000 });
+    const n = e.run('cmd.exe', ['/c', 'call', join(src, 'native', 'ts3native', 'build.cmd'), nout], { cwd: src, scrub: true, timeoutMs: 900000 });
     if (n.code || !e.fs.exists(join(nout, 'ts3native.asi'))) throw new Error(`native build failed (${n.code}): ${safeLine(n.out.slice(-300), 300)}`);
     e.run('cmd.exe', ['/c', 'copy', '/y', join(nout, 'ts3native.asi'), asi]); e.run('cmd.exe', ['/c', 'copy', '/y', join(nout, 'ts3native.ini'), ini]);
     if (!e.fs.exists(asi) || !e.fs.exists(ini)) throw new Error('native build produced no asi or ini');
     e.fs.rm(nout); hashes = { ...hashes, 'ts3native.asi': e.hash(asi), 'ts3native.ini': e.hash(ini) };
   }
   e.fs.rm(src);
-  e.fs.mkdir(qdir); e.fs.write(qfile, JSON.stringify(queue, null, 1));
+  // the package is not byte-reproducible (docs/TESTING.md), so a different sha256 than the CI build is normal: recorded and warned, never a refusal
+  const ciSha = r.artifact?.ciBuildSha256?.steam ?? null, ciBuildMatch = ciSha ? ciSha === hashes['ts3fixes.package'] : null;
+  if (ciBuildMatch === false) say(`WARN: rebuilt package sha256 differs from the CI build (${String(ciSha).slice(0, 12)}); builds are not byte-reproducible, only the commit is the pin`);
+  e.fs.mkdir(qdir); const qtext = JSON.stringify(queue, null, 1); e.fs.write(qfile, qtext);
   const M = e.mainRoot.replace(/^([A-Za-z]):/, (_, c) => `/${c.toLowerCase()}`).replace(/\\/g, '/'), Q = qfile.replace(/^([A-Za-z]):/, (_, c) => `/${c.toLowerCase()}`).replace(/\\/g, '/');
   const sh = join(e.mainRoot, 'probe-out', 'queue', 'backlog', `90-${chain}.sh`);
   e.fs.mkdir(join(e.mainRoot, 'probe-out', 'queue', 'backlog'));
-  e.fs.write(sh, backlogScript({ M, Q, chain }));
+  const A = join(d.approved, `${id}.json`).replace(/^([A-Za-z]):/, (_, c) => `/${c.toLowerCase()}`).replace(/\\/g, '/');
+  // the record first: the backlog script re-verifies the hashes against it before it starts the chain
+  e.fs.mkdir(d.approved); e.fs.write(join(d.approved, `${id}.json`), JSON.stringify({ ...r, approved: { at: new Date(e.now()).toISOString(), queue: qfile, queueSha256: createHash('sha256').update(qtext).digest('hex'), chain, package: rel, ...(wantAsi ? { asi: relAsi, ini: relIni } : {}), sha256: hashes, ciBuildMatch, headAtApproval: head } }, null, 1));
+  e.fs.write(sh, backlogScript({ M, Q, chain, A }));
   const wq = e.run(e.node, [join(e.mainRoot, 'tools', 'harness', 'idle-watchdog.ts'), 'queue', sh, '--nn', '90'], { cwd: e.mainRoot });
   if (wq.code) throw new Error(`backlog registration failed (${wq.code}): ${safeLine(wq.out.slice(-200), 200)}`);
-  e.fs.mkdir(d.approved); e.fs.write(join(d.approved, `${id}.json`), JSON.stringify({ ...r, approved: { at: new Date(e.now()).toISOString(), queue: qfile, chain, package: rel, ...(wantAsi ? { asi: relAsi, ini: relIni } : {}), sha256: hashes, headAtApproval: head } }, null, 1));
-  e.fs.rm(pend);
   const posted = await e.post(`Test request \`${safeLine(r.branch, 80)}\` @ \`${r.sha.slice(0, 12)}\` approved by Rodney: queued as chain \`${chain}\` after our own queued work (about ${r.estMin} min).`);
   return `approved ${id}: chain ${chain} in the backlog (idle watchdog starts it when the machine is idle); PR note: ${posted}`;
 }
+// sha256 of package, asi, ini and queue against approved/<id>.json, right before the chain starts (files may have been touched since approve)
+export function verifyApproved(rec: any, root: string, hash: (p: string) => string, exists: (p: string) => boolean): { ok: boolean; problems: string[] } {
+  const a = rec?.approved, problems: string[] = [];
+  if (!a?.sha256) return { ok: false, problems: ['approved record has no sha256 map'] };
+  const files: [string, string | undefined, string | undefined][] = [['ts3fixes.package', a.package, a.sha256['ts3fixes.package']], ['ts3native.asi', a.asi, a.sha256['ts3native.asi']], ['ts3native.ini', a.ini, a.sha256['ts3native.ini']], ['queue', a.queue, a.queueSha256]];
+  for (const [name, p, want] of files) {
+    if (!p && !want) { if (name === 'ts3fixes.package' || name === 'queue') problems.push(`${name}: not recorded`); continue; }
+    const full = /^([A-Za-z]:|[\\/])/.test(p ?? '') ? p! : join(root, p ?? '');
+    if (!p || !want || !exists(full)) { problems.push(`${name}: missing`); continue; }
+    const got = hash(full);
+    if (got !== want) problems.push(`${name}: sha256 ${got.slice(0, 12)} != approved ${want.slice(0, 12)}`);
+  }
+  return { ok: !problems.length, problems };
+}
 // a backlog chain: starts when the idle watchdog finds the machine free (it never starts over a running chain or game), Apex bin state
 // like the other chains, restores it at the end
-export function backlogScript(o: { M: string; Q: string; chain: string }): string {
-  if (!/^[\w./:-]+$/.test(o.M + o.Q) || !/^[\w.-]+$/.test(o.chain)) throw new Error('unsafe path or chain name');
+export function backlogScript(o: { M: string; Q: string; chain: string; A: string }): string {
+  if (!/^[\w./:-]+$/.test(o.M + o.Q + o.A) || !/^[\w.-]+$/.test(o.chain)) throw new Error('unsafe path or chain name');
   return ['#!/bin/bash', `# CI test request ${o.chain}: approved by Rodney (tools/ci/test-request.ts approve). Own queue and a ts3fixes.package built from the pinned sha.`,
     `M=${o.M}`, 'cd $M || exit 1', 'export TS3_PROPAGATE=0', `C=${o.chain}`, 'O=$M/probe-out/queue', 'D=$M/probe-out/chain-$C-bin', 'L=$O/chain-$C-sh.log', 'TC="node tools/turbo-compat.ts"',
     'set -f', 'mk() { echo "$(date -u +%H:%MZ) $*" | tee -a $L; }', 'restore() { $TC restore $D >> $L 2>&1 </dev/null; mk "chain $C END"; }', 'trap restore EXIT',
     '[ "$(git rev-parse --abbrev-ref HEAD)" = master ] || { mk "STOP: main checkout is not on master"; exit 1; }',
     '$TC state $D apex >> $L 2>&1 </dev/null || { mk "STOP: Bin state apex failed"; exit 1; }',
+    `node tools/ci/test-request.ts verify ${o.A} </dev/null >> $L 2>&1 || { mk "STOP: sha256 of package, asi, ini or queue differs from the approved record (see $L)"; exit 1; }`,
     `node tools/harness/chain.ts start $C ${o.Q} </dev/null >> $L 2>&1 || { mk "STOP: chain.ts start refused"; exit 1; }`,
     'sleep 30', 'while node tools/harness/chain.ts status $C </dev/null 2>&1 | grep -q running; do sleep 60; done',
     'mk "chain.ts $C finished: $(node tools/harness/chain.ts status $C </dev/null 2>&1 | head -1 | cut -c1-200)"', ''].join('\n');
@@ -257,7 +310,7 @@ export async function selfCheck(): Promise<void> {
   const files = new Map<string, string>(), cmds: string[] = [];
   const dirOf = (p: string) => p.endsWith(sep) ? p : p + sep;
   const fs: Fs = { exists: p => files.has(p) || [...files.keys()].some(k => k.startsWith(dirOf(p))), read: p => files.get(p) ?? null, write: (p, t) => void files.set(p, t),
-    list: p => [...new Set([...files.keys()].filter(k => k.startsWith(dirOf(p))).map(k => k.slice(dirOf(p).length).split(sep)[0]))], mkdir: () => {}, rm: p => { for (const k of [...files.keys()]) if (k === p || k.startsWith(dirOf(p))) files.delete(k); } };
+    list: p => [...new Set([...files.keys()].filter(k => k.startsWith(dirOf(p))).map(k => k.slice(dirOf(p).length).split(sep)[0]))], mkdir: () => {}, move: (a, b) => { if (!files.has(a)) throw new Error('ENOENT'); files.set(b, files.get(a)!); files.delete(a); }, rm: p => { for (const k of [...files.keys()]) if (k === p || k.startsWith(dirOf(p))) files.delete(k); } };
   files.set(join(R, 'tools', 'harness', 'repros.json'), JSON.stringify([{ id: 'r-one' }, { id: 'r-two' }]));
   files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"jobs":[{"id":"x","save":"Baseline-BP-Spring.sims3"}]}');
   files.set(join(R, 'tools', 'harness', 'check.ts'), '');
@@ -274,6 +327,11 @@ export async function selfCheck(): Promise<void> {
     [Array.from({ length: 21 }, (_, i) => J({ id: `j${i}`, timeoutMin: 1 })), /max 20/],
   ];
   for (const [jobs, re] of bad) { const r = v(jobs); assert.ok(!r.ok && r.reasons.some(x => re.test(x)), `${re} -> ${JSON.stringify(r.reasons)}`); }
+  for (const k of ['extraAsi', 'ini', 'modSet', 'clearUserDirs', 'content', 'quitsGame', 'preflightGone', 'gameArgs']) { const r = v([J({ [k]: { asi: 'game-copy/evil.asi' } })]); assert.ok(!r.ok && r.reasons.some(x => x.includes(`key "${k}" is not allowed`)), k); }
+  assert.ok(!validateQueue(JSON.stringify({ jobs: [J()], extraAsi: {} }), ctx).ok && validateQueue(JSON.stringify({ jobs: [J()], note: 'x' }), ctx).ok, 'queue-level whitelist');
+  assert.ok(v([J({ logRequire: { '^x': 1 }, regexCases: {}, note: 'n' })]).ok, 'allowed optional keys');
+  const sc = scrubEnv({ PATH: 'p', GITHUB_TOKEN: 'a', gh_x: 'a', AWS_REGION: 'r', MY_SECRET: 'a', DB_PASSWORD: 'a', API_KEY: 'a', Cred_Z: 'a', PERSONAL_GITHUB_TOKEN: 'a', SystemRoot: 'C:\\Windows', TS3_CI_TOKEN: 'a' });
+  assert.deepEqual(Object.keys(sc), ['PATH', 'SystemRoot'], 'env scrubbed');
   assert.ok(v([J({ run: { profile: { repros: [{ id: 'r-two' }] } } })]).ok); assert.ok(v([J({ asi: 'branch' })]).ok, 'asi branch accepted');
   assert.ok(validateQueue('{', ctx).reasons[0].includes('not JSON') && !validateQueue('{"jobs":[]}', ctx).ok);
   assert.equal(requestId(branch, sha), 'redemptor-fix-thing-1-aaaaaaaaaaaa'); assert.ok(ID.test(requestId(branch, sha)) && !ID.test('../x-aaaaaaaaaaaa') && !ID.test('a\\b-aaaaaaaaaaaa'));
@@ -281,10 +339,11 @@ export async function selfCheck(): Promise<void> {
   const body = JSON.stringify({ jobs: [J()] });
   const mkRun = (over: Partial<Record<string, { code: number; out: string }>> = {}): Run => (cmd, args) => {
     const k = args.includes('cat-file') ? 'cat' : args.includes('show') ? 'show' : args.includes('log') ? 'log' : args.includes('--dry-run') ? 'dry' : args.includes('--at') ? 'audit' : 'other';
-    cmds.push(k); return over[k] ?? ({ cat: { code: 0, out: `${body.length}\n` }, show: { code: 0, out: body }, log: { code: 0, out: 'Redemptor\n' }, dry: { code: 0, out: '' }, audit: { code: 0, out: '' } } as any)[k] ?? { code: 0, out: '' };
+    cmds.push(k); if (k === 'dry') dryText = files.get(args[1]) ?? ''; return over[k] ?? ({ cat: { code: 0, out: `${body.length}\n` }, show: { code: 0, out: body }, log: { code: 0, out: 'Redemptor\n' }, dry: { code: 0, out: '' }, audit: { code: 0, out: '' } } as any)[k] ?? { code: 0, out: '' };
   };
   const env = (run: Run, cap?: number): StageEnv => ({ cfg: { git: 'git', testRequestMaxMin: cap }, ciDir: CI, mainRoot: R, fs, run, now: () => 1e12, estMin: ctx.estMin, node: 'node' });
   const built = { steam: { sha256: 'f'.repeat(64) } };
+  let dryText = '';
   assert.equal(stageRequest(env(mkRun({ cat: { code: 128, out: 'fatal' } })), { branch, sha }, built), null, 'no request file: nothing staged');
   const s = stageRequest(env(mkRun()), { branch, sha }, built)!;
   const pf = join(CI, 'test-requests', 'pending', `${s.id}.json`);
@@ -310,7 +369,24 @@ export async function selfCheck(): Promise<void> {
   await assert.rejects(approve(ae(), '../etc-aaaaaaaaaaaa'), /bad id/); await assert.rejects(reject(ae(), '..\\x-aaaaaaaaaaaa', 'r'), /bad id/); await assert.rejects(approve(ae(), 'nothere-aaaaaaaaaaaa'), /no pending/);
   const before = calls.length; assert.match(await approve(ae({ dry: true }), st.id), /dry run/); assert.equal(calls.length, before); assert.ok(fs.exists(join(CI, 'test-requests', 'pending', `${st.id}.json`)), 'dry run keeps pending');
   assert.match(await approve(ae({ treeOk: () => ({ ok: false, why: 'symlink' }) }), st.id).catch(x => x.message), /export refused: symlink/);
-  const msg = await approve(ae(), st.id);
+  const sawScrub: boolean[] = [], ae0 = ae().run;
+  const aeS = (o: Partial<AEnv> = {}) => ae({ run: (cmd, args, oo) => { if (String(args[0]).endsWith('build-fixes.ts') || args[2]?.endsWith('build.cmd')) sawScrub.push(oo?.scrub === true); return ae0(cmd, args, oo); }, ...o });
+  // lock: a failing approve goes back to pending; a second approve of a finished id refuses
+  const failing = ae({ run: (cmd, args) => ({ code: String(args[0]).endsWith('build-fixes.ts') ? 1 : 0, out: 'boom' }) });
+  await assert.rejects(approve(failing, st.id), /build-fixes failed/); assert.ok(files.has(pf) && !fs.exists(join(CI, 'test-requests', 'approving')), 'rolled back to pending');
+  const racing = ae({ fs: { ...fs, move: () => { throw new Error('ENOENT'); } } }); await assert.rejects(approve(racing, st.id), /being approved right now/);
+  const logs: string[] = [], msg = await approve(aeS({ log: l => logs.push(l) }), st.id);
+  assert.ok(logs.some(l => /WARN: rebuilt package sha256 differs/.test(l)), 'mismatch warned');
+  await assert.rejects(approve(ae(), st.id), /already approved/); assert.ok(!fs.exists(join(CI, 'test-requests', 'approving')), 'lock gone after approve');
+  assert.deepEqual(sawScrub, [true], 'contributor build runs with a scrubbed env');
+  const rec = JSON.parse(files.get(join(CI, 'test-requests', 'approved', `${st.id}.json`))!);
+  assert.equal(rec.approved.ciBuildMatch, false, 'rebuilt sha256 differs from the CI build: recorded');
+  // verify before chain start: hashes of package / queue against the record
+  const root = R;
+  const okv = verifyApproved(rec, root, p => p.endsWith('ts3fixes.package') ? rec.approved.sha256['ts3fixes.package'] : createHash('sha256').update(fs.read(p) ?? '').digest('hex'), p => fs.exists(p) || p === join(root, rec.approved.package));
+  assert.deepEqual(okv, { ok: true, problems: [] });
+  const badv = verifyApproved(rec, root, p => 'e'.repeat(64), () => true); assert.ok(!badv.ok && badv.problems.length >= 2, JSON.stringify(badv));
+  assert.ok(!verifyApproved(rec, root, p => rec.approved.sha256['ts3fixes.package'], p => !p.endsWith('ts3fixes.package')).ok, 'missing file refused');
   assert.match(msg, /approved .* chain ci-redemptor-fix-thing-1-aaaaaaaaaaaa/); assert.ok(posts.at(-1)!.includes('approved by Rodney') && posts.at(-1)!.includes('aaaaaaaaaaaa'));
   const q = JSON.parse(files.get(join(CI, 'test-requests', 'approved', 'queues', `ci-${st.id}.json`))!);
   assert.equal(q.jobs[0].fixesPackage, `probe-out/ci/test-requests/builds/${st.id}/ts3fixes.package`); assert.match(q.jobs[0].pinReason, /^CI build redemptor\/Fix-Thing_1 @aaaaaaaa/);
@@ -323,7 +399,8 @@ export async function selfCheck(): Promise<void> {
   files.clear(); files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]'); files.set(join(R, 'tools', 'harness', 'queues', 'a.json'), '{"save":"Baseline-BP-Spring"}');
   const bsha = 'f'.repeat(40), nb = JSON.stringify({ jobs: [J({ asi: 'branch' }), J({ id: 'j2', asi: 'tested' })] });
   const stb = stageRequest(env(mkRun({ cat: { code: 0, out: `${nb.length}\n` }, show: { code: 0, out: nb } })), { branch, sha: bsha }, built)!; assert.equal(stb.state, 'pending', stb.note);
-  calls.length = 0; await approve(ae(), stb.id);
+  assert.ok(dryText.includes('"tested"') && !dryText.includes('"branch"'), 'queue.ts dry-run saw asi branch rewritten to the placeholder');
+  calls.length = 0; sawScrub.length = 0; await approve(aeS(), stb.id); assert.deepEqual(sawScrub, [true, true], 'build-fixes and native build both scrubbed');
   const qb = JSON.parse(files.get(join(CI, 'test-requests', 'approved', 'queues', `ci-${stb.id}.json`))!), bd = `probe-out/ci/test-requests/builds/${stb.id}`;
   assert.deepEqual([qb.jobs[0].asi, qb.jobs[0].iniBase, qb.jobs[1].asi, qb.jobs[1].iniBase], [`${bd}/ts3native.asi`, `${bd}/ts3native.ini`, 'tested', undefined]);
   assert.ok(calls.some(c => c[0] === 'cmd.exe' && c[3]?.endsWith('build.cmd')) && calls.some(c => c.includes('archive') && c.includes(bsha)), 'native built from the exported pinned sha');
@@ -337,7 +414,8 @@ export async function selfCheck(): Promise<void> {
   assert.match(await reject(ae(), st2.id, 'not now `@x`'), /rejected .*PR note: posted/); assert.ok(!posts.at(-1)!.includes('`@x`') && posts.at(-1)!.includes('(at)x'));
   assert.ok(files.has(join(CI, 'test-requests', 'rejected', `${st2.id}.json`)));
   // backlog script and toast
-  assert.match(backlogScript({ M: '/c/ts3', Q: '/c/ts3/q.json', chain: 'ci-x' }), /chain\.ts start \$C \/c\/ts3\/q\.json/); assert.throws(() => backlogScript({ M: '/c/a b', Q: '/q', chain: 'x' }), /unsafe/);
+  const bs = backlogScript({ M: '/c/ts3', Q: '/c/ts3/q.json', chain: 'ci-x', A: '/c/ts3/a.json' }); assert.match(bs, /chain\.ts start \$C \/c\/ts3\/q\.json/); assert.throws(() => backlogScript({ M: '/c/a b', Q: '/q', chain: 'x', A: '/a' }), /unsafe/);
+  assert.ok(bs.indexOf('node tools/ci/test-request.ts verify /c/ts3/a.json') > 0 && bs.indexOf('node tools/ci/test-request.ts verify') < bs.indexOf('chain.ts start'), 'verify runs before chain start');
   assert.throws(() => toastCommands('say "hi"'), /plain printable/); assert.throws(() => toastCommands('a\nb'), /plain printable/);
   const tc = toastCommands('TS3 CI: x'); assert.equal(tc[0].env.TS3CI_TOAST, 'TS3 CI: x'); assert.ok(!tc[0].args.join(' ').includes('TS3 CI: x'), 'text only via the environment');
   assert.match(showToast('TS3 CI: x', () => { throw new Error('dry must not run'); }, true), /^dry: would show toast/);
@@ -350,13 +428,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { parseArgs } = await import('node:util');
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, 'dry-run': { type: 'boolean' } } });
   if (values['self-check']) await selfCheck();
-  else if (positionals[0] === 'notify-selfcheck') console.log(showToast('TS3 CI: test request from redemptor/x @aaaaaaaa waiting for your OK (30 min)', () => ({ code: 0, out: '' }), true));
+  else if (positionals[0] === 'verify') {   // run by the backlog script from the main checkout (cwd): exit 1 = do not start the chain
+    const fsm = await import('node:fs'); let rec: any = null; try { rec = JSON.parse(fsm.readFileSync(positionals[1] ?? '', 'utf8')); } catch { /* unreadable: refuse below */ }
+    const v = rec ? verifyApproved(rec, process.cwd(), p => createHash('sha256').update(fsm.readFileSync(p)).digest('hex'), fsm.existsSync) : { ok: false, problems: ['approved record unreadable'] };
+    console.log(v.ok ? 'verify ok' : `REFUSED to start: ${v.problems.join('; ')}`); process.exitCode = v.ok ? 0 : 1;
+  } else if (positionals[0] === 'notify-selfcheck') console.log(showToast('TS3 CI: test request from redemptor/x @aaaaaaaa waiting for your OK (30 min)', () => ({ code: 0, out: '' }), true));
   else if (['list', 'approve', 'reject'].includes(positionals[0] ?? '')) {
     const fsm = await import('node:fs'), cc = await import('./ci-common.ts'), mp = await import('./mod-poller.ts');
     const p = mp.realPaths(), cfg = cc.parseConfig(fsm.readFileSync(join(p.ciDir, 'config.json'), 'utf8'));
     const run: Run = (cmd, args, o) => mp.runReal(cmd, args, o);
     const rfs: Fs = { exists: fsm.existsSync, read: f => { try { return fsm.readFileSync(f, 'utf8'); } catch { return null; } }, write: (f, t) => fsm.writeFileSync(f, t), list: f => { try { return fsm.readdirSync(f); } catch { return []; } },
-      mkdir: f => void fsm.mkdirSync(f, { recursive: true }), rm: f => fsm.rmSync(f, { recursive: true, force: true }) };
+      mkdir: f => void fsm.mkdirSync(f, { recursive: true }), move: (a, b) => fsm.renameSync(a, b), rm: f => fsm.rmSync(f, { recursive: true, force: true }) };
     const tok = () => noteToken();
     const e: AEnv = { ciDir: p.ciDir, mainRoot: p.mainRoot, fs: rfs, run, now: Date.now, log: s => console.log(s), node: process.execPath, git: cfg.git, tar: mp.TAR_EXE, steamRefDir: cfg.steamRefDir,
       hash: p => createHash('sha256').update(fsm.readFileSync(p)).digest('hex'), treeOk: ls => mp.treeCheck(ls), dry: !!values['dry-run'],
@@ -366,5 +448,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (positionals[0] === 'list') console.log(list(e).join('\n') || 'no pending test requests');
     else if (!id) console.log('usage: approve <id> [--dry-run] | reject <id> [reason]');
     else console.log(positionals[0] === 'approve' ? await approve(e, id) : await reject(e, id, positionals.slice(2).join(' ')));
-  } else console.log('usage: node tools/ci/test-request.ts list | approve <id> [--dry-run] | reject <id> [reason] | notify-selfcheck | --self-check');
+  } else console.log('usage: node tools/ci/test-request.ts list | approve <id> [--dry-run] | reject <id> [reason] | verify <approved.json> | notify-selfcheck | --self-check');
 }

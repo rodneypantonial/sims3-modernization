@@ -262,7 +262,7 @@ export function ciPaths(env: Record<string, string | undefined>, fs: { isDir: (p
 }
 
 // ---------- the git mirror of redemptor/* heads (probe-out/ci/mirror.git, depth 1; never the main checkout) ----------
-export type Run = (cmd: string, args: string[], opt?: { env?: Record<string, string>; cwd?: string }) => { code: number; out: string };
+export type Run = (cmd: string, args: string[], opt?: { env?: Record<string, string>; cwd?: string; timeoutMs?: number; scrub?: boolean }) => { code: number; out: string };
 export type Head = { branch: string; sha: string; at: number };
 // token only through git's config environment (never on a command line or in a URL)
 export const gitAuthEnv = (token: string): Record<string, string> => {
