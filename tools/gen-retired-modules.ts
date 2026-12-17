@@ -50,6 +50,7 @@ function selfCheck(): void {
   bad({ sha256: Array(9).fill('b'.repeat(64)) }, /sha256 values/);
   bad({ name: 'x.package' }, /bin entries/);
   bad({ name: 'dir\\x.asi' }, /bad name/);
+  bad({ where: 'x' as never }, /where must be/);
   if (!/duplicate/.test(validate([ok, ok]).join())) throw new Error('self-check: duplicate not seen');
   if (!render([]).includes('{NULL, 0, {NULL}}};')) throw new Error('self-check: empty render');
   if (!render([ok]).includes(`{L"old.asi", RM_BIN, {"${'a'.repeat(64)}", NULL}},`)) throw new Error('self-check: render');
@@ -66,3 +67,12 @@ else if (import.meta.filename === resolve(process.argv[1] ?? '')) {
   else if (readFileSync(INC_PATH, 'utf8') !== want) { console.error('retired-modules.inc is out of date: node tools/gen-retired-modules.ts --write'); process.exit(1); }
   else console.log(`gen-retired-modules: ok (${mods.length} modules)`);
 }
+
+// mutant: ["bad name check dropped","if (!m.name || /[\\\\/:*?\"<>|]/.test(m.name))","if (false)"]
+// mutant: ["where check dropped","if (m.where !== 'bin' && m.where !== 'packages')","if (false)"]
+// mutant: ["shipped check dropped","if (current.has(m.name.toLowerCase()))","if (false)"]
+// mutant: ["duplicate check dropped","if (seen.has(id.toLowerCase()))","if (false)"]
+// mutant: ["hash count cap off","m.sha256.length > MAX_HASH","m.sha256.length > 99"]
+// mutant: ["hash hex case","/^[0-9a-f]{64}$/","/^[0-9a-fA-F]{64}$/"]
+// mutant: ["bin ext check dropped","m.where === 'bin' && !/\\.(asi|dll|ini)$/i","false"]
+// mutant: ["pkg ext check dropped","m.where === 'packages' && !/\\.package$/i","false"]
