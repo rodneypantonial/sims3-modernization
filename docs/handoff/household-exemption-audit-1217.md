@@ -37,3 +37,54 @@ Native `unseen.cpp:844` (`AnxHousehold`) needs the same. `BirthRoute.cs:349` sha
 
 ## Live runs
 None of mine besides possibly the g4d classifier (read-only, writes scratchpad only).
+
+## Session 2 (2026-12-17, stopped at context cap)
+- Verified: step 0 (memory file gone, links repointed) and step 1 done; also rewrote the old rule in
+  .claude/agents/ts3-fail-triage.md, ts3-contributor-pr.md, ts3-crash-triage.md (this commit). CONTRIBUTING.md has no rule text.
+- group2: 160 lines were TODO in scratchpad class2.tsv (class2done.tsv = reviewed part). Three read-only classifiers
+  were started on `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/todo2part00..02` -> output `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/class2t00..02.tsv` (brief2t0N.md). If missing/partial, rerun.
+- REMOVE builders started in sub-worktrees (branch from lane head 91c72468ed, game-copy junction made), brief
+  `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/builder-brief.md`, rows `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/rows-<x>.tsv` (REMOVE+TEST rows; class2 rows NOT included yet):
+  - hh-audit-1217-ufwhy (UfWhyCut + UnseenFallback*/UnseenThrottle/UnseenSkip/AutLive/BirthRoute/StuckJobs83/WakePark + tests)
+  - hh-audit-1217-native (native rows + unseen.cpp:844 AnxHousehold, userdiag.cpp:745, ts3native.cpp:6298, plandeadline.cpp:108)
+  - hh-audit-1217-c1 / -c3 / -c4 (class1 / class3 / class4* rows minus the ufwhy+native files)
+  Each commits on bugfix/hh-audit-1217-<x>, no push, no version bump, no docs/ini/PLAN. Check `git -C <wt> log -1`.
+- Next: (a) a c2 builder for class2done.tsv + class2t0N.tsv REMOVE rows (files D..N), new sub-worktree; rows marked
+  "needs UfWhyCut" from c1/c3/c4 go to it after ufwhy merges. (b) 3-way merge the sub-branches into the lane, one
+  ts3fixes/ts3native version bump + read-back regexes + regexCases, build, register builds.json. (c) docs/1024 §2
+  table from all TSVs, docs/51 §854, docs/index.md line, PLAN line. (d) Dalexlol: dalexlol.tsv has 35 FLIP-ON rows
+  (col 6); flip only clear crash fixes first (LotLevelPastEnd strongest; crashfix rows: boatroutenull,
+  overwatchresetgone, emptypick2, crowdendalarm, balloondepth, trashpileimport, portasknohome, betrayednullsim,
+  topictestnull, traitremovenull, partycleanupnull); list the bugfix rows with reason. (e) selftest-all, native
+  selftest, gate-check (ignore retired-module-cleanup mutant-left row), push dev, no merge. Clean sub-worktrees with
+  `node tools/harness/cleanup.ts worktrees --apply --branch <b>` after merging them.
+
+## Sub-builder results (session 2 end)
+- native 8e3c8ed9d2: no code, plan in hh-audit-1217-native/docs/handoff/hh-audit-1217-native.md; depends on ufwhy (scope via KdScopeOp); 3 ask rows.
+- ufwhy 446df2314b: UfWhyCut + ~half rows; rest + review points in hh-audit-1217-ufwhy/docs/handoff/hh-audit-1217-ufwhy.md; open: goalhhexempt on cutWhy; counter [1049] removed (integrator cleans registry/queues).
+- c1 c162426ded: rows 1,2,5,8-19 done (AlarmSib1205, AutonomyFailCooldown, AutOffload:1601, AutShadow/Local); needs UfWhyCut rows 3,4,6,7; rows 20-43 not started; dead switches alarmteardown2hh, autonomyfailcooldownhh; counter [1364] unused; fix-repro-check.ts:103 text. Risk: AFC household shares SocialInteractionA cooldown row.
+- group2 classes: scratchpad class2t00..02.tsv done (5 TODO: NextPlan:144/265/286, NpcPop:130/257); ask rows FarObj:156/364, FarHold:92, FridgeFf:68/86, HorseshoeSolo:158, JobYieldRoad:60.
+- c3, c4: still running at session end; check their branch log.
+- c3 6dd5dd46f5: 58 rows done, selftest --changed 27 PASS 0 FAIL. Needs UfWhyCut: RouteBackoff:629/903. ask: OutfitWaitSaved:70/72 (gone-owner + saved alarm), PutDownPlace:105 (safe placement = teleport?). Reclass KEEP StairDup82:170 (+:115), stairreset. CHECK: SimRefsDeadSim occult-pass drop writes mOwningSim on household descriptions (save path? likely revert), OneOffGuards:57, PartnerPull:166.
+- c4 b2c8c06c49: rows done StrayLeave, WildLotSkip, VenueIntensity, TrashOutsideFallback, StaleLevel, VhomeFadeWalk x3, VenuePickTime, TendSkip, StandWait(Locked), Unstuck:189, ViewLenient:174, WindowReachMemo, VehicleLeaks :208/:333(ask applied: household taxi released)/:466; selftest --changed 21 PASS 0 FAIL. Needs UfWhyCut (+SafeUfWhy): rows 31-41 UnseenBoatLand/OutfitDefer/OutfitNoSpin. Not reached: UnseenTraffic:197/238, UnseenViewers:207/407. Dead *hh switches: stalelevelhh tendskiphh tendcliphh standwaitfixhh standwaitlockedhh unstuckhh viewlenienthh windowreachmemohh; counters 4176 4238 8222 unused.
+- All 5 builders + 3 classifiers finished; no live agents of session 2.
+
+## Session 3 (2026-12-17, stopped at ~110k context)
+Orchestrator decisions (record in docs/1024 §4; Rodney may override): goalhhexempt goes from cuts/deadlines (kept only
+where a cut ends in a teleport or fake); unknown scope loses the deadline exemption; the selected Sim's own command is
+NOT exempt from door sharing (plandeadline.cpp:108 area, doorshare-core.h:191 DS_NO_COMMAND: remove); c3's
+SimRefsDeadSim.cs change writing mOwningSim on household descriptions is save-changing: revert it; c4 VehicleLeaks.cs:333
+(household taxi release): keep only if statically proven it cannot remove a vehicle the player owns/uses, else revert;
+review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work sequentially.
+- DONE: ufwhy finished (e8f7662d34: goalhhexempt off cutWhy/kdWhy, BirthRoute :221 rows, StuckJobs83 rhexitunseen +
+  tipsnpcend drop player arg, IaFailMemo.Eligible removed, UnseenSkip selected/hh rows; ts3fixes builds; selftest
+  --changed 28 PASS; mutants HouseholdLine 6/6 killed -> record with gate-check --record-mutation
+  mods/ts3fixes/src/UnseenFallbackCore.cs --killed 6). Merged into the lane (6f0a584517). BirthRouteChecks.cs left
+  (pure function still valid; text says "household").
+- Dead switches for the merger (add to list): rhskiphhunseen, bookskiphhunseen, slidehanghh, goalhhexempt (teleport only now).
+- NEXT: native (no code yet; plan in docs/handoff/hh-audit-1217-native.md on its branch). KdExempt (plandeadline.cpp:115)
+  must cut unknown scope too: `kdExMode == 1 && !j->uf && (j->kdScope == 2 ...)` -> exempt only scope 3 (seen NPC)
+  and seen (op 10?) per decision; check selftest.cpp Kd asserts. Then c1, c3 (revert SimRefsDeadSim), c4 (VehicleLeaks
+  :333 proof), group-2 rows, docs/1024 table, docs/51 §854, index, PLAN, Dalexlol flips, version bump, selftest-all,
+  gate-check, push, worktree cleanup (ufwhy worktree can be removed now with cleanup.ts --branch bugfix/hh-audit-1217-ufwhy).
+- Helper: scratchpad rep.py (CRLF-safe exact replace: `python rep.py <file> <pairs.py>`).
