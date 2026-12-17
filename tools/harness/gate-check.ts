@@ -9,7 +9,8 @@
 //  1 selftest   probe-out/selftest/<head sha>.json written by tools/selftest-all.ts (0 FAIL, full run); no stamp for the head = stale
 //              a lane stamp with TIMING deferred passes; --full-timing (or a master/main/release/fold/merge branch) needs TIMING run
 //              a carried stamp (selftest-all.ts --carry, docs/1015 F1) passes lane, fold and merge gates; a --full-timing gate against
-//              master/main (the merge to master) or on master/main/release/* needs a fresh full stamp (freshStamp)
+//              master/main (the merge to master) or on master/main/release/* needs a fresh full stamp (freshStamp); a scoped-TIMING stamp
+//              (timingCarriedFrom, docs/1015 §11: all non-TIMING fresh, unreached TIMING carried) counts as fresh
 //  2 mutation   each new/changed core file (mods/*/src/*Core.cs, tools/**/*.ts logic) has a selftest touching it and a stamp
 //               probe-out/mutation/<blob sha>.json (record-mutation): killed >= 1, survived 0 unless listed in "equivalent"; a .ts with an inline
 //               record needs ran: true under --full-timing (docs/1014 #4; a word match on "mutants" no longer counts)
@@ -73,7 +74,7 @@ export function checkSelftest(c: Ctx): Row {
   const deferredP = timingDeferredProblem(s);
   if (deferredP && c.fullTiming) return { check: 'selftest', status: 'FAIL', detail: [`${deferredP} (fold, merge-to-master and release gates need the full set)`] };
   if (s.carriedFrom && c.freshStamp) return { check: 'selftest', status: 'FAIL', detail: [`selftest stamp is carried from ${String(s.carriedFrom).slice(0, 10)} (${s.rerun?.length ?? '?'} rerun): the merge to master and release gates need a fresh full run: node tools/selftest-all.ts --timing`] };
-  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${s.carriedFrom ? ` (carried from ${String(s.carriedFrom).slice(0, 10)}, ${s.rerun?.length ?? '?'} rerun)` : ''}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
+  return { check: 'selftest', status: 'PASS', detail: [`${s.pass} PASS on tree ${c.tree.slice(0, 10)}${s.carriedFrom ? ` (carried from ${String(s.carriedFrom).slice(0, 10)}, ${s.rerun?.length ?? '?'} rerun)` : ''}${s.timingCarriedFrom ? `; TIMING scoped (${s.timingCarried?.length ?? '?'} carried from ${String(s.timingCarriedFrom).slice(0, 10)})` : ''}${deferredP ? `; TIMING deferred (${s.deferred?.length ?? '?'} checks, lane stamp: accepted)` : ''}`] };
 }
 
 // mutant: ["hand record passes full-timing", "if (m.ran !== true && c.fullTiming)", "if (m.selfReported && c.fullTiming)"]
@@ -414,6 +415,8 @@ async function selfCheck() {
     ok(ln.status === 'PASS' && /carried from c0ffee1234, 1 rerun/.test(ln.detail[0]) && fo.status === 'PASS', `carried stamp: lane + fold gates pass: ${ln.detail} | ${fo.detail}`);
     ok(ms.status === 'FAIL' && /fresh full run/.test(ms.detail[0]), `carried stamp: master merge refuses: ${ms.detail}`);
     ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, timing: 'run' }), fullTiming: true, freshStamp: true })).status === 'PASS', 'fresh full stamp passes the master merge');
+    // docs/1015 §11: scoped TIMING (every non-TIMING check fresh, unreached TIMING carried) passes every gate, named in the detail
+    { const r = checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, timing: 'run', timingCarriedFrom: 'beef001234ab', timingCarried: ['a', 'b'] }), fullTiming: true, freshStamp: true })); ok(r.status === 'PASS' && /TIMING scoped \(2 carried from beef001234\)/.test(r.detail[0]), `scoped TIMING stamp passes the master merge: ${r.detail}`); }
     ok(freshStampGate(true, 'feature/x-1212', 'master') && freshStampGate(true, 'release/1.2', 'fold/x') && !freshStampGate(true, 'feature/x', 'fold/clouding-1212') && !freshStampGate(false, 'feature/x', 'master') && !freshStampGate(true, 'fold/a', 'abc123'), 'freshStampGate: master base or release branch, full-timing only'); }
   ok(checkSelftest(mk({ stamp: () => ({ pass: 90, fail: 0, pureViolations: 1 }) })).status === 'FAIL', 'pure violation stamp fails');
   // 2 mutation
