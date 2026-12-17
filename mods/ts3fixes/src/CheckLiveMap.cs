@@ -114,7 +114,6 @@ namespace Ts3Fixes
                 case "careerskillnull": return EpLive(typeof(CareerSkillNullHook), 1);
                 case "carnoroute": return EpLive(typeof(CarNoRouteHook), 1);
                 case "carpetfailmemo": return EpLive(typeof(CfmHook), 1);
-                case "carpetfailmemohh": return EpLive(typeof(CfmHook), 1);
                 case "carpoolreset": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "carpoolschoolskip": return EpLive(typeof(BCsHook), 1, "sCsData", sCsData, null);
                 case "casdefaultskin": return EpLive(typeof(CasSkinHook), 1);
@@ -134,7 +133,6 @@ namespace Ts3Fixes
                 case "catnamecache": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(CatalogNameHook), 0));
                 case "celebalarmnull": return EpLive(typeof(BCaHook), 2);
                 case "celebimpress": return EpLive(typeof(CiHook), 2);
-                case "celebimpresshh": return EpLive(typeof(CiHook), 2);
                 case "celebwaitreact": return EpLive(typeof(CfReactHook), 0);
                 case "celebwaitreacthh": return EpLive(typeof(CfReactHook), 0);
                 case "ceremonyspot": return EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(EventCrowdRingHook), 1));
