@@ -104,6 +104,7 @@ static void __fastcall NmNbHook(void* cell, void* edx, void* q, DWORD* out, void
     const NmSlot* s = NmFind(m, qk, ck, k0, k1);
     if (s && mode == 1) {
         const uint32_t cap = (out[2] - out[0]) / 4;
+        // mutant: ["memo scope refuses", "NmServeRule(mode, true, true,", "NmServeRule(mode, true, false,"]
         if (NmServeRule(mode, true, true, cap, s->n)) {
             g_nmRel(out[0], out[1]);  // as the game's first act: release what out holds, then empty it
             out[1] = out[0];

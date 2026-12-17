@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.350-v035rc1"  // v0.3.5 contributor release set (release/v035: dev master 58bc891e3 + import/v035-a + import/v035-b + #1021, #1003 fire hunks cut; clouding off; docs/handoff/release-v035.md)
+#define TS3NATIVE_VERSION "0.36.351-hh1217n"  // household-exemption audit native rows (docs/1024); was "0.36.350-v035rc1" // v0.3.5 contributor release set (release/v035: dev master 58bc891e3 + import/v035-a + import/v035-b + #1021, #1003 fire hunks cut; clouding off; docs/handoff/release-v035.md)
 // was "0.36.338-rc1211b"  // v0.3.4 RC set rc-v034-1211b: rc-v034-1210 + [DirWatchGuard] log path scrubbed (docs/890); rc1210 = (release/v034-rc: dev/master 26516094d + contributor PRs with in-game evidence, probe-out/pr-review-1210/RC-ON-LIST.md; clouding off)
 // was "0.36.312-c1205b"  // clouded integ set c1205b (gaps/clouded-integ-1205b: 11 clouded lanes merged, docs/handoff/clouded-integ-1205b.md)
 // was "0.36.311-m1203m"  // master set m1203m: v0.3.3 (m1203d) + public PR waves 1+2 (integration/prs-1203) + rewind-census + chain console fixes; counters v229, 6902 int32
@@ -6277,6 +6277,7 @@ static bool ReadyDrain(AsyncJob* j);  // [RouteAsync] ReadyDrain, below
 // since 2026-12-17 (Rodney, docs/1024): the worker runs the game's own IC, so every router (household, selected, seen, unknown)
 // may start; arScopeRefused stays 0. Set by InstallA10 whenever Kinds has a bit; 0 = ungated (selftest's A10 cases only).
 static int g_arOwnGate;
+// mutant: ["own gate off refuses", "if (!g_arOwnGate) return true;", "if (!g_arOwnGate) return false;"]
 static bool ArOwnGateOk(DWORD handle) {
     Ts3nCounters& k = ts3native_counters;
     if (!g_arOwnGate) return true;

@@ -77,3 +77,9 @@ wxScope, nmScopeMiss counters always 0).
 2. version bump (registry.ts) with read-back regex + regexCases; builds.json `native.hh-audit-1217`; docs/1024 rows (fetch
    lane first, 3-way merge with the managed agent's rows); ini comments for the 3 dead switches; PLAN.md + fix ledger.
 3. selftest-all.ts full, gate-check, commit, push dev, merge into bugfix/household-exemption-audit-1217, push lane.
+
+## Session 4 end: mutants DONE
+All 6 files: 1 killed, 0 survived, records written (probe-out/mutation). Native code committed. LEFT: builds.json
+`native.hh-audit-1217` (rebuild to a clean dir, register), selftest-all full, gate-check, CRLF on appended doc lines,
+fetch + 3-way merge into the lane, push; add dead switches DoorShareHousehold / NeighbourMemoAll / WaterScanAll to the lane list.
+Untracked scratch files in the worktree root (.m1.log, .mutbase.log, .mutcheck.cmd, .mutchk*.log, .runmut.*) are not committed.

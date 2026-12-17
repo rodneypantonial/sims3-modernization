@@ -409,6 +409,7 @@ static void __cdecl FglEnter(int site, DWORD* slot, DWORD* go) {
                 }
                 if (!answer && g_fglm.ready && g_fglm.live && FglMemoHas(g_fglm.m, key, FglBits(ang))) {
                     // docs/1024 (2026-12-17): a cached answer for every Sim, unknown scope included (was HouseholdToo-only)
+                    // mutant: ["memo answers in shadow", "if (g_fglm.mode && !g_fglm.shadow) { answer = true;", "if (g_fglm.mode && g_fglm.shadow) { answer = true;"]
                     if (g_fglm.mode && !g_fglm.shadow) { answer = true; g_fglm.hits++; }
                     else g_fgl.memoTest = true;
                 }
