@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-recloud-census",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "rc1219-A2-france: rc1219 lane A2 (seed/soil Dispose cascade E5 tombstone, unit-out pruned token map). Correctness only. Jobs FAIL on census differs / unresolved>0. Read-backs: settings on lines + ts3native version regex of the 1216 asi.",
   "rewind": "off",
   "stopQueueOnFail": false,

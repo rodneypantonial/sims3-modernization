@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-saves",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "Steam 1.67, correctness only, NOT RUN, needs a free game slot; saves only under Repro-* names. ts3fixes rc1219-saves-1217 on the clouding-1216-main native pair (native unchanged). bp-vacation-saves: travel with lots out + save matrix, scriptErrorsMax 0 (EA null guard task 4 not in this build). est 35 min.",
   "rewind": "off",
   "stopQueueOnFail": false,

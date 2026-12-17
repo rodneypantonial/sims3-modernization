@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-travel-saves",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "RC 12-19 C1 pass 2, NOT RUN. needs quiet machine: no (correctness only). Splittable with Lenovo (one job per queue). Build ts3fixes.rc1219-travel-saves-1217.",
   "rewind": "off",
   "stopQueueOnFail": false,

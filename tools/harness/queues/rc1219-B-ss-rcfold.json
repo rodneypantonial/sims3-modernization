@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-ss-vnrungate",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "RUN FIRST. Correctness only, NOT RUN. Build ts3fixes.rc1219-ss-vnrungate-1217 (asi/ini = clouding-1216-steam167, native unchanged). Needs a quiet BP 10 min? no: Play step only.",
   "rewind": "off",
   "stopQueueOnFail": false,

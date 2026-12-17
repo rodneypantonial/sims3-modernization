@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-pagein-recloud",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "RC 12-19 A1 page-in stall repro: Steam, full clouded sweep of ip. Lots 0x08F30052956C2AB0 (ip), 12-15 clouding-1215-steam. Build ts3fixes.package.rc1219-pagein-recloud-1217 (sweep latestInLine + Duet AW34 requeue / not-queued / instate). In a test a page-in that does not land at once is a FAIL even if a retry lands later: logForbid on requeued, not queued, pagein-retry-refused and a counted rc=-7 census=none first line; the sweep job log shows the 'page-in stalled ... state:' line. Correctness only, ~35 min, 90 min cap. Not run.",
   "rewind": "off",
   "stopQueueOnFail": false,
