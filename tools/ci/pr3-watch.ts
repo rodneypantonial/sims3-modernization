@@ -3,14 +3,14 @@
 // State: probe-out/ci/pr3-watch-state.json. First run without state seeds to the newest comment, prints nothing.
 // --since <ISO> prints matches from that time on and leaves the state file alone.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
 const REPO = "rodneypantonial/sims3-modernization-dev";
 const PR = 3;
-const STATE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "probe-out", "ci", "pr3-watch-state.json");
+let STATE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "probe-out", "ci", "pr3-watch-state.json");
 
 const RELEVANT = /lenovo|\bEA\b|ea169|-ea\b|to-lenovo|rc1219/i;
 
@@ -59,20 +59,40 @@ function fetchComments(): Comment[] {
   return (JSON.parse(out) as Comment[][]).flat();
 }
 
+let LOG = "";
+let TOAST = false;
+
+// Print a result line; with --log also append it with a timestamp, with --toast show a Windows toast.
+function emit(line: string): void {
+  console.log(line);
+  if (LOG) { mkdirSync(dirname(LOG), { recursive: true }); appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`); }
+  if (TOAST && line.startsWith("PR3 ")) {
+    const msg = line.split(" :: ")[1] ?? "";
+    const ps = `$t=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]::GetTemplateContent(1);$n=$t.GetElementsByTagName("text");$n.Item(0).AppendChild($t.CreateTextNode($env:PR3_MSG))|Out-Null;[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("PR3 watch").Show([Windows.UI.Notifications.ToastNotification]::new($t))`;
+    try { execFileSync("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], { env: { ...process.env, PR3_MSG: "PR3: " + msg }, timeout: 20000, stdio: "ignore" }); } catch { /* toast is best effort */ }
+  }
+}
+
+// Inbox for the Claude Code hook (.claude/hooks/pr3-news.ts): one JSON line per relevant comment, next to the log.
+function inbox(c: Comment): void {
+  if (!LOG) return;
+  appendFileSync(join(dirname(LOG), "pr3-inbox.jsonl"), JSON.stringify({ id: c.id, created_at: c.created_at, author: c.user?.login ?? "?", url: c.html_url, snippet: c.body.replace(/\s+/g, " ").trim().slice(0, 160) }) + "\n");
+}
+
 function check(since?: string): void {
   let all: Comment[];
   try {
     all = fetchComments();
   } catch (e) {
     const err = e as { stderr?: string; message?: string };
-    console.log(`PR3-ERROR ${(err.stderr || err.message || "gh failed").toString().replace(/\s+/g, " ").trim().slice(0, 200)}`);
+    emit(`PR3-ERROR ${(err.stderr || err.message || "gh failed").toString().replace(/\s+/g, " ").trim().slice(0, 200)}`);
     return;
   }
   all.sort((a, b) => a.id - b.id);
   const newest = all.at(-1);
   if (since) {
     const t = Date.parse(since);
-    for (const c of all) if (Date.parse(c.created_at) >= t && isRelevant(c.body)) console.log(formatLine(c));
+    for (const c of all) if (Date.parse(c.created_at) >= t && isRelevant(c.body)) emit(formatLine(c));
     return;
   }
   const state: { id: number; created_at: string } | null = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : null;
@@ -82,12 +102,15 @@ function check(since?: string): void {
   };
   if (!state) { if (newest) save(newest); return; }
   const fresh = all.filter((c) => c.id > state.id);
-  for (const c of fresh) if (isRelevant(c.body)) console.log(formatLine(c));
+  for (const c of fresh) if (isRelevant(c.body)) { emit(formatLine(c)); inbox(c); }
   if (fresh.length) save(fresh.at(-1)!);
 }
 
 const args = process.argv.slice(2);
 const opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+STATE = opt("--state") ?? STATE;
+LOG = opt("--log") ?? "";
+TOAST = args.includes("--toast");
 if (args.includes("--self-check")) selfCheck();
 else if (args.includes("--once")) check(opt("--since"));
 else {
