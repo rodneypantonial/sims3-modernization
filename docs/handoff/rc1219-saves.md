@@ -69,3 +69,25 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
 - log-lines.ts hit its 30 calls/hour cap (shared); the next agent can use Grep with head_limit on one log (6 pieces).
 - Still open for the gate (unchanged): build + builds.json `managed.rc1219-saves-1217`, docs entry (static review, pre-mortem), 3 queues
   (rc1219-C-mbxguid, -workday, -bpvacsave) with read-back + regexCases, mutants on changed code, selftest-all, gate-check, dry-run.
+
+## Pass 4 (2026-12-17, stopped at the context hook ~110k; no code change in this pass)
+- Survey row 10 (Maywood Glen 0x090800218A79BDF0, travelhome-sv-1215 0144 log, 4 of 6 log pieces used):
+  - REFUTED [verified, CloudedBorn.cs CbStateMk ~l.950]: "the missing 8 are the random objects". Random objects (`CbRandomObj`:
+    fruit on a Plant, shroom plants, ...) go to `s.Rand` in an else-branch and never enter `s.Classes`/`s.Count`; the mark's class
+    list sums to exactly 26 (`objects=26`) without them. So vanilla=26 already excludes the 8 random fruit; 18/26 is 8 real objects short.
+  - Not this lot only [verified, log]: 10 born page-ins in that session are rc=-21 short (mostly 0x0908 community lots:
+    0x0908001E410F7200 23/35, 0x0908001F824947A0 16/30, 0x0908001F397A8970 8/16 (the SoilAutoPlantLime lot of docs/370 §3920),
+    0x0908001D21C2C960 14/30, 0x0908001D2809F2B0 16/32, 0x0908001FDB5CDC40 12/26, ...); every born page-in logs
+    `bornscript: ... queued 0 bound 0 ... held left 91` (sliced and whole alike).
+  - Cause [inferred, not yet proven]: the page-in check (`CbCheck` path, CloudedBorn.cs ~2292-2345) judges the lot at the page-in tick,
+    while all 18 objects still have no script proxy (`ensure-held at=check state=unbound noscript=18`, managed census 811c9dc5 = empty);
+    `ensure-late at=step was=unbound` only comes later. The 8 missing are [inferred] the objects EA's scripts create at startup
+    (4 SoilAutoPlant -> 4 PlantLargeTree + 4 Ingredient seeds; random=0 at the page-in fits: no tree, so no fruit). docs/370 §16 says
+    "the page-in re-runs EA's soil creation", so they should appear after the scripts start; nothing re-judges the lot after
+    `ensure-late` (no later line for this lot), so whether the lot ENDS short is unknown.
+  - Next (in order): (1) read EA `SoilAutoPlant` (game-copy/decompiled/Sims3GameplayObjects, grep `class SoilAutoPlant`): which hook
+    creates the plant + seed (OnStartup / world-builder only?). If world-builder only, born lots lose them for good: fix = run EA's
+    creation for soils with no plant at page-in (exact, EA's own call). If OnStartup: fix = judge (or re-judge) the count after
+    `ensure-late` (scripts started), not at the check tick; pin in selftests. (2) why `bornscript queued 0` everywhere (ScriptPairs
+    empty) - check whether native records pairs on the born page-in path at all (`[Clouded] KeepScriptState=1` is set in that job).
+- Task 4 (bp-vacation-saves ScriptError) and task 7 (#1155 / `SgShortReset` moved to `CbWorldQuit` by d3a8ca1f98) still NOT started.
