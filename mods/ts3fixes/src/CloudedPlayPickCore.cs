@@ -25,6 +25,11 @@ namespace Ts3Fixes
         // Sims we owed (eligible, no Sim) and still have none for. Away / dead / odd residents are not owed.
         public static bool Owed(bool hasSim, bool eligible) { return !hasSim && eligible; }
 
+        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, hard ceiling 60 s.
+        // A late landing past the ceiling is left>0 in the queue line (FAIL); a player never gets Play with a deferred page-in pending.
+        public const long kCeilingMs = 60000, kStepMs = 20;
+        public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
+
         // Runs at all: switch, native live, a known lot.
         public static bool On(bool sw, bool cloudedBorn, bool live, bool lot) { return sw && cloudedBorn && live && lot; }
 

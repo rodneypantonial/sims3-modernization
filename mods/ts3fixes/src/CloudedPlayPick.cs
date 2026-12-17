@@ -25,6 +25,13 @@ namespace Ts3Fixes
                 if (!CloudedPlayPickCore.On(Instantiator.kCloudedPlayPick, ShortcutOn("cloudedborn"), CbLive(), lot != null)) return;
                 bool born = HlBorn(lotId);
                 CloudedHomesCore.PageBefore(true, new List<ulong>(new ulong[] { lotId }), HlBorn, delegate (ulong x) { return HlPage(x, "play pick"); }, kHlTries, delegate { }, null);
+                long w0 = CbNowUs(), last = w0;   // deferred page-in (CbPageIn after-flush / nested): spin on the sim thread (no Thread in this mscorlib), retry each step
+                while (CloudedPlayPickCore.WaitMore(HlBorn(lotId), (CbNowUs() - w0) / 1000))
+                {
+                    if ((CbNowUs() - last) / 1000 < CloudedPlayPickCore.kStepMs) continue;
+                    last = CbNowUs();
+                    HlPage(lotId, "play pick wait");
+                }
                 bool paged = !HlBorn(lotId);
                 int made = 0, left = 0;
                 Household hh = lot.Household;

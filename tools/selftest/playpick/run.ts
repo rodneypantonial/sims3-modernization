@@ -21,6 +21,7 @@ const hook = trace.slice(trace.indexOf('public void PlayExistingHook'), trace.in
 if (!(hook.indexOf('PlayPickPageIn(lotId);') > 0 && hook.indexOf('PlayPickPageIn(lotId);') < hook.indexOf('PlayExistingOrig(lotId);'))) fail('pick must run before PlayExistingOrig');
 if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.KScope)') || !shell.includes('UdRsMake(d, lot, 1)')) fail('page-in and rebuild paths');
 if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0')) fail('eligibility from the shared core');
+if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
 if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
 if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
@@ -37,6 +38,9 @@ const mutants: [string, string, string][] = [
   ['native live ignored', '&& live && lot', '&& lot'],
   ['lot ignored', '&& live && lot;', '&& live;'],
   ['born flag swapped', '" born=" + (born ? 1 : 0)', '" born=" + (born ? 0 : 1)'],
+  ['wait ignores born', 'return born && elapsedMs < kCeilingMs;', 'return elapsedMs < kCeilingMs;'],
+  ['wait no ceiling', 'return born && elapsedMs < kCeilingMs;', 'return born;'],
+  ['ceiling off by one', 'elapsedMs < kCeilingMs;', 'elapsedMs <= kCeilingMs;'],
   ['left dropped', '" left=" + left', '" left=0"'],
 ];
 let killed = 0;

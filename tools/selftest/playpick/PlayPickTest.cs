@@ -25,6 +25,11 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.On(true, true, true, false), false, "no lot");
         Eq(CloudedPlayPickCore.Line(0xAB, true, true, 4, 0), "cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0", "line");
         Eq(CloudedPlayPickCore.Line(1, false, false, 0, 2), "cloudedborn: play pick lot=0x0000000000000001 born=0 paged=0 made=0 left=2", "line, failure");
+        Eq(CloudedPlayPickCore.WaitMore(true, 0), true, "born: wait");
+        Eq(CloudedPlayPickCore.WaitMore(false, 0), false, "in: no wait");
+        Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs - 1), true, "born below ceiling: wait");
+        Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs), false, "ceiling: stop");
+        Eq(CloudedPlayPickCore.kCeilingMs >= 30000, true, "ceiling is long");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
         return bad == 0 ? 0 : 1;
     }
