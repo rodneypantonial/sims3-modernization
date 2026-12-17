@@ -64,3 +64,11 @@ Still to do: builds.json register, 3 queues (rc1219-A-ol / -france / -ipref; clo
 - Build `ts3fixes.package.rc1219-a2` sha256 6e922a80a28f2b50ba23ff384d524195b826eddf73c05bf35abd67fbf9d17c44 (contains OwnCascade + pruned map), registered lineage clouding, `--no-repin` (set has only the fixes package; asi/ini are clouding-1216-steam167). Merger: the fix needs folding into the integration build; queued branches without it: all.
 - Queues `tools/harness/queues/rc1219-A-ol|france|ipref.json` (1 sweep job each, logForbid unresolved-kinds + regexCases, version read-backs from the 1216 asi). Dry-run: ol OK; france/ipref dry-run see log of the commit. france needs its world travel step first (repro note) [not verified]. No two-recloud repro exists; the sweep cycle is one out/in per lot.
 - Not run: no game. Gate: see PLAN row.
+
+## Pass 4 (2026-12-17): wrap-up
+- FOLD NOTE: A2, C2 and U1 all edit RecloudCore.cs (3-way merge, never take a side).
+- Mutation recorded (gate-check --record-mutation): ModGuardCore.cs killed 67/0 survived, RecloudCore.cs killed 187/0.
+- `selftest-all --changed`: all PASS. Full `--timing` on head 016b464e92: 7 FAIL, none in files this branch touches (diff vs 2166f35f59 = CloudedRecloud/ModGuard/ModGuardCore/RecloudCore + modguard/recloud selftests + queues): proven-fixes (unseenhouseboatview not default-off), queue-wiring-selftest, pre-gate, selftest-all --self-check, householdexempt (anchor "list written before the save"), savebarrier, saveguard (forwarder shape). They pass on the main checkout (master), so they are inherited from the clouding lineage base [inferred: not re-run at the base]; the merger must fold/fix them. Re-run of the self-check set alone: 310 PASS 0 FAIL.
+- ipref queue dry-run: exit 0.
+- gate-check: runs queue behind other rc1219 gate-checks on the selftest lock (heavy), 3 attempts ended with no verdict text (`.claude/gate-a2.txt`, only "slow dry-run" lines); NOT confirmed PASS. Rerun when the lock is free. No C2 mutant-left journal seen.
+- Not done: master merge, game runs.
