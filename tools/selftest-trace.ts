@@ -28,6 +28,9 @@ export function readSet(traced: string[], ix: TreeIdx): Record<string, string> {
     while (k > 0 && !ix.blob.has(segs.slice(0, k).join('/')) && !ix.trees.has(segs.slice(0, k).join('/'))) k--;
     if (k > 0) s.add(segs.slice(0, k).join('/'));
   }
+  // mutant: ["dir does not cover files", "q !== p && p.startsWith(q + '/')", "q !== p && false"]
+  // mutant: ["code read carries no hash", "CODE_READ.test(p) ? ix.blob.get(p) ?? '' : ''", "''"]
+  // mutant: ["sibling prefix covers", "p.startsWith(q + '/')", "p.startsWith(q)"]
   const l = [...s].sort();
   return Object.fromEntries(l.filter(p => !l.some(q => q !== p && p.startsWith(q + '/'))).map(p => [p, CODE_READ.test(p) ? ix.blob.get(p) ?? '' : '']));
 }
@@ -87,7 +90,7 @@ async function selfCheck() {
     const g = (...a: string[]) => execFileSync('git', ['-C', tmp, '-c', 'core.autocrlf=false', '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8', windowsHide: true });
     const w = (p: string, s: string) => { mkdirSync(dirname(join(tmp, p)), { recursive: true }); writeFileSync(join(tmp, p), s); };
     g('init', '-q', '-b', 'main');
-    for (const p of ['docs/a.md', 'docs/b.md', 'docs/sub/c.md', 'docs/sub/d.md', 'docs/p.md', 'docs/q.md', 'docs/gl/e.md', 'tools/lib.mjs']) w(p, '// x\n');
+    for (const p of ['docs/a.md', 'docs/b.md', 'docs/sub/c.md', 'docs/sub/d.md', 'docs/p.md', 'docs/q.md', 'docs/sub2.md', 'docs/gl/e.md', 'tools/lib.mjs']) w(p, '// x\n');
     w('tools/kid.mjs', "import fs from 'node:fs'; fs.readFileSync('docs/b.md');\n");
     w('tools/t.mjs', [
       "import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import './lib.mjs';",
@@ -103,8 +106,8 @@ async function selfCheck() {
     for (const p of ['docs/a.md', 'docs/p.md', 'docs/sub', 'docs/gl', 'docs/q.md', 'tools/lib.mjs', 'tools/t.mjs', 'docs/b.md']) ok(tr.has(p), `hook records ${p} (sync, promises, readdir, git args, HEAD:path, module load, node child): ${[...tr].join(' ')}`);
     ok(!tr.has('docs/sub/d.md') && !tr.has('docs'), 'hook records nothing it did not read');
     const ix = treeIndex(tmp);
-    const rs = readSet(['docs/a.md', 'docs/sub', 'docs/sub/c.md', 'tools/t.mjs', 'docs/sub/zz.md', 'build/x.dll', 'docsx/q.md'], ix);
-    ok(JSON.stringify(Object.keys(rs)) === JSON.stringify(['docs/a.md', 'docs/sub', 'tools/t.mjs']), `readSet: a listed dir covers its files, a missing file maps to its git dir, no git prefix dropped: ${JSON.stringify(rs)}`);
+    const rs = readSet(['docs/a.md', 'docs/sub', 'docs/sub/c.md', 'tools/t.mjs', 'docs/sub/zz.md', 'docs/sub2.md', 'build/x.dll', 'docsx/q.md'], ix);
+    ok(JSON.stringify(Object.keys(rs)) === JSON.stringify(['docs/a.md', 'docs/sub', 'docs/sub2.md', 'tools/t.mjs']), `readSet: a listed dir covers its files, a missing file maps to its git dir, no git prefix dropped: ${JSON.stringify(rs)}`);
     ok(rs['tools/t.mjs'] === ix.blob.get('tools/t.mjs') && rs['docs/a.md'] === '' && rs['docs/sub'] === '', 'readSet: code reads carry their hash, data and dirs none');
     ok(JSON.stringify(Object.keys(readSet(['docs/a.md', 'docs'], ix))) === '["docs"]', 'readSet: the top itself read -> whole top');
   } finally { rmSync(tmp, { recursive: true, force: true }); }
