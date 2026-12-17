@@ -433,7 +433,7 @@ export async function selfCheck(): Promise<void> {
 }
 
 // ---------- CLI ----------
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) void (async () => {   // not a top-level await: mod-poller.ts imports this file and the CLI imports mod-poller.ts, so a cycle would never settle
   const { parseArgs } = await import('node:util');
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, 'dry-run': { type: 'boolean' } } });
   if (values['self-check']) await selfCheck();
@@ -458,4 +458,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     else if (!id) console.log('usage: approve <id> [--dry-run] | reject <id> [reason]');
     else console.log(positionals[0] === 'approve' ? await approve(e, id) : await reject(e, id, positionals.slice(2).join(' ')));
   } else console.log('usage: node tools/ci/test-request.ts list | approve <id> [--dry-run] | reject <id> [reason] | verify <approved.json> | notify-selfcheck | --self-check');
-}
+})();
