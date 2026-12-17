@@ -137,3 +137,11 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
   (3) mutants for CheckHoldUnbound / JudgeDue in cloudinggates run.ts + wiring pins (hold before replay, judge-late) in bornensure;
   `gate-check --record-mutation`; (4) docs/51 line (brief text in the C2 task; reserve the I-id via tools/registry.ts) + docs/370 note;
   (5) task 4 (bp-vacation-saves eanullguards + counters 387/3996/3997) still not started; (6) build/queues/gate wrap.
+
+## Pass 7 (2026-12-17, stopped at ~111k; compiled, selftests partly run)
+- Ts3Fixes built clean (build-fixes.ts; game-copy junction made in the worktree; remove with the cleanup tool). refs-resolve 0 unresolved.
+- saveguard shape FAIL was PRE-EXISTING (identical CloudedBorn.cs hook lines at 454ed3c8ae): the unused v0.3.4/v0.3.5 frozen hook bodies call SaveGameOrig/SaveTravelOrig outside the barrier (count === 1 stale) and SaveTravelHook uses `uint r = SaveTravelOrig()` (regex wanted `return`). Pin fixed in tools/selftest/saveguard/run.ts (frozen bodies excluded, `uint r = |return `); 253/253, 27 shape ok.
+- Mutants: 11 markers in CloudedCore.cs (6 CheckHoldUnbound, 5 JudgeDue), all KILLED by cloudinggates (manual loop, script not committed). `run-mutants.ts --check cloudinggates` does NOT work: the 28 older markers are killed by other selftests, so it reports them SURVIVED. Use a check that runs every selftest touching CloudedCore.cs (or selftest-all --changed) if `gate-check --record-mutation CloudedCore.cs --killed 11` needs the official record; not recorded yet.
+- Wiring pins added in bornensure/run.ts (hold in check loop, late judge in CbEnsureLate, CbFinish defer, both resets clear sCbJudgeLate); bornensure 26/26 killed. cloudinggates 168/168 core + 20/20 shape.
+- docs/51 section 865 written (reserved ledger-865). docs/370 note not written.
+- Left: record-mutation, builds.json `managed.rc1219-saves-1217` (lineage per earlier handoff), selftest-all --changed, gate-check, PLAN line, queues, task 4 (eanullguards, counters 387/3996/3997) for the Opus pass.

@@ -52,6 +52,11 @@ need(/bool refuse = SgOutRefuse\(ids, ignored, why\);\s+if \(ids != null\) left 
 need(/ClSavePost\(r, SwMarkFile\(g_swTravel, |const wchar_t\* const done = SwMarkFile\(g_swTravel, g_swNhd\);\s+ClSavePost\(r, done\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'savewrite.cpp'), 'utf8')), 'a travel save writes a list without a mark');
 need(born.split('sCbEnsureBase.Clear();').length === 3, 'both world resets clear the re-cloud bases');
 need(/List<ulong> nativeOnly = RcNativeOnly\(id, vector\);\s+int rcEnsure = CbEnsureCount\(nativeOnly\);/.test(src('CloudedRecloud.cs')) && /sl\.FxSlots = fxSlots;[^\n]*\n\s+sCbEnsureBase\[id\] = rcEnsure;/.test(src('CloudedRecloud.cs')), 'the re-cloud page-out records the gate base after its last refusal, before the keep drop');
+// rc1219 C2: the check holds an unbound lot before its replay (in the check loop), and the late judge runs from CbEnsureLate
+need(/if \(lot != null && !k\.Replayed && CloudedCore\.CheckHoldUnbound\(k\.Replayed, k\.Passes, CbEnsureState\(lot, k\.Id, out ens\)\)\) continue;/.test(born), 'the check loop holds an unbound lot before the replay');
+need(/CloudedCore\.JudgeDue\(ready, now, \+\+jk\.LateLooks\)\) \{ sCbJudgeLate\.Remove\(id\); CbJudgeLateRun\(jk, lot\); \}/.test(born), 'CbEnsureLate judges a deferred lot when due');
+need(/CloudedCore\.JudgeDue\(lot == null \|\| !sCbEnsureHeld\.ContainsKey\(id\), sSaveBarrier, 0\)\)\s+\{\s+sCbJudgeLate\[id\] = k;/.test(born), 'CbFinish defers the judge of a held lot');
+need(born.split('sCbJudgeLate.Clear();').length === 3, 'both world resets clear the deferred judges');
 if (fails.length) { fails.forEach(f => console.log('FAIL wiring: ' + f)); process.exit(1); }
 
 const mutants: [string, string, string][] = [
