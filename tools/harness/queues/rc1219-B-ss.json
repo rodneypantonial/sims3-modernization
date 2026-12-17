@@ -1,0 +1,98 @@
+{
+  "gateBranch": "bugfix/rc1219-ss-vnrungate",
+  "note": "RUN FIRST. Correctness only, NOT RUN. Placeholder build name <BUILD-MMDD> must be replaced when the build is registered (builds.json kind.rc1219-ss-vnrungate-mmdd) and the job pins repinned. Needs a quiet BP 10 min? no: Play step only.",
+  "rewind": "off",
+  "stopQueueOnFail": false,
+  "independentJobs": true,
+  "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kA, kPlayWaitGuard, kZ",
+        "ts3fixes: settings on: kPlayWaitGuard"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kPlayWaitGuardX, kZ",
+        "ts3fixes: settings off: kPlayWaitGuard"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedVenues",
+        "ts3fixes: settings on: kA, kCloudedVenues, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedVenuesX",
+        "ts3fixes: settings on: kCloudedVenueRunGate"
+      ]
+    },
+    "^ts3fixes: play: wait ENDED by guard": {
+      "match": [
+        "ts3fixes: play: wait ENDED by guard after 121 s: lot 0x5DE50042E8863420"
+      ],
+      "noMatch": [
+        "ts3fixes: play: wait ended after 5321 ms, step Done"
+      ]
+    },
+    "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": {
+      "match": [
+        "tuned: kCloudedVenues on: InteractionQueue.RunTest patched"
+      ],
+      "noMatch": [
+        "tuned: kCloudedVenues on: InteractionQueue.RunTest MISSING"
+      ]
+    },
+    "tuned: kCloudedVenues on: InteractionQueue[.]RunTest MISSING": {
+      "match": [
+        "tuned: kCloudedVenues on: InteractionQueue.RunTest MISSING"
+      ],
+      "noMatch": [
+        "tuned: kCloudedVenues on: InteractionQueue.RunTest patched"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "ss-play-wait-rc1219",
+      "needs": [
+        "cloudableLots"
+      ],
+      "note": "RUN FIRST (rc1219 lane B2). Starlight Shores clouded-sweep-ss Play step on the build with PlayWait + R12 venue gate: does the Play still hang behind Loading..., and which `play: wait` lines (10/30/60 s) name what still loads. Read the lines, do not fail on them (events-not-fired rule). Forced repro (kPlayWaitTestStall, stuck-loading-1213 sec. 7 job B) is NOT in this queue yet: no repro job exists; guard default ON stays unproven until it passes.",
+      "asi": "game-copy/ts3native.asi.rc1219-ss-vnrungate-<BUILD-MMDD>",
+      "iniBase": "game-copy/ts3native.ini.rc1219-ss-vnrungate-<BUILD-MMDD>",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-ss-vnrungate-<BUILD-MMDD>",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1
+      },
+      "run": {
+        "repro": "clouded-sweep-ss"
+      },
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": 1
+      },
+      "logForbid": {
+        "^ts3fixes: play: wait ENDED by guard": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: native fault": 0,
+        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest MISSING": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "sweepRewind": true
+    }
+  ]
+}

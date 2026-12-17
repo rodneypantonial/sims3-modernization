@@ -2652,7 +2652,7 @@ content health: 1 warning(s) (details: node tools/setup/content-health.ts)
 | `tools/ghidra/*` (`run-headless.sh DecompileTo.java <out> 0 <addrs>`), `internal-calls-map.ts`, `extract-assemblies.ts`, `dbpf.ts` | RE tools. Decompiled C# in `game-copy/decompiled`, native decompiles in `game-copy/analysis/decomp`. |
 
 ## Next tasks (backlog, by area)
-- rc1219 lane B2 (12-17, WIP, static): `VnRunGate` on yielding `RunInteractionWithoutCleanup` resets busy Sims (household too) on save portability; move refusal to `InteractionQueue.RunTest`; SS "Loading..." ran on a build without PlayWait. Handoff `docs/handoff/rc1219-ss-vnrungate.md`.
+- rc1219 lane B2 (12-17, WIP, static): `VnRunGate` on yielding `RunInteractionWithoutCleanup` resets busy Sims (household too) on save portability; move refusal to `InteractionQueue.RunTest`; SS "Loading..." ran on a build without PlayWait. Handoff `docs/handoff/rc1219-ss-vnrungate.md`. Pass 2 (12-17): R12 (`redemptor/venue-gate-1216`, refuse at RunTest, VnRunGate only behind `kCloudedVenueRunGate` default off) merged as the fix; `kPlayWaitGuard` default ON in source but its forced repro job is missing (unproven, do not fold); queue `rc1219-B-ss` RUN FIRST written, build not registered yet; see docs/handoff/rc1219-ss-vnrungate.md.
 
 - **R6 household twins (2026-12-16, set clouding-1216-steam167):** run `tools/harness/queues/hhtwins-readback-1216.json` (repros `hhtwins-readback`, `hhtoo-twins-readback`, `hhtoo-twins-readback-off`: the 19 EA-fix twins answer ON, the 9 realistic twins follow HouseholdToo). Split autographfanhh / showstagereleasehh / sinkfreehh so their EA-fix half can default ON while the cancel/push/hand-in half stays exempt (docs/271 §5).
 
