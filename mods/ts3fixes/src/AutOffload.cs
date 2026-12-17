@@ -332,7 +332,7 @@ namespace Ts3Fixes
                 // docs/208 §11: later than its period by more than an answer lives = its updates stopped (low LOD runs none,
                 // docs/144 §1.1); with the largest share it held a top slot for good and its answers aged out unasked
                 if (now - d.Last - d.Period > kDryTicks) { PatchCounters()[cEnvLoss]++; continue; }
-                if (scoped && AutOffloadCore.Scope(SafeUfWhy(s)) != AutOffloadCore.kScopeApply) { PatchCounters()[cPickScope]++; continue; }
+                if (scoped && AutOffloadCore.Scope(SafeUfWhyCut(s)) != AutOffloadCore.kScopeApply) { PatchCounters()[cPickScope]++; continue; }
                 sEnvN = AutOffloadCore.InsertTop(sEnvPick, sEnvSims, sEnvN, kEnvMax, f, s);
             }
             for (int i = 0; i < sEnvGone.Count; i++) sEnvDue.Remove(sEnvGone[i]);
@@ -1574,23 +1574,23 @@ namespace Ts3Fixes
             public Lot LotOrig(Lot homeLot, ref Vector3 cameraTargetAsVec3) { return null; } // receives Camera.GetClosestVisibleLot's original header
         }
 
-        // docs/208 §10 autoffunseen, env: the actor by the go-live rule (SafeUfWhy 0 = unseen, not household, not selected,
-        // not on the camera lot; unknown = household), and no household or unknown Sim among the other Sims of the stored
+        // docs/208 §10 autoffunseen, env: the actor by the go-live rule (SafeUfWhyCut 0 = unseen, household Sims too (docs/1024 §1),
+        // not on the camera lot; unknown = game path), and no unknown Sim among the other Sims of the stored
         // scan (their reactions to the actor run in EnvApply).
         static int EnvScopeOf(Sim s, EnvRes a)
         {
-            int sc = AutOffloadCore.Scope(SafeUfWhy(s));
+            int sc = AutOffloadCore.Scope(SafeUfWhyCut(s));
             for (int i = 0; i < a.SeqN && sc == AutOffloadCore.kScopeApply; i++)
             {
                 Sim o = a.Seq[i] as Sim;
-                if (o != null && o != s) sc = AutOffloadCore.OtherScope(SafeUfWhy(o));
+                if (o != null && o != s) sc = AutOffloadCore.OtherScope(SafeUfWhyCut(o));
             }
             return sc;
         }
 
         // docs/208 §10 autoffunseen, bcast: the reactors are what changes (household Sims near it get the worker answer too, docs/1024),
         // the broadcaster's lot and query circle unseen (UfLotSeen / UfPosUnseen, the checks inside UfWhy: a seen Sim in range must
-        // get the game's set), a Sim broadcaster and every candidate unseen by SafeUfWhy.
+        // get the game's set), a Sim broadcaster and every candidate unseen by SafeUfWhyCut (docs/1024 §1).
         static int BcScopeOf(ReactionBroadcaster b, BcRes w, float pulseRadius)
         {
             IGameObject o = b.BroadcastingObject;
@@ -1599,10 +1599,10 @@ namespace Ts3Fixes
             Lot lot = o.LotCurrent;
             if (Sims3.Gameplay.CAS.Household.ActiveHousehold == null) return AutOffloadCore.kScopeUnknown;
             Sim os = o as Sim;
-            int sc = os != null ? AutOffloadCore.Scope(SafeUfWhy(os)) : AutOffloadCore.kScopeApply;
+            int sc = os != null ? AutOffloadCore.Scope(SafeUfWhyCut(os)) : AutOffloadCore.kScopeApply;
             if (sc == AutOffloadCore.kScopeApply && (UfLotSeen(lot) || !UfPosUnseen(o.Position, rq))) sc = AutOffloadCore.kScopeSeen;
             for (int i = 0; i < w.N && sc == AutOffloadCore.kScopeApply; i++)
-                if (w.Sims[i] != null && !w.Sims[i].HasBeenDestroyed) sc = AutOffloadCore.Scope(SafeUfWhy(w.Sims[i]));
+                if (w.Sims[i] != null && !w.Sims[i].HasBeenDestroyed) sc = AutOffloadCore.Scope(SafeUfWhyCut(w.Sims[i]));
             return sc;
         }
 
