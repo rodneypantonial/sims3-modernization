@@ -5,7 +5,7 @@
 //   node tools/harness/world-coverage.ts --update   rewrite the baseline          [--full] print the whole table + cover
 //   node tools/harness/world-coverage.ts --rescan   re-run tools/clouded-world-scan.ts (offline, needs game-copy) as the scan input
 //   --quiet: print nothing when no difference (queue.ts preflight hook; exit code unchanged)
-//   [--root <dir>] repo to read (queues, repros.json, data CSVs; default: this repo)  [--queues a,b] sweep queue ids (default: all
+//   [--root <dir>] repo to read (queues, repros.json, data CSVs; default: this repo)  [--with a,b] add queues to the set (queue audit rule 30)  [--queues a,b] sweep queue ids (default: all
 //   clouded-sweep* / clouded-worlds-sweeps* queue files without smoke / rerun)  [--gap-classes] add the scan's uncovered object classes
 //   node tools/harness/world-coverage.ts --self-check
 // Exit 0 = nothing uncovered, 1 = a feature no swept world / named repro covers, 2 = usage or input error.
@@ -178,7 +178,7 @@ export function diff(b: Base, c: Base): string[] {
 // ---- io ---------------------------------------------------------------------------------------------------------------------------
 const readJson = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 const newest = (dir: string, re: RegExp) => { const f = existsSync(dir) ? readdirSync(dir).filter(x => re.test(x)).sort() : []; return f.length ? join(dir, f[f.length - 1]) : ''; };
-export function gather(root: string, o: { queues?: string[]; gapClasses?: boolean; scanOverride?: string }): { scans: string[]; queues: string[]; table: Table; rules: string[]; swept: Swept; mech: Mech; known: (id: string) => boolean } {
+export function gather(root: string, o: { queues?: string[]; withQueues?: string[]; gapClasses?: boolean; scanOverride?: string }): { scans: string[]; queues: string[]; table: Table; rules: string[]; swept: Swept; mech: Mech; known: (id: string) => boolean } {
   const data = join(root, 'docs', 'data');
   const scans = [o.scanOverride || newest(data, /^clouded-world-scan-.*\.csv$/), newest(data, /^clouded-holders-store-.*\.csv$/)].filter(Boolean);
   if (!scans.length) throw new Error('no scan csv in ' + data);
@@ -186,7 +186,7 @@ export function gather(root: string, o: { queues?: string[]; gapClasses?: boolea
   const scanSrc = join(root, 'tools', 'clouded-world-scan.ts');
   const rules = existsSync(scanSrc) ? ruleFeatures(readFileSync(scanSrc, 'utf8')) : [];
   const qdir = join(root, 'tools', 'harness', 'queues');
-  const qids = o.queues?.length ? o.queues : defaultQueues(existsSync(qdir) ? readdirSync(qdir) : []);
+  const qids = [...new Set([...(o.queues?.length ? o.queues : defaultQueues(existsSync(qdir) ? readdirSync(qdir) : [])), ...(o.withQueues ?? [])])].sort();   // --with: coverage is a set property, a queue under audit joins the set
   const reproPath = join(root, 'tools', 'harness', 'repros.json');
   const repros: any[] = existsSync(reproPath) ? readJson(reproPath) : [];
   const queues = qids.filter(q => existsSync(join(qdir, q + '.json'))).map(q => ({ id: q, jobs: readJson(join(qdir, q + '.json')).jobs ?? [] }));
@@ -263,6 +263,11 @@ function selfCheck() {
     const g = gather(root, {}), s = snapshot(g);
     assert.deepEqual(Object.keys(s.uncovered), ['kind:community', 'pin:Crib', 'venue:kGym']);
     assert.deepEqual(s.cover, ['b', 'a']);   // b has 3 features, a has 1 (kind:residential)
+    // --with joins a queue to the default set (rule 30 audits one queue against the whole set, not alone)
+    writeFileSync(join(root, 'tools', 'harness', 'repros.json'), JSON.stringify([{ id: 'cs-a', steps: [{ cmd: 'clouded_sweep', args: { file: 'A.world' } }] }, { id: 'cs-b', steps: [{ cmd: 'clouded_sweep', args: { file: 'B.world' } }] }]));
+    writeFileSync(join(root, 'tools', 'harness', 'queues', 'other-q.json'), JSON.stringify({ jobs: [{ id: 'j', run: { repro: 'cs-b' } }] }));
+    assert.deepEqual(gather(root, { withQueues: ['other-q'] }).queues, ['clouded-sweep-x', 'other-q']);
+    assert.deepEqual(Object.keys(snapshot(gather(root, { withQueues: ['other-q'] })).uncovered), []);
   } finally { rmSync(root, { recursive: true, force: true }); }
   // mutants: each must break an assertion above
   for (const m of MUTANTS) {
@@ -279,7 +284,7 @@ function selfCheck() {
 
 // ---- main -------------------------------------------------------------------------------------------------------------------------------
 function main() {
-  const { values: v } = parseArgs({ options: { update: { type: 'boolean' }, full: { type: 'boolean' }, rescan: { type: 'boolean' }, root: { type: 'string' }, queues: { type: 'string' }, 'gap-classes': { type: 'boolean' }, 'self-check': { type: 'boolean' }, quiet: { type: 'boolean' }, baseline: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { update: { type: 'boolean' }, full: { type: 'boolean' }, rescan: { type: 'boolean' }, root: { type: 'string' }, queues: { type: 'string' }, with: { type: 'string' }, 'gap-classes': { type: 'boolean' }, 'self-check': { type: 'boolean' }, quiet: { type: 'boolean' }, baseline: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   const root = resolve(v.root ?? HERE), basePath = v.baseline ?? join(root, 'docs', 'data', 'world-coverage.json');
   let scanOverride = '';
@@ -289,7 +294,7 @@ function main() {
     if (r.status !== 0 || !existsSync(out)) { console.error('world-coverage: --rescan failed (needs game-copy world files): ' + (r.stderr || r.stdout || '').trim().split('\n').pop()); process.exit(2); }
     scanOverride = out;
   }
-  let g; try { g = gather(root, { queues: v.queues?.split(','), gapClasses: v['gap-classes'], scanOverride }); } catch (e: any) { console.error('world-coverage: ' + e.message); process.exit(2); }
+  let g; try { g = gather(root, { queues: v.queues?.split(','), withQueues: v.with?.split(','), gapClasses: v['gap-classes'], scanOverride }); } catch (e: any) { console.error('world-coverage: ' + e.message); process.exit(2); }
   const cur = snapshot(g);
   if (v.update) { writeFileSync(basePath, JSON.stringify(cur, null, 1) + '\n'); const n = Object.keys(cur.uncovered).length; console.log(`world-coverage: baseline written (${cur.worlds.length} worlds, ${Object.keys(cur.features).length} features, cover ${cur.cover.length}, ${n} uncovered)`); process.exit(n ? 1 : 0); }
   const base: Base | null = existsSync(basePath) ? readJson(basePath) : null;
