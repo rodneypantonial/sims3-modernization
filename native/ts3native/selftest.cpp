@@ -1284,9 +1284,8 @@ static void TestA10() {
         k.arWdPass = 0;
         assert(!AsyncBusy() && g_async.state == A_IDLE);
     }
-    // 15. docs/288 §4: the own Kinds gate. Mode 1 needs H2Ic (7 slots, Mode 1) + RefcountGuard (Mode 1); then only a route
-    // known unseen (scope 2 for this handle) starts. Household, seen NPC, no answer and another route's answer plan sync;
-    // [Experimental] HouseholdToo lifts the scope part only; KindsMode 0 (shadow) needs no guards
+    // 15. docs/288 §4: the own Kinds gate. Mode 1 needs H2Ic (7 slots, Mode 1) + RefcountGuard (Mode 1); any scope
+    // starts (no scope part since 12-17); KindsMode 0 (shadow) needs no guards
     {
         const LONG hxR = k.hxReady, hxM = k.hxMode, rcR = k.rcReady, rcM = k.rcMode, arM = k.arMode;
         const LONG sc0 = k.arScopeRefused, pr0 = k.arPrereqRefused, st0 = k.arStarted[0], sh0 = k.arShadow[0];
@@ -1311,28 +1310,22 @@ static void TestA10() {
         KdScopeSet(kH1, 2);
         assert(refused(kH1) && k.arPrereqRefused == pr0 + 2);  // RefcountGuard counting only
         k.rcMode = 1;
+        // no scope part (Rodney 12-17, docs/1024): household, seen NPC, unknown and another route's answer start too
         KdScopeSet(kH1, 1);
-        assert(refused(kH1) && k.arScopeRefused == sc0 + 1);  // household
+        assert(started(kH1) && k.arStarted[0] == st0 + 1);  // household
         KdScopeSet(kH1, 3);
-        assert(refused(kH1) && k.arScopeRefused == sc0 + 2);  // seen NPC
+        assert(started(kH1) && k.arStarted[0] == st0 + 2);  // seen NPC
         KdScopeClear(kH1);
-        assert(refused(kH1) && k.arScopeRefused == sc0 + 3);  // no answer = unknown = household
-        KdScopeSet(kH2, 2);
-        assert(refused(kH1) && k.arScopeRefused == sc0 + 4);  // another route's answer
-        KdScopeClear(kH2);
+        assert(started(kH1) && k.arStarted[0] == st0 + 3);  // no answer = unknown
         KdScopeSet(kH1, 2);
-        assert(started(kH1) && k.arStarted[0] == st0 + 1 && k.arPrereqRefused == pr0 + 2 && k.arScopeRefused == sc0 + 4);
-        g_hhToo = 1;
-        KdScopeSet(kH1, 1);
-        assert(started(kH1) && k.arStarted[0] == st0 + 2);
+        assert(started(kH1) && k.arStarted[0] == st0 + 4 && k.arPrereqRefused == pr0 + 2 && k.arScopeRefused == sc0);
         k.hxMode = 0;
-        assert(refused(kH1) && k.arPrereqRefused == pr0 + 3);  // the flag never lifts the guards
-        g_hhToo = 0;
-        k.arMode = 0, k.hxReady = 0;  // shadow: no guards needed, the scope part still applies
+        assert(refused(kH1) && k.arPrereqRefused == pr0 + 3);  // the guards stay
+        k.arMode = 0, k.hxReady = 0;  // shadow: no guards needed
         KdScopeSet(kH1, 2);
         assert(refused(kH1) && k.arShadow[0] == sh0 + 1 && k.arPrereqRefused == pr0 + 3);
         KdScopeSet(kH1, 1);
-        assert(refused(kH1) && k.arShadow[0] == sh0 + 1 && k.arScopeRefused == sc0 + 5);
+        assert(refused(kH1) && k.arShadow[0] == sh0 + 2 && k.arScopeRefused == sc0);
         KdScopeClear(kH1);
         g_arOwnGate = 0;
         k.hxReady = hxR, k.hxMode = hxM, k.rcReady = rcR, k.rcMode = rcM, k.arMode = arM;
