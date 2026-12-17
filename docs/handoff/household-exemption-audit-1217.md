@@ -119,3 +119,16 @@ review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work
   sed left LF warnings on 5 files (check `git diff --stat` shows only the edited lines after renormalize);
   c4 UnseenTraffic:197/238, UnseenViewers:207/407, rows 31-41 + selftest rerun after the VehicleLeaks revert;
   merge c1, c3 33366d4402, c4 into the lane (fetch first, 3-way); mutants none (no new logic).
+
+## Session 6 (2026-12-17, managed c1/c4 finished, merged into the lane)
+- c1 d9992b89e3: working copies of the 5 sed-edited files back to CRLF (index LF unchanged); contribfix1210 afc mutants
+  retargeted to the docs/1024 verdict (45/45 killed); build OK; selftest --changed 41 PASS.
+- c4 d98926624b: UnseenTraffic npccarexit household-aboard exemption removed ([1317] unused); UnseenViewers household
+  HoldSim loops removed in PushHeld / PushHeldDelta / shadow (rides still held); UnseenBoatLand on UfWhyCut + new
+  TownieUnseenCut (no-household Sims still skipped); UnseenOutfitDefer / UnseenOutfitNoSpin household + selected lines
+  dropped, SafeUfWhyCut (kOdAppSel unused). Build OK; selftest --changed 44 PASS.
+- Lane: c1, c3 33366d4402, c4 merged (no conflicts); lane build OK (TS3_REF_DIR = main game-copy, no junction here);
+  selftest --changed 55 PASS 2 SKIP (local-only).
+- Decision (Rodney): row 35 BuffFix:166 singedreacthh stays OFF (new behaviour, not an EA fix).
+- Dead switches/counters to add: [1317], kOdAppSel slot. OPEN: native agent merge (bugfix/hh-audit-1217-native), ufwhy
+  merge check, registry/queues cleanup of dead switches, docs/1024 + PLAN rows, full selftest-all --timing + gate-check.
