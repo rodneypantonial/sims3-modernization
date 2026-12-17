@@ -565,3 +565,4 @@ tools/harness/log-request.ts TIMING
 tools/harness/send-to-lenovo.ts
 .claude/hooks/log-read-guard.ts
 tools/usage-latest.ts TIMING
+tools/gen-retired-modules.ts PURE

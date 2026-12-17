@@ -8420,3 +8420,9 @@ Update 2026-11-29 (Rodney): ErrorTrapSpread is slow by design (a small per-tick 
 | I-802-1 | 410 §1 | No rewind snapshot survives a game start (process memory in rewind-spike serve), so per-world snapshots are per queue run | docs/270 design (in-process restore) | a queue run: the first job per world is fresh, later ones rewind | later jobs `start: rewind` | a snapshot reused across launches | inferred |
 | I-802-2 | 410 §1 | Each later job of a world saves ~5-8 min (one or two cold loads, measured §0) minus ~8 s | §0 medians, docs/270 §26 | next clouded chain written by snapshot-worlds.ts | row start rewind, minutes down | refusals / fresh fallbacks | inferred |
 | I-1015-1 | 1015 §8 | The carry rerun set (`--changed` selection + selftest-cache.ts planInputs import graph, unlistable inputs rerun) reaches every check whose result a diff can change | planner rules (imports, quoted repo paths, join chains, bare top-level names); 12-12 trial on the parked scope branch | each carried stamp later followed by a full run on the same tree (merge to master) | the full run has no FAIL that the carry passed | a check FAILs in the full run on a tree whose carried stamp was green | inferred |
+
+## 853. Retired-module cleanup order (2026-12-17, docs/1017; built, NOT RUN)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-853-1 | 1017 §3 | The game's Mods\Packages scan runs after the ASI loader and the exe entry point, so a package moved by RmRun at load is not indexed that session | ASI loader before entry point [verified in ts3native.cpp DllMain comment]; package scan timing not read | a run with a listed test package in Mods\Packages: log `moved=1`, package absent from the game's resource log | package not indexed | package indexed | open |

@@ -13483,6 +13483,7 @@ static void TestP5() {
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "crashfx-test.h"  // TestCrashForensics ([CrashForensics], docs/157 §11.7)
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
+#include "retired-test.h"  // TestRetired ([Cleanup] RetiredModules, docs/1017)
 #include "saveframes-test.h"  // TestSavedFrames ([EaCrashFixes] SavedFrameGuard, docs/293)
 #include "s3mm-test.h"  // TestS3mm ([Compat] S3mmStandDown, Satb act refusal, docs/291 §6)
 #include "overflow-test.h"  // TestOverflow* (docs/323 overflow audit fixes)
@@ -15090,6 +15091,7 @@ int main(int argc, char** argv) {
     TestCrashForensicsFx();    // docs/186 §9
     TestCrashForensicsObjRes();  // docs/186 §10
     TestApex();
+    TestRetired();
     TestS3mm();
     TestOverflowPaths();  // docs/323 lane A
     TestOverflowCalls();  // docs/323 lane B
