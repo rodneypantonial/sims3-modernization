@@ -147,3 +147,32 @@ node tools/ci/test-request.ts approve <id>              # builds the package (an
 node tools/ci/test-request.ts reject <id> [reason]      # moves to rejected/, posts the PR note
 ```
 Needs `TS3_CI_DIR`/`TS3_QUEUE_DIR` like `mod-poller.ts`; the PR note needs `TS3_CI_TOKEN` or, if that is unset or malformed, `PERSONAL_GITHUB_TOKEN` in that shell (neither is ever printed; else the note is reported as not posted). `approve` warns when the branch head moved but keeps the sha pinned. It writes the queue to `probe-out/ci/test-requests/approved/queues/ci-<id>.json` (each job gets `fixesPackage` = the built package, plus `pinReason`), the request to `approved/<id>.json`, and `probe-out/queue/backlog/90-ci-<id>.sh` (Apex bin state like the other chains; `chain.ts start ci-<id>`), registered with `idle-watchdog.ts queue ... --nn 90`: the watchdog starts it when the machine is idle, after lower-NN backlog items.
+
+## 11. Multi-host: more than one build laptop (branch `feature/ci-multi-host-1217`)
+Two laptops can run the poller against the same dev PR #3. Each serves its own branch prefixes, names itself in every comment, and claims a game test request before it stages it, so a request is never staged twice.
+
+### Config keys (`<CI_DIR>\config.json`, all optional; an old install keeps working and `poller.log` warns)
+| key | meaning |
+|---|---|
+| `host` | short name of this laptop, `a-z 0-9 -`, max 32 (default `unnamed`). In build comments, REA header, claims and request notes. |
+| `prefixes` | 1-8 entries like `redemptor/**` or `duet/**` (exactly `<name>/**`). Only heads under these prefixes are built, and only their requests are served. No key = every prefix. |
+| `requestTimeoutHours` | 1-720, default 24. A staged request nobody approved in that time is released so another host may take it (`expirePending`). |
+| `claimAuthors` | extra GitHub logins whose claim comments count (the repo owner always does). Needed when a host posts with another account. |
+
+### Claim protocol (`tools/ci/claims.ts`, on PR #3)
+1. Before staging a request a host posts `<!-- ts3ci-claim id=<id> sha=<sha12> host=<host> -->`, then re-reads the PR. The earliest trusted claim (lowest comment id) for that id+sha owns it; a loser stages nothing, posts nothing more, deletes nothing.
+2. The owner frees it with `<!-- ts3ci-release id=<id> host=<host> -->` (reject, failed approve, or `requestTimeoutHours` without an OK). Only the owner's release counts.
+3. Only comments by the repo owner or `claimAuthors` count, so a branch agent writing on the PR cannot hold or steal a request. A claim that fails to post (API error) means no staging; the next tick retries.
+
+### Who runs a request: the `host` key in `ci/test-request.json`
+`"host": "any"` (or no key): whichever host built the commit and wins the claim. `"host": "<name>"`: only that host. **A named host must itself serve the branch prefix** (it builds the branch, so it can only stage requests of branches it builds); for a branch outside that host's prefixes use `"host": "any"`, or the request is never picked up. The key is stripped before the queue is stored. Each approval stays the maintainer's, per request, on the host that owns it.
+
+### Install on a second laptop (step by step)
+Prerequisites: Windows 10/11 Pro, Enterprise or Education (Windows Sandbox), virtualization on, 15 GB free, an admin account, Git for Windows, Node >= 22.18, a clone of the main repo with the dev remote (`dev` = the private dev repo) fetched. A fine-grained token for the dev repo only (Contents read, Issues + Pull requests write) in the user variable `TS3_CI_TOKEN_SETUP` (the script removes it after storing it DPAPI-protected). Never paste the token anywhere else.
+1. In the main clone: `git fetch dev`, then switch to the CI branch `ci/r7-poller-fixes-1216` (or master once merged). The script is `tools/ci/R7-Setup.ps1`, launcher `tools/ci/R7-Setup.cmd`. Windows-only on purpose: local user, NTFS ACLs, scheduled tasks, Sandbox feature, DPAPI.
+2. Dry run, no admin, changes nothing: `pwsh -NoProfile -File tools\ci\R7-Setup.ps1 -DryRun`. Self-check (about 30 s): `$env:R7_NOPAUSE=1; pwsh -NoProfile -File tools\ci\R7-Setup.ps1 -SelfCheck` must end `self-check: PASS`.
+3. Phase 1: double-click `tools\ci\R7-Setup.cmd` (accept UAC). It enables the Sandbox feature, creates the user `ts3ci` with a random DPAPI-kept password, the folders under `C:\ts3ci` and `<main checkout>\probe-out\ci`, and the read-only rights. Reboot when it asks; phase 2 (checks and probes) runs once by itself after the reboot. Log: `C:\ProgramData\ts3ci\setup.log` (never holds secrets).
+4. As the admin user, create what the script reports missing (section 6): `C:\ts3ci\home` as a detached worktree of the dev repo at the CI branch sha (`git worktree add --detach C:\ts3ci\home <sha>`), a seeded `state.json`, `C:\ts3ci\launcher.json`, `mirror.git`, `C:\ts3ci\gitconfig`, and `<main checkout>\probe-out\ci\config.json` with `repo`, `pr` 3, `git`, `steamRefDir`, `eaRefDir` (omit without an EA reference), `toolsDir`, `runsPerHour` 2, `timeoutMin` 30.
+5. Register tasks, host name and prefixes in one go: `tools\ci\R7-Setup.cmd -InstallPoller -HostName <name> -Prefixes "<prefix>/**"` (Lenovo: `-HostName lenovo -Prefixes "duet/**"`). Optional environment instead of args: `TS3_CI_HOST`, `TS3_CI_PREFIXES` (comma list), `TS3_REPO`, `TS3_CI_BRANCH`, `TS3_EA_REF_DIR`. It writes `host` and `prefixes` into `config.json`, stores the token for `ts3ci`, writes `C:\ts3ci\tick.ps1`, registers `ts3-ci-launcher` (you, at logon) and `ts3-ci-poller` (`ts3ci`, every 10 min and at startup).
+6. Verify: set `TS3_CI_DIR=<main checkout>\probe-out\ci` and `TS3_QUEUE_DIR=<main checkout>\probe-out\queue`, then `node tools\ci\preflight.ts --config <CI_DIR>\config.json` prints no FAIL and no host/prefixes WARN. After 10-15 min the CI folder's tick log shows `tick as ts3ci` and `poller exit 0`.
+7. Off switch: create `<CI_DIR>\off` or `Disable-ScheduledTask ts3-ci-poller`. Update: move `C:\ts3ci\home` to a reviewed sha only while the poller is idle (no tick running).

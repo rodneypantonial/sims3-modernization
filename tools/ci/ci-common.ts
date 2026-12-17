@@ -6,6 +6,8 @@
 // mutant: ["result size cap off", "if (bytes > RESULT_MAX_BYTES)", "if (false)"]
 // mutant: ["result sha not compared", "if (o.sha !== expectSha)", "if (false)"]
 // mutant: ["unknown result key accepted", "const extra = Object.keys(o).filter(k => !RESULT_KEYS.includes(k));", "const extra: string[] = [];"]
+// mutant: ["prefix filter off", "!c.prefixes || c.prefixes.some(p => branch.startsWith(p.slice(0, -2)))", "true"]
+// mutant: ["host default changed", "c.host ?? 'unnamed'", "c.host ?? 'x'"]
 // mutant: ["verdict set widened", "!VERDICTS.includes(b.verdict)", "typeof b.verdict !== 'string'"]
 // mutant: ["count upper bound off", "n <= max", "true"]
 // mutant: ["too many failing lines accepted", "o.failing.length > FAILING_MAX", "false"]
