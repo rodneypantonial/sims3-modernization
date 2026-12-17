@@ -288,24 +288,25 @@ those inputs is the next gain (selftest-cache.ts, machinery: its own full run).
 - A LOCAL_ONLY check that was SKIP on the ancestor counts as PASS when carried (same as `--carry`).
 - A host with no green full TIMING stamp in history (fresh clone, CI) runs full TIMING, as before.
 
-## 12. Traced TIMING inputs (2026-12-17, branch `bugfix/timing-inputs-narrow-1217`, harness tooling only, no game run)
+## 12. Traced TIMING inputs (2026-12-18, branch `bugfix/timing-inputs-narrow-1217`, harness tooling only, no game run)
 
-Problem [verified]: 30 of the TIMING checks named a whole top dir (`docs`, `tools`) as input, so any docs change reran them (§11: docs-only diff reran 46 of 62).
+Problem [verified]: every TIMING check imports shared harness hubs, so its static import-chain inputs name whole `docs`/`tools` dirs; a docs-only diff reran 43 of 63 TIMING checks, a one-line harness change 41 (§11 left it so; first design, narrowing top dirs, only got 43/41).
 
-Fix: `node tools/selftest-trace.ts [--only <check>...] [--stale] [--self-check]` runs each TIMING check once with the preload `tools/selftest-trace-hook.mjs`
-(records fs reads, module loads, git args, child processes), under the shared TIMING lock, saving after every check to `tools/selftest-inputs.json`.
-`narrow()`: a top the check read itself stays broad; a path not in git narrows to its longest git prefix; a listed dir covers its files.
-`selftest-cache.ts planInputs(..., traced)` replaces a broad top by the traced paths while the entry's unit hash equals (fail closed; a listed path that is gone keeps the top whole).
-`CARRY_MACHINERY` includes the json, so a regenerated file forces one full TIMING run. 3 checks (night-run, queue-wiring-selftest, rewind-smoke) fail under the hook and stay broad.
-Measured (probe, 63 TIMING checks): docs-only diff reruns 43 (was 46), `docs/index.md` 43 (was 46), `tools/registry.ts` 41 (was 47); 15 checks still have a broad input.
-Freshness: the merger reruns the generator after a fold that edits harness hubs (`--stale` lists entries whose unit changed).
+Fix: a traced check's inputs ARE its read set. `node tools/selftest-trace.ts [--only <check>...] [--stale [--dry]] [--self-check]` runs each TIMING check once under the preload
+`tools/selftest-trace-hook.mjs` (fs reads, module loads, git args, node children), under the shared TIMING lock, and saves `tools/selftest-inputs.json`: per check `{ unit, reads: { path: hash } }`
+(code reads carry their blob hash, data and dirs ''). `selftest-cache.ts planInputs` uses unit + reads while `traceValid` (unit hash equal AND every code read's hash equal); otherwise the static
+inputs again (fail closed). `selftest-lock.ts carrySelect` picks a traced check only by a changed read or CORE, not by a path its source names. The json is not CARRY_MACHINERY (entries validate themselves).
+`--stale` retraces only stale or missing entries; ts3-merger runs it after a fold that edits harness code.
+Traced [verified]: 47 of 51 TIMING checks. night-run, queue-wiring-selftest, rewind-smoke and publish-public fail under the hook and keep static inputs.
+Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-only diff reruns 19, one-line `tools/harness/queue.ts` 18, one `docs/data/builds.json` row 20.
 
 ### Static review (§12)
-- Narrowing only shrinks an input list when an entry exists and its unit hash matches; no entry, edited unit, broken file, gone path -> old broad behaviour.
-- Trace is advisory input data; PASS-only entries; hook failures never change a check result.
-- Self-checks: hook recording, narrow rules, narrowed / traced=false / unit edited / listed path gone / broken file. Mutants on selftest-cache.ts: 5/5 killed.
+- A trace only narrows when the entry exists and unit plus code-read hashes match; no entry, edited unit or edited read, broken file -> static inputs.
+- PASS-only entries; the hook never changes a check result.
+- Self-checks: trace (hook, read set), cache (traced valid / unit edited / read edited / broken file), lock (traced check not picked by name). Mutants on selftest-cache.ts: 5/5 killed.
 
 ### Pre-mortem (§12)
-- An edited import (unit unchanged) that starts reading a new doc carries a stale PASS; bounded by CARRY_DEPTH 3 and `--full-timing`.
-- Node children started without NODE_OPTIONS are not traced (their reads are missed).
-- A check reading a file only on some runs (branching on state) traces one path; rerun `--stale` after hub edits.
+- Node children started with a stripped env are not traced; their reads are missed.
+- A data file that lists paths can shift the read set without making the entry stale; bounded by CARRY_DEPTH 3, `--stale` after folds and `--full-timing`.
+- A check that reads a file only on some runs traces one path.
+- 4 checks stay untraced (broad), so they rerun on most diffs.
