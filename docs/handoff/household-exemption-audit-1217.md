@@ -132,3 +132,7 @@ review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work
 - Decision (Rodney): row 35 BuffFix:166 singedreacthh stays OFF (new behaviour, not an EA fix).
 - Dead switches/counters to add: [1317], kOdAppSel slot. OPEN: native agent merge (bugfix/hh-audit-1217-native), ufwhy
   merge check, registry/queues cleanup of dead switches, docs/1024 + PLAN rows, full selftest-all --timing + gate-check.
+
+## Retire list (dead switches, native 0.36.351-hh1217n)
+
+DoorShareHousehold, NeighbourMemoAll and WaterScanAll are dead: the code no longer reads them (ini comments say so). Remove them from ts3native.ini, the harness switch tables and the docs at the next fold. [verified in ini diff; code read by the native agent]
