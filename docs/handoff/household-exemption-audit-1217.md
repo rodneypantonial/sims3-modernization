@@ -37,3 +37,24 @@ Native `unseen.cpp:844` (`AnxHousehold`) needs the same. `BirthRoute.cs:349` sha
 
 ## Live runs
 None of mine besides possibly the g4d classifier (read-only, writes scratchpad only).
+
+## Session 2 (2026-12-17, stopped at context cap)
+- Verified: step 0 (memory file gone, links repointed) and step 1 done; also rewrote the old rule in
+  .claude/agents/ts3-fail-triage.md, ts3-contributor-pr.md, ts3-crash-triage.md (this commit). CONTRIBUTING.md has no rule text.
+- group2: 160 lines were TODO in scratchpad class2.tsv (class2done.tsv = reviewed part). Three read-only classifiers
+  were started on `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/todo2part00..02` -> output `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/class2t00..02.tsv` (brief2t0N.md). If missing/partial, rerun.
+- REMOVE builders started in sub-worktrees (branch from lane head 91c72468ed, game-copy junction made), brief
+  `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/builder-brief.md`, rows `C:/Users/rodne/AppData/Local/Temp/claude/s/454766773394/scratchpad/rows-<x>.tsv` (REMOVE+TEST rows; class2 rows NOT included yet):
+  - hh-audit-1217-ufwhy (UfWhyCut + UnseenFallback*/UnseenThrottle/UnseenSkip/AutLive/BirthRoute/StuckJobs83/WakePark + tests)
+  - hh-audit-1217-native (native rows + unseen.cpp:844 AnxHousehold, userdiag.cpp:745, ts3native.cpp:6298, plandeadline.cpp:108)
+  - hh-audit-1217-c1 / -c3 / -c4 (class1 / class3 / class4* rows minus the ufwhy+native files)
+  Each commits on bugfix/hh-audit-1217-<x>, no push, no version bump, no docs/ini/PLAN. Check `git -C <wt> log -1`.
+- Next: (a) a c2 builder for class2done.tsv + class2t0N.tsv REMOVE rows (files D..N), new sub-worktree; rows marked
+  "needs UfWhyCut" from c1/c3/c4 go to it after ufwhy merges. (b) 3-way merge the sub-branches into the lane, one
+  ts3fixes/ts3native version bump + read-back regexes + regexCases, build, register builds.json. (c) docs/1024 §2
+  table from all TSVs, docs/51 §854, docs/index.md line, PLAN line. (d) Dalexlol: dalexlol.tsv has 35 FLIP-ON rows
+  (col 6); flip only clear crash fixes first (LotLevelPastEnd strongest; crashfix rows: boatroutenull,
+  overwatchresetgone, emptypick2, crowdendalarm, balloondepth, trashpileimport, portasknohome, betrayednullsim,
+  topictestnull, traitremovenull, partycleanupnull); list the bugfix rows with reason. (e) selftest-all, native
+  selftest, gate-check (ignore retired-module-cleanup mutant-left row), push dev, no merge. Clean sub-worktrees with
+  `node tools/harness/cleanup.ts worktrees --apply --branch <b>` after merging them.
