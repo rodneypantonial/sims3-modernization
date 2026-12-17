@@ -28,7 +28,7 @@ So the hook cannot see which stop is final. It asks the agent once, in code, and
    - the agent stops again without `wait`: **final stop, each tree is killed** with `killTree` (tools/proctree.ts).
    - a kill needs both `stop_hook_active` and the "told" mark of this hook, so another hook's block never causes one.
 3. **Backstop.** Every stop of any agent also sweeps all ledgers: a not kept tree older than 3 h (`MAX_H`, the `--max-hours` default) is killed, awaited or not; a ledger with nothing live and no launch in 10 min is deleted. `agent-procs.ts sweep` does the same by hand.
-4. **Keep.** `# keep` anywhere in the command, or by name `tools/harness/{chain,chain-resume,queue,night-run,apex-run,gate-check}.ts`. By name because a tree kill of those hurts more than the agent: a game run restores Bin itself at its end, gate-check holds the per-branch claim other agents wait on. `waitfor.ts` is not kept by name: a subagent's waitfor is its own wait, and a leaked one is exactly the leak class (use `# keep` when it runs for the orchestrator). After the fact: `agent-procs.ts keep <agent> <pid>`.
+4. **Keep.** `# keep` anywhere in the command, or by script basename anywhere in the command (`cd tools/harness && node chain.ts`, `node tools/selftest-all.ts` match): chain, chain-resume, queue, night-run, apex-run, gate-check, turbo-compat, selftest-all, selftest-lock, publish-public, run-mutants, fold-queue, apply-queue, night-plan, cleanup, backup-docs, send-to-lenovo. A wrapper `.sh` that arms a chain hides the name from the match: it needs `# keep`. By name because a tree kill of those hurts more than the agent: a game run restores Bin itself at its end, gate-check holds the per-branch claim other agents wait on. `waitfor.ts` is not kept by name: a subagent's waitfor is its own wait, and a leaked one is exactly the leak class (use `# keep` when it runs for the orchestrator). After the fact: `agent-procs.ts keep <agent> <pid>`.
 5. **Ledger for the orchestrator.** `node .claude/hooks/agent-procs.ts list [--json]`: every live recorded shell with state `keep`, `wait` or `open`, agent id, pid, age, command.
 6. **Pid reuse.** A recorded shell that ended frees its pid. A row counts as live only when the process with that pid started before the shell wrote `at` (start times from `listProcs`, reap-watchers.ts, read only when a recorded pid is alive).
 7. Fails open: any error lets the call or the stop through.
@@ -51,7 +51,7 @@ Left as is, with reason:
 ## Static review (diff against this design)
 - Record only when `agent_id` is a plain id, tool is Bash or PowerShell, `run_in_background === true`: read in `wrap`, self-check rows "main session / foreground / other tool / odd agent id: not touched".
 - The original command text is the unchanged tail of the new command; other input fields are copied.
-- No kill outside `killTree`; kill sites: `stop` (told + `stop_hook_active`), `sweep` (age), `killAgent` (CLI). All three skip `keep` rows.
+- No kill outside `killTree`; kill sites: `stop` (told + `stop_hook_active`), `sweep` (age), `killAgent` (CLI). All three skip `keep` rows. Automatic kills (`stop`, `sweep`) fail closed: a row without start time `at`, a failed or empty process lister, or no lister row for the pid means not ours, nothing is killed (the explicit `kill <agent>` CLI still acts on such rows). No kill of a tree that contains `TS3W.exe` (all three sites): skipped, one line on stderr.
 - No Sim, save, switch or shipped file is touched; household rule not applicable.
 - settings.json: one new `PreToolUse` entry (`Bash|PowerShell`), one `SubagentStop` entry, same command form as the other project hooks.
 
@@ -68,4 +68,4 @@ Left as is, with reason:
 
 ## Tests
 `node .claude/hooks/agent-procs.ts --self-check` (class TIMING in `tools/selftest-pure.txt`), real process trees (child + grandchild):
-record then final stop kills the tree; first stop kills nothing; `wait` then stop kills nothing; `# keep` and the named runners survive stop, sweep and `kill`; dead pid is a no-op; reused pid is not ours; the Bash and PowerShell prefixes run in a real Git Bash / pwsh and the recorded tree dies with the command; sweep age limit and ledger removal. 16 inline mutants (`run-mutants.ts`).
+record then final stop kills the tree; first stop kills nothing; `wait` then stop kills nothing; `# keep` and the named runners survive stop, sweep and `kill`; dead pid is a no-op; reused pid is not ours; fail closed (no `at`, empty lister) kills nothing; a tree with `TS3W.exe` is not killed; runners matched by basename; the Bash and PowerShell prefixes run in a real Git Bash / pwsh and the recorded tree dies with the command; sweep age limit and ledger removal. 20 inline mutants (`run-mutants.ts`).

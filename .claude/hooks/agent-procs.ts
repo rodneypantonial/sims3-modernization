@@ -22,26 +22,31 @@ import { alive, killTree } from '../../tools/proctree.ts';
 // mutant: ["foreground call rewritten", "ti?.run_in_background !== true ||", ""]
 // mutant: ["keep marker ignored", "KEEP.test(cmd) || AUTO_KEEP.test(cmd)", "AUTO_KEEP.test(cmd)"]
 // mutant: ["runners not kept by name", "KEEP.test(cmd) || AUTO_KEEP.test(cmd)", "KEEP.test(cmd)"]
-// mutant: ["dead pid counts as live", "!!r.pid && c.alive(r.pid) && same(r, c)", "!!r.pid && same(r, c)"]
-// mutant: ["reused pid counts as ours", "return !(s > (r.at + 2) * 1000);", "return true;"]
-// mutant: ["kept shell killed at stop", "liveRows(agent, c).filter(r => !r.keep)", "liveRows(agent, c)"]
+// mutant: ["dead pid counts as live", "!!r.pid && c.alive(r.pid) && same(r, c, strict)", "!!r.pid && same(r, c, strict)"]
+// mutant: ["reused pid counts as ours", "return strict ? s <= (r.at + 2) * 1000 : !(s > (r.at + 2) * 1000);", "return true;"]
+// mutant: ["kept shell killed at stop", "liveRows(agent, c, true).filter(r => !r.keep)", "liveRows(agent, c, true)"]
 // mutant: ["awaited shell killed at stop", "mine.filter(r => !r.wait)", "mine"]
 // mutant: ["killed without being told", "inp.stop_hook_active && open.every(r => r.told)", "open.every(r => r.told) || true"]
 // mutant: ["first stop kills", "inp.stop_hook_active && open.every(r => r.told)", "true"]
-// mutant: ["second stop kills nothing", "for (const r of open) if (c.kill(r.pid!)) killed.push(r.pid!);", ""]
+// mutant: ["second stop kills nothing", "for (const r of open) if (kill(r.pid!, c)) killed.push(r.pid!);", ""]
 // mutant: ["sweep kills kept", "!r.keep && c.now - (r.t ?? c.now) > MAX_H * 3600e3", "c.now - (r.t ?? c.now) > MAX_H * 3600e3"]
 // mutant: ["sweep kills young", "!r.keep && c.now - (r.t ?? c.now) > MAX_H * 3600e3", "!r.keep"]
-// mutant: ["sweep never kills", "if (c.kill(r.pid!)) n++;", ""]
+// mutant: ["sweep never kills", "if (kill(r.pid!, c)) n++;", ""]
 // mutant: ["live ledger deleted", "if (!live.length && c.now - Math.max(", "if (c.now - Math.max("]
-// mutant: ["kill command spares waited", "!r.keep && (!pid || r.pid === pid)).filter(r => c.kill", "!r.keep && !r.wait && (!pid || r.pid === pid)).filter(r => c.kill"]
+// mutant: ["kill command spares waited", "!r.keep && (!pid || r.pid === pid)).filter(r => kill", "!r.keep && !r.wait && (!pid || r.pid === pid)).filter(r => kill"]
+// mutant: ["strict ignores missing at", "if (!r.at) return !strict;", "if (!r.at) return true;"]
+// mutant: ["strict ignores missing start", "if (!st) return !strict;", "if (!st) return true;"]
+// mutant: ["game tree killed", "if (ps.some(p => tree.has(p.pid) &&", "if (false && ps.some(p => tree.has(p.pid) &&"]
+// mutant: ["runner basename not matched", "export const AUTO_KEEP = /(?<![\\w.-])(chain|", "export const AUTO_KEEP = /harness[\\\\/](chain|"]
 const HOOK = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(HOOK), '..', '..');
 export const MAX_H = 3;   // AGENTS.md: a background run gets --max-hours, default 3 h
 export const KEEP = /#\s*keep\b/i;
-export const AUTO_KEEP = /harness[\\/](chain|chain-resume|queue|night-run|apex-run|gate-check)\.ts\b/;
+// by script basename anywhere in the command (`cd tools/harness && node chain.ts`, `node tools/selftest-all.ts`); a wrapper .sh that arms a chain needs `# keep`
+export const AUTO_KEEP = /(?<![\w.-])(chain|chain-resume|queue|night-run|apex-run|gate-check|turbo-compat|selftest-all|selftest-lock|publish-public|run-mutants|fold-queue|apply-queue|night-plan|cleanup|backup-docs|send-to-lenovo)\.ts\b/;
 
 export type Row = { id: string; agent?: string; cmd?: string; keep?: boolean; t?: number; pid?: number; at?: number; told?: boolean; wait?: boolean };
-type Proc = { pid: number; start?: string };
+type Proc = { pid: number; ppid?: number; name?: string; start?: string };
 export type Ctx = { dir: string; now: number; alive: (pid: number) => boolean; kill: (pid: number) => boolean; procs: () => Proc[] };
 type Input = { hook_event_name?: string; agent_id?: string; stop_hook_active?: boolean; tool_name?: string; tool_input?: Record<string, any> };
 
@@ -57,12 +62,22 @@ export function rows(agent: string, c: Ctx): Row[] {
 }
 // A recorded shell that ended frees its pid for an unrelated process. Ours started before it wrote `at`; a later start is another process.
 // shortcut: no `at` (bash older than 4.2, macOS /bin/bash) means no check; record the start time another way if that shell is ever used.
-function same(r: Row, c: Ctx): boolean {
-  if (!r.at) return true;
-  const s = Date.parse(c.procs().find(p => p.pid === r.pid)?.start ?? '');
-  return !(s > (r.at + 2) * 1000);
+// strict (every automatic kill: stop, sweep) fails closed: no `at`, no lister answer or no row for the pid means not ours. Lax (list, kill/wait/keep CLI): as before.
+function same(r: Row, c: Ctx, strict = false): boolean {
+  if (!r.at) return !strict;
+  const st = c.procs().find(p => p.pid === r.pid)?.start;
+  if (!st) return !strict;
+  const s = Date.parse(st);
+  return strict ? s <= (r.at + 2) * 1000 : !(s > (r.at + 2) * 1000);
 }
-export const liveRows = (agent: string, c: Ctx) => rows(agent, c).filter(r => !!r.pid && c.alive(r.pid) && same(r, c));
+export const liveRows = (agent: string, c: Ctx, strict = false) => rows(agent, c).filter(r => !!r.pid && c.alive(r.pid) && same(r, c, strict));
+// never kill a tree that holds the game: skipped and reported
+export function kill(pid: number, c: Ctx): boolean {
+  const ps = c.procs(), tree = new Set([pid]);
+  for (let grew = true; grew;) { grew = false; for (const p of ps) if (p.ppid !== undefined && tree.has(p.ppid) && !tree.has(p.pid)) { tree.add(p.pid); grew = true; } }
+  if (ps.some(p => tree.has(p.pid) && /^TS3W\.exe$/i.test(p.name ?? ''))) { process.stderr.write(`agent-procs: pid ${pid} tree holds TS3W.exe: not killed\n`); return false; }
+  return c.kill(pid);
+}
 
 // PreToolUse: the new tool input, or null when the call is left alone
 export function wrap(inp: Input, c: Ctx): Record<string, any> | null {
@@ -85,7 +100,7 @@ export function sweep(c: Ctx): number {
   try { names = readdirSync(c.dir).filter(f => f.endsWith('.jsonl')); } catch { return 0; }
   for (const f of names) {
     const agent = f.slice(0, -6), all = rows(agent, c), live = liveRows(agent, c);
-    for (const r of live) if (!r.keep && c.now - (r.t ?? c.now) > MAX_H * 3600e3) { if (c.kill(r.pid!)) n++; }
+    for (const r of liveRows(agent, c, true)) if (!r.keep && c.now - (r.t ?? c.now) > MAX_H * 3600e3) { if (kill(r.pid!, c)) n++; }
     if (!live.length && c.now - Math.max(0, ...all.map(r => r.t ?? 0)) > 600e3) rmSync(join(c.dir, f), { force: true });
   }
   return n;
@@ -97,10 +112,10 @@ export function stop(inp: Input, c: Ctx): { block?: string; killed: number[] } {
   const killed: number[] = [], agent = inp.agent_id;
   sweep(c);
   if (!okId(agent)) return { killed };
-  const mine = liveRows(agent, c).filter(r => !r.keep), open = mine.filter(r => !r.wait);
+  const mine = liveRows(agent, c, true).filter(r => !r.keep), open = mine.filter(r => !r.wait);
   if (!open.length) return { killed };
   if (inp.stop_hook_active && open.every(r => r.told)) {
-    for (const r of open) if (c.kill(r.pid!)) killed.push(r.pid!);
+    for (const r of open) if (kill(r.pid!, c)) killed.push(r.pid!);
     return { killed };
   }
   for (const r of open) put(agent, c, { id: r.id, told: true });
@@ -119,7 +134,7 @@ export function mark(agent: string, c: Ctx, what: 'wait' | 'keep', pid?: number)
   return rs.length;
 }
 export function killAgent(agent: string, c: Ctx, pid?: number): number {
-  return liveRows(agent, c).filter(r => !r.keep && (!pid || r.pid === pid)).filter(r => c.kill(r.pid!)).length;
+  return liveRows(agent, c).filter(r => !r.keep && (!pid || r.pid === pid)).filter(r => kill(r.pid!, c)).length;
 }
 export function list(c: Ctx): (Row & { state: string })[] {
   let names: string[] = []; try { names = readdirSync(c.dir).filter(f => f.endsWith('.jsonl')); } catch { /* none yet */ }
@@ -147,7 +162,8 @@ async function selfCheck() {
   });
   try {
     const T0 = 1_800_000_000_000;
-    const c: Ctx = { dir, now: T0, alive, kill: killTree, procs: () => [] };
+    const nowS = () => Math.floor(Date.now() / 1000);
+    const c: Ctx = { dir, now: T0, alive, kill: killTree, procs: () => kids.map(pid => ({ pid, start: new Date(Date.now() - 60e3).toISOString() })) };   // the tree pids started a minute ago
     const bg = (command: string, agent: string | null = 'a1', tool = 'Bash', extra: any = { run_in_background: true }) => wrap({ agent_id: agent ?? undefined, tool_name: tool, tool_input: { command, ...extra } }, c);
     // record: only a subagent's background Bash/PowerShell call is rewritten; the command itself is kept whole
     assert.equal(bg('sleep 5', null), null, 'main session: not touched');
@@ -159,7 +175,8 @@ async function selfCheck() {
     assert.ok(/winpid/.test(w.command) && /\$PID/.test(bg('x', 'a1', 'PowerShell')!.command), 'a prefix per shell');
     assert.equal(rows('a1', c).filter(r => r.keep).length, 0);
     bg('node tools/x.ts  # keep', 'k1'); bg('node tools/harness/queue.ts q.json', 'k1'); bg('node tools/harness/waitfor.ts x', 'k1');
-    assert.deepEqual(rows('k1', c).map(r => r.keep), [true, true, false], '# keep and the runners are kept, waitfor is not');
+    bg('cd tools/harness && node chain.ts a.json', 'k1'); bg('node tools/selftest-all.ts', 'k1'); bg('node tools/turbo-compat.ts state apex', 'k1'); bg('node tools/myqueue.ts', 'k1');
+    assert.deepEqual(rows('k1', c).map(r => r.keep), [true, true, false, true, true, true, false], '# keep and the runners (by script name anywhere) are kept, waitfor and myqueue are not');
     rmSync(join(dir, 'a1.jsonl')); rmSync(join(dir, 'k1.jsonl'));
 
     // the Bash prefix in a real shell (when one is on PATH): the recorded pid is the shell's, its tree dies with killTree
@@ -182,7 +199,7 @@ async function selfCheck() {
     }
 
     // stop: told first, nothing killed; then `wait` keeps it (interim stop), or a second stop kills the whole tree (final stop)
-    const rec = (agent: string, pid: number, o: Partial<Row> = {}) => put(agent, c, { id: `r${pid}`, agent, t: c.now, cmd: 'x', pid, ...o });
+    const rec = (agent: string, pid: number, o: Partial<Row> = {}) => put(agent, c, { id: `r${pid}`, agent, t: c.now, cmd: 'x', pid, at: nowS(), ...o });
     const [w1, w1g] = await tree(), [f1, f1g] = await tree(), [k1, k1g] = await tree();
     rec('wa', w1); rec('fi', f1); rec('fi', k1, { keep: true });
     assert.deepEqual(stop({ agent_id: 'none' }, c), { killed: [] }, 'an agent without shells stops freely');
@@ -204,6 +221,21 @@ async function selfCheck() {
     assert.equal(liveRows('re', later).length, 0); assert.equal(killAgent('re', later), 0); assert.ok(alive(u1), 'reused pid untouched');
     assert.equal(liveRows('re', { ...c, procs: () => [{ pid: u1, start: new Date(999_000).toISOString() }] }).length, 1, 'same process: ours');
     rmSync(join(dir, 're.jsonl'));
+
+    // fail closed: a row without start time, or a lister that answers nothing, is never killed by the stop or the sweep; the explicit kill still works
+    const [z1] = await tree();
+    rec('fc', z1, { at: undefined, told: true });
+    assert.ok(!stop({ agent_id: 'fc', stop_hook_active: true }, c).killed.length && alive(z1), 'no at: stop kills nothing');
+    rmSync(join(dir, 'fc.jsonl')); rec('fc', z1, { told: true });
+    const blind: Ctx = { ...c, procs: () => [] };
+    assert.ok(!stop({ agent_id: 'fc', stop_hook_active: true }, blind).killed.length && alive(z1), 'lister empty: stop kills nothing');
+    assert.equal(sweep({ ...blind, now: T0 + MAX_H * 3600e3 + 1000 }), 0); assert.ok(alive(z1), 'lister empty: sweep kills nothing');
+    assert.equal(liveRows('fc', blind).length, 1, 'lax view still lists it');
+    // never a tree with the game in it
+    const game: Ctx = { ...c, procs: () => [...c.procs(), { pid: 999999, ppid: z1, name: 'TS3W.exe', start: new Date(Date.now() - 60e3).toISOString() }] };
+    assert.equal(killAgent('fc', game), 0); assert.ok(alive(z1), 'tree with TS3W.exe not killed');
+    assert.equal(killAgent('fc', c), 1, 'without the game it is'); assert.ok(await gone([z1]));
+    rmSync(join(dir, 'fc.jsonl'));
 
     // sweep: a not kept tree past MAX_H is killed (also an awaited one), a kept one never; dead ledgers are removed
     assert.equal(sweep({ ...c, now: T0 + MAX_H * 3600e3 - 1000 }), 0); assert.ok(alive(w1) && existsSync(join(dir, 'fi.jsonl')));
