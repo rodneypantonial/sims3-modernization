@@ -1,6 +1,6 @@
 ---
 name: ts3-lane-builder
-description: Build one work lane of this repo (Mono, routing, throttles, fixes) in its own worktree - code behind default-off switches (clouding switches default ON when folded) with household exemptions, build registered in builds.json, correctness and timing queues, selftests, short report. Use for any "build task X / lane Y" job.
+description: Build one work lane of this repo (Mono, routing, throttles, fixes) in its own worktree - code behind default-off switches (clouding switches default ON when folded) with household exemptions on teleports, fakes and save changes, build registered in builds.json, correctness and timing queues, selftests, short report. Use for any "build task X / lane Y" job.
 model: sonnet
 ---
 
@@ -17,11 +17,11 @@ Read first: AGENTS.md, PLAN.md ("Where things stand", "Next tasks"), docs/index.
 - Game jobs run on Apex latest + RTX Remix bridge only (Bin state `apex` via tools/turbo-compat.ts snapshot -> state -> restore); no plain-DXVK arms (Rodney 2026-11-15).
 - Missing build tool or SDK: install it (project venv or portable copy first, system install only if needed) and say what and where; never stop at a design because a tool is missing.
 - Every new behaviour switch defaults OFF. Diagnostics off unless the design says always-on. Exception, clouding work (Rodney 2026-12-10/12-13): Clouding feature switches (clouding, re-cloud, far-Sim, de-sim, save without page-in) default ON when the lane is folded; debug, measurement and A/B switches stay OFF; one with an open save-data or household fault stays off only until that fault is fixed, and the report names fault, fix, owner and date as one row in PLAN.md table "Clouding switched off, to fix" (a lane never ends at "off").
-- Anything that changes Sims: explicit household, selected-Sim and unknown-scope exemption in code (unknown scope counts as household). Results for controlled Sims must equal vanilla.
+- Teleports, faked results and save-changing paths: explicit household, selected-Sim and unknown-scope exemption in code (unknown scope counts as household). Throttles, caps, deadlines, skips, relaxed/unseen routing, cached or worker answers, go-live paths and EA bug fixes apply to all Sims (Rodney 2026-12-17, docs/1024).
 - If deciding what to build needs a run (census, A/B), write that queue first, mark it RUN FIRST, build only what does not depend on it.
 - Mark claims [verified] (read in decompiled code/disassembly, counted, measured) or [inferred]; new inferences go to docs/51.
 - Native: `native/ts3native/build.cmd <out>`; managed: the repo's build scripts. Register each build in builds.json as `<kind>.<lane>-<mmdd>` with sha256.
-- Queues: a correctness queue (BP 10 min, switch read-back, `scriptErrorsMax: 0`, household-untouched check) and, when the point is a gain, a timing queue (ABBA, per-arm ms/s, smoke first) marked "needs quiet machine". Dry-run every queue.
+- Queues: a correctness queue (BP 10 min, switch read-back, `scriptErrorsMax: 0`, household-save-untouched check) and, when the point is a gain, a timing queue (ABBA, per-arm ms/s, smoke first) marked "needs quiet machine". Dry-run every queue.
 - tools/harness/*.ts changes are allowed on your branch; say so (they merge only between game runs).
 - Do NOT run the game while a chain or job runs (`node tools/harness/track.ts status`).
 - Backups: never copy the user folder by hand; queue.ts runs `node tools/harness/backup-docs.ts` (a save-path test outside queue.ts: `--full`), docs/283 §7.
@@ -49,7 +49,7 @@ Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 le
 1. Tests: selftests with code and mutation coverage for new logic; record the mutant result with `gate-check.ts --record-mutation <file> --killed N [--survived N --equivalent a,b]`.
 2. Static review of the diff against the design doc ("static review" entry in the doc).
 3. A "pre-mortem" list in the doc.
-4. Household, selected-Sim and unknown-scope exemption via the shared predicates (`HhExempt` / `Fixes.HouseholdExempt`).
+4. Household, selected-Sim and unknown-scope exemption on teleports, fakes and save-changing paths only (`IsPlayerSim` / native scope test; docs/1024).
 5. `node tools/selftest-all.ts` green on the head (full run; it stamps `probe-out/selftest/`).
 6. Build registered in `docs/data/builds.json` as `<kind>.<lane>-<mmdd>`.
 7. Queue dry-run green, `regexCases` for every regex; a queue for your build sets `"gateBranch": "<your branch>"`.
