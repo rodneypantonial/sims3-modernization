@@ -36,7 +36,7 @@ if (!park.includes('a.Deferred = !global && CslDeferred(lid);')) fail('a parked 
 const alBack = body(csl, 'static void CslAlarmBack(');
 if (!/== CloudedAlarmCarryCore\.kBackSaved; \}, false\);/.test(alBack) || !/== CloudedAlarmCarryCore\.kBackReplay; \}, model\);/.test(alBack)) fail('a Global alarm goes back at its saved time, never through the catch-up model');
 if (!/a\.Mgr = CslAlMgr\(a\);\s*a\.Mgr\.UpdateAlarmTime\(a\.Handle, -kCslParkH/.test(body(csl, 'static int CslAlarmBackIf('))) fail('the manager must be resolved at the give-back');
-const finish = body(born, 'static void CbFinish(');
+const finish = body(born, 'static bool CbFinish(') + body(born, 'static void CbJudge(');
 const back = finish.indexOf('CslAlarmBack(id, lot,'), cu = finish.indexOf('CxCatchUp(');
 if (back < 0 || cu < 0 || back > cu) fail('CbFinish: CslAlarmBack before CxCatchUp');
 if (!/if \(csl\) CslT0Note\(id\);/.test(body(born, 'static bool CbPageIn('))) fail('CbPageIn must note the save clock T0 of a deferred lot');
@@ -73,7 +73,7 @@ for (const [n, a, b] of wmut) if (reparkOk(a, b)) fail('wiring mutant survived: 
 // saveload-pageone (1212e smoke, sv-core-saveload "equal no objects 2/2"): the op only starts the page-in; the lot is compared in
 // CbFinish, after the objects' script init and before the catch-up, and the repro polls saveload-pageone-result for that line
 const pageOneOk = (bornT: string, cslT: string) => {
-  const one = body(cslT, 'static string CslPageOne('), fin = body(bornT, 'static void CbFinish('), res = body(cslT, 'static string CslPageOneResult(');
+  const one = body(cslT, 'static string CslPageOne('), fin = body(bornT, 'static bool CbFinish(') + body(bornT, 'static void CbJudge('), res = body(cslT, 'static string CslPageOneResult(');
   const set = one.indexOf('sCslPageOne = id; sCslPageOneLine = null;'), pin = one.indexOf('CbPageIn(id, "harness saveload-pageone")');
   const judged = fin.indexOf('sCbPageIn[id] ='), j = fin.indexOf('CslPageOneJudge(lot, id, sCbPageIn[id]);'), cuAt = fin.indexOf('CxCatchUp(');
   return !one.includes('CbStateMk(') && !/ equal /.test(one) && set >= 0 && set < pin && one.includes('" started"')

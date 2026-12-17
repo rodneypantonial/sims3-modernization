@@ -141,7 +141,7 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
 // docs/370 §220.4: the mark records each piece's set, the page-in pairs after the spot twin rule and before the count is read
 {
   const msOk = (b: string) => {
-    const fin = b.slice(b.indexOf('static void CbFinish('));
+    const fin = b.slice(b.indexOf('static bool CbFinish('));
     const s = fin.indexOf('int twins = CbSettleKept('), p = fin.indexOf('CbPageInMovieSetPaired(id, st);'), c = fin.indexOf('int count = st.Count;');
     return b.includes('CbStationsMark(lot); CbMovieSetMark(lot.LotId, st.Ids, st.Classes);') && s >= 0 && s < p && p < c
       && b.includes('int[] pair = CloudedCore.MovieSetPair(mI, mP, mG, now, kI, kC, kP, kS);') && b.includes('if (added > 0) st.Census = CloudedCore.ClassCensus(st.Classes);')
@@ -170,7 +170,7 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
 // pins it (UntaggedVenue), and a page-in from an older list recounts it once the objects are in.
 const census = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedCensus.cs'), 'utf8');
 if (!census.includes('f.UntaggedVenue = CloudedCensusCore.Untagged(lot.LotType == LotType.Residential, lot.CommercialLotSubType == CommercialLotSubType.kCommercialUndefined);')) { console.log('FAIL CloudedCensus: UntaggedVenue must use the EA condition'); process.exit(1); }
-const fin = body('static void CbFinish(');
+const fin = body('static bool CbFinish(') + body('static void CbJudge(');
 if (!(fin.indexOf('CbVenueReplay(lot, id); }') > fin.indexOf('CbEnsure(lot, id, "check");') && fin.indexOf('CbEnsure(lot, id, "check");') > 0)) { console.log('FAIL CbFinish: replay the venue step (G5) inside the post-load try'); process.exit(1); }
 const day = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedDayReplay.cs'), 'utf8');
 const ven = day.slice(day.indexOf('static void CbVenueReplay('), day.indexOf('static string CbCleanupReplay('));
@@ -233,7 +233,7 @@ console.log('round trip names differing classes ok');
 // the same way the round trip does: a merged tree whose twin is alive counts as its twin, against the mark's ids (sCbMarkIds, set at
 // both marks, cleared with the mark classes)
 {
-  const fin = born.slice(born.indexOf('static void CbFinish('), born.indexOf('static void CbFinish(') + 6000);
+  const fin = born.slice(born.indexOf('static bool CbFinish('), born.indexOf('static bool CbFinish(') + 6000);
   const pim = born.slice(born.indexOf('static int CbPageInTreeMerged('), born.indexOf('static int CbPageInTreeMerged(') + 1200);
   const hbs = fs2('CloudedHouseboats.cs');
   if (!/CwtPassAdjust\([^\n]*\n\s*CbPageInTreeMerged\(id, st\);/.test(fin)) { console.log('FAIL CbFinish: CbPageInTreeMerged must run right after CwtPassAdjust'); process.exit(1); }
