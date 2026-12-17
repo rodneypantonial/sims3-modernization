@@ -32,7 +32,7 @@ import { dirname, join, resolve } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { acquireHeavy, armMaxHours, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
+import { acquireHeavy, armMaxHours, claimSingle, sharedDir, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
 import { isSteamGame } from './game-exe.ts';
 import { inflightDir, runMutantsCli, textHash } from './run-mutants.ts';
@@ -543,6 +543,10 @@ async function main() {
     return;
   }
   if (!v.branch) { console.error('usage: gate-check.ts --branch <b> [--base <ref>] [--json] [--all-queues] [--jobs N] [--full-timing] | --max-hours H (default 3, 0 = off) | --run-mutants <file> | --record-mutation <file> --killed N (hand-entered) | --self-check'); process.exit(2); }
+  { // one gate-check per branch at a time: a second start is refused and names its holder
+    const hrs = parseMaxHours(v['max-hours']), busy = claimSingle(sharedDir(root), `gate-check-${v.branch}`, { maxAgeMs: hrs > 0 ? (hrs + 1) * 3_600_000 : undefined });
+    if (busy) { console.error(`gate-check: ${v.branch} already has a gate-check running (pid ${busy.holder.pid} since ${busy.holder.start}: ${busy.holder.cmd ?? '?'}). Wait for it or read its output; not starting a second one.`); process.exit(4); }
+  }
   const base = v.base ?? 'master';
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);
