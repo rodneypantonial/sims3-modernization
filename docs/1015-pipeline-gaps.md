@@ -249,3 +249,41 @@ A clean budget result is therefore not evidence that a chain fits the night. Not
 
 Pre-mortem: the save check trusts names in a job's run block (`writes`), so a job that only mentions a save counts as its writer (miss, never a
 false refusal). `PROMOTE_AT` (2026-12-15 12:00 PHT) turns rule 86 into a violation: a chain with a missing save then refuses to start.
+
+## 11. Scoped TIMING on full-timing runs (2026-12-17, branch `bugfix/scoped-timing-1217`, harness tooling only, no game run)
+
+Problem [verified, read in code]: `needsFullTiming` (master/main/HEAD/release/*/fold*/merge*) made every fold, merge and release run
+all TIMING checks, one at a time under the machine-wide exclusive lock, so lane gates queued behind them for hours.
+
+Fix: a full-set `selftest-all.ts` run that runs TIMING (full-timing branch, or `--timing`) now reruns only the TIMING checks the diff
+reaches; the rest carry their PASS (`selftest-lock.ts timingCarry`).
+- Base: the nearest ancestor of HEAD whose tree has a green full stamp with TIMING run (`findCarryBase(..., true)`). A lane stamp with
+  TIMING deferred never counts, so a fold of lanes diffs against master's last stamp with TIMING run.
+- Selection: `carrySelect` on the diff from that stamp's tree to the start tree (the `--carry` selection: changed scripts, core set,
+  import graph, named paths, checks whose inputs cannot be listed).
+- Full TIMING when there is no such ancestor, when the diff touches the selftest machinery (`CARRY_MACHINERY`), when the scope step throws,
+  or with `--full-timing` (explicit override, runs everything).
+- Every PURE and SLOW check still runs. The stamp is not partial, has `timing: 'run'`, `timingCarriedFrom`, `timingCarried` and
+  `carryDepth` (so at most 3 scoped or carried stamps in a row, `CARRY_DEPTH`; then a full TIMING run).
+- gate-check accepts it on every gate, including the merge to master (the stamp is fresh for every non-TIMING check) and names it in
+  the detail.
+- Lanes: plain `node tools/selftest-all.ts` (TIMING deferred, accepted by the lane gate). They do not pass `--timing`.
+
+Measured scope (probe against the master stamp, 50 TIMING checks): a docs-only diff reruns 37 and carries 13. 30 of the reruns name the whole
+`docs` dir as an input (`planInputs`), so any docs change reaches them. A code-only diff (`tools/registry.ts`) carries 10. Narrowing
+those inputs is the next gain (selftest-cache.ts, machinery: its own full run).
+
+### Static review (§11)
+- Scope runs only for a full set: `--carry`, `--changed`, `--failed`, `--only` keep their own paths. `isPartial` sees the full selection
+  (only `checks` shrinks).
+- Pass count adds the carried TIMING checks, the same way `--carry` counts its carried checks.
+- Error handling: the scope step has a try/catch that falls back to full TIMING and prints why.
+- Self-check (`selftest-lock.ts`): changed file -> its TIMING check runs, unreached check carried, no ancestor -> full, machinery diff ->
+  full. gate-check self-check: scoped stamp passes the master-merge gate. Smoke on the branch: `timing: full, all 58 TIMING checks (the
+  diff touches the selftest machinery)`.
+
+### Pre-mortem (§11)
+- A TIMING check whose timing depends on files it does not name carries a stale PASS. Bounded by `CARRY_DEPTH` and by the same input
+  rules `--carry` already trusts. `--full-timing` reruns all of them.
+- A LOCAL_ONLY check that was SKIP on the ancestor counts as PASS when carried (same as `--carry`).
+- A host with no green full TIMING stamp in history (fresh clone, CI) runs full TIMING, as before.
