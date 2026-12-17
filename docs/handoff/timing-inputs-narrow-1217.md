@@ -74,3 +74,28 @@ agent-merge.cjs: 8 tops narrowed), then stopped at the context cap (no process l
 killed run keeps its entries. Next agent: start it first, in the background, from the worktree:
 `timeout 10800 node tools/selftest-trace.ts > <scratch>/gen.log 2>&1` (waits on the shared TIMING lock per check; slow when other runs
 hold it). Then probe after-counts, docs, gate, merge as listed above.
+
+## Session 3 (2026-12-18): full read-set traces (WIP, context cap)
+Not merged into master (verified: afdb40dcca not an ancestor of master). Design changed from "narrow whole top dirs" to "a traced check's
+inputs ARE its read set" (orchestrator 12-18: every check imports shared harness hubs, so narrowing tops left 43/41 reruns):
+- `tools/selftest-inputs.json` entry = `{ unit, reads: { path: hash } }` (code reads carry their blob hash, data/dirs ''), one line per check.
+- `selftest-cache.ts`: `TraceEntry`, `traceValid` (unit hash equal AND every code read's hash equal, else stale -> static import-chain
+  inputs, fail closed), planInputs returns `{ inputs: unit + reads, traced: true }` and keeps the static never reason. Old `tops`
+  narrowing removed. Mutants now `trace-ignores-unit`, `trace-ignores-code`: 5/5 killed (`node tools/selftest-cache.ts --mutants`).
+- `selftest-lock.ts carrySelect`: a traced check is picked only by a changed read (or CORE), not by a path its source names (selectChanged);
+  plans memoized; mutant `traced check picked by name` (test in lock self-check). `CARRY_MACHINERY` no longer lists
+  tools/selftest-inputs.json (entries validate themselves; a retrace must not force full TIMING).
+- `selftest-all.ts`: carry/timing-carry planOf closures pass `traced`. Gate-check needs no change: it already accepts
+  `timingCarriedFrom` stamps on every gate (gate-check.ts:76) and the full-timing carry path is unchanged.
+- `selftest-trace.ts`: `readSet()` replaces `narrow()`; traces every TIMING check (51 by the real classifier); `--stale` retraces only
+  stale/untraced entries, `--stale --dry` lists them; drops entries of checks no longer TIMING. Self-checks green (trace, cache, lock).
+Open (next agent, in this order):
+1. Wait until the fold/rc1219 merger gate has released the TIMING lock (`probe-out/selftest/lock`; never steal a live pid). Then from
+   the worktree, background: `timeout 10800 node tools/selftest-trace.ts > <scratch>/gen.log 2>&1` (all 51; old tops entries are stale).
+2. Measure with the probe (handoff prototype probe.ts.txt, carrySelect + planInputs): (a) docs-only diff, (b) one-line tools/harness/queue.ts
+   (CORE: always reruns itself), (c) docs/data/builds.json row. Before: 43 (docs-only), 41 (code-only) of 63.
+3. ts3-merger.md: add `node tools/selftest-trace.ts --stale` after a fold that edits harness code (not yet added).
+4. docs/1015 §12 rewrite (design, static review, pre-mortem: untraced node children with a stripped env, data files that list paths can
+   shift a read set without making the entry stale, bounded by CARRY_DEPTH 3 and --stale), PLAN.md line, fix ledger, record mutation
+   (`gate-check.ts --record-mutation tools/selftest-cache.ts --killed 5`), selftest-all (no --timing), gate-check --branch, push. Do NOT merge
+   (Rodney 12-18: merge after the RC fold gate verdict).
