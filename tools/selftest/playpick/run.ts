@@ -18,10 +18,14 @@ const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const trace = rd('PlayTrace.cs'), shell = rd('CloudedPlayPick.cs'), inst = rd('Instantiator.cs');
 if (!inst.includes('[Tunable] public static bool kCloudedPlayPick = true;')) fail('kCloudedPlayPick must exist, default on');
 const hook = trace.slice(trace.indexOf('public void PlayExistingHook'), trace.indexOf('public void PlayExistingOrig'));
-if (!(hook.indexOf('PlayPickPageIn(lotId);') > 0 && hook.indexOf('PlayPickPageIn(lotId);') < hook.indexOf('PlayExistingOrig(lotId);'))) fail('pick must run before PlayExistingOrig');
+if (!(hook.indexOf('PlayPickPageIn(lotId, delegate') > 0 && hook.indexOf('PlayPickPageIn(lotId, delegate') < hook.indexOf('PlayExistingOrig(lotId);'))) fail('PlayExistingOrig must run inside the pick (play delegate)');
+if (/PlayExistingOrig\(lotId\);[\s\S]*PlayExistingOrig\(lotId\);/.test(hook.slice(0, hook.lastIndexOf('public')))) fail('PlayExistingOrig called twice');
 if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.KScope)') || !shell.includes('UdRsMake(d, lot, 1)')) fail('page-in and rebuild paths');
 if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0')) fail('eligibility from the shared core');
 if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
+// the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
+if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
+if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen == sPpGen && !GameStates.IsWorldShuttingDown) play();')) fail('play runs exactly once (inline or after the wait), not after a newer press');
 if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
 if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
