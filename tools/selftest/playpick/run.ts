@@ -14,7 +14,7 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
 execFileSync(exe, [], { stdio: 'inherit' });
 
 const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
-const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
+const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const trace = rd('PlayTrace.cs'), shell = rd('CloudedPlayPick.cs'), inst = rd('Instantiator.cs');
 if (!inst.includes('[Tunable] public static bool kCloudedPlayPick = true;')) fail('kCloudedPlayPick must exist, default on');
 const hook = trace.slice(trace.indexOf('public void PlayExistingHook'), trace.indexOf('public void PlayExistingOrig'));
