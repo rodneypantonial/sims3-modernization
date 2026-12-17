@@ -43,6 +43,35 @@ namespace Ts3Fixes
         {
             return "lot-limit: " + what + " lot=0x" + id.ToString("X16") + " ms=" + ms + " limit-ms=" + limitMs + " end=" + end;
         }
+
+        // AW33: a lot a queue hands to the re-cloud job (save-complete ScStep, ep-venue EvrStep) waits for its Sims (kRetryMs) from
+        // its own first try, never from the start of an older job: those hand-offs kept the last harness / trigger begin's start,
+        // so the first "in flight" answer already read as over the limit (sv-mbx-npchome-1215: two queued-take-out refusals at
+        // ms=192955 and 194078, 1.1 s apart, i.e. one shared start, no retry). No first try, or one in the future: now.
+        public static long HandT0(long firstUs, long nowUs) { return firstUs > 0 && firstUs <= nowUs ? firstUs : nowUs; }
+
+        // AW33: the lot a queued-take-out limit line names: the op's own "recloud:0x<16 hex>", else the first "lot=0x<16 hex>" of
+        // its answer, else 0 (a bare harness op that never picked a lot). The trigger's pending lot is 0 for every other job.
+        public static ulong LimitLot(string op, string answer)
+        {
+            ulong v;
+            if (op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && Hex16(op, 10, out v)) return v;
+            int at = answer == null ? -1 : answer.IndexOf("lot=0x", StringComparison.Ordinal);
+            return at >= 0 && Hex16(answer, at + 6, out v) ? v : 0;
+        }
+        static bool Hex16(string s, int at, out ulong v)
+        {
+            v = 0;
+            if (at < 0 || at + 16 > s.Length) return false;
+            for (int i = at; i < at + 16; i++)
+            {
+                char c = s[i];
+                int d = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+                if (d < 0) return false;
+                v = (v << 4) | (uint)d;
+            }
+            return true;
+        }
     }
 
     public static class RecloudCore
@@ -842,6 +871,17 @@ namespace Ts3Fixes
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
 
+        // rc1219 U1: a re-cloud job held by pause or a save (StepRuns false) must not use that time up from the 60 s take-out wait
+        // (lot-limit queued-take-out ms=193000..208278, five jobs: the first "in flight" answer after the hold was already over the limit).
+        // The hold is given back to the wait's start, at most kHoldCreditUs (a hold longer than that counts from there on: long hard ceiling).
+        public const long kHoldCreditUs = 600000000L;
+        public static long UnheldT0(long t0, long heldSinceUs, long nowUs)
+        {
+            if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;
+            long credit = nowUs - heldSinceUs;
+            return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);
+        }
+
         // rc1k root cause (docs/370 §78): EA's PersistWriter.AddObject returns the 0-based slot of the new record (the reader's
         // table index), but mVisited holds 1-based indexes (ReferenceHashtable.TryAdd = ++count; an ObjectRef writes it and the
         // reader takes table[ref - 1], 0 = null). Seeding mVisited with AddObject's value made every reference to an outside object
@@ -998,3 +1038,8 @@ namespace Ts3Fixes
 // mutant: ["a repaired field is lost","return isNull && !repaired && ident","return isNull && ident"]
 // mutant: ["AW25 token maps dropped while a drop is in flight", "return lotsOut == 0 && !dropInFlight; }", "return lotsOut == 0; }"]
 // mutant: ["AW25 token maps dropped while a lot is out", "return lotsOut == 0 && !dropInFlight; }", "return !dropInFlight; }"]
+// mutant: ["U1 hold not given back","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0;"]
+// mutant: ["U1 hold credit uncapped","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + credit;"]
+// mutant: ["U1 future hold credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs <= 0) return t0;"]
+// mutant: ["U1 no-hold start credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs >= nowUs) return t0;"]
+// mutant: ["U1 cap off by one","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + (credit >= kHoldCreditUs ? kHoldCreditUs - 1 : credit);"]

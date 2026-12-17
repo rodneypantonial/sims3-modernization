@@ -13,6 +13,7 @@ static class RecloudTest
     public static string sScanProbe = "probe";
     public const string kScanConst = "const";
     static void Chk(bool c, string what) { n++; if (!c) { fail++; Console.WriteLine("FAIL " + what); } }
+    static ulong LimitLotSafe(string op, string answer) { try { return CloudedLimits.LimitLot(op, answer); } catch (Exception) { return 999; } }   // AW33: a short id must not throw
 
     class Obj
     {
@@ -333,6 +334,24 @@ static class RecloudTest
         Chk(!CloudedLimits.Late(false, 1000000, 2000000, 6999999) && CloudedLimits.Late(false, 1000000, 2000000, 7000000) && CloudedLimits.Late(false, 2000000, 1000000, 7000000) && !CloudedLimits.Late(false, 2000000, 1000000, 6999999), "limits: a needed load is late 5 s after its deadline or its request, the later one");
         Chk(!CloudedLimits.Late(true, 1, 1, 99000000) && !CloudedLimits.Late(false, 1, long.MaxValue, 99000000), "limits: a preload or a load without deadline is never late");
         Chk(CloudedLimits.Line("load", 0x10UL, 15010, 15000, "finished") == "lot-limit: load lot=0x0000000000000010 ms=15010 limit-ms=15000 end=finished", "limits: line");
+        // AW33 (sv-mbx-npchome-1215: queued-take-out lot=0 ms=192955/194078, one stale start shared by two queue hand-offs)
+        long hT0 = 500000000L, hNow = hT0 + 193000000L;   // a harness / trigger begin 193 s ago
+        Chk(CloudedLimits.HandT0(0, hNow) == hNow, "AW33 hand: a fresh lot waits from hNow");
+        Chk(CloudedLimits.HandT0(hNow - 2000000L, hNow) == hNow - 2000000L, "AW33 hand: a retried lot waits from its first try");
+        Chk(CloudedLimits.HandT0(hNow + 5, hNow) == hNow, "AW33 hand: a first try in the future is hNow");
+        Chk(!CloudedLimits.Over((hNow - CloudedLimits.HandT0(0, hNow)) / 1000, CloudedLimits.kRetryMs) && CloudedLimits.Over((hNow - hT0) / 1000, CloudedLimits.kRetryMs), "AW33 hand: the first in-flight answer is not over the limit (the stale start was)");
+        Chk(CloudedLimits.Over((hNow + 60000000L - CloudedLimits.HandT0(hNow, hNow)) / 1000, CloudedLimits.kRetryMs) && !CloudedLimits.Over((hNow + 59999000L - CloudedLimits.HandT0(hNow, hNow)) / 1000, CloudedLimits.kRetryMs), "AW33 hand: the wait ends at 60 s from the first try");
+        Chk(CloudedLimits.LimitLot("recloud:0x7D6F001A00D62480", "recloud: REFUSED lot=0x0000000000000001 desim in flight (retry)") == 0x7D6F001A00D62480UL, "AW33 limit lot: the op's own lot first");
+        Chk(CloudedLimits.LimitLot("recloud-npc", "recloud: REFUSED lot=0x7d6f001a00d62480 desim in flight (retry)") == 0x7D6F001A00D62480UL, "AW33 limit lot: else the answer's lot");
+        Chk(CloudedLimits.LimitLot("recloud", "recloud: REFUSED desim in flight") == 0 && CloudedLimits.LimitLot(null, null) == 0 && LimitLotSafe("recloud:0x12", "lot=0x12") == 0 && LimitLotSafe("recloud:0x", "x lot=0x0000000000000") == 0, "AW33 limit lot: no full id = 0");
+        Chk(CloudedLimits.LimitLot("recloud:0xFFFFFFFFFFFFFFFF", null) == ulong.MaxValue && CloudedLimits.LimitLot("recloud:0x0G00000000000000", "x lot=0x0000000000000010") == 0x10UL, "AW33 limit lot: all 16 digits, a bad digit falls back");
+        // rc1219 U1: a pause/save hold is given back to the take-out wait, capped (long hard ceiling)
+        long uT0 = 1000000L, uHeld = uT0 + 5000000L, uNow = uHeld + 190000000L;   // held 190 s
+        Chk(RecloudCore.UnheldT0(uT0, uHeld, uNow) == uT0 + 190000000L, "U1 hold: the held 190 s go back to the start");
+        Chk(!CloudedLimits.Over((uNow - RecloudCore.UnheldT0(uT0, uHeld, uNow)) / 1000, CloudedLimits.kRetryMs) && CloudedLimits.Over((uNow - uT0) / 1000, CloudedLimits.kRetryMs), "U1 hold: first answer after the hold is not over 60 s (the old start was)");
+        Chk(RecloudCore.UnheldT0(uT0, 0, uNow) == uT0 && RecloudCore.UnheldT0(uT0, uNow, uNow) == uT0 && RecloudCore.UnheldT0(uT0, uNow + 1, uNow) == uT0, "U1 hold: no hold, empty or future hold changes nothing");
+        Chk(RecloudCore.UnheldT0(uT0, uHeld, uHeld + 2 * RecloudCore.kHoldCreditUs) == uT0 + RecloudCore.kHoldCreditUs, "U1 hold: credit capped at kHoldCreditUs");
+        Chk(RecloudCore.UnheldT0(uT0, uHeld, uHeld + RecloudCore.kHoldCreditUs) == uT0 + RecloudCore.kHoldCreditUs, "U1 hold: exactly the cap is given back");
         Chk(RecloudCore.SliceMore(0, RecloudCore.kSliceBudgetUs, 1) && !RecloudCore.SliceMore(RecloudCore.kSliceBudgetUs, RecloudCore.kSliceBudgetUs, 1) && RecloudCore.SliceMore(9999, 10000, 1) && !RecloudCore.SliceMore(10000, 10000, 1), "slice: work until the budget is used");
         Chk(RecloudCore.SliceMore(16000, 10000, 0) && !RecloudCore.SliceMore(16000, 10000, 1), "slice: one object per step even when the absorb used the budget (c1207r2f stall)");
         Chk(RecloudCore.kSliceBudgetUs >= 2000 && RecloudCore.kSliceBudgetUs + 2700 <= 8000, "slice: budget plus one average Destroy within 8 ms");

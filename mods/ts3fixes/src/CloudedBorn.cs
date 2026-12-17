@@ -2520,7 +2520,8 @@ namespace Ts3Fixes
             if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; }   // a fresh lot (not a retry)
             sEvrDue = 0;
             sEvrRunning = next; PatchCounters()[kEvrHanded]++;
-            sRcJob = sEvrJob = "recloud:0x" + next.ToString("X16"); sRcJobAnswer = null;
+            sEvrJob = "recloud:0x" + next.ToString("X16");
+            RcHand(sEvrJob, sEvrFirst);   // AW33: the take-out wait counts from this lot's first try
         }
         // <<< docs/405 §10
 

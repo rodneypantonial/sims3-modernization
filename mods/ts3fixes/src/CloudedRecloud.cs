@@ -2700,6 +2700,14 @@ namespace Ts3Fixes
             return null;
         }
 
+        // AW33: a queue hands a lot to the re-cloud job (save-complete ScStep, ep-venue EvrStep) with the begin state the harness
+        // begin and the trigger set; the take-out wait counts from the lot's own first try (CloudedLimits.HandT0), not from an older job
+        static void RcHand(string op, long firstUs)
+        {
+            sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+            sRcJob = op; sRcJobAnswer = null;
+        }
+
         // ---- begin + poll (docs/370 §29) ----
         // "recloud[:<id>]" only queues the op and answers at once; CbStep runs it on the next unpaused frame of the clouded task
         // (one sim-thread call, so every fact is read at one moment); "recloud-poll" answers "recloud: running ..." until then,
@@ -2716,7 +2724,13 @@ namespace Ts3Fixes
         static void RcStep()
         {
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
-            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress())) return;
+            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))
+            {
+                // rc1219 U1: the take-out wait (kRetryMs) counts unheld time only: note when the hold began, give it back when the step runs again
+                if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();
+                return;
+            }
+            if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
             if (sRcSlice != null) { RcSliceStep(); return; }   // docs/370 §114: one slice of the drop per step
@@ -2731,7 +2745,7 @@ namespace Ts3Fixes
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
             if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
-            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", sRtPending, waited / 1000, CloudedLimits.kRetryMs, "refused");   // lot=0: not a job of the trigger, its answer names the lot
+            if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");   // AW33: the op's lot (was the trigger's pending lot, 0 for any other job)
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
@@ -2942,7 +2956,7 @@ namespace Ts3Fixes
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
         }
-        static long sRcNpcT0;
+        static long sRcNpcT0, sRcHeldSince;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()

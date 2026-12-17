@@ -33,7 +33,9 @@ const shape: [string, boolean][] = [
   ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
   ['re-cloud waits for saves, checks and the hold', /if \(sScQueue\.Count == 0 \|\| sScHold \|\| sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa) && /if \(pending\) return;/.test(sa)],
   // household / selected / unknown scope: the re-cloud runs through RcOut (RecloudDecide + ClearArea), never its own page-out
-  ['re-cloud only through the re-cloud job (RcOut rules)', /sRcJob = "recloud:0x" \+ next\.ToString\("X16"\);/.test(sa) && !/OutBegin|OutWrite|PageOut/.test(sa)],
+  ['re-cloud only through the re-cloud job (RcOut rules)', /RcHand\("recloud:0x" \+ next\.ToString\("X16"\), sScFirst\[next\]\);/.test(sa) && !/OutBegin|OutWrite|PageOut/.test(sa)],
+  // AW33: the take-out wait of a handed lot counts from its first try (RcHand, CloudedLimits.HandT0), never from an older job's start
+  ['the hand-off sets the re-cloud begin state', /static void RcHand\(string op, long firstUs\)\s*\{\s*sRcNpcT0 = CloudedLimits\.HandT0\(firstUs, CbNowUs\(\)\);/.test(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'))],
   ['ScStep runs before RcStep in CbStep', /ScStep\(\);(?:[^\n]*\n){1,3}?\s+RcStep\(\);/.test(born)],
   ['reset at world load and quit', (born.match(/ScReset\(\);/g) || []).length === 2 && /SbReset\(\)/.test(sa)],
   ['harness ops wired', born.includes('if (op.StartsWith("savecomplete-")) return ScHarness(op);')],
