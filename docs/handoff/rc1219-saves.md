@@ -160,7 +160,7 @@ est. minutes, dry-run, selftest-all, gate-check, push to dev.
 - Queue dry-runs rc1219-C-mbxguid/-workday/-bpvacsave: only red rows are `pin: ... not reachable` for `ts3native.asi|ini` and `ts3agent.package` `clouding-1216-main[-ea169]` (those files are not staged under game-copy on this machine); stage them (integration lane build) before any run. No other red rows.
 - PLAN line 2331 and docs/370 note written.
 
-### Remote gate request (Lenovo) - branch `bugfix/rc1219-saves` at the pushed head of this pass (`git log -1` on dev)
+### Remote gate request (Lenovo) - branch `bugfix/rc1219-saves` at `54f148aae9` (later commits on the branch are doc-only; the kit pins this sha)
 1. `git fetch dev && git checkout bugfix/rc1219-saves`; `node tools/harness/cleanup.ts gate`.
 2. Scoped mutants, only CloudedCore.cs markers in the CheckHoldUnbound / JudgeDue / CbJudge area (11 markers, pass 7: 6 CheckHoldUnbound, 5 JudgeDue; the 28 older markers are not ours). Check = fail-fast sequential over the selftests that read CloudedCore.cs:
    `node tools/harness/run-mutants.ts mods/ts3fixes/src/CloudedCore.cs --check "bash -c 'for f in $(grep -rl CloudedCore tools/selftest/*/run.ts); do node $f >/dev/null 2>&1 || exit 1; done'"` (36 selftests, ~7 min per mutant when green; cloudinggates 82 s, cloudedcensusflags 60 s are the slow ones). If the full 39 markers run ~4 h is too long, restrict with the marker filter the tool offers, or run just the 11 and record `--killed 11`. Expect: all killed (pass 7 killed them with cloudinggates alone).
