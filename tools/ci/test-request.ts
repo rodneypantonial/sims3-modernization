@@ -46,6 +46,10 @@ export const requestId = (branch: string, sha: string) => `${slug(branch)}-${sha
 // modSet, clearUserDirs, content, quitsGame, preflightGone, ccSet, gameArgs, launch ... ; asi "branch" and the pins are the only way to a binary)
 export const JOB_KEYS = ['id', 'asi', 'save', 'run', 'timeoutMin', 'note', 'regexCases', 'logRequire', 'logForbid', 'scriptErrorsMax', 'minCounters', 'nativeRequire', 'stopQueueOnFail', 'routingFailFast'];
 export const QUEUE_KEYS = ['jobs', 'note'];
+// run.profile keys a request may use: numbers, switch names, rules and repro ids only. Refused: profOpts, story, loadWorld, travel, js, noEnv, envGuard,
+// quitJobs, cameraPan, noFrames, svcSplit, loopRule, inroom/f4b/vres/vresDry/livereads2/watchstalk (frida scripts, own paths) and anything unknown.
+export const PROFILE_KEYS = ['minutes', 'seed', 'repro', 'repros', 'ab', 'abOnFirst', 'slice', 'fixedwork', 'fixesOn', 'fixesOff', 'fixesReport', 'fixesRequire', 'hitchTasks', 'frameLead', 'untilCompares', 'mainstack', 'noSamplers', 'noProf', 'taskstall'];
+const REPRO_ITEM_KEYS = ['id', 'minutes', 'fixesRequire', 'hitchTasks', 'nativeRequire', 'frameLead'];
 const PIN_KEYS = ['fixesBuild', 'fixesPackage', 'iniBase', 'agentPackage', 'd3d9Dll', 'defaultIni', 'optionsIni', 's3ppIni'];
 
 // the one estimator: tools/harness/queue-merge.ts re-exports it as estMin (this module is light, queue-merge pulls apply-queue)
@@ -91,6 +95,8 @@ export function validateQueue(text: string, ctx: Ctx): Verdict {
     if (run[0] === 'repro') need.push(String(j.run.repro));
     else if (run[0] === 'profile') {
       const p = j.run.profile ?? {};
+      for (const k of Object.keys(p)) if (!PROFILE_KEYS.includes(k)) why.push(`${at}: run.profile key "${safeLine(k, 40)}" is not allowed (allowed: ${PROFILE_KEYS.join(', ')})`);
+      if (Array.isArray(p.repros)) for (const x of p.repros) if (x && typeof x === 'object') for (const k of Object.keys(x)) if (!REPRO_ITEM_KEYS.includes(k)) why.push(`${at}: run.profile.repros item key "${safeLine(k, 40)}" is not allowed`);
       if (p.repro !== undefined) need.push(String(p.repro));
       if (Array.isArray(p.repros)) need.push(...p.repros.map((x: any) => String(x?.id ?? '')));
       if (!need.length) why.push(`${at}: profile jobs need repro or repros (a plain profile run is not a repro)`);
@@ -332,6 +338,9 @@ export async function selfCheck(): Promise<void> {
   assert.ok(v([J({ logRequire: { '^x': 1 }, regexCases: {}, note: 'n' })]).ok, 'allowed optional keys');
   const sc = scrubEnv({ PATH: 'p', GITHUB_TOKEN: 'a', gh_x: 'a', AWS_REGION: 'r', MY_SECRET: 'a', DB_PASSWORD: 'a', API_KEY: 'a', Cred_Z: 'a', PERSONAL_GITHUB_TOKEN: 'a', SystemRoot: 'C:\\Windows', TS3_CI_TOKEN: 'a' });
   assert.deepEqual(Object.keys(sc), ['PATH', 'SystemRoot'], 'env scrubbed');
+  for (const k of ['profOpts', 'story', 'loadWorld', 'js', 'noEnv', 'travel', 'bogus']) { const r = v([J({ run: { profile: { repro: 'r-two', [k]: 1 } } })]); assert.ok(!r.ok && r.reasons.some(x => /run\.profile key/.test(x)), `profile.${k} refused`); }
+  assert.ok(!v([J({ run: { profile: { repros: [{ id: 'r-two', path: 'x' }] } } })]).ok, 'repros item key refused');
+  assert.ok(v([J({ run: { profile: { repro: 'r-two', minutes: 5, seed: 3, ab: 'a,b', fixesOn: 'x', untilCompares: 4 } } })]).ok, 'safe profile keys accepted');
   assert.ok(v([J({ run: { profile: { repros: [{ id: 'r-two' }] } } })]).ok); assert.ok(v([J({ asi: 'branch' })]).ok, 'asi branch accepted');
   assert.ok(validateQueue('{', ctx).reasons[0].includes('not JSON') && !validateQueue('{"jobs":[]}', ctx).ok);
   assert.equal(requestId(branch, sha), 'redemptor-fix-thing-1-aaaaaaaaaaaa'); assert.ok(ID.test(requestId(branch, sha)) && !ID.test('../x-aaaaaaaaaaaa') && !ID.test('a\\b-aaaaaaaaaaaa'));
