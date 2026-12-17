@@ -119,13 +119,6 @@ namespace Ts3Fixes
             "Sims3.Store.Objects.BBallArcade+BBallArcadeBall", "Sims3.Store.Objects.ChocolateFountain+ChocolateFountainSkewer",
             "Sims3.Store.Objects.IceCreamMaker+IceCreamCone", "Sims3.Store.Objects.GardenStation+GardenStationProp" };
         public const int kT2Fire = 6, kT2N = 7;
-        // Offline model of the request actor's household scope (selftest only): null, destroyed, no description, selectable
-        // (household or selected) or in the active household = household. The live code calls Fixes.IsPlayerSim (PlayerSims.cs),
-        // which also exempts household-less Sims and every Sim while no Sim is selected (unknown scope counts as household).
-        public static bool T2Household(bool actorNull, bool destroyed, bool descNull, bool selectable, bool activeHousehold)
-        {
-            return actorNull || destroyed || descNull || selectable || activeHousehold;
-        }
         // A P1 hook site: 0 run the game's method (sim thread, reference, or switch off), 1 abort and count, 2 abort
         // (household-scope actor: never answered on the worker, not counted by class). Every worker branch with the switch on
         // aborts, so the unit goes back to the sim thread and its answer stays exact.
