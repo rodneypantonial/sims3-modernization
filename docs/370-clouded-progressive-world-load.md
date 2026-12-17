@@ -10284,3 +10284,9 @@ Seen in `cal-1213i` (Bridgeport, Born=1, far-Sim round trip), NPC home 0xF590003
 - **Older lines this explains** [inferred]: "a second load-now fails every one (1212c smoke: 10 of 10)" in `CloudedSaveLoad.cs` and "the job then fails on load-now" (I-712-4) fit the same re-defer; not rerun.
 - **Open** [inferred]: that EA's load binds every record while the reader is live in load-now (it never ran before); a row that still fails in load-now stays deferred with a list of another game and pages in later without scripts.
 - **Tests:** native selftest row `ClOwnLoad` (`clouded-test.h`). Game check: load a Bridgeport save whose defer list is from another game with Born=1 SaveLoad=1: `load-now lots N failed 0`, `born open ... thunk why [1 N` with N >= 1 and `skipped` = the listed lots, no `clouded-create ... EnsureLotObjects phase=load` for a listed lot; after a re-cloud cycle `objects=N/N` and `identity collisions=0`.
+
+## rc1219 born page-in judged after the start-up (2026-12-17, lane C2, bugfix/rc1219-saves)
+- `CbFinish` returns bool (finished or deferred) and the census/catch-up moved into `CbJudge`; `CheckHoldUnbound` holds a page-in while the ensure state is unbound before the replay, `JudgeDue`/`CbEnsureLate` judge a held lot late. Short-lot cause and fix: docs/handoff/rc1219-saves.md Pass 6-9, ledger docs/51 section 865.
+- Build `ts3fixes.package.rc1219-saves-1217-{steam167,ea169}` (compiled, not run). Queues `rc1219-C-mbxguid`, `-workday`, `-bpvacsave` (correctness only, need a free game slot and the staged clouding-1216-main native pair).
+- Household, selected and unknown scope: the hold and the late judge only move when a page-in is judged; no Sim is touched.
+- Pre-mortem [inferred]: a lot held forever if the ensure state never binds (the late judge has a ceiling; selftest bornensure pins it); the unbound hold lengthens a page-in by at most one start-up.

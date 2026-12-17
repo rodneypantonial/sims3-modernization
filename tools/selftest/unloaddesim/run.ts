@@ -54,7 +54,7 @@ const shape: [string, boolean][] = [
     && t4.includes('return keep == 0;')],
   ['G1 belt: orphan rule with exact type, own object, age-up, Sim or record, scope', t4.includes('if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,')
     && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }')],
-  ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return; }')
+  ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }')
     && born.includes('PcFinish(k, pf0, pf1, pf2, CbNowUs());\n            if (lot != null) Ft4Orphans(lot, "page-in");') && ud.indexOf('Ft4Orphans(null, "load");') > ud.indexOf('static void UdReinstate()') && ud.indexOf('Ft4Orphans(null, "load");') < ud.indexOf('int r = UdRsDecide(d, home);')],
   ['G1: counters 5558 / 5559', t4.includes('k[kFt4 + 18] = sFt4PhTakes; k[kFt4 + 19] = sFt4Orphans;')],
   // far-review-1212 M2

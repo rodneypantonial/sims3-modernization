@@ -79,7 +79,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['no anchor = no candidates', /if \(anchors == null\) return;/.test(rt) && /return l\.Count > 0 \? l : null;/.test(rt)],
   ['an unreadable lot is skipped', /catch \(Exception\) \{ v = RecloudTriggerCore\.kSkip; \}/.test(rt)],
   ['camera seen: exception = seen', /try \{ return UfLotSeen\(lot\); \} catch \(Exception\) \{ return true; \}/.test(rt)],
-  ['the job is the existing re-cloud op (frozen sliced page-out)', /sRcJob = "recloud:0x" \+ id\.ToString\("X16"\);/.test(rt)],
+  ['the job is the existing re-cloud op (frozen sliced page-out)', /RcBegin\("recloud:0x" \+ id\.ToString\("X16"\)\);/.test(rt)],
   ['job answer read with SaveAllCore.After', /SaveAllCore\.After\(sRcJobAnswer, sRtFirst, now\)/.test(rt)],
   ['harness ops mark the quiet time (not recloud-auto)', /if \(!op\.StartsWith\("recloud-auto:"\)\) sRtHarnessAt = CbNowUs\(\);/.test(rcl)],
   ['harness dispatch', /if \(op\.StartsWith\("recloud-auto:"\)\) return RtHarness\(op\.Substring\(13\)\);/.test(rcl)],
