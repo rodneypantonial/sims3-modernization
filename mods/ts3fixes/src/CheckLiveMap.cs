@@ -321,7 +321,6 @@ namespace Ts3Fixes
                 case "homeworkhelp": return EpLive(typeof(HwhHook), 1);
                 case "homeworkskillbonus": return EpLive(typeof(BHwHook), 1, "sHwIsOld", sHwIsOld, typeof(bool), "sHwCopyOld", sHwCopyOld, typeof(float), "sHwCopyOld", sHwCopyOld, "static", "sHwCopy", sHwCopy, typeof(float), "sHwCopy", sHwCopy, "static", "sHwK", sHwK, typeof(float), "sHwK", sHwK, "static");
                 case "horsejumploop": return EpLive(typeof(HjJumpHook), 1, "sHjClaimed", sHjClaimed, typeof(bool), "sHjRoute", sHjRoute, null);
-                case "horsejumploophh": return EpLive(typeof(HjJumpHook), 1, "sHjClaimed", sHjClaimed, typeof(bool), "sHjRoute", sHjRoute, null);
                 case "horselotentry": return EpLive(typeof(E500LotEntryHook), 0);
                 case "horseranchchallenge": return EpLive(typeof(BHrHook), 1);
                 case "horsetraitscore": return EpLive(typeof(HorseTraitHook), 0, "sHtHorse", sHtHorse, null, "sHtType", sHtType, null, "sHtScore", sHtScore, 2);
@@ -615,7 +614,6 @@ namespace Ts3Fixes
                 case "shroomslots": return EpLive(typeof(B13SsHook), 1, "sSsShrooms", sSsShrooms, typeof(int), "sSsHelped", sSsHelped, null, "sSsPost", sSsPost, 1, "sSsYielded", sSsYielded, null, "sSsYielded", sSsYielded, typeof(int), "sSsTimeout", sSsTimeout, 2);
                 case "shuffleboardbcast": return EpLive(typeof(SbHook), 2);
                 case "shuffleboardnpccap": return EpJoin(EpLive(typeof(SncJoinHook), 1), EpLive(typeof(SncPlayHook), 1));
-                case "sibstalehh": return EpJoin(EpLive(typeof(WjDrinkHook), 0), EpLive(typeof(WjMountedHook), 0));
                 case "simdescindex": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdiBinHook), 1), EpLive(typeof(SdiDescHook), 0)), EpLive(typeof(SdiFindHook), 0)), EpLive(typeof(SdiHouseHook), 1)), EpLive(typeof(SdiHouseStaticsHook), 8)), EpLive(typeof(SdiMembersHook), 2));
                 case "simdescindexverify": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdiBinHook), 1), EpLive(typeof(SdiDescHook), 0)), EpLive(typeof(SdiFindHook), 0)), EpLive(typeof(SdiHouseHook), 1)), EpLive(typeof(SdiHouseStaticsHook), 8)), EpLive(typeof(SdiMembersHook), 2));
                 case "simdisposelink": return EpLive(typeof(SdlDisposeHook), 1);
