@@ -1,0 +1,34 @@
+# Handoff: rc1219-pagein-recloud (RC lane A, clouding RC 2026-12-19)
+
+Branch `bugfix/rc1219-pagein-recloud`, worktree `.claude/worktrees/rc1219-pagein-recloud`, base `dev/integration/clouding-1216-main` (a13e7c886f, ts3native 0.36.368-cm1216).
+State: investigation only, no code changed, no counters reserved yet, no build. The first agent stopped at its context cap.
+
+## Task (from the orchestrator)
+1. Lots stall while paging back in (`page-in stalled: no pagein line in 120 s`): ip (12-15 clouding-1215-steam, lot 0x08F30052956C2AB0; Dalexlol 0x08F30052CF70AD60), mf (0x5DE5004991D19730, 0x5DE50049F4EC9F40 venue), su (0x5DE5004E441C51B0, 0x5DE5004F9C9E93E0). Verify or refute Duet's inferred cause (dev PR #3 comment 7793584349: AW34 museum page-in fix on dev `redemptor/clouding-1217-fixes` be505a3247; "a sliced page-in that hits the settle wait returns with no line and its queue entry is gone"; "recloud-in answered started 1 for a lot SpiWantLot left out").
+2. Census differs after a recloud: ip (`recloud census=differs`), ol (objects=502/527), france lot 0xB128002ADF784A80 (976/1067, first differing poses are `Ingredient` objects). Treat as possible data loss.
+Deliver: fixes behind existing clouding switches (default ON), selftests + mutants, builds.json `<kind>.rc1219-pagein-recloud-1217`, docs + PLAN line, repro queues `tools/harness/queues/rc1219-A-<world>.json` for ip, mf, su, ol, france (short: page-out/page-in cycle + recloud census check, version read-back regex + regexCases, est. minutes line, `gateBranch`). No game runs. Push to dev, no merge.
+
+## Evidence read so far
+- Local ip log: `.claude/worktrees/clouding-1215-steam/probe-out/queue/clouding-1215-steam-2026-12-15-ip-clouded-sweep-1215-0053-ts3native.log` (8087 lines) and the job section in `probe-out/queue/chain-clouding-1215-steam.log` lines 187-278.
+- ip stall lot 0x08F30052956C2AB0 ("Nautical Museum", venue ArtGallery) is the lot the repro's own `recloud` step re-clouded at 00:58:42, 4 s before the sweep started (00:58:46).
+  - ts3native.log 6250-6254: that re-cloud's sliced drop was flushed by `pagein must-load: near the camera` (camera preload, `clouded-preload: start ... why=cam`).
+  - 6273-6298: play paged it straight back in: `recloud in lot=0x08F30052956C2AB0 census=equal objects=196/196 ... pose=equal`.
+  - No later `pagein` / `recloud in` line for the lot.
+- [inferred, likely] The ip stall is a harness false FAIL, not a game stall: in `tools/harness/clouded-sweep.ts` step 1, a lot play paged in first (`early = true`) is judged from `fromSweep`. `fromSweep` is taken after `ring('off')` at sweep start, so a page-in by play between the repro's recloud step and the sweep start (line 6298) is never seen. Check:
+  - What the sweep's `recloud-in:<hex>` answered for this lot: job log `.claude/worktrees/clouding-1215-steam/probe-out/queue/clouding-1215-steam-2026-12-15-ip-clouded-sweep-1215.log`, grep `956C2AB0`.
+  - Whether line 6298 precedes the sweep start, by byte offset or timestamps in the probe log.
+  - If both hold, the fix: an early lot is judged by its latest pagein / recloud-in line in the whole job's log (`d.logSince(0)`), not from `fromSweep`. Add a self-test case.
+- Also seen on that lot: both sliced page-ins end `sliced-pagein: done ... rc=-21` with `create-fail-msg-on-fiber object=0x3A7A0056CCCF5F10` (line 4389), census still ok. Not yet explained. Check what rc=-21 means in native/ts3native (grep `-21` in the sliced page-in source).
+- Not read yet: mf / su stall logs (Dalexlol only, issue #1084, 12-16 comments; ask him for the `pagein-lag`, `requeued`, `not queued`, `recloud: instate` lines if no local log), Duet's be505a3247 diff (`git fetch dev redemptor/clouding-1217-fixes` was done; `git show be505a3247 --stat`, then the AW34 merge d6d0b9bec).
+  - If mf / su show `started 1` with no pagein line and no early-play page-in, Duet's settle-wait cause is the candidate. Read `RcFinish` / `SpiWantLot` / `CbPageIn` in mods/ts3fixes (CloudedSliced.cs, CloudedRecloud.cs, CloudedBorn.cs).
+- Census bug 2 not started. Start points:
+  - france: `Ingredient` pose differs and 976/1067 objects. 91 objects are missing on the way back in; ingredients are inventory/fridge items. Check whether inventory children are counted in the out census but not restored, or restored with a new pose.
+  - Tools: `tools/harness/clouded-objdiff.ts`, `clouded-digest.ts`.
+  - ip `recloud census=differs`: lots 6/8/9/13/14/15 of the 12-15 ip sweep FAIL with `unresolved=280|448 first 1:3A7A0055411FA3A0` (houseboat ids 0x3A7A...), a separate pattern worth naming.
+
+## Next steps for the fresh agent
+1. Reserve counters if needed: `node tools/registry.ts reserve ...` (skill ts3-agent-merge).
+2. Confirm or refute the ip early-play inference above (2 targeted greps), then fix clouded-sweep.ts plus a self-test.
+3. Read Duet's diff and decide on the mf / su stall; read the CbPageIn settle-wait path.
+4. Census: find the missing objects (france Ingredient, ol 502/527).
+5. Repro queues rc1219-A-{ip,mf,su,ol,france}, then dry-run, `selftest-all`, `gate-check --branch bugfix/rc1219-pagein-recloud`.
