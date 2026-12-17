@@ -149,7 +149,7 @@ const selfCheck = () => {
     eq(collect(d, from, to + 3600e3 * 2).length, 3, 'subagent row included when in window');
     eq(listTranscripts(d, Date.now() + 1e6).length, 0, 'mtime filter');
   } finally { rmSync(d, { recursive: true, force: true }); }
-  eq(slug('C:\\Users\\a b\\x'), 'C--Users-a-b-x', 'slug');
+  eq(slug('D:\\data\\a b\\x'), 'D--data-a-b-x', 'slug');
   if (fail) { console.error(`${fail} self-check(s) failed`); process.exit(1); }
   console.log('usage-meter self-check ok');
 };
