@@ -2715,7 +2715,13 @@ namespace Ts3Fixes
         static void RcStep()
         {
             // no sim-state work while paused; none during a save or our pre-save page-in (R5, docs/370 §66): the job waits
-            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress())) return;
+            if (!RecloudCore.StepRuns(sRcJob != null, RcPaused(), sSaveBarrier || SaveInProgress()))
+            {
+                // rc1219 U1: the take-out wait (kRetryMs) counts unheld time only: note when the hold began, give it back when the step runs again
+                if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();
+                return;
+            }
+            if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
             if (sRcSlice != null) { RcSliceStep(); return; }   // docs/370 §114: one slice of the drop per step
@@ -2941,7 +2947,7 @@ namespace Ts3Fixes
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
         }
-        static long sRcNpcT0;
+        static long sRcNpcT0, sRcHeldSince;
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()

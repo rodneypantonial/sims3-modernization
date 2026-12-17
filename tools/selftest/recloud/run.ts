@@ -249,6 +249,9 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b.replace('RcHand(sEvrJob, sEvrFirst);', 'sRcJob = sEvrJob; sRcJobAnswer = null;'), r]],
   ['AW33 the queued-take-out line names the op lot', (_b, r) => r.includes('LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");'),
     (b, r) => [b, r.replace('CloudedLimits.LimitLot(op, r)', 'sRtPending')]],
+  // rc1219 U1: the hold of a paused / saving step is given back to the take-out wait
+  ['U1 RcStep gives the hold back', (_b, r) => r.includes('if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }') && r.includes('if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();'),
+    (b, r) => [b, r.replace('sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs());', '')]],
   // docs/389 S3 (r2j): same answers, fewer reads
   ['S3 RcObjectsRefusal assembly verdict per type', (_b, r) => r.includes('bool generic = !RcKnownAsm(g.GetType());') && r.includes('sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;'),
     (b, r) => [b, r.replace('bool generic = !RcKnownAsm(g.GetType());', 'bool generic = RcKnownAsm(g.GetType());')]],

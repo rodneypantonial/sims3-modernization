@@ -871,6 +871,17 @@ namespace Ts3Fixes
 
         public static bool StepRuns(bool job, bool paused, bool saving) { return job && !paused && !saving; }
 
+        // rc1219 U1: a re-cloud job held by pause or a save (StepRuns false) must not use that time up from the 60 s take-out wait
+        // (lot-limit queued-take-out ms=193000..208278, five jobs: the first "in flight" answer after the hold was already over the limit).
+        // The hold is given back to the wait's start, at most kHoldCreditUs (a hold longer than that counts from there on: long hard ceiling).
+        public const long kHoldCreditUs = 600000000L;
+        public static long UnheldT0(long t0, long heldSinceUs, long nowUs)
+        {
+            if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;
+            long credit = nowUs - heldSinceUs;
+            return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);
+        }
+
         // rc1k root cause (docs/370 §78): EA's PersistWriter.AddObject returns the 0-based slot of the new record (the reader's
         // table index), but mVisited holds 1-based indexes (ReferenceHashtable.TryAdd = ++count; an ObjectRef writes it and the
         // reader takes table[ref - 1], 0 = null). Seeding mVisited with AddObject's value made every reference to an outside object
@@ -1027,3 +1038,8 @@ namespace Ts3Fixes
 // mutant: ["a repaired field is lost","return isNull && !repaired && ident","return isNull && ident"]
 // mutant: ["AW25 token maps dropped while a drop is in flight", "return lotsOut == 0 && !dropInFlight; }", "return lotsOut == 0; }"]
 // mutant: ["AW25 token maps dropped while a lot is out", "return lotsOut == 0 && !dropInFlight; }", "return !dropInFlight; }"]
+// mutant: ["U1 hold not given back","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0;"]
+// mutant: ["U1 hold credit uncapped","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + credit;"]
+// mutant: ["U1 future hold credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs <= 0) return t0;"]
+// mutant: ["U1 no-hold start credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs >= nowUs) return t0;"]
+// mutant: ["U1 cap off by one","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + (credit >= kHoldCreditUs ? kHoldCreditUs - 1 : credit);"]
