@@ -12,14 +12,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// mutant: ["killTree does nothing", "if (!pid || MUT === 'tree') return;", "if (pid) return;"]
-// mutant: ["kill-site switch ignored", "if (!pid || MUT === 'tree') return;", "if (!pid) return;"]
+// mutant: ["killTree does nothing", "if (!pid || MUT === 'tree') return false;", "if (pid) return false;"]
+// mutant: ["kill-site switch ignored", "if (!pid || MUT === 'tree') return false;", "if (!pid) return false;"]
 // mutant: ["posix: grandchildren missed", "grew = true; }", "}"]
 // mutant: ["posix: other trees killed", "p !== ps.pid && tree.has(pp)", "p !== ps.pid"]
 // mutant: ["posix: we stop ourselves", "if (p !== process.pid) sig(p, 'SIGSTOP');", "sig(p, 'SIGSTOP');"]
 // mutant: ["posix: not stopped before the scan", "if (p !== process.pid) sig(p, 'SIGSTOP');", ""]
 // mutant: ["posix: nothing killed", "for (const p of tree) sig(p, 'SIGKILL');", ""]
-// mutant: ["spawnSyncTree timeout leaves the tree", "killTree(c.pid!); console.error(`proctree: timed out", "console.error(`proctree: timed out"]
+// mutant: ["spawnSyncTree timeout not reported", "tree killed`); process.exit(124);", "tree killed`); process.exit(0);"]
 // mutant: ["spawnSyncTree exit code lost", "process.exit(code ?? 1)", "process.exit(0)"]
 const WIN = process.platform === 'win32';
 const MUT = process.env.PROCTREE_MUTANT ?? '';   // self-check mutants only: a kill site is switched off
