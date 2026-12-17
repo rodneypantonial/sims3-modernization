@@ -44,6 +44,8 @@ static class ModGuardTest
         Check(!ModGuardCore.Dying(0, 0, 9) && !ModGuardCore.Dying(0, 8, 0), "nothing dying: a null parent is no match");
         Check(ModGuardCore.Caller(L("Ts3Fixes.Fixes+DrPlDestroyHook.DestroyHook", "Sims3.Gameplay.Abstracts.GameObject.Destroy", "Sims3.X.Dispose", "Sims3.Y.Clean", "Sims3.Z.Run")) == "Sims3.Y.Clean", "caller: first outside frame");
         Check(ModGuardCore.Caller(L("Ts3Fixes.A.B")) == "?", "caller: none");
+        Check(ModGuardCore.OwnCascade(true, true), "own cascade: noted kid under its owner's Dispose is the drop's, no tombstone");
+        Check(!ModGuardCore.OwnCascade(true, false) && !ModGuardCore.OwnCascade(false, true) && !ModGuardCore.OwnCascade(false, false), "own cascade: an outside destroy (no owner Dispose, or an un-noted id) is still tombstoned");
         // names
         Check(ModGuardCore.ActName(V) == "vanilla" && ModGuardCore.ActName(C) == "cancel" && ModGuardCore.ActName(Fl) == "flush" && ModGuardCore.ActName(T) == "tombstone", "act names");
         Check(ModGuardCore.PhaseName(F) == "F" && ModGuardCore.PhaseName(D) == "D" && ModGuardCore.PhaseName(W) == "W" && ModGuardCore.PhaseName(N) == "-", "phase names");

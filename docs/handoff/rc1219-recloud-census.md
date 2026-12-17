@@ -45,3 +45,15 @@ identity objdiff per lot) and `node tools/harness/log-lines.ts --dir .claude/wor
   docs/51 entry for the [inferred] cascade claim, selftest-all, gate-check.
 </content>
 </invoke>
+
+## Pass 2 (2026-12-17): cause read, fix built, rest open
+Cause chain (OL) [verified in code unless marked]:
+1. `ScriptObject.Destroy` only queues the id; the script tick drains it and runs `Dispose` later (docs/51 I-631-16, V-660-60c verified disassembly). So `Plant.Dispose` -> `Seed.Destroy()` / `soil.Destroy()` run at the next ScriptTick, after `RcSliceTick` left `sMgOwn` (`sMgOwn++` only wraps the slice loop), while the lot is still phase D. `MgGuard` sees own=false, by=ea, `caller=?` (frames are only Dispose/Destroy/hook) -> E5 tombstone.
+2. `MgTombPageIn` destroys the paged-in live seed again after recloud #1 in. The live `Plant.Seed` is then destroyed.
+3. `Plant.IsDataValid()` is false for a destroyed `Seed` (Plant.cs:3025); `GameObject.ValidateDataDrivenObjects` destroys such plants (GetObjectToDeleteOnInvalidData = the plant); `Plant.ImportContent` also returns false when `Seed` is null (Plant.cs:3105). Plant destroy cascades soil (Dispose) and the fruit (children). Which of the two (validate vs import) fires at #2 is [inferred]; the plant+soil+fruit loss follows either way.
+Fix (ModGuard.cs `MgDestroy`, before MgGuard): a destroy whose id the drop noted as a kid (`sFpoOwn`, docs/399 14.4: all census objects noted before any destroy, so seed, soil, and kids of kids) with an owner's Dispose on the stack (`FpoDisposeOnStack`) returns vanilla with no tombstone (`ModGuardCore.OwnCascade`, counter 9578, `fixes-9578` reserved 9578-9579). Generic: covers every Dispose cascade of the drop, not only seeds. Same existing switches (G2, ON). A cascade of an EA destroy needs no tombstone either (the parent's tombstone replay re-runs its Dispose).
+Selftest: `node tools/selftest/modguard/run.ts --mutate` 67/67 caught (2 core + 1 wiring mutants new, 1 wiring pin).
+Build: `build/ts3fixes.package` sha256 198A0ADA8A0DD47E6D2467F4C2C60BAD7C6B46F621602DC0BF4150D199BDDBF8 (worktree has a game-copy junction now). NOT registered in builds.json (`builds.ts add - ...` wanted a different input; use `register <set> --lineage`).
+france 976/1067: no local log; same pattern predicted (first diff Ingredient = plant seeds) [inferred], fixed by the same change.
+ip `unresolved=280|448` houseboat 3A7A0055411FA3A0: not read (needs the log: `RcUnresolvedLog`, `unresolved-kinds` line, CloudedRecloud.cs:2069). Open.
+Still to do: builds.json register, 3 queues (rc1219-A-ol / -france / -ipref; clone the ol sweep job of tools/harness/queues/archive/clouded-worlds-sweeps-ipaool-1208u.json, FAIL on census differ after 2 reclouds), docs/402 note + docs/51 entry (inferred step 3), `selftest-all --changed`, gate-check, mutation record.
