@@ -102,3 +102,20 @@ review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work
 - OPEN: c1 rows 20-43 (+ rows 3,4,6,7 on UfWhyCut); c4 UnseenTraffic:197/238, UnseenViewers:207/407, rows 31-41
   (UnseenBoatLand/OutfitDefer/OutfitNoSpin on UfWhyCut + SafeUfWhy); merge c1/c3/c4 into the lane (fetch first,
   native agent merges too); mutants: none run (no new logic, no selftest covers the changed sites).
+
+## Session 5 (2026-12-17, managed c1, stopped at ~110k context)
+- c1 bb08560377 (pushed): AutOffload :335/:1582/:1586/:1602/:1605 on SafeUfWhyCut (rows 3,4,6; row 7 Core.Scope left,
+  household code now unreachable from these callers, comment updated); REMOVE applied: BarCloseOrphan:69, BoatRoamCap
+  BrcExempt (rows 25/26), BoatTaxiMemo :105/:133, CarpetFailMemo:41, CelebrityFans CfGo, CelebrityImpress CiGo.
+  KEEP no code: BookCarry:255 (test crowd command that teleports, test tooling refuses household), CompatResolve:370 +
+  Checks:75 (BmDefer adds an AlwaysPersisted alarm = save path), Batch13Checks:15 (no change upstream).
+  List only (hh twin already default ON): basementgreethh, bathtwinhh, blockedusehh, boxstallwaithh, fulfilledaxishh,
+  zeromoodbuffshh, meditatementalcathh, travelbuffsideeffectshh, bunkmakebedhh, cleandeferhh (rows 21,23,24,30-34,36,37,41).
+  OPEN row 35 BuffFix:166 singedreacthh (OFF): routed Shocked reactions pushed on household witnesses = new behaviour,
+  not an EA bug fix; recommend KEEP (ask Rodney).
+- Dead switches (add): carpetfailmemohh, celebwaitreacthh, autographfanhh, celebimpresshh, stairwaitendhh (c3);
+  unused counters [4231] [1395] [1269 household part] [5738].
+- NOT DONE: c1 ts3fixes build + selftest-all --changed (no selftest covers the changed glue; core tests unchanged);
+  sed left LF warnings on 5 files (check `git diff --stat` shows only the edited lines after renormalize);
+  c4 UnseenTraffic:197/238, UnseenViewers:207/407, rows 31-41 + selftest rerun after the VehicleLeaks revert;
+  merge c1, c3 33366d4402, c4 into the lane (fetch first, 3-way); mutants none (no new logic).
