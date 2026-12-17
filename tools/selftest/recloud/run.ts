@@ -405,11 +405,11 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin("recloud:0x" + id.ToString("X16"));', ''],
-    ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcBegin(sEvrJob = "recloud:0x" + next.ToString("X16"));', ''],
-    ['rc1219 save-complete begin restarts the retry clock', 'CloudedSaveAll.cs', 'RcBegin("recloud:0x" + next.ToString("X16"));', ''],
+    ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],
+    ['rc1219 save-complete begin restarts the retry clock', 'CloudedSaveAll.cs', 'RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);', ''],
     ['rc1219 RcBegin restarts the clock', 'CloudedRecloud.cs', 'static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job;', ''],
     ['rc1219 npc-digest mark is logged (queue regex reads the log)', 'CloudedSaveLoad.cs', 'DiagLine(mk); return mk;', ''],
-    ['rc1219 the limit line names the job lot', 'CloudedRecloud.cs', 'LimitHit("queued-take-out", RecloudCore.JobLot(op),', ''],
+    ['rc1219 the limit line names the job lot', 'CloudedRecloud.cs', 'LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r),', ''],
   ];
   let w2bad = 0;
   for (const f of ['CloudedBorn.cs', 'CloudedSaveAll.cs', 'CloudedRecloudTrigger.cs', 'CloudedRecloud.cs'])   // rc1219: a job started outside RcBegin keeps a stale retry clock
