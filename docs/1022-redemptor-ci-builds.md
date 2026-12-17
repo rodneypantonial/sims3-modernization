@@ -75,6 +75,13 @@ Query types (1-10 per request; editions steam167, ea169, retail167): `xrefs <add
 
 Off: create `probe-out/ci/off` (any content), or disable the scheduled task. `mod-poller.ts status` shows state.
 
+## 6b. PR #3 watcher on any laptop
+`tools/ci/pr3-watch.ts` polls PR #3 of the dev repo every 30 min and logs comments aimed at one laptop (its name and aliases, see `HOST_ALIASES`; the laptop's own claim/release and "From <name> build" posts are skipped) to `probe-out/ci/pr3-watch.log` and `pr3-inbox.jsonl`, with a toast. The session-start hook `.claude/hooks/pr3-news.ts` reads the inbox. Windows only for now (Task Scheduler); needs `PERSONAL_GITHUB_TOKEN` as a user env var (never printed).
+- Install (idempotent; copies the script to `C:\ts3ci\pr3-watch`, task `ts3-pr3-watch`, one test run): `node tools/ci/pr3-watch.ts --install --host <name>` (for example `lenovo`, `alienware`). `--host` may be left out when `probe-out/ci/config.json` has `"host"`.
+- Check: `node tools/ci/pr3-watch.ts --status` (task state, last run and result, last log line).
+- Monitor (main agent; re-arm when it ends, Monitor caps at 30 min): `node tools/harness/watch.ts probe-out/ci/pr3-watch.log --match "PR3" --timeout 1790`
+- Uninstall: `node tools/ci/pr3-watch.ts --uninstall` (state and log stay).
+
 ## 7. Open questions
 1. Can Sandbox start from a scheduled task under a separate, non-interactive low-rights user? `[inferred]` maybe not; fallback `wsb` CLI or logged-on only.
 2. Sandbox process names on the Alienware's build (preflight shows them).

@@ -42,7 +42,7 @@ export const TOKEN = /^(?:github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/;
 // ---------- config (probe-out/ci/config.json on the build laptop; never in git) ----------
 export type ReaEdition = { project: string; name: string; program: string; managedIndex?: string };
 export type Config = {
-  repo: string; pr: number; steamRefDir: string; eaRefDir?: string; toolsDir: string; tokenFile: string;
+  host?: string; repo: string; pr: number; steamRefDir: string; eaRefDir?: string; toolsDir: string; tokenFile: string;
   runsPerHour: number; timeoutMin: number; maxOutMB: number; memoryMB: number; allowedUtcHours?: number[];
   rea?: { headless: string; editions: Partial<Record<'steam167' | 'ea169' | 'retail167', ReaEdition>> };
 };
@@ -50,7 +50,7 @@ const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Num
 export function parseConfig(text: string, platform = process.platform): Config {
   const o = JSON.parse(text), bad: string[] = [];
   const path = (k: string, v: unknown, need = true) => { if (v === undefined && !need) return; if (typeof v !== 'string' || !absPathOk(v, platform)) bad.push(`${k}: absolute path without special characters`); };
-  const allowed = ['repo', 'pr', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'allowedUtcHours', 'rea'];
+  const allowed = ['host', 'repo', 'pr', 'steamRefDir', 'eaRefDir', 'toolsDir', 'tokenFile', 'runsPerHour', 'timeoutMin', 'maxOutMB', 'memoryMB', 'allowedUtcHours', 'rea'];
   for (const k of Object.keys(o)) if (!allowed.includes(k)) bad.push(`unknown key ${k}`);
   if (typeof o.repo !== 'string' || !REPO.test(o.repo)) bad.push('repo: owner/name');
   if (!int(o.pr, 1, 1e7)) bad.push('pr: a PR number');

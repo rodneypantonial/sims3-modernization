@@ -383,6 +383,10 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   return v.allow && !v.note && mainN >= MAIN_WARN ? { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: finish the current step, then start a new session from STATUS.md/PLAN.md. Agent/SendMessage denied at ${MAIN_DENY / 1000}k.` } : v;
 }
 
+// Monitor (main session): exactly one anchored command shape; quotes only around --match, whose text may not hold $ ` \ " or a newline.
+export const MONITOR_RE = /^node tools\/harness\/watch\.ts probe-out\/ci\/pr3-watch\.log(?: --match "[^"$`\\\n\r]*"| --timeout \d{1,5})*$/;
+export const monitorOk = (c: string) => MONITOR_RE.test(c);
+
 function decideMain(input: Input, ctx: Ctx, tool: string): Verdict {
   const ti = input.tool_input ?? {};
   const counted = tool === 'Bash' || tool === 'PowerShell' || tool === 'Read';
@@ -404,6 +408,8 @@ function decideMain(input: Input, ctx: Ctx, tool: string): Verdict {
     }
     case 'Grep': case 'Glob':
       return ALLOW;
+    case 'Monitor':
+      return monitorOk(String(ti.command ?? '')) ? ALLOW : deny('orchestrator: Monitor only runs `node tools/harness/watch.ts probe-out/ci/pr3-watch.log [--match "<regex>"] [--timeout <s>]` (Rodney 12-17); delegate the rest');
     default:
       return ALLOW;
   }
@@ -573,6 +579,18 @@ function selfCheck(): number {
   t('cap: Fable 400k denied, commit allowed', !D(build, 400_000, fable).allow && D(sub('Bash', { command: 'git commit -m x' }), 400_000, fable).allow);
   for (const m of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', '', '<synthetic>', 'not-claude-fable']) t(`cap: ${m || 'unknown model'} 149k ok, 150k denied`, D(build, 149_999, m).allow && !D(build, 150_000, m).allow);
   t('main: public post carries the approval note, dev post none', (() => { const g = (repo: string, n: number) => decide(main('Bash', { command: `GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh api repos/rodneypantonial/${repo}/issues/${n}/comments -f body=x` }), mk()) as any; const a = g('sims3-modernization', 9), b = g('sims3-modernization-dev', 3); return a.allow && /approved/.test(a.note) && b.allow && !b.note; })());
+  // Monitor: one exact shape (Rodney 12-17)
+  const W = 'node tools/harness/watch.ts probe-out/ci/pr3-watch.log';
+  for (const [c, want] of [
+    [W, true], [W + ' --timeout 1790', true], [W + ' --match "PR3 .*lenovo|PR3-ERROR" --timeout 1790', true], [W + ' --match "x"', true],
+    [W.replace('pr3-watch', 'other') + ' --timeout 5', false], [W + '.bak', false],
+    [W + ' && rm x', false], [W + '; rm x', false], [W + ' | cat', false], [W + ' > x', false],
+    [W + ' `id`', false], [W + ' --match "$(id)"', false], [W + ' --match "`id`"', false], [W + ' --match "a" && rm x', false],
+    [W + ' --timeout 5 --timeout', false], [W + ' --until x', false],
+    [W.replace('watch.ts', 'other.ts'), false], [W + '\nrm x', false],
+    ['node tools/harness/watch.ts ../x/probe-out/ci/pr3-watch.log', false], ['cat probe-out/ci/pr3-watch.log', false], ['', false],
+  ] as [string, boolean][]) t(`monitorOk(${c.replace(/\n/g, '\\n')}) = ${want}`, monitorOk(c) === want);
+  t('main: Monitor allowed only for the pr3 shape', decide(main('Monitor', { command: W + ' --timeout 1790' }), mk()).allow && !decide(main('Monitor', { command: 'cat x' }), mk()).allow && !decide(main('Monitor', {}), mk()).allow);
   t('main: Agent, SendMessage, TaskStop allowed', ['Agent', 'SendMessage', 'TaskStop'].every((x) => decide(main(x, {}), mk()).allow));
   t('cap: 109k silent', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 109_999); return v.allow && !(v as any).note; })());
   t('cap: 149k allowed, warns', (() => { const v = D(sub('Bash', { command: 'msbuild x' }), 149_000); return v.allow && /149k/.test((v as any).note); })());
