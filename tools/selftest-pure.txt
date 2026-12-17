@@ -612,3 +612,5 @@ tools/usage-meter.ts TIMING
 tools/gen-retired-modules.ts PURE
 tools/ci/test-request.ts PURE-TRAP
 tools/ci/claims.ts PURE
+.claude/hooks/pr3-news.ts PURE
+tools/ci/pr3-watch.ts PURE
