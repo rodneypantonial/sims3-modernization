@@ -136,3 +136,10 @@ review open rows NextPlan.cs:144/265/286, NpcPop.cs:130/257. No sub-agents: work
 ## Retire list (dead switches, native 0.36.351-hh1217n)
 
 DoorShareHousehold, NeighbourMemoAll and WaterScanAll are dead: the code no longer reads them (ini comments say so). Remove them from ts3native.ini, the harness switch tables and the docs at the next fold. [verified in ini diff; code read by the native agent]
+
+## Session 7 (2026-12-17, gate close pass)
+- hookbodies: all 24 changed hook bodies (not 5) are the lane's own edits; allow.txt lines + 4 #locals added, PASS.
+- UnseenFallbackCore.cs: 6 mutant markers added, 6/6 killed, record written (gate-check --run-mutants).
+- builds.json: native row renamed native.hh-audit-1217-native (gate slug); ts3fixes.package.household-exemption-audit-1217 added.
+- docs/1024 §2 + static review + managed pre-mortem; fix-ledger row; BirthRoute :221 was a comment-word false positive (reworded).
+- NOT DONE: code removal of dead switches (retire list in docs/1024 §2, do at fold); selftest-all --timing + gate-check rerun.

@@ -25,6 +25,12 @@ namespace Ts3Fixes
         public static bool SeenButMovable(int why) { return why == kActiveLot || why == kOnScreen || why == kNearViewers; }
 
         // UfWhyBody's household test: UfWhy (cut false) stops at a player Sim; UfWhyCut (docs/1024 §1) never does
+        // mutant: ["cut ignored","!cut && player","player"]
+        // mutant: ["player ignored","!cut && player","!cut"]
+        // mutant: ["cut inverted","!cut && player","cut && player"]
+        // mutant: ["or for and","!cut && player","!cut || player"]
+        // mutant: ["always false","return !cut && player;","return false;"]
+        // mutant: ["player inverted","!cut && player","!cut && !player"]
         public static bool HouseholdLine(bool cut, bool player) { return !cut && player; }
 
         // Household or scope unknown (Why stopped before the household test, or -1: a failed check): counted as household.

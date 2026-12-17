@@ -218,7 +218,7 @@ namespace Ts3Fixes
                 c[2471]++;
                 return true;
             }
-            bool npc = IsNpcSim(mom);  // docs/1024 §4: only the placement near the hospital (teleport) keeps household moms out
+            bool npc = IsNpcSim(mom);  // docs/1024 §4: only the hospital placement (a jump, see IsPlayerSim below) keeps household moms out
             BrState st;
             if (!sBr.TryGetValue(id, out st))
             {
