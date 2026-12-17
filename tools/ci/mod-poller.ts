@@ -48,6 +48,7 @@ import { appendFileSync, closeSync, copyFileSync, existsSync, fstatSync, lstatSy
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { estMinOf, scrubEnv, stageRequest } from './test-request.ts';
 import { absPathOk, branchOk, buildComment, busyNow, ciPaths, type CiPaths, type Config, fetchHeads, type Head, parseConfig, parseHeads, parseResult, type Parsed, ciToken, type Post, postComment, type Proc, RESULT_MAX_BYTES, type Run, SANDBOX_PROC, SHA, withOwners } from './ci-common.ts';
 
 export const TREE_MAX_BYTES = 1 << 30;   // an export over 1 GB is refused (the tree is ~250 MB today)
@@ -161,7 +162,7 @@ export const loadState = (text: string | null): State => {
 
 // ---------- environment ----------
 // picked: the launcher task took the job (false = desktop user not signed in or task missing: the job waits, nothing is counted)
-export type Launcher = { start: (sha: string) => void; running: () => boolean; stop: () => void; picked?: () => boolean };
+export type Launcher = { start: (sha: string) => void; notify?: (text: string) => void; running: () => boolean; stop: () => void; picked?: () => boolean };
 export type Fs = { exists: (p: string) => boolean; read: (p: string) => string | null; write: (p: string, t: string) => void; list: (p: string) => string[]; mkdir: (p: string) => void;
   rm: (p: string) => void; copy: (a: string, b: string) => void;
   walk: (p: string) => Entry[];                                                  // every entry below p, lstat'ed, links not followed
@@ -297,6 +298,13 @@ async function tickLocked(e: TickEnv, say: (s: string) => string): Promise<strin
       : how === 'exited' ? 'Sandbox closed before the run finished' : raw === null ? (rp.why === 'missing' ? 'no result.json' : `result.json refused: ${rp.why}`) : undefined;
     const green = !problem && parsed?.ok && parsed.r.steam.verdict === 'PASS' && parsed.r.ea.verdict !== 'FAIL' && parsed.r.selftest.ran && parsed.r.selftest.fail === 0 && parsed.r.selftest.timeout === 0;
     finish(green ? 'PASS' : 'FAIL', buildComment({ sha: h.sha, branch: h.branch, parsed, problem }));
+    // a PASS build with ci/test-request.json: stage it for Rodney's OK (docs/1022 §10); never enqueued here
+    if (green && parsed?.ok) {
+      try {
+        const s = stageRequest({ cfg: e.cfg, ciDir: e.ciDir, mainRoot: e.mainRoot, fs: e.fs, run: e.run, now: e.now, estMin: estMinOf, node: process.execPath }, h, parsed.r);
+        if (s) { st.pending.push({ sha: h.sha, body: s.note }); save(); e.log(`test request ${s.state}: ${s.id}`); if (s.toast) e.launcher.notify?.(s.toast); }
+      } catch (x: any) { e.log(`test request staging failed: ${String(x?.message).slice(0, 160)}`); }
+    }
     msg = `${how}: ${h.branch} ${h.sha.slice(0, 12)} ${green ? 'PASS' : 'FAIL'}`;
   }
   cleanup(e, dir);
@@ -324,6 +332,8 @@ export function jobLauncher(ciDir: string, fs: Fs, runTask: () => { code: number
       fs.write(job, JSON.stringify({ sha }));
       const r = runTask(); if (r.code) log(`launcher task not started (${r.code}): ${r.out.trim().slice(0, 160)}`);
     },
+    // desktop toast: the CI user cannot show one, so notify.json ({text} only) goes to the same desktop-user task as the jobs
+    notify: text => { fs.mkdir(L); fs.write(join(L, 'notify.json'), JSON.stringify({ text })); const r = runTask(); if (r.code) log(`launcher task not started for the toast (${r.code})`); },
     picked: () => !!st().state,
     running: () => { const s = st().state; return s === 'picked' || s === 'running'; },
     stop: () => {
@@ -336,7 +346,7 @@ export function jobLauncher(ciDir: string, fs: Fs, runTask: () => { code: number
   };
 }
 export const runReal: Run = (cmd, args, o) => {
-  try { return { code: 0, out: execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 << 20, cwd: o?.cwd, env: o?.env ? { ...process.env, ...o.env } : undefined, stdio: ['ignore', 'pipe', 'pipe'] }) }; }
+  try { return { code: 0, out: execFileSync(cmd, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 256 << 20, cwd: o?.cwd, timeout: o?.timeoutMs, env: o?.scrub ? { ...scrubEnv(process.env), ...o.env } : o?.env ? { ...process.env, ...o.env } : undefined, stdio: ['ignore', 'pipe', 'pipe'] }) }; }
   catch (x: any) { return { code: typeof x.status === 'number' ? x.status : 1, out: `${x.stdout ?? ''}${x.stderr ?? ''}${x.message ?? ''}` }; }
 };
 // every entry below root, lstat'ed; a readdir entry type that is a link (libuv: any reparse point) or anything that is neither a plain
@@ -605,6 +615,27 @@ export async function selfCheck(): Promise<void> {
   r = await tick(mkEnv({ dry: true, heads: () => [{ branch: 'redemptor/h', sha: '8'.repeat(40), at: 8 }] }));
   assert.equal(r, 'dry: would build redemptor/h 888888888888'); assert.equal(started.length, 0); assert.equal(posted.length, 0);
   assert.deepEqual([...files.keys()], before); assert.ok(log.some(l => l.includes('<Networking>Disable</Networking>')));
+  // a PASS build whose commit carries ci/test-request.json: staged in pending/, PR note queued, toast sent, nothing enqueued
+  const shaN = '1e2d3c4b5a'.padEnd(40, '0'), reqBody = JSON.stringify({ jobs: [{ id: 'j1', asi: 'tested', save: 'menu', timeoutMin: 20, run: { repro: 'r-one' } }] }), toasts: string[] = [];
+  files.set(join(R, 'tools', 'harness', 'repros.json'), '[{"id":"r-one"}]');
+  const reqRun = (withFile: boolean): TickEnv['run'] => (cmd, args) => {
+    ranGit.push([cmd, ...args]);
+    if (args.includes('cat-file')) return withFile ? { code: 0, out: `${reqBody.length}\n` } : { code: 128, out: 'fatal' };
+    if (args.includes('show')) return { code: 0, out: reqBody };
+    if (args.includes('log')) return { code: 0, out: 'Redemptor\n' };
+    return { code: 0, out: args.includes('ls-tree') ? ls + rec('tools/ci/ci-common.ts') : '' };
+  };
+  const launcher9 = { start: (f: string) => { started.push(f); sandboxUp = true; }, running: () => sandboxUp, stop: () => { sandboxUp = false; }, notify: (t: string) => { toasts.push(t); } };
+  const before9 = posted.length;
+  r = await tick(mkEnv({ run: reqRun(false), launcher: launcher9, heads: () => [{ branch: 'redemptor/n', sha: shaN, at: 9 }], sleep: finishes(shaN, { ...good, sha: shaN }, ++ticks + 2) }));
+  assert.equal(r, 'done: redemptor/n 1e2d3c4b5a00 PASS'); assert.equal(toasts.length, 0); assert.equal(posted.length, before9 + 1, 'no request file: no staging note');
+  const shaM = '2f3e4d5c6b'.padEnd(40, '0');
+  r = await tick(mkEnv({ run: reqRun(true), launcher: launcher9, heads: () => [{ branch: 'redemptor/m', sha: shaM, at: 9 }], sleep: finishes(shaM, { ...good, sha: shaM }, ++ticks + 2) }));
+  assert.equal(r, 'done: redemptor/m 2f3e4d5c6b00 PASS');
+  assert.ok(files.has(join(CI, 'test-requests', 'pending', `redemptor-m-${'2f3e4d5c6b00'}.json`)), 'staged in pending');
+  assert.ok(posted.slice(before9 + 1).some(b => b.includes('Test request staged') && b.includes("Waiting for Rodney's OK")));
+  assert.deepEqual(toasts, ['TS3 CI: test request from redemptor/m @2f3e4d5c waiting for your OK (20 min)']);
+  assert.ok(![...files.keys()].some(k => k.includes('approved')) && !ranGit.some(c => c.includes('idle-watchdog.ts')), 'nothing enqueued');
   // cleanup refuses anything outside probe-out/ci/runs
   assert.throws(() => cleanup(mkEnv(), join(R, 'probe-out', 'queue')), /refusing/);
   assert.throws(() => cleanup(mkEnv(), join(CI, 'runs')), /refusing/);

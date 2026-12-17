@@ -6,7 +6,7 @@ name: dev-native
 
 on:
   push:
-    branches: ['redemptor/**']
+    branches: ['redemptor/**', 'duet/**']
     paths:
       - 'native/**'
       - 'tools/ea-ini.ts'

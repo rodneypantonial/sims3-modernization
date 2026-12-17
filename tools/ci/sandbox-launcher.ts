@@ -17,6 +17,9 @@
 // mutant: ["foreign sandbox-run.ts accepted", "if (read(join(stage, 'sandbox-run.ts')) !== e.selfRunTs)", "if (false)"]
 // mutant: ["running Sandbox ignored", "if (GUID.test(l.out))", "if (false)"]
 // mutant: ["no stop after exec", "e.wsb(['stop', '--id', id]);", ""]
+// mutant: ["notify extra key accepted", "Object.keys(o).length !== 1 || typeof o.text", "typeof o.text"]
+// mutant: ["notify text unchecked", "|| !toastOk(o.text)", ""]
+// mutant: ["notify not removed", "e.rmNotify?.();", ""]
 // mutant: ["stop file ignored", "if (e.exists(join(L, 'stop')))", "if (false)"]
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -26,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { absPathOk, SHA } from './ci-common.ts';
 import { mapsProblem, runCmd, sandboxMaps, wsbXml } from './mod-poller.ts';
+import { showToast, toastOk } from './test-request.ts';
 
 export type LauncherCfg = { ciDir: string; toolsDir: string; steamRefDir: string; eaRefDir?: string; tokenFile: string; memoryMB: number; timeoutMin: number };
 export function parseLauncherCfg(text: string, platform = process.platform): LauncherCfg {
@@ -44,6 +48,7 @@ export type LEnv = {
   exists: (p: string) => boolean;
   status: (o: object) => void;                   // temp + rename into launch\status.json
   rmJob: () => void;
+  rmNotify?: () => void; toast?: (text: string) => string;   // desktop toast for a staged test request (docs/1022 §10)
   wsb: (args: string[]) => { code: number; out: string };
   exec: (id: string) => { done: () => number | null; kill: () => void };   // wsb exec ... -r System, async
   sleep: (ms: number) => Promise<void>; now: () => number; log: (s: string) => void;
@@ -67,8 +72,21 @@ export function checkJob(e: Pick<LEnv, 'cfg' | 'kind' | 'read' | 'selfRunTs'>): 
   return { sha, dir };
 }
 
+// launch\notify.json: {"text"} and nothing else, plain ASCII (test-request.ts toastOk); shown once, then removed whatever it held
+export function takeNotify(e: Pick<LEnv, 'cfg' | 'kind' | 'read' | 'rmNotify' | 'toast' | 'log'>): string | null {
+  const f = join(e.cfg.ciDir, 'launch', 'notify.json');
+  if (e.kind(f) === 'missing' || !e.toast) return null;
+  const text = e.kind(e.cfg.ciDir) === 'dir' && e.kind(join(e.cfg.ciDir, 'launch')) === 'dir' ? e.read(f) : null;
+  e.rmNotify?.();
+  let o: any; try { o = JSON.parse(text ?? ''); } catch { return 'notify refused: not JSON'; }
+  if (!o || typeof o !== 'object' || Object.keys(o).length !== 1 || typeof o.text !== 'string' || !toastOk(o.text)) return 'notify refused: must be {"text"} of plain printable ASCII';
+  return e.toast(o.text);
+}
+
 export async function launch(e: LEnv): Promise<string> {
-  const L = join(e.cfg.ciDir, 'launch'), j = checkJob(e);
+  const L = join(e.cfg.ciDir, 'launch'), note = takeNotify(e);
+  if (note) e.log(note);
+  const j = checkJob(e);
   if ('why' in j) { if (e.exists(join(L, 'job.json'))) { e.status({ sha: '', state: 'refused', why: j.why }); e.rmJob(); } return `refused: ${j.why}`; }
   const { sha, dir } = j, say = (state: string, x: object = {}) => e.status({ sha, state, ...x });
   say('picked');
@@ -88,6 +106,7 @@ export async function launch(e: LEnv): Promise<string> {
     const x = e.exec(id), t0 = e.now();
     for (;;) {
       code = x.done(); if (code !== null) break;
+      const n2 = takeNotify(e); if (n2) e.log(n2);   // a request staged while this build runs
       if (e.exists(join(L, 'stop'))) { how = 'stopped'; x.kill(); break; }
       if (e.now() - t0 > (e.cfg.timeoutMin + 5) * 60000) { how = 'timeout'; x.kill(); break; }
       await e.sleep(3000);
@@ -121,6 +140,8 @@ function realEnv(cfg: LauncherCfg): LEnv {
       renameSync(tmp, join(L, 'status.json'));                                                     // replaces a link, never its target
     },
     rmJob: () => { const f = join(L, 'job.json'); if (kindReal(f) !== 'missing') unlinkSync(f); },
+    rmNotify: () => { const f = join(L, 'notify.json'); if (kindReal(f) !== 'missing') unlinkSync(f); },
+    toast: text => showToast(text, (cmd, args, o) => { try { execFileSync(cmd, args, { windowsHide: true, timeout: 30000, env: { ...process.env, ...o?.env }, stdio: 'ignore' }); return { code: 0, out: '' }; } catch (x: any) { return { code: x.status ?? 1, out: '' }; } }, false),
     wsb: run,
     exec: id => {
       let code: number | null = null;
@@ -181,6 +202,13 @@ export async function selfCheck(): Promise<void> {
   assert.equal(await launch(stp.e), 'stopped: aaaaaaaaaaaa exit null'); assert.ok(killed && stp.calls.at(-1)![0] === 'stop');
   const thr = mk({ exec: () => { throw new Error('boom'); } });
   await assert.rejects(launch(thr.e), /boom/); assert.equal(thr.calls.at(-1)![0], 'stop');
+  // notify.json: exactly {"text"}, plain ASCII, removed once, never reaches a Sandbox call
+  const NF = join(CI, 'launch', 'notify.json'), shown: string[] = [];
+  const nv = (text: string | undefined, kinds: Record<string, Kind> = {}) => { const c = mk({ toast: t => (shown.push(t), 'shown'), rmNotify: () => {} }, text === undefined ? {} : { [NF]: text }, kinds); return { c, r: takeNotify(c.e) }; };
+  assert.equal(nv(JSON.stringify({ text: 'TS3 CI: test request from redemptor/x @aaaaaaaa waiting for your OK (30 min)' })).r, 'shown'); assert.equal(shown.length, 1);
+  for (const bad of [JSON.stringify({ text: 'x', cmd: 'calc' }), JSON.stringify({ text: 'say "hi" & calc' }), JSON.stringify({ text: 'a'.repeat(300) }), JSON.stringify([1]), 'nope', JSON.stringify({ text: 5 })]) assert.match(nv(bad).r ?? '', /^notify refused/, bad.slice(0, 30));
+  assert.equal(shown.length, 1, 'refused text never shown'); assert.equal(nv(undefined).r, null); assert.match(nv(JSON.stringify({ text: 'ok' }), { [NF]: 'link' }).r ?? '', /refused/);
+  let dnf: Record<string, string> = {}; const dn = mk({ toast: t => (shown.push(t), 'shown'), rmNotify: () => { delete dnf[NF]; } }, { [NF]: JSON.stringify({ text: 'TS3 CI: x' }) }); dnf = dn.f; await launch(dn.e); assert.equal(shown.length, 2, 'launch shows a pending toast'); assert.equal(dn.calls.some(c => c[0] === 'start'), true);
   console.log('sandbox-launcher self-check ok');
 }
 
