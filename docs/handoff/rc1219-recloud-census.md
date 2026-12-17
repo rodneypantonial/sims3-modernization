@@ -72,3 +72,6 @@ Still to do: builds.json register, 3 queues (rc1219-A-ol / -france / -ipref; clo
 - ipref queue dry-run: exit 0.
 - gate-check: runs queue behind other rc1219 gate-checks on the selftest lock (heavy), 3 attempts ended with no verdict text (`.claude/gate-a2.txt`, only "slow dry-run" lines); NOT confirmed PASS. Rerun when the lock is free. No C2 mutant-left journal seen.
 - Not done: master merge, game runs.
+
+## Stopped 12-17 night
+Head 081c9bbccd (committed, clean). Lenovo gaps closed: fix-ledger row, plus doc 1027 (pre-mortem, static review) and PLAN row; ModGuardCore.cs mutation 67/0 recorded earlier. Not done: selftest-all on this tree, gate-check --base, push. Next: one `node tools/selftest-all.ts`, then gate-check as in the U1 handoff.
