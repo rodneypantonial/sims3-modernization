@@ -106,9 +106,14 @@ namespace Ts3Fixes
             return false;
         }
 
-        // go-live rule 3 (docs/355 §4 line 3): the only push is EA's visit; the table places the Sim beside its row object and EA
-        // chooses, as in F2
-        static bool FsaMayPush(ScnRec r, int i, InteractionPriorityLevel lvl) { return false; }
+        // go-live rule 3 (docs/355 §4 line 3, §4.2): besides EA's visit, only the table allow-list: the row's own resolved definition
+        // on its object, at autonomy priority, on this farscene Sim while it is still hidden, never household scope. A refusal counts
+        // farsimForgedPush (must be 0) and nothing is pushed: EA chooses, as in F2.
+        static bool FsaMayPush(ScnRec r, int i, InteractionPriorityLevel lvl)
+        {
+            bool row = i >= 0 && i < A.kRows.Length && A.kRows[i].Target == A.TObject && sFsaDef != null && sFsaDef[i] != null;
+            return sFsa.PushOk(row, lvl == InteractionPriorityLevel.Autonomous, r.Phase == FarSceneCore.PHidden && r.D.CreatedSim == r.S, !IsPlayerSim(r.S));
+        }
 
         static void FsaWhy(string why)
         {

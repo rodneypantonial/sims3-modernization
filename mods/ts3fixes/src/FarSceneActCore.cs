@@ -138,6 +138,22 @@ namespace Ts3Fixes
         }
         public void Show(int i) { RowShown[i]++; K[Shown]++; }
 
+        // go-live rule 3 (docs/355 §4 line 3, §4.2): no interaction is pushed except EA's visit, and the table allow-list: a table
+        // row's own definition, at autonomy priority, on a farscene Sim that is still hidden, never household, selected or unknown scope
+        // mutant: ["rule 3: any interaction", "tableRow && autonomyPriority", "autonomyPriority"]
+        // mutant: ["rule 3: any priority", "autonomyPriority && sceneSim", "sceneSim"]
+        // mutant: ["rule 3: any Sim", "sceneSim && npc", "npc"]
+        // mutant: ["rule 3: household scope", "&& npc;", ";"]
+        public static bool Rule3(bool tableRow, bool autonomyPriority, bool sceneSim, bool npc) { return tableRow && autonomyPriority && sceneSim && npc; }
+
+        // a push the allow-list refuses is a forged push: counted (farsimForgedPush, must be 0) and never made
+        // mutant: ["forged push not counted", "K[ForgedPush]++; return false;", "return false;"]
+        public bool PushOk(bool tableRow, bool autonomyPriority, bool sceneSim, bool npc)
+        {
+            if (Rule3(tableRow, autonomyPriority, sceneSim, npc)) return true;
+            K[ForgedPush]++; return false;
+        }
+
         // fade test of a row Sim: outfit loaded, the row's own state, not routing (PR #3 Read 1 generic fallback: not routing)
         // mutant: ["fade while routing", "&& !routing", ""]
         // mutant: ["fade on any activity", "outfit && match", "outfit"]

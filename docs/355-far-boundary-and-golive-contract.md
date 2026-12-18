@@ -306,7 +306,7 @@ where a repro forces them.
 |---|---|---|---|---|
 | 1 | One instance per `SimDescription`, one owner | `CreatedSim` is the parked object and no second Sim object carries the description; the ownership table says machine until T18, EA after | `farsimDupSim`, `farsimTwoOwners` | C1 |
 | 2 | Position from EA placement | the spot came from an EA placement call for the place of `F(t)`; route check passed; not inside the frustum, or reason is `jump` / `observed` and the out-of-view rule was used, or reason is `scene` and the Sim's opacity is 0 (§4.1); the lot is live first (§2.8) | `farsimBadSpot`, `farsimLateOnScreen` (0 outside reason `scene`), `sceneShownEarly` | C2 |
-| 3 | Motives in range, EA setters, no forged interaction | every motive inside EA's range; no motive write at go-live at all (docs/345 §6.1: the curve is EA's); queue empty at wake; the only push ever made is `VisitLot` for reason `visit`, after T18 | `farsimMotiveOutOfRange`, `farsimForgedPush` | C3 |
+| 3 | Motives in range, EA setters, no forged interaction | every motive inside EA's range; no motive write at go-live at all (docs/345 §6.1: the curve is EA's); queue empty at wake; the only push ever made is `VisitLot` for reason `visit`, after T18, or a table row's own interaction for reason `scene` (§4.2) | `farsimMotiveOutOfRange`, `farsimForgedPush` (0 outside table rows) | C3 |
 | 4 | Alarms | `FarHold.Release` ran before the wake; held timers that came due were dispatched by EA in due order; no pass-through timer was ever held (docs/346 §3.3) | `farholdLateFire`, `farholdOrderError`, `farholdPassThroughHeld` | C4 |
 | 5 | Drift through EA setters, never a household relationship | both ids of a pair pass the predicate (EP7); values written through the setters of docs/347 §1 | `driftHousehold`, `driftDirectWrite` | C5 |
 | 6 | Outfit, age and career valid, no dangling reference | outfit category valid for the place; age state not in transition; `IsAtWork` false unless EA's own path set it; posture standing, no carry, no parent (docs/341 §4 lines 3, 5, 7) | `farsimBadOutfit`, `farsimBadCareer`, `farsimBadPosture` | C6 |
@@ -325,6 +325,17 @@ and faded in (`SetOpacityTransition(0, 1, 1)`) only once its fade test passes; w
 goes back to far and is never shown. `farsimLateOnScreen` stays 0 for every other reason; `sceneShownEarly`
 counts a scene Sim made visible in view before its test passed and must be 0. Household, selected and
 unknown-scope Sims never get this reason. Nothing else of line 2 changes.
+
+### 4.2 Line 3 exception: table rows of reason `scene` (2026-12-18, `farsceneact` / `farscenepacks`, default off)
+
+For the activity table (F7 and F8 of the far-Sim liveness design; `FarSceneAct.cs`, rule `FarSceneActCore.Rule3`), a
+scene Sim of §4.1 may get one pushed interaction: the EA interaction of the table row whose object it was placed beside,
+on that object, at autonomy priority, while the Sim is still hidden (opacity 0) and never for a household, selected or
+unknown-scope Sim. The push goes through EA's own queue test, so EA can still refuse it; a refused push leaves the
+Sim to EA's autonomy, as in §4.1. Anything else our code would push is refused and counted as `farsimForgedPush`,
+which stays 0. A row that fails three times in a session (refused, or no fade on its own test) is off for the session.
+Nothing else of line 3 changes: no motive write, queue empty at wake, `VisitLot` stays the only push of every other
+reason.
 
 Household: none of the eight lines can touch a household Sim, because only machine-owned Sims are restored and a
 household Sim is never machine-owned (docs/345 V2). Each repro below also reads the four household counters of

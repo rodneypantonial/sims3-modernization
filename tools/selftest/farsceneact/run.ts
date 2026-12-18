@@ -11,7 +11,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'farsceneact-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
-const tests = ['FarSceneActTest.cs'].map(f => join(import.meta.dirname, f));
+const tests = ['FarSceneActTest.cs', 'Rule3Test.cs'].map(f => join(import.meta.dirname, f));
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, ...tests, src('FarSceneActCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
@@ -40,5 +40,7 @@ assert.ok(!/EcMake\(|SetOpacity|Destroy\(\)|\.Save\(|FsvPush\(/.test(ga), 'no ma
 assert.ok(ga.includes('if (IsPlayerSim(s) || IsPlayerDesc(r.D)) return false;'), 'the table asks scope again');
 const gate = /static bool FsaMayPush\(ScnRec r, int i, InteractionPriorityLevel lvl\) \{ (.*?) \}/.exec(ga);
 assert.ok(gate, 'FsaMayPush found');
-assert.equal(gate![1], 'return false;', 'go-live rule 3 unchanged: nothing is pushed');
+assert.ok(gate![1].includes('return sFsa.PushOk(row, lvl == InteractionPriorityLevel.Autonomous, r.Phase == FarSceneCore.PHidden && r.D.CreatedSim == r.S, !IsPlayerSim(r.S));'), 'go-live rule 3: only the table allow-list (docs/355 §4.2)');
+const doc = readFileSync(join(ROOT, 'docs', '355-far-boundary-and-golive-contract.md'), 'utf8');
+assert.ok(doc.includes('### 4.2 Line 3 exception: table rows of reason `scene`') && doc.includes('`farsimForgedPush` (0 outside table rows)'), 'docs/355 states the allow-list');
 console.log('farsceneact: source pins ok');
