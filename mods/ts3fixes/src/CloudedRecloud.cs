@@ -91,7 +91,7 @@ namespace Ts3Fixes
 
         // one re-clouded lot of this session
         sealed class RcKept { public ulong Container; public GameObject Item; public int Kind; public uint Slot; }
-        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public int PendN; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; }
+        sealed class RcLot { public ulong Id; public List<ulong> Dropped; public long PendT0; public int PendN; public bool PendTold; public List<string> Census; public List<RcKept> Kept; public List<string> KeptLayout; public bool Same; public List<string> Pose; public Dictionary<string, string> Refs, State; public long OutT; public Dictionary<ulong, RecloudCore.FxSlot> FxSlots; public bool RhKept; public Dictionary<ulong, bool> KeepIds; }
         static readonly Dictionary<ulong, RcLot> sRcLots = new Dictionary<ulong, RcLot>();
         // D3 baseline: census lines when the lot's born page-in check passed this session
         static readonly Dictionary<ulong, List<string>> sRcBorn = new Dictionary<ulong, List<string>>();
@@ -1907,7 +1907,7 @@ namespace Ts3Fixes
 
         static RcLot RcLotOf(RcSlice s)
         {
-            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept;
+            RcLot r = new RcLot(); r.Id = s.Id; r.Census = s.Before; r.Kept = s.Kept; r.KeptLayout = s.KeptLayout; r.Same = s.Same; r.Pose = s.Pose; r.Refs = s.Refs; r.State = s.State; r.FxSlots = s.FxSlots; r.RhKept = s.RhKept; r.KeepIds = s.RkKept;
             r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);   // RcDropPending
             return r;
         }
@@ -2133,7 +2133,10 @@ namespace Ts3Fixes
             // docs/389 S3 row 16: nothing lost = RcRestoreFx changed nothing, its census is the census now (one walk, not two)
             List<string> nowRaw = fxCensus ?? RcCensus(k.Id, null), was, now;
             if (sail != null) nowRaw = RecloudCore.WithoutIds(nowRaw, sail);
-            List<string> restated = RecloudCore.RestatedFx(r.Census, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
+            // an effect of a kept owner never paged out; one that ended between out and in is a census gap, not a loss (compare only)
+            List<string> wasRaw = r.Census;
+            if (r.KeepIds != null) { wasRaw = RecloudCore.WithoutFxOf(wasRaw, r.KeepIds); nowRaw = RecloudCore.WithoutFxOf(nowRaw, r.KeepIds); }
+            List<string> restated = RecloudCore.RestatedFx(wasRaw, nowRaw, RcOwnerClass, out was, out now);   // §117: MoonDial phase effect
             restated.AddRange(RecloudCore.StartupFxJoined(was, now, RcOwnerClass, out now));                   // §117: AlchemyStation candles
             List<string> nowLive = now; ulong liveLot = k.Id;
             List<string> liveMade = RecloudCore.LiveMadeJoined(was, now, delegate (string s) { return RcLiveMaker(liveLot, s, nowLive); }, out now);   // §152
@@ -2161,7 +2164,7 @@ namespace Ts3Fixes
             int dangling = lot == null ? 0 : RcDangling(lot, out complete);
             bool inOk = !(!equal || !poseEq || nulled != 0 || changed != 0 || why != null || dangling != 0 || !complete || RcMarshaler.sUnresolved != 0 || grown.Count > 0);
             c[inOk ? kRcInOk : kRcInDiffer]++;
-            string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + nowRaw.Count + "/" + r.Census.Count
+            string l = "recloud in lot=0x" + k.Id.ToString("X16") + " census=" + (equal ? "equal" : "differs") + " objects=" + nowRaw.Count + "/" + wasRaw.Count
                 + " same=" + (r.Same ? 1 : 0) + " kept=" + keptOk + "/" + (r.Kept == null ? 0 : r.Kept.Count) + " tokens=" + RcMarshaler.sRead + " byref=" + RcMarshaler.sByRef
                 + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " pose=" + (poseEq ? "equal" : "differs") + RsStateIn(r.State, k.Id);
             if (RcMarshaler.sUnresolved != 0) { l += " unresolved=" + RcMarshaler.sUnresolved + " first " + RcMarshaler.sFirstUnresolved; RcUnresolvedLog(k.Id); }

@@ -644,6 +644,9 @@ static class RecloudTest
         List<string> wl = RecloudCore.WithoutIds(new List<string>(new string[] { "00000000000000A1:Boat", "FX00000000000000A1:smoke", "00000000000000B2:Lamp", "FX00000000000000B2:fire", "short", "FXzz", "ZZZZZZZZZZZZZZZZ:odd" }), wid);
         Chk(wl.Count == 5 && wl[0] == "00000000000000B2:Lamp" && wl[1] == "FX00000000000000B2:fire" && wl[2] == "short" && wl[3] == "FXzz" && wl[4] == "ZZZZZZZZZZZZZZZZ:odd", "withoutids: the boat's lines go, FX rows follow their owner, odd lines stay");
         Chk(RecloudCore.WithoutIds(new List<string>(new string[] { "00000000000000A1:Boat" }), new Dictionary<ulong, bool>()).Count == 1, "withoutids: an empty set drops nothing");
+        // aip fx census (docs/370): an FX of a kept owner is dropped from both lists, an FX of a paged owner and plain lines stay
+        List<string> kf = RecloudCore.WithoutFxOf(new List<string>(new string[] { "FX00000000000000A1.8D23D012:<no script>", "FX00000000000000B2.11:fire", "00000000000000A1:Stone", "short" }), wid);
+        Chk(kf.Count == 3 && kf[0] == "FX00000000000000B2.11:fire" && kf[1] == "00000000000000A1:Stone" && kf[2] == "short", "withoutfxof: kept owner's FX goes, paged owner's FX and plain lines stay");
         fail += RecloudRandom.Run();   // RecloudRandomTest.cs: §152 live-made, r2k destroy ring, §114 r1f deferred page-in
         Console.WriteLine("recloud selftest: " + (fail == 0 ? "PASS" : "FAIL") + " (" + n + " checks, " + fail + " failed)");
         return fail == 0 ? 0 : 1;

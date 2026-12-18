@@ -138,6 +138,16 @@ namespace Ts3Fixes
             });
         }
 
+        // FX lines (FX<owner16>.<hash>:...) whose owner is in ids; every other line stays
+        public static List<string> WithoutFxOf(List<string> lines, Dictionary<ulong, bool> ids)
+        {
+            return lines.FindAll(delegate (string s)
+            {
+                ulong id;
+                return !(s.StartsWith("FX", StringComparison.Ordinal) && s.Length >= 18 && ulong.TryParse(s.Substring(2, 16), System.Globalization.NumberStyles.HexNumber, null, out id) && ids.ContainsKey(id));
+            });
+        }
+
         public static List<string> Missing(List<string> a, List<string> b)
         {
             Dictionary<string, int> have = new Dictionary<string, int>();
