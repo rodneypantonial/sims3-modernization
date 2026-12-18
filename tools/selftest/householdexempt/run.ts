@@ -382,7 +382,7 @@ const OWN: [string, string, string, string][] = [
   ['CloudedHouseholdMade.cs', 'record whole without the mark', 'DiagLine("played: ownsame") && ', ''],
   ['CloudedHouseholdMade.cs', 'a visit without a first look not settled at the save', 'if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);', 'if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);'],
   ['CloudedBorn.cs', 'the list written after a failed save', 'if (r == 0 && !travel) try { PlayedSyncKey();', 'if (!travel) try { PlayedSyncKey();'],
-  ['CloudedBorn.cs', 'the list written before the save', 'uint r = SaveGameOrig(info, bIsTravelling);', 'HmSave(); uint r = SaveGameOrig(info, bIsTravelling);'],
+  ['CloudedBorn.cs', 'the list written before the save', 'try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }', 'HmSave(); try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }'],
   ['DisposeSpread.cs', 'the list written when the save is only queued', 'try { if (saved) StoneSidecarSave(); }', 'try { if (saved) HmSave(); if (saved) StoneSidecarSave(); }'],
 ];
 if (shell('CloudedChain.cs')) OWN.push(
