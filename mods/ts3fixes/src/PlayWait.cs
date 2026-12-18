@@ -147,7 +147,7 @@ namespace Ts3Fixes
                 int now = System.Environment.TickCount;
                 if (unchecked(now - next) < 0) continue;
                 next = unchecked(now + 1000);
-                if (Simulator.GetProxy(helper) == null) { a.Failed = true; break; }   // the helper is gone without an answer
+                if (Simulator.GetTask(helper) == null) { a.Failed = true; break; }   // the helper is gone without an answer (GetTask: a LoopTask has no proxy, GetProxy is always null for it)
                 if (!clock.Feed(now, PwFacts(null, lot), ShortcutOn("playwaitguard"), min, still)) continue;
                 PatchCounters()[9376]++;
                 DiagLine("play: wait ENDED by guard after " + clock.WaitMs / 1000 + " s: lot 0x" + lot.ToString("X16") + ", still for " + clock.StillMs / 1000
@@ -164,8 +164,8 @@ namespace Ts3Fixes
         static void PwDrop(ObjectGuid helper)
         {
             Simulator.DestroyObject(helper);
-            for (int i = 0; i < 10 && Simulator.GetProxy(helper) != null; i++) Simulator.Sleep(0);   // ids leave the host maps at the next tick
-            sPwOff = Simulator.GetProxy(helper) != null;
+            for (int i = 0; i < 10 && Simulator.GetTask(helper) != null; i++) Simulator.Sleep(0);   // ids leave the host maps at the next tick
+            sPwOff = Simulator.GetTask(helper) != null;
             DiagLine(sPwOff ? "play: wait helper task STILL THERE after its removal, playwaitguard is off for this session" : "play: wait helper task removed, saving is free");
         }
 
