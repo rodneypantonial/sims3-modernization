@@ -36,7 +36,18 @@ let fail = process.argv.includes('--self-test') ? selfTest() : 0;
 const cs = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'AutShadow.cs'), 'utf8');
 const inl = stubRows(readFileSync(join(ROOT, 'native', 'ts3native', 'icguard.inl'), 'utf8'));
 const run = realRows(readFileSync(join(ROOT, 'native', 'ts3native', 'autshadow-run.cpp'), 'utf8'));
-const bad = [...diff(externs(cs), inl, 'AutShadow.cs', 'icguard.inl'), ...diff(run, inl, 'AsRegisterIcs', 'icguard.inl')];
+// every ts3fixes extern outside AutShadow/Clouded must have a trap row (new extern group fails here)
+import { readdirSync } from 'node:fs';
+const src = join(ROOT, 'mods', 'ts3fixes', 'src');
+const other: string[] = [];
+for (const f of readdirSync(src).filter(f => f.endsWith('.cs'))) {
+  const tx = readFileSync(join(src, f), 'utf8');
+  for (const m of tx.matchAll(/class\s+(\w+Native)\b[^{]*\{([\s\S]*?)\n    \}/g)) if (m[1] !== 'AutShadowNative' && m[1] !== 'CloudedNative') for (const n of externs(m[2])) other.push(m[1] + '::' + n);
+}
+const inlText = readFileSync(join(ROOT, 'native', 'ts3native', 'icguard.inl'), 'utf8');
+const traps = [...inlText.matchAll(/"Ts3Fixes\.(\w+::\w+)"/g)].map(m => m[1]);
+const bad = [...diff(other, traps, 'ts3fixes externs', 'icguard.inl traps'), ...diff(externs(cs), inl, 'AutShadow.cs', 'icguard.inl'), ...diff(run, inl, 'AsRegisterIcs', 'icguard.inl')];
+if (other.length !== 9) bad.push(`expected 9 non-Clouded/AutShadow externs, found ${other.length}`);
 for (const b of bad) console.log(`FAIL ${b}`);
 fail += bad.length;
 console.log(`icguard: ${inl.length} stub rows, ${externs(cs).length} externs, ${run.length} real icalls, ${bad.length} mismatches`);
