@@ -127,9 +127,9 @@ export const journaledWrite = (jp: string, file: string, orig: string, hashes: s
 };
 
 // CLI body shared with gate-check --run-mutants: <root> is the repo/worktree the file lives in
-// 2026-12-18: mutant runs are a release / master-gate job (the main session sets TS3_SELFTEST_FULL=1); lanes test only what changed. --dry only lists.
+// 2026-12-18: mutant runs are a fold / master-gate job (only the ts3-merger agent, hook-enforced, sends TS3_SELFTEST_FULL=1 in the command); lanes test only what changed. --dry only lists.
 // mutant: ["mutants need the env gate", "env.TS3_SELFTEST_FULL === '1' || dry", "true"]
-export const mutantGateRefusal = (env: NodeJS.ProcessEnv, dry: boolean): string | undefined => env.TS3_SELFTEST_FULL === '1' || dry ? undefined : 'REFUSED: mutant runs need TS3_SELFTEST_FULL=1 (set by the main session for a release or master gate; lanes run no mutants). --dry lists the mutants without running them.';
+export const mutantGateRefusal = (env: NodeJS.ProcessEnv, dry: boolean): string | undefined => env.TS3_SELFTEST_FULL === '1' || dry ? undefined : 'REFUSED: mutant runs need TS3_SELFTEST_FULL=1 (sent by the ts3-merger agent at a fold / master gate; lanes run no mutants). --dry lists the mutants without running them.';
 export function runMutantsCli(root: string, rel: string, checkCmd: string | undefined, blobSha: (p: string) => string, mutDir: string, dry = false): number {
   const abs = resolve(root, rel);
   if (!existsSync(abs)) { console.error(`no such file: ${rel}`); return 2; }

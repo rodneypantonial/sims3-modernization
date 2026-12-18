@@ -89,6 +89,9 @@ export function checkSelftest(c: Ctx): Row {
 // a .ts with nothing left once types and comments are stripped (audit/types.ts) has no logic to mutate
 export const isTypeOnly = (src: string): boolean => { try { return stripTypeScriptTypes(src, { mode: 'strip' }).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').trim() === ''; } catch { return false; } };
 export function checkMutation(c: Ctx): Row {
+  // 2026-12-18 (Rodney): mutants run once, at fold and master (the ts3-merger agent); lane and RC gates need no mutation record
+  // mutant: ["lane gate wants mutation records", "if (!c.fullTiming) return { check: 'mutation', status: 'PASS'", "if (false) return { check: 'mutation', status: 'PASS'"]
+  if (!c.fullTiming) return { check: 'mutation', status: 'PASS', detail: ['not required on a lane / RC gate: mutants run once at fold and master'] };
   const bad: string[] = [], ok: string[] = [];
   const st = c.selftestText();
   for (const f of c.changes.filter(x => live(x) && isCore(x.path))) {
@@ -435,21 +438,21 @@ async function selfCheck() {
   // 2 mutation
   ok(isCore('mods/ts3fixes/src/FooCore.cs') && isCore('tools/a.ts') && !isCore('tools/selftest/x/run.ts') && !isCore('mods/ts3fixes/src/Fixes.cs'), 'isCore');
   const core = ch('mods/ts3fixes/src/FooCore.cs');
-  ok(checkMutation(mk({ changes: core })).status === 'FAIL', 'core without mutation record fails');
-  ok(checkMutation(mk({ changes: core, selftestText: () => '' })).detail[0].includes('no selftest'), 'core without selftest');
-  { const tp = (src: string) => checkMutation(mk({ changes: ch('tools/t.ts'), read: () => src, selftestText: () => '' }));
+  ok(checkMutation(mk({ fullTiming: true, changes: core })).status === 'FAIL', 'core without mutation record fails');
+  ok(checkMutation(mk({ fullTiming: true, changes: core, selftestText: () => '' })).detail[0].includes('no selftest'), 'core without selftest');
+  { const tp = (src: string) => checkMutation(mk({ fullTiming: true, changes: ch('tools/t.ts'), read: () => src, selftestText: () => '' }));
     ok(tp('// c\nexport type A = { a: number };\nimport type { B } from "./x.ts";\n').status === 'PASS' && tp('export type A = { a: number };').detail[0] === 'tools/t.ts (type-only)', 'type-only .ts needs no mutation record');
     ok(tp('export const a = 1;').status === 'FAIL' && tp('export type A = 1;\nexport const f = () => 1;').status === 'FAIL', 'a .ts with runtime code still needs one'); }
-  const mut = (m: any) => mk({ changes: core, stamp: (k, key) => k === 'mutation' && key === 'blob-mods/ts3fixes/src/FooCore.cs' ? m : undefined });
-  ok(checkMutation(mut({ killed: 3, survived: 0 })).status === 'PASS', 'killed passes');
-  ok(checkMutation(mut({ killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
-  ok(checkMutation(mut({ killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
-  ok(checkMutation(mut({ killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
-  ok(checkMutation(mut({ killed: 3, survived: 0, selfReported: true })).status === 'PASS', 'hand-entered record passes a lane gate');
+  const mut = (m: any) => mk({ fullTiming: true, changes: core, stamp: (k, key) => k === 'mutation' && key === 'blob-mods/ts3fixes/src/FooCore.cs' ? m : undefined });
+  ok(checkMutation(mut({ ran: true, killed: 3, survived: 0 })).status === 'PASS', 'killed passes');
+  ok(checkMutation(mut({ ran: true, killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
+  ok(checkMutation(mut({ ran: true, killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
+  ok(checkMutation(mut({ ran: true, killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
+  { const c = mut({ killed: 0, survived: 0 }); c.fullTiming = false; ok(checkMutation(c).status === 'PASS' && /fold and master/.test(checkMutation(c).detail[0]), 'lane / RC gate: no mutation record needed'); }
   { const c = mut({ killed: 3, survived: 0, selfReported: true }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL' && /run-mutants/.test(checkMutation(c).detail[0]), 'hand-entered record FAILs a --full-timing gate'); c.stamp = (k: string) => k === 'mutation' ? { killed: 3, survived: 0, ran: true } : undefined; ok(checkMutation(c).status === 'PASS', 'a run record passes a --full-timing gate'); }
-  ok(checkMutation(mk({ changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'FAIL', 'a word match on mutants is no record');
+  ok(checkMutation(mk({ fullTiming: true, changes: ch('tools/x.ts'), read: () => 'const MUTANTS = []; --self-check' })).status === 'FAIL', 'a word match on mutants is no record');
   { const c = mut({ killed: 3, survived: 0 }); c.fullTiming = true; ok(checkMutation(c).status === 'FAIL', 'a record without ran: true FAILs a --full-timing gate'); }
-  ok(checkMutation(mk({ changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
+  ok(checkMutation(mk({ fullTiming: true, changes: ch('docs/a.md') })).status === 'PASS', 'no core = pass');
   // 3 docs
   const good = 'Pre-Mortem: x\nStatic review: y';
   ok(checkDocs(mk({ changes: ch('mods/a/src/B.cs', 'docs/400-x.md', 'PLAN.md', 'docs/data/fix-ledger.jsonl'), read: p => p.startsWith('docs/') ? good : '' })).status === 'PASS', 'docs ok');

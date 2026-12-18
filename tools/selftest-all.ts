@@ -1,9 +1,9 @@
 // Compile check + self-check of every tool script, so scripts do not regress (CONTRIBUTING.md "Tool scripts").
-//   node tools/selftest-all.ts                 DEFAULT = incremental (2026-12-18): same as `--changed --base master` (env TS3_SELFTEST_BASE or --base overrides the base). The check
+//   node tools/selftest-all.ts                 DEFAULT = incremental (2026-12-18): same as `--changed --base <base>`; base = --base, else env TS3_SELFTEST_BASE, else the nearest of master / main / fold/* (pickBase: fewest commits from the merge base to HEAD, ties go to master). The check
 //                                              list comes only from `git diff <merge-base(base, HEAD)> <tree>` (tracked + staged content), so one tree + one base = one list. It is
 //                                              printed with the reason; the stamp <tree>.incremental.json records scope + baseSha. gate-check accepts it on lane gates only.
-//   node tools/selftest-all.ts --full          everything (local-only checks run when their data is there). REFUSED unless TS3_SELFTEST_FULL=1 (set by the main session for a
-//                                              fold, master or release gate) or CI is set (GitHub Actions, the CI sandbox). Agents never run it (hook .claude/hooks/selftest-scope-guard.ts).
+//   node tools/selftest-all.ts --full          everything (local-only checks run when their data is there). REFUSED unless TS3_SELFTEST_FULL=1 is in the command's environment or CI is set
+//                                              (GitHub Actions, the CI sandbox). The env is only a signal: the hook .claude/hooks/selftest-scope-guard.ts lets just the ts3-merger agent on fold/*, master or release/* send it.
 //   node tools/selftest-all.ts --ci            skip LOCAL_ONLY self-checks (printed as local-only), as CI does
 //   node tools/selftest-all.ts --only '<glob>'  only matching paths (repo-relative, e.g. 'tools/harness/*.ts'); repeatable
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
@@ -575,6 +575,7 @@ async function selfCheck() {
   ok(stampFile('t', true) === 't.partial.json' && stampFile('t', false) === 't.json', 'a partial run never writes the gate stamp of its tree');
   ok(stampName('t', { carriedFrom: 'a' }, { pass: 9, fail: 0 }) === 't.carried.json' && stampName('t', { carriedFrom: 'a' }, { fail: 1 }) === 't.json' && stampName('t', { carriedFrom: 'a' }) === 't.json' && stampName('t', { pass: 9 }, { pass: 9 }) === 't.json' && stampName('t', { carriedFrom: 'a' }, { carriedFrom: 'b' }) === 't.json', 'a carried run never replaces a fresh green stamp of its tree');
   { const d = (o: Parameters<typeof scopeDecision>[0], e: NodeJS.ProcessEnv) => scopeDecision(o, e);
+    ok(pickBase([{ ref: 'master', ahead: 9 }, { ref: 'fold/a', ahead: 3 }, { ref: 'fold/b', ahead: 3 }]) === 'fold/a' && pickBase([{ ref: 'master', ahead: 3 }, { ref: 'fold/a', ahead: 3 }]) === 'master' && pickBase([]) === undefined, 'pickBase: nearest wins, tie goes to master (first)');
     ok(d({}, {}).mode === 'incremental' && !d({}, {}).refuse, 'no flags = incremental');
     ok(!!d({ full: true }, {}).refuse && /TS3_SELFTEST_FULL=1/.test(d({ full: true }, {}).refuse!) && !!d({ full: true }, { TS3_SELFTEST_FULL: '0' }).refuse, '--full without the env gate is refused');
     ok(d({ full: true }, { TS3_SELFTEST_FULL: '1' }).mode === 'full' && !d({ full: true }, { TS3_SELFTEST_FULL: '1' }).refuse && !d({ full: true }, { CI: 'true' }).refuse, '--full with TS3_SELFTEST_FULL=1 or CI runs');
@@ -710,13 +711,27 @@ async function selfCheck() {
   console.log('selftest-all self-check ok');
 }
 
+// the default base: the nearest of master / main / fold/* to HEAD (fewest commits from its merge base to HEAD; a tie goes to the first candidate, master first)
+// mutant: ["nearest base not picked", "c.ahead < best.ahead", "c.ahead <= best.ahead"]
+export function pickBase(cands: { ref: string; ahead: number }[]): string | undefined {
+  let best: { ref: string; ahead: number } | undefined;
+  for (const c of cands) if (!best || c.ahead < best.ahead) best = c;
+  return best?.ref;
+}
+function defaultBase(root: string, branch: string): string {
+  const g = (...a: string[]) => { try { return execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+  const refs = ['master', 'main', ...g('for-each-ref', '--format=%(refname:short)', 'refs/heads/fold').split(/\r?\n/).filter(r => r && r !== branch).sort()];
+  const cands = refs.flatMap(ref => { const mb = g('merge-base', ref, 'HEAD'); const n = mb ? Number(g('rev-list', '--count', `${mb}..HEAD`)) : NaN; return Number.isFinite(n) ? [{ ref, ahead: n }] : []; });
+  return pickBase(cands) ?? 'master';
+}
+
 // 2026-12-18 scope guard: what a run selects comes from flags, the env gate and CI only; the default is the incremental run.
 // mutant: ["full needs the env gate", "env.TS3_SELFTEST_FULL === '1' || !!env.CI", "true"]
 // mutant: ["default is not incremental", "return { mode: 'incremental', reason: 'default", "return { mode: 'full', reason: 'default"]
 export function scopeDecision(o: { full?: boolean; changed?: boolean; failed?: boolean; carry?: boolean; only?: string[]; list?: boolean }, env: NodeJS.ProcessEnv): { mode: 'full' | 'incremental' | 'explicit'; reason: string; refuse?: string } {
   const gate = env.TS3_SELFTEST_FULL === '1' || !!env.CI, scoped = !!(o.changed || o.failed || o.carry || o.only?.length);
   if (o.full) {
-    if (!gate) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full (full selftest) needs TS3_SELFTEST_FULL=1, which only the main session sets for a fold, master or release gate. Run `node tools/selftest-all.ts` (incremental: only what your diff reaches) or add --failed.' };
+    if (!gate) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full (full selftest) needs TS3_SELFTEST_FULL=1, which only the ts3-merger agent sends, on fold/*, master or release/* (hook-enforced). Run `node tools/selftest-all.ts` (incremental: only what your diff reaches) or add --failed.' };
     if (scoped) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full does not combine with --changed / --failed / --carry / --only' };
     return { mode: 'full', reason: env.TS3_SELFTEST_FULL === '1' ? '--full with TS3_SELFTEST_FULL=1' : '--full in CI' };
   }
@@ -725,6 +740,7 @@ export function scopeDecision(o: { full?: boolean; changed?: boolean; failed?: b
   return { mode: 'incremental', reason: 'default (no --full): only what the diff against the merge base reaches' };
 }
 
+const branchNow0 = () => { try { return execFileSync('git', ['-C', ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(); } catch { return 'HEAD'; } };
 async function main() {
   const { values } = parseArgs({ options: { ci: { type: 'boolean' }, only: { type: 'string', multiple: true }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, timing: { type: 'boolean' }, 'defer-timing': { type: 'boolean' }, changed: { type: 'boolean' }, base: { type: 'string' }, 'no-lock': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'lock-timeout': { type: 'string' }, 'no-pure': { type: 'boolean' }, failed: { type: 'boolean' }, carry: { type: 'boolean' }, 'full-timing': { type: 'boolean' }, full: { type: 'boolean' } } });
   if (values['self-check']) return selfCheck();
@@ -741,7 +757,7 @@ async function main() {
   for (const d of SCAN) walk(join(ROOT, d), files);
   files.sort();
   let sel = values.only?.length ? files.filter(f => values.only!.some(g => matchesGlob(f, g))) : files;
-  const base = values.base ?? process.env.TS3_SELFTEST_BASE ?? 'master';
+  const base = values.base ?? process.env.TS3_SELFTEST_BASE ?? ((values.changed || values.failed) ? defaultBase(ROOT, branchNow0()) : 'master');
   const cache = new Map<string, string>();
   // a selftest dir's text is all its files (run.ts + C# / data it checks)
   const src = (f: string) => {
@@ -770,7 +786,7 @@ async function main() {
   let scopeInfo: { baseSha: string; baseRef: string; reason: string; changedFiles: number; selected: number; total: number; checks: string[] } | undefined;
   if (values.changed || values.failed) {
     let baseSha = '';
-    for (const b of values.base || process.env.TS3_SELFTEST_BASE ? [base] : [base, 'main']) { try { baseSha = execFileSync('git', ['-C', ROOT, 'merge-base', b, 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); if (baseSha) break; } catch { /* next candidate */ } }   // the public repo's default branch is main
+    try { baseSha = execFileSync('git', ['-C', ROOT, 'merge-base', base, 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* reported below */ }
     if (!baseSha) { console.log(`FAIL no merge base of ${base} and HEAD (give --base <ref> or TS3_SELFTEST_BASE); nothing ran`); process.exit(2); }
     // incremental: the diff of the tree under test against the merge base, nothing else (untracked files are not in the tree: git add them)
     const ch = incremental && startTree ? execFileSync('git', ['-C', ROOT, 'diff', '--name-only', baseSha, startTree], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean) : changedFiles(ROOT, base);
@@ -784,6 +800,7 @@ async function main() {
     console.log(`--${values.failed ? 'failed' : 'changed'} vs ${base}: ${ch.length} changed files -> ${pick.size} of ${sel.length} scripts`);
     sel = sel.filter(f => pick.has(f));
     scopeInfo = { baseSha, baseRef: base, reason: scope.reason, changedFiles: ch.length, selected: sel.length, total: files.length, checks: [...sel] };
+    console.log(`base: ${base}${values.base ? ' (--base)' : process.env.TS3_SELFTEST_BASE ? ' (TS3_SELFTEST_BASE)' : ' (nearest of master / main / fold/*)'}`);
     console.log(`scope: ${incremental ? 'incremental' : 'changed+failed'}, ${scope.reason}; base ${base} merge-base ${baseSha.slice(0, 10)}; ${sel.length} checks: ${sel.join(' ')}`);
   }
   const args = new Map(sel.map(f => [f, selfCheckArgs(f, readFileSync(join(ROOT, f), 'utf8'))]));
