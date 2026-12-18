@@ -12,3 +12,7 @@ Fixes: (1) `ModGuard.MgDestroy` lets an owner's `Dispose` cascade destroy its ce
 
 ## Static review
 Destroy queue drains at the next script tick, after the slice leaves `sMgOwn` (docs/51 I-631-16), so the guard keys on the census, not the slice. Mutants: ModGuardCore.cs 67 killed 0 survived, RecloudCore.cs 187 killed 0 survived.
+
+## rc1219 fold2 hollow triage (2026-12-18, bugfix/rc1219-fold2-hollow-1218)
+Pre-mortem: `RcRankNpc` (recloud-npc pick) skipping a lot because `UdKeepers` says a Sim stays there could leave no pick on a world where every lot has a keeper; then the step reports N/A as before (hollow, not a wrong result). The skip only narrows a test pick and never teleports, fakes or saves; household and selected Sims are not touched.
+Static review: the new line sits after `RcWouldRefuse` in the same try block, same `UdOn()` gate as the ClearArea path it mirrors; the pick refused 3x on "a household lives here (desim kept: keep ...)" before. Repro-side changes (clouded-born-bp retryOn "(retry)", save-mbx-npchome-sv held>=6 then listed>=1, sameMaxS guard) are harness only. Not run in game: rerun queues rc1219-{U1-lotlimit,B-bp,B-bpfar}-rerun1-1218.
