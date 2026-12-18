@@ -3,7 +3,7 @@
 //                                              list comes only from `git diff <merge-base(base, HEAD)> <tree>` (tracked + staged content), so one tree + one base = one list. It is
 //                                              printed with the reason; the stamp <tree>.incremental.json records scope + baseSha. gate-check accepts it on lane gates only.
 //   node tools/selftest-all.ts --full          everything (local-only checks run when their data is there). REFUSED unless TS3_SELFTEST_FULL=1 is in the command's environment or CI is set
-//                                              (GitHub Actions, the CI sandbox). The env is only a signal: the hook .claude/hooks/selftest-scope-guard.ts lets just the ts3-merger agent on fold/*, master or release/* send it.
+//                                              (GitHub Actions, the CI sandbox). The env is only a signal: the hook .claude/hooks/selftest-scope-guard.ts lets just the ts3-merger agent on fold/*, merge/*, master or release/* send it.
 //   node tools/selftest-all.ts --ci            skip LOCAL_ONLY self-checks (printed as local-only), as CI does
 //   node tools/selftest-all.ts --only '<glob>'  only matching paths (repo-relative, e.g. 'tools/harness/*.ts'); repeatable
 //   node tools/selftest-all.ts --list          print each script's self-check (args, local-only, none) and exit
@@ -731,7 +731,7 @@ function defaultBase(root: string, branch: string): string {
 export function scopeDecision(o: { full?: boolean; changed?: boolean; failed?: boolean; carry?: boolean; only?: string[]; list?: boolean }, env: NodeJS.ProcessEnv): { mode: 'full' | 'incremental' | 'explicit'; reason: string; refuse?: string } {
   const gate = env.TS3_SELFTEST_FULL === '1' || !!env.CI, scoped = !!(o.changed || o.failed || o.carry || o.only?.length);
   if (o.full) {
-    if (!gate) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full (full selftest) needs TS3_SELFTEST_FULL=1, which only the ts3-merger agent sends, on fold/*, master or release/* (hook-enforced). Run `node tools/selftest-all.ts` (incremental: only what your diff reaches) or add --failed.' };
+    if (!gate) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full (full selftest) needs TS3_SELFTEST_FULL=1, which only the ts3-merger agent sends, on fold/*, merge/*, master or release/* (hook-enforced). Run `node tools/selftest-all.ts` (incremental: only what your diff reaches) or add --failed.' };
     if (scoped) return { mode: 'full', reason: '--full', refuse: 'REFUSED: --full does not combine with --changed / --failed / --carry / --only' };
     return { mode: 'full', reason: env.TS3_SELFTEST_FULL === '1' ? '--full with TS3_SELFTEST_FULL=1' : '--full in CI' };
   }

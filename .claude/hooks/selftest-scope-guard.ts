@@ -1,6 +1,6 @@
 // PreToolUse hook for Bash and PowerShell (2026-12-18, "fast RC gating"; Rodney: only the merger runs full selftests and mutants).
 // Denied unless the call comes from the ts3-merger subagent (PreToolUse input `agent_type` = 'ts3-merger', set only for subagent calls) AND that
-// worktree's branch is fold/*, master or release/* (git -C <input.cwd>), or the hook's environment has CI set:
+// worktree's branch is fold/*, merge/*, master or release/* (git -C <input.cwd>), or the hook's environment has CI set:
 //   - `selftest-all ... --full`            (the full selftest)
 //   - `run-mutants` / `gate-check --run-mutants` without --dry or --self-check   (mutant runs)
 // Denied always: an external `timeout` / wait-process wrapper around selftest-all (it kills the child checks: fake FAILs; use --max-hours / --lock-timeout).
@@ -16,23 +16,26 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const INCR = 'Run the incremental selftest instead: `node tools/selftest-all.ts` (default scope = git diff vs the nearest base; add --failed to rerun only what failed). ';
-export const FULL_BRANCH = /^(fold\/.+|master|release\/.+)$/;
+export const FULL_BRANCH = /^((fold|merge|release)\/.+|master)$/;
 export type Who = { agentType?: string; branch?: string; ci?: boolean };
-// mutant: ["timeout wrapper allowed", "const wrapped = /(?:\\btimeout\\b|\\bwait-process\\b)[^|\\n]*\\bselftest-all\\b/i.test(c);", "const wrapped = false;"]
+// mutant: ["timeout wrapper allowed", "if (wrapped) return", "if (false) return"]
 // mutant: ["full allowed for anyone", "if (full && !gate)", "if (false)"]
 // mutant: ["mutants allowed for anyone", "if (mutants && !gate)", "if (false)"]
 // mutant: ["any branch allowed", "FULL_BRANCH.test(who.branch ?? '')", "true"]
 // mutant: ["any agent allowed", "who.agentType === 'ts3-merger'", "true"]
 export function decide(tool: string | undefined, command: string | undefined, who: Who): string | null {
   if ((tool !== 'Bash' && tool !== 'PowerShell') || !command) return null;
-  const c = command, gate = !!who.ci || (who.agentType === 'ts3-merger' && FULL_BRANCH.test(who.branch ?? ''));
-  const st = /\bselftest-all\b/.test(c);
-  const wrapped = /(?:\btimeout\b|\bwait-process\b)[^|\n]*\bselftest-all\b/i.test(c);
+  const gate = !!who.ci || (who.agentType === 'ts3-merger' && FULL_BRANCH.test(who.branch ?? ''));
+  // only a real invocation counts: quoted text (commit messages, echo) is dropped, then each ;/&&/|| /| segment must START with the tool (env assignments and `node` first)
+  const segs = command.replace(/"[^"]*"|'[^']*'/g, '""').split(/;|&&|\|\|?|\n/).map(x => x.trim());
+  const inv = (s: string, name: string) => new RegExp(`^(?:(?:\\w+=\\S*|\\$env:\\w+\\s*=\\s*\\S+)\\s+)*(?:node(?:\\.exe)?\\s+(?:-\\S+\\s+)*)?\\S*\\b${name}(?:\\.ts)?(?:\\s|$)`).test(s);
+  const st = segs.filter(s => inv(s, 'selftest-all'));
+  const wrap = (s: string) => /^(?:\w+=\S*\s+)*(?:timeout|wait-process)\b/i.test(s), wrapped = segs.some(s => wrap(s) && /\bselftest-all\b/.test(s)) || (st.length > 0 && segs.some(s => /^wait-process\b/i.test(s)));
   if (wrapped) return `selftest scope guard: no external timeout around selftest-all (it kills the child checks, fake FAILs). Use --max-hours / --lock-timeout. ${INCR}`;
-  const full = st && /(?:^|\s)--full(?![\w-])/.test(c);
-  if (full && !gate) return `selftest scope guard: the full selftest (--full) is only for the ts3-merger agent on a fold/*, master or release/* branch (this call: agent ${who.agentType ?? 'main/none'}, branch ${who.branch ?? '?'}). ${INCR}`;
-  const mutants = /\brun-mutants\b/.test(c) && !/(?:^|\s)--(?:dry|self-check)(?![\w-])/.test(c);
-  if (mutants && !gate) return `selftest scope guard: mutant runs are only for the ts3-merger agent on a fold/*, master or release/* branch (this call: agent ${who.agentType ?? 'main/none'}, branch ${who.branch ?? '?'}); lanes run no mutants. Test only what changed.`;
+  const full = st.some(s => /(?:^|\s)--full(?![\w-])/.test(s));
+  if (full && !gate) return `selftest scope guard: the full selftest (--full) is only for the ts3-merger agent on a fold/*, merge/*, master or release/* branch (this call: agent ${who.agentType ?? 'main/none'}, branch ${who.branch ?? '?'}). ${INCR}`;
+  const mutants = segs.some(s => (inv(s, 'run-mutants') || (inv(s, 'gate-check') && /--run-mutants\b/.test(s))) && !/(?:^|\s)--(?:dry|self-check)(?![\w-])/.test(s));
+  if (mutants && !gate) return `selftest scope guard: mutant runs are only for the ts3-merger agent on a fold/*, merge/*, master or release/* branch (this call: agent ${who.agentType ?? 'main/none'}, branch ${who.branch ?? '?'}); lanes run no mutants. Test only what changed.`;
   return null;
 }
 
@@ -58,6 +61,7 @@ function selfCheck() {
   // allow
   allowed('TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full --timing', M);
   allowed('TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full', { agentType: 'ts3-merger', branch: 'master' });
+  allowed('TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full', { agentType: 'ts3-merger', branch: 'merge/scope-guard-1218' });
   allowed('TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full', { agentType: 'ts3-merger', branch: 'release/v0.36' });
   allowed('TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants tools/x.ts', M);
   allowed('TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts tools/x.ts', M);
@@ -72,6 +76,11 @@ function selfCheck() {
   allowed('node tools/harness/run-mutants.ts tools/x.ts --dry');
   allowed('node tools/harness/run-mutants.ts --self-check');
   allowed('git log --full-history');
+  allowed('git commit -m "selftest-all --full gate"');
+  allowed('echo node tools/selftest-all.ts --full; node x.ts --lock-timeout 5');
+  allowed('node tools/x.ts --lock-timeout 5 && node tools/selftest-all.ts');
+  blocked('cd x && node tools/selftest-all.ts --full');
+  blocked('git status; TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts tools/x.ts');
   allowed('node tools/selftest-all.ts --full', {}, 'Read');
   allowed(undefined as unknown as string);
   console.log('selftest-scope-guard self-check ok');

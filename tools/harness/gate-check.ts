@@ -71,8 +71,10 @@ export function checkSelftest(c: Ctx): Row {
   let s = c.stamp('selftest', c.tree), inc = false;
   // 2026-12-18: the default selftest run is incremental (<tree>.incremental.json, scope + baseSha recorded). A lane / RC gate accepts it when there is no full stamp;
   // fold, master and release gates (fullTiming) never read it.
+  // mutant: ["base = head accepted (empty diff)", "&& i.baseSha !== c.head) {", ") {"]
+  // baseSha === head = `--base HEAD`: an empty diff selects nothing and proves nothing. partial is not required (a diff reaching every script is not partial).
   // mutant: ["fold gate reads the incremental stamp", "if (!s && !c.fullTiming) {", "if (!s) {"]
-  if (!s && !c.fullTiming) { const i = c.stamp('selftest', `${c.tree}.incremental`); if (i?.scope === 'incremental' && /^[0-9a-f]{40}$/.test(i.baseSha ?? '') && i.partial) { s = i; inc = true; } }
+  if (!s && !c.fullTiming) { const i = c.stamp('selftest', `${c.tree}.incremental`); if (i?.scope === 'incremental' && /^[0-9a-f]{40}$/.test(i.baseSha ?? '') && i.baseSha !== c.head) { s = i; inc = true; } }
   if (!s) return { check: 'selftest', status: 'FAIL', detail: [`no probe-out/selftest/${c.tree.slice(0, 10)}${c.fullTiming ? '.json' : '(.incremental).json'} (tree of ${c.head.slice(0, 10)}): run ${c.fullTiming ? 'TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full --timing (main session only)' : 'node tools/selftest-all.ts (incremental)'} on exactly this content (an older tree = stale)`] };
   if (s.fail || s.timeout || s.unlisted || (s.partial && !inc) || s.pureViolations) return { check: 'selftest', status: 'FAIL', detail: [`stamp for head: ${JSON.stringify({ fail: s.fail, timeout: s.timeout, unlisted: s.unlisted, partial: s.partial, pureViolations: s.pureViolations })}`] };
   const deferredP = timingDeferredProblem(s);
@@ -417,6 +419,8 @@ async function selfCheck() {
     const lane = checkSelftest(mk({ stamp: st() }));
     ok(lane.status === 'PASS' && /incremental: 12 of 626/.test(lane.detail[0]), `lane / RC gate accepts an incremental stamp: ${lane.detail}`);
     ok(checkSelftest(mk({ stamp: st(), fullTiming: true })).status === 'FAIL', 'fold / master / release gate refuses it');
+    ok(checkSelftest(mk({ stamp: st({ ...inc, partial: false }) })).status === 'PASS', 'incremental stamp that selected every script (not partial) passes');
+    ok(checkSelftest(mk({ head: 'a'.repeat(40), stamp: st() })).status === 'FAIL', 'baseSha = head (--base HEAD, empty diff) refused');
     ok(checkSelftest(mk({ stamp: st({ ...inc, baseSha: undefined }) })).status === 'FAIL' && checkSelftest(mk({ stamp: st({ ...inc, fail: 1 }) })).status === 'FAIL' && checkSelftest(mk({ stamp: st({ ...inc, scope: undefined }) })).status === 'FAIL', 'incremental stamp without baseSha / with a FAIL / without scope refused'); }
   // TIMING deferred: a lane gate accepts it (and says so), a fold / merge / release gate (fullTiming) refuses it with the command to run
   const dst = () => ({ pass: 80, fail: 0, timing: 'deferred', deferred: ['tools/t.ts'] }), lane = checkSelftest(mk({ stamp: dst }));
