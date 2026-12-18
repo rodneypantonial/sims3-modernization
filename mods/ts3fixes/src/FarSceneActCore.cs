@@ -25,6 +25,7 @@ namespace Ts3Fixes
         public const int PBase = 0, PLateNight = 3, PGen = 4, PPets = 5, PShow = 6, PSeasons = 8, PUni = 9, PIsland = 10;
         public const int WWorld = 1, WNeedHh = 2, WDeepSnow = 4;   // flags: the push writes to the world (objects, money, inventory); needs a
                                                                   // household; needs deep snow (Seasons on, snow level Deep)
+        public const int WClub = 8, WMusic = 16;   // a community lot that is open now (LotOpen); music in the floor's room (Music)
         public const int kFailsOff = 3;             // design F7: a row that fails 3 times in a session is off for the session
 
         public sealed class Row
@@ -41,7 +42,12 @@ namespace Ts3Fixes
         const string kO = "Sims3.Gameplay.Objects.", kEnv = "Sims3.Gameplay.Objects.Environment.", kHob = "Sims3.Gameplay.Objects.HobbiesSkills.";
         // Ages: the design's "Who" column where it is narrower than EA's tuning (Read 5 part 2 §3 lists the wider EA ages); farscene
         // itself casts young adults and adults only, so child rows wait for farscenegroup (F5). Hours: from == to = any hour.
-        // Auto: every row is pushed with autonomous = true (PR #3 reads summary; round 4 names no exception).
+        // Auto: every row is pushed with autonomous = true (PR #3 reads summary), except the dance floor: EA's tuning refuses an
+        // autonomous Dance (Read 5 part 2) and EA itself pushes it non-autonomous (round 3), so it goes non-autonomous (laptops' decision,
+        // PR #3 comment 7839353615), still at autonomy priority. A non-autonomous push skips the tuning's disallow-autonomous flag, the
+        // autonomous-only branches of the definition's own test and the autonomous-only target checks of the shared tests (object
+        // blocked, charred, not in world; docs/59 C5), so such a row checks itself before the push: ages and hours as every row, the
+        // lot (WClub: a community lot open now), music in the floor's room (WMusic), the object in the world and not charred (WhyObj).
         public static readonly Row[] kRows = {
             // F7 base rows (PR #3 Read 5 base rows)
             new Row("fishing", PBase, kO + "Fishing.FishingSpot", kO + "Fishing.FishAutonomously" /* [guess] namespace */, true, ATeenUp, 0, 0, TObject, FIa, "FishHere", 0),
@@ -54,7 +60,7 @@ namespace Ts3Fixes
             new Row("workout", PBase, "Sims3.Gameplay.Abstracts.AthleticGameObject", "Sims3.Gameplay.Abstracts.AthleticGameObject+WorkOut", true, ATeenUp, 0, 0, TObject, FIa, "WorkOut", 0),
             new Row("swing", PBase, kEnv + "SwingSet", kEnv + "SwingSet+Swing", true, AC, 0, 0, TObject, FPosture, "SwingingPosture", 0),
             // F8 pack rows (PR #3 Read 5 part 2, rounds 3 and 4). Late Night at night: 20 to 3 h
-            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", true /* the summary; part 2 read a tuning flag against it [awaiting test] */, AYoungUp, 20, 3, TObject, FIa, "DanceSolo", 0),
+            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", false /* tuning refuses autonomous */, AYoungUp, 20, 3, TObject, FIa, "DanceSolo", WClub | WMusic),
             new Row("ln-stereo", PLateNight, kO + "Electronics.Stereo", kO + "Electronics.Stereo+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-dj", PLateNight, kO + "PerformanceObjects.DJTurntable", kO + "PerformanceObjects.DJTurntable+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-barstool", PLateNight, kO + "Seating.ChairBarStool", "Sims3.Gameplay.InteractionsShared.Sit", true, AChildUp, 20, 3, TObject, FPostureIn, "SittingPosture", 0),
@@ -85,11 +91,13 @@ namespace Ts3Fixes
         // K: placements asked, no usable row on the lot, rows skipped (terrain or Sim target, not built), pack rows skipped (pack not
         // installed or farscenepacks off), unresolved rows (type or definition not found), placed beside a row object, no spot
         // beside it, pushed, refused by EA's test, forged pushes refused by go-live rule 3 (farsimForgedPush, must be 0), shown on
-        // the row's own test, failed (no row fade in time), rows switched off, no household (picnic), errors, no deep snow (snowman)
+        // the row's own test, failed (no row fade in time), rows switched off, no household (picnic), errors, no deep snow (snowman),
+        // lot not a community lot or closed (WClub), no music in the floor's room (WMusic), object not in the world or charred (a
+        // non-autonomous row)
         public const int Asked = 0, NoRow = 1, Stub = 2, PackOff = 3, Unresolved = 4, Placed = 5, NoSpot = 6, Pushed = 7, Refused = 8,
-            ForgedPush = 9, Shown = 10, Failed = 11, RowOff = 12, NoHh = 13, Errors = 14, NoSnow = 15, kK = 16;
+            ForgedPush = 9, Shown = 10, Failed = 11, RowOff = 12, NoHh = 13, Errors = 14, NoSnow = 15, NoLot = 16, NoMusic = 17, ObjState = 18, kK = 19;
         public static readonly string[] kName = { "asked", "norow", "stub", "packoff", "unresolved", "placed", "nospot", "pushed", "refused",
-            "farsimForgedPush", "shown", "failed", "rowoff", "nohh", "errors", "nosnow" };
+            "farsimForgedPush", "shown", "failed", "rowoff", "nohh", "errors", "nosnow", "nolot", "nomusic", "objstate" };
         public readonly long[] K = new long[kK];
         public readonly int[] RowShown = new int[kRows.Length], RowFail = new int[kRows.Length], RowTried = new int[kRows.Length];
         readonly bool[] mOff = new bool[kRows.Length];
@@ -112,6 +120,39 @@ namespace Ts3Fixes
             return from < to ? h >= from && h < to : h >= from || h < to;
         }
 
+        // WClub: a community lot, open now when it has hours of operation (Lot.GetHoursOfOperation, Lot.IsOpenVenue). EA's tuning lot
+        // check refused a user-directed dance push at a closed venue (ts3agent dance_together_floor, 2026-11-09) and NPC actors on
+        // residential lots in the user-directed interaction sweep (docs/970), but whether Dance's own tuning carries the same lot rules is
+        // [awaiting test], so the row checks the lot itself
+        // mutant: ["club: residential lot", "community && (!hasHours || openNow)", "(!hasHours || openNow)"]
+        // mutant: ["club: closed venue", "community && (!hasHours || openNow)", "community"]
+        // mutant: ["club: lot without hours refused", "community && (!hasHours || openNow)", "community && openNow"]
+        public static bool LotOpen(bool community, bool hasHours, bool openNow) { return community && (!hasHours || openNow); }
+
+        // WMusic: EA's floor test refuses a non-autonomous Dance when the floor has no music (Read 5 part 2); EA pairs floors with dance
+        // objects by room (docs/253). 1 = a stereo in the floor's room is on; 0 = no dance object in that room; -1 = not known (only
+        // stereos that are off, or other dance objects such as a DJ booth): EA's own test decides, it still runs on this path
+        // [awaiting test: the room rule; whether an off stereo counts as no music]
+        // mutant: ["music: stereo on ignored", "stereoOn ? 1 : anyDanceObj ? -1 : 0", "anyDanceObj ? -1 : 0"]
+        // mutant: ["music: no dance object passes", "stereoOn ? 1 : anyDanceObj ? -1 : 0", "stereoOn ? 1 : -1"]
+        public static int Music(bool anyDanceObj, bool stereoOn) { return stereoOn ? 1 : anyDanceObj ? -1 : 0; }
+
+        // why the picked object of row i cannot take the push: null = push. A non-autonomous push skips the shared tests' autonomous-only
+        // target checks (docs/59 C5: not in the world, charred, blocked), so such a row asks for the first two itself; "blocked" has no
+        // settled meaning in our reads [awaiting test]. music: Music() (-1 = EA's test decides)
+        // mutant: ["non-autonomous row: object not in the world", "!r.Auto && (!inWorld || charred)", "!r.Auto && charred"]
+        // mutant: ["non-autonomous row: charred object", "!r.Auto && (!inWorld || charred)", "!r.Auto && !inWorld"]
+        // mutant: ["autonomous row asks the object state", "!r.Auto && (!inWorld || charred)", "(!inWorld || charred)"]
+        // mutant: ["no music passes", "(r.Flags & WMusic) != 0 && music == 0", "false"]
+        // mutant: ["unknown music refused", "(r.Flags & WMusic) != 0 && music == 0", "(r.Flags & WMusic) != 0 && music <= 0"]
+        public static string WhyObj(int i, bool inWorld, bool charred, int music)
+        {
+            Row r = kRows[i];
+            if (!r.Auto && (!inWorld || charred)) return "objstate";
+            if ((r.Flags & WMusic) != 0 && music == 0) return "nomusic";
+            return null;
+        }
+
         public bool Off(int i) { return mOff[i]; }
 
         // the order rows are asked in: a different first row each time, so one lot shows its rows in turn
@@ -122,7 +163,9 @@ namespace Ts3Fixes
         // mutant: ["terrain rows asked", "if (r.Target != TObject) return \"stub\";", ""]
         // mutant: ["picnic without a household", "(r.Flags & WNeedHh) != 0 && !hasHh", "false"]
         // mutant: ["snowman without deep snow", "(r.Flags & WDeepSnow) != 0 && !deepSnow", "false"]
-        public string Why(int i, bool act, bool packs, bool installed, int age, float h, bool hasHh, bool resolved, bool deepSnow)
+        // mutant: ["club row on a closed or residential lot", "(r.Flags & WClub) != 0 && !lotOpen", "false"]
+        // mutant: ["age and hour not asked", "if (!AgeOk(r.Ages, age) || !HourOk(r.From, r.To, h)) return \"age-hour\";", ""]
+        public string Why(int i, bool act, bool packs, bool installed, int age, float h, bool hasHh, bool resolved, bool deepSnow, bool lotOpen)
         {
             Row r = kRows[i];
             if (!RowOn(r.Pack, act, packs, installed)) return "packoff";
@@ -132,6 +175,7 @@ namespace Ts3Fixes
             if (!resolved) return "unresolved";
             if (!AgeOk(r.Ages, age) || !HourOk(r.From, r.To, h)) return "age-hour";
             if ((r.Flags & WNeedHh) != 0 && !hasHh) return "nohh";
+            if ((r.Flags & WClub) != 0 && !lotOpen) return "nolot";
             return null;
         }
 

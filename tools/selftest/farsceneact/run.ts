@@ -42,6 +42,12 @@ assert.ok(ga.includes('if (IsPlayerSim(s) || IsPlayerDesc(r.D)) return false;'),
 assert.ok(ga.includes('performerHh = p == null || IsPlayerSim(p);'), 'busker: a household performer never counts (tips are money)');
 assert.ok(ga.includes('return A.LooksRight(ScnOutfitOk(s), A.Match(row.FadeBy, ia, posture, inRow, obj, performing, performerHh), s.IsRouting);'), 'row fade: F2 outfit, the row state, not routing');
 assert.ok(ga.includes('SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel == Sims3.Gameplay.Seasons.SnowLevel.Deep'), 'snowman: Seasons on and deep snow');
+// PR #3 comment 7839353615: the dance floor is pushed non-autonomous and checks itself before the push (lot, object state, music)
+assert.ok(ga.includes('snow = FsaDeepSnow(), open = FsaLotOpen(r.L);') && ga.includes('sFsaDef[i] != null, snow, open);'), 'the lot rule reaches Why');
+assert.ok(ga.includes('return A.LotOpen(l.IsCommunityLot, has, has && l.IsOpenVenue());'), 'lot open: community lot and EA venue hours');
+const wo = ga.indexOf('why = A.WhyObj(i, o.InWorld, o.Charred, (row.Flags & A.WMusic) != 0 ? FsaMusic(all, o) : -1);');
+assert.ok(wo > 0 && wo < ga.indexOf('sFsa.RowTried[i]++;') && wo < ga.indexOf('InteractionQueue.Add('), 'object state and music asked before the row is tried and pushed');
+assert.ok(ga.includes('if (why != null) { FsaWhy(why); continue; }') && ga.includes('return A.Music(any, on);'), 'refused object: next row; music from the core');
 const gate = /static bool FsaMayPush\(ScnRec r, int i, InteractionPriorityLevel lvl\) \{ (.*?) \}/.exec(ga);
 assert.ok(gate, 'FsaMayPush found');
 assert.ok(gate![1].includes('return sFsa.PushOk(row, lvl == InteractionPriorityLevel.Autonomous, r.Phase == FarSceneCore.PHidden && r.D.CreatedSim == r.S, !IsPlayerSim(r.S));'), 'go-live rule 3: only the table allow-list (docs/355 §4.2)');

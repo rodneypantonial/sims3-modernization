@@ -43,33 +43,61 @@ static partial class FarSceneActTest
         // Why: usable, pack, stub, unresolved, age or hour, household, off after 3 fails
         A c = new A();
         int fish = A.Find("fishing"), pic = A.Find("picnic"), ocean = A.Find("ocean"), bar = A.Find("ln-bar"), swing = A.Find("swing");
-        Eq("fishing usable", null, c.Why(fish, true, false, true, A.AY, 12f, true, true, true));
-        Eq("fishing table off", "packoff", c.Why(fish, false, true, true, A.AY, 12f, true, true, true));
-        Eq("fishing unresolved", "unresolved", c.Why(fish, true, false, true, A.AY, 12f, true, false, true));
-        Eq("fishing child", "age-hour", c.Why(fish, true, false, true, A.AC, 12f, true, true, true));
-        Eq("swing adult", "age-hour", c.Why(swing, true, false, true, A.AA, 12f, true, true, true));
-        Eq("ocean stub", "stub", c.Why(ocean, true, false, true, A.AY, 12f, true, true, true));
-        Eq("picnic no household", "nohh", c.Why(pic, true, false, true, A.AY, 12f, false, true, true));
-        Eq("picnic household", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, true));
-        Eq("bar day", "age-hour", c.Why(bar, true, true, true, A.AY, 12f, true, true, true));
-        Eq("bar night", null, c.Why(bar, true, true, true, A.AY, 23f, true, true, true));
-        Eq("bar no pack", "packoff", c.Why(bar, true, true, false, A.AY, 23f, true, true, true));
-        Eq("bar packs off", "packoff", c.Why(bar, true, false, true, A.AY, 23f, true, true, true));
+        Eq("fishing usable", null, c.Why(fish, true, false, true, A.AY, 12f, true, true, true, true));
+        Eq("fishing table off", "packoff", c.Why(fish, false, true, true, A.AY, 12f, true, true, true, true));
+        Eq("fishing unresolved", "unresolved", c.Why(fish, true, false, true, A.AY, 12f, true, false, true, true));
+        Eq("fishing child", "age-hour", c.Why(fish, true, false, true, A.AC, 12f, true, true, true, true));
+        Eq("swing adult", "age-hour", c.Why(swing, true, false, true, A.AA, 12f, true, true, true, true));
+        Eq("ocean stub", "stub", c.Why(ocean, true, false, true, A.AY, 12f, true, true, true, true));
+        Eq("picnic no household", "nohh", c.Why(pic, true, false, true, A.AY, 12f, false, true, true, true));
+        Eq("picnic household", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, true, true));
+        Eq("bar day", "age-hour", c.Why(bar, true, true, true, A.AY, 12f, true, true, true, true));
+        Eq("bar night", null, c.Why(bar, true, true, true, A.AY, 23f, true, true, true, true));
+        Eq("bar no pack", "packoff", c.Why(bar, true, true, false, A.AY, 23f, true, true, true, true));
+        Eq("bar packs off", "packoff", c.Why(bar, true, false, true, A.AY, 23f, true, true, true, true));
         Eq("fail 1", false, c.Fail(fish));
         Eq("fail 2", false, c.Fail(fish));
-        Eq("fail 2 still usable", null, c.Why(fish, true, false, true, A.AY, 12f, true, true, true));
+        Eq("fail 2 still usable", null, c.Why(fish, true, false, true, A.AY, 12f, true, true, true, true));
         Eq("fail 3 off", true, c.Fail(fish));
-        Eq("fail 3 off why", "off", c.Why(fish, true, false, true, A.AY, 12f, true, true, true));
+        Eq("fail 3 off why", "off", c.Why(fish, true, false, true, A.AY, 12f, true, true, true, true));
         Eq("fail 4 not off again", false, c.Fail(fish));
         Eq("rowoff once", 1L, c.K[A.RowOff]);
         Eq("failed counted", 4L, c.K[A.Failed]);
-        Eq("other row still on", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, true));
+        Eq("other row still on", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, true, true));
         int snowman = A.Find("seasons-snowman");
-        Eq("snowman no deep snow", "nosnow", c.Why(snowman, true, true, true, A.AC, 12f, true, true, false));
-        Eq("snowman deep snow: still a terrain stub", "stub", c.Why(snowman, true, true, true, A.AC, 12f, true, true, true));
-        Eq("deep snow only gates the snowman", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, false));
+        Eq("snowman no deep snow", "nosnow", c.Why(snowman, true, true, true, A.AC, 12f, true, true, false, true));
+        Eq("snowman deep snow: still a terrain stub", "stub", c.Why(snowman, true, true, true, A.AC, 12f, true, true, true, true));
+        Eq("deep snow only gates the snowman", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, false, true));
         c.Show(pic);
         Eq("shown", 1, c.RowShown[pic]);
+
+        // the dance floor goes non-autonomous (PR #3 comment 7839353615) and checks itself: lot, music, object state, ages, hours
+        int dance = A.Find("ln-dancefloor"), stereo = A.Find("ln-stereo");
+        A.Row df = A.kRows[dance];
+        Eq("dance floor non-autonomous", false, df.Auto);
+        Eq("dance floor club and music", A.WClub | A.WMusic, df.Flags & (A.WClub | A.WMusic));
+        Eq("dance floor open club at night", null, c.Why(dance, true, true, true, A.AY, 23f, true, true, true, true));
+        Eq("dance floor closed or residential", "nolot", c.Why(dance, true, true, true, A.AY, 23f, true, true, true, false));
+        Eq("dance floor by day", "age-hour", c.Why(dance, true, true, true, A.AY, 12f, true, true, true, true));
+        Eq("dance floor teen", "age-hour", c.Why(dance, true, true, true, A.AT, 23f, true, true, true, true));
+        Eq("dance floor child", "age-hour", c.Why(dance, true, true, true, A.AC, 23f, true, true, true, true));
+        Eq("dance floor elder", null, c.Why(dance, true, true, true, A.AE, 1f, true, true, true, true));
+        Eq("dance floor no pack", "packoff", c.Why(dance, true, true, false, A.AY, 23f, true, true, true, true));
+        Eq("lot rule only on club rows", null, c.Why(stereo, true, true, true, A.AY, 23f, true, true, true, false));
+        Eq("lot open: community, no hours", true, A.LotOpen(true, false, false));
+        Eq("lot open: community, open", true, A.LotOpen(true, true, true));
+        Eq("lot open: community, closed", false, A.LotOpen(true, true, false));
+        Eq("lot open: residential", false, A.LotOpen(false, false, true));
+        Eq("lot open: residential with hours", false, A.LotOpen(false, true, true));
+        Eq("music: stereo on", 1, A.Music(true, true));
+        Eq("music: only an off stereo or a DJ", -1, A.Music(true, false));
+        Eq("music: no dance object", 0, A.Music(false, false));
+        Eq("floor ok", null, A.WhyObj(dance, true, false, 1));
+        Eq("floor ok, music not known (EA decides)", null, A.WhyObj(dance, true, false, -1));
+        Eq("floor no music", "nomusic", A.WhyObj(dance, true, false, 0));
+        Eq("floor not in the world", "objstate", A.WhyObj(dance, false, false, 1));
+        Eq("floor charred", "objstate", A.WhyObj(dance, true, true, 1));
+        Eq("autonomous row: EA checks the object", null, A.WhyObj(stereo, false, true, 0));
 
         // fade: outfit, the row's own state, not routing
         Eq("fade", true, A.LooksRight(true, true, false));
@@ -146,13 +174,14 @@ static partial class FarSceneActTest
             if (x.Pack == A.PLateNight && x.Name != "ln-foodtruck") Eq(x.Name + " at night", true, A.HourOk(x.From, x.To, 23f) && !A.HourOk(x.From, x.To, 12f));
         }
         Eq("base rows", baseRows.Length, nBase);
-        foreach (A.Row x in A.kRows) Eq(x.Name + " autonomous (reads summary)", true, x.Auto);
+        foreach (A.Row x in A.kRows) Eq(x.Name + " autonomous (reads summary; the dance floor is not)", x.Name != "ln-dancefloor", x.Auto);
+        foreach (A.Row x in A.kRows) if (!x.Auto) Eq(x.Name + " non-autonomous row checks lot and hours", true, (x.Flags & A.WClub) != 0 && x.From != x.To && x.Target == A.TObject);
         Eq("busker not built (a Sim target)", A.TSim, A.kRows[A.Find("st-busker")].Target);
 
         // counters and the line
         Eq("names", A.kK, A.kName.Length);
         A l = new A();
-        Eq("line idle", "farsceneact: x live=0 asked=0 norow=0 stub=0 packoff=0 unresolved=0 placed=0 nospot=0 pushed=0 refused=0 farsimForgedPush=0 shown=0 failed=0 rowoff=0 nohh=0 errors=0 nosnow=0", l.Line("x", 0));
+        Eq("line idle", "farsceneact: x live=0 asked=0 norow=0 stub=0 packoff=0 unresolved=0 placed=0 nospot=0 pushed=0 refused=0 farsimForgedPush=0 shown=0 failed=0 rowoff=0 nohh=0 errors=0 nosnow=0 nolot=0 nomusic=0 objstate=0", l.Line("x", 0));
         l.RowTried[fish] = 2; l.Show(fish); l.Fail(fish);
         Eq("line row", true, l.Line("x", 1).EndsWith(" fishing=1/1/2"));
         l.Clear();

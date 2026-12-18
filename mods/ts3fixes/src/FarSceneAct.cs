@@ -7,6 +7,9 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.Objects.Decorations;
+using Sims3.Gameplay.Objects.Electronics;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using Sims3.SimIFace.CAS;
@@ -24,7 +27,10 @@ namespace Ts3Fixes
     //      with F2's own rules (FarSceneCore.SpotOk: on the lot, not the household's home, 3 m clear of household-scope Sims; go-live
     //      rule 2 reason scene);
     //   3. the row's EA interaction is pushed on that object at autonomy priority (EA's own test may refuse it) only when FsaMayPush
-    //      allows it (go-live rule 3); otherwise, or when EA refuses, EA chooses as in F2 and F2's fade test applies;
+    //      allows it (go-live rule 3); otherwise, or when EA refuses, EA chooses as in F2 and F2's fade test applies. Every row is
+    //      pushed autonomous except the dance floor (EA's tuning refuses an autonomous Dance; PR #3 comment 7839353615): it asks
+    //      first for a community lot open now (FsaLotOpen), the floor in the world and not charred, and music in the floor's room
+    //      (FsaMusic), the checks a non-autonomous push may skip (FarSceneActCore.WhyObj);
     //   4. a pushed row Sim fades on the row's own test (FsaLooksRight, one hook line in ScnLooksRight): F2's outfit part, the row's
     //      interaction, posture (and its container), the interaction's target, object state, or the watched performer still
     //      performing and not household scope (PR #3 Read 5 round 4), not routing. No row fade in F2's 10 real s = F2 gives up, and the row counts a fail.
@@ -75,15 +81,17 @@ namespace Ts3Fixes
             if (all == null || all.Length == 0) { sFsa.K[A.NoRow]++; return false; }
             int age = FsaAge(r.D.Age), n = A.kRows.Length, start = sFsa.Start();
             float h = SimClock.HoursPassedOfDay;
-            bool packs = ShortcutOn("farscenepacks"), hh = r.D.Household != null, snow = FsaDeepSnow();
+            bool packs = ShortcutOn("farscenepacks"), hh = r.D.Household != null, snow = FsaDeepSnow(), open = FsaLotOpen(r.L);
             for (int j = 0; j < n; j++)
             {
                 int i = (start + j) % n;
                 A.Row row = A.kRows[i];
-                string why = sFsa.Why(i, true, packs, row.Pack < sFsaPack.Length && sFsaPack[row.Pack], age, h, hh, sFsaObj[i] != null && sFsaDef[i] != null, snow);
+                string why = sFsa.Why(i, true, packs, row.Pack < sFsaPack.Length && sFsaPack[row.Pack], age, h, hh, sFsaObj[i] != null && sFsaDef[i] != null, snow, open);
                 if (why != null) { FsaWhy(why); continue; }
                 GameObject o = FsaObjOn(all, sFsaObj[i]);
                 if (o == null) continue;
+                why = A.WhyObj(i, o.InWorld, o.Charred, (row.Flags & A.WMusic) != 0 ? FsaMusic(all, o) : -1);   // a non-autonomous row checks itself
+                if (why != null) { FsaWhy(why); continue; }
                 sFsa.RowTried[i]++;
                 if (!FsaBeside(s, r.L, act, o)) { sFsa.K[A.NoSpot]++; continue; }
                 sFsa.K[A.Placed]++;
@@ -123,6 +131,9 @@ namespace Ts3Fixes
             else if (why == "stub") sFsa.K[A.Stub]++;
             else if (why == "nohh") sFsa.K[A.NoHh]++;
             else if (why == "nosnow") sFsa.K[A.NoSnow]++;
+            else if (why == "nolot") sFsa.K[A.NoLot]++;
+            else if (why == "nomusic") sFsa.K[A.NoMusic]++;
+            else if (why == "objstate") sFsa.K[A.ObjState]++;
         }
 
         // PR #3 Read 5 round 4: the snowman rows need Seasons on and deep snow (EA's tuning availability; a push without it fails
@@ -132,6 +143,37 @@ namespace Ts3Fixes
             try { return Sims3.Gameplay.Seasons.SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel == Sims3.Gameplay.Seasons.SnowLevel.Deep; }
             catch (ResetException) { throw; }
             catch (Exception) { return false; }
+        }
+
+        // WClub rows (the dance floor): a community lot, open now when it has hours (EA's own venue hours, the ones ts3agent venue_hours
+        // reads); a lot EA cannot answer for counts closed
+        static bool FsaLotOpen(Lot l)
+        {
+            try
+            {
+                if (l == null) return false;
+                float open = -1f, close = -1f;
+                bool has = l.GetHoursOfOperation(ref open, ref close);
+                return A.LotOpen(l.IsCommunityLot, has, has && l.IsOpenVenue());
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return false; }
+        }
+
+        // WMusic rows: music for the floor from the dance objects in its room on the lot (EA pairs them by room, docs/253): 1 = a stereo
+        // there is on, 0 = none there, -1 = not known (EA's own test decides) [awaiting test]
+        static int FsaMusic(GameObject[] all, GameObject floor)
+        {
+            bool any = false, on = false;
+            int room = floor.RoomId;
+            foreach (GameObject o in all)
+            {
+                if (o == null || o == floor || o.HasBeenDestroyed || o is DanceFloor || !(o is IDanceable) || o.RoomId != room) continue;
+                any = true;
+                Stereo st = o as Stereo;
+                if (st != null && st.TurnedOn) { on = true; break; }
+            }
+            return A.Music(any, on);
         }
 
         static int FsaAge(CASAgeGenderFlags g)

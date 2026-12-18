@@ -334,6 +334,11 @@ on that object, at autonomy priority, while the Sim is still hidden (opacity 0) 
 unknown-scope Sim. The push goes through EA's own queue test, so EA can still refuse it; a refused push leaves the
 Sim to EA's autonomy, as in §4.1. Anything else our code would push is refused and counted as `farsimForgedPush`,
 which stays 0. A row that fails three times in a session (refused, or no fade on its own test) is off for the session.
+Every row is pushed with autonomous = true except the dance floor: EA's tuning refuses an autonomous `Dance`, so it is
+pushed non-autonomous, still at autonomy priority (PR #3 comment 7839353615). A non-autonomous push skips the tuning's
+disallow-autonomous flag and the autonomous-only parts of EA's tests, so that row checks itself first: ages and hours as
+every row, a community lot that is open now, the floor in the world and not charred, and music in the floor's room
+(`FarSceneActCore.LotOpen`, `Music`, `WhyObj`).
 Nothing else of line 3 changes: no motive write, queue empty at wake, `VisitLot` stays the only push of every other
 reason.
 
