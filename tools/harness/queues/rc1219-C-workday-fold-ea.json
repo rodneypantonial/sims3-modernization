@@ -2743,8 +2743,8 @@
   {
    "id": "sv-workday-resave-off",
    "note": "[est 13 min, not measured] W job C: the same steps with clouding off (control). Short lots only as a note.",
-   "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+   "asi": "game-copy/rc1219-fold-1218-ea169r2/ts3native.asi",
+   "iniBase": "game-copy/rc1219-fold-1218-ea169r2/ts3native.ini",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
@@ -2786,8 +2786,8 @@
   {
    "id": "sv-workday-resave-on",
    "note": "[est 15 min, not measured] W job B (branch test/workday-repro-ea-1213): clouding on, three saves of Baseline-SV each loaded again. Short lots in the saves are a note for the report, not a verdict; whether the saves load is the repro verdict. rc=-21 and the merge line are forbidden.",
-   "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+   "asi": "game-copy/rc1219-fold-1218-ea169r2/ts3native.asi",
+   "iniBase": "game-copy/rc1219-fold-1218-ea169r2/ts3native.ini",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,

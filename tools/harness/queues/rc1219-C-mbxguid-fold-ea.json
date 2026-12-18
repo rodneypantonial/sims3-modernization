@@ -2745,8 +2745,8 @@
    "needs": [
     "deferrableHomes"
    ],
-   "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+   "asi": "game-copy/rc1219-fold-1218-ea169r2/ts3native.asi",
+   "iniBase": "game-copy/rc1219-fold-1218-ea169r2/ts3native.ini",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,

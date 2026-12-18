@@ -2751,8 +2751,8 @@
     "cloudableLots"
    ],
    "note": "rc1219 A2: ip clouded sweep (page in, re-cloud, page in per lot, plants/garden lots included) on the clouding-1216 asi + rc1219-a2 fixes package. FAIL on census differs or unresolved>0 (any lot). Needs quiet machine: no. Splittable with Lenovo by queue.",
-   "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+   "asi": "game-copy/rc1219-fold-1218-ea169r2/ts3native.asi",
+   "iniBase": "game-copy/rc1219-fold-1218-ea169r2/ts3native.ini",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,

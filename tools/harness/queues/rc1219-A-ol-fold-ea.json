@@ -731,8 +731,8 @@
     "cloudableLots"
    ],
    "note": "RC 12-19 A1 page-in stall repro: Steam, full clouded sweep of ol. Lots census-differs objects=502/527 (ol), 12-16 report. Build ts3fixes.package.rc1219-pagein-recloud-1217 (sweep latestInLine + Duet AW34 requeue / not-queued / instate). In a test a page-in that does not land at once is a FAIL even if a retry lands later: logForbid on requeued, not queued, pagein-retry-refused and a counted rc=-7 census=none first line; the sweep job log shows the 'page-in stalled ... state:' line. Correctness only, ~35 min, 90 min cap. Not run.",
-   "asi": "game-copy/rc1219-fold-1218-ea169/ts3native.asi",
-   "iniBase": "game-copy/rc1219-fold-1218-ea169/ts3native.ini",
+   "asi": "game-copy/rc1219-fold-1218-ea169r2/ts3native.asi",
+   "iniBase": "game-copy/rc1219-fold-1218-ea169r2/ts3native.ini",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
