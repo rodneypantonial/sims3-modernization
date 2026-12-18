@@ -41,6 +41,8 @@ assert.ok(sc.includes('|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;'), 't
 assert.ok(sc.includes('ScnHhCm(pos)') && sc.includes('if (!FarSceneCore.Rule2(inView, true)) continue;'), 'the move asks the 3 m household rule and go-live rule 2');
 assert.ok(!/InteractionQueue\.Add|PushSimToLot|FsvPush|LaPush|\.PushInteraction/.test(sc), 'nothing is pushed (go-live rule 3)');
 assert.ok(sc.includes('if (!sLg.BudgetOk(sLgFrame))') && sc.includes('sLg.Spent(sLgFrame);'), 'the docs/325 build budget is the floor\'s');
-const ds = readFileSync(src('DisposeSpread.cs'), 'utf8');
-assert.ok(ds.indexOf('ScnSaveFlush();') > 0 && ds.indexOf('ScnSaveFlush();') < ds.indexOf('try { saved = SaveOrig('), 'the scene flush runs before EA writes');
+const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
+assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
+assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');
+assert.ok(ds.indexOf('FpSaveFlush();') > 0 && ds.indexOf('FpSaveFlush();') < ds.indexOf('try { saved = SaveOrig('), 'FpSaveFlush runs before EA writes');
 console.log('farview: source pins ok');

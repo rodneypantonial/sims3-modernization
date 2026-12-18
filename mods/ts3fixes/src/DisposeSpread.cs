@@ -192,7 +192,6 @@ namespace Ts3Fixes
                 try { DeadRefSavePass(); } catch (Exception) { } // deadrefsweep: cheap final pass, the rest is spread hourly (DeadRefs.cs)
                 SaveFreeze("options"); // docs/412 §3.1: no clouding step starts in EA's pre-write yield (G3); the save barrier (LoadSaveManager forwarders) settles
                 try { BsSavePageIn(); } catch (Exception) { } // born script state: logs what is still held; pages nothing in (docs/370 §64.6, CloudedBornScript.cs)
-                try { ScnSaveFlush(); } catch (Exception) { } // farscene: a fading scene Sim fully visible, a hidden one taken far, before FS-16's flush (FarScene.cs)
                 try { FpSaveFlush(); } catch (Exception) { } // farsimt3: every parked Sim unparked and woken, no task saved inside our sleep (FarSimPark.cs)
                 try { FarSaveFlush(); } catch (Exception) { } // farobjlot: no lot is parked while EA writes (FarSidecar.cs, docs/358 §10)
                 try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
