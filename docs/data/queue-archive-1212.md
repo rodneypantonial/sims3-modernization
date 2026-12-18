@@ -199,3 +199,4 @@ Ten queues inherited from fold/rc1219-1218 failed the gate dry-run (pinned build
 - clouded-1208v-rerun1-1210-{1208x3,1208z,1208zf}, clouded-allon-compare-1210{,-1208w,-1208x}: 12-10 clouded ladder, replaced by the rc1219 clouded queues.
 - clouding-1215-steam{,-clouding-1216-main}: replaced by rc1219-A/B/C rcfold queues.
 - saveload-resave-1214-steam{,-clouding-1216-main}: pins miss fix 86c588d2 (school/gotoworkstale); replaced by rc1219-school-rerun2.
+Same gate (lane gates of china-hold / afrance-until / school-stepsrequire): clouded-sweep-a-1208zf and clouded-sweep-allworlds-1208x3 (12-08 sweeps, pinned builds miss later ledger fixes; replaced by the rc1219 sweep and census queues), rc1219-school-rcfold (replaced by rc1219-school-rerun2-2026-12-18-fold2, pins the superseded set).

@@ -875,3 +875,6 @@ Source: dev PR #3 report (EA quit crash, a freed StateController state after the
 - **Selftest (clouded-sliced-test.h):** kept while marking, freed after; cancel mid-body then a new fiber runs whole; a stale entry naming the fiber in flight is kept; **7 drops inside one collection**: all listed (list grows past 4), none freed while marking or while the mark stack holds an entry with state 0, all 7 freed after, the next body runs whole.
 - **Queue (dry-run OK, not started):** `quit-cancel-1210`, 4 jobs: `quit-sliced-sv-1210` (quitwant/quitstate), `quit-recloud-sv-1210` (recloud-quithold/quitstate), `quit-travel-recloud-sv-1210` (`flushed-by=travel`), `quit-stone-china-1210` (STONEMADE). Needs rewind-spike.exe built (preflight).
 - **Next run:** queue `quit-cancel-1210` (SV quit during a sliced page-in and during a re-cloud drop): `sliced-pagein: cancelled ... why=quit` once, no crash, next load clean.
+
+### Verdict note 2026-12-18 (rc1219b fold)
+`tools/harness/verdict.ts` no longer reads an `Stereo.mLastPlayedStation` state group as a census mismatch (bugfix/rc1219-ol-stereo-1218; the A-ol / A2-ol rerun queues run it on the EA 1.69 kit). Harness only, no game code.

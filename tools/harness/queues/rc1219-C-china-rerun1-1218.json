@@ -3,7 +3,7 @@
   "note": "RERUN1 12-18: hollow repro, not a fix result. fold2 arrival fill finished before the hold step (status left 0 ok 42, hold left 0); the hold guard now accepts left 0 (repros.json clouded-sweep-china/egypt/france, as clouded-static-sample-france). Same builds as rc1219-C-china-rcfold-fold2. RC 12-19 C1 pass 2, NOT RUN. needs quiet machine: no (correctness only). Splittable with Lenovo (one job per queue). Build ts3fixes.rc1219-travel-saves-1217.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219b-fold-1218-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2743,9 +2743,9 @@
         "ts3fixes: travel-hold: board threw X: y"
       ]
     },
-    "^ts3native 0\\.36\\.369-rc1219m ": {
+    "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [
-        "ts3native 0.36.369-rc1219m loaded"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-cc1216 loaded",
@@ -2759,9 +2759,9 @@
     {
       "id": "rc1219-C-china",
       "note": "[est 30 min, not measured] RC 12-19 lane C1 pass 2 diag build: the vacation trip that never leaves after the travel hold (china-clouded-sweep-1215). Read: the two board lines (after hold, ok|refused + reason + per-Sim state hh/cs/ia). PASS = trip arrives; any FAIL names the cause in the board lines. China full clouded sweep (repro clouded-sweep-china) on set clouded-cost-1208x3, exactness only; hollow guard needs cloudableLots, summary requires lots>=1.",
-      "asi": "game-copy/ts3native.asi.rc1219-fold2-1218-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219-fold2-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-1218",
+      "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219b-fold-1218-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2840,7 +2840,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3fixes: travel-hold: board after hold sims=\\d+": 1,
         "^ts3fixes: travel-hold: board (ok|refused) ": 1,
-        "^ts3native 0\\.36\\.369-rc1219m ": 1
+        "^ts3native 0\\.36\\.370-rc1219n ": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
