@@ -7,7 +7,6 @@
     "tools/public-strip-preview.json",
     ".claude/hooks/night-ask-guard.ts",
     ".github/workflows/dev-native.yml",
-    "tools/ci",
     "tools/ghidra/Facts.java",
     "docs/1022-redemptor-ci-builds.md"
   ],
