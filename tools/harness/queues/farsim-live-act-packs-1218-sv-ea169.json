@@ -8,7 +8,7 @@
  "jobs": [
   {
    "id": "sv-farsceneact-tour",
-   "note": "[est 40 min, NOT RUN] F7 farsceneact on farview + farscene, Sunset Valley: off arm (farscene on, farsceneact off: nothing placed), then the two-visit tour with farsceneact on (farscenepacks off). Row stops: pond (fishing), gym (workout), library (reading, chess). Hard fails: a WRONG check (throws), farsimForgedPush, sceneShownEarly, household (player), farsimLateOnScreen moved, an unresolved base row, a stood-down line, a farscene or farsceneact error. Pass by eye: the Sim is first seen casting, on the machine or reading, never walking to it.",
+   "note": "[est 40 min, NOT RUN] F7 farsceneact on farview + farscene, Sunset Valley: off arm (farscene on, farsceneact off: nothing placed), then the two-visit tour with farsceneact on (farscenepacks off). Row stops: pond (fishing), gym (workout), library (reading, chess), a public pool at 15 h picked at tour time (left out when the world has none). Hard fails: a WRONG check (throws), farsimForgedPush, sceneShownEarly, household (player), farsimLateOnScreen moved, an unresolved base row, a stood-down line, a farscene or farsceneact error. Pass by eye: the Sim is first seen casting, on the machine or reading, never walking to it.",
    "asi": "game-copy/ts3native.asi.farsim-live-act-packs-1218-ea169",
    "iniBase": "game-copy/ts3native.ini.farsim-live-act-packs-1218-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.farsim-live-act-packs-1218-ea169",

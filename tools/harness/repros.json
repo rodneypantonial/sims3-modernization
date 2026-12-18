@@ -373420,7 +373420,7 @@
     "bug": "a scene Sim fades in doing whatever EA picked, not the activity the place is for (design: far-Sim liveness F7, base activity table)",
     "fix": "ts3fixes FarSceneAct.cs / FarSceneActCore.cs (farsceneact, F7: a farscene Sim is placed beside a table row object and the row's EA interaction is pushed at autonomy priority; it fades on the row's own test), default off, needs farscene; go-live rule 3 table allow-list (docs/355 §4.2)",
     "save": "menu",
-    "note": "NOT RUN, [not compiled] (2026-12-18). Prefix of farsim-live-view-scene-sv up to the farview read-back, then farscene on and the table off (nothing placed), then farsceneact on (farscenepacks off) and the same two-visit tour: street, gym, library, fishing pond, park at 11 h and 16 h, beach. Row stops: fishing pond (fishing), gym (workout), library (reading, chess). Grill and picnic are read from the status line only (a park grill and a picnic group are not known on these lots); the pool row has no Sunset Valley pool lot id; the swing (EA's ages since PR #3 question 2: child to elder) is read from the status line only; the ocean row is a stub. farscene casts only when a lot in view shows fewer than 2 NPC Sims.",
+    "note": "NOT RUN, [not compiled] (2026-12-18). Prefix of farsim-live-view-scene-sv up to the farview read-back, then farscene on and the table off (nothing placed), then farsceneact on (farscenepacks off) and the same two-visit tour: street, gym, library, fishing pond, park at 11 h and 16 h, beach. Row stops: fishing pond (fishing), gym (workout), library (reading, chess). Grill and picnic are read from the status line only (a park grill and a picnic group are not known on these lots); pool stop at 15 h on both visits: no fixed lot id, the lot is picked when the tour starts (visit pick:community:kpool, the community lot with a public pool with the lowest id; PR #3 question 3, Rodney 2026-12-18: the tester picks), and when the world has none the stop is left out (a livetour: skip line) and the pool row is read from the status line only; the swing (EA's ages since PR #3 question 2: child to elder) is read from the status line only; the ocean row is a stub. farscene casts only when a lot in view shows fewer than 2 NPC Sims.",
     "expect": "off: nothing placed; on: rows shown on their own fade test, fishing, workout, reading and chess each at least once over the two visits; farsimForgedPush 0, sceneShownEarly 0, player 0, farsimLateOnScreen unchanged; ln-bar never asked (farscenepacks off); census twice=0",
     "regexCases": {
       "done=True": {
@@ -373868,6 +373868,13 @@
               "to": 15
             },
             {
+              "name": "pool-1",
+              "kind": "venue",
+              "visit": "pick:community:kpool",
+              "from": 15,
+              "to": 16
+            },
+            {
               "name": "park-1",
               "kind": "venue",
               "visit": "0x7D6F001A00D62480",
@@ -373884,8 +373891,8 @@
           ]
         },
         "max": 600,
-        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
-        "note": "visit 1: street-crossing-1, gym-1, library-1, fishing-pond-1, park-1, beach-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+        "mustMatch": "^live_tour: (7 of 7|6 of 6) places sampled, [1-9][0-9]* samples",
+        "note": "visit 1: street-crossing-1, gym-1, library-1, fishing-pond-1, pool-1 (picked at tour time, left out when the world has no public pool lot), park-1, beach-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
       },
       {
         "cmd": "clock_hour",
@@ -373937,6 +373944,13 @@
               "to": 15
             },
             {
+              "name": "pool-2",
+              "kind": "venue",
+              "visit": "pick:community:kpool",
+              "from": 15,
+              "to": 16
+            },
+            {
               "name": "park-2",
               "kind": "venue",
               "visit": "0x7D6F001A00D62480",
@@ -373953,8 +373967,8 @@
           ]
         },
         "max": 600,
-        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
-        "note": "visit 2: park-2, gym-2, library-2, fishing-pond-2, park-2, beach-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+        "mustMatch": "^live_tour: (7 of 7|6 of 6) places sampled, [1-9][0-9]* samples",
+        "note": "visit 2: park-2, gym-2, library-2, fishing-pond-2, pool-2 (picked at tour time, left out when the world has no public pool lot), park-2, beach-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
       },
       {
         "cmd": "clock_hour",
