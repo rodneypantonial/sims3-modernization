@@ -43,7 +43,7 @@ namespace Ts3Fixes
     // must be 0). HouseholdToo is not read. Nothing of ours is in a save: handed Sims are shown in the save flush (ScnSaveFlush
     // calls YrdFlushHanded first), the rest is F2's flush. No clouding, travel or save code is changed.
     // Lines "farsceneyard: cast|shown|ended|recloud|handed|retaken|back|..." (capped) and "farsceneyard: sum" with each farview
-    // tick. Counter slots: none assigned yet (kYrdSlots -1), 21 wanted (FarSceneYardCore.K).
+    // tick. Counter slots 9941-9961 (kYrdSlots, docs/registry.md `fixes-9941`, PR #3 question 1): FarSceneYardCore.K slot i.
     public static partial class Fixes
     {
         sealed class YrdRec { public ScnRec R; public int State; public long Us; public bool Shown, ReCloud; }
@@ -55,7 +55,7 @@ namespace Ts3Fixes
         static readonly EcEvent sYrdAt = new EcEvent();           // EcSpot's probe state for the home asked last
         static object sYrdWorld;
         static int sYrdProbe, sYrdLines;
-        const int kYrdSlots = -1, kYrdLogCap = 300;
+        const int kYrdSlots = 9941, kYrdLogCap = 300;
         const float kYrdAimHhM = 260f;   // harness aim: a home this far from household Sims (re-cloud refuses near ones) [guess]
 
         static bool YrdOn() { return ShortcutOn("farsceneyard") && ScnOn(); }

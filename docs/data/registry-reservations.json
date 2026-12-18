@@ -14585,6 +14585,16 @@
       "worktree": "/home/<user>/w10/L4"
     },
     {
+      "id": "fixes-9941",
+      "kind": "fixes",
+      "from": 9941,
+      "to": 9961,
+      "by": "duet/farsim-live-yard",
+      "what": "farsceneyard (FarSceneYard.cs, F12 far-Sim liveness): FarSceneYardCore.K mirrored, kYrdSlots",
+      "at": "2026-12-18T22:38:56.380Z",
+      "worktree": "/home/<user>/w10/L6"
+    },
+    {
       "id": "fixes-9989",
       "kind": "fixes",
       "from": 9989,
