@@ -1549,6 +1549,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarSceneLease value="False" />
     <kFarScenePacks value="False" />
     <kFarSceneYard value="False" />
+    <kFarSchoolBus value="False" />
     <kFarView value="False" />
     <kFarViewCars value="False" />
     <kFarWalk value="False" />

@@ -626,6 +626,7 @@ tools/selftest/farreplay/run.ts PURE
 tools/selftest/farrhl1/run.ts PURE
 tools/selftest/farsceneact/run.ts PURE
 tools/selftest/farsceneyard/run.ts PURE
+tools/selftest/farschoolbus/run.ts PURE
 tools/selftest/farsidecar/run.ts PURE
 tools/selftest/farsimlive/run.ts PURE
 tools/selftest/farsimnraas/run.ts PURE

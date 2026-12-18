@@ -2577,6 +2577,7 @@ namespace Ts3Fixes
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)
                 case "farwalk": return Instantiator.kFarWalk;  // FarWalk.cs: far Sims walk across a close settled view (F3, docs/handoff/farsim-liveness-design-1218.md)
                 case "farviewcars": return Instantiator.kFarViewCars;  // FarWalk.cs: cars on the viewed road, frame only (F6)
+                case "farschoolbus": return Instantiator.kFarSchoolBus;  // FarSchoolBus.cs: ambient school bus across a settled road view (F9 option A), nothing saved
                 case "farsimaway": return Instantiator.kFarSimAway;  // Liveness.cs: G1-G3 also take residents of a home that stays out (return-table F2, docs/handoff/far-liveness-f2-1213.md)
                 case "npcpartyhost": return Instantiator.kNpcPartyHostWake;  // Liveness.cs: far NPC party host woken at home (docs/1002 G3)
                 case "clubkeep": return Instantiator.kClubKeep;  // Liveness.cs: Social Clubs ids stay T3 at most (docs/1002 G5)

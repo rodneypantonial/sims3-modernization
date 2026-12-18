@@ -70,8 +70,9 @@ namespace Ts3Fixes
         // From LgFrame (Liveness.cs), every far frame; the work is once a real second.
         static void FwkFrame(long now)
         {
-            bool walk = FwkOn(), cars = FvcOn();
-            if (sFwkModel != sFs || (!walk && !cars)) { if (sFwkCheckUs >= 0 || sFwkLeases.Count > 0) FwkReset(); sFwkModel = sFs; if (!walk && !cars) return; }
+            bool walk = FwkOn(), cars = FvcOn(), bus = FsbOn();   // bus: farschoolbus (FarSchoolBus.cs, F9) shares this view frame
+            FsbGuard(bus);
+            if (sFwkModel != sFs || (!walk && !cars && !bus)) { if (sFwkCheckUs >= 0 || sFwkLeases.Count > 0) FwkReset(); sFwkModel = sFs; if (!walk && !cars && !bus) return; }
             long us = CbNowUs();
             if (sFwkCheckUs >= 0 && us - sFwkCheckUs < FarWalkCore.kCheckUs && us >= sFwkCheckUs) return;
             sFwkCheckUs = us;
@@ -82,6 +83,7 @@ namespace Ts3Fixes
                 FvrSample(us);
                 if (walk) FwkTick(now, us);
                 if (cars) FvcTick(now, us);
+                if (bus) FsbTick(us);
             }
             catch (ResetException) { throw; }
             catch (Exception) { sFwk.K[FarWalkCore.Errors]++; }
