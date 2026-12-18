@@ -1544,8 +1544,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kResetCleanupLog value="False" />
     <kCompatOverwatchShim value="False" />
     <kFarScene value="False" />
+    <kFarSceneAct value="False" />
     <kFarSceneGroup value="False" />
     <kFarSceneLease value="False" />
+    <kFarScenePacks value="False" />
     <kFarView value="False" />
     <kFarViewCars value="False" />
     <kFarWalk value="False" />

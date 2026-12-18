@@ -111,6 +111,7 @@ namespace Ts3Fixes
         static bool ScnLooksRight(ScnRec r, long us)
         {
             Sim s = r.S;
+            bool row; if (FsaLooksRight(s, out row)) return row;   // a farsceneact row Sim fades on its row's own test (FarSceneAct.cs)
             InteractionInstance ii = s.CurrentInteraction;
             InteractionQueue q = s.InteractionQueue;
             bool trans = q != null && q.TransitionInteraction != null, routing = s.IsRouting;
@@ -198,7 +199,7 @@ namespace Ts3Fixes
             s.SetOpacity(0f, 0f);   // the same step as the build
             sScn.K[FarSceneCore.Built]++;
             ScnRec r = new ScnRec(); r.S = s; r.D = d; r.L = lot; r.Spot = spot; r.Us = us;
-            if (!ScnMove(s, lot, act)) { sScn.K[FarSceneCore.NoPlace]++; ScnGiveUp(r, "no-place"); return; }
+            if (!FsaPlace(r, act) && !ScnMove(s, lot, act)) { sScn.K[FarSceneCore.NoPlace]++; ScnGiveUp(r, "no-place"); return; }   // farsceneact first (FarSceneAct.cs)
             sScnL.Add(r);
             ScnLog("cast", r);
             FsgLead(r, us);   // farscenegroup (F5, FarGroup.cs): the lead's friends and household follow on later frames
