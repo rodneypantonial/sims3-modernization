@@ -4946,9 +4946,9 @@ for (const [n, j] of jobs.entries()) {
     const rp = repinBoundary(QUEUE_DIR, resolve(file), jobs.map(x => x.id), n, !!values['dry-run']);
     if (rp) { log(`REPIN: ${rp.set} supersedes this queue's build; stop after ${j.id}, ${rp.remaining!.length} job(s) move to ${rp.repinned}`); appendFileSync(md, `\nStopped after ${j.id}: auto-repin to ${rp.set}; ${rp.remaining!.join(', ')} run from ${basename(rp.repinned)}.\n`); break; }
   }
-  // AI budget (best effort): pause at >= 80% in either window, or at the percent in probe-out/queue/ai-pause-pct (a day's raised line)
+  // AI budget (best effort): pause at >= 80% in either window, or at the percent in probe-out/queue/ai-pause-pct (a day's raised line; read from the main checkout's probe-out/queue, then this worktree's)
   try {
-    const pausePct = (() => { try { return Number(readFileSync(join(ROOT, 'probe-out', 'queue', 'ai-pause-pct'), 'utf8').trim()) || 80; } catch { return 80; } })();
+    const pausePct = (() => { for (const d of [QUEUE_DIR, join(ROOT, 'probe-out', 'queue')]) try { return Number(readFileSync(join(d, 'ai-pause-pct'), 'utf8').trim()) || 80; } catch { /* next */ } return 80; })(); // main checkout's file first: one raised line covers every worktree and kit (2026-12-18, Lenovo sv-workday-resave-on paused at 80%)
     const first = execFileSync(process.execPath, [join(ROOT, 'tools', 'ai-usage.ts'), 'G', j.id], { windowsHide: true, cwd: ROOT }).toString().split(/\r?\n/)[0];
     const u = parseUsage(first);
     log(`ai usage: ${first}`);
