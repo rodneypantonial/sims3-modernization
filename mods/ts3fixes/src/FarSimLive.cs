@@ -67,6 +67,7 @@ namespace Ts3Fixes
 
         static void FslSeen(Sim s)
         {
+            FlsClicked(s);   // farscenelease (F4, FarLease.cs): a clicked or followed Sim keeps no lease
             SimDescription d = s == null || sFs == null ? null : s.SimDescription;
             if (d != null) FslSeenId(d.SimDescriptionId);
         }

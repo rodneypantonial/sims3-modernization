@@ -86,7 +86,7 @@ namespace Ts3Fixes
         {
             Sim s = r.S;
             if (s == null || s.HasBeenDestroyed || r.D.CreatedSim != s) { sScnL.RemoveAt(i); sScn.K[FarSceneCore.Lost]++; return; }
-            if (r.Phase == FarSceneCore.PFading) { if (us - r.Us >= FarSceneCore.kFadeDoneUs) sScnL.RemoveAt(i); return; }
+            if (r.Phase == FarSceneCore.PFading) { if (us - r.Us >= FarSceneCore.kFadeDoneUs) { sScnL.RemoveAt(i); FlsLease(s, r.D, r.L, false); } return; }   // FlsLease: farscenelease (F4, FarLease.cs) takes it over
             if (IsPlayerSim(s)) { sScnL.RemoveAt(i); s.SetOpacity(1f, 0f); sScn.K[FarSceneCore.Player]++; ScnLog("player", r); return; }
             if (CameraController.IsMapViewModeEnabled()) { sScnL.RemoveAt(i); sScn.K[FarSceneCore.MapView]++; ScnGiveUp(r, "map-view"); return; }   // its map tag ignores opacity (PR #3 Read 2)
             s.SetOpacity(0f, 0f);
@@ -174,7 +174,7 @@ namespace Ts3Fixes
 
         static void ScnTry(long us)
         {
-            if (!sScn.MayCast(us, sScnL.Count)) return;
+            if (!sScn.MayCast(us, sScnL.Count) || !FlsRoom()) return;   // FlsRoom (FarLease.cs): leased scene Sims count with F4, cap 8 with F5; both off: true below 4
             Household act = Household.ActiveHousehold;
             Lot home = act != null ? act.LotHome : null, lot = null;
             float h = SimClock.HoursPassedOfDay;
@@ -201,11 +201,14 @@ namespace Ts3Fixes
             if (!ScnMove(s, lot, act)) { sScn.K[FarSceneCore.NoPlace]++; ScnGiveUp(r, "no-place"); return; }
             sScnL.Add(r);
             ScnLog("cast", r);
+            FsgLead(r, us);   // farscenegroup (F5, FarGroup.cs): the lead's friends and household follow on later frames
         }
 
         // farsimfloor's pick rule (LgFloor), for this lot; null = nobody now
         static SimDescription ScnPick(Lot lot)
         {
+            SimDescription back = FlsBack(lot);   // farscenelease (F4, FarLease.cs): pick rule 2, a Sim taken far from this lot comes back first
+            if (back != null) return back;
             List<LivenessCore.Cand> c = new List<LivenessCore.Cand>();
             foreach (ulong id in sFt4.Ids())
             {
@@ -299,6 +302,7 @@ namespace Ts3Fixes
             Sim s = r.S;
             SimDescription d = r.D;
             if (s == null || d == null || s.HasBeenDestroyed || d.CreatedSim != s || IsPlayerSim(s) || IsPlayerDesc(d)) return false;
+            if (!Ft4AgeOk(d)) return FsgTakeAway(s, d);   // farscenegroup (F5, FarGroup.cs): FS-16 holds young adults and adults only; F2's own picks are those
             ulong id = d.SimDescriptionId;
             if (sFt4.Has(id)) return false;
             try
@@ -356,7 +360,7 @@ namespace Ts3Fixes
             {
                 long shown = k[FarSceneCore.Shown] - sScnArm[FarSceneCore.Shown], early = k[FarSceneCore.ShownEarly] - sScnArm[FarSceneCore.ShownEarly];
                 long player = k[FarSceneCore.Player] - sScnArm[FarSceneCore.Player];
-                bool ok = shown > 0 && early == 0 && player == 0 && late == sScnArmLate && sScnL.Count <= FarSceneCore.kMaxLive;
+                bool ok = shown > 0 && early == 0 && player == 0 && late == sScnArmLate && sScnL.Count <= (FsgOn() ? FarLeaseCore.kCapGroup : FarSceneCore.kMaxLive);   // 8 with farscenegroup (F5)
                 r = (ok ? "as expected: " : "WRONG: ") + "shown " + shown + " sceneShownEarly " + early + " player " + player + " farsimLateOnScreen +" + (late - sScnArmLate) + " live " + sScnL.Count;
             }
             DiagLine("farscene check: " + r + " (" + what + ")");

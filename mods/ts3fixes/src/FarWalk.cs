@@ -204,6 +204,7 @@ namespace Ts3Fixes
                 bool ok = FsvPush(s, lot);
                 sFwk.K[ok ? FarWalkCore.Push : FarWalkCore.PushNo]++;
                 if (ok) { FwkLease l = new FwkLease(); l.L = lot; l.StartUs = us; sFwkLeases[x.Id] = l; }
+                if (ok) FlsLease(s, d, lot, true);   // farscenelease (F4, FarLease.cs): back to far once the camera leaves
                 Vector3 e = lot.EntryPoint();
                 FwkLog("farwalk: made sim=0x" + x.Id.ToString("X16") + " kind=" + (x.Kind == FarWalkCore.CVenue ? "venue" : x.Kind == FarWalkCore.CFar ? "far" : "removed")
                     + " lot=0x" + lot.LotId.ToString("X16") + " spot-m=" + (int)FarWalkCore.Dist(spot.x, spot.z, sFvrCentre.x, sFvrCentre.z)
