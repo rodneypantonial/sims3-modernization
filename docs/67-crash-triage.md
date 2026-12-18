@@ -1748,3 +1748,20 @@ Detector (log only, no switch: two lines per world quit, one per fiber creation)
 - `clouded: quit-esp at=clouded-quit|after-vbflush tid sim-tid esp stack=lo-hi on-stack esp-alloc is-fiber cur-fiber main page-fiber
   fiber-top fiber-alloc live on-fiber in-slice dropped main-top` at ClQuitImpl entry and right after the world-quit VbFreeDelay flush (the
   crash's last line). The rerun job sets `[CrashForensics] Enabled=1`.
+
+## 51. EIP 0 from an unregistered internal call, rc1219m `sv-mbx-guid` (2026-12-18, Lenovo, EA 1.69, `[SaveWrite] Enabled=0`)
+
+Dump + ts3native.log of job `rc1219-C-mbxguid-fold-ea` (build `0.36.369-rc1219m`, fold `4ab7930a8c`, asi pinned `game-copy/rc1219-fold-1218-ea169/ts3native.asi`). Copies live in the gitignored `probe-out/crash/lenovo-rc1219-mbxguid-1218/`.
+
+| Fact | Evidence |
+|---|---|
+| ACCESS_VIOLATION reading `0x0`, `eip 0`, thread 13668; `eax = 0x5a180000`, `esp 0x3698a6f4`, `ebp 0x3698a6f8`, `ecx 0x36f91684` | minidump exception stream [verified] |
+| `[esp] = 0x5a18000b` = return into non-module memory (page not in the 1 MB dump); `[ebp] = saved ebp`, `[ebp+4] = 0xE52714` (exe, return into the IC call at `0xE52630`, same function as docs/51 I-950-1's `0xE526C4`), `[ebp+8] = 0`, `[ebp+0xC] = ecx` | stack words [verified] |
+| Shape = the per-signature native-call stub of docs/51 I-950-1 (`push ebp; mov ebp,esp; mov edx,[ebp+8]; mov ecx,[ebp+0xC]; call edx`, 11 bytes to the return): Mono's icall wrapper called a function pointer that is 0 = an internal call nobody registered; the callee takes no argument (result written through `ecx`) | frame layout [verified]; stub bytes [inferred, page not in dump] |
+| ts3native.log: `SKIP clouded: born version 1 ... needs [SaveWrite] Enabled=1`, then last line `clouded: CloudedNative stubs registered (56 icalls, clouding off ...)` | log [verified] |
+
+**Not the clouded refusal mismatch (against the Lenovo's guess).** With clouding refused, `ClReadyMsg` registers the `kClStubs` table (`clouded-stubs.inl`) at ts3fixes' first code-38 ask, and that line is in the log before the crash. A script over fold `4ab7930a8c` compares the 56 `extern` rows of `CloudedNative` (`CloudedBorn.cs`) with the 56 `CL_STUB` rows: none missing [verified, source]. Managed `Cb.*` wrappers and `CloudedRecSkip` (`RsOn`) all test `CbLive()` first, which stays false. So `CxOn` / `VnOn` / `CbSpawnersOn` reaching `CloudedNative` is not the path unless they bypass `Cb.*` (no direct `CloudedNative.` call outside `CloudedBorn.cs` `Cb`/`CbLive`) [verified, grep].
+
+**Owner: ours or a mod icall, class unknown (open).** A no-argument extern on a ts3fixes native class that is registered only when its native feature is on and is not stub-guarded: candidates `AutShadowNative.{Version,IsWorker,IsSimThread,Aborted,ResetAbort,Stopped,Begin,LastRun,ListTypeCount,PairT0,Note}` (`[AutShadow] Enabled=0` in this log, `AutOffload.cs` calls `Stopped()` / `Aborted()` after a `worker` test only), `RecSkipNative`, `LevelPinNative`, `UnseenTableNative`, `EnvOrderNative` (registered at the first pump when on). Per docs/031 §12 the FIRST call of an unregistered icall throws MissingMethodException and later calls jump to 0, so an earlier caught exception from the same call should be in the ts3fixes log / ScriptError xml [inferred]. Player impact: any player with that feature off and the unguarded call reachable; not specific to SaveWrite=0 [inferred].
+
+**Next (not built).** (1) Detector: ts3native fills every ts3fixes icall name it did not register with a logging stub (name + caller) at the first ask, as `kClStubs` does for CloudedNative; the log then names the call on the next hit. (2) Static: list every `InternalCall` extern whose native group is conditional and check each caller for a registered-guard (build-mod already refuses this for Atlas). (3) Ask the Lenovo for the job's ts3fixes log / ScriptError xml: look for `MissingMethodException` before the crash.

@@ -10556,3 +10556,9 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-867-1 | 1025 §3 | The game's Mods\Packages scan runs after the ASI loader and the exe entry point, so a package moved by RmRun at load is not indexed that session | ASI loader before entry point [verified in ts3native.cpp DllMain comment]; package scan timing not read | a run with a listed test package in Mods\Packages: log `moved=1`, package absent from the game's resource log | package not indexed | package indexed | open |
+
+## 1040. rc1219m sv-mbx-guid EIP 0 (2026-12-18, docs/67 §51)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-1040-1 | 67 §51 | The EIP 0 is an unregistered no-arg icall called through Mono's per-signature stub (`[ebp+8]` = 0, caller `0xE52714`), not a CloudedNative call | dump stack words; 56/56 CloudedNative stub rows; stubs line in the log | logging stub per conditional icall group, next hit | names a non-CloudedNative icall | names a CloudedNative row | open |
