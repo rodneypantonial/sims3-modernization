@@ -348075,6 +348075,32 @@
       {
         "cmd": "set_speed",
         "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " held=([6-9]|[1-9][0-9]+) "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "hollow": "rc1219 U1: the far driver took fewer than 6 NPC Sims in 600 s of play, so no NPC home is free of Sims and NpcHomeLift lists none (u1: npc-homes=0 with every home occupied)"
+        },
+        "note": "rc1219 U1 (hollow fix): NpcHomeLift lists only an NPC home with no Sim on it and none referring to it (a live resident refers to its home). The far driver (step above) takes unseen NPCs far over play time; run it at normal speed until it has taken 6, then pause for the census and the first save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
           "speed": "pause"
         },
         "waitS": 2
@@ -348116,6 +348142,17 @@
         },
         "note": "the file was really written, copied with sha256",
         "mustMatch": "^kept Repro-Mbx[A-Z]-\\d\\.sims3 files=\\d+ bytes=\\d+ nhd=.+\\.nhd$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True .* npc-homes=True listed=[1-9][0-9]* ",
+        "note": "rc1219 U1 hollow gate: the first save listed at least one NPC home (the mark line's npc-homes=0 of sv-mbx-npchome-1217-u1 was a hollow run: every home had a Sim on it or referring to it). Counter listed counts homes put on the defer list by NpcHomeLift"
       },
       {
         "cmd": "save_lot",
