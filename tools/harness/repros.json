@@ -375964,5 +375964,641 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "farsim-live-lease-group-sv",
+    "bug": "a scene Sim stays in the world after the camera leaves, and scene Sims come alone (design: far-Sim liveness F4, F5)",
+    "fix": "ts3fixes FarLease.cs / FarLeaseCore.cs (farscenelease, F4: an in-memory lease that ends after 20 real s unseen with no household Sim within 80 m, the Sim taken far and picked first on return) and FarGroup.cs (farscenegroup, F5: up to two friends or NPC household members of a scene lead built 2 m from it), both default off, need farscene",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18, built without a game run, [not compiled] in the game). Same prefix as farsim-live-view-scene-sv. Off arm: farview on, farscene, farscenelease and farscenegroup off (nothing leased or grouped). On arm: all three on, then the tour of farsim-live-view-scene-sv on Monday and Tuesday (street, gym, library, fishing pond, park at 11 h and 16 h, beach): each stop move is the camera leaving a lot, the park at 16 h the return. Then a save under a Repro-* name (leases are memory only, nothing for the save).",
+    "expect": "off: nothing leased or grouped; on: a lease taken far, a group of 2 or more, F2 shown with live at most 8; errors 0, player 0, schoolCast 0, at most 16 leases; after the save the scene list empty, lost 0; census twice=0",
+    "regexCases": {
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=0 triggers=0 budget=0"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=0 open=1 | farscene: now live=0 triggers=0 budget=0",
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
+        ]
+      },
+      "^as expected: farscene off, nothing cast$": {
+        "match": [
+          "as expected: farscene off, nothing cast"
+        ],
+        "noMatch": [
+          "WRONG: farscene on=True built=0",
+          "as expected: farscene off, nothing cast (expect broken)"
+        ]
+      },
+      "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=1 open=0 | farscene: now live=0 triggers=0"
+        ],
+        "noMatch": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=0 open=0 | farscene: now live=0 triggers=0",
+          "WRONG: unknown check or not armed"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "\\| farscene: now live=0 .* lost=0 errors=0 ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=1 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1",
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=2 inViewHidden=1"
+        ]
+      },
+      "^armed: farscenelease: now on=0 .* \\| farscenegroup: now on=0 .* \\(arm\\)$": {
+        "match": [
+          "armed: farscenelease: now on=0 leased=2 walkers=0 taken=1 takeno=0 gone=0 scope=0 ring=0 hh=0 excl=0 click=0 unsafe=0 waitsafe=0 full=0 backpick=0 errors=0 live=2 | farscenegroup: now on=0 pending=0 groups=1 members=2 groups2=1 asked=3 (arm)"
+        ],
+        "noMatch": [
+          "armed: farscenelease: now on=1 leased=2 walkers=0 taken=1 takeno=0 gone=0 scope=0 ring=0 hh=0 excl=0 click=0 unsafe=0 waitsafe=0 full=0 backpick=0 errors=0 live=2 | farscenegroup: now on=1 pending=0 groups=1 members=2 groups2=1 asked=3 (arm)",
+          "WRONG: unknown check (arm)"
+        ]
+      },
+      "^as expected: switches off leased 0 .* members 0 schoolCast 0 player 0 errors 0 live 0 \\(expect broken\\)$": {
+        "match": [
+          "as expected: switches off leased 0 taken 0 backpick 0 groups2 0 members 0 schoolCast 0 player 0 errors 0 live 0 (expect broken)"
+        ],
+        "noMatch": [
+          "WRONG: switches off leased 1 taken 0 backpick 0 groups2 0 members 0 schoolCast 0 player 0 errors 0 live 1 (expect broken)",
+          "as expected: switches off leased 0 taken 0 backpick 0 groups2 0 members 0 schoolCast 0 player 0 errors 1 live 0 (expect broken)"
+        ]
+      },
+      "^armed: farscenelease: now on=1 .* \\| farscenegroup: now on=1 .* \\(arm\\)$": {
+        "match": [
+          "armed: farscenelease: now on=1 leased=2 walkers=0 taken=1 takeno=0 gone=0 scope=0 ring=0 hh=0 excl=0 click=0 unsafe=0 waitsafe=0 full=0 backpick=0 errors=0 live=2 | farscenegroup: now on=1 pending=0 groups=1 members=2 groups2=1 asked=3 (arm)"
+        ],
+        "noMatch": [
+          "armed: farscenelease: now on=1 leased=2 walkers=0 taken=1 takeno=0 gone=0 scope=0 ring=0 hh=0 excl=0 click=0 unsafe=0 waitsafe=0 full=0 backpick=0 errors=0 live=2 | farscenegroup: now on=0 pending=0 groups=1 members=2 groups2=1 asked=3 (arm)"
+        ]
+      },
+      "^as expected: lease leased [1-9][0-9]* taken [1-9][0-9]* backpick [0-9]+ groups2 [0-9]+ members [0-9]+ schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(lease expect fixed\\)$": {
+        "match": [
+          "as expected: lease leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 3 (lease expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: lease leased 4 taken 0 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 3 (lease expect fixed)",
+          "WRONG: lease leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 3 (lease expect fixed)",
+          "as expected: lease leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 1 live 3 (lease expect fixed)",
+          "as expected: lease leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 17 (lease expect fixed)"
+        ]
+      },
+      "^as expected: group leased [0-9]+ taken [0-9]+ backpick [0-9]+ groups2 [1-9][0-9]* members [1-9][0-9]* schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(group expect fixed\\)$": {
+        "match": [
+          "as expected: group leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 3 (group expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: group leased 4 taken 2 backpick 1 groups2 0 members 0 schoolCast 0 player 0 errors 0 live 3 (group expect fixed)",
+          "as expected: group leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 1 player 0 errors 0 live 3 (group expect fixed)",
+          "as expected: group leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 1 errors 0 live 3 (group expect fixed)"
+        ]
+      },
+      "^armed: wait leased [0-9]+ .* schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(wait\\)$": {
+        "match": [
+          "armed: wait leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 0 live 3 (wait)"
+        ],
+        "noMatch": [
+          "armed: wait leased 4 taken 2 backpick 1 groups2 1 members 2 schoolCast 0 player 0 errors 2 live 3 (wait)"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-8]$": {
+        "match": [
+          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 7"
+        ],
+        "noMatch": [
+          "as expected: shown 0 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 2",
+          "WRONG: shown 3 sceneShownEarly 1 player 0 farsimLateOnScreen +0 live 2",
+          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 9"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "farview": true,
+          "farscene": false,
+          "farscenelease": false,
+          "farscenegroup": false
+        },
+        "waitS": 1,
+        "note": "far stack on with the far-on liveness set (farsimfloor, farsimvisitt4, farsimaway, npcpartyhost); farview on, farscene, farscenelease and farscenegroup off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "waitS": 2,
+        "note": "Monday 9:00: one start in every run"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "read-back: farview on=1, no scene Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farscene off, nothing cast$",
+        "note": "OFF arm: farscene off, nothing cast (a WRONG answer throws)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farscenelease: now on=0 .* \\| farscenegroup: now on=0 .* \\(arm\\)$",
+        "note": "base counts; both switches read back off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: switches off leased 0 .* members 0 schoolCast 0 player 0 errors 0 live 0 \\(expect broken\\)$",
+        "note": "OFF arm: farscenelease and farscenegroup off, nothing leased or grouped (a WRONG answer throws)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farscene": true,
+          "farscenelease": true,
+          "farscenegroup": true
+        },
+        "waitS": 2,
+        "note": "on: farscene, farscenelease, farscenegroup"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "base counts for the hard fails (sceneShownEarly, player, farsimLateOnScreen of FS-11)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farscenelease: now on=1 .* \\| farscenegroup: now on=1 .* \\(arm\\)$",
+        "note": "base counts for the hard fails (errors, player, schoolCast); both switches read back on"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Monday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "street-crossing-1",
+              "kind": "street",
+              "visit": "0x7D6F001A00D62480",
+              "at": [
+                1026,
+                43,
+                1026
+              ],
+              "from": 11,
+              "to": 12
+            },
+            {
+              "name": "gym-1",
+              "kind": "venue",
+              "visit": "0x6C11001D27D24720",
+              "from": 12,
+              "to": 13
+            },
+            {
+              "name": "library-1",
+              "kind": "venue",
+              "visit": "0x6C11001CC6D05A30",
+              "from": 13,
+              "to": 14
+            },
+            {
+              "name": "fishing-pond-1",
+              "kind": "venue",
+              "visit": "0x0908001FDB5CDC40",
+              "from": 14,
+              "to": 15
+            },
+            {
+              "name": "park-1",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 16,
+              "to": 17
+            },
+            {
+              "name": "beach-1",
+              "kind": "venue",
+              "visit": "0xF57B0023FE0B9190",
+              "from": 17,
+              "to": 18
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
+        "note": "visit 1: street-crossing-1, gym-1, library-1, fishing-pond-1, park-1, beach-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "read-back after day 1 (park at 11 h and 16 h: the 16 h visit is the return, pick rule 2)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Tuesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            },
+            {
+              "name": "gym-2",
+              "kind": "venue",
+              "visit": "0x6C11001D27D24720",
+              "from": 12,
+              "to": 13
+            },
+            {
+              "name": "library-2",
+              "kind": "venue",
+              "visit": "0x6C11001CC6D05A30",
+              "from": 13,
+              "to": 14
+            },
+            {
+              "name": "fishing-pond-2",
+              "kind": "venue",
+              "visit": "0x0908001FDB5CDC40",
+              "from": 14,
+              "to": 15
+            },
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 16,
+              "to": 17
+            },
+            {
+              "name": "beach-2",
+              "kind": "venue",
+              "visit": "0xF57B0023FE0B9190",
+              "from": 17,
+              "to": 18
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
+        "note": "visit 2: park-2, gym-2, library-2, fishing-pond-2, park-2, beach-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "lease expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: lease leased [1-9][0-9]* taken [1-9][0-9]* backpick [0-9]+ groups2 [0-9]+ members [0-9]+ schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(lease expect fixed\\)$",
+        "note": "ON arm since arm: a scene Sim or walker leased and taken far after the camera left; errors 0, at most 16 leases (a WRONG answer throws)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "group expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: group leased [0-9]+ taken [0-9]+ backpick [0-9]+ groups2 [1-9][0-9]* members [1-9][0-9]* schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(group expect fixed\\)$",
+        "note": "ON arm since arm: a group of 2 or more; player 0, schoolCast 0 (a WRONG answer throws)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-8]$",
+        "note": "F2 since its arm: at least one scene shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, at most 8 scene Sims with groups on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FarLease"
+        },
+        "waitS": 60,
+        "note": "save after the tour, leases memory only; a scratch Repro-* name"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneLeaseCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: wait leased [0-9]+ .* schoolCast 0 player 0 errors 0 live ([0-9]|1[0-6]) \\(wait\\)$",
+        "note": "after the save: errors 0, player 0, schoolCast 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "\\| farscene: now live=0 .* lost=0 errors=0 ",
+        "note": "after the save: the scene list is empty, nothing lost, no error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      }
+    ]
   }
 ]
