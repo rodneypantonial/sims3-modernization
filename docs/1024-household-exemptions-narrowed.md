@@ -88,3 +88,18 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
   never fakes a result for a controlled Sim [verified in the c1/c3/c4 diffs]; selftest `unseenfb` + 6/6 `HouseholdLine` mutants killed.
 - A stale ini sets a dead switch and expects an effect: listed above for retirement; harmless until retired.
 - Counter slots left unused read 0 in dumps; registry cleanup at the fold.
+
+## 3. `npcstallend`: 12 sim-hours for household Sims (Rodney, 2026-12-19)
+
+Branch `bugfix/npcstallend-household-12h-1219`, NOT RUN in game. The deadline still applies to all Sims. NPC: 3 sim-hours as before.
+Household, selected or unknown-scope Sim (`IsPlayerSim`; `HouseholdExempt` is never wider): 12 sim-hours for an autonomous head
+interaction, never for a player-ordered one; an unreadable priority counts as ordered. Reason: 8 household cuts in the rc1219
+logs, all ordinary autonomous activity (work from home 7, painting 1), none a hang.
+
+Ordered = priority level above Autonomous, or `InteractionInstance.Autonomous` false. The second test is needed because EA's
+fun exit lowers a UserDirected loop's priority instead of ending it (docs/719, comment in `NpcLoopExit.cs`), so the level alone
+would turn an order into autonomy midway. Side effect: a non-autonomous push by a script is also kept for these Sims.
+[inferred] A continuation of an ordered activity copies the flag or the priority; check `TryPushAsContinuation` before the fold.
+
+Log lines end with `; household|NPC, priority <level>[ autonomous], limit <n> h`. Counter 4101 now counts ordered household
+interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and the start time is kept.
