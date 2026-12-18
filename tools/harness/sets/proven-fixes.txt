@@ -346,3 +346,5 @@ reachmemofirehh
 #   farwalk farviewcars
 # far-Sim liveness F4 scene lease and F5 scene groups (docs/355, PR #3), default off, new, built from code, not yet run in game (queue farsim-live-lease-group-1218):
 #   farscenelease farscenegroup
+# far-Sim liveness F7 activity table and F8 pack rows (docs/355 §4.2, PR #3), default off, new, built from code, not yet run in game (queues farsim-live-act-packs-1218-sv-ea169, -bp-steam167):
+#   farsceneact farscenepacks

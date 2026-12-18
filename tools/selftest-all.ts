@@ -241,6 +241,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farinst/run.ts': CSC,
   'tools/selftest/farlease/run.ts': CSC,
   'tools/selftest/farrepro/run.ts': CSC,
+  'tools/selftest/farsceneact/run.ts': CSC,
   'tools/selftest/farsimlive/run.ts': CSC,
   'tools/selftest/farsimnraas/run.ts': CSC,
   'tools/selftest/farsimown/run.ts': CSC,
