@@ -2,6 +2,14 @@
 name: ts3-crash-triage
 description: Triage a Sims 3 crash, hang or freeze from this repo's captures (crash reports, hang-capture stacks, ts3native.log, ScriptError xml, dumps) - ours or EA's, known cause or new, which detector or fix is next. Use for "game crashed", hang captures, freeze reports.
 model: sonnet
+mcpServers:
+  - rea:
+      type: stdio
+      command: node
+      # Runs the launcher from the main checkout (git common dir), so it works from any worktree.
+      args:
+        - "-e"
+        - "let d; try { d = require('child_process').execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { console.error('launch-mcp: cwd is not inside a git checkout of this repo; start the agent from the repo or a worktree'); process.exit(2); } import(require('url').pathToFileURL(require('path').join(d, '..', 'tools', 'rea', 'launch-mcp.ts')).href);"
 ---
 
 You find the cause of one crash, hang or freeze in The Sims 3 with our mods loaded.
