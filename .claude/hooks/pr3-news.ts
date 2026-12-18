@@ -56,7 +56,7 @@ function selfCheck(): void {
   add(3, "2026-12-17T11:00:00Z");
   assert.ok(news(ci, "a", "UserPromptSubmit", now).includes("u3"));
   assert.equal(news(ci, "a", "UserPromptSubmit", now), "");
-  cleanup(ci, now + 8 * 24 * HOUR);
+  cleanup(ci, Date.now() + 8 * 24 * HOUR);   // mtimes are real
   assert.equal(readdirSync(join(ci, "pr3-cursors")).length, 0);
   rmSync(ci, { recursive: true, force: true });
   console.log("self-check ok");
