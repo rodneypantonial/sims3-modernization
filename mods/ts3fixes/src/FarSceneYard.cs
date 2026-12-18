@@ -63,7 +63,7 @@ namespace Ts3Fixes
         // every far frame, from VwFrame after ScnFrame (sampled: farview took its sample in this frame)
         static void YrdFrame(bool sampled)
         {
-            if (sYrdWorld != sFs) { sYrdWorld = sFs; sYrdL.Clear(); sYrdLots.Clear(); sYrd.Clear(); sYrdLines = 0; }   // a new world: its Sims went with it
+            if (sYrdWorld != sFs) { sYrdWorld = sFs; sYrdL.Clear(); sYrdLots.Clear(); sYrd.Clear(); sYrdLines = 0; sYrdAimLot = null; sYrdAimed[0] = sYrdAimed[1] = null; }   // a new world: its Sims went with it
             bool on = YrdOn();
             if (!on) { if (sYrdL.Count > 0) { YrdFlushHanded("off"); sYrdL.Clear(); } return; }   // scene recs stay F2's
             long us = CbNowUs();
@@ -323,10 +323,13 @@ namespace Ts3Fixes
 
         // harness (reflect_call Ts3Fixes.Fixes.FarSceneYardCheck "<what>", tour farsim-live-yard-*): "expect broken" = farsceneyard
         // off, nothing cast; "arm" = base counts; "aim 0" / "aim 1" = camera on the nearest / second-nearest NPC home with a resident
-        // to cast, seen from its street side and far from household Sims (test-only camera move); "state" = the counts (no throw,
+        // to cast, seen from its street side and far from household Sims (test-only camera move), "aim back 0" = on the first
+        // again; "state" = the counts (no throw,
         // for polls); "recloud" = re-cloud the home of the newest yard Sim still on it (CloudedBornCheck "recloud:<lot>");
         // "expect fixed" = since arm a yard scene was shown and the hard fails stayed 0 (sceneShownEarly, household scope,
-        // handseen, farsimLateOnScreen of FS-11 [5303]); "expect recloud" = also a re-cloud under a yard Sim and its take.
+        // handseen, farsimLateOnScreen of FS-11 [5303]); "again" / "expect again" = the second visit: shown since arm, or an NPC
+        // Sim still on screen on the home aimed last (the same Sim found again); "expect recloud" = also a re-cloud under a yard
+        // Sim and its take.
         // A WRONG answer throws, so the repro step fails.
         static long[] sYrdArm, sYrdArmScn;
         static int sYrdArmLate;
@@ -339,14 +342,17 @@ namespace Ts3Fixes
             else if (what == "arm") { sYrdArm = (long[])k.Clone(); sYrdArmScn = (long[])sScn.K.Clone(); sYrdArmLate = late; r = "armed: " + YrdLine("now") + " on=" + (YrdOn() ? 1 : 0); }
             else if (what == "state") r = YrdLine("now") + " on=" + (YrdOn() ? 1 : 0);
             else if (what == "aim 0" || what == "aim 1") r = YrdAim(what == "aim 1" ? 1 : 0);
+            else if (what == "aim back 0") r = sYrdAimed[0] != null && !CbOut(sYrdAimed[0]) ? YrdCam(sYrdAimed[0], -1, 1) : "farsceneyard: aim REFUSED no first home, or it is out";
             else if (what == "recloud") r = YrdRecloudOp();
-            else if (sYrdArm == null || (what != "expect fixed" && what != "expect recloud")) r = "WRONG: unknown check or not armed";
+            else if (what == "again") { long sh = sYrdArm == null ? 0 : k[YC.Shown] - sYrdArm[YC.Shown]; int on = YrdOnLot(sYrdAimLot); r = "farsceneyard: again shown " + sh + " onlot " + on + " ok=" + (sh > 0 || on > 0 ? 1 : 0); }
+            else if (sYrdArm == null || (what != "expect fixed" && what != "expect again" && what != "expect recloud")) r = "WRONG: unknown check or not armed";
             else
             {
                 long shown = k[YC.Shown] - sYrdArm[YC.Shown], rc = k[YC.ReCloud] - sYrdArm[YC.ReCloud], back = k[YC.ReTaken] - sYrdArm[YC.ReTaken];
                 long early = sScn.K[FarSceneCore.ShownEarly] - sYrdArmScn[FarSceneCore.ShownEarly], seen = k[YC.HandSeen] - sYrdArm[YC.HandSeen];
                 long player = k[YC.Player] - sYrdArm[YC.Player] + sScn.K[FarSceneCore.Player] - sYrdArmScn[FarSceneCore.Player];
-                bool ok = shown > 0 && early == 0 && player == 0 && seen == 0 && late == sYrdArmLate && (what == "expect fixed" || (rc > 0 && back > 0));
+                bool any = shown > 0 || (what == "expect again" && YrdOnLot(sYrdAimLot) > 0);
+                bool ok = any && early == 0 && player == 0 && seen == 0 && late == sYrdArmLate && (what != "expect recloud" || (rc > 0 && back > 0));
                 r = (ok ? "as expected: " : "WRONG: ") + "shown " + shown + " recloud " + rc + " retaken " + back + " sceneShownEarly " + early + " player " + player
                     + " handseen " + seen + " farsimLateOnScreen +" + (late - sYrdArmLate) + " (" + what + ")";
             }
@@ -379,14 +385,25 @@ namespace Ts3Fixes
                 l.Insert(at, h); dl.Insert(at, dd);
             }
             if (n >= l.Count) return "farsceneyard: aim REFUSED " + l.Count + " home(s) with a resident to cast";
-            Lot pick = l[n];
+            sYrdAimed[n] = l[n];
+            return YrdCam(l[n], (int)dl[n], l.Count);
+        }
+
+        // test-only: the camera 12 m out from the home's entry, 25 m up, aimed at its centre
+        static string YrdCam(Lot pick, int dist, int homes)
+        {
+            sYrdAimLot = pick;
             Vector3 ctr = pick.GetCenterPosition(), e = pick.EntryPoint();
             float dx = e.x - ctr.x, dz = e.z - ctr.z, len = (float)Math.Sqrt(dx * dx + dz * dz);
             if (len < 1f) { dx = 0f; dz = -1f; len = 1f; }
             float ex = e.x + dx / len * 12f, ez = e.z + dz / len * 12f, ty = World.GetTerrainHeight(ctr.x, ctr.z);
             CameraController.SetPositionAndTarget(new Vector3(ex, Math.Max(World.GetTerrainHeight(ex, ez), ty) + 25f, ez), new Vector3(ctr.x, ty, ctr.z));
-            return "farsceneyard: aim lot=0x" + pick.LotId.ToString("X16") + " dist=" + (int)dl[n] + " homes=" + l.Count;
+            return "farsceneyard: aim lot=0x" + pick.LotId.ToString("X16") + " dist=" + dist + " homes=" + homes;
         }
+
+        static Lot sYrdAimLot;
+        static readonly Lot[] sYrdAimed = new Lot[2];   // the homes "aim 0" / "aim 1" picked, for "aim back 0"
+        static int YrdOnLot(Lot l) { int n = 0; if (l != null) foreach (Sim s in LotManager.Actors) if (s != null && s.LotCurrent == l && VwShownNpc(s)) n++; return n; }
 
         // test-only: re-cloud the home of the newest yard Sim that still stands on it (the existing re-cloud op, not ours)
         static string YrdRecloudOp()
