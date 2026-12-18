@@ -1,5 +1,5 @@
 {
-  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand. Redemptor dev CI (docs/1022: .github/workflows/dev-native.yml, tools/ci, tools/ghidra/Facts.java) runs only on the private dev repo and stays off the public tree (2026-12-16).",
+  "why": "Private list of what stays off the public repo; publish-public.ts applies it to the temp clone and removes this file there. Repro GIF tool: held back until Rodney calls it finished. To release it, delete its rules here. Rules with \"match\" cover every queue, so a new queue with a recordGif key or note needs no rule of its own. Atlas docs, queues and results are public since 2026-12-03 (Rodney); Atlas binaries and kits stay off (publish-public.ts refuses .asi/.zip/... tree files). banned also stops OpenBarrio name rows copied from the local game-copy/names list (provenance tags), since OpenBarrio names stay local. The anim_* rules: the same, names that reached two docs by hand. Redemptor dev CI (docs/1022: .github/workflows/dev-native.yml, tools/ci, tools/ghidra/Facts.java) runs only on the private dev repo and stays off the public tree (2026-12-16). tools/selftest-inputs.json (traced read sets, docs/1015 §12): the repro-gif.ts entry and its read in queue.ts go via edits.",
   "remove": [
     "tools/harness/repro-gif.ts",
     ".claude/skills/ts3-repro-gif",
@@ -7,7 +7,6 @@
     "tools/public-strip-preview.json",
     ".claude/hooks/night-ask-guard.ts",
     ".github/workflows/dev-native.yml",
-    "tools/ci",
     "tools/ghidra/Facts.java",
     "docs/1022-redemptor-ci-builds.md"
   ],
@@ -54,7 +53,7 @@
       ],
       [
         "agent scratch folder",
-        "^\\.claude/(?!skills/|agents/|commands/)"
+        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news)\\.ts$)"
       ]
     ]
   },
@@ -386,6 +385,19 @@
         [
           "sims3-modernization[(]-dev[)][?]",
           "sims3-modernization(-private)?"
+        ]
+      ]
+    },
+    {
+      "file": "tools/selftest-inputs.json",
+      "replace": [
+        [
+          "^ *\"tools/harness/repro-gif\\.ts\": \\{.*\\r?\\n",
+          ""
+        ],
+        [
+          "\"tools/harness/repro-gif\\.ts\":\"[0-9a-f]*\",",
+          ""
         ]
       ]
     }

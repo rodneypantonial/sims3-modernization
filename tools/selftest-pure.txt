@@ -74,6 +74,7 @@ tools/product-names.ts
 tools/release-features.ts
 tools/release/atlas-kit.ts
 tools/retail-port-check.ts
+tools/rea/launch-mcp.ts
 tools/rtdata-decode.ts
 tools/selftest/ageupabort/run.ts
 tools/selftest/ageupswap/run.ts

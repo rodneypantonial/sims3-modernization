@@ -245,7 +245,7 @@ async function main(v: Record<string, any>) {
   return process.exitCode ?? (crashes || stopWhy || runnerFail ? 1 : 0);
 }
 
-function selfCheck() {
+async function selfCheck() {
   const d = mkdtempSync(join(tmpdir(), 'apex-run-'));
   try {
     assert.deepEqual(armsPlan(['with', 'alone'], 5), ['with', 'alone', 'with', 'alone', 'with']);
@@ -291,11 +291,14 @@ function selfCheck() {
     assert.equal(restoreBin(mk, s => lines.push(s), db, () => {}), true);
     assert.ok(!existsSync(join(bin, 'ts3native.ini')) && lines.some(l => l.startsWith('WARN')), lines.join(' | '));
     // killTree ends a live child (proctree)
-    const kc = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { windowsHide: true, stdio: 'ignore' }); killTree(kc);
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
-    let alive = true; try { process.kill(kc.pid!, 0); } catch { alive = false; }
-    if (alive) { try { process.kill(kc.pid!, 'SIGKILL'); } catch { /* gone */ } }
-    assert.ok(!alive, 'killTree ends the child');
+    // wait for the exit event: on Linux a killed child stays a zombie (kill(pid, 0) still finds it) until the event loop reaps it
+    const kc = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { windowsHide: true, stdio: 'ignore' });
+    let to: NodeJS.Timeout | undefined;
+    const ended = new Promise<boolean>(r => { kc.once('exit', () => { clearTimeout(to); r(true); }); to = setTimeout(() => r(false), 5000); });
+    killTree(kc);
+    const gone = await ended;
+    if (!gone) kc.kill('SIGKILL');
+    assert.ok(gone, 'killTree ends the child');
     console.log('apex-run self-check ok');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }
@@ -305,7 +308,7 @@ if (import.meta.main) {
     'apex-repo': { type: 'string' }, job: { type: 'string' }, 'apex-asi': { type: 'string' }, variant: { type: 'string' }, ab: { type: 'boolean' }, profiler: { type: 'string' }, 'keep-saves': { type: 'boolean' },
     release: { type: 'boolean' }, ts3native: { type: 'string' }, ini: { type: 'string' }, 'no-ts3native': { type: 'boolean' }, loads: { type: 'string' }, arms: { type: 'string' },
     'stop-on-crash': { type: 'boolean' }, 'ok-bisect': { type: 'boolean' }, tag: { type: 'string' }, 'dry-run': { type: 'boolean' }, restore: { type: 'boolean' }, 'self-check': { type: 'boolean' } } });
-  if (values['self-check']) selfCheck();
+  if (values['self-check']) await selfCheck();
   else if (values.restore) process.exit(restoreCmd());
   else process.exit(await main(values));
 }
