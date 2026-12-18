@@ -5,7 +5,7 @@
 //        a package that is not on disk (e.g. a published asset): the hash as published, tuning from build-fixes.ts at <c>
 //   node tools/builds.ts add <file> --kind apex --name apex.<tag>|ts3wrap.<tag> [--version v] [--commit c] [--note ...]
 //        an Apex Radiance fork build (ApexRadiance.asi or ts3wrap.exe): sha only; version from --version or the binary's "Apex Radiance X.Y.Z"
-//   node tools/builds.ts add <file> --name ts3native.ini.<set>|ts3agent.package.<set> [--kind ini|ts3agent] [--commit c] [--note ...]
+//   node tools/builds.ts add <file> --name ts3native.ini.<set>|ts3agent.package.<set> [--kind ini|ts3agent] [--commit c] [--allow-minimal] [--note ...]
 //        an ini or agent package: sha only; the name gives the kind
 //   node tools/builds.ts check <file> --expect <name>                            exit 1 when the file is not that build
 //   add of a set build (ts3native.asi/ini, ts3fixes, ts3agent .<set>) stamps a lineage: --lineage <l>, else the set's own (or its base
@@ -163,11 +163,13 @@ export function lineageOf(set: string): string | undefined {
 // add: explicit --lineage, else an entry of the same set (or of its base set, for <set>-<variant>), else lineageOf
 // an ini and an agent package carry no version or tuning: the name says the kind; '' = it fits, else why add refuses
 export const plainKind = (name: string) => name.startsWith('ts3native.ini.') ? 'ini' as const : name.startsWith('ts3agent.package.') ? 'ts3agent' as const : undefined;
-export function plainProblem(name: string, buf: Buffer, kind?: string): string {
+export function plainProblem(name: string, buf: Buffer, kind?: string, allowMinimal = false): string {
   const want = plainKind(name);
   if (kind !== undefined && kind !== want) return `--kind ${kind} needs a name ${kind === 'ini' ? 'ts3native.ini' : 'ts3agent.package'}.<set>`;
   const dbpf = buf.toString('latin1', 0, 4) === 'DBPF';
   if (want === 'ini' && (dbpf || !/^\[EaCrashFixes\]/m.test(buf.toString('latin1')))) return 'not a ts3native.ini (no [EaCrashFixes] section)';
+  // the CI minimal EA ini (tools/ea-ini.ts ts3native-ea169.ini) zeroes every key incl. [SaveWrite] Enabled: a kit with it makes clouded refuse (2026-12-18 rc1219-fold-ea169)
+  if (want === 'ini' && !allowMinimal && /ea169/.test(name) && /^\[SaveWrite\][^\[]*^\s*Enabled\s*=\s*0\b/m.test(buf.toString('latin1'))) return 'the CI-minimal ini ([SaveWrite] Enabled=0): kits ship ts3native-ea169-rc.ini (--allow-minimal to override)';
   return want === 'ts3agent' && !dbpf ? 'not a package (no DBPF header)' : '';
 }
 export function lineageFor(db: { name: string; lineage?: string }[], set: string, setOf: (n: string) => string | undefined, explicit?: string): string | undefined {
@@ -274,6 +276,9 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.match(plainProblem('ts3native.ini.s', pkg, 'ini'), /not a ts3native\.ini/);
       assert.match(plainProblem('ts3native.ini.s', Buffer.from('[Other]\n')), /not a ts3native\.ini/);
       assert.match(plainProblem('ts3agent.package.s', ini), /not a package/);
+      const minIni = Buffer.from('[EaCrashFixes]\nA=0\n[SaveWrite]\nEnabled=0\n[Clouded]\nBorn=0\n'), rcIni = Buffer.from('[EaCrashFixes]\nA=1\n[SaveWrite]\nEnabled=1\n[Clouded]\nBorn=0\n');
+      assert.match(plainProblem('ts3native.ini.s-ea169', minIni), /CI-minimal/);
+      assert.equal(plainProblem('ts3native.ini.s-ea169', rcIni) + plainProblem('ts3native.ini.s-ea169', minIni, undefined, true) + plainProblem('ts3native.ini.s', minIni), '');
     }
     { // add derives or inherits a lineage (docs/1014 #6)
       assert.deepEqual(['rc-v034-1211c', 'rc-final-1211', 'master-1116b', 'm1212c', 'rel033', 'm1203dm1', 'eam1203sg', 'earc-v034-1211b', 'earc-fire1211', 'clouded-cost-1208z', 'clouded-integ-1205b2', 'recloud-rc1l-1205', 'clouded-rhquery-off-1205', '0311', 'lane', 'clouded-1207r1b', 'clouded-1208z-fix-1212c', 'clouded-1208l-ea169-sp-fix2', 'pkglock-ea169-1209', 'odd-ea169-x'].map(lineageOf),
@@ -320,7 +325,7 @@ if (process.argv[1]?.endsWith('builds.ts')) {
         const version = opt('version') ?? apexVersion(buf);
         entry = { name, kind: 'apex', sha256: sha256(buf), ...(version && { version }), ...(commit && { commit }), created, ...(note && { note }) };
       } else if (plainKind(name) || ['ini', 'ts3agent'].includes(opt('kind')!)) {
-        const why = plainProblem(name, buf, opt('kind'));
+        const why = plainProblem(name, buf, opt('kind'), args.includes('--allow-minimal'));
         if (why) { console.error(`add: ${file}: ${why}`); process.exit(2); }
         entry = { name, kind: plainKind(name)!, sha256: sha256(buf), ...(commit && { commit }), created, ...(note && { note }) } as Build;
       } else if (opt('kind') !== undefined) { console.error(`add: --kind ${opt('kind')}: only apex, ini or ts3agent for a file (ts3fixes for add -)`); process.exit(2); }
