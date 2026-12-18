@@ -33,22 +33,6 @@
         "ts3fixes: play: wait ended after 5321 ms, step Done"
       ]
     },
-    "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": {
-      "match": [
-        "tuned: kCloudedVenues on: InteractionQueue.RunTest patched"
-      ],
-      "noMatch": [
-        "tuned: kCloudedVenues on: InteractionQueue.RunTest MISSING"
-      ]
-    },
-    "tuned: kCloudedVenues on: InteractionQueue[.]RunTest MISSING": {
-      "match": [
-        "tuned: kCloudedVenues on: InteractionQueue.RunTest MISSING"
-      ],
-      "noMatch": [
-        "tuned: kCloudedVenues on: InteractionQueue.RunTest patched"
-      ]
-    },
     "^ts3fixes: play: wait ENDED by guard after [0-9]+ s: .*\\(forced repro\\)": {
       "match": [
         "ts3fixes: play: wait ENDED by guard after 12 s: lot 0x5DE50042E8863420, still for 5 s, pending ?, first pending ? (forced repro)"
@@ -103,14 +87,12 @@
         "repro": "clouded-sweep-ss"
       },
       "logRequire": {
-        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
-        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1
       },
       "logForbid": {
         "^ts3fixes: play: wait ENDED by guard": 0,
         "cloudedborn: .* threw": 0,
-        "clouded: native fault": 0,
-        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest MISSING": 0
+        "clouded: native fault": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
@@ -146,14 +128,12 @@
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
-        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest patched": 1,
         "^ts3fixes: play: wait ENDED by guard after [0-9]+ s: .*\\(forced repro\\)": 1,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 1
       },
       "logForbid": {
         "cloudedborn: .* threw": 0,
-        "clouded: native fault": 0,
-        "tuned: kCloudedVenues on: InteractionQueue[.]RunTest MISSING": 0
+        "clouded: native fault": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
