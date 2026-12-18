@@ -88,7 +88,7 @@ namespace Ts3Fixes
         // Needs a task that can yield. True = every lot is in (or the player was asked before), false = no progress any more.
         static bool ThHold(string why)
         {
-            if (!ThOn() || !ThWork()) return true;
+            if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
@@ -137,7 +137,11 @@ namespace Ts3Fixes
                 sThBusy = true; sThOk = false;
                 sThTask = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThTask));
             }
-            while (sThBusy && Simulator.GetProxy(sThTask) != null) Simulator.Sleep(0);
+            // ThTask's finally ends sThBusy; the proxy test only catches a task destroyed before it ran, after a grace (rc1219: the task
+            // was disposed with no hold line and the trip was cancelled silently; a proxy that is not there yet must not end the wait)
+            int w0 = System.Environment.TickCount;
+            while (sThBusy && (Simulator.GetProxy(sThTask) != null || unchecked(System.Environment.TickCount - w0) < 5000)) Simulator.Sleep(0);
+            if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
 
@@ -216,7 +220,7 @@ namespace Ts3Fixes
             public static bool BoardHook(Household household, List<Sim> sims, WorldName world, bool move)
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
-                if (!ThWaitTry("travel")) return false;
+                if (!ThWaitTry("travel")) { ThLog("board refused by the hold " + BoardState(household, sims)); return false; }
                 SaveFreeze("travel");   // no lot leaves again before the travel save
                 ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
                 bool go = false;
