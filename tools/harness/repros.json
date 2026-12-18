@@ -192421,9 +192421,6 @@
           "everyS": 2,
           "maxS": 60
         },
-        "expectLog": [
-          "recloud out lot=0x[0-9A-F]{16}"
-        ],
         "note": "the visitor home is clouded while it is away (harness op recloud:0x<home>; a refusal names why and the poll times out: fix-fast)"
       },
       {
@@ -192443,10 +192440,7 @@
           "autonomous": false
         },
         "waitS": 60,
-        "expectLog": [
-          "cloudedborn: native-defer kind=pagein lot=0x[0-9A-F]{16} depth=[1-9]"
-        ],
-        "note": "the visitor walks off the household lot (UserDirected GoToCommunityLot): VisitSituation.OnSimLeavingLot -> MakeSimGoHome with its home clouded, inside event 0x11; expectLog = early FAIL when no native-defer line after 60 s"
+        "note": "the visitor walks off the household lot (UserDirected GoToCommunityLot): VisitSituation.OnSimLeavingLot -> MakeSimGoHome with its home clouded, inside event 0x11; the native-defer line is checked by the job's logRequire at the end (expectLog removed 2026-12-18: the repro runner ignores it, profile runner only)"
       },
       {
         "cmd": "reflect_call",

@@ -138,8 +138,7 @@ reachmemofirehh
 #   casoccultlog castintreset
 # docs/699 stalelevel (player log 1210c), default off, NOT RUN in game (no repro reaches a pinned level); hudselectkeep (forced repro hudselectkeep-check) moved to default ON in v0.3.5; stalelevellog is log only:
 #   stalelevel stalelevelhh stalelevellog
-# Dalexlol PR 2026-11-20 (docs/202 §3.10), default off: unseenhouseboatview, a scope-rule change never run in game (unseenfbghost, unseenfbnosync, safespotplanyield are ON by default, natural play only, no off/on verdict):
-#   unseenhouseboatview
+# Dalexlol PR 2026-11-20 (docs/202 §3.10): unseenhouseboatview moved to default ON in 1208t (1ea993c1f4), so no longer listed (unseenfbghost, unseenfbnosync, safespotplanyield are ON by default too)
 # Dalexlol PRs #503 / #490 (import 2026-11-20), default off by choice (gohomeshell: apartment arrivals, test with LotLevelPastEnd; spawnoffworld: Rodney call):
 #   gohomeshell spawnoffworld
 # docs/674 (route worker carve-out 2026-11-20), default off, ran in game on the combo branch only (s163-s166 compare runs):
