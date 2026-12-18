@@ -139,7 +139,7 @@ function proofValue(n: string, row: any): number | undefined {
   }
   return vals.length ? Math.max(...vals) : undefined;
 }
-const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
+const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|(?<!\b(?:no|0|without) )ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
 const same = (a: unknown, b: unknown) => String(a).replace(/\\/g, '/') === String(b).replace(/\\/g, '/');
@@ -364,6 +364,7 @@ function selfTest() {
     [misKey, ['wdMismatch', 'fixes:wd_mismatch', 'verify_diff', 'fixes:jit_verify_diff', 'wdDiff', 'wdDiverge', 'dfMisA', 'autshadow_a2'], ['dfMissRec', 'wd_missing', 'diffusion', 'jitRefused', 'unified']],
     [misLine, ['FAIL: world alt compare: pairs 120, mismatches 3', '0 mismatches in pass 1, 5 in pass 2', 'wdMismatch: 2', 'FAIL: 4 diverged runs', 'FAIL: verify diff 7'], ['0 mismatches, 120 pairs', 'mismatches 0, events not fired', 'no mismatch found', 'FAIL: 0 diverge in 40 runs', 'FAIL: nothing happened']],
   ];
+  regexCases.push([(s: string) => BAD_LINE.test(s) && !NOT_A_FAIL.test(s), ['FAIL: ERROR in log', 'ERROR: boom', 'STOP now', 'x FAIL: y'], ['repro PASS: no ERROR lines in ts3native.log', 'repro PASS: 0 ERROR, 3 warn', 'PASS: ok', 'checked without ERROR']]);
   for (const [fn, yes, no] of regexCases) { for (const y of yes) assert.equal(fn(y), true, y); for (const n of no) assert.equal(fn(n), false, n); }
   assert.equal(J({ pass: false, verdict: ['FAIL: shadow: 0 mismatches in pass 1, 5 in pass 2'] }).kind, 'MISMATCH');
   assert.equal(J({ counters: { delta: { wdMismatch: 2 } }, verdict: ['PASS: x'] }).kind, 'MISMATCH');
