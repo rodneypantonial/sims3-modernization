@@ -2743,7 +2743,7 @@
       ],
       "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-hollow-1218",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2865,7 +2865,7 @@
       "note": "[rc1219 U1] [est 45 to 60 min] Full save matrix in release mode on Baseline-BP-Spring (docs/TESTING.md). Pass: every case passes, reload included (both loads run by queue.ts), 0 crashes, no new script error. Saves and pauses during a take-out wait: the 60 s queued-take-out wait counts only unheld time; FAIL on any lot-limit queued-take-out line.",
       "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-hollow-1218",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -2897,7 +2897,7 @@
       ],
       "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold-1218-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-hollow-1218",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

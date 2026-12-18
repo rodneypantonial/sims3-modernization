@@ -80,7 +80,7 @@
    "note": "RC 12-19 bug 1 (Play with no Sims after a born-home load): Bridgeport, repro clouded-born-bp, second load picker_play must go live, play-pick line left=0. A late landing or left>0 is a FAIL. Correctness only. [est 20-25 min]",
    "asi": "game-copy/ts3native.asi.rc1219-fold2-1218-steam167",
    "iniBase": "game-copy/ts3native.ini.rc1219-fold2-1218-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-1218",
+   "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-hollow-1218",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
