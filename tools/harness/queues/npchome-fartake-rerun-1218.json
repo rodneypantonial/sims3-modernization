@@ -2,7 +2,7 @@
   "note": "npchome far-take rerun (correctness, no timing): save-mbx-npchome-sv with the harness op npchome-fartake (far-takes every resident of one NPC home before the first save). Single job. NOT started; run only after the night chains.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.rc1219b-fold-1218-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219c-fold-1219-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2740,9 +2740,9 @@
       "needs": [
         "deferrableHomes"
       ],
-      "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.npchome-fartake-1218",
+      "asi": "game-copy/ts3native.asi.rc1219c-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219c-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219c-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
