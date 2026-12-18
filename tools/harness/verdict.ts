@@ -62,7 +62,11 @@ const MIS_TERM = String.raw`(?:mismatch\w*|diverg\w*|\w*diffs?\b|\w*Diff\w*)`;
 const MIS_LINE = new RegExp(MIS_TERM + String.raw`[^\n]{0,30}?(?<![A-Za-z0-9])[1-9]\d*|(?<![A-Za-z0-9.])[1-9]\d*\s+` + MIS_TERM, 'i');
 const MIS_ZERO = new RegExp(String.raw`(?<![A-Za-z0-9.])0\s+` + MIS_TERM + '|' + MIS_TERM + String.raw`[:=]?\s*0\b|\bno\s+` + MIS_TERM, 'gi');
 const MIS_LATER = /(?:^|[,;(]|\bthen\b|\bbut\b)\s*[1-9]\d*\s+(?:\w+\s+)?in\s+(?:pass|run|round|cycle|window|arm|step|load|slice)/i;
+// GC-7 "state=differs ... [Stereo.mLastPlayedStation xN]": the stereo's last-station string, which EA's ToggleStereo / PickRandomStation rewrite when
+// the lot comes back and the stereo restarts (decompiled Stereo.cs; a random pick, not a time stamp). Only a group of nothing else is dropped.
+const STEREO_STATE = /state=differs fields=\d+ n=\d+ \[Stereo\.mLastPlayedStation x\d+\]/g;
 export const misLine = (l: string): boolean => {
+  l = l.replace(STEREO_STATE, 'state=stereo-station');
   if (!new RegExp(MIS_TERM, 'i').test(l)) return false;
   const rest = l.replace(MIS_ZERO, ' ');
   return MIS_LINE.test(rest) || (rest !== l && MIS_LATER.test(rest));
@@ -382,7 +386,7 @@ function selfTest() {
   // mismatch regexes: case-insensitive keys, diff / diverge forms, zero-then-positive lines (regexCases)
   const regexCases: [(s: string) => boolean, string[], string[]][] = [
     [misKey, ['wdMismatch', 'fixes:wd_mismatch', 'verify_diff', 'fixes:jit_verify_diff', 'wdDiff', 'wdDiverge', 'dfMisA', 'autshadow_a2'], ['dfMissRec', 'wd_missing', 'diffusion', 'jitRefused', 'unified']],
-    [misLine, ['FAIL: world alt compare: pairs 120, mismatches 3', '0 mismatches in pass 1, 5 in pass 2', 'wdMismatch: 2', 'FAIL: 4 diverged runs', 'FAIL: verify diff 7'], ['0 mismatches, 120 pairs', 'mismatches 0, events not fired', 'no mismatch found', 'FAIL: 0 diverge in 40 runs', 'FAIL: nothing happened']],
+    [misLine, ['FAIL: world alt compare: pairs 120, mismatches 3', '0 mismatches in pass 1, 5 in pass 2', 'wdMismatch: 2', 'FAIL: 4 diverged runs', 'FAIL: verify diff 7', 'sweep 0x29BC0057C419A520 census=equal objects=88/88 pose=equal state=differs fields=892 n=5 [FirePit.mPlaced x5]', 'sweep 0x29BC0057C419A520 census=equal objects=88/88 pose=equal state=differs fields=892 n=3 [Stereo.mLastPlayedStation x2, FirePit.mPlaced x1]'], ['sweep 0x29BC0057C419A520 census=equal objects=88/88 same=0 kept=0/0 tokens=32348 byref=0 ms=299.2 passes=3 pose=equal state=differs fields=892 n=2 [Stereo.mLastPlayedStation x2]', '0 mismatches, 120 pairs', 'mismatches 0, events not fired', 'no mismatch found', 'FAIL: 0 diverge in 40 runs', 'FAIL: nothing happened']],
   ];
   regexCases.push([(s: string) => BAD_LINE.test(s) && !NOT_A_FAIL.test(s), ['FAIL: ERROR in log', 'ERROR: boom', 'STOP now', 'x FAIL: y'], ['repro PASS: no ERROR lines in ts3native.log', 'repro PASS: 0 ERROR, 3 warn', 'PASS: ok', 'checked without ERROR']]);
   for (const [fn, yes, no] of regexCases) { for (const y of yes) assert.equal(fn(y), true, y); for (const n of no) assert.equal(fn(n), false, n); }
