@@ -82,7 +82,7 @@ namespace Ts3Fixes
                 else
                 {
                     bool seen = World.IsObjectOnScreen(s.ObjectId) || !UfPosUnseen(s.Position, kUfSimRadiusM);
-                    int hh = UhHoldStays(s) ? ScnHhCm(s.Position) : 0;   // a viewer inside FS-16's wake distance holds the clock (header)
+                    int hh = ScnHoldCm(s);   // F4's hold, shared with F2's give-up (FarScene.cs): a viewer inside FS-16's wake distance holds the clock (header)
                     st = FarLeaseCore.Step(r.C, false, false, sFpCore != null && Fp.Parked(id), FlsHhLinked(s), LgTakeExcl(s, r.D) != FM.XNone,
                         sFlsClick.Contains(id), seen, hh, s.Parent == null && !s.SimInRabbitHolePosture, us);
                 }

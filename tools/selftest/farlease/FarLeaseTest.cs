@@ -47,6 +47,7 @@ static class FarLeaseTest
         Eq("hh near at 15 s", FarLeaseCore.Keep, Step(c, false, 7999, true, 15 * S));
         Eq("hh near at 25 s", FarLeaseCore.Keep, Step(c, false, 7999, true, 25 * S));
         Eq("hh gone, restarts", FarLeaseCore.Keep, Step(c, false, 8000, true, 26 * S));
+        Eq("the hold is F2's (80 m)", FarSceneCore.kHhNearCm, FarLeaseCore.kHhNearCm);
         Eq("hh gone, 20 s", FarLeaseCore.End, Step(c, false, 8000, true, 46 * S));
         // clock going back restarts the unseen clock
         c = new FarLeaseCore.Clock();

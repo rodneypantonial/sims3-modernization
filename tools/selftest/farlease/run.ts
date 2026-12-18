@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'farlease-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'FarLeaseTest.cs'), src('FarLeaseCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'FarLeaseTest.cs'), src('FarLeaseCore.cs'), src('FarSceneCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // game side, pinned by text: switches off by default, the frame is called, the hook points, scope checked before every
@@ -31,6 +31,7 @@ assert.ok(sc.includes('SimDescription back = FlsBack(lot); if (back != null) ret
 assert.ok(sc.includes('if (!Ft4AgeOk(d)) return FsgTakeAway(s, d);'), 'young and elder members go back through the desim claim');
 assert.ok(one('FarWalk.cs').includes('if (ok) FlsLease(s, d, lot, true);'), 'walkers are leased');
 assert.ok(one('FarSimLive.cs').includes('FlsClicked(s);'), 'a click drops the lease');
+assert.ok(fl.includes('int hh = ScnHoldCm(s);') && sc.includes('static int ScnHoldCm(Sim s) { return UhHoldStays(s) ? ScnHhCm(s.Position) : 0; }'), 'the lease clock reads F4\'s hold through the helper F2 shares');
 assert.ok(fl.includes('player = !gone && IsPlayerSim(s)') && fl.includes('s.HasBeenDestroyed || IsPlayerSim(s)) return;'), 'scope at the check and the lease');
 assert.equal(fg.split('EcMake(').length - 1, 1, 'one build site');
 assert.ok(/Sim s = EcMake\(d, true, spot\); .{0,200}if \(IsPlayerSim\(s\)\) \{ sFsg\.K\[FarGroupCore\.Player\]\+\+; return; \}/.test(fg), 'IsPlayerSim right after the build, before any hide');

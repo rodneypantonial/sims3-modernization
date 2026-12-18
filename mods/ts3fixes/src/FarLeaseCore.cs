@@ -11,7 +11,8 @@ namespace Ts3Fixes
         // ---- F4 lease: unseen for 20 real s with no household-scope Sim within 80 m ends it (the Sim goes far); a lease that is
         // due but cannot be taken (not at a safe point) waits at most 30 real s, then it is dropped and the Sim stays EA's.
         public const long kCheckUs = 1000000, kUnseenUs = 20000000, kSafeWaitUs = 30000000;
-        public const int kHhNearCm = 8000, kMaxLeases = 16, kBackMax = 32;
+        // the 80 m of the hold is FarSceneCore.kHhNearCm: F2's give-up uses the same hold (PR #3 question 6)
+        public const int kHhNearCm = FarSceneCore.kHhNearCm, kMaxLeases = 16, kBackMax = 32;
         public const int kCapScene = 4, kCapGroup = 8;   // F2's 4 scene Sims; 8 once groups are on (design "Memory budget")
         public const int Keep = 0, End = 1, DGone = 2, DScope = 3, DRing = 4, DHh = 5, DExcl = 6, DClick = 7, DUnsafe = 8;
         // K: leases made (scene Sims, walkers), taken far, take refused, dropped (gone, household scope, parked by the ring, a
