@@ -405,7 +405,8 @@ namespace Ts3Fixes
         static readonly Lot[] sYrdAimed = new Lot[2];   // the homes "aim 0" / "aim 1" picked, for "aim back 0"
         static int YrdOnLot(Lot l) { int n = 0; if (l != null) foreach (Sim s in LotManager.Actors) if (s != null && s.LotCurrent == l && VwShownNpc(s)) n++; return n; }
 
-        // test-only: re-cloud the home of the newest yard Sim that still stands on it (the existing re-cloud op, not ours)
+        // test-only: re-cloud the home of the newest yard Sim that still stands on it (the existing re-cloud op, not ours: Rodney
+        // 2026-12-18, PR #3 question 5, "Use existing")
         static string YrdRecloudOp()
         {
             for (int i = sYrdL.Count - 1; i >= 0; i--)

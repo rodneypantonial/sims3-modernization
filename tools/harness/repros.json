@@ -375362,7 +375362,7 @@
           },
           "hollow": "the home of the yard Sim did not re-cloud in 120 s (the answer names the refusal)"
         },
-        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op); the existing take or the stub takes the Sim"
+        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op CloudedBornCheck recloud:<lot>, PR #3 question 5: use existing); the existing take or the stub takes the Sim"
       },
       {
         "cmd": "reflect_call",
@@ -376141,7 +376141,7 @@
           },
           "hollow": "the home of the yard Sim did not re-cloud in 120 s (the answer names the refusal)"
         },
-        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op); the existing take or the stub takes the Sim"
+        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op CloudedBornCheck recloud:<lot>, PR #3 question 5: use existing); the existing take or the stub takes the Sim"
       },
       {
         "cmd": "reflect_call",
