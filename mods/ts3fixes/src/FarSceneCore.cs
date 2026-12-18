@@ -50,8 +50,10 @@ namespace Ts3Fixes
             return onLot && !homeLot && objCm >= kObjMinCm && objCm <= kObjMaxCm && hhCm >= kHhClearCm;
         }
 
-        // go-live rule 2 (docs/355 §4): a Sim is never made inside the camera view.
-        public static bool Rule2(bool inView, bool hidden) { return !inView; }
+        // go-live rule 2 (docs/355 §4): a Sim is never made inside the camera view, except reason scene (docs/355 §4.1): a
+        // scene Sim may be inside the view only while its opacity is 0
+        // mutant: ["rule 2 lets a visible Sim into the view", "!inView || hidden", "true"]
+        public static bool Rule2(bool inView, bool hidden) { return !inView || hidden; }
 
         // design F2 step 6, the fade test [awaiting fact 1: the exact test for "interaction running" and what shows at opacity 0]:
         // outfit loaded, a current interaction that is not a walk or an idle, its target on this lot

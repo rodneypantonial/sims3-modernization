@@ -305,7 +305,7 @@ where a repro forces them.
 | # | Line | Check in code | Counter | Repro |
 |---|---|---|---|---|
 | 1 | One instance per `SimDescription`, one owner | `CreatedSim` is the parked object and no second Sim object carries the description; the ownership table says machine until T18, EA after | `farsimDupSim`, `farsimTwoOwners` | C1 |
-| 2 | Position from EA placement | the spot came from an EA placement call for the place of `F(t)`; route check passed; not inside the frustum, or reason is `jump` / `observed` and the out-of-view rule was used; the lot is live first (§2.8) | `farsimBadSpot`, `farsimLateOnScreen` | C2 |
+| 2 | Position from EA placement | the spot came from an EA placement call for the place of `F(t)`; route check passed; not inside the frustum, or reason is `jump` / `observed` and the out-of-view rule was used, or reason is `scene` and the Sim's opacity is 0 (§4.1); the lot is live first (§2.8) | `farsimBadSpot`, `farsimLateOnScreen` (0 outside reason `scene`), `sceneShownEarly` | C2 |
 | 3 | Motives in range, EA setters, no forged interaction | every motive inside EA's range; no motive write at go-live at all (docs/345 §6.1: the curve is EA's); queue empty at wake; the only push ever made is `VisitLot` for reason `visit`, after T18 | `farsimMotiveOutOfRange`, `farsimForgedPush` | C3 |
 | 4 | Alarms | `FarHold.Release` ran before the wake; held timers that came due were dispatched by EA in due order; no pass-through timer was ever held (docs/346 §3.3) | `farholdLateFire`, `farholdOrderError`, `farholdPassThroughHeld` | C4 |
 | 5 | Drift through EA setters, never a household relationship | both ids of a pair pass the predicate (EP7); values written through the setters of docs/347 §1 | `driftHousehold`, `driftDirectWrite` | C5 |
@@ -315,6 +315,16 @@ where a repro forces them.
 
 `farsimHalfBuilt` is checked by the queue after every job: a Sim that is in no ownership state and still carries
 one of our marks (hide flag of ours, held alarm, missing `SimUpdate`, sleep entry of ours).
+
+### 4.1 Line 2 exception: reason `scene` (2026-12-18, `farscene`, default off)
+
+For the scene proof of concept (F2 of the far-Sim liveness design; `FarScene.cs`, rule `FarSceneCore.Rule2`), a
+Sim may be placed inside the camera view only while its opacity is 0. It is built at a hidden footpath spot as
+before (unseen, EA's own make), set to opacity 0 in the same step, moved by EA's placement onto the viewed lot,
+and faded in (`SetOpacityTransition(0, 1, 1)`) only once its fade test passes; with no fade in 10 real seconds it
+goes back to far and is never shown. `farsimLateOnScreen` stays 0 for every other reason; `sceneShownEarly`
+counts a scene Sim made visible in view before its test passed and must be 0. Household, selected and
+unknown-scope Sims never get this reason. Nothing else of line 2 changes.
 
 Household: none of the eight lines can touch a household Sim, because only machine-owned Sims are restored and a
 household Sim is never machine-owned (docs/345 V2). Each repro below also reads the four household counters of
