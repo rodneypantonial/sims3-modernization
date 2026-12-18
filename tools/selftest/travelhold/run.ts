@@ -16,7 +16,7 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\/ mutant:.*\n/gm, '');
 const th = rd('CloudedTravelHold.cs'), sb = rd('CloudedSaveBarrier.cs'), core = rd('CloudedSaveGuardCore.cs');
 const shape: [string, boolean][] = [
-  ['a stuck trip is EA\'s own cancel, before its boarding check', /if \(!ThWaitTry\("travel"\)\) return false;\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
+  ['a stuck trip is EA\'s own cancel, before its boarding check', /if \(!ThWaitTry\("travel"\)\) (\{ ThLog\([^\n]*\); )?return false;( \})?\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go\) SaveThaw\(\); \}/.test(th)],
   ['a refused town move stops and is no longer requested', /if \(!cancel \|\| saved\) \{ MoveOrig\(sim, info, saved\); return; \}\n\s*GameStates\.WorldMoveRequested = false;/.test(th)],
   ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*SaveThaw\(\);/.test(th)],
