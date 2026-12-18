@@ -2,6 +2,10 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## Unreleased
+
+- **Stuck Sims and your household (`kNpcStallEnd`).** The fix that ends an activity a Sim has been stuck in for 3 sim-hours no longer cuts your own Sims' work from home or painting. An activity you ordered is never ended; one your Sim started alone ends only after 12 sim-hours in one spot. Other Sims stay at 3 sim-hours.
+
 ## v0.3.5 (2026-12-15, contributor release)
 
 A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. There are three exceptions. For five service and moodlet fixes, that check did not record whether it ran on a played household. Six of the wish fixes are tested offline only. In the travel fix, only the Power Nap case was seen in the game. Other fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.

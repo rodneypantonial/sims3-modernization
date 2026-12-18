@@ -12,11 +12,11 @@ static class NpcStallEndTest
         return NpcStallEndCore.Decide(household, ordered, h, 3, NpcStallEndCore.Kind(def), busy, outfit, tried);
     }
 
-    // the call site's inputs: scope as Fixes.IsPlayerSim reads it, the head's priority level and Autonomous flag (level 1 = Autonomous here)
+    // the call site's inputs: scope as Fixes.IsPlayerSim reads it, the head's priority level (1 Autonomous, 2 NonCriticalNPCBehavior, 3 UserDirected) and UserDirected flag
     static int Site(bool unknown, bool selected, bool member, bool readable, int level, bool flag, double h)
     {
         bool household = PlayerScopeCore.PlayerSim(false, unknown, selected, member, false);
-        return NpcStallEndCore.Decide(household, NpcStallEndCore.Ordered(readable, level, 1, flag), h, 3, null, false, false, false);
+        return NpcStallEndCore.Decide(household, NpcStallEndCore.Ordered(readable, level, 3, flag), h, 3, null, false, false, false);
     }
 
     static void Main()
@@ -68,20 +68,22 @@ static class NpcStallEndTest
         {
             bool unknown = who == 2, selected = who == 1, member = who == 0;
             string n = who == 0 ? "household" : who == 1 ? "selected" : "unknown scope";
-            Check(Site(unknown, selected, member, true, 1, true, 3.2) == Wait, n + " autonomous 3.2 h: waits");
-            Check(Site(unknown, selected, member, true, 1, true, 11.9) == Wait, n + " autonomous 11.9 h: waits");
-            Check(Site(unknown, selected, member, true, 1, true, 12.1) == End, n + " autonomous 12.1 h: ends");
+            Check(Site(unknown, selected, member, true, 1, false, 3.2) == Wait, n + " autonomous 3.2 h: waits");
+            Check(Site(unknown, selected, member, true, 1, false, 11.9) == Wait, n + " autonomous 11.9 h: waits");
+            Check(Site(unknown, selected, member, true, 1, false, 12.1) == End, n + " autonomous 12.1 h: ends");
+            Check(Site(unknown, selected, member, true, 2, false, 12.1) == End, n + " partner of an autonomous social 12.1 h: ends");
+            Check(Site(unknown, selected, member, true, 2, false, 11.9) == Wait, n + " partner of an autonomous social 11.9 h: waits");
             foreach (double h in new double[] { 3.2, 12.1, 500 })
             {
-                Check(Site(unknown, selected, member, true, 2, false, h) != End, n + " ordered " + h + " h: never ends");
-                Check(Site(unknown, selected, member, true, 2, true, h) != End, n + " raised priority " + h + " h: never ends");
-                Check(Site(unknown, selected, member, true, 1, false, h) != End, n + " order whose priority EA lowered " + h + " h: never ends");
+                Check(Site(unknown, selected, member, true, 3, true, h) != End, n + " ordered " + h + " h: never ends");
+                Check(Site(unknown, selected, member, true, 3, false, h) != End, n + " child of an order (level only) " + h + " h: never ends");
+                Check(Site(unknown, selected, member, true, 1, true, h) != End, n + " order at a lower level (flag only) " + h + " h: never ends");
                 Check(Site(unknown, selected, member, false, 0, true, h) != End, n + " unreadable priority " + h + " h: never ends");
             }
         }
-        Check(Site(false, false, false, true, 1, true, 2.9) == Wait, "NPC 2.9 h: waits");
-        Check(Site(false, false, false, true, 1, true, 3.2) == End, "NPC autonomous 3.2 h: ends");
-        Check(Site(false, false, false, true, 2, false, 3.2) == End, "NPC higher priority 3.2 h: ends as before");
+        Check(Site(false, false, false, true, 1, false, 2.9) == Wait, "NPC 2.9 h: waits");
+        Check(Site(false, false, false, true, 1, false, 3.2) == End, "NPC autonomous 3.2 h: ends");
+        Check(Site(false, false, false, true, 3, true, 3.2) == End, "NPC higher priority 3.2 h: ends as before");
         Check(Site(false, false, false, false, 0, false, 3.2) == End, "NPC unreadable priority 3.2 h: ends as before");
         Check(NpcStallEndCore.LimitFor(true, 24) == 24 && NpcStallEndCore.LimitFor(true, 3) == 12 && NpcStallEndCore.LimitFor(false, 3) == 3, "limits");
         Check(D(true, 20, catchDef, true, true, true, true) == NpcStallEndCore.kExempt, "ordered household wins over every other state");
