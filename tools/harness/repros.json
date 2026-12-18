@@ -348094,6 +348094,7 @@
           ],
           "everyS": 10,
           "maxS": 600,
+          "sameMaxS": 300,
           "hollow": "rc1219 U1: the far driver took fewer than 6 NPC Sims in 600 s of play, so no NPC home is free of Sims and NpcHomeLift lists none (u1: npc-homes=0 with every home occupied)"
         },
         "note": "rc1219 U1 (hollow fix): NpcHomeLift lists only an NPC home with no Sim on it and none referring to it (a live resident refers to its home). The far driver (step above) takes unseen NPCs far over play time; run it at normal speed until it has taken 6, then pause for the census and the first save"
