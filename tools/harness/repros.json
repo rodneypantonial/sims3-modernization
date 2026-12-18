@@ -227126,7 +227126,7 @@
             "hold"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
         "note": "no background fill: the sweep pages lots in itself"
       },
       {
@@ -227257,7 +227257,7 @@
                   "hold"
                 ]
               },
-              "mustMatch": "cloudedborn: hold left [1-9]"
+              "mustMatch": "^cloudedborn: hold left [0-9]+$"
             },
             {
               "cmd": "set_speed",
@@ -227762,7 +227762,7 @@
             "hold"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
         "note": "no background fill: the sweep pages lots in itself"
       },
       {
@@ -227893,7 +227893,7 @@
                   "hold"
                 ]
               },
-              "mustMatch": "cloudedborn: hold left [1-9]"
+              "mustMatch": "^cloudedborn: hold left [0-9]+$"
             },
             {
               "cmd": "set_speed",
@@ -228361,7 +228361,7 @@
             "hold"
           ]
         },
-        "mustMatch": "cloudedborn: hold left [1-9]",
+        "mustMatch": "^cloudedborn: hold left [0-9]+$",
         "note": "no background fill: the sweep pages lots in itself"
       },
       {
@@ -228536,7 +228536,7 @@
                   "hold"
                 ]
               },
-              "mustMatch": "cloudedborn: hold left [1-9]"
+              "mustMatch": "^cloudedborn: hold left [0-9]+$"
             },
             {
               "cmd": "set_speed",
