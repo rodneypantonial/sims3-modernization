@@ -370643,6 +370643,944 @@
     "expect": "ts3native.log holds savestackdump lines of frames other than #0 that fit, none that is OFF, and session totals with off=0"
   },
   {
+    "id": "farsim-live-view-scene-sv",
+    "bug": "the camera rests on a park, gym, library, pond, beach or street of Sunset Valley and nobody is there (design: far-Sim liveness, Dec 13 counts)",
+    "fix": "ts3fixes FarView.cs / FarViewCore.cs (farview, F1: view tracker) and FarScene.cs / FarSceneCore.cs (farscene, F2: a far Sim built at opacity 0 on the viewed lot, faded in when it starts an activity), both default off; go-live rule 2 reason scene (docs/355 §4.1)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18, built without a game run). Prefix of far-away-sv up to the far state gate. Off arm: farview on, farscene off (nothing cast). On arm: farscene on, then the tour: street at 11 h, park at 11 h and 16 h, gym, library, fishing pond, beach, each stop visited twice over Monday to Thursday. Lot ids from tools/harness/repros.json (street, park, gym) and docs/data/clouded-holders-matrix-integ-1205b.csv (library, pond, beach) [inferred: venue types are not in that record version]. No save in this repro (farsim-live-view-scene-save-sv has it).",
+    "expect": "off: nothing cast; on: farview lines with settled=1 close=1, at least one scene cast and shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, live at most 4; census twice=0",
+    "regexCases": {
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=0 triggers=0 budget=0"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=0 open=1 | farscene: now live=0 triggers=0 budget=0",
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
+        ]
+      },
+      "^as expected: farscene off, nothing cast$": {
+        "match": [
+          "as expected: farscene off, nothing cast"
+        ],
+        "noMatch": [
+          "WRONG: farscene on=True built=0",
+          "as expected: farscene off, nothing cast (expect broken)"
+        ]
+      },
+      "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=1 open=0 | farscene: now live=0 triggers=0"
+        ],
+        "noMatch": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=0 open=0 | farscene: now live=0 triggers=0",
+          "WRONG: unknown check or not armed"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-4]$": {
+        "match": [
+          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 2"
+        ],
+        "noMatch": [
+          "as expected: shown 0 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 2",
+          "WRONG: shown 3 sceneShownEarly 1 player 0 farsimLateOnScreen +0 live 2",
+          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +1 live 2",
+          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 5"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "farview": true,
+          "farscene": false
+        },
+        "waitS": 1,
+        "note": "far stack on with the far-on liveness set (farsimfloor, farsimvisitt4, farsimaway, npcpartyhost); farview on, farscene off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "waitS": 2,
+        "note": "Monday 9:00: one start in every run"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "read-back: farview on=1, no scene Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farscene off, nothing cast$",
+        "note": "OFF arm: farscene off, nothing cast (a WRONG answer throws)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farscene": true
+        },
+        "waitS": 2,
+        "note": "on: farscene"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "base counts for the hard fails (sceneShownEarly, player, farsimLateOnScreen of FS-11)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Monday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "street-crossing-1",
+              "kind": "street",
+              "visit": "0x7D6F001A00D62480",
+              "at": [
+                1026,
+                43,
+                1026
+              ],
+              "from": 11,
+              "to": 12
+            },
+            {
+              "name": "gym-1",
+              "kind": "venue",
+              "visit": "0x6C11001D27D24720",
+              "from": 12,
+              "to": 13
+            },
+            {
+              "name": "library-1",
+              "kind": "venue",
+              "visit": "0x6C11001CC6D05A30",
+              "from": 13,
+              "to": 14
+            },
+            {
+              "name": "fishing-pond-1",
+              "kind": "venue",
+              "visit": "0x0908001FDB5CDC40",
+              "from": 14,
+              "to": 15
+            },
+            {
+              "name": "park-1",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 16,
+              "to": 17
+            },
+            {
+              "name": "beach-1",
+              "kind": "venue",
+              "visit": "0xF57B0023FE0B9190",
+              "from": 17,
+              "to": 18
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
+        "note": "visit 1: street-crossing-1, gym-1, library-1, fishing-pond-1, park-1, beach-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Tuesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            },
+            {
+              "name": "gym-2",
+              "kind": "venue",
+              "visit": "0x6C11001D27D24720",
+              "from": 12,
+              "to": 13
+            },
+            {
+              "name": "library-2",
+              "kind": "venue",
+              "visit": "0x6C11001CC6D05A30",
+              "from": 13,
+              "to": 14
+            },
+            {
+              "name": "fishing-pond-2",
+              "kind": "venue",
+              "visit": "0x0908001FDB5CDC40",
+              "from": 14,
+              "to": 15
+            },
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 16,
+              "to": 17
+            },
+            {
+              "name": "beach-2",
+              "kind": "venue",
+              "visit": "0xF57B0023FE0B9190",
+              "from": 17,
+              "to": 18
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
+        "note": "visit 2: park-2, gym-2, library-2, fishing-pond-2, park-2, beach-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Wednesday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Wednesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "street-crossing-2",
+              "kind": "street",
+              "visit": "0x7D6F001A00D62480",
+              "at": [
+                1026,
+                43,
+                1026
+              ],
+              "from": 11,
+              "to": 12
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "visit 2: street-crossing-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Thursday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Thursday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-2",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "visit 2: park-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-4]$",
+        "note": "ON arm since arm: at least one scene shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, at most 4 scene Sims (a WRONG answer throws)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      }
+    ]
+  },
+  {
+    "id": "farsim-live-view-scene-save-sv",
+    "bug": "a scene Sim that is invisible or mid-fade when a save starts must not reach the save file invisible",
+    "fix": "ts3fixes FarScene.cs ScnSaveFlush from DisposeSaveHook (mid-fade: fully visible; still invisible: taken far), switch farscene, default off",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18). Same prefix as farsim-live-view-scene-sv, one park stop at 11 h, then waits for a live scene Sim and saves under a Repro-* name. The load half (look for an invisible Sim after the load) is not built: no agent command reads opacity; look by eye.",
+    "expect": "the save flush line (farscene: flush) with saveShown or saveTaken; after the save live=0, lost 0, errors 0; census twice=0",
+    "regexCases": {
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=0 triggers=0 budget=0"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=0 open=1 | farscene: now live=0 triggers=0 budget=0",
+          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
+        ]
+      },
+      "^as expected: farscene off, nothing cast$": {
+        "match": [
+          "as expected: farscene off, nothing cast"
+        ],
+        "noMatch": [
+          "WRONG: farscene on=True built=0",
+          "as expected: farscene off, nothing cast (expect broken)"
+        ]
+      },
+      "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
+        "match": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=1 open=0 | farscene: now live=0 triggers=0"
+        ],
+        "noMatch": [
+          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=0 open=0 | farscene: now live=0 triggers=0",
+          "WRONG: unknown check or not armed"
+        ]
+      },
+      "\\| farscene: now live=[1-9] ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0"
+        ]
+      },
+      "\\| farscene: now live=0 .* lost=0 errors=0 ": {
+        "match": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1"
+        ],
+        "noMatch": [
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=1 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1",
+          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=2 inViewHidden=1"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "farview": true,
+          "farscene": false
+        },
+        "waitS": 1,
+        "note": "far stack on with the far-on liveness set (farsimfloor, farsimvisitt4, farsimaway, npcpartyhost); farview on, farscene off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 9
+        },
+        "waitS": 2,
+        "note": "Monday 9:00: one start in every run"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "read-back: farview on=1, no scene Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farscene off, nothing cast$",
+        "note": "OFF arm: farscene off, nothing cast (a WRONG answer throws)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farscene": true
+        },
+        "waitS": 2,
+        "note": "on: farscene"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
+        "note": "base counts for the hard fails (sceneShownEarly, player, farsimLateOnScreen of FS-11)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Monday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "live_tour",
+        "args": {
+          "everyS": 10,
+          "places": [
+            {
+              "name": "park-1",
+              "kind": "venue",
+              "visit": "0x7D6F001A00D62480",
+              "from": 11,
+              "to": 12
+            }
+          ]
+        },
+        "max": 600,
+        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
+        "note": "visit 1: park-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "\\| farscene: now live=[1-9] ",
+        "note": "a scene Sim is live (hidden or fading) at the park",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarViewStatus",
+            "args": []
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "\\| farscene: now live=[1-9] "
+            }
+          ],
+          "everyS": 1,
+          "maxS": 600,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FarScene"
+        },
+        "waitS": 60,
+        "note": "save while a scene Sim waits or fades; a scratch Repro-* name"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarViewStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "mustMatch": "\\| farscene: now live=0 .* lost=0 errors=0 ",
+        "note": "after the save: the scene list is empty, nothing lost, no error"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -373827,943 +374765,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "farsim-live-view-scene-sv",
-    "bug": "the camera rests on a park, gym, library, pond, beach or street of Sunset Valley and nobody is there (design: far-Sim liveness, Dec 13 counts)",
-    "fix": "ts3fixes FarView.cs / FarViewCore.cs (farview, F1: view tracker) and FarScene.cs / FarSceneCore.cs (farscene, F2: a far Sim built at opacity 0 on the viewed lot, faded in when it starts an activity), both default off; go-live rule 2 reason scene (docs/355 §4.1)",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-18, built without a game run). Prefix of far-away-sv up to the far state gate. Off arm: farview on, farscene off (nothing cast). On arm: farscene on, then the tour: street at 11 h, park at 11 h and 16 h, gym, library, fishing pond, beach, each stop visited twice over Monday to Thursday. Lot ids from tools/harness/repros.json (street, park, gym) and docs/data/clouded-holders-matrix-integ-1205b.csv (library, pond, beach) [inferred: venue types are not in that record version]. No save in this repro (farsim-live-view-scene-save-sv has it).",
-    "expect": "off: nothing cast; on: farview lines with settled=1 close=1, at least one scene cast and shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, live at most 4; census twice=0",
-    "regexCases": {
-      "done=True": {
-        "match": [
-          "cloudedborn: secondpass done=True marked=12"
-        ],
-        "noMatch": [
-          "cloudedborn: secondpass done=False marked=3"
-        ]
-      },
-      "farsim: shadow started, model v": {
-        "match": [
-          "farsim: shadow started, model v7"
-        ],
-        "noMatch": [
-          "farsim: shadow already running"
-        ]
-      },
-      "^clouded-desim: far state on=True ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
-        ]
-      },
-      "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
-        "match": [
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=0 triggers=0 budget=0"
-        ],
-        "noMatch": [
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=0 open=1 | farscene: now live=0 triggers=0 budget=0",
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
-        ]
-      },
-      "^as expected: farscene off, nothing cast$": {
-        "match": [
-          "as expected: farscene off, nothing cast"
-        ],
-        "noMatch": [
-          "WRONG: farscene on=True built=0",
-          "as expected: farscene off, nothing cast (expect broken)"
-        ]
-      },
-      "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
-        "match": [
-          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=1 open=0 | farscene: now live=0 triggers=0"
-        ],
-        "noMatch": [
-          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=0 open=0 | farscene: now live=0 triggers=0",
-          "WRONG: unknown check or not armed"
-        ]
-      },
-      "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-4]$": {
-        "match": [
-          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 2"
-        ],
-        "noMatch": [
-          "as expected: shown 0 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 2",
-          "WRONG: shown 3 sceneShownEarly 1 player 0 farsimLateOnScreen +0 live 2",
-          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +1 live 2",
-          "as expected: shown 3 sceneShownEarly 0 player 0 farsimLateOnScreen +0 live 5"
-        ]
-      },
-      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
-        "match": [
-          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
-          "clouded-desim: far census none (no far driver)"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 240
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "clouddesimreturn": true,
-          "clouddesimkeep": false,
-          "unloaddesimfar": true,
-          "farsim": true,
-          "farsimshadow": false,
-          "farsimt3": true,
-          "farhold": true,
-          "farsimt4": true,
-          "farsimoneinst": true,
-          "farsimnraas": true,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
-          "livecensus": true,
-          "npcpartyhost": true,
-          "farsimfloor": true,
-          "farsimvisitt4": true,
-          "farsimaway": true,
-          "farview": true,
-          "farscene": false
-        },
-        "waitS": 1,
-        "note": "far stack on with the far-on liveness set (farsimfloor, farsimvisitt4, farsimaway, npcpartyhost); farview on, farscene off first (the off arm)"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "secondpass"
-          ]
-        },
-        "waitS": 2,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "secondpass"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "done=True"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 150
-        },
-        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSimShadow",
-          "args": [
-            "start"
-          ]
-        },
-        "waitS": 40,
-        "mustMatch": "farsim: shadow started, model v",
-        "note": "live far driver (sFs) up"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farstate"
-          ]
-        },
-        "mustMatch": "^clouded-desim: far state on=True ",
-        "note": "the hand-off gate is open"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 9
-        },
-        "waitS": 2,
-        "note": "Monday 9:00: one start in every run"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 20,
-        "note": "a few farview samples"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarViewStatus",
-          "args": []
-        },
-        "waitS": 1,
-        "mustMatch": "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
-        "note": "read-back: farview on=1, no scene Sim"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSceneCheck",
-          "args": [
-            "expect broken"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^as expected: farscene off, nothing cast$",
-        "note": "OFF arm: farscene off, nothing cast (a WRONG answer throws)"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "farscene": true
-        },
-        "waitS": 2,
-        "note": "on: farscene"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSceneCheck",
-          "args": [
-            "arm"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
-        "note": "base counts for the hard fails (sceneShownEarly, player, farsimLateOnScreen of FS-11)"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 10
-        },
-        "waitS": 2,
-        "note": "Monday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
-            {
-              "name": "street-crossing-1",
-              "kind": "street",
-              "visit": "0x7D6F001A00D62480",
-              "at": [
-                1026,
-                43,
-                1026
-              ],
-              "from": 11,
-              "to": 12
-            },
-            {
-              "name": "gym-1",
-              "kind": "venue",
-              "visit": "0x6C11001D27D24720",
-              "from": 12,
-              "to": 13
-            },
-            {
-              "name": "library-1",
-              "kind": "venue",
-              "visit": "0x6C11001CC6D05A30",
-              "from": 13,
-              "to": 14
-            },
-            {
-              "name": "fishing-pond-1",
-              "kind": "venue",
-              "visit": "0x0908001FDB5CDC40",
-              "from": 14,
-              "to": 15
-            },
-            {
-              "name": "park-1",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 16,
-              "to": 17
-            },
-            {
-              "name": "beach-1",
-              "kind": "venue",
-              "visit": "0xF57B0023FE0B9190",
-              "from": 17,
-              "to": 18
-            }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
-        "note": "visit 1: street-crossing-1, gym-1, library-1, fishing-pond-1, park-1, beach-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Tuesday",
-          "hour": 10
-        },
-        "waitS": 2,
-        "note": "Tuesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
-            {
-              "name": "park-2",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 11,
-              "to": 12
-            },
-            {
-              "name": "gym-2",
-              "kind": "venue",
-              "visit": "0x6C11001D27D24720",
-              "from": 12,
-              "to": 13
-            },
-            {
-              "name": "library-2",
-              "kind": "venue",
-              "visit": "0x6C11001CC6D05A30",
-              "from": 13,
-              "to": 14
-            },
-            {
-              "name": "fishing-pond-2",
-              "kind": "venue",
-              "visit": "0x0908001FDB5CDC40",
-              "from": 14,
-              "to": 15
-            },
-            {
-              "name": "park-2",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 16,
-              "to": 17
-            },
-            {
-              "name": "beach-2",
-              "kind": "venue",
-              "visit": "0xF57B0023FE0B9190",
-              "from": 17,
-              "to": 18
-            }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 6 of 6 places sampled, [1-9][0-9]* samples",
-        "note": "visit 2: park-2, gym-2, library-2, fishing-pond-2, park-2, beach-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Wednesday",
-          "hour": 10
-        },
-        "waitS": 2,
-        "note": "Wednesday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
-            {
-              "name": "street-crossing-2",
-              "kind": "street",
-              "visit": "0x7D6F001A00D62480",
-              "at": [
-                1026,
-                43,
-                1026
-              ],
-              "from": 11,
-              "to": 12
-            }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
-        "note": "visit 2: street-crossing-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Thursday",
-          "hour": 10
-        },
-        "waitS": 2,
-        "note": "Thursday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
-            {
-              "name": "park-2",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 11,
-              "to": 12
-            }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
-        "note": "visit 2: park-2; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSceneCheck",
-          "args": [
-            "expect fixed"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^as expected: shown [1-9][0-9]* sceneShownEarly 0 player 0 farsimLateOnScreen \\+0 live [0-4]$",
-        "note": "ON arm since arm: at least one scene shown; sceneShownEarly 0, player 0, farsimLateOnScreen unchanged, at most 4 scene Sims (a WRONG answer throws)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
-        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
-      }
-    ]
-  },
-  {
-    "id": "farsim-live-view-scene-save-sv",
-    "bug": "a scene Sim that is invisible or mid-fade when a save starts must not reach the save file invisible",
-    "fix": "ts3fixes FarScene.cs ScnSaveFlush from DisposeSaveHook (mid-fade: fully visible; still invisible: taken far), switch farscene, default off",
-    "save": "menu",
-    "note": "NOT RUN (2026-12-18). Same prefix as farsim-live-view-scene-sv, one park stop at 11 h, then waits for a live scene Sim and saves under a Repro-* name. The load half (look for an invisible Sim after the load) is not built: no agent command reads opacity; look by eye.",
-    "expect": "the save flush line (farscene: flush) with saveShown or saveTaken; after the save live=0, lost 0, errors 0; census twice=0",
-    "regexCases": {
-      "done=True": {
-        "match": [
-          "cloudedborn: secondpass done=True marked=12"
-        ],
-        "noMatch": [
-          "cloudedborn: secondpass done=False marked=3"
-        ]
-      },
-      "farsim: shadow started, model v": {
-        "match": [
-          "farsim: shadow started, model v7"
-        ],
-        "noMatch": [
-          "farsim: shadow already running"
-        ]
-      },
-      "^clouded-desim: far state on=True ": {
-        "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
-        ],
-        "noMatch": [
-          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
-        ]
-      },
-      "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
-        "match": [
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=0 triggers=0 budget=0"
-        ],
-        "noMatch": [
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=0 open=1 | farscene: now live=0 triggers=0 budget=0",
-          "farview: now settled=1 close=1 settled-s=4 lots=1 roads=3 sims=0 cars=1 empty-s=2 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
-        ]
-      },
-      "^as expected: farscene off, nothing cast$": {
-        "match": [
-          "as expected: farscene off, nothing cast"
-        ],
-        "noMatch": [
-          "WRONG: farscene on=True built=0",
-          "as expected: farscene off, nothing cast (expect broken)"
-        ]
-      },
-      "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ": {
-        "match": [
-          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=1 open=0 | farscene: now live=0 triggers=0"
-        ],
-        "noMatch": [
-          "armed: farview: now settled=0 close=1 settled-s=0 lots=0 roads=0 sims=0 cars=0 empty-s=0 on=0 open=0 | farscene: now live=0 triggers=0",
-          "WRONG: unknown check or not armed"
-        ]
-      },
-      "\\| farscene: now live=[1-9] ": {
-        "match": [
-          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=1 triggers=1 budget=0"
-        ],
-        "noMatch": [
-          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0"
-        ]
-      },
-      "\\| farscene: now live=0 .* lost=0 errors=0 ": {
-        "match": [
-          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1"
-        ],
-        "noMatch": [
-          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=1 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=0 inViewHidden=1",
-          "farview: now settled=1 close=1 settled-s=9 lots=1 roads=2 sims=1 cars=0 empty-s=3 on=1 open=1 | farscene: now live=0 triggers=1 budget=0 saveShown=1 saveTaken=0 lost=0 errors=2 inViewHidden=1"
-        ]
-      },
-      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
-        "match": [
-          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0"
-        ],
-        "noMatch": [
-          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4 | clouded-desim: far buffcensus far-old=4 far-new=6 buff-end=1 buff-other=0 buff-carry=2 rule-on=0",
-          "clouded-desim: far census none (no far driver)"
-        ]
-      }
-    },
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 240
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "clouddesimreturn": true,
-          "clouddesimkeep": false,
-          "unloaddesimfar": true,
-          "farsim": true,
-          "farsimshadow": false,
-          "farsimt3": true,
-          "farhold": true,
-          "farsimt4": true,
-          "farsimoneinst": true,
-          "farsimnraas": true,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
-          "livecensus": true,
-          "npcpartyhost": true,
-          "farsimfloor": true,
-          "farsimvisitt4": true,
-          "farsimaway": true,
-          "farview": true,
-          "farscene": false
-        },
-        "waitS": 1,
-        "note": "far stack on with the far-on liveness set (farsimfloor, farsimvisitt4, farsimaway, npcpartyhost); farview on, farscene off first (the off arm)"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "secondpass"
-          ]
-        },
-        "waitS": 2,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "secondpass"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "done=True"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 150
-        },
-        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSimShadow",
-          "args": [
-            "start"
-          ]
-        },
-        "waitS": 40,
-        "mustMatch": "farsim: shadow started, model v",
-        "note": "live far driver (sFs) up"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farstate"
-          ]
-        },
-        "mustMatch": "^clouded-desim: far state on=True ",
-        "note": "the hand-off gate is open"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 9
-        },
-        "waitS": 2,
-        "note": "Monday 9:00: one start in every run"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 20,
-        "note": "a few farview samples"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarViewStatus",
-          "args": []
-        },
-        "waitS": 1,
-        "mustMatch": "^farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
-        "note": "read-back: farview on=1, no scene Sim"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSceneCheck",
-          "args": [
-            "expect broken"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^as expected: farscene off, nothing cast$",
-        "note": "OFF arm: farscene off, nothing cast (a WRONG answer throws)"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "farscene": true
-        },
-        "waitS": 2,
-        "note": "on: farscene"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSceneCheck",
-          "args": [
-            "arm"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^armed: farview: now settled=[01] close=[01] .* on=1 open=[01] \\| farscene: now live=0 ",
-        "note": "base counts for the hard fails (sceneShownEarly, player, farsimLateOnScreen of FS-11)"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 10
-        },
-        "waitS": 2,
-        "note": "Monday 10:00, the hour before the first stop (live_tour refuses a start after its first place opens)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 5
-      },
-      {
-        "cmd": "live_tour",
-        "args": {
-          "everyS": 10,
-          "places": [
-            {
-              "name": "park-1",
-              "kind": "venue",
-              "visit": "0x7D6F001A00D62480",
-              "from": 11,
-              "to": 12
-            }
-          ]
-        },
-        "max": 600,
-        "mustMatch": "^live_tour: 1 of 1 places sampled, [1-9][0-9]* samples",
-        "note": "visit 1: park-1; one game hour a stop (about a real minute at normal speed); the camera rests on the lot, the selected Sim stands there (live_tour)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarViewStatus",
-          "args": []
-        },
-        "waitS": 1,
-        "mustMatch": "\\| farscene: now live=[1-9] ",
-        "note": "a scene Sim is live (hidden or fading) at the park",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.FarViewStatus",
-            "args": []
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "\\| farscene: now live=[1-9] "
-            }
-          ],
-          "everyS": 1,
-          "maxS": 600,
-          "progress": {
-            "cmd": "time",
-            "path": "minutes_total",
-            "maxS": 60
-          }
-        }
-      },
-      {
-        "cmd": "save_game",
-        "args": {
-          "name": "Repro-FarScene"
-        },
-        "waitS": 60,
-        "note": "save while a scene Sim waits or fades; a scratch Repro-* name"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarViewStatus",
-          "args": []
-        },
-        "waitS": 1,
-        "mustMatch": "\\| farscene: now live=0 .* lost=0 errors=0 ",
-        "note": "after the save: the scene list is empty, nothing lost, no error"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
-        "note": "no Sim twice in the world after the crowd (the census moves counter 9315; no gate reads it)"
-      }
-    ]
   }
 ]
