@@ -362292,7 +362292,8 @@
         },
         "max": 1500,
         "mustMatch": "^school_census sample: .*; went npc children [0-9]+ teens [0-9]+ hh children [0-9]+ teens [0-9]+$",
-        "note": "final line: the count that went"
+        "note": "final line: the count that went",
+        "tally": "end"
       }
     ],
     "cleanup": [
