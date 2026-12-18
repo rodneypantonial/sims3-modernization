@@ -14543,6 +14543,16 @@
       "what": "farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots",
       "at": "2026-12-18T22:30:18.516Z",
       "worktree": "/home/<user>/w10/L1"
+    },
+    {
+      "id": "fixes-9860",
+      "kind": "fixes",
+      "from": 9860,
+      "to": 9883,
+      "by": "duet/farsim-live-walk-cars",
+      "what": "farwalk / farviewcars (FarWalk.cs, F3/F6 far-Sim liveness): FarWalkCore.K mirrored, kFwkSlots (was the provisional 9640-9663, which an open contributor branch uses)",
+      "at": "2026-12-18T22:31:06.721Z",
+      "worktree": "/home/<user>/w10/L2"
     }
   ]
 }
