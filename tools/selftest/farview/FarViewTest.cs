@@ -163,6 +163,15 @@ static partial class FarViewTest
         Eq("step give up at 10 s", FarSceneCore.GiveUp, FarSceneCore.Step(10 * S, false));
         Eq("step fade", FarSceneCore.Fade, FarSceneCore.Step(0, true));
         Eq("step fade wins at 10 s", FarSceneCore.Fade, FarSceneCore.Step(10 * S, true));
+        // the give-up under F4's hold (PR #3 question 6): a household-scope Sim within 80 m or a viewer inside the wake distance (0)
+        Eq("hold: nobody near", FarSceneCore.HoldNo, FarSceneCore.Hold(int.MaxValue, 0));
+        Eq("hold: household Sim at 80 m", FarSceneCore.HoldNo, FarSceneCore.Hold(8000, 0));
+        Eq("hold: household Sim at 79.99 m", FarSceneCore.HoldWait, FarSceneCore.Hold(7999, 0));
+        Eq("hold: viewer inside the wake distance", FarSceneCore.HoldWait, FarSceneCore.Hold(0, 29 * S));
+        Eq("hold: at most 30 s", FarSceneCore.HoldOver, FarSceneCore.Hold(0, 30 * S));
+        Eq("hold: 80 m, as F4", 8000, FarSceneCore.kHhNearCm);
+        Eq("hold near", true, FarSceneCore.HoldNear(0));
+        Eq("hold not near", false, FarSceneCore.HoldNear(8000));
 
         // save: mid-fade shown, hidden taken
         Eq("save fading", FarSceneCore.AtSaveShow, FarSceneCore.AtSave(FarSceneCore.PFading));
@@ -180,6 +189,7 @@ static partial class FarViewTest
         Eq("line start", true, l.StartsWith("farscene: sum live=2 triggers=0 "));
         Eq("line shown", true, l.Contains(" shown=3 ") && l.Contains(" sceneShownEarly=0 ") && l.Contains(" player=0 "));
         Eq("names", FarSceneCore.kK, FarSceneCore.kName.Length);
+        Eq("held named", "held", FarSceneCore.kName[FarSceneCore.Held]);
     }
 #endif
 }

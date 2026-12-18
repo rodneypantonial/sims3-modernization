@@ -5,7 +5,8 @@ namespace Ts3Fixes
     // Game-independent rules of farscene (F2 of the far-Sim liveness design, 2026-12-18; game side FarScene.cs). No game types:
     // offline selftest tools/selftest/farview. Real time in microseconds, distances in cm.
     // Limits: 4 scene Sims at once, one new scene per 5 real s (the docs/325 build budget is LivenessCore's, shared with the floor).
-    // A hidden scene Sim waits at most 10 real s for its fade test, then goes back to far; a fade lasts 1 s. Script has no opacity
+    // A hidden scene Sim waits at most 10 real s for its fade test, then goes back to far (held at most 30 more real s while a
+    // household-scope Sim or a viewer is near: Hold, F4's hold); a fade lasts 1 s. Script has no opacity
     // getter (PR #3 Read 2): the scene keeps its own flag, the phase (PHidden = opacity 0 asked by us, PFading = fade asked).
     public sealed class FarSceneCore
     {
@@ -19,13 +20,14 @@ namespace Ts3Fixes
         // place on the lot, shown (fade began after the test passed), given up (back to far), taken far, take refused, shown
         // before the test (sceneShownEarly, must be 0), household scope reached (must be 0), shown at a save, taken at a save,
         // lost (destroyed or rebuilt by another path), errors, in view while hidden (go-live rule 2 reason scene), held outfits
-        // re-set (fact 2), EA's low-detail hide flag cleared on a hidden Sim (fact 2), given up because the map view opened
+        // re-set (fact 2), EA's low-detail hide flag cleared on a hidden Sim (fact 2), given up because the map view opened,
+        // give-ups held near a household Sim or a viewer (Hold, F4's hold)
         public const int Triggers = 0, Budget = 1, NoCand = 2, NoSpot = 3, Built = 4, Moved = 5, NoPlace = 6, Shown = 7,
             GaveUp = 8, Taken = 9, TakeNo = 10, ShownEarly = 11, Player = 12, SaveShown = 13, SaveTaken = 14, Lost = 15,
-            Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, kK = 21;
+            Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, Held = 21, kK = 22;
         public static readonly string[] kName = { "triggers", "budget", "nocand", "nospot", "built", "moved", "noplace", "shown",
             "gaveup", "taken", "takeno", "sceneShownEarly", "player", "saveShown", "saveTaken", "lost", "errors", "inViewHidden",
-            "outfitSet", "lowLod", "mapView" };
+            "outfitSet", "lowLod", "mapView", "held" };
         public readonly long[] K = new long[kK];
         long mLastUs = long.MinValue;
 
@@ -103,6 +105,25 @@ namespace Ts3Fixes
         // one frame of a hidden scene Sim: fade when the test passed, give up after 10 real s, else wait
         // mutant: ["never gives up", "ageUs >= kWaitUs ? GiveUp", "false ? GiveUp"]
         public static int Step(long ageUs, bool looksRight) { return looksRight ? Fade : ageUs >= kWaitUs ? GiveUp : Wait; }
+
+        // F4's hold, shared (Rodney 2026-12-18, PR #3 question 6: "use the same hold"): a take far while a household-scope Sim is
+        // within 80 m, or while a viewer is inside FS-16's wake distance (the caller passes 0 then: UhHoldStays false, a take there
+        // is rebuilt on the next near wake), is held. farscenelease's lease clock (FarLeaseCore.Step) and F2's own give-up read it.
+        public const int kHhNearCm = 8000;
+        public const long kHoldMaxUs = 30000000;
+        public const int HoldNo = 0, HoldWait = 1, HoldOver = 2;
+        // mutant: ["a household Sim near does not hold", "holdCm < kHhNearCm", "false"]
+        public static bool HoldNear(int holdCm) { return holdCm < kHhNearCm; }
+
+        // F2's give-up under the hold: not near = give up now; near = wait, at most 30 real s (heldUs: since the hold began), then
+        // the give-up runs as before (the take far)
+        // mutant: ["the hold has no maximum", "heldUs >= kHoldMaxUs ? HoldOver", "false ? HoldOver"]
+        // mutant: ["the hold is ignored", "if (!HoldNear(holdCm)) return HoldNo;", "return HoldNo;"]
+        public static int Hold(int holdCm, long heldUs)
+        {
+            if (!HoldNear(holdCm)) return HoldNo;
+            return heldUs >= kHoldMaxUs ? HoldOver : HoldWait;
+        }
 
         // design "Save safety": mid-fade = fully visible, still hidden = taken far before EA writes
         public static int AtSave(int phase) { return phase == PFading ? AtSaveShow : AtSaveTake; }

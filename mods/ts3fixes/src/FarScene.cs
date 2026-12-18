@@ -38,6 +38,10 @@ namespace Ts3Fixes
     //      map view opens. Balloons, shadow, picking, footsteps, carried props and the transition's time unit: [awaiting test].
     //   6. no fade in 10 s: back to far with FS-16's take steps (Ft4Demote, FarTake: car, moodlets, items, cancel, destroy) as a
     //      record without placeholder at its build spot; never shown. After the fade it is an ordinary live NPC.
+    //      The give-up uses F4's hold (Rodney 2026-12-18, PR #3 question 6): while a household-scope Sim is within 80 m or a viewer
+    //      is inside FS-16's wake distance (UhHoldStays false: a take there is rebuilt on the next near wake), the hidden Sim stays
+    //      hidden and the fade test keeps running; at most 30 real s (FarSceneCore.Hold), then the take runs as before. The map
+    //      view, household scope and the save flush are never held.
     // Limits: 4 scene Sims, one scene per 5 real s. Scene Sims are live NPCs within the floor radius, so farsimfloor counts them
     // toward its 8 and wakes fewer (LgFloor's own count; no change there).
     // Save (DisposeSaveHook, ScnSaveFlush): mid-fade = fully visible; still invisible = taken far before EA writes. Switch off:
@@ -50,7 +54,8 @@ namespace Ts3Fixes
     {
         // Phase: our opacity flag (no getter). Ia, IaUs: the current interaction seen settled (no transition, not routing) since IaUs.
         // Key: the outfit key we re-set for a held outfit (fact 2), invalid = none.
-        sealed class ScnRec { public Sim S; public SimDescription D; public Lot L; public Vector3 Spot; public long Us; public int Phase; public InteractionInstance Ia; public long IaUs; public ResourceKey Key = ResourceKey.kInvalidResourceKey; }
+        // HoldUs: since when the give-up is held (F4's hold), -1 = not held.
+        sealed class ScnRec { public Sim S; public SimDescription D; public Lot L; public Vector3 Spot; public long Us; public int Phase; public InteractionInstance Ia; public long IaUs; public ResourceKey Key = ResourceKey.kInvalidResourceKey; public long HoldUs = -1; }
         static readonly FarSceneCore sScn = new FarSceneCore();
         static readonly List<ScnRec> sScnL = new List<ScnRec>();
         static readonly EcEvent sScnAt = new EcEvent();   // EcSpot's probe state for the lot asked last
@@ -87,7 +92,11 @@ namespace Ts3Fixes
             ScnLowLod(s);
             int st = FarSceneCore.Step(us - r.Us, ScnLooksRight(r, us));
             if (st == FarSceneCore.Wait) return;
-            if (st == FarSceneCore.GiveUp) { sScnL.RemoveAt(i); ScnGiveUp(r, "no-activity"); return; }
+            if (st == FarSceneCore.GiveUp)
+            {
+                if (ScnHeld(r, us)) return;
+                sScnL.RemoveAt(i); ScnGiveUp(r, r.HoldUs >= 0 ? "no-activity-held" : "no-activity"); return;
+            }
             ScnLowLod(s);
             s.SetOpacityTransition(0f, 1f, 1f);
             r.Phase = FarSceneCore.PFading;   // kept for the fade: a save mid-fade sets it fully visible
@@ -250,6 +259,21 @@ namespace Ts3Fixes
             int best = int.MaxValue;
             foreach (Sim a in LotManager.Actors) if (a != null && !a.HasBeenDestroyed && IsPlayerSim(a)) best = Math.Min(best, ScnCm(p, a.Position));
             return best;
+        }
+
+        // F4's hold value of a Sim, shared with farscenelease (FarLease.cs): 0 while a viewer is inside FS-16's wake distance
+        // (UhHoldStays false), else the nearest household-scope Sim in cm (int.MaxValue = none). Held: below FarSceneCore.kHhNearCm.
+        static int ScnHoldCm(Sim s) { return UhHoldStays(s) ? ScnHhCm(s.Position) : 0; }
+
+        // the give-up waits while F4's hold holds, at most FarSceneCore.kHoldMaxUs from the first held frame (a clock that went back
+        // starts it again); false = give up now (not near, or the maximum reached)
+        static bool ScnHeld(ScnRec r, long us)
+        {
+            if (r.HoldUs >= 0 && us < r.HoldUs) r.HoldUs = us;
+            int h = FarSceneCore.Hold(ScnHoldCm(r.S), r.HoldUs < 0 ? 0 : us - r.HoldUs);
+            if (h != FarSceneCore.HoldWait) return false;
+            if (r.HoldUs < 0) { r.HoldUs = us; sScn.K[FarSceneCore.Held]++; ScnLog("held", r); }
+            return true;
         }
 
         // design F2 step 7: back to far, never shown; a refused take leaves EA's Sim, shown now (early when on screen, must be 0)

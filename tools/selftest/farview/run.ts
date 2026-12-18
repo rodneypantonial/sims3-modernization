@@ -50,6 +50,12 @@ assert.equal(sc.split('OdPrebuild(').length - 1, 1, 'one re-set site');
 assert.ok(sc.includes('return FarSceneCore.OutfitLoaded(s.IsOutfitPending(), held, landed);'), 'outfit: spin swap, hold, landed');
 assert.ok(sc.indexOf('if (CameraController.IsMapViewModeEnabled()) {') < sc.indexOf('s.SetOpacity(0f, 0f); ScnLowLod(s);'), 'map view gives a hidden Sim up (its tag ignores opacity)');
 assert.ok(sc.includes('ScnLowLod(s); s.SetOpacityTransition(0f, 1f, 1f);'), 'EA\'s low-detail flag cleared before the fade');
+// PR #3 question 6 (Rodney 2026-12-18): the give-up uses F4's hold, with its maximum; map view and household scope are not held
+assert.ok(sc.includes('static int ScnHoldCm(Sim s) { return UhHoldStays(s) ? ScnHhCm(s.Position) : 0; }'), 'F4\'s hold value: the wake distance, then the 80 m household rule');
+assert.ok(sc.includes('int h = FarSceneCore.Hold(ScnHoldCm(r.S), r.HoldUs < 0 ? 0 : us - r.HoldUs);') && sc.includes('sScn.K[FarSceneCore.Held]++;'), 'the give-up asks the hold, with its maximum, and counts it');
+assert.ok(sc.includes('if (st == FarSceneCore.GiveUp) { if (ScnHeld(r, us)) return;'), 'only the no-activity give-up is held');
+assert.ok(sc.indexOf('if (IsPlayerSim(s)) { sScnL.RemoveAt(i);') < sc.indexOf('if (ScnHeld(r, us)) return;') && sc.indexOf('IsMapViewModeEnabled()) { sScnL.RemoveAt(i);') < sc.indexOf('if (ScnHeld(r, us)) return;'), 'household scope and the map view come first, never held');
+assert.ok(!/ScnHeld\(/.test(sc.slice(sc.indexOf('static void ScnSaveFlush()'))), 'the save flush is never held');
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');
