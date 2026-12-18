@@ -10556,3 +10556,11 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-867-1 | 1025 §3 | The game's Mods\Packages scan runs after the ASI loader and the exe entry point, so a package moved by RmRun at load is not indexed that session | ASI loader before entry point [verified in ts3native.cpp DllMain comment]; package scan timing not read | a run with a listed test package in Mods\Packages: log `moved=1`, package absent from the game's resource log | package not indexed | package indexed | open |
+
+## 1040. rc1219m sv-mbx-guid EIP 0 (2026-12-18, docs/67 §51)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-1040-1 | 67 §51 | The EIP 0 is an unregistered no-arg icall called through Mono's per-signature stub (`[ebp+8]` = 0, caller `0xE52714`), not a CloudedNative call | dump stack words; 56/56 CloudedNative stub rows; stubs line in the log | logging stub per conditional icall group, next hit | names a non-CloudedNative icall | names a CloudedNative row | open |
+| I-1040-2 | 67 §51.1 | On Mono's interpreter path an unregistered icall jumps to 0 on its FIRST call: `0xE82680` returns 0 after its g_warning, `0xE644FC` stores it in `[MonoMethod+0x20]` untested, `0xE591CF` passes it to `ves_pinvoke_method 0xE52630`; no MissingMethodException (corrects docs/031 §12 for this path) | disassembly Steam 1.67 `0xE82680`-`0xE8291B`, `0xE644D0`-`0xE64513`, `0xE591AF`-`0xE591D4`, `0xE52630`-`0xE526C7` | - | - | - | verified |
+| I-1040-3 | 67 §51.1 | The missing icall in `sv-mbx-guid` is a parameterless `AutShadowNative` extern (RecSkip / LevelPin / UnseenTable / EnvOrder have none; CloudedNative is stub-covered), unregistered because `AsRegisterIcs` runs only on the AutShadow path and `[AutShadow] Enabled=0` | trampoline frame `esp+4 = ebp` (no pushes) [verified]; managed extern lists [verified]; AutShadow-off registration path not traced; EA 1.69 `+0x50` map from ts3addr-ea169.h | detector stub on every unregistered ts3fixes name, rerun `sv-mbx-guid` with `[AutShadow] Enabled=0` | log names an `AutShadowNative` parameterless call | names another class, or no hit with a crash | open |

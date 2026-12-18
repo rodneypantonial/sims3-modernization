@@ -3798,6 +3798,7 @@ static void ClRegisterIcs() {
 // off the first ask registers the stubs (docs/370 §113): an unguarded CloudedNative call then gets the "none" value, not EIP 0.
 // [Clouded] SaveLoad (docs/370 §10.1): the ICs go in at ts3fixes' first ask (main menu), so it can arm the deferral before the
 // first save load of the session (else they register only inside that load's first lot, after the defer decision is needed)
+static bool IcClLive() { return g_clLive; }
 static u8 ClReadyMsg() {
     if (!g_clLive) ClRegisterStubs();
     else if (g_clSaveLoad) ClRegisterIcs();
@@ -3925,6 +3926,7 @@ static void ClSavePre() {}
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
 static unsigned __int64 ClLoadedMark() { return 0; }
+static bool IcClLive() { return false; }
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;
