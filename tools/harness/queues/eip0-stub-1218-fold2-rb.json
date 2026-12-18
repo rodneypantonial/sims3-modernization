@@ -3,7 +3,7 @@
   "note": "Correctness only, NOT RUN, needs a free game slot (Alienware chain to ~23:30 PHT). EA 1.69, correctness only, NOT RUN, needs a free game slot; saves only under Repro-* names. ts3fixes rc1219-saves-1217 on the clouding-1216-main native pair (native unchanged). sv-mbx-guid: the guid of the defer list changed, its save mark kept (no ensure-late hold). est 25 min.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-ea169",
+  "agentPackage": "game-copy/ts3agent.package.rc1219b-fold-1218-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -2763,7 +2763,7 @@
       ],
       "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
       "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-fold2-1218",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219b-fold-1218-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
