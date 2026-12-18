@@ -2,7 +2,7 @@
 // F1 and F2 of the far-Sim liveness design 2026-12-18). Windows (.NET Framework csc), or TS3_CSC on Linux.
 //   node tools/selftest/farview/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -11,9 +11,8 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'farview-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
-const scene = existsSync(src('FarSceneCore.cs'));
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, ...(scene ? ['/define:SCENE'] : []),
-  join(import.meta.dirname, 'FarViewTest.cs'), src('FarViewCore.cs'), ...(scene ? [src('FarSceneCore.cs')] : [])], { stdio: 'inherit' });
+execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, '/define:SCENE',
+  join(import.meta.dirname, 'FarViewTest.cs'), join(import.meta.dirname, 'Rule2Test.cs'), src('FarViewCore.cs'), src('FarSceneCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // game side, pinned by text: reads only, the frustum query is ts3native's code 41, household Sims are never counted
@@ -29,4 +28,19 @@ const sh = readFileSync(src('FarSimShadow.cs'), 'utf8');
 assert.ok(sh.indexOf('VwFrame(now);') > sh.indexOf('Ft4Frame(now);') && sh.indexOf('VwFrame(now);') < sh.indexOf('LgFrame(now);'), 'the view is read before the floor runs');
 const nat = readFileSync(join(ROOT, 'native', 'ts3native', 'unseenfb.cpp'), 'utf8').replace(/\s+/g, ' ');
 assert.ok(nat.includes('if (code == 41) {') && nat.includes('return UfSphereInView(g_ufQ);'), 'ts3native answers code 41 with the frustum alone');
+// farscene (F2): household scope at every step, one make site, nothing pushed, the save flush, the switch
+const sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/\s+/g, ' ');
+assert.ok(sc.includes('static bool ScnOn() { return ShortcutOn("farscene") && VwOn() && FsoLive(); }'), 'farscene needs farview and the live far driver');
+assert.ok(fx.includes('case "farscene": return Instantiator.kFarScene;') && /public static bool kFarScene = false;/.test(ins), 'farscene is OFF in code');
+assert.equal(sc.split('EcMake(').length - 1, 1, 'one make site');
+assert.ok(sc.includes('Sim s = EcMake(d, true, spot);') && sc.indexOf('s.SetOpacity(0f, 0f); // the same step as the build') > sc.indexOf('Sim s = EcMake(d, true, spot);'), 'hidden in the same step as the build');
+assert.ok(sc.includes('if (!EcSpot(sScnAt, out spot) || !UfPosUnseen(spot, kUfSimRadiusM))'), 'built at a hidden spot');
+assert.ok(sc.includes('!IsPlayerDesc(d) && Ft4AgeOk(d) && d.AssignedRole == null && d.CreatedByService == null'), 'pick: scope, age, no role or service');
+assert.ok(sc.includes('if (IsPlayerSim(s)) { sScnL.RemoveAt(i); s.SetOpacity(1f, 0f);'), 'a Sim that turns household scope is shown at once');
+assert.ok(sc.includes('|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;'), 'the take refuses household scope');
+assert.ok(sc.includes('ScnHhCm(pos)') && sc.includes('if (!FarSceneCore.Rule2(inView, true)) continue;'), 'the move asks the 3 m household rule and go-live rule 2');
+assert.ok(!/InteractionQueue\.Add|PushSimToLot|FsvPush|LaPush|\.PushInteraction/.test(sc), 'nothing is pushed (go-live rule 3)');
+assert.ok(sc.includes('if (!sLg.BudgetOk(sLgFrame))') && sc.includes('sLg.Spent(sLgFrame);'), 'the docs/325 build budget is the floor\'s');
+const ds = readFileSync(src('DisposeSpread.cs'), 'utf8');
+assert.ok(ds.indexOf('ScnSaveFlush();') > 0 && ds.indexOf('ScnSaveFlush();') < ds.indexOf('try { saved = SaveOrig('), 'the scene flush runs before EA writes');
 console.log('farview: source pins ok');

@@ -102,4 +102,67 @@ static partial class FarViewTest
     }
 
     static FarViewCore Cleared(FarViewCore v) { v.Clear(); return v; }
+
+#if SCENE
+    static void Scene()
+    {
+        // limits: 4 live, one scene per 5 real s
+        FarSceneCore c = new FarSceneCore();
+        Eq("first cast", true, c.MayCast(0, 0));
+        c.Cast(10 * S);
+        Eq("4.9 s after", false, c.MayCast(10 * S + 4900000, 0));
+        Eq("5 s after", true, c.MayCast(15 * S, 0));
+        Eq("3 live", true, c.MayCast(15 * S, 3));
+        Eq("4 live", false, c.MayCast(15 * S, 4));
+        c.Clear();
+        Eq("clear: cast at once", true, c.MayCast(1, 0));
+
+        // trigger: settled, close, not held, open, not the household's home, fewer than 2 on screen
+        Eq("trigger", true, FarSceneCore.Trigger(true, true, false, true, false, 1));
+        Eq("2 on screen", false, FarSceneCore.Trigger(true, true, false, true, false, 2));
+        Eq("not settled", false, FarSceneCore.Trigger(false, true, false, true, false, 0));
+        Eq("not close", false, FarSceneCore.Trigger(true, false, false, true, false, 0));
+        Eq("held (save, travel, modes)", false, FarSceneCore.Trigger(true, true, true, true, false, 0));
+        Eq("closed venue", false, FarSceneCore.Trigger(true, true, false, false, false, 0));
+        Eq("household home lot", false, FarSceneCore.Trigger(true, true, false, true, true, 0));
+
+        // spot: on the lot, not the home lot, 2-6 m from the object, 3 m from every household-scope Sim
+        Eq("spot ok", true, FarSceneCore.SpotOk(true, false, 300, int.MaxValue));
+        Eq("spot 2 m", true, FarSceneCore.SpotOk(true, false, 200, 300));
+        Eq("spot 6 m", true, FarSceneCore.SpotOk(true, false, 600, 300));
+        Eq("spot 1.99 m", false, FarSceneCore.SpotOk(true, false, 199, 1000));
+        Eq("spot 6.01 m", false, FarSceneCore.SpotOk(true, false, 601, 1000));
+        Eq("household Sim 2.99 m", false, FarSceneCore.SpotOk(true, false, 300, 299));
+        Eq("off the lot", false, FarSceneCore.SpotOk(false, false, 300, 1000));
+        Eq("home lot", false, FarSceneCore.SpotOk(true, true, 300, 1000));
+
+        // fade test [awaiting fact 1] and step
+        Eq("looks right", true, FarSceneCore.LooksRight(true, true, false, true));
+        Eq("outfit loading", false, FarSceneCore.LooksRight(false, true, false, true));
+        Eq("no interaction", false, FarSceneCore.LooksRight(true, false, false, true));
+        Eq("walk or idle", false, FarSceneCore.LooksRight(true, true, true, true));
+        Eq("target off the lot", false, FarSceneCore.LooksRight(true, true, false, false));
+        Eq("step wait", FarSceneCore.Wait, FarSceneCore.Step(9999999, false));
+        Eq("step give up at 10 s", FarSceneCore.GiveUp, FarSceneCore.Step(10 * S, false));
+        Eq("step fade", FarSceneCore.Fade, FarSceneCore.Step(0, true));
+        Eq("step fade wins at 10 s", FarSceneCore.Fade, FarSceneCore.Step(10 * S, true));
+
+        // save: mid-fade shown, hidden taken
+        Eq("save fading", FarSceneCore.AtSaveShow, FarSceneCore.AtSave(FarSceneCore.PFading));
+        Eq("save hidden", FarSceneCore.AtSaveTake, FarSceneCore.AtSave(FarSceneCore.PHidden));
+
+        // go-live rule 2 (docs/355 §4)
+        Eq("rule 2 out of view", true, FarSceneCore.Rule2(false, true));
+        Eq("rule 2 out of view visible", true, FarSceneCore.Rule2(false, false));
+        Eq("rule 2 in view visible", false, FarSceneCore.Rule2(true, false));
+        Rule2Scene();
+
+        // line: fixed names the tour reads
+        c.K[FarSceneCore.ShownEarly] = 0; c.K[FarSceneCore.Shown] = 3;
+        string l = c.Line("sum", 2);
+        Eq("line start", true, l.StartsWith("farscene: sum live=2 triggers=0 "));
+        Eq("line shown", true, l.Contains(" shown=3 ") && l.Contains(" sceneShownEarly=0 ") && l.Contains(" player=0 "));
+        Eq("names", FarSceneCore.kK, FarSceneCore.kName.Length);
+    }
+#endif
 }

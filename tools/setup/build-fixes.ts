@@ -1543,6 +1543,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInUseSweepLog value="False" />
     <kResetCleanupLog value="False" />
     <kCompatOverwatchShim value="False" />
+    <kFarScene value="False" />
     <kFarView value="False" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />

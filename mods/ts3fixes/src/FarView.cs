@@ -26,7 +26,8 @@ namespace Ts3Fixes
     //     screen (every Vehicle in the world, parked ones too [shortcut]), seconds settled on an open place with nobody on screen.
     // Lines "farview: view" at each change of settled/close or of the places in view, "farview: tick" every 30 s; together
     // kVwLogCap a world. Household, selected and unknown-scope Sims are never counted as NPCs (IsPlayerSim).
-    // Counter slots: none assigned yet (kVwSlots -1): the lines and FarViewStatus carry the counts.
+    // Counter slots: none assigned yet (kVwSlots -1): the lines and FarViewStatus carry the counts. farscene (FarScene.cs) runs from
+    // here, after the sample; its hidden Sims are not counted as on screen.
     // Leaks: the lists are refilled at each sample and cleared at a new far driver (world) or switch off.
     public static partial class Fixes
     {
@@ -40,17 +41,19 @@ namespace Ts3Fixes
         const int kVwSlots = -1, kVwLogCap = 400, kVwTickS = 30, kVwInView = 41;
 
         static bool VwOn() { return ShortcutOn("farview") && sFs != null; }
-        static void VwReset() { sVw.Clear(); sVwLots.Clear(); sVwLotOn.Clear(); sVwRoads.Clear(); sVwOpen = false; sVwWorld = sFs; }
+        static void VwReset() { sVw.Clear(); sVwLots.Clear(); sVwLotOn.Clear(); sVwRoads.Clear(); sVwOpen = false; sVwWorld = sFs; sScnL.Clear(); sScn.Clear(); }
         static int VwCm(float m) { return (int)(m * 100f); }
 
         // the far frame (FarSimShadow.cs FsFrame), every sim frame while live
         static void VwFrame(long now)
         {
-            if (!VwOn()) { if (sVw.K[FarViewCore.Samples] > 0) VwReset(); return; }
-            if (sVwWorld != sFs) { VwReset(); sVwLines = 0; }
-            try { if (sVw.Due(CbNowUs())) VwSample(); }
+            if (!VwOn()) { ScnFrame(false); if (sVw.K[FarViewCore.Samples] > 0) VwReset(); return; }   // farscene flushes first
+            if (sVwWorld != sFs) { VwReset(); sVwLines = 0; sScnLines = 0; }   // a new world: the old scene Sims went with it
+            bool sampled = false;
+            try { if (sVw.Due(CbNowUs())) { VwSample(); sampled = true; } }
             catch (ResetException) { throw; }
             catch (Exception) { }   // a read must never break the far frame
+            ScnFrame(sampled);
         }
 
         static void VwSample()
@@ -100,12 +103,12 @@ namespace Ts3Fixes
             else if (sVw.K[FarViewCore.Samples] % kVwTickS == 0) VwLog(sVw.Line("tick"));
         }
 
-        // a live NPC Sim the player can see now: human, not household scope, not parked (hidden by FS-7), on screen
+        // a live NPC Sim the player can see now: human, not household scope, not parked (hidden by FS-7), not a hidden scene Sim, on screen
         static bool VwShownNpc(Sim s)
         {
             if (s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman) return false;
             ulong id = s.SimDescription.SimDescriptionId;
-            return !(Fp.Parked(id) && !Fp.Woken(id)) && World.IsObjectOnScreen(s.ObjectId);
+            return !(Fp.Parked(id) && !Fp.Woken(id)) && !ScnHidden(s) && World.IsObjectOnScreen(s.ObjectId);
         }
 
         static bool VwOpenAt(Lot l, float h)
@@ -120,6 +123,6 @@ namespace Ts3Fixes
         static void VwLog(string l) { if (sVwLines++ < kVwLogCap) DiagLine(l); }
 
         // agent / harness: the counts now
-        public static string FarViewStatus() { return sVw.Line("now") + " on=" + (VwOn() ? 1 : 0) + " open=" + (sVwOpen ? 1 : 0); }
+        public static string FarViewStatus() { return sVw.Line("now") + " on=" + (VwOn() ? 1 : 0) + " open=" + (sVwOpen ? 1 : 0) + " | " + sScn.Line("now", sScnL.Count); }
     }
 }
