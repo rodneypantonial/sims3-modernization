@@ -27,8 +27,8 @@ namespace Ts3Fixes
     //     screen (every Vehicle in the world, parked ones too [shortcut]), seconds settled on an open place with nobody on screen.
     // Lines "farview: view" at each change of settled/close or of the places in view, "farview: tick" every 30 s; together
     // kVwLogCap a world. Household, selected and unknown-scope Sims are never counted as NPCs (IsPlayerSim).
-    // Counter slots: none assigned yet (kVwSlots -1): the lines and FarViewStatus carry the counts. farscene (FarScene.cs) runs from
-    // here, after the sample; its hidden Sims are not counted as on screen.
+    // Counter slots 9831-9837 (kVwSlots, docs/registry.md `fixes-9831`, PR #3 question 1): FarViewCore.K slot i. farscene
+    // (FarScene.cs) runs from here, after the sample; its hidden Sims are not counted as on screen.
     // Leaks: the lists are refilled at each sample and cleared at a new far driver (world) or switch off.
     public static partial class Fixes
     {
@@ -39,7 +39,7 @@ namespace Ts3Fixes
         static object sVwWorld;                                    // the far driver of the last sample: a new one is a new world
         static int sVwLines;
         static bool sVwOpen;                                        // an open place is in view
-        const int kVwSlots = -1, kVwLogCap = 400, kVwTickS = 30, kVwInView = 41;
+        const int kVwSlots = 9831, kVwLogCap = 400, kVwTickS = 30, kVwInView = 41;
 
         static bool VwOn() { return ShortcutOn("farview") && sFs != null; }
         static void VwReset() { sVw.Clear(); sVwLots.Clear(); sVwLotOn.Clear(); sVwRoads.Clear(); sVwOpen = false; sVwWorld = sFs; sScnL.Clear(); sScn.Clear(); }

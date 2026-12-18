@@ -14523,6 +14523,26 @@
       "what": "usage, build and test plan 12-17",
       "at": "2026-12-17T06:10:24.127Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-9831",
+      "kind": "fixes",
+      "from": 9831,
+      "to": 9837,
+      "by": "duet/farsim-live-view-scene",
+      "what": "farview (FarView.cs, F1 far-Sim liveness): FarViewCore.K mirrored, kVwSlots; picked past every origin branch (highest 9830, redemptor/clouding-1217-fixes)",
+      "at": "2026-12-18T22:30:11.970Z",
+      "worktree": "/home/<user>/w10/L1"
+    },
+    {
+      "id": "fixes-9838",
+      "kind": "fixes",
+      "from": 9838,
+      "to": 9859,
+      "by": "duet/farsim-live-view-scene",
+      "what": "farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots",
+      "at": "2026-12-18T22:30:18.516Z",
+      "worktree": "/home/<user>/w10/L1"
     }
   ]
 }
