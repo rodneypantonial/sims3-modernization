@@ -211,6 +211,7 @@ namespace Ts3Fixes
             SimDescription back = FlsBack(lot);   // farscenelease (F4, FarLease.cs): pick rule 2, a Sim taken far from this lot comes back first
             if (back != null) return back;
             List<LivenessCore.Cand> c = new List<LivenessCore.Cand>();
+            YrdVisitors(lot, c);   // farsceneyard (FarSceneYard.cs, F12 bullet 2): visitors the unload took from this lot first; nothing while it is off
             foreach (ulong id in sFt4.Ids())
             {
                 int dist;
@@ -328,6 +329,7 @@ namespace Ts3Fixes
         // DisposeSaveHook before EA writes, switch off: mid-fade = fully visible, still invisible = taken far; the list empties
         static void ScnSaveFlush()
         {
+            YrdFlushHanded("save");   // farsceneyard (FarSceneYard.cs): its hidden Sims left to a clouding take are not in sScnL
             if (sScnL.Count == 0) return;
             foreach (ScnRec r in sScnL.ToArray())
                 try

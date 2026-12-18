@@ -2571,6 +2571,7 @@ namespace Ts3Fixes
                 case "farscenegroup": return Instantiator.kFarSceneGroup;  // FarGroup.cs: groups and all ages (F5), needs farscene
                 case "farscenelease": return Instantiator.kFarSceneLease;  // FarLease.cs: return to far when the camera leaves (F4)
                 case "farscenepacks": return Instantiator.kFarScenePacks;  // FarSceneAct.cs: pack rows of the activity table (F8), needs farsceneact
+                case "farsceneyard": return Instantiator.kFarSceneYard;  // FarSceneYard.cs: home-lot scenes (F12 of the far-Sim liveness design), needs farscene
                 case "farview": return Instantiator.kFarView;  // FarView.cs: view tracker (F1 of the far-Sim liveness design), reads only
                 case "farsimfloor": return Instantiator.kFarSimFloor;  // Liveness.cs: live-NPC floor near the viewers (docs/1002 G1)
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)

@@ -48,13 +48,14 @@ namespace Ts3Fixes
         // the far frame (FarSimShadow.cs FsFrame), every sim frame while live
         static void VwFrame(long now)
         {
-            if (!VwOn()) { ScnFrame(false); if (sVw.K[FarViewCore.Samples] > 0) VwReset(); return; }   // farscene flushes first
+            if (!VwOn()) { ScnFrame(false); YrdFrame(false); if (sVw.K[FarViewCore.Samples] > 0) VwReset(); return; }   // farscene flushes first
             if (sVwWorld != sFs) { VwReset(); sVwLines = 0; sScnLines = 0; }   // a new world: the old scene Sims went with it
             bool sampled = false;
             try { if (sVw.Due(CbNowUs())) { VwSample(); sampled = true; } }
             catch (ResetException) { throw; }
             catch (Exception) { }   // a read must never break the far frame
             ScnFrame(sampled);
+            YrdFrame(sampled);   // farsceneyard (FarSceneYard.cs): home-lot scenes, after farscene stepped its list
         }
 
         static void VwSample()
