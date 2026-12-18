@@ -41,6 +41,15 @@ assert.ok(sc.includes('|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;'), 't
 assert.ok(sc.includes('ScnHhCm(pos)') && sc.includes('if (!FarSceneCore.Rule2(inView, true)) continue;'), 'the move asks the 3 m household rule and go-live rule 2');
 assert.ok(!/InteractionQueue\.Add|PushSimToLot|FsvPush|LaPush|\.PushInteraction/.test(sc), 'nothing is pushed (go-live rule 3)');
 assert.ok(sc.includes('if (!sLg.BudgetOk(sLgFrame))') && sc.includes('sLg.Spent(sLgFrame);'), 'the docs/325 build budget is the floor\'s');
+// facts 1 and 2 (PR #3 Reads 1 and 2): the fade test's signals, the social flag read safely, held outfits re-set only for Sims we hold
+assert.ok(sc.includes('FarSceneCore.OnTarget(true, trans, routing, ScnApproachDone(ii), ii.StandardEntryCalled, ii.StandardExitCalled, settled)'), 'fade test: Read 1 signals in order');
+assert.ok(sc.includes('t.GetField("mbApproachRoute", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)') && sc.includes('sScnApproachMissing = true; return false;'), 'approach flag by reflection, cached, missing = not yet');
+assert.ok(sc.includes('if (a is Sims3.Gameplay.Socializing.SocialInteractionB) a = ii.LinkedInteractionInstance as Sims3.Gameplay.Socializing.SocialInteraction;'), 'B side reads its A side');
+assert.ok(/if \(r != null && sOdPending\.Count != 0 && sOdPending\.ContainsKey\(id\)\) \{ r\.Key = CASUtils\.GetOutfitInGameObject\(s\.ObjectId\);[^}]*if \(OdPrebuild\(id\)\)/.test(sc), 'a held outfit is re-set only for a held scene Sim');
+assert.equal(sc.split('OdPrebuild(').length - 1, 1, 'one re-set site');
+assert.ok(sc.includes('return FarSceneCore.OutfitLoaded(s.IsOutfitPending(), held, landed);'), 'outfit: spin swap, hold, landed');
+assert.ok(sc.indexOf('if (CameraController.IsMapViewModeEnabled()) {') < sc.indexOf('s.SetOpacity(0f, 0f); ScnLowLod(s);'), 'map view gives a hidden Sim up (its tag ignores opacity)');
+assert.ok(sc.includes('ScnLowLod(s); s.SetOpacityTransition(0f, 1f, 1f);'), 'EA\'s low-detail flag cleared before the fade');
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');

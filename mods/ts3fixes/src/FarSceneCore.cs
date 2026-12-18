@@ -5,7 +5,8 @@ namespace Ts3Fixes
     // Game-independent rules of farscene (F2 of the far-Sim liveness design, 2026-12-18; game side FarScene.cs). No game types:
     // offline selftest tools/selftest/farview. Real time in microseconds, distances in cm.
     // Limits: 4 scene Sims at once, one new scene per 5 real s (the docs/325 build budget is LivenessCore's, shared with the floor).
-    // A hidden scene Sim waits at most 10 real s for its fade test, then goes back to far; a fade lasts 1 s.
+    // A hidden scene Sim waits at most 10 real s for its fade test, then goes back to far; a fade lasts 1 s. Script has no opacity
+    // getter (PR #3 Read 2): the scene keeps its own flag, the phase (PHidden = opacity 0 asked by us, PFading = fade asked).
     public sealed class FarSceneCore
     {
         public const int kMaxLive = 4, kFewOnScreen = 2, kPlaceTries = 6;
@@ -17,12 +18,14 @@ namespace Ts3Fixes
         // K: triggers, refused by the build budget, no far candidate, no hidden build spot, built hidden, moved into the lot, no
         // place on the lot, shown (fade began after the test passed), given up (back to far), taken far, take refused, shown
         // before the test (sceneShownEarly, must be 0), household scope reached (must be 0), shown at a save, taken at a save,
-        // lost (destroyed or rebuilt by another path), errors, in view while hidden (go-live rule 2 reason scene)
+        // lost (destroyed or rebuilt by another path), errors, in view while hidden (go-live rule 2 reason scene), held outfits
+        // re-set (fact 2), EA's low-detail hide flag cleared on a hidden Sim (fact 2), given up because the map view opened
         public const int Triggers = 0, Budget = 1, NoCand = 2, NoSpot = 3, Built = 4, Moved = 5, NoPlace = 6, Shown = 7,
             GaveUp = 8, Taken = 9, TakeNo = 10, ShownEarly = 11, Player = 12, SaveShown = 13, SaveTaken = 14, Lost = 15,
-            Errors = 16, InViewHidden = 17, kK = 18;
+            Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, kK = 21;
         public static readonly string[] kName = { "triggers", "budget", "nocand", "nospot", "built", "moved", "noplace", "shown",
-            "gaveup", "taken", "takeno", "sceneShownEarly", "player", "saveShown", "saveTaken", "lost", "errors", "inViewHidden" };
+            "gaveup", "taken", "takeno", "sceneShownEarly", "player", "saveShown", "saveTaken", "lost", "errors", "inViewHidden",
+            "outfitSet", "lowLod", "mapView" };
         public readonly long[] K = new long[kK];
         long mLastUs = long.MinValue;
 
@@ -55,14 +58,47 @@ namespace Ts3Fixes
         // mutant: ["rule 2 lets a visible Sim into the view", "!inView || hidden", "true"]
         public static bool Rule2(bool inView, bool hidden) { return !inView || hidden; }
 
-        // design F2 step 6, the fade test [awaiting fact 1: the exact test for "interaction running" and what shows at opacity 0]:
-        // outfit loaded, a current interaction that is not a walk or an idle, its target on this lot
-        // mutant: ["fade on a walk", "&& !walkOrIdle", ""]
+        // design F2 step 6, the fade test (fact 1, PR #3 Read 1 as corrected in round 3): outfit loaded, the current interaction on its
+        // target (OnTarget), not a walk [guess: Terrain.GoHere, or a target that is the terrain or the Sim itself], its target on this lot
+        // mutant: ["fade on a walk", "&& !walk", ""]
         // mutant: ["fade before the outfit", "outfitLoaded && ", ""]
-        public static bool LooksRight(bool outfitLoaded, bool hasInteraction, bool walkOrIdle, bool targetOnLot)
+        // mutant: ["fade before the target", "&& onTarget", ""]
+        public static bool LooksRight(bool outfitLoaded, bool onTarget, bool walk, bool targetOnLot)
         {
-            return outfitLoaded && hasInteraction && !walkOrIdle && targetOnLot;
+            return outfitLoaded && onTarget && !walk && targetOnLot;
         }
+
+        // fact 1, PR #3 Read 1, Read 1+2 follow-up and round 3: "the interaction has started on its target". Idle (empty queue, no
+        // current interaction: EA idles outside the queue) is not, nor a posture transition or a route. Then, in this order:
+        //   1. a social's approach route is done (the A side's flag; for the B side its linked A; read by reflection, unreadable =
+        //      not yet): yes;
+        //   2. StandardEntry was called: yes until StandardExit (the 33 socials and the object interactions that call it);
+        //   3. neither signal: the generic fallback (current, no transition, not routing; the 56 socials and the interactions that
+        //      never call StandardEntry), once it has held for kFallbackUs on the same interaction [our rule, guess: a route inside
+        //      Run starts well within that; it keeps a fade off the moment Run is entered] [awaiting test: summary live check 4].
+        public const long kFallbackUs = 2000000;
+        // mutant: ["idle fades", "if (!current || transition || routing) return false;", "if (transition || routing) return false;"]
+        // mutant: ["fade in a transition", "!current || transition || routing", "!current || routing"]
+        // mutant: ["fade while routing", "!current || transition || routing", "!current || transition"]
+        // mutant: ["approach flag ignored", "if (approachDone) return true;", ""]
+        // mutant: ["entered and exited still on target", "if (entered) return !exited;", "if (entered) return true;"]
+        // mutant: ["fallback at once", "settledUs >= kFallbackUs", "settledUs >= 0"]
+        // mutant: ["no fallback", "return settledUs >= kFallbackUs;", "return false;"]
+        public static bool OnTarget(bool current, bool transition, bool routing, bool approachDone, bool entered, bool exited, long settledUs)
+        {
+            if (!current || transition || routing) return false;
+            if (approachDone) return true;
+            if (entered) return !exited;
+            return settledUs >= kFallbackUs;
+        }
+
+        // fact 2 and Read 1 §2 (rounds 2 and 3): the outfit is loaded when no delayed (spin) swap is open, no instant set is held by
+        // unseenoutfitdefer, and a held set we re-ran has landed (the native read-back answers the key we re-set). Opacity 0 does not
+        // stall a spin change (Read 1b).
+        // mutant: ["spin swap open", "!pending && ", ""]
+        // mutant: ["held set ignored", "&& !held", ""]
+        // mutant: ["re-set not landed", "&& landed", ""]
+        public static bool OutfitLoaded(bool pending, bool held, bool landed) { return !pending && !held && landed; }
 
         // one frame of a hidden scene Sim: fade when the test passed, give up after 10 real s, else wait
         // mutant: ["never gives up", "ageUs >= kWaitUs ? GiveUp", "false ? GiveUp"]

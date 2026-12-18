@@ -136,12 +136,29 @@ static partial class FarViewTest
         Eq("off the lot", false, FarSceneCore.SpotOk(false, false, 300, 1000));
         Eq("home lot", false, FarSceneCore.SpotOk(true, true, 300, 1000));
 
-        // fade test [awaiting fact 1] and step
+        // fade test (facts 1 and 2, PR #3 Read 1 as corrected in round 3) and step
         Eq("looks right", true, FarSceneCore.LooksRight(true, true, false, true));
         Eq("outfit loading", false, FarSceneCore.LooksRight(false, true, false, true));
-        Eq("no interaction", false, FarSceneCore.LooksRight(true, false, false, true));
-        Eq("walk or idle", false, FarSceneCore.LooksRight(true, true, true, true));
+        Eq("not on target", false, FarSceneCore.LooksRight(true, false, false, true));
+        Eq("walk", false, FarSceneCore.LooksRight(true, true, true, true));
         Eq("target off the lot", false, FarSceneCore.LooksRight(true, true, false, false));
+        // on target: idle, transition, route first; then the approach flag, StandardEntry, the generic fallback after 2 s
+        long F = FarSceneCore.kFallbackUs;
+        Eq("idle", false, FarSceneCore.OnTarget(false, false, false, true, true, false, 10 * S));
+        Eq("transition", false, FarSceneCore.OnTarget(true, true, false, true, true, false, 10 * S));
+        Eq("routing", false, FarSceneCore.OnTarget(true, false, true, true, true, false, 10 * S));
+        Eq("social approach done", true, FarSceneCore.OnTarget(true, false, false, true, false, false, 0));
+        Eq("social approach done, entered and exited", true, FarSceneCore.OnTarget(true, false, false, true, true, true, 0));
+        Eq("standard entry", true, FarSceneCore.OnTarget(true, false, false, false, true, false, 0));
+        Eq("standard exit", false, FarSceneCore.OnTarget(true, false, false, false, true, true, 10 * S));
+        Eq("fallback not yet", false, FarSceneCore.OnTarget(true, false, false, false, false, false, F - 1));
+        Eq("fallback at 2 s", true, FarSceneCore.OnTarget(true, false, false, false, false, false, F));
+        Eq("fallback 2 s", 2 * S, F);
+        // outfit: no spin swap open, nothing held, a re-set held key landed
+        Eq("outfit loaded", true, FarSceneCore.OutfitLoaded(false, false, true));
+        Eq("outfit spin open", false, FarSceneCore.OutfitLoaded(true, false, true));
+        Eq("outfit held", false, FarSceneCore.OutfitLoaded(false, true, true));
+        Eq("outfit re-set not landed", false, FarSceneCore.OutfitLoaded(false, false, false));
         Eq("step wait", FarSceneCore.Wait, FarSceneCore.Step(9999999, false));
         Eq("step give up at 10 s", FarSceneCore.GiveUp, FarSceneCore.Step(10 * S, false));
         Eq("step fade", FarSceneCore.Fade, FarSceneCore.Step(0, true));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
@@ -29,9 +30,12 @@ namespace Ts3Fixes
     //      that spot may be in view.
     //   4. nothing is pushed: EA's own idle loop runs the Sim's autonomy [inferred: a new live NPC with an empty queue runs
     //      autonomy on its first idle pass]; go-live rule 3 holds.
-    //   5. every far frame for at most 10 real s: the fade test (ScnLooksRight, [awaiting fact 1]); true = SetOpacityTransition(0,
-    //      1, 1), a one-second fade. Until then SetOpacity(0, 0) is asked again each frame [inferred: EA's own build may start a
-    //      fade-in of its own].
+    //   5. every far frame for at most 10 real s: the fade test (ScnLooksRight, facts 1 and 2: outfit loaded, the interaction on
+    //      its target by PR #3 Read 1's signals, not a walk, its target on this lot); true = SetOpacityTransition(0, 1, 1), a
+    //      one-second fade. Until then SetOpacity(0, 0) is asked again each frame and EA's low-detail hide flag is cleared, so
+    //      EA's own restore (next high-detail tick, route start) does not show it early (PR #3 Read 2). Script has no opacity
+    //      getter: the phase is our own flag. At opacity 0 the map tag still shows (Read 2): a hidden Sim is given up when the
+    //      map view opens. Balloons, shadow, picking, footsteps, carried props and the transition's time unit: [awaiting test].
     //   6. no fade in 10 s: back to far with FS-16's take steps (Ft4Demote, FarTake: car, moodlets, items, cancel, destroy) as a
     //      record without placeholder at its build spot; never shown. After the fade it is an ordinary live NPC.
     // Limits: 4 scene Sims, one scene per 5 real s. Scene Sims are live NPCs within the floor radius, so farsimfloor counts them
@@ -44,7 +48,9 @@ namespace Ts3Fixes
     // Lines "farscene: cast|shown|far|..." (capped) and "farscene: sum" with each farview tick. Counter slots: none assigned yet.
     public static partial class Fixes
     {
-        sealed class ScnRec { public Sim S; public SimDescription D; public Lot L; public Vector3 Spot; public long Us; public int Phase; }
+        // Phase: our opacity flag (no getter). Ia, IaUs: the current interaction seen settled (no transition, not routing) since IaUs.
+        // Key: the outfit key we re-set for a held outfit (fact 2), invalid = none.
+        sealed class ScnRec { public Sim S; public SimDescription D; public Lot L; public Vector3 Spot; public long Us; public int Phase; public InteractionInstance Ia; public long IaUs; public ResourceKey Key = ResourceKey.kInvalidResourceKey; }
         static readonly FarSceneCore sScn = new FarSceneCore();
         static readonly List<ScnRec> sScnL = new List<ScnRec>();
         static readonly EcEvent sScnAt = new EcEvent();   // EcSpot's probe state for the lot asked last
@@ -76,10 +82,13 @@ namespace Ts3Fixes
             if (s == null || s.HasBeenDestroyed || r.D.CreatedSim != s) { sScnL.RemoveAt(i); sScn.K[FarSceneCore.Lost]++; return; }
             if (r.Phase == FarSceneCore.PFading) { if (us - r.Us >= FarSceneCore.kFadeDoneUs) sScnL.RemoveAt(i); return; }
             if (IsPlayerSim(s)) { sScnL.RemoveAt(i); s.SetOpacity(1f, 0f); sScn.K[FarSceneCore.Player]++; ScnLog("player", r); return; }
+            if (CameraController.IsMapViewModeEnabled()) { sScnL.RemoveAt(i); sScn.K[FarSceneCore.MapView]++; ScnGiveUp(r, "map-view"); return; }   // its map tag ignores opacity (PR #3 Read 2)
             s.SetOpacity(0f, 0f);
-            int st = FarSceneCore.Step(us - r.Us, ScnLooksRight(s, r.L));
+            ScnLowLod(s);
+            int st = FarSceneCore.Step(us - r.Us, ScnLooksRight(r, us));
             if (st == FarSceneCore.Wait) return;
             if (st == FarSceneCore.GiveUp) { sScnL.RemoveAt(i); ScnGiveUp(r, "no-activity"); return; }
+            ScnLowLod(s);
             s.SetOpacityTransition(0f, 1f, 1f);
             r.Phase = FarSceneCore.PFading;   // kept for the fade: a save mid-fade sets it fully visible
             sScn.K[FarSceneCore.Shown]++;
@@ -87,15 +96,70 @@ namespace Ts3Fixes
             r.Us = us;
         }
 
-        // [awaiting fact 1] design F2 step 6: outfit loaded, a current interaction that is not a walk or an idle, its target on this
-        // lot. Outfit: no instant set waiting in unseenoutfitdefer and EA's pending outfit category None [guess: no delayed swap
-        // open]. Walk or idle: Terrain.GoHere or a target that is the terrain or the Sim itself [guess].
-        static bool ScnLooksRight(Sim s, Lot lot)
+        // design F2 step 6, facts 1 and 2 (FarSceneCore.LooksRight, OnTarget, OutfitLoaded). Walk: Terrain.GoHere or a target that is
+        // the terrain or the Sim itself [guess].
+        static bool ScnLooksRight(ScnRec r, long us)
         {
+            Sim s = r.S;
             InteractionInstance ii = s.CurrentInteraction;
+            InteractionQueue q = s.InteractionQueue;
+            bool trans = q != null && q.TransitionInteraction != null, routing = s.IsRouting;
+            if (ii == null || trans || routing) r.Ia = null;
+            else if (r.Ia != ii) { r.Ia = ii; r.IaUs = us; }
+            long settled = r.Ia != null && r.Ia == ii ? us - r.IaUs : 0;
+            bool on = ii != null && FarSceneCore.OnTarget(true, trans, routing, ScnApproachDone(ii), ii.StandardEntryCalled, ii.StandardExitCalled, settled);
             GameObject t = ii != null ? ii.Target as GameObject : null;
-            bool outfit = !sOdPending.ContainsKey(s.ObjectId.Value) && OdPendingCat(s) == OutfitCategories.None;
-            return FarSceneCore.LooksRight(outfit, ii != null, ii is Terrain.GoHere || t is Terrain || t == s, t != null && t.LotCurrent == lot);
+            return FarSceneCore.LooksRight(ScnOutfitOk(s), on, ii is Terrain.GoHere || t is Terrain || t == s, t != null && t.LotCurrent == r.L);
+        }
+
+        // PR #3 Read 1 rounds 2 and 3: a social's approach route is done. The flag is the A side's protected field (B waits on its
+        // linked A); found by name once and cached; not found or unreadable = not yet (fail safe).
+        static System.Reflection.FieldInfo sScnApproach;
+        static bool sScnApproachMissing;
+        static bool ScnApproachDone(InteractionInstance ii)
+        {
+            Sims3.Gameplay.Socializing.SocialInteraction a = ii as Sims3.Gameplay.Socializing.SocialInteraction;
+            if (a is Sims3.Gameplay.Socializing.SocialInteractionB) a = ii.LinkedInteractionInstance as Sims3.Gameplay.Socializing.SocialInteraction;
+            if (a == null || sScnApproachMissing) return false;
+            try
+            {
+                if (sScnApproach == null)
+                    for (Type t = a.GetType(); t != null && sScnApproach == null; t = t.BaseType)
+                        sScnApproach = t.GetField("mbApproachRoute", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly);
+                if (sScnApproach == null || sScnApproach.FieldType != typeof(bool)) { sScnApproach = null; sScnApproachMissing = true; return false; }
+                return (bool)sScnApproach.GetValue(a);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { return false; }
+        }
+
+        // fact 2 (PR #3 Read 1 §2, Read 1+2 rounds 2 and 3): no spin swap open (Sim.IsOutfitPending), no instant set held by
+        // unseenoutfitdefer, and a held set we re-ran has landed. A held set is re-run at once, only for a Sim we hold (round 3: on
+        // a Sim with no held entry the read-back answers the old key): OdPrebuild sets the held key, the one the read-back answers,
+        // plus EA's body-shape step. Then the native read-back keeps the old key until the swap lands (round 3 §2).
+        static bool ScnOutfitOk(Sim s)
+        {
+            ScnRec r = null;
+            foreach (ScnRec x in sScnL) if (x.S == s) { r = x; break; }
+            ulong id = s.ObjectId.Value;
+            if (r != null && sOdPending.Count != 0 && sOdPending.ContainsKey(id))
+            {
+                r.Key = CASUtils.GetOutfitInGameObject(s.ObjectId);   // our hook answers the held key
+                if (OdPrebuild(id)) sScn.K[FarSceneCore.OutfitSet]++;
+            }
+            bool held = sOdPending.Count != 0 && sOdPending.ContainsKey(id);
+            bool landed = r == null || r.Key == ResourceKey.kInvalidResourceKey || CASUtils.GetOutfitInGameObject(s.ObjectId) == r.Key;
+            if (landed && r != null) r.Key = ResourceKey.kInvalidResourceKey;
+            return FarSceneCore.OutfitLoaded(s.IsOutfitPending(), held, landed);
+        }
+
+        // PR #3 Read 2: EA's low-detail hide sets this flag with opacity 0 and later restores opacity 1 when the flag is set (next
+        // high-detail tick, route start). A scene Sim's opacity is ours: the flag is cleared while it is hidden and before its fade.
+        static void ScnLowLod(Sim s)
+        {
+            if (!s.WasHiddenForLowAutonomy) return;
+            s.WasHiddenForLowAutonomy = false;
+            sScn.K[FarSceneCore.LowLod]++;
         }
 
         static void ScnTry(long us)
