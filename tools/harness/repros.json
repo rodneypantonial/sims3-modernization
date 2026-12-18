@@ -330899,6 +330899,844 @@
     }
   },
   {
+    "id": "farschoolbus-sv",
+    "bug": "far-Sim liveness F9: no school bus runs for the town's NPC children (EA's bus serves the active household only, PR #3 Read 4)",
+    "fix": "ts3fixes FarSchoolBus.cs / FarSchoolBusCore.cs, switch farschoolbus, default off, option A: one ambient EA school bus with an EA pool driver crosses a settled road view toward the school in the hour before and after school; never saved (docs/handoff/farsim-liveness-design-1218.md F9)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18, [not compiled]). Sunset Valley tour of F9: road near the school (aim) Monday 7 h and 14 h, Saturday 7 h, Tuesday 7 h with a save while our bus is on the road. The visit hours assume a school of 8-14 h [guess]: the aim line prints the school's real hours; shift the clock steps if they differ. The load half (no bus after the load) is not built: look by eye.",
+    "expect": "off: nothing made; Monday morning and afternoon: a bus made and seen on screen, then gone, none forced; Saturday: none; save: removed before EA writes; player 0, made-onscreen 0, errors 0 throughout",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farschoolbus": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farschoolbus off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home (as the street and road tours): EA's household bus still comes for its school children, and ours waits for it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "Monday 6:00, before the first window"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few view samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=0 ",
+        "note": "read-back: farschoolbus off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: switch off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$",
+        "note": "OFF arm: nothing made"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farschoolbus": true
+        },
+        "waitS": 2,
+        "note": "on: farschoolbus"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "visit 1 (morning): switch read-back, counters kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "visit 1: camera close on a road 40-80 m from the school entry (prints the school's hours)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 7
+        },
+        "waitS": 2,
+        "note": "visit 1: Monday 7:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* seen [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: our bus made and seen on screen in the settled road view"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "bus expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: made [1-9][0-9]* seen [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(bus expect fixed\\)$",
+        "note": "visit 1 PASS: a bus made and seen; NEGATIVE household check inside: player 0, made-onscreen 0, errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [0-9]+ seen [0-9]+ live 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the bus ends: EA's drive-off and release, or our unseen removal (lease 4, ceiling 8 real min)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "end expect clean"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: live 0 forced 0 player 0 made-onscreen 0 errors 0 \\(end expect clean\\)$",
+        "note": "no bus of ours left, none forced"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 60,
+        "note": "camera away over the town for 60 s (the next visit is a fresh view)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "visit 2 (afternoon): switch read-back, counters kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "visit 2: camera close on a road 40-80 m from the school entry (prints the school's hours)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 14
+        },
+        "waitS": 2,
+        "note": "visit 2: Monday 14:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* seen [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 2: our bus made and seen on screen in the settled road view"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "bus expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: made [1-9][0-9]* seen [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(bus expect fixed\\)$",
+        "note": "visit 2 PASS: a bus made and seen; player 0, made-onscreen 0, errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [0-9]+ seen [0-9]+ live 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the bus ends"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "end expect clean"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: live 0 forced 0 player 0 made-onscreen 0 errors 0 \\(end expect clean\\)$",
+        "note": "no bus of ours left, none forced"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 60,
+        "note": "camera away over the town for 60 s (the next visit is a fresh view)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "visit 3 (weekend): switch read-back, counters kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "visit 3: camera close on a road 40-80 m from the school entry (prints the school's hours)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Saturday",
+          "hour": 7
+        },
+        "waitS": 2,
+        "note": "visit 3: Saturday 7:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 120,
+        "max": 300,
+        "note": "two real minutes of the Saturday morning window"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "weekend expect none"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: made 0 notschoolday [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(weekend expect none\\)$",
+        "note": "Saturday: no bus, not-a-school-day counted"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "world": true
+        },
+        "waitS": 60,
+        "note": "camera away over the town for 60 s (the next visit is a fresh view)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "visit 4 (save): switch read-back, counters kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "visit 4: camera close on a road 40-80 m from the school entry (prints the school's hours)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Tuesday",
+          "hour": 7
+        },
+        "waitS": 2,
+        "note": "visit 4: Tuesday 7:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* seen [0-9]+ live 1 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 4: our bus is on the road"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FarSchoolBus"
+        },
+        "waitS": 60,
+        "note": "save with our bus on the road (morning window); a scratch Repro-* name"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log after the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "save expect clean"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: live 0 savedrop [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(save expect clean\\)$",
+        "note": "the save flush removed the bus before EA wrote: none left, savedrop counted"
+      }
+    ],
+    "regexCases": {
+      "^armed: farschoolbus: status on=0 ": {
+        "match": [
+          "armed: farschoolbus: status on=0 schools=2 hh-carpools=0 ea-seen=0 checks=0 nowindow=0"
+        ],
+        "noMatch": [
+          "armed: farschoolbus: status on=1 schools=2 hh-carpools=0 ea-seen=0 checks=0"
+        ]
+      },
+      "^as expected: switch off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$": {
+        "match": [
+          "as expected: switch off player 0 made-onscreen 0 errors 0 (expect broken)"
+        ],
+        "noMatch": [
+          "WRONG: switch off player 0 made-onscreen 0 errors 0 (expect broken)",
+          "as expected: switch off player 1 made-onscreen 0 errors 0 (expect broken)"
+        ]
+      },
+      "^armed: farschoolbus: status on=1 ": {
+        "match": [
+          "armed: farschoolbus: status on=1 schools=2 hh-carpools=1 ea-seen=0 checks=40 nowindow=40"
+        ],
+        "noMatch": [
+          "armed: farschoolbus: status on=0 schools=2 hh-carpools=1 ea-seen=0 checks=40"
+        ]
+      },
+      "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=": {
+        "match": [
+          "aimed: school=0x7D6F001A00D62480 hours=8-14 road=512,1880 from-entry-m=55"
+        ],
+        "noMatch": [
+          "WRONG: no school with its lot loaded",
+          "aimed: school=0x7D6F hours=8-14 road=512,1880 from-entry-m=55"
+        ]
+      },
+      "^armed: wait made [1-9][0-9]* seen [1-9]": {
+        "match": [
+          "armed: wait made 1 seen 1 live 1 ended 0"
+        ],
+        "noMatch": [
+          "armed: wait made 1 seen 0 live 1 ended 0",
+          "armed: wait made 0 seen 0 live 0 ended 0"
+        ]
+      },
+      "^as expected: made [1-9][0-9]* seen [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(bus expect fixed\\)$": {
+        "match": [
+          "as expected: made 1 seen 1 player 0 made-onscreen 0 errors 0 (bus expect fixed)"
+        ],
+        "noMatch": [
+          "WRONG: made 1 seen 0 player 0 made-onscreen 0 errors 0 (bus expect fixed)",
+          "as expected: made 1 seen 1 player 0 made-onscreen 1 errors 0 (bus expect fixed)"
+        ]
+      },
+      "^armed: wait made [0-9]+ seen [0-9]+ live 0 ": {
+        "match": [
+          "armed: wait made 1 seen 1 live 0 ended 1"
+        ],
+        "noMatch": [
+          "armed: wait made 1 seen 1 live 1 ended 0"
+        ]
+      },
+      "^as expected: live 0 forced 0 player 0 made-onscreen 0 errors 0 \\(end expect clean\\)$": {
+        "match": [
+          "as expected: live 0 forced 0 player 0 made-onscreen 0 errors 0 (end expect clean)"
+        ],
+        "noMatch": [
+          "WRONG: live 1 forced 0 player 0 made-onscreen 0 errors 0 (end expect clean)",
+          "as expected: live 0 forced 0 player 0 made-onscreen 0 errors 2 (end expect clean)"
+        ]
+      },
+      "^as expected: made 0 notschoolday [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(weekend expect none\\)$": {
+        "match": [
+          "as expected: made 0 notschoolday 120 player 0 made-onscreen 0 errors 0 (weekend expect none)"
+        ],
+        "noMatch": [
+          "WRONG: made 1 notschoolday 120 player 0 made-onscreen 0 errors 0 (weekend expect none)",
+          "as expected: made 0 notschoolday 0 player 0 made-onscreen 0 errors 0 (weekend expect none)"
+        ]
+      },
+      "^armed: wait made [1-9][0-9]* seen [0-9]+ live 1 ": {
+        "match": [
+          "armed: wait made 1 seen 0 live 1 ended 0"
+        ],
+        "noMatch": [
+          "armed: wait made 1 seen 0 live 0 ended 1",
+          "armed: wait made 0 seen 0 live 0 ended 0"
+        ]
+      },
+      "^as expected: live 0 savedrop [1-9][0-9]* player 0 made-onscreen 0 errors 0 \\(save expect clean\\)$": {
+        "match": [
+          "as expected: live 0 savedrop 1 player 0 made-onscreen 0 errors 0 (save expect clean)"
+        ],
+        "noMatch": [
+          "WRONG: live 1 savedrop 0 player 0 made-onscreen 0 errors 0 (save expect clean)",
+          "as expected: live 0 savedrop 0 player 0 made-onscreen 0 errors 0 (save expect clean)"
+        ]
+      },
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      }
+    }
+  },
+  {
     "id": "event-festival-fall-smoke-sv",
     "bug": "does a fall festival fill up with clouding and far-Sim on as it does without our mod?",
     "fix": "none: test-only; tools/harness/liveness-ratio.ts compares the livesample: lines with a run without our mod",
