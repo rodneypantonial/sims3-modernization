@@ -2760,7 +2760,7 @@
       "id": "ol-clouded-sweep-rc1219-rerun1",
       "asi": "game-copy/ts3native.asi.rc1219-fold-1218-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219-travelhold-1218",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219-travelhold-1218b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

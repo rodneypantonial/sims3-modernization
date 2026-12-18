@@ -132,15 +132,14 @@ namespace Ts3Fixes
                 ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
                 return ok;
             }
-            if (!sThBusy || Simulator.GetProxy(sThTask) == null)
+            if (!sThBusy || Simulator.GetTask(sThTask) == null)
             {
                 sThBusy = true; sThOk = false;
                 sThTask = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThTask));
             }
-            // ThTask's finally ends sThBusy; the proxy test only catches a task destroyed before it ran, after a grace (rc1219: the task
-            // was disposed with no hold line and the trip was cancelled silently; a proxy that is not there yet must not end the wait)
-            int w0 = System.Environment.TickCount;
-            while (sThBusy && (Simulator.GetProxy(sThTask) != null || unchecked(System.Environment.TickCount - w0) < 5000)) Simulator.Sleep(0);
+            // GetTask, not GetProxy: our plain task has no proxy, GetProxy was always null, the wait ended at once and every held trip
+            // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
+            while (sThBusy && Simulator.GetTask(sThTask) != null) Simulator.Sleep(0);
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
@@ -288,7 +287,7 @@ namespace Ts3Fixes
                 {
                     if (ThWork())
                     {
-                        if (Simulator.GetProxy(sThHome) == null)   // else already on the way
+                        if (Simulator.GetTask(sThHome) == null)   // else already on the way
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
                         return;
                     }
