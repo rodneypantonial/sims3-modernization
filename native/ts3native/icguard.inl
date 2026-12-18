@@ -20,12 +20,18 @@ static const char* const kIcAsNames[] = {
 };
 #undef IC_AS
 static bool g_icGuardDone;
+static void IcGuardRegister();
+// Load-time hook: first end-of-iteration of the Simulate loop (sim thread, Mono up, ScriptHost_Init done), before any world load and so
+// before the first Ts3Fixes call that needs no viewer message / UnseenTable pump. Idempotent with the UtViewerMsg and UtbPump sites.
+static void __cdecl IcGuardTick() { IcGuardRegister(); }
+static void ApplyIcGuard() { SimLoopAdd(IcGuardTick, "icguard: inert icall stubs (docs/67 §51.4)"); }  // game host only (caller); a refused site leaves the other two call sites
 static void IcGuardRegister() {
     if (g_icGuardDone || !g_asAddIc) return;
     wchar_t exe[MAX_PATH];  // selftest and tool hosts have no game exe at the icall address: only TS3*.exe registers
     const DWORD en = GetModuleFileNameW(NULL, exe, MAX_PATH);
     const wchar_t* base = en ? wcsrchr(exe, L'\\') : NULL;
-    if (!base || _wcsnicmp(base + 1, L"TS3", 3) != 0) return;
+    // the EA app game runs as Sims3Launcher.exe (docs/228, host build 1.69): a TS3* only test never registered there (EIP 0 on the Lenovo, docs/67 §51.4)
+    if (!base || (_wcsnicmp(base + 1, L"TS3", 3) != 0 && _wcsicmp(base + 1, L"Sims3Launcher.exe") != 0)) return;
     g_icGuardDone = true;
     if (!g_asIcWillRegister) {
         for (const char* n : kIcAsNames) g_asAddIc(n, (const void*)IcStubZero);
