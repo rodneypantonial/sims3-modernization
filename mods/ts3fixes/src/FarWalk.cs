@@ -23,9 +23,10 @@ namespace Ts3Fixes
     //     (EcMake, the festival crowd's maker), then EA's VisitCommunityLot (FsvPush). Walk under ~150 m so EA walks and does
     //     not call a car [inferred]. No go-live rule exception: the Sim is made unseen and walks into view, as the floor's.
     //     Its lease (count only) ends on arrival, when it is gone, or after 3 real min; the Sim is then an ordinary NPC.
-    //   - farviewcars (F6 frame): a settled view with a road and no car on screen for 30 real s triggers once. A world where
-    //     EA's driverless taxis run (taxis seen in the last 10 real min, a stand-in for the traffic manager's city check):
-    //     the steering of a taxi's next destination is a stub [awaiting fact 3] that does nothing. Other worlds: a far Sim
+    //   - farviewcars (F6 frame): a settled view with a road and no car on screen for 30 real s triggers once. A city world
+    //     (fact 3: Late Night installed and the world type Downtown, the traffic manager's own check, PR #3 Reads 3 and 4):
+    //     no steer. EA has no call to send a driverless taxi along a given road (its private driver task picks random
+    //     commercial lots), so F6 leaves EA's taxis as they are and only counts and logs "no-steer". Other worlds: a far Sim
     //     with a placeholder that the model has in transit to a community lot, on a straight line home -> lot that crosses
     //     the view, is made at its home spot (unseen, LgT4) and sent with EA's visit push; EA decides whether it drives.
     //     No car is ever made by us.
@@ -241,15 +242,14 @@ namespace Ts3Fixes
             {
                 if (v == null || v.HasBeenDestroyed || !v.InWorld) continue;
                 bool taxi = v is CarNpcWithNoDriver;
-                if (taxi) sFwk.TaxiSeen(us);
                 if ((taxi || v.Driver != null) && World.IsObjectOnScreen(v.ObjectId)) cars++;   // a car on the road: EA's taxi or a driven car
             }
             if (cars > 0) sFwk.K[FarWalkCore.CCarsSeen]++;
             if (!sFwk.CarTick(true, cars, us)) return;
             sFwk.K[FarWalkCore.CTrigger]++;
-            bool taxiWorld = sFwk.TaxiWorld(us);
-            string act = taxiWorld ? FvcSteer(sFvrCentre) : FvcTransit(sFvrCentre);
-            FvcLog("farviewcars: trigger world=" + (taxiWorld ? "taxi" : "other") + " action=" + act + " at=" + (int)sFvrCentre.x + "," + (int)sFvrCentre.z);
+            bool city = FvcCity();
+            string act = city ? FvcNoSteer() : FvcTransit(sFvrCentre);
+            FvcLog("farviewcars: trigger world=" + (city ? "city" : "other") + " action=" + act + " at=" + (int)sFvrCentre.x + "," + (int)sFvrCentre.z);
         }
 
         // The view holds a road: EA's road query finds a road point within kRoadM of the centre [guess: the query answers off-screen
@@ -263,14 +263,20 @@ namespace Ts3Fixes
             return false;
         }
 
-        // City worlds: choose the next destination of an unseen ambient taxi so that EA's route crosses the viewed road.
-        // [awaiting fact 3] STUB, does nothing: the repo shows that LiteDriver picks a random commercial lot and asks its
-        // StreetParking.GetParkingSpotForCar (docs/855, UnseenTraffic.cs; the ask is hooked in UnseenThrottle.cs ParkingSpotHook),
-        // but not a call that sets the lot, nor the traffic manager's city check. A static read on a laptop fills this in.
-        static string FvcSteer(Vector3 c)
+        // City worlds (fact 3, PR #3 Reads 3 and 4): the design wants an unseen taxi's next destination chosen so its route crosses
+        // the view, but EA has no such call: TrafficManager and CarNpcWithNoDriver expose no spawn or route request besides
+        // DriveAroundFor, and the private driver task picks a random commercial lot on its own. Making or placing a car ourselves
+        // is outside the design. So F6 does not steer in a city: it counts and logs no-steer, and EA's own traffic stays vanilla.
+        static string FvcNoSteer()
         {
-            sFwk.K[FarWalkCore.CSteerStub]++;
-            return "steer-stub";
+            sFwk.K[FarWalkCore.CNoSteer]++;
+            return "no-steer";
+        }
+
+        // the traffic manager's own city check (PR #3 Read 3, round 3): Late Night installed and the current world type Downtown
+        static bool FvcCity()
+        {
+            return FarWalkCore.CityWorld(GameUtils.IsInstalled(ProductVersion.EP3), GameUtils.GetCurrentWorldType() == WorldType.Downtown);
         }
 
         // Other worlds: one far Sim the model has in transit to a community lot whose straight line crosses the view, made at its
@@ -311,7 +317,7 @@ namespace Ts3Fixes
         public static string FarWalkStatus()
         {
             return sFwk.Line("farwalk: status on=" + (FwkOn() ? 1 : 0) + " settled=" + (sFvrSettled ? 1 : 0) + " close=" + (sFvrClose ? 1 : 0), 0, FarWalkCore.CChecks)
-                + " | " + sFwk.Line("farviewcars: status on=" + (FvcOn() ? 1 : 0) + " taxi-world=" + (sFwk.TaxiWorld(CbNowUs()) ? 1 : 0), FarWalkCore.CChecks, FarWalkCore.kK);
+                + " | " + sFwk.Line("farviewcars: status on=" + (FvcOn() ? 1 : 0) + " city=" + (FvcOn() && FvcCity() ? 1 : 0), FarWalkCore.CChecks, FarWalkCore.kK);
         }
 
         // harness check (reflect_call Ts3Fixes.Fixes.FarWalkCheck "<mode>"): "arm" keeps the counters; "street expect fixed" (F3):

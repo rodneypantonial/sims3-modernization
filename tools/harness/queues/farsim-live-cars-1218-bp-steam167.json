@@ -1,6 +1,6 @@
 {
  "gateBranch": "duet/farsim-live-walk-cars",
- "note": "Alienware (Steam 1.67), correctness only, NOT RUN, [not compiled]. Far-Sim liveness F6 frame (farviewcars), road stops of the week 1 tour. Taxi steering is a stub [awaiting fact 3]: in Bridgeport a car on screen is EA's own traffic, so this proves the frame (trigger, counters, no car made, scope) and the stop, not the steering. Pins the rc1219 fold2 native pair and a ts3fixes package of branch duet/farsim-live-walk-cars that is not built yet.",
+ "note": "Alienware (Steam 1.67), correctness only, NOT RUN, [not compiled]. Far-Sim liveness F6 frame (farviewcars), road stops of the week 1 tour. No steer in a city (fact 3, PR #3 Reads 3 and 4: EA has no call to route a taxi): in Bridgeport a car on screen is EA's own traffic, so this proves the frame (trigger, counters, no car made, scope) and the stop. Pins the rc1219 fold2 native pair and a ts3fixes package of branch duet/farsim-live-walk-cars that is not built yet.",
  "rewind": "off",
  "rewindReason": "one tour, the two visits of a stop are the repeat",
  "stopQueueOnFail": false,
@@ -97,7 +97,7 @@
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
    ],
-   "note": "[est 30 min, not measured, NOT RUN] Bridgeport street crossing close (30 m) and from high up (150 m), each visited twice. PASS: off arm nothing made; a car on screen in each settled road view within 150 s; player 0, made-onscreen 0, errors 0. Read trigger / steer-stub / taxi-world from the farviewcars status line.",
+   "note": "[est 30 min, not measured, NOT RUN] Bridgeport street crossing close (30 m) and from high up (150 m), each visited twice. PASS: off arm nothing made; a car on screen in each settled road view within 150 s; player 0, made-onscreen 0, errors 0. Read trigger / no-steer / city from the farviewcars status line.",
    "timeoutMin": 60,
    "run": {
     "repro": "farviewcars-road-bp"

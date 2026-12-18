@@ -126,20 +126,20 @@ namespace Ts3Fixes
         }
 
         // ---- F6 cars on the viewed road
-        public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000, kTaxiSeenUs = 600000000;
+        public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;
         public const float kRoadM = 80f, kTransitCrossM = 60f;
-        long mEmptySinceUs = -1, mRoadAtUs = -1, mTaxiAtUs = -1;
+        long mEmptySinceUs = -1, mRoadAtUs = -1;
         bool mRoad;
 
         // The road answer of this settled view is asked again after kRoadRecheckUs or when the view moved.
         public bool RoadDue(bool settled, long nowUs) { return settled && (mRoadAtUs < 0 || nowUs - mRoadAtUs >= kRoadRecheckUs || nowUs < mRoadAtUs); }
         public void Road(bool road, long nowUs) { mRoad = road; mRoadAtUs = nowUs; }
         public void ViewMoved() { mRoadAtUs = -1; mRoad = false; mEmptySinceUs = -1; }
-        public void TaxiSeen(long nowUs) { mTaxiAtUs = nowUs; }
-        // Taxi world: EA's driverless taxis were seen in the world within kTaxiSeenUs. A stand-in for the traffic manager's
-        // own city check, which is not in the repo [awaiting fact 3; guess].
-        // mutant: ["taxi: forever", "nowUs - mTaxiAtUs < kTaxiSeenUs && ", ""]
-        public bool TaxiWorld(long nowUs) { return mTaxiAtUs >= 0 && nowUs - mTaxiAtUs < kTaxiSeenUs && nowUs >= mTaxiAtUs; }
+        // City world (fact 3, PR #3 Reads 3 and 4, follow-up and round 3): EA's traffic manager starts its driverless taxis only
+        // when Late Night (EP3) is installed and the current world type is Downtown; no named list of worlds.
+        // mutant: ["city: any world with the pack", "ep3 && downtown", "ep3"]
+        // mutant: ["city: Downtown without the pack", "ep3 && downtown", "downtown"]
+        public static bool CityWorld(bool ep3, bool downtown) { return ep3 && downtown; }
 
         // One sample: true once a settled view with a road has had no car on screen for kEmptyUs; the clock then starts again,
         // so one trigger per 30 s at most.
@@ -160,10 +160,10 @@ namespace Ts3Fixes
         // ---- counters (FarWalk.cs mirrors K to slots kFwkSlots + i)
         public const int Checks = 0, Enough = 1, Capped = 2, NoLot = 3, NoSpot = 4, NoCand = 5, Made = 6, Push = 7, PushNo = 8,
             Arrived = 9, Timeout = 10, Gone = 11, Player = 12, Errors = 13, MadeOnScreen = 14, Live = 15,
-            CChecks = 16, CRoad = 17, CCarsSeen = 18, CTrigger = 19, CSteerStub = 20, CTransit = 21, CTransitPush = 22, CNoTransit = 23, kK = 24;
+            CChecks = 16, CRoad = 17, CCarsSeen = 18, CTrigger = 19, CNoSteer = 20, CTransit = 21, CTransitPush = 22, CNoTransit = 23, kK = 24;
         public static readonly string[] kName = { "checks", "enough", "capped", "nolot", "nospot", "nocand", "made", "push", "pushno",
             "arrived", "timeout", "gone", "player", "errors", "made-onscreen", "live",
-            "car-checks", "road", "cars-seen", "trigger", "steer-stub", "transit", "transit-push", "no-transit" };
+            "car-checks", "road", "cars-seen", "trigger", "no-steer", "transit", "transit-push", "no-transit" };
         public readonly long[] K = new long[kK];
 
         public string Line(string head, int from, int to)
@@ -173,6 +173,6 @@ namespace Ts3Fixes
             return s;
         }
 
-        public void Clear() { for (int i = 0; i < kK; i++) K[i] = 0; mEmptySinceUs = -1; mRoadAtUs = -1; mTaxiAtUs = -1; mRoad = false; }
+        public void Clear() { for (int i = 0; i < kK; i++) K[i] = 0; mEmptySinceUs = -1; mRoadAtUs = -1; mRoad = false; }
     }
 }

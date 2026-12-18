@@ -125,13 +125,11 @@ static class FarWalkTest
         Eq("moved: no road", false, f.CarTick(true, 0, 200 * S));
         Eq("moved: road due", true, f.RoadDue(true, 200 * S));
 
-        // taxi world: a taxi seen in the last 10 real min
-        Eq("taxi none", false, f.TaxiWorld(0));
-        f.TaxiSeen(100 * S);
-        Eq("taxi seen", true, f.TaxiWorld(100 * S));
-        Eq("taxi 599 s", true, f.TaxiWorld(699 * S));
-        Eq("taxi 600 s", false, f.TaxiWorld(700 * S));
-        Eq("taxi clock back", false, f.TaxiWorld(50 * S));
+        // city world (fact 3): Late Night installed and the world type Downtown, both
+        Eq("city", true, FarWalkCore.CityWorld(true, true));
+        Eq("city without Late Night", false, FarWalkCore.CityWorld(false, true));
+        Eq("Late Night, not Downtown", false, FarWalkCore.CityWorld(true, false));
+        Eq("neither", false, FarWalkCore.CityWorld(false, false));
 
         // transit: home -> lot line within 60 m of the view centre
         Eq("transit crosses", true, FarWalkCore.TransitCrosses(-500, 0, 500, 50, 0, 0));
@@ -143,7 +141,7 @@ static class FarWalkTest
         Eq("line", "x made=2 push=0", f.Line("x", FarWalkCore.Made, FarWalkCore.PushNo));
         f.Clear();
         Eq("clear", 0L, f.K[FarWalkCore.Made]);
-        Eq("clear taxi", false, f.TaxiWorld(100 * S));
+        Eq("no-steer name", "no-steer", FarWalkCore.kName[FarWalkCore.CNoSteer]);
 
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;

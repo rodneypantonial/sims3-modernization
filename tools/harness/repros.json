@@ -330133,10 +330133,10 @@
     "regexCases": {
       "^armed: farwalk: status on=0 .* \\| farviewcars: status on=0 .* \\(arm\\)$": {
         "match": [
-          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ],
         "noMatch": [
-          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ]
       },
       "^as expected: switches off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$": {
@@ -330150,10 +330150,10 @@
       },
       "^armed: farwalk: status on=1 .* \\(arm\\)$": {
         "match": [
-          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ],
         "noMatch": [
-          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ]
       },
       "^armed: wait made [1-9][0-9]* push [1-9]": {
@@ -330212,9 +330212,9 @@
   {
     "id": "farviewcars-road-bp",
     "bug": "far-Sim liveness F6: nothing puts a car on the viewed road (fact sheet 1218 §4 gap 7)",
-    "fix": "ts3fixes FarWalk.cs / FarWalkCore.cs, switch farviewcars, default off, frame only: taxi steering is a stub [awaiting fact 3] (docs/handoff/farsim-liveness-design-1218.md F6)",
+    "fix": "ts3fixes FarWalk.cs / FarWalkCore.cs, switch farviewcars, default off, frame only: no steer in a city (fact 3: EA has no call to route a taxi; PR #3 Reads 3 and 4) (docs/handoff/farsim-liveness-design-1218.md F6)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-18, [not compiled]). Road stops of the F6 tour: Bridgeport street crossing close (30 m) and from high up (150 m), each visited twice. In Bridgeport the steering is a stub, so a car on screen is EA's own traffic; the trigger and steer-stub counts are read into the log. No save, no travel.",
+    "note": "NOT RUN (2026-12-18, [not compiled]). Road stops of the F6 tour: Bridgeport street crossing close (30 m) and from high up (150 m), each visited twice. Bridgeport is a city (Late Night, Downtown): F6 does not steer there (fact 3), so a car on screen is EA's own traffic; the trigger and no-steer counts are read into the log. No save, no travel.",
     "expect": "off: nothing made; on: a car on screen in each settled road view within 150 s; player 0, made-onscreen 0, errors 0",
     "steps": [
       {
@@ -330823,10 +330823,10 @@
     "regexCases": {
       "^armed: farwalk: status on=0 .* \\| farviewcars: status on=0 .* \\(arm\\)$": {
         "match": [
-          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ],
         "noMatch": [
-          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ]
       },
       "^as expected: switches off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$": {
@@ -330840,10 +330840,10 @@
       },
       "^armed: farwalk: status on=[01] .* \\| farviewcars: status on=1 .* \\(arm\\)$": {
         "match": [
-          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ],
         "noMatch": [
-          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 taxi-world=1 car-checks=40 road=4 cars-seen=3 trigger=1 steer-stub=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
         ]
       },
       "^armed: wait made [0-9]+ push [0-9]+ cars-seen [1-9]": {
