@@ -40,8 +40,10 @@ namespace Ts3Fixes
         }
 
         const string kO = "Sims3.Gameplay.Objects.", kEnv = "Sims3.Gameplay.Objects.Environment.", kHob = "Sims3.Gameplay.Objects.HobbiesSkills.";
-        // Ages: the design's "Who" column where it is narrower than EA's tuning (Read 5 part 2 §3 lists the wider EA ages); farscene
-        // itself casts young adults and adults only, so child rows wait for farscenegroup (F5). Hours: from == to = any hour.
+        // Ages: EA's tuning ages of the pushed interaction (Rodney 2026-12-18, PR #3 question 2: "Use ea"; PR #3 Read 5 base rows
+        // §3, part 2 "Ages (tuning)", round 3 busker watcher, round 4 bar stool sit), in place of the design's narrower "Who" column;
+        // farscene itself casts young adults and adults only, so child and teen pushes wait for farscenegroup (F5). Hours: from == to
+        // = any hour.
         // Auto: every row is pushed with autonomous = true (PR #3 reads summary), except the dance floor: EA's tuning refuses an
         // autonomous Dance (Read 5 part 2) and EA itself pushes it non-autonomous (round 3), so it goes non-autonomous (laptops' decision,
         // PR #3 comment 7839353615), still at autonomy priority. A non-autonomous push skips the tuning's disallow-autonomous flag, the
@@ -50,17 +52,17 @@ namespace Ts3Fixes
         // lot (WClub: a community lot open now), music in the floor's room (WMusic), the object in the world and not charred (WhyObj).
         public static readonly Row[] kRows = {
             // F7 base rows (PR #3 Read 5 base rows)
-            new Row("fishing", PBase, kO + "Fishing.FishingSpot", kO + "Fishing.FishAutonomously" /* [guess] namespace */, true, ATeenUp, 0, 0, TObject, FIa, "FishHere", 0),
+            new Row("fishing", PBase, kO + "Fishing.FishingSpot", kO + "Fishing.FishAutonomously" /* [guess] namespace */, true, AChildUp, 0, 0, TObject, FIa, "FishHere", 0),
             new Row("pool", PBase, "Sims3.Gameplay.Pools.Pool", "Sims3.Gameplay.Pools.GetInPool", true, AChildUp, 0, 0, TObject, FPosture, "SwimmingInPool", 0),
             new Row("ocean", PBase, "", "Sims3.Gameplay.Pools.SwimHere", true, AChildUp, 0, 0, TTerrain, FPosture, "SwimmingInPool", 0),
-            new Row("grill", PBase, kO + "Appliances.Grill", kO + "Appliances.Grill_Have" /* [guess] namespace */, true, AYoungUp, 0, 0, TObject, FObj, "IsCookingSomething", WWorld),
-            new Row("picnic", PBase, "PicnicTablePublic|PicnicBlanketPublic" /* [guess] bare names */, kO + "CookingObjects.PicnicBasket+PicnicAutonomously", true, AYoungUp, 0, 0, TObject, FIa, "GrabPlate|GrabPlate_PicnicTable|Eat" /* [guess] */, WWorld | WNeedHh),
-            new Row("chess", PBase, kHob + "ChessTable", kHob + "ChessTable+PracticeChess", true, ATeenUp, 0, 0, TObject, FIa, "PracticeChess", 0),
+            new Row("grill", PBase, kO + "Appliances.Grill", kO + "Appliances.Grill_Have" /* [guess] namespace */, true, ATeenUp, 0, 0, TObject, FObj, "IsCookingSomething", WWorld),
+            new Row("picnic", PBase, "PicnicTablePublic|PicnicBlanketPublic" /* [guess] bare names */, kO + "CookingObjects.PicnicBasket+PicnicAutonomously", true, AChildUp, 0, 0, TObject, FIa, "GrabPlate|GrabPlate_PicnicTable|Eat" /* [guess] */, WWorld | WNeedHh),
+            new Row("chess", PBase, kHob + "ChessTable", kHob + "ChessTable+PracticeChess", true, AChildUp, 0, 0, TObject, FIa, "PracticeChess", 0),
             new Row("reading", PBase, kO + "Bookshelf", kO + "Bookshelf_ReadSomething", true, AChildUp, 0, 0, TObject, FIa, "ReadBook", 0),
             new Row("workout", PBase, "Sims3.Gameplay.Abstracts.AthleticGameObject", "Sims3.Gameplay.Abstracts.AthleticGameObject+WorkOut", true, ATeenUp, 0, 0, TObject, FIa, "WorkOut", 0),
-            new Row("swing", PBase, kEnv + "SwingSet", kEnv + "SwingSet+Swing", true, AC, 0, 0, TObject, FPosture, "SwingingPosture", 0),
+            new Row("swing", PBase, kEnv + "SwingSet", kEnv + "SwingSet+Swing", true, AChildUp, 0, 0, TObject, FPosture, "SwingingPosture", 0),
             // F8 pack rows (PR #3 Read 5 part 2, rounds 3 and 4). Late Night at night: 20 to 3 h
-            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", false /* tuning refuses autonomous */, AYoungUp, 20, 3, TObject, FIa, "DanceSolo", WClub | WMusic),
+            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", false /* tuning refuses autonomous */, AChildUp, 20, 3, TObject, FIa, "DanceSolo", WClub | WMusic),
             new Row("ln-stereo", PLateNight, kO + "Electronics.Stereo", kO + "Electronics.Stereo+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-dj", PLateNight, kO + "PerformanceObjects.DJTurntable", kO + "PerformanceObjects.DJTurntable+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-barstool", PLateNight, kO + "Seating.ChairBarStool", "Sims3.Gameplay.InteractionsShared.Sit", true, AChildUp, 20, 3, TObject, FPostureIn, "SittingPosture", 0),

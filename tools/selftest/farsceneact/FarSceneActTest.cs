@@ -46,8 +46,11 @@ static partial class FarSceneActTest
         Eq("fishing usable", null, c.Why(fish, true, false, true, A.AY, 12f, true, true, true, true));
         Eq("fishing table off", "packoff", c.Why(fish, false, true, true, A.AY, 12f, true, true, true, true));
         Eq("fishing unresolved", "unresolved", c.Why(fish, true, false, true, A.AY, 12f, true, false, true, true));
-        Eq("fishing child", "age-hour", c.Why(fish, true, false, true, A.AC, 12f, true, true, true, true));
-        Eq("swing adult", "age-hour", c.Why(swing, true, false, true, A.AA, 12f, true, true, true, true));
+        Eq("fishing child (EA: C to E)", null, c.Why(fish, true, false, true, A.AC, 12f, true, true, true, true));
+        Eq("swing adult (EA: C to E)", null, c.Why(swing, true, false, true, A.AA, 12f, true, true, true, true));
+        Eq("grill child (EA: T to E)", "age-hour", c.Why(A.Find("grill"), true, false, true, A.AC, 12f, true, true, true, true));
+        Eq("grill teen (EA: T to E)", null, c.Why(A.Find("grill"), true, false, true, A.AT, 12f, true, true, true, true));
+        Eq("sketching teen (EA: YA to E)", "age-hour", c.Why(A.Find("uni-sketch"), true, true, true, A.AT, 12f, true, true, true, true));
         Eq("ocean stub", "stub", c.Why(ocean, true, false, true, A.AY, 12f, true, true, true, true));
         Eq("picnic no household", "nohh", c.Why(pic, true, false, true, A.AY, 12f, false, true, true, true));
         Eq("picnic household", null, c.Why(pic, true, false, true, A.AY, 12f, true, true, true, true));
@@ -79,8 +82,8 @@ static partial class FarSceneActTest
         Eq("dance floor open club at night", null, c.Why(dance, true, true, true, A.AY, 23f, true, true, true, true));
         Eq("dance floor closed or residential", "nolot", c.Why(dance, true, true, true, A.AY, 23f, true, true, true, false));
         Eq("dance floor by day", "age-hour", c.Why(dance, true, true, true, A.AY, 12f, true, true, true, true));
-        Eq("dance floor teen", "age-hour", c.Why(dance, true, true, true, A.AT, 23f, true, true, true, true));
-        Eq("dance floor child", "age-hour", c.Why(dance, true, true, true, A.AC, 23f, true, true, true, true));
+        Eq("dance floor teen (EA: C to E)", null, c.Why(dance, true, true, true, A.AT, 23f, true, true, true, true));
+        Eq("dance floor child (EA: C to E)", null, c.Why(dance, true, true, true, A.AC, 23f, true, true, true, true));
         Eq("dance floor elder", null, c.Why(dance, true, true, true, A.AE, 1f, true, true, true, true));
         Eq("dance floor no pack", "packoff", c.Why(dance, true, true, false, A.AY, 23f, true, true, true, true));
         Eq("lot rule only on club rows", null, c.Why(stereo, true, true, true, A.AY, 23f, true, true, true, false));
@@ -174,6 +177,16 @@ static partial class FarSceneActTest
             if (x.Pack == A.PLateNight && x.Name != "ln-foodtruck") Eq(x.Name + " at night", true, A.HourOk(x.From, x.To, 23f) && !A.HourOk(x.From, x.To, 12f));
         }
         Eq("base rows", baseRows.Length, nBase);
+        // EA's tuning ages per row (PR #3 question 2, Rodney 2026-12-18: "Use ea"; PR #3 Read 5 base §3, part 2, rounds 3 and 4)
+        string[] cu = { "fishing", "pool", "ocean", "picnic", "chess", "reading", "swing", "ln-dancefloor", "ln-stereo", "ln-dj", "ln-barstool",
+            "pets-icecream", "seasons-leafpile", "seasons-rink", "seasons-snowman", "seasons-snowangel", "ip-snorkel", "ip-lounger", "ip-towel", "st-busker" };
+        string[] tu = { "grill", "workout", "ln-bar", "ln-darts", "ln-foosball", "ln-foodtruck", "st-pooltable", "uni-kickybag" };
+        string[] co = { "ip-sandcastle", "gen-seesaw", "gen-springrider", "gen-sandbox", "gen-treehouse" };
+        foreach (string n in cu) Eq(n + " EA ages C to E", A.AChildUp, A.kRows[A.Find(n)].Ages);
+        foreach (string n in tu) Eq(n + " EA ages T to E", A.ATeenUp, A.kRows[A.Find(n)].Ages);
+        foreach (string n in co) Eq(n + " EA ages child only", A.AC, A.kRows[A.Find(n)].Ages);
+        Eq("uni-sketch EA ages YA to E", A.AYoungUp, A.kRows[A.Find("uni-sketch")].Ages);
+        Eq("every row has its EA ages", A.kRows.Length, cu.Length + tu.Length + co.Length + 1);
         foreach (A.Row x in A.kRows) Eq(x.Name + " autonomous (reads summary; the dance floor is not)", x.Name != "ln-dancefloor", x.Auto);
         foreach (A.Row x in A.kRows) if (!x.Auto) Eq(x.Name + " non-autonomous row checks lot and hours", true, (x.Flags & A.WClub) != 0 && x.From != x.To && x.Target == A.TObject);
         Eq("busker not built (a Sim target)", A.TSim, A.kRows[A.Find("st-busker")].Target);
