@@ -1545,6 +1545,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCompatOverwatchShim value="False" />
     <kFarScene value="False" />
     <kFarView value="False" />
+    <kFarViewCars value="False" />
+    <kFarWalk value="False" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />
     <kFarSimAway value="True" />
