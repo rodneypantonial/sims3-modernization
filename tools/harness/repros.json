@@ -227140,6 +227140,7 @@
         "cmd": "clouded_sweep",
         "args": {
           "world": "Egypt.world",
+          "allLots": true,
           "pageInS": 120,
           "recloudS": 120,
           "budgetS": 2700,
@@ -227776,6 +227777,7 @@
         "cmd": "clouded_sweep",
         "args": {
           "world": "France.world",
+          "allLots": true,
           "pageInS": 120,
           "recloudS": 120,
           "budgetS": 2700,
@@ -228419,6 +228421,7 @@
         "cmd": "clouded_sweep",
         "args": {
           "world": "China.world",
+          "allLots": true,
           "pageInS": 120,
           "recloudS": 120,
           "budgetS": 2700,

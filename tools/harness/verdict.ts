@@ -147,6 +147,7 @@ function proofValue(n: string, row: any): number | undefined {
 const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|(?<!\b(?:no|0|without) )ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
 // a hollow line names the case that never happened ("hollow repro: <text>", a "HOLLOW" tool verdict); a bare /hollow/i also hit
 // world names ("Midnight Hollow.world") and switch names (deadsimhollow_sims)
+export const EMPTY_SWEEP = /^summary: clouded-sweep .*: lots 0 PASS /;
 export const HOLLOW_LINE = /\bhollow repro\b|(^|: )HOLLOW\b|\bHOLLOW-PRE\b/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
@@ -171,7 +172,8 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   const failLines = lines.filter(l => BAD_LINE.test(l) && !NOT_A_FAIL.test(l));
   if (row.crashed || row.timedOut || (row.pass === true && failLines.length)) return mk('FAIL', [row.crashed && `crash${row.crash ? `: ${String(row.crash).split('\n')[0].slice(0, 120)}` : ''}`, row.timedOut && 'timed out', ...failLines].filter(Boolean).join('; '));
   const base = classify(row);
-  const hollowLine = lines.find(l => HOLLOW_LINE.test(l));
+  const emptySweep = lines.find(l => EMPTY_SWEEP.test(l));   // PASS with 0 lots compared nothing (china-rb / france-rb 12-18)
+  const hollowLine = lines.find(l => HOLLOW_LINE.test(l)) ?? (emptySweep && `hollow repro: ${emptySweep.slice(0, 90)} (a sweep that compared no lot)`);
   // precheck.ts (docs/400): the world cannot test the job (offline fact or in-game abort): hollow by harness choice, not a clouding FAIL, no agent
   if (hollowLine && PRE_RE.test(hollowLine)) return mk('HOLLOW', hollowLine.replace(/^(N\/A|FAIL): /, ''), { pre: true });
   if (hollowLine) return mk('HOLLOW', hollowLine);
@@ -332,6 +334,7 @@ function selfTest() {
   assert.ok(HOLLOW_LINE.test('step 13 reflect_call: hollow repro: no spawn') && HOLLOW_LINE.test('fartrace-pair: HOLLOW'));
   assert.ok(!HOLLOW_LINE.test('summary: clouded-sweep Midnight Hollow.world: lots 16 PASS 9 FAIL 0 SKIP 7 N/A 0 not-reached 0 budget ok rewound 0 rewind-fails 0 tainted-possible 0 rewind off'));
   assert.ok(!HOLLOW_LINE.test('PASS deadsim on: 3 trips, switches on read back, deadsimhollow_sims > 0'));
+  assert.equal(J({ pass: true, verdict: ['summary: clouded-sweep China.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok rewind off'] }).kind, 'HOLLOW', '0-lot sweep is hollow');
   assert.equal(J({ pass: true, verdict: ['summary: clouded-sweep Midnight Hollow.world: lots 16 PASS 9 FAIL 0 SKIP 7 N/A 0 not-reached 0 budget ok'] }).kind, 'PASS');
   const prof = (p: any) => ({ id: 'a', run: { profile: { minutes: 5, ...p } } });
   const zero = { fixActivity: { counters: { doormirror_builds: { before: 0, after: 0 }, other_x: { before: 0, after: 9 } } }, verdict: ['PASS: profile'] };
