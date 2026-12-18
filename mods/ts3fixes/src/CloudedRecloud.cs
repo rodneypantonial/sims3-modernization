@@ -2994,6 +2994,8 @@ namespace Ts3Fixes
                 try
                 {
                     if (RcWouldRefuse(lot)) continue;
+                    string kr;
+                    if (UdOn() && UdKeepers(lot, out kr)) continue;   // rc1219-B-bpfar-fold2: ClearArea keeps a Sim there ("a household lives here (desim kept: keep ...)"), the pick refused 3x
                 }
                 catch (Exception) { continue; }
                 bool far = false;
