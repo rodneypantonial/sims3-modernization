@@ -339,6 +339,13 @@ if (argv[0] === '--self-check') {
   assert.equal(matchKnown(sx([...hookBoat.slice(0, 7), src + 'DoSingleRoute', ...buRoute]), known)?.id, 'ea-boat-getout-onto-land-sacs', 'a hook body and its helper of one class (BuRouteHook DoRoute over AlwRoute) fold');
   assert.equal(matchKnown(sx([...hookBoat.slice(0, 7), src + 'DoSingleRoute', ...buRoute.map(f => f.replace('BuRouteHook:DoRoute', 'BuRouteHelper:DoRoute'))]), known), undefined, 'a non-hook ts3fixes frame above a folded helper never matches');
   assert.equal(matchKnown(sx([...hookBoat.slice(0, 7), src + 'DoSingleRoute', ...buRoute.map(f => f.replace('BuRouteHook:DoRoute', 'SflRouteHook:DoRoute'))]), known), undefined, 'a hook frame of another class above a folded helper never matches');
+  // A2-ol 2026-12-18: List.get_Item ArgumentOutOfRange inside EA's DoRoute body (RouteOrig under BuRouteHook:DoRoute); frame names modelled on the buRoute stack above, not copied from the XML
+  const aoor = 'System.ArgumentOutOfRangeException', lst = 'System.Collections.Generic.System.Collections.Generic.List`1:get_Item', rc = 'Sims3.SimIFace.Sims3.SimIFace.RoutingComponent:', lotRtd = 'Sims3.Gameplay.Sims3.Gameplay.Lot:RouteToDoor';
+  const oorX = (frames: string[]) => xml(nre, frames).replace(`${nre}: A null value was found where an object instance was required.`, `${aoor}: Index is out of range.`);
+  assert.equal(matchKnown(oorX([lst, rc + 'DoRoute', lotRtd]), known)?.id, 'ea-routing-doroute-list-oor', 'all-EA DoRoute List.get_Item stack is known');
+  assert.equal(matchKnown(oorX([lst, rc + 'RouteOrig', 'Ts3Fixes.Fixes+BuRouteHook:DoRoute', lotRtd]), known)?.id, 'ea-routing-doroute-list-oor', 'through BuRouteHook:DoRoute (EA RouteOrig body) is known');
+  assert.equal(matchKnown(oorX([lst, rc + 'RouteOrig', 'Ts3Fixes.Fixes+BuRouteHelper:DoRoute', lotRtd]), known), undefined, 'a non-hook Ts3Fixes frame never matches');
+  assert.equal(matchKnown(xml(nre, [lst, rc + 'DoRoute', lotRtd]), known), undefined, 'a NullReferenceException on that stack is not known');
   assert.equal(matchKnown(sx([...hookBoat.slice(0, 7), src + 'DoSingleRoute', ...buRoute.slice(1)]), known), undefined, 'a hook helper with no Orig callee never matches');
   // boat GetOutIntoWater SacsErrorException (real frames: EA-only probe-out 2026-10-19..11-09; through BoatGetOutDiagHook 2026-11-17)
   const water = [smc, smc, boat + 'DoSpecificBoatStateMachineBehaviorOnGetOutIntoWater', boat + 'GetOutIntoWater'];

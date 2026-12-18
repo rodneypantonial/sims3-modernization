@@ -132,6 +132,16 @@
    "evidence": [
     "ts3-runs phase-20261202-1454/scripterrors (Sims University, ts3fixes on)"
    ]
+  },
+  {
+   "id": "ea-routing-doroute-list-oor",
+   "exception": "System.ArgumentOutOfRangeException",
+   "frames": ["List`1:get_Item", "RoutingComponent:DoRoute"],
+   "why": "EA RoutingComponent.DoRoute throws ArgumentOutOfRangeException in List.get_Item on the path Sim.GoInsideAtStart -> Lot.RouteToDoor (Future NPC on a hoverboard), seen in A2-ol. Our BuRouteHook:DoRoute / FvRouteHook frames are only the call path; the throw is inside RouteOrig (EA's body, folded by unhook). Classified EA bug [inferred, from the frame order, not from a run without our hooks]. Only the top two frames are pinned: the frames below DoRoute are not matched.",
+   "first_seen": "2026-12-18",
+   "evidence": [
+    "A2-ol run of chain rc1219-fold2-full-1218 (probe-out/queue, 2026-12-18)"
+   ]
   }
  ],
  "ours": [
