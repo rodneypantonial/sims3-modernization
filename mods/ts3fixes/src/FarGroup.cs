@@ -39,14 +39,15 @@ namespace Ts3Fixes
     // F2's flush handles them; the pending list is memory only and is dropped with its lead. Household, selected and unknown
     // scope: never read further, picked, built, hidden, moved or taken (IsPlayerDesc at the read and the pick, IsPlayerSim after
     // the build, in the move and the take). HouseholdToo is not read. Lines "farscenegroup: member ..." (capped) and a sum line
-    // with farscenelease's. Counter slots: none assigned yet (kFsgSlots -1): FarSceneLeaseStatus carries the counts.
+    // with farscenelease's. Counter slots 9900-9921 (kFsgSlots, docs/registry.md `fixes-9900`, PR #3 question 1): FarGroupCore.K
+    // slot i, mirrored in FlsFrame (FarLease.cs) after the group frame.
     public static partial class Fixes
     {
         sealed class FsgPend { public ScnRec Lead; public long Us; public int Built, Next; public List<ulong> Ids; }
         static readonly FarGroupCore sFsg = new FarGroupCore();
         static readonly List<FsgPend> sFsgL = new List<FsgPend>();
         static int sFsgLines;
-        const int kFsgSlots = -1, kFsgLogCap = 300;
+        const int kFsgSlots = 9900, kFsgLogCap = 300;
 
         static bool FsgOn() { return ShortcutOn("farscenegroup") && ScnOn(); }
 

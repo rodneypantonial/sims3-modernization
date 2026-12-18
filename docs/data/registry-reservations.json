@@ -14553,6 +14553,26 @@
       "what": "farwalk / farviewcars (FarWalk.cs, F3/F6 far-Sim liveness): FarWalkCore.K mirrored, kFwkSlots (was the provisional 9640-9663, which an open contributor branch uses)",
       "at": "2026-12-18T22:31:06.721Z",
       "worktree": "/home/<user>/w10/L2"
+    },
+    {
+      "id": "fixes-9884",
+      "kind": "fixes",
+      "from": 9884,
+      "to": 9899,
+      "by": "duet/farsim-live-lease-group",
+      "what": "farscenelease (FarLease.cs, F4 far-Sim liveness): FarLeaseCore.K mirrored, kFlsSlots",
+      "at": "2026-12-18T22:32:29.352Z",
+      "worktree": "/home/<user>/w10/L3"
+    },
+    {
+      "id": "fixes-9900",
+      "kind": "fixes",
+      "from": 9900,
+      "to": 9921,
+      "by": "duet/farsim-live-lease-group",
+      "what": "farscenegroup (FarGroup.cs, F5 far-Sim liveness): FarGroupCore.K mirrored, kFsgSlots",
+      "at": "2026-12-18T22:32:37.147Z",
+      "worktree": "/home/<user>/w10/L3"
     }
   ]
 }

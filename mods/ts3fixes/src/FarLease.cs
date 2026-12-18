@@ -33,8 +33,8 @@ namespace Ts3Fixes
     // Save: the lease table is never saved and the save changes nothing here; F2's flush handles hidden and fading scene Sims.
     // After a load every Sim is an ordinary far-model Sim (a new far driver drops the table). Household, selected and unknown
     // scope: never leased, never taken (IsPlayerSim at the lease, each check and in ScnTake). HouseholdToo is not read.
-    // Lines "farscenelease: lease|far|drop|kept ..." (capped) and "farscenelease: sum" every 30 checks. Counter slots: none
-    // assigned yet (kFlsSlots -1): FarSceneLeaseStatus carries the counts.
+    // Lines "farscenelease: lease|far|drop|kept ..." (capped) and "farscenelease: sum" every 30 checks. Counter slots 9884-9899
+    // (kFlsSlots, docs/registry.md `fixes-9884`, PR #3 question 1): FarLeaseCore.K slot i.
     public static partial class Fixes
     {
         sealed class FlsRec { public Sim S; public SimDescription D; public Lot L; public bool Walker; public readonly FarLeaseCore.Clock C = new FarLeaseCore.Clock(); }
@@ -45,7 +45,7 @@ namespace Ts3Fixes
         static readonly long[] sFlsArm = new long[FarLeaseCore.kK], sFsgArm = new long[FarGroupCore.kK];
         static object sFlsModel;
         static int sFlsLines, sFlsChecks;
-        const int kFlsSlots = -1, kFlsLogCap = 300, kFlsClickCap = 16;
+        const int kFlsSlots = 9884, kFlsLogCap = 300, kFlsClickCap = 16;
 
         static bool FlsOn() { return ShortcutOn("farscenelease") && sFs != null && FsoLive(); }
 
@@ -57,6 +57,7 @@ namespace Ts3Fixes
             try { FsgFrame(us); }
             catch (ResetException) { throw; }
             catch (Exception) { sFsg.K[FarGroupCore.Errors]++; }
+            if (kFsgSlots >= 0) KMirror(sFsg.K, kFsgSlots, FarGroupCore.kK);
             if (!FlsOn()) { if (sFlsL.Count > 0 || sFlsBack.Count > 0) { sFlsL.Clear(); sFlsBack.Clear(); } sFlsClick.Clear(); return; }   // off: the Sims stay EA's
             if (!sFls.Due(us)) return;
             try { if (!DrHeld()) FlsCheck(us); }
