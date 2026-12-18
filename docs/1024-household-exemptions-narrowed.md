@@ -96,10 +96,21 @@ Household, selected or unknown-scope Sim (`IsPlayerSim`; `HouseholdExempt` is ne
 interaction, never for a player-ordered one; an unreadable priority counts as ordered. Reason: 8 household cuts in the rc1219
 logs, all ordinary autonomous activity (work from home 7, painting 1), none a hang.
 
-Ordered = priority level above Autonomous, or `InteractionInstance.Autonomous` false. The second test is needed because EA's
-fun exit lowers a UserDirected loop's priority instead of ending it (docs/719, comment in `NpcLoopExit.cs`), so the level alone
-would turn an order into autonomy midway. Side effect: a non-autonomous push by a script is also kept for these Sims.
-[inferred] A continuation of an ordered activity copies the flag or the priority; check `TryPushAsContinuation` before the fold.
+Ordered = priority level UserDirected or above, or EA's `InteractionFlags.UserDirected` flag. Evidence [verified, decompiled EA 1.69
+`Sims3GameplaySystems`, a local `Sims3GameplayObjects` whose edition was not checked]:
+- `PieMenu` creates every order with level UserDirected and the UserDirected flag. `InteractionInstance.UpdateLoop` (fun exit) sets only
+  `mPriority.Value` to the minimum; the level stays UserDirected. The flag is never removed from a running instance.
+- `InteractionUtil.CreateInstance(trigger, ...)` (used by `TryPushAsContinuation`) copies priority and flags. `PushAsContinuation` with a
+  definition takes the head's priority or the caller's, and `SetAsContinuation` copies the UserDirected flag from the trigger or the head.
+- Work from home is one instance for all three stages (indefinite, 2 h, 4 h); a 2 h or 4 h stage ends it. Computer posture retries push the
+  same instance again. Painting continues with `GetPriority()`. WorkOut and training use `InheritedPriority()`.
+- The Autonomous flag is not usable: `PlayCatchObject` pushes its social with `isAutonomous: false` even when autonomy started it, and
+  `SocialInteraction.CreateSocialB` raises the partner of an autonomous social to NonCriticalNPCBehavior. The first version of this branch
+  read both as ordered and would never have ended them; the level limit is now UserDirected and the flag is UserDirected.
+- The `Nick Alto` cuts (7 in the rc1219 EA logs) all read `prio Autonomous autonomous`: autonomy started them, not an order.
 
-Log lines end with `; household|NPC, priority <level>[ autonomous], limit <n> h`. Counter 4101 now counts ordered household
+[inferred] A child pushed outside the continuation path with a hard-coded Autonomous level (32 call sites create such instances) loses the
+order; novels and invention were not read separately and rely on the shared rules above. A script push at UserDirected or above is kept.
+
+Log lines end with `; household|NPC, priority <level>[ autonomous][ userflag], limit <n> h`. Counter 4101 now counts ordered household
 interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and the start time is kept.

@@ -42,11 +42,13 @@ namespace Ts3Fixes
             return household && npc < kHouseholdHours ? kHouseholdHours : npc;
         }
 
-        // Player-ordered: priority above Autonomous, or not flagged autonomous: EA's fun exit lowers a UserDirected loop's
-        // priority midway (docs/719), so the level alone would turn an order into autonomy. Unreadable counts as ordered.
-        public static bool Ordered(bool readable, int level, int autonomousLevel, bool autonomousFlag)
+        // Player-ordered [verified, decompiled, docs/1024 §3]: priority level UserDirected or above, or EA's UserDirected flag (set by
+        // the pie menu, copied to continuations). EA's fun exit lowers only the priority's value, never its level. Not the Autonomous
+        // flag: an autonomous PlayCatch pushes its social with isAutonomous false. Not "above Autonomous": the partner of an
+        // autonomous social gets NonCriticalNPCBehavior. Unreadable counts as ordered.
+        public static bool Ordered(bool readable, int level, int userDirectedLevel, bool userDirectedFlag)
         {
-            return !readable || level > autonomousLevel || !autonomousFlag;
+            return !readable || level >= userDirectedLevel || userDirectedFlag;
         }
 
         // One verdict per stalled head interaction. household: household, selected, selectable or unknown scope; ordered: Ordered

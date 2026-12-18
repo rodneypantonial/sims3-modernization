@@ -118,8 +118,9 @@ namespace Ts3Fixes
             try
             {
                 InteractionPriorityLevel level = head.GetPriority().Level;
-                prio = level + (head.Autonomous ? " autonomous" : "");
-                ordered = NpcStallEndCore.Ordered(true, (int)level, (int)InteractionPriorityLevel.Autonomous, head.Autonomous);
+                bool userFlag = head.GetInteractionParameters().UserDirected;
+                prio = level + (head.Autonomous ? " autonomous" : "") + (userFlag ? " userflag" : "");
+                ordered = NpcStallEndCore.Ordered(true, (int)level, (int)InteractionPriorityLevel.UserDirected, userFlag);
             }
             catch (ResetException) { throw; }
             catch (Exception) { prio = "?"; ordered = NpcStallEndCore.Ordered(false, 0, 0, false); }
