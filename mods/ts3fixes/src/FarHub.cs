@@ -83,7 +83,7 @@ namespace Ts3Fixes
         static void FarHubEnsure()
         {
             if (!sFarWorld || !FarHubCore.Wanted) return;
-            if (sFarTaskOn && sFarTaskId != ObjectGuid.InvalidObjectGuid && Simulator.GetProxy(sFarTaskId) != null) return;
+            if (sFarTaskOn && sFarTaskId != ObjectGuid.InvalidObjectGuid && Simulator.GetTask(sFarTaskId) != null) return;
             sFarTaskOn = true;
             sFarTaskId = Simulator.AddObject(new FarHubTask(++sFarTaskGen));
         }
