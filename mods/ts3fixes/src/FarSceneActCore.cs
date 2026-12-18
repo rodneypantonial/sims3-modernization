@@ -172,7 +172,7 @@ namespace Ts3Fixes
 
         public void Clear() { Array.Clear(K, 0, kK); Array.Clear(RowShown, 0, RowShown.Length); Array.Clear(RowFail, 0, RowFail.Length); Array.Clear(RowTried, 0, RowTried.Length); Array.Clear(mOff, 0, mOff.Length); mStart = 0; }
 
-        // fixed names, read by the tour (tools/harness/queues/farsim-live-act-packs-1218.json): the counters, then every row asked
+        // fixed names, read by the tours (tools/harness/queues/farsim-live-act-packs-1218-sv-ea169.json, -bp-steam167.json): the counters, then every row asked
         // so far as name=shown/failed/tried
         public string Line(string why, int live)
         {
