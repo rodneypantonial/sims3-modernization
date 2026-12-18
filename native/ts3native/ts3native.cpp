@@ -7016,6 +7016,7 @@ static void RewindPoolParkInit(const wchar_t* ini) {
 #include "unseentable.cpp"   // docs/227 §6: [UnseenTable] (after unseen.cpp: classifier; simloop.cpp SimPumpAdd; autshadow-run.cpp g_asAddIc)
 #include "levelpin.cpp"     // docs/699: [LevelPin] (after unseentable.cpp; routegate.cpp g_rtSimTidSlot, autshadow-run.cpp g_asAddIc)
 #include "clouded.cpp"  // docs/370 P2: [Clouded] Born (after autshadow-run.cpp g_asAddIc, savewrite.cpp, unseen.cpp viewer code 38)
+#include "icguard.inl"  // docs/67 §51: inert AutShadowNative stubs when its real icalls will not register (after autshadow-run.cpp g_asAddIc)
 
 // the world A* cost-function stubs: [RouteBudget] on, or a deadline feature with [RouteBudget] off (budgetMode then stays 0:
 // no global cap). docs/134 SyncCapMs / FbJobCapMs, docs/164 §7 PlanDeadlineMs, docs/197 KindDeadlines, docs/202 UnseenFallback

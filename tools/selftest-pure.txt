@@ -620,3 +620,4 @@ tools/ci/pr3-watch.ts PURE
 .claude/hooks/pr3-news.ts TIMING
 tools/ci/pr3-watch.ts TIMING
 .claude/hooks/agent-procs.ts TIMING
+tools/selftest/icguard/run.ts PURE
