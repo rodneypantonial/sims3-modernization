@@ -14573,6 +14573,16 @@
       "what": "farscenegroup (FarGroup.cs, F5 far-Sim liveness): FarGroupCore.K mirrored, kFsgSlots",
       "at": "2026-12-18T22:32:37.147Z",
       "worktree": "/home/<user>/w10/L3"
+    },
+    {
+      "id": "fixes-9922",
+      "kind": "fixes",
+      "from": 9922,
+      "to": 9940,
+      "by": "duet/farsim-live-act-packs",
+      "what": "farsceneact / farscenepacks (FarSceneAct.cs, F7/F8 far-Sim liveness): FarSceneActCore.K mirrored, kFsaSlots",
+      "at": "2026-12-18T22:38:09.626Z",
+      "worktree": "/home/<user>/w10/L4"
     }
   ]
 }

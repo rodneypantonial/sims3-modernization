@@ -42,7 +42,8 @@ namespace Ts3Fixes
     // Household, selected, unknown scope: F2 never casts them; FsaPlace, the move and the push ask IsPlayerSim again (a push is a
     // forged interaction, so HouseholdToo is not read). Rows that write to the world (food tray, picnic basket, drinks, leaves,
     // sand jig) only ever run on such NPC scene Sims. Nothing here is saved: the row list lives in memory and is dropped with the
-    // world; F2's save flush handles the Sims. Lines "farsceneact: ..." (capped); counter slots: none assigned yet (kFsaSlots -1).
+    // world; F2's save flush handles the Sims. Lines "farsceneact: ..." (capped); counter slots 9922-9940 (kFsaSlots,
+    // docs/registry.md `fixes-9922`, PR #3 question 1): FarSceneActCore.K slot i.
     public static partial class Fixes
     {
         sealed class FsaRec { public Sim S; public int Row; public GameObject O; public bool Shown; }
@@ -53,7 +54,7 @@ namespace Ts3Fixes
         static bool[] sFsaPack;
         static object sFsaWorld;
         static int sFsaLines;
-        const int kFsaSlots = -1, kFsaLogCap = 400;
+        const int kFsaSlots = 9922, kFsaLogCap = 400;
 
         static bool FsaOn() { return ShortcutOn("farsceneact") && ScnOn(); }
 
