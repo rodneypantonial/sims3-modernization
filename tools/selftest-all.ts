@@ -248,6 +248,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farsimt4/run.ts': CSC,
   'tools/selftest/farsimvisit/run.ts': CSC,
   'tools/selftest/farview/run.ts': CSC,
+  'tools/selftest/farwalk/run.ts': CSC,
   'tools/selftest/festivalcloud/run.ts': CSC,
   'tools/selftest/fo6oracle/run.ts': CSC,
   'tools/selftest/genericcatchup/run.ts': CSC,
