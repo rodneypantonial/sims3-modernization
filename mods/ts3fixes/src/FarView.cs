@@ -8,6 +8,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Vehicles;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Queries = Sims3.Gameplay.Queries;   // Sims3.SimIFace has a Queries too (CS0104 without the alias)
 
 namespace Ts3Fixes
 {
