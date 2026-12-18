@@ -1,6 +1,6 @@
 {
  "gateBranch": "duet/farsim-live-act-packs",
- "note": "EA 1.69 (Lenovo), correctness only, NOT RUN, [not compiled], needs a free game slot. Far-Sim liveness week 1, lane 4: F7 farsceneact (activity table, base rows), default off, switched on by the repro on top of farview and farscene (farsceneact and farscenepacks go into the agent names list, so the set needs its own ts3agent package). Set farsim-live-act-packs-1218-ea169 (ts3fixes, ts3native and ts3agent) built from duet/farsim-live-act-packs. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. Plus one 1-minute recording of the gym or pond stop for the look by eye.",
+ "note": "EA 1.69 (Lenovo), correctness only, NOT RUN, [not compiled], needs a free game slot. Far-Sim liveness week 1, lane 4: F7 farsceneact (activity table, base rows), default off, switched on by the repro on top of farview and farscene (farsceneact and farscenepacks go into the agent names list, so the set needs its own ts3agent package). Set farsim-live-act-packs-1218-ea169 (ts3fixes, ts3native and ts3agent) built from duet/farsim-live-act-packs. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. The Lenovo has every EP and SP (Rodney 2026-12-18, PR #3 question 4); farscenepacks stays off here only as the gating arm. Plus one 1-minute recording of the gym or pond stop for the look by eye.",
  "rewind": "off",
  "stopQueueOnFail": false,
  "independentJobs": true,

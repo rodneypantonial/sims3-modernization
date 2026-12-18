@@ -37,7 +37,8 @@ namespace Ts3Fixes
     // The snowman row asks for deep snow (Seasons on, snow level Deep; round 4) before anything else; it stays a terrain stub.
     // No row on the lot = F2's placement beside any object. A row that fails 3 times in a session (refused or no fade) is off until
     // the game restarts. Terrain-hit rows (ocean, snorkel, snow, sand, beach towel) and the busker (a Sim target) are in the table
-    // but not built: they count stub and never push. Pack rows need farscenepacks and GameUtils.IsInstalled of their pack.
+    // but not built: they count stub and never push. Pack rows need farscenepacks and GameUtils.IsInstalled of their pack (the
+    // player's game). Both test games have every EP and SP (Rodney 2026-12-18, PR #3 question 4), so no row waits for a pack list.
     // Household, selected, unknown scope: F2 never casts them; FsaPlace, the move and the push ask IsPlayerSim again (a push is a
     // forged interaction, so HouseholdToo is not read). Rows that write to the world (food tray, picnic basket, drinks, leaves,
     // sand jig) only ever run on such NPC scene Sims. Nothing here is saved: the row list lives in memory and is dropped with the

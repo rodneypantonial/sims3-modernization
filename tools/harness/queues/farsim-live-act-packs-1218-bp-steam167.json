@@ -1,6 +1,6 @@
 {
  "gateBranch": "duet/farsim-live-act-packs",
- "note": "Alienware (Steam 1.67), correctness only, NOT RUN, [not compiled]. Far-Sim liveness week 1, lane 4: F8 farscenepacks, Late Night rows in Bridgeport at night (dive bar, rave club), with the pack-off arm first; base rows at a big park. Needs a set farsim-live-act-packs-1218-steam167 (ts3fixes, ts3native with the farview camera code 41, ts3agent with the names list) built from duet/farsim-live-act-packs. Run after the Dec 19 release reruns. Other pack worlds (Seasons, Pets, Island Paradise, Showtime, Generations, University Life) have no tour yet: which pack worlds the laptops have is not checked.",
+ "note": "Alienware (Steam 1.67), correctness only, NOT RUN, [not compiled]. Far-Sim liveness week 1, lane 4: F8 farscenepacks, Late Night rows in Bridgeport at night (dive bar, rave club), with the pack-off arm first; base rows at a big park. Needs a set farsim-live-act-packs-1218-steam167 (ts3fixes, ts3native with the farview camera code 41, ts3agent with the names list) built from duet/farsim-live-act-packs. Run after the Dec 19 release reruns. Both test games, the Alienware (Steam 1.67) and the Lenovo (EA 1.69), have every EP and SP (Rodney 2026-12-18, PR #3 question 4: all EPs and SPs), so no pack row or pack tour waits for a pack list; the other pack worlds (Seasons, Pets, Island Paradise, Showtime, Generations, University Life) have no tour written yet.",
  "rewind": "off",
  "rewindReason": "one tour, the two visits of a stop are the repeat",
  "stopQueueOnFail": false,
