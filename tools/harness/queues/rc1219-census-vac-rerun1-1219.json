@@ -1,9 +1,9 @@
 {
-  "gateWaived": "RC fold census rerun. Gated: the lane branches were gated by the merger before the fold, and the fold head is gate-checked against dev/integration/clouding-1216-main. Not gated: mutation records and the full selftest stamp were not run for this fold; no gate stamp exists for the fold-built pins. The 12-17 fast-RC gating decision (docs/handoff/fast-rc-gating-1217.md) waives these rows for lane gates only and says to test only changed lanes, not census sweeps; Rodney approved these census reruns on 2026-12-19 without the mutation and full-selftest gate (this approval is limited to these census reruns, not a general rule); the mutation and selftest gate for the fold head is run separately.",
-  "note": "Rerun1 12-19 of china-rb + france-rb: 0 lots swept (arrival fill pages every lot in); repro now sweeps allLots (paged-in lots join, re-cloud, page in). Same pins as rc1219-census-*-rb (rc1219b-fold-1218-steam167).",
+  "gateWaived": "Rodney approved the rc1219 census reruns on 2026-12-19 without the mutation and full-selftest gate; this queue reruns the china and france ones after a repro fix.",
+  "note": "Rerun1 12-19 of china-rb + france-rb: 0 lots swept (arrival fill pages every lot in); repro now sweeps allLots (paged-in lots join, re-cloud, page in). Pins repinned to rc1219c-fold-1219-steam167. China first (54 lots, cheaper), France (60 lots) only if China is not FAIL (stopQueueOnFail). A 0-lot sweep is HOLLOW in verdict.ts and fails the why=recloud-in logRequire.",
   "rewind": "off",
-  "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.rc1219b-fold-1218-steam167",
+  "stopQueueOnFail": true,
+  "agentPackage": "game-copy/ts3agent.package.rc1219c-fold-1219-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -721,15 +721,24 @@
       "noMatch": [
         "ts3fixes: cloudedborn: pagein lot=0x08F30052956C2AB0 why=recloud-in rc=0 ms=9 objects=196 census=equal"
       ]
+    },
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=recloud-in rc=0 .* census=equal": {
+      "match": [
+        "ts3fixes: cloudedborn: pagein lot=0x5DE5004991D19730 why=recloud-in rc=0 ms=12.5 passes=3 objects=91 vanilla=91 random=0 worth=100 vanilla-worth=100 census=equal"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: pagein lot=0x5DE5004991D19730 why=fill rc=0 ms=1 objects=3 vanilla=3 census=equal",
+        "ts3fixes: cloudedborn: pagein lot=0x5DE5004991D19730 why=recloud-in rc=-7 ms=0.4 objects=-1 census=none"
+      ]
     }
   },
   "jobs": [
     {
       "id": "china-clouded-sweep-rc1219",
       "note": "RC 12-19 census coverage (survey U2): full clouded sweep of China (travel_vacation, needs the C1 travel fix), one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json. Depends on the C1 travel fix (rc1219-travel-saves task 1): travel_vacation never arrives on the 12-15 build.",
-      "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219b-fold-1218-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219c-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219c-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219c-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -737,7 +746,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 120,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -806,7 +815,8 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.370-rc1219n ": 1
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=recloud-in rc=0 .* census=equal": 5
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -840,9 +850,9 @@
     {
       "id": "france-clouded-sweep-rc1219",
       "note": "RC 12-19 census coverage (survey U2): full clouded sweep of France (travel_vacation, needs the C1 travel fix), one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json. Depends on the C1 travel fix (rc1219-travel-saves task 1): travel_vacation never arrives on the 12-15 build.",
-      "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219b-fold-1218-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219c-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219c-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219c-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -850,7 +860,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 90,
+      "timeoutMin": 120,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -919,7 +929,8 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.370-rc1219n ": 1
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=recloud-in rc=0 .* census=equal": 5
       },
       "logForbid": {
         "clouded: native fault": 0,

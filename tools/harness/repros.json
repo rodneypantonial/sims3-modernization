@@ -227780,7 +227780,7 @@
           "allLots": true,
           "pageInS": 120,
           "recloudS": 120,
-          "budgetS": 2700,
+          "budgetS": 4800,
           "laneSteps": [],
           "reload": [
             {
@@ -228424,7 +228424,7 @@
           "allLots": true,
           "pageInS": 120,
           "recloudS": 120,
-          "budgetS": 2700,
+          "budgetS": 4800,
           "laneSteps": [],
           "reload": [
             {
