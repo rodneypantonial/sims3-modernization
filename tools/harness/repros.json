@@ -348073,6 +348073,17 @@
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "npchome-fartake"
+          ]
+        },
+        "mustMatch": "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ",
+        "note": "U1b (hollow fix, 12-18 19:18 listed=0 twice: waiting for the far driver left every home with a Sim on it or referring to it). Harness op: far-takes every NPC Sim that lives on or stands on ONE NPC home (past R_far + gap, away from household Sims, every Sim eligible; never a household, selected or unknown-scope Sim). N/A path: none = the answer says none, the step fails"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -348083,21 +348094,21 @@
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "farstate"
+              "npchome-fartake-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": " held=([6-9]|[1-9][0-9]+) "
+              "matches": " left=0 pending=0 held=[1-9][0-9]* .*lift=True"
             }
           ],
-          "everyS": 10,
-          "maxS": 600,
-          "sameMaxS": 300,
-          "hollow": "rc1219 U1: the far driver took fewer than 6 NPC Sims in 600 s of play, so no NPC home is free of Sims and NpcHomeLift lists none (u1: npc-homes=0 with every home occupied)"
+          "everyS": 5,
+          "maxS": 240,
+          "sameMaxS": 150,
+          "hollow": "U1b: the taken home still has Sims, takes pending, or NpcHomeLift would refuse it (see simson / refers / hhnear in the last poll); NPC homes would list 0"
         },
-        "note": "rc1219 U1 (hollow fix): NpcHomeLift lists only an NPC home with no Sim on it and none referring to it (a live resident refers to its home). The far driver (step above) takes unseen NPCs far over play time; run it at normal speed until it has taken 6, then pause for the census and the first save"
+        "note": "the fade ends one sim-minute after each take: run until the home has no Sim, no take pending, its residents held far and NpcHomeLift true, then pause for the census and the first save"
       },
       {
         "cmd": "set_speed",
@@ -348411,6 +348422,8 @@
       }
     ],
     "regexCases": {
+      "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ": {"match":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=3 refused=0"],"noMatch":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=0 refused=2","clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)"]},
+      " left=0 pending=0 held=[1-9][0-9]* .*lift=True": {"match":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=0 hhnear=0 lift=True"],"noMatch":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=1 pending=0 held=2 simson=1 refers=0 hhnear=0 lift=False","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=0 simson=0 refers=0 hhnear=0 lift=True","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=1 hhnear=0 lift=False"]},
       "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",

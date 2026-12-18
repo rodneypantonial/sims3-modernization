@@ -2926,6 +2926,7 @@ namespace Ts3Fixes
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0
             if (op == "farnpc") return UhPlaceNpc();   // docs/385 repro: an eligible NPC on the lot recloud-npc picks
+            if (op == "npchome-fartake" || op == "npchome-fartake-poll") return UhNpcHomeFar(op == "npchome-fartake-poll");   // save-mbx-npchome-sv: far-take every resident of one NPC home (test only)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.
             if (op == "spawn") { sCdOwn++; try { return CbForceSpawn(); } finally { sCdOwn--; } }   // the harness spawn is our own op (§49)

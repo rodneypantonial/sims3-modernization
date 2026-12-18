@@ -287,6 +287,76 @@ namespace Ts3Fixes
             sRcNpcPrepared = 0;
             return "clouded-desim: farnpc " + at + " none eligible";
         }
+        // harness "cloudedborn npchome-fartake[-poll]" (repro save-mbx-npchome-sv; test only, no switch, never a game path): far-takes
+        // every NPC Sim that lives on or stands on ONE NPC home, so the first save finds the home with no Sim on it and none
+        // referring to it (UD.NpcHomeLift). The home: occupied by a non-household, past R_far + gap of every viewer, not near any
+        // household Sim, every Sim of it eligible (UhEligible: never a household, selected or unknown-scope Sim). Takes go through
+        // FxTakeForUnload (EA reset + fade, then held far at home). The poll answers the left / pending / held counts and the
+        // lot's facts; the repro runs normal speed until left=0 pending=0, then pauses.
+        static ulong sUhNhLot;
+        static string UhNpcHomeFar(bool poll)
+        {
+            Household hh = Household.ActiveHousehold;
+            if (hh == null || sFs == null) return "clouded-desim: npchome-fartake none (no household or far driver)";
+            Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+            Lot lot = null;
+            if (poll) { lot = LotManager.GetLot(sUhNhLot); if (lot == null) return "clouded-desim: npchome-fartake-poll none (begin first)"; }
+            else
+            {
+                int bestN = int.MaxValue;
+                foreach (Lot c in LotManager.AllLots)
+                {
+                    if (c == null || c.IsWorldLot || c.Household == null || c.Household == hh || hh.LotHome == c || CbIndex(c.LotId) >= 0 || !c.IsResidentialLot) continue;
+                    if (!UD.HoldStays(FsDistCm(c.EntryPoint()), UhWakeCm(), kFt4GapCm)) continue;
+                    bool near = false;
+                    foreach (Sim a in hh.AllActors) if (a != null && CldNear(a.Position, c)) near = true;
+                    if (near) continue;
+                    int n = 0; bool ok = true;
+                    foreach (Sim s in sims)
+                    {
+                        if (s == null || s.HasBeenDestroyed || !UhOnHome(s, c)) continue;
+                        if (!UhEligible(s)) { ok = false; break; }
+                        n++;
+                    }
+                    if (ok && n > 0 && n < bestN) { bestN = n; lot = c; }
+                }
+                if (lot == null) return "clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)";
+                sUhNhLot = lot.LotId;
+                int taken = 0, refused = 0;
+                foreach (Sim s in sims)
+                {
+                    if (s == null || s.HasBeenDestroyed || !UhOnHome(s, lot)) continue;
+                    int refuse;
+                    FarTake r = UdPlayer(s) ? FarTake.Refused : FxTakeForUnload(s, 0, 0, out refuse);
+                    if (r == FarTake.Pending) taken++; else refused++;
+                }
+                string b = "clouded-desim: npchome-fartake lot=0x" + lot.LotId.ToString("X16") + " taken=" + taken + " refused=" + refused;
+                UdLog(b);
+                return b;
+            }
+            int left = 0, held = 0;
+            foreach (Sim s in sims) if (s != null && !s.HasBeenDestroyed && UhOnHome(s, lot)) left++;
+            if (lot.Household != null) foreach (SimDescription d in lot.Household.SimDescriptions) if (d != null && sFt4.Has(d.SimDescriptionId)) held++;
+            string facts = "";
+            RcWalk prev = sRcOp;
+            try
+            {
+                sRcOp = new RcWalk();
+                List<ulong> ids = new List<ulong>();
+                RcCensus(lot.LotId, ids);
+                CloudedCore.LotFacts f = RcFacts(lot, ids);
+                facts = " simson=" + f.SimsOn + " refers=" + f.SimRefers + " hhnear=" + f.HouseholdNear + " lift=" + UD.NpcHomeLift(true, true, f);
+            }
+            catch (Exception e) { facts = " facts=" + e.GetType().Name; }
+            finally { sRcOp = prev; }
+            return "clouded-desim: npchome-fartake-poll lot=0x" + lot.LotId.ToString("X16") + " left=" + left + " pending=" + sUhTakes.Count + " held=" + held + facts;
+        }
+        static bool UhOnHome(Sim s, Lot lot)
+        {
+            if (s.LotCurrent == lot) return true;
+            SimDescription d = s.SimDescription;
+            try { return d != null && d.LotHome == lot; } catch (Exception) { return false; }
+        }
         static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }
         static bool UhEligible(Sim s)
         {
