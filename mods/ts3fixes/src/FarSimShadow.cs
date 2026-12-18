@@ -254,6 +254,7 @@ namespace Ts3Fixes
             FrFrame(now);                     // FS-11: viewers, near scan along the lead segments, budgets (FarSimRing.cs)
             FpFrame(now);                     // FS-7: restores of parked Sims (FarSimPark.cs)
             Ft4Frame(now);                    // FS-16: T4 placeholders, demote and rebuild (FarSimT4.cs)
+            VwFrame(now);                     // farview / farscene: view tracker and scenes (FarView.cs, FarScene.cs)
             FsvFrame(now);                    // FS-12: visits live, prebuild with the budget left, due visit pushes (FarSimVisit.cs)
             LgFrame(now);                     // docs/1002 G1/G2/G5: live-NPC floor, T4 visits, club ids (Liveness.cs)
             if (sFsPassAt < 0 && now >= sFsNextPass) FsPassBegin(now);

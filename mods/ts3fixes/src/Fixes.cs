@@ -2566,6 +2566,7 @@ namespace Ts3Fixes
                 case "cloudedrecloudunits": return Instantiator.kCloudedRecloudUnits;  // CloudedRecloudUnit.cs: houseboat unit re-cloud (docs/370 §78.2), harness ops recloud-unit*  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedcarrysave": return Instantiator.kCloudedCarrySave;  // CloudedCarry.cs: save-load deferred lots carried into a game save unpaged (docs/1001)
                 case "cloudedsaveload": return Instantiator.kCloudedSaveLoad;  // CloudedSaveLoad.cs: save loads defer listed community lots and bind them at page-in (docs/370 10.1)
+                case "farview": return Instantiator.kFarView;  // FarView.cs: view tracker (F1 of the far-Sim liveness design), reads only
                 case "farsimfloor": return Instantiator.kFarSimFloor;  // Liveness.cs: live-NPC floor near the viewers (docs/1002 G1)
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)
                 case "farsimaway": return Instantiator.kFarSimAway;  // Liveness.cs: G1-G3 also take residents of a home that stays out (return-table F2, docs/handoff/far-liveness-f2-1213.md)

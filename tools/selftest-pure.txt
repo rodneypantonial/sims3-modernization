@@ -629,6 +629,7 @@ tools/selftest/farsimnraas/run.ts PURE
 tools/selftest/farsimown/run.ts PURE
 tools/selftest/farsimpark/run.ts PURE
 tools/selftest/farsimring/run.ts PURE
+tools/selftest/farview/run.ts PURE
 tools/selftest/farsimshells/run.ts TIMING
 tools/selftest/farsimt4/run.ts PURE
 tools/selftest/farsimvisit/run.ts PURE
