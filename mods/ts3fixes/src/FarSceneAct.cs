@@ -26,7 +26,9 @@ namespace Ts3Fixes
     //   3. the row's EA interaction is pushed on that object at autonomy priority (EA's own test may refuse it) only when FsaMayPush
     //      allows it (go-live rule 3); otherwise, or when EA refuses, EA chooses as in F2 and F2's fade test applies;
     //   4. a pushed row Sim fades on the row's own test (FsaLooksRight, one hook line in ScnLooksRight): F2's outfit part, the row's
-    //      interaction, posture or object state, not routing. No row fade in F2's 10 real s = F2 gives up, and the row counts a fail.
+    //      interaction, posture (and its container), the interaction's target, object state, or the watched performer still
+    //      performing and not household scope (PR #3 Read 5 round 4), not routing. No row fade in F2's 10 real s = F2 gives up, and the row counts a fail.
+    // The snowman row asks for deep snow (Seasons on, snow level Deep; round 4) before anything else; it stays a terrain stub.
     // No row on the lot = F2's placement beside any object. A row that fails 3 times in a session (refused or no fade) is off until
     // the game restarts. Terrain-hit rows (ocean, snorkel, snow, sand, beach towel) and the busker (a Sim target) are in the table
     // but not built: they count stub and never push. Pack rows need farscenepacks and GameUtils.IsInstalled of their pack.
@@ -73,12 +75,12 @@ namespace Ts3Fixes
             if (all == null || all.Length == 0) { sFsa.K[A.NoRow]++; return false; }
             int age = FsaAge(r.D.Age), n = A.kRows.Length, start = sFsa.Start();
             float h = SimClock.HoursPassedOfDay;
-            bool packs = ShortcutOn("farscenepacks"), hh = r.D.Household != null;
+            bool packs = ShortcutOn("farscenepacks"), hh = r.D.Household != null, snow = FsaDeepSnow();
             for (int j = 0; j < n; j++)
             {
                 int i = (start + j) % n;
                 A.Row row = A.kRows[i];
-                string why = sFsa.Why(i, true, packs, row.Pack < sFsaPack.Length && sFsaPack[row.Pack], age, h, hh, sFsaObj[i] != null && sFsaDef[i] != null);
+                string why = sFsa.Why(i, true, packs, row.Pack < sFsaPack.Length && sFsaPack[row.Pack], age, h, hh, sFsaObj[i] != null && sFsaDef[i] != null, snow);
                 if (why != null) { FsaWhy(why); continue; }
                 GameObject o = FsaObjOn(all, sFsaObj[i]);
                 if (o == null) continue;
@@ -120,6 +122,16 @@ namespace Ts3Fixes
             if (why == "packoff") sFsa.K[A.PackOff]++;
             else if (why == "stub") sFsa.K[A.Stub]++;
             else if (why == "nohh") sFsa.K[A.NoHh]++;
+            else if (why == "nosnow") sFsa.K[A.NoSnow]++;
+        }
+
+        // PR #3 Read 5 round 4: the snowman rows need Seasons on and deep snow (EA's tuning availability; a push without it fails
+        // silently). The world's snow level stands in for the level at the spot [inferred: a sheltered spot counts as none].
+        static bool FsaDeepSnow()
+        {
+            try { return Sims3.Gameplay.Seasons.SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel == Sims3.Gameplay.Seasons.SnowLevel.Deep; }
+            catch (ResetException) { throw; }
+            catch (Exception) { return false; }
         }
 
         static int FsaAge(CASAgeGenderFlags g)
@@ -188,12 +200,29 @@ namespace Ts3Fixes
         static bool FsaFadeOk(FsaRec a, Sim s)
         {
             A.Row row = A.kRows[a.Row];
-            bool outfit = !sOdPending.ContainsKey(s.ObjectId.Value) && OdPendingCat(s) == OutfitCategories.None;   // F2's outfit part
-            bool match = false;
-            if (row.FadeBy == A.FIa) match = s.CurrentInteraction != null && FsaTypeIs(s.CurrentInteraction.GetType(), row.Fade);
-            else if (row.FadeBy == A.FPosture) match = s.Posture != null && FsaTypeIs(s.Posture.GetType(), row.Fade);
-            else if (a.O != null && !a.O.HasBeenDestroyed) match = FsaObjBool(a.O, row.Fade, row.FadeBy == A.FObjSim ? s : null);
-            return A.LooksRight(outfit, match, s.IsRouting);
+            InteractionInstance ii = s.CurrentInteraction;
+            string first = A.Part(row.Fade, 0);
+            bool ia = ii != null && FsaTypeIs(ii.GetType(), first);
+            bool posture = s.Posture != null && FsaTypeIs(s.Posture.GetType(), first);
+            bool inRow = false, obj = false, performing = false, performerHh = false;
+            if (row.FadeBy == A.FPostureIn) inRow = s.Posture != null && FsaIsRow(a.Row, s.Posture.Container);   // round 4: tree house, bar stool
+            else if (row.FadeBy == A.FIaOn) inRow = ii != null && FsaIsRow(a.Row, ii.Target);                    // round 4: spring rider
+            else if (row.FadeBy == A.FWatch && ia)                                                               // round 4: busker watcher
+            {
+                Sim p = ii.Target as Sim;
+                performerHh = p == null || IsPlayerSim(p);   // a tip moves money into the performer's household: never a household performer
+                performing = p != null && p.CurrentInteraction != null && FsaTypeIs(p.CurrentInteraction.GetType(), A.Part(row.Fade, 1));
+            }
+            else if ((row.FadeBy == A.FObj || row.FadeBy == A.FObjSim) && a.O != null && !a.O.HasBeenDestroyed) obj = FsaObjBool(a.O, row.Fade, row.FadeBy == A.FObjSim ? s : null);
+            return A.LooksRight(ScnOutfitOk(s), A.Match(row.FadeBy, ia, posture, inRow, obj, performing, performerHh), s.IsRouting);   // F2's outfit part (fact 2)
+        }
+
+        // an object of row i's classes (the resolved object types)
+        static bool FsaIsRow(int i, object o)
+        {
+            if (o == null || sFsaObj == null || sFsaObj[i] == null) return false;
+            foreach (Type t in sFsaObj[i]) if (t.IsInstanceOfType(o)) return true;
+            return false;
         }
 
         // the type, a base type or an interface has one of the names

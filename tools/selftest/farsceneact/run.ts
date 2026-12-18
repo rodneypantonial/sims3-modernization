@@ -38,6 +38,10 @@ assert.ok(ga.includes('ScnHhCm(pos)') && ga.includes('if (!FarSceneCore.Rule2(in
 assert.equal(ga.split('SetPosition(').length - 1, 1, 'one move site');
 assert.ok(!/EcMake\(|SetOpacity|Destroy\(\)|\.Save\(|FsvPush\(/.test(ga), 'no make, no opacity, no destroy, no save, no visit push: F2 owns those');
 assert.ok(ga.includes('if (IsPlayerSim(s) || IsPlayerDesc(r.D)) return false;'), 'the table asks scope again');
+// PR #3 Read 5 round 4: the row's own state, the household performer, deep snow; F2's outfit part (fact 2)
+assert.ok(ga.includes('performerHh = p == null || IsPlayerSim(p);'), 'busker: a household performer never counts (tips are money)');
+assert.ok(ga.includes('return A.LooksRight(ScnOutfitOk(s), A.Match(row.FadeBy, ia, posture, inRow, obj, performing, performerHh), s.IsRouting);'), 'row fade: F2 outfit, the row state, not routing');
+assert.ok(ga.includes('SeasonsManager.Enabled && Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel == Sims3.Gameplay.Seasons.SnowLevel.Deep'), 'snowman: Seasons on and deep snow');
 const gate = /static bool FsaMayPush\(ScnRec r, int i, InteractionPriorityLevel lvl\) \{ (.*?) \}/.exec(ga);
 assert.ok(gate, 'FsaMayPush found');
 assert.ok(gate![1].includes('return sFsa.PushOk(row, lvl == InteractionPriorityLevel.Autonomous, r.Phase == FarSceneCore.PHidden && r.D.CreatedSim == r.S, !IsPlayerSim(r.S));'), 'go-live rule 3: only the table allow-list (docs/355 §4.2)');

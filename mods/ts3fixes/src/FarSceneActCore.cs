@@ -15,12 +15,16 @@ namespace Ts3Fixes
         public const int AC = 1, AT = 2, AY = 4, AA = 8, AE = 16, ATeenUp = AT | AY | AA | AE, AChildUp = AC | ATeenUp, AYoungUp = AY | AA | AE;
         // target: an object of the row on the lot; a terrain hit (sea, sand, snow) or a Sim target is not built (the row counts stub)
         public const int TObject = 0, TTerrain = 1, TSim = 2;
-        // fade test: the current interaction or the posture (its type, a base type or an interface, by simple name, '|' list), or a
-        // bool method of the row object (no argument, or the Sim)
-        public const int FIa = 0, FPosture = 1, FObj = 2, FObjSim = 3;
+        // fade test: the current interaction or the posture (its type, a base type or an interface, by simple name, '|' list, "*" =
+        // any), or a bool method of the row object (no argument, or the Sim); FPostureIn: the posture is named and its container is an
+        // object of the row's class; FIaOn: the interaction is named and its target is an object of the row's class; FWatch: the
+        // interaction is the first name ("a>b"), its target Sim's current interaction is the second, and that Sim is not household
+        // scope (PR #3 Read 5 round 4)
+        public const int FIa = 0, FPosture = 1, FObj = 2, FObjSim = 3, FPostureIn = 4, FIaOn = 5, FWatch = 6;
         // packs by EA's EP number (GameUtils.IsInstalled); 0 = base game
         public const int PBase = 0, PLateNight = 3, PGen = 4, PPets = 5, PShow = 6, PSeasons = 8, PUni = 9, PIsland = 10;
-        public const int WWorld = 1, WNeedHh = 2;   // flags: the push writes to the world (objects, money, inventory); needs a household
+        public const int WWorld = 1, WNeedHh = 2, WDeepSnow = 4;   // flags: the push writes to the world (objects, money, inventory); needs a
+                                                                  // household; needs deep snow (Seasons on, snow level Deep)
         public const int kFailsOff = 3;             // design F7: a row that fails 3 times in a session is off for the session
 
         public sealed class Row
@@ -37,6 +41,7 @@ namespace Ts3Fixes
         const string kO = "Sims3.Gameplay.Objects.", kEnv = "Sims3.Gameplay.Objects.Environment.", kHob = "Sims3.Gameplay.Objects.HobbiesSkills.";
         // Ages: the design's "Who" column where it is narrower than EA's tuning (Read 5 part 2 §3 lists the wider EA ages); farscene
         // itself casts young adults and adults only, so child rows wait for farscenegroup (F5). Hours: from == to = any hour.
+        // Auto: every row is pushed with autonomous = true (PR #3 reads summary; round 4 names no exception).
         public static readonly Row[] kRows = {
             // F7 base rows (PR #3 Read 5 base rows)
             new Row("fishing", PBase, kO + "Fishing.FishingSpot", kO + "Fishing.FishAutonomously" /* [guess] namespace */, true, ATeenUp, 0, 0, TObject, FIa, "FishHere", 0),
@@ -48,10 +53,11 @@ namespace Ts3Fixes
             new Row("reading", PBase, kO + "Bookshelf", kO + "Bookshelf_ReadSomething", true, AChildUp, 0, 0, TObject, FIa, "ReadBook", 0),
             new Row("workout", PBase, "Sims3.Gameplay.Abstracts.AthleticGameObject", "Sims3.Gameplay.Abstracts.AthleticGameObject+WorkOut", true, ATeenUp, 0, 0, TObject, FIa, "WorkOut", 0),
             new Row("swing", PBase, kEnv + "SwingSet", kEnv + "SwingSet+Swing", true, AC, 0, 0, TObject, FPosture, "SwingingPosture", 0),
-            // F8 pack rows (PR #3 Read 5 part 2 and round 3). Late Night at night: 20 to 3 h
-            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", false /* tuning refuses autonomous */, AYoungUp, 20, 3, TObject, FIa, "DanceSolo", 0),
+            // F8 pack rows (PR #3 Read 5 part 2, rounds 3 and 4). Late Night at night: 20 to 3 h
+            new Row("ln-dancefloor", PLateNight, kO + "Decorations.DanceFloor", kO + "Decorations.DanceFloor+Dance", true /* the summary; part 2 read a tuning flag against it [awaiting test] */, AYoungUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-stereo", PLateNight, kO + "Electronics.Stereo", kO + "Electronics.Stereo+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
             new Row("ln-dj", PLateNight, kO + "PerformanceObjects.DJTurntable", kO + "PerformanceObjects.DJTurntable+DanceSolo", true, AChildUp, 20, 3, TObject, FIa, "DanceSolo", 0),
+            new Row("ln-barstool", PLateNight, kO + "Seating.ChairBarStool", "Sims3.Gameplay.InteractionsShared.Sit", true, AChildUp, 20, 3, TObject, FPostureIn, "SittingPosture", 0),
             new Row("ln-bar", PLateNight, kO + "Counters.BarAdvanced", kO + "Counters.BarAdvanced+OrderDrink", true, ATeenUp, 20, 3, TObject, FIa, "OrderDrink|WaitWithOrderedDrink", WWorld),
             new Row("ln-darts", PLateNight, kHob + "Dartboard", kHob + "Dartboard+ThrowDarts", true, ATeenUp, 20, 3, TObject, FIa, "ThrowDarts" /* [guess] */, 0),
             new Row("ln-foosball", PLateNight, kHob + "FoosballTable", kHob + "FoosballTable+PlayFoosballInteraction" /* [guess] nesting */, true, ATeenUp, 20, 3, TObject, FObjSim, "IsActorUsingMe", 0),
@@ -59,31 +65,31 @@ namespace Ts3Fixes
             new Row("pets-icecream", PPets, kO + "Vehicles.IceCreamTruck", kO + "Vehicles.IceCreamTruck+OrderIceCream", true, AChildUp, 10, 18, TObject, FIa, "OrderIceCream|EatIceCreamMorsel" /* [guess] */, WWorld),
             new Row("seasons-leafpile", PSeasons, kEnv + "LeafPile", kEnv + "LeafPile+AutonomousRake", true, AChildUp, 0, 0, TObject, FIa, "Rake|PlayIn", WWorld),
             new Row("seasons-rink", PSeasons, kO + "SkatingRink", kO + "SkatingRink+Skate", true, AChildUp, 0, 0, TObject, FIa, "Skate", 0),
-            new Row("seasons-snowman", PSeasons, "", kEnv + "Snowman+AutonomousMakeSnowman", true, AChildUp, 0, 0, TTerrain, FIa, "MakeSnowman", WWorld),
+            new Row("seasons-snowman", PSeasons, "", kEnv + "Snowman+AutonomousMakeSnowman", true, AChildUp, 0, 0, TTerrain, FIa, "MakeSnowman", WWorld | WDeepSnow),
             new Row("seasons-snowangel", PSeasons, "", kEnv + "SnowAngel+AutonomousMakeSnowAngel", true, AChildUp, 0, 0, TTerrain, FIa, "MakeSnowAngel", WWorld),
             new Row("ip-snorkel", PIsland, "", "Sims3.Gameplay.Pools.SwimHere:SnorkelSingleton", true, AChildUp, 0, 0, TTerrain, FIa, "Snorkeling", WWorld),
             new Row("ip-lounger", PIsland, "Sims3.Gameplay.Pools.PoolLounger", "Sims3.Gameplay.Pools.PoolLounger+EnterRelaxing" /* [guess] nesting */, true, AChildUp, 0, 0, TObject, FPosture, "RelaxingPosture", 0),
             new Row("ip-towel", PIsland, "", kO + "Island.BeachTowelPosture+AutonomousEnterBeachTowel", true, AChildUp, 0, 0, TTerrain /* [guess] target not read */, FPosture, "BeachTowelPosture", WWorld),
             new Row("ip-sandcastle", PIsland, "", "Sims3.Gameplay.Core.Terrain+AutonomousPlayInSand", true, AC, 0, 0, TTerrain, FIa, "PlayInSand", WWorld),
             new Row("st-pooltable", PShow, kHob + "PoolTable", kHob + "PoolTable+PlayPoolAlone", true, ATeenUp, 0, 0, TObject, FIa, "PlayPoolAlone|PlayPool", 0),
-            new Row("st-busker", PShow, "", "Sims3.Gameplay.ActiveCareer.ActiveCareers.PerformanceCareer+WatchPerformForTips", true, AChildUp, 0, 0, TSim, FIa, "WatchPerformForTips", WWorld),
+            new Row("st-busker", PShow, "", "Sims3.Gameplay.ActiveCareer.ActiveCareers.PerformanceCareer+WatchPerformForTips", true, AChildUp, 0, 0, TSim, FWatch, "WatchPerformForTips>PerformerPerformForTips", WWorld),
             // Generations: children, after school [guess: 15 to 20 h; EA has no hour rule there, the mod sets it]
-            new Row("gen-seesaw", PGen, kEnv + "Seesaw", kEnv + "PlayGroundObject+PlayOnPlayGround", true, AC, 15, 20, TObject, FIa, "PlayOnPlayGround|Join" /* [guess] */, 0),
-            new Row("gen-springrider", PGen, kEnv + "PlaygroundRide", kEnv + "PlaygroundRide+Ride", true, AC, 15, 20, TObject, FIa, "Ride" /* [guess] */, 0),
+            new Row("gen-seesaw", PGen, kEnv + "Seesaw", kEnv + "PlayGroundObject+PlayOnPlayGround", true, AC, 15, 20, TObject, FPosture, "SeesawPosture", 0),
+            new Row("gen-springrider", PGen, kEnv + "PlaygroundRide", kEnv + "PlaygroundRide+Ride", true, AC, 15, 20, TObject, FIaOn, "Ride", 0),
             new Row("gen-sandbox", PGen, kEnv + "Sandbox", kEnv + "Sandbox+PlayOn", true, AC, 15, 20, TObject, FIa, "PlayInSand|ChildSandboxInteraction", WWorld),
-            new Row("gen-treehouse", PGen, kEnv + "Treehouse", kEnv + "Treehouse+PlayIn", true, AC, 15, 20, TObject, FIa, "ITreehouseInteraction" /* [guess] */, 0),
+            new Row("gen-treehouse", PGen, kEnv + "Treehouse", kEnv + "Treehouse+PlayIn", true, AC, 15, 20, TObject, FPostureIn, "*", 0),
             new Row("uni-kickybag", PUni, kHob + "HackySack", kHob + "HackySack+PlayHacky" /* [guess] nesting */, true, ATeenUp, 0, 0, TObject, FIa, "PlayHacky|PlayHackyWith", 0),
-            new Row("uni-sketch", PUni, kHob + "SketchBook", kHob + "SketchBook+PracticeSketching" /* [guess] nesting */, true, AYoungUp, 0, 0, TObject, FIa, "PracticeSketching" /* [guess] */, WWorld),
+            new Row("uni-sketch", PUni, kHob + "SketchBook", kHob + "SketchBook+PracticeSketching", true, AYoungUp, 0, 0, TObject, FIa, "PracticeSketching", WWorld),
         };
 
         // K: placements asked, no usable row on the lot, rows skipped (terrain or Sim target, not built), pack rows skipped (pack not
         // installed or farscenepacks off), unresolved rows (type or definition not found), placed beside a row object, no spot
         // beside it, pushed, refused by EA's test, forged pushes refused by go-live rule 3 (farsimForgedPush, must be 0), shown on
-        // the row's own test, failed (no row fade in time), rows switched off, no household (picnic), errors
+        // the row's own test, failed (no row fade in time), rows switched off, no household (picnic), errors, no deep snow (snowman)
         public const int Asked = 0, NoRow = 1, Stub = 2, PackOff = 3, Unresolved = 4, Placed = 5, NoSpot = 6, Pushed = 7, Refused = 8,
-            ForgedPush = 9, Shown = 10, Failed = 11, RowOff = 12, NoHh = 13, Errors = 14, kK = 15;
+            ForgedPush = 9, Shown = 10, Failed = 11, RowOff = 12, NoHh = 13, Errors = 14, NoSnow = 15, kK = 16;
         public static readonly string[] kName = { "asked", "norow", "stub", "packoff", "unresolved", "placed", "nospot", "pushed", "refused",
-            "farsimForgedPush", "shown", "failed", "rowoff", "nohh", "errors" };
+            "farsimForgedPush", "shown", "failed", "rowoff", "nohh", "errors", "nosnow" };
         public readonly long[] K = new long[kK];
         public readonly int[] RowShown = new int[kRows.Length], RowFail = new int[kRows.Length], RowTried = new int[kRows.Length];
         readonly bool[] mOff = new bool[kRows.Length];
@@ -115,11 +121,13 @@ namespace Ts3Fixes
         // mutant: ["a row stays on after 3 fails", "if (mOff[i]) return \"off\";", ""]
         // mutant: ["terrain rows asked", "if (r.Target != TObject) return \"stub\";", ""]
         // mutant: ["picnic without a household", "(r.Flags & WNeedHh) != 0 && !hasHh", "false"]
-        public string Why(int i, bool act, bool packs, bool installed, int age, float h, bool hasHh, bool resolved)
+        // mutant: ["snowman without deep snow", "(r.Flags & WDeepSnow) != 0 && !deepSnow", "false"]
+        public string Why(int i, bool act, bool packs, bool installed, int age, float h, bool hasHh, bool resolved, bool deepSnow)
         {
             Row r = kRows[i];
             if (!RowOn(r.Pack, act, packs, installed)) return "packoff";
             if (mOff[i]) return "off";
+            if ((r.Flags & WDeepSnow) != 0 && !deepSnow) return "nosnow";   // round 4: the snowman tuning needs deep snow; a push would fail silently
             if (r.Target != TObject) return "stub";
             if (!resolved) return "unresolved";
             if (!AgeOk(r.Ages, age) || !HourOk(r.From, r.To, h)) return "age-hour";
@@ -159,12 +167,46 @@ namespace Ts3Fixes
         // mutant: ["fade on any activity", "outfit && match", "outfit"]
         public static bool LooksRight(bool outfit, bool match, bool routing) { return outfit && match && !routing; }
 
-        // name is one of the '|' list
+        // the row's own state from the facts the game side read (PR #3 Read 5 round 4): ia = the current interaction is named (FWatch:
+        // the first name); posture = the posture is named; inRow = the posture container (FPostureIn) or the interaction's target
+        // (FIaOn) is an object of the row's class; obj = the row object's bool; performing = FWatch: the target Sim still runs the
+        // second name; performerHh = that Sim is household scope (a tip moves money into a household: never)
+        // mutant: ["posture-in: any container", "case FPostureIn: return posture && inRow;", "case FPostureIn: return posture;"]
+        // mutant: ["ia-on: any target", "case FIaOn: return ia && inRow;", "case FIaOn: return ia;"]
+        // mutant: ["watch: show over", "ia && performing && !performerHh", "ia && !performerHh"]
+        // mutant: ["watch: household performer", "ia && performing && !performerHh", "ia && performing"]
+        // mutant: ["posture row reads the interaction", "case FPosture: return posture;", "case FPosture: return ia;"]
+        public static bool Match(int by, bool ia, bool posture, bool inRow, bool obj, bool performing, bool performerHh)
+        {
+            switch (by)
+            {
+                case FIa: return ia;
+                case FPosture: return posture;
+                case FObj: case FObjSim: return obj;
+                case FPostureIn: return posture && inRow;
+                case FIaOn: return ia && inRow;
+                case FWatch: return ia && performing && !performerHh;
+            }
+            return false;
+        }
+
+        // part k (0 or 1) of an "a>b" fade; no '>' = the whole text for part 0, "" for part 1
+        // mutant: ["second part = first", "return k == 0 ? fade.Substring(0, at) : fade.Substring(at + 1);", "return fade.Substring(0, at);"]
+        public static string Part(string fade, int k)
+        {
+            if (string.IsNullOrEmpty(fade)) return "";
+            int at = fade.IndexOf('>');
+            if (at < 0) return k == 0 ? fade : "";
+            return k == 0 ? fade.Substring(0, at) : fade.Substring(at + 1);
+        }
+
+        // name is one of the '|' list; "*" in the list = any name
         // mutant: ["prefix matches", "p == name", "name.StartsWith(p)"]
+        // mutant: ["star ignored", "p == \"*\" || p == name", "p == name"]
         public static bool NameIn(string list, string name)
         {
             if (string.IsNullOrEmpty(list) || string.IsNullOrEmpty(name)) return false;
-            foreach (string p in list.Split('|')) if (p == name) return true;
+            foreach (string p in list.Split('|')) if (p == "*" || p == name) return true;
             return false;
         }
 
