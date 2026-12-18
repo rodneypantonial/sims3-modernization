@@ -14595,6 +14595,16 @@
       "worktree": "/home/<user>/w10/L6"
     },
     {
+      "id": "fixes-9962",
+      "kind": "fixes",
+      "from": 9962,
+      "to": 9988,
+      "by": "duet/farsim-live-schoolbus",
+      "what": "farschoolbus (FarSchoolBus.cs, F9 far-Sim liveness): FarSchoolBusCore.K mirrored, kFsbSlots",
+      "at": "2026-12-18T22:39:10.176Z",
+      "worktree": "/home/<user>/w10/L5"
+    },
+    {
       "id": "fixes-9989",
       "kind": "fixes",
       "from": 9989,

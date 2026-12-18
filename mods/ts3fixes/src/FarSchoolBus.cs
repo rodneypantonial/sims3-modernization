@@ -44,10 +44,11 @@ namespace Ts3Fixes
     //     the world, and EA's post-load pass destroys an out-of-world carpool car (IDeletedIfOutOfWorldOnLoad, Read 4).
     //     Switch off and a new far driver (world) end the record and destroy what is left of the bus.
     // Fixed log lines: "farschoolbus: start", "farschoolbus: end", "farschoolbus: flush"; harness: FarSchoolBusStatus,
-    // FarSchoolBusCheck. Counter slots: none assigned yet (kFsbSlots -1), the status line carries the counts.
+    // FarSchoolBusCheck. Counter slots 9962-9988 (kFsbSlots, docs/registry.md `fixes-9962`, PR #3 question 1): FarSchoolBusCore.K
+    // slot i; the status line carries the counts too.
     public static partial class Fixes
     {
-        const int kFsbSlots = -1, kFsbLogCap = 120;
+        const int kFsbSlots = 9962, kFsbLogCap = 120;
         const float kFsbBusRadiusM = 8f;   // unseen test radius around the start point: a bus is longer than a Sim
         static readonly SB sFsb = new SB();
         static readonly long[] sFsbArm = new long[SB.kK];
