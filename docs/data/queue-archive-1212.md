@@ -193,3 +193,9 @@ Gate selected four queues (changed repros) whose pinned builds are not on this m
 - clouded-carrysave-e-1211: archived (build integration-1212b replaced by the fold set; no PLAN.md task names it).
 - atlas-rings-fog-1126, atlas-rings-fog-1126-m1126c: archived (Atlas pins main20g / m1126b replaced by newer atlas-main20n; PLAN.md only lists them as a 11-26 history line).
 - save-empty-lot-1212: stays (PLAN.md names it as the first game run), repinned to fold-mbx-1214-ea169 with --include-pinned (its control job pinned the same build).
+
+## 2026-12-18 (fold/rc1219b-1218)
+Ten queues inherited from fold/rc1219-1218 failed the gate dry-run (pinned builds lack later ledger fixes, no rewind key, world-coverage sweep split). Superseded by the rc1219 rcfold / rerun queues of the fold set, archived:
+- clouded-1208v-rerun1-1210-{1208x3,1208z,1208zf}, clouded-allon-compare-1210{,-1208w,-1208x}: 12-10 clouded ladder, replaced by the rc1219 clouded queues.
+- clouding-1215-steam{,-clouding-1216-main}: replaced by rc1219-A/B/C rcfold queues.
+- saveload-resave-1214-steam{,-clouding-1216-main}: pins miss fix 86c588d2 (school/gotoworkstale); replaced by rc1219-school-rerun2.
