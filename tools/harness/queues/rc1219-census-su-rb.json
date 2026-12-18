@@ -1,5 +1,5 @@
 {
-  "gateBranch": "bugfix/rc1219-census-sweeps",
+  "gateWaived": "RC fold: lane branches were gated by the merger before the fold; the fold itself is gate-checked against dev/integration/clouding-1216-main (mutation and full-stamp waived by Rodney 12-17). A lane gateBranch has no stamp for the fold-built pins.",
   "note": "RC 12-19 census coverage (survey U2): full clouded sweep of Sims University (travel_university + uni_move_in), one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: ea-laptop (Lenovo) per docs/data/world-coverage-config.json.",
   "rewind": "off",
   "stopQueueOnFail": false,
