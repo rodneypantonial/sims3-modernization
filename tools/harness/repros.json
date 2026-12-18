@@ -377926,5 +377926,1563 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "farsceneyard-homes-sv",
+    "bug": "far-Sim liveness F12: an NPC home in view in Sunset Valley shows nobody in the yard, though residents wait far or on the return list until no camera sees their home",
+    "fix": "ts3fixes FarSceneYard.cs / FarSceneYardCore.cs, switch farsceneyard, default off, needs farscene and farview (docs/handoff/farsim-liveness-design-1218.md F12)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18, built without a game run, [not compiled]). Home-lot stops of the F12 tour in Sunset Valley: two NPC homes seen from the street (picked at run time by the harness aim op: nearest homes with a resident to cast, 260 m from household Sims); the second is re-clouded with its scene Sim on it, then the first is visited again after 60 s away. No save (farsim-live-view-scene-save-sv covers the scene save flush).",
+    "expect": "off: nothing cast on a home; on: a resident shown in the yard at both homes, the first home not empty on its second visit; sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged; the re-cloud takes the yard Sim; census twice=0",
+    "regexCases": {
+      "^armed: farsceneyard: now live=0 handed=0 .* on=0$": {
+        "match": [
+          "armed: farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ],
+        "noMatch": [
+          "armed: farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1",
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ]
+      },
+      "^as expected: farsceneyard off, nothing cast$": {
+        "match": [
+          "as expected: farsceneyard off, nothing cast"
+        ],
+        "noMatch": [
+          "WRONG: farsceneyard on=True built=0",
+          "as expected: farsceneyard off, nothing cast!"
+        ]
+      },
+      "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$": {
+        "match": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ]
+      },
+      "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]": {
+        "match": [
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=5"
+        ],
+        "noMatch": [
+          "farsceneyard: aim REFUSED 0 home(s) with a resident to cast",
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=0"
+        ]
+      },
+      "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]": {
+        "match": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$": {
+        "match": [
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "WRONG: shown 1 recloud 0 retaken 0 sceneShownEarly 1 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +1 (expect fixed)"
+        ]
+      },
+      "^farsceneyard: recloud lot=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} state=[0-2] \\| recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "farsceneyard: recloud lot=0x6C11001AFEEEF710 sim=0x00000000ABCDEF12 state=2 | recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "farsceneyard: recloud REFUSED no yard Sim on its home",
+          "farsceneyard: recloud lot=0x6C11001AFEEEF710 sim=0x00000000ABCDEF12 state=2 | recloud: REFUSED busy with recloud"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=212 ms=40"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim"
+        ]
+      },
+      "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* retaken=[1-9]": {
+        "match": [
+          "farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=1 handed=0 retaken=1 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "farsceneyard: now live=0 handed=1 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=1 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* recloud [1-9][0-9]* retaken [1-9][0-9]* sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect recloud\\)$": {
+        "match": [
+          "as expected: shown 1 recloud 1 retaken 1 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect recloud)"
+        ],
+        "noMatch": [
+          "WRONG: shown 1 recloud 1 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect recloud)",
+          "as expected: shown 1 recloud 1 retaken 1 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)"
+        ]
+      },
+      "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=-1 homes=1$": {
+        "match": [
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=-1 homes=1"
+        ],
+        "noMatch": [
+          "farsceneyard: aim REFUSED no first home, or it is out"
+        ]
+      },
+      "^farsceneyard: again shown [0-9]+ onlot [0-9]+ ok=1$": {
+        "match": [
+          "farsceneyard: again shown 0 onlot 1 ok=1"
+        ],
+        "noMatch": [
+          "farsceneyard: again shown 0 onlot 0 ok=0"
+        ]
+      },
+      "^as expected: shown [0-9]+ recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect again\\)$": {
+        "match": [
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect again)"
+        ],
+        "noMatch": [
+          "WRONG: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect again)",
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 1 handseen 0 farsimLateOnScreen +0 (expect again)"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farview": true,
+          "farscene": true,
+          "farsceneyard": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package, farview and farscene on; farsceneyard off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: the homes of the tour are picked 260 m from household Sims, and the re-cloud refuses a lot near one"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back: the return list F12 reads"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Monday 10:00, inside the yard hours (8-20 h)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=0 handed=0 .* on=0$",
+        "note": "read-back: farsceneyard off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farsceneyard off, nothing cast$",
+        "note": "OFF arm: nothing cast on a home (a WRONG answer throws)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsceneyard": true
+        },
+        "waitS": 2,
+        "note": "on: farsceneyard"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 1: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim 0"
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "aim 0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
+        },
+        "note": "visit 1: camera on the nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no yard scene shown in 120 s (nocand / nospot / noplace / ended in the state line)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 1: the resident is busy in the yard; the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$",
+        "note": "visit 1: NEGATIVE household check inside: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged since arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 1: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim 1"
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "aim 1"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
+        },
+        "note": "visit 1: camera on the second-nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no yard scene shown in 120 s (nocand / nospot / noplace / ended in the state line)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 1: the resident is busy in the yard; the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$",
+        "note": "visit 1: NEGATIVE household check inside: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged since arm"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^farsceneyard: recloud lot=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} state=[0-2] \\| recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "the home of the yard Sim did not re-cloud in 120 s (the answer names the refusal)"
+        },
+        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op); the existing take or the stub takes the Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* retaken=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the yard Sim was not taken in 120 s after its home re-clouded",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the far take (unseen) or the stub's walk-off and fade (seen) ends the Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect recloud"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [1-9][0-9]* retaken [1-9][0-9]* sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect recloud\\)$",
+        "note": "since visit 2's arm: a re-cloud under a yard Sim and its take; hard fails 0"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 60,
+        "note": "camera on the household's home for 60 s (the second visit is a fresh view; F2's give-up and the ring may take the yard Sims far)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 2: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim back 0"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=-1 homes=1$",
+        "note": "visit 2: camera on the first home again (its resident may be live now, so it is not picked anew)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "again"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "again"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: again shown [0-9]+ onlot [0-9]+ ok=1$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the first home shows nobody on its second visit in 120 s",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 2: a new yard scene, or the Sim of visit 1 found again on the home"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 2: the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect again"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [0-9]+ recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect again\\)$",
+        "note": "visit 2: NEGATIVE household check inside since arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 1,
+        "note": "counters into the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the yard scenes and the re-cloud"
+      }
+    ]
+  },
+  {
+    "id": "farsceneyard-homes-bp",
+    "bug": "far-Sim liveness F12: an NPC home in view in Bridgeport shows nobody in the yard, though residents wait far or on the return list until no camera sees their home",
+    "fix": "ts3fixes FarSceneYard.cs / FarSceneYardCore.cs, switch farsceneyard, default off, needs farscene and farview (docs/handoff/farsim-liveness-design-1218.md F12)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-18, built without a game run, [not compiled]). Home-lot stops of the F12 tour in Bridgeport: two NPC homes seen from the street (picked at run time by the harness aim op: nearest homes with a resident to cast, 260 m from household Sims); the second is re-clouded with its scene Sim on it, then the first is visited again after 60 s away. No save (farsim-live-view-scene-save-sv covers the scene save flush).",
+    "expect": "off: nothing cast on a home; on: a resident shown in the yard at both homes, the first home not empty on its second visit; sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged; the re-cloud takes the yard Sim; census twice=0",
+    "regexCases": {
+      "^armed: farsceneyard: now live=0 handed=0 .* on=0$": {
+        "match": [
+          "armed: farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ],
+        "noMatch": [
+          "armed: farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1",
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ]
+      },
+      "^as expected: farsceneyard off, nothing cast$": {
+        "match": [
+          "as expected: farsceneyard off, nothing cast"
+        ],
+        "noMatch": [
+          "WRONG: farsceneyard on=True built=0",
+          "as expected: farsceneyard off, nothing cast!"
+        ]
+      },
+      "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$": {
+        "match": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "armed: farsceneyard: now live=1 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=0"
+        ]
+      },
+      "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]": {
+        "match": [
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=5"
+        ],
+        "noMatch": [
+          "farsceneyard: aim REFUSED 0 home(s) with a resident to cast",
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=84 homes=0"
+        ]
+      },
+      "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]": {
+        "match": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=1 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "farsceneyard: now live=1 handed=0 triggers=3 budget=0 nocand=0 nospot=0 built=1 moved=1 noplace=0 shown=0 ended=0 recloud=0 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$": {
+        "match": [
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)"
+        ],
+        "noMatch": [
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "WRONG: shown 1 recloud 0 retaken 0 sceneShownEarly 1 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)",
+          "as expected: shown 1 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +1 (expect fixed)"
+        ]
+      },
+      "^farsceneyard: recloud lot=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} state=[0-2] \\| recloud: begun recloud:0x[0-9A-F]{16}$": {
+        "match": [
+          "farsceneyard: recloud lot=0x6C11001AFEEEF710 sim=0x00000000ABCDEF12 state=2 | recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "farsceneyard: recloud REFUSED no yard Sim on its home",
+          "farsceneyard: recloud lot=0x6C11001AFEEEF710 sim=0x00000000ABCDEF12 state=2 | recloud: REFUSED busy with recloud"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x6C11001AFEEEF710 objects=212 ms=40"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim"
+        ]
+      },
+      "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* retaken=[1-9]": {
+        "match": [
+          "farsceneyard: now live=0 handed=0 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=1 handed=0 retaken=1 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ],
+        "noMatch": [
+          "farsceneyard: now live=0 handed=1 triggers=0 budget=0 nocand=0 nospot=0 built=0 moved=0 noplace=0 shown=1 ended=0 recloud=1 handed=0 retaken=0 back=0 handshown=0 handseen=0 player=0 nohome=0 lodcleared=0 visitors=0 flushed=0 errors=0 on=1"
+        ]
+      },
+      "^as expected: shown [1-9][0-9]* recloud [1-9][0-9]* retaken [1-9][0-9]* sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect recloud\\)$": {
+        "match": [
+          "as expected: shown 1 recloud 1 retaken 1 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect recloud)"
+        ],
+        "noMatch": [
+          "WRONG: shown 1 recloud 1 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect recloud)",
+          "as expected: shown 1 recloud 1 retaken 1 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect fixed)"
+        ]
+      },
+      "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=-1 homes=1$": {
+        "match": [
+          "farsceneyard: aim lot=0x6C11001AFEEEF710 dist=-1 homes=1"
+        ],
+        "noMatch": [
+          "farsceneyard: aim REFUSED no first home, or it is out"
+        ]
+      },
+      "^farsceneyard: again shown [0-9]+ onlot [0-9]+ ok=1$": {
+        "match": [
+          "farsceneyard: again shown 0 onlot 1 ok=1"
+        ],
+        "noMatch": [
+          "farsceneyard: again shown 0 onlot 0 ok=0"
+        ]
+      },
+      "^as expected: shown [0-9]+ recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect again\\)$": {
+        "match": [
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect again)"
+        ],
+        "noMatch": [
+          "WRONG: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen +0 (expect again)",
+          "as expected: shown 0 recloud 0 retaken 0 sceneShownEarly 0 player 1 handseen 0 farsimLateOnScreen +0 (expect again)"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=0 household=2 why eligible=4"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=61 held=0 far=0 nobody=3 twice=1 household=2 why eligible=4",
+          "clouded-desim: far census none (no far driver)"
+        ]
+      },
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farview": true,
+          "farscene": true,
+          "farsceneyard": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package, farview and farscene on; farsceneyard off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Bridgeport"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: the homes of the tour are picked 260 m from household Sims, and the re-cloud refuses a lot near one"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back: the return list F12 reads"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 10
+        },
+        "waitS": 2,
+        "note": "Monday 10:00, inside the yard hours (8-20 h)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few farview samples"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=0 handed=0 .* on=0$",
+        "note": "read-back: farsceneyard off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: farsceneyard off, nothing cast$",
+        "note": "OFF arm: nothing cast on a home (a WRONG answer throws)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsceneyard": true
+        },
+        "waitS": 2,
+        "note": "on: farsceneyard"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 1: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim 0"
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "aim 0"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
+        },
+        "note": "visit 1: camera on the nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no yard scene shown in 120 s (nocand / nospot / noplace / ended in the state line)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 1: the resident is busy in the yard; the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$",
+        "note": "visit 1: NEGATIVE household check inside: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged since arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 1: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim 1"
+          ]
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "aim 1"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=[0-9]+ homes=[1-9]"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "no NPC home with a resident to cast, 260 m from household Sims (the answer gives the count)"
+        },
+        "note": "visit 1: camera on the second-nearest NPC home with a resident to cast, from its street side, 25 m up (test-only camera move)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* shown=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no yard scene shown in 120 s (nocand / nospot / noplace / ended in the state line)",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: settle 2 s, one try a second, 5 s scene gap, fade test up to 10 s"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 1: the resident is busy in the yard; the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect fixed"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect fixed\\)$",
+        "note": "visit 1: NEGATIVE household check inside: sceneShownEarly 0, player 0, handseen 0, farsimLateOnScreen unchanged since arm"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^farsceneyard: recloud lot=0x[0-9A-F]{16} sim=0x[0-9A-F]{16} state=[0-2] \\| recloud: begun recloud:0x[0-9A-F]{16}$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          },
+          "hollow": "the home of the yard Sim did not re-cloud in 120 s (the answer names the refusal)"
+        },
+        "note": "second home: re-cloud it with its scene Sim on it (the existing re-cloud op); the existing take or the stub takes the Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "state"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: now live=[0-9]+ handed=[0-9]+ .* retaken=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the yard Sim was not taken in 120 s after its home re-clouded",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "the far take (unseen) or the stub's walk-off and fade (seen) ends the Sim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect recloud"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [1-9][0-9]* recloud [1-9][0-9]* retaken [1-9][0-9]* sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect recloud\\)$",
+        "note": "since visit 2's arm: a re-cloud under a yard Sim and its take; hard fails 0"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 60,
+        "note": "camera on the household's home for 60 s (the second visit is a fresh view; F2's give-up and the ring may take the yard Sims far)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farsceneyard: now live=[0-9]+ handed=[0-9]+ .* on=1$",
+        "note": "visit 2: switch read-back, base counts for the hard fails"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "aim back 0"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^farsceneyard: aim lot=0x[0-9A-F]{16} dist=-1 homes=1$",
+        "note": "visit 2: camera on the first home again (its resident may be live now, so it is not picked anew)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "again"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+            "args": [
+              "again"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farsceneyard: again shown [0-9]+ onlot [0-9]+ ok=1$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the first home shows nobody on its second visit in 120 s",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 2: a new yard scene, or the Sim of visit 1 found again on the home"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 20,
+        "max": 300,
+        "note": "visit 2: the pass by eye is the recording"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "expect again"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: shown [0-9]+ recloud [0-9]+ retaken [0-9]+ sceneShownEarly 0 player 0 handseen 0 farsimLateOnScreen \\+0 \\(expect again\\)$",
+        "note": "visit 2: NEGATIVE household check inside since arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneYardCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "waitS": 1,
+        "note": "counters into the log"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice in the world after the yard scenes and the re-cloud"
+      }
+    ]
   }
 ]
