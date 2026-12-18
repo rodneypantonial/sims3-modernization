@@ -47,6 +47,10 @@ for (const f of readdirSync(src).filter(f => f.endsWith('.cs'))) {
 const inlText = readFileSync(join(ROOT, 'native', 'ts3native', 'icguard.inl'), 'utf8');
 const traps = [...inlText.matchAll(/"Ts3Fixes\.(\w+::\w+)"/g)].map(m => m[1]);
 const bad = [...diff(other, traps, 'ts3fixes externs', 'icguard.inl traps'), ...diff(externs(cs), inl, 'AutShadow.cs', 'icguard.inl'), ...diff(run, inl, 'AsRegisterIcs', 'icguard.inl')];
+// docs/67 §51.4: the EA app game host is Sims3Launcher.exe (a TS3* only name test never registered there) and a load-time call site exists
+if (!/L"Sims3Launcher\.exe"/.test(inlText)) bad.push('icguard.inl host test lacks Sims3Launcher.exe (EA app host)');
+if (!/SimLoopAdd\(IcGuardTick/.test(inlText)) bad.push('icguard.inl has no load-time SimLoopAdd call site');
+if (!/ApplyIcGuard\(\);/.test(readFileSync(join(ROOT, 'native', 'ts3native', 'ts3native.cpp'), 'utf8'))) bad.push('ts3native.cpp does not call ApplyIcGuard()');
 if (other.length !== 9) bad.push(`expected 9 non-Clouded/AutShadow externs, found ${other.length}`);
 for (const b of bad) console.log(`FAIL ${b}`);
 fail += bad.length;
