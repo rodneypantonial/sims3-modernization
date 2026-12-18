@@ -88,7 +88,7 @@ namespace Ts3Fixes
         // Needs a task that can yield. True = every lot is in (or the player was asked before), false = no progress any more.
         static bool ThHold(string why)
         {
-            if (!ThOn() || !ThWork()) return true;
+            if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
@@ -132,12 +132,15 @@ namespace Ts3Fixes
                 ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
                 return ok;
             }
-            if (!sThBusy || Simulator.GetProxy(sThTask) == null)
+            if (!sThBusy || Simulator.GetTask(sThTask) == null)
             {
                 sThBusy = true; sThOk = false;
                 sThTask = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThTask));
             }
-            while (sThBusy && Simulator.GetProxy(sThTask) != null) Simulator.Sleep(0);
+            // GetTask, not GetProxy: our plain task has no proxy, GetProxy was always null, the wait ended at once and every held trip
+            // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
+            while (sThBusy && Simulator.GetTask(sThTask) != null) Simulator.Sleep(0);
+            if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
 
@@ -216,7 +219,7 @@ namespace Ts3Fixes
             public static bool BoardHook(Household household, List<Sim> sims, WorldName world, bool move)
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
-                if (!ThWaitTry("travel")) return false;
+                if (!ThWaitTry("travel")) { ThLog("board refused by the hold " + BoardState(household, sims)); return false; }
                 SaveFreeze("travel");   // no lot leaves again before the travel save
                 ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
                 bool go = false;
@@ -284,7 +287,7 @@ namespace Ts3Fixes
                 {
                     if (ThWork())
                     {
-                        if (Simulator.GetProxy(sThHome) == null)   // else already on the way
+                        if (Simulator.GetTask(sThHome) == null)   // else already on the way
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
                         return;
                     }
