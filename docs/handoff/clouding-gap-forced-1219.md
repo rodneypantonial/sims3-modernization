@@ -56,6 +56,47 @@ So the command must match on `Lot`, poll until no entry is left in the list (not
 
 **Step numbers.** The numbers in the design are 1-based. 0-based indices in `repros.json`: festival re-clouds 13, 20, 25; claims-tied `farnpc` 16, `tied-arm` 17, `tied` check 19; far-away `clock normal` 13, `away-arm` 14.
 
-**Not read yet:** EA's exit for `VisitSituation` and `NpcParty` (does `Exit` remove the entry at once, does it touch Sims of the household). No decompiled `.cs` with `VisitSituation` was found under the main checkout's `game-copy`. Settle this before writing the command; do not guess the call.
+**EA exit path:** read since, see the section "EA exit path" at the end.
 
 **Order for the next agent:** EA exit path; `situation_clear` with a pure, selftested scope decision (a whole situation is refused if any Sim is not an NPC); EA 1.69 agent build and registration; the three `repros.json` entries with `regexCases`; the queue; dry run; selftest-all. Keep the fixes and asi pins of the queue easy to repin: `bugfix/clouding-recloud-slot-1219` is owned by another agent and supplies the next EA build.
+
+## EA exit path
+
+Static read of the EA 1.69 `Sims3GameplaySystems.dll` (IL, 2026-12-19). No game run. Types: `Sims3.Gameplay.Situations.VisitSituation` (base `RootSituation`) and `Sims3.Gameplay.Situations.NpcParty` (`Party`, `HostedSituation`, `RootSituation`; ten subclasses such as `NpcHouseParty`). All derive from `Sims3.Gameplay.Autonomy.Situation`.
+
+**Call: the public, non-virtual `Situation.Exit()`.** [verified] EA itself ends both types with it (`VisitSituation.GuestLeftLot` and `CheckForArrivingAndLeaving`; `NpcParty.Pulse`, `AllGuestsHaveLeft`, `AllHostsHaveLeft`). Order:
+1. marks the whole chain, leaf to root, as exited;
+2. then per level, leaf first: the `OnExit` callback (root only), `CleanUp()`, `Dispose()`.
+
+`Dispose()` alone only takes the object off the list. It leaves alarms, Sim links and listeners behind, so do not use it as the exit.
+
+**When the entry leaves the list: inside the `Exit()` call, not on a later tick.** [verified] The base `Dispose` removes the object from `Situation.sAllSituations` synchronously. The "exited but still listed" state has these sources:
+- `CleanUp` threw part way. The flag is set first and `Exit` has no catch, so the remaining levels stay listed. [verified: order and missing catch; inferred: that this happens in play] Candidates: `NpcParty.PartyStartingSoon` and `Happening` read `Host.Motives` without a null check.
+- The list is read while an exit is still in progress, for example from a callback. [inferred]
+- `Situation.PostLoad` drops entries that were saved as exited, so such entries exist in saves. [verified: the drop; inferred: how they got there]
+
+`Exit` does not test the exited flag, so a second call on a listed entry runs the cleanup again. [verified] `Remove` takes one occurrence only: walk a snapshot of the list and call `Exit` once per entry.
+
+**A visit can come back.** [verified] `Sim.LotChanged` and `Sim.RoomChanged` both call `VisitSituation.Create` for a Sim on somebody else's occupied home. `Exit` does not send the guest away, so a guest still on the lot gets a new visit at its next room change. The guest must be off the lot first. EA then ends the visit by itself in some paths (`GuestLeftLot`).
+
+**Side effects of `Exit`** [verified unless marked]
+- Both: removes the situation's own alarms, its autonomy desires, checks, walk style requests and situation-specific social options, and clears their callbacks. The participants lose their link to the situation.
+- No teleport, no route home, no relationship or mood change in the `CleanUp` code read. Queued interactions are not cancelled: the method that cancels forced ones (`RemoveAllInteractionsFromThisSituation`) is not called by `Exit`.
+- `VisitSituation`: sets one motive (commodity id 17774816, name not looked up) to 100 on the guest and on each host, NPCs only. Removes the hosts' short-term wish to socialize with the guest and the event listeners. If the guest is off the lot and no other member of its household is there, the guest loses its "greeted" state for the lot. Household Sims as hosts would lose links and social options too.
+- `NpcParty`: removes the party motives of host, other hosts and guests (by stage), disposes the crasher reaction broadcasters (runs exit callbacks on every Sim they had seen), closes the player's invitation and attend notices, stops pending guest and host placement, and clears the static `sNpcParty`, even if that names another party.
+- `NpcParty` always refreshes the lot's map tag for every Sim of the active household. No participant check prevents this. It is map UI only, not Sim state.
+
+**Precondition for `situation_clear`.** Check everything first, then exit; refuse the whole situation if any item fails:
+- The lot's household is not null, not the active one. (For a party on a community lot: no household is fine.)
+- `VisitSituation`: `Guest` and every Sim in `mHosts`, `mMostFriendlyHost`.
+- `NpcParty`: `Host` (not null, not destroyed), `OtherHosts`, `Guests`, `SimsWhoLeftParty`, `SimsWhoLeftEarly`, plus every entry of `GuestDescriptions` by its household. An invited household Sim is named only there until it arrives. Refuse if `mHandleCrashersBroadCasters` is not empty, because its callbacks can reach Sims that are no participants.
+- Both: `SimsWithInteractions`, and the Sim fields of the `Child` chain.
+- `DtScope` must return null for each Sim. It answers "no Sim" for null, so an unset optional field has to be skipped on purpose; a Sim without household is refused. Other situation types: refuse, their `CleanUp` was not read.
+
+With this, no household, selected or unknown-scope Sim is a participant. [inferred from the fields above] For `NpcParty` the guarantee excludes the map tag refresh. If "touches nothing of the household" must hold literally, refuse `NpcParty`.
+
+**Poll condition.** Right after the call: no entry in `sAllSituations` is the same object. For the lot: no entry with `Lot` equal to the lot, exited or not, on several polls in a row, with the guest off the lot. Still listed right after `Exit` means the cleanup threw: report the exception, do not fall back to `Dispose`. For a party, then wait more than 5 s (`DH.kKeepMemoS`).
+
+**Is `VisitSituation` a plausible source of "a role, situation or service refers to the lot"?** Yes. [verified: possible] `CldScriptRefs` marks the `Lot` of every entry of `sAllSituations`. A visit puts itself there when it is made, with the visited lot, and an NPC walking onto another household's home is enough. [verified: limit] `Create` refuses community lots, the Sim's own home and homes without household, so a visit can never be the source on the festival lot. That Erin's visit was the source in the failed run stays [inferred]: the refusal text does not name the entry. Roles and service requests give the same text and are not cleared by `Exit`.
+
+**Open:** one live call to confirm same-call removal and to see whether a cleanup throws; whether a load can leave the same situation in the list twice; the name of commodity 17774816; `OnExit` subscribers (only `Service.AddAssignment` and `Daycare.StartDaycareDay` found in this DLL, other DLLs not searched).
