@@ -43,11 +43,12 @@ Start, from this worktree, with no game and no other queue running:
 
 ```
 cd C:/ts3wt/clouding-combined-1219
-TS3_LAUNCH=ea node tools/harness/queue.ts tools/harness/queues/clouding-gap-combined-1219.json
-TS3_LAUNCH=ea node tools/harness/queue.ts tools/harness/queues/save-matrix-recloud-slot-1219-ea.json
+TS3_PROPAGATE=0 node tools/harness/chain.ts start clouding-combined-1219 tools/harness/queues/clouding-gap-combined-1219.json tools/harness/queues/save-matrix-recloud-slot-1219-ea.json
 ```
 
 Both name `gateBranch` `test/clouding-combined-1219` and have no `gateWaived`: `queue.ts` refuses to start (exit 2) without a gate pass that covers the pinned files.
+
+`TS3_PROPAGATE=0` keeps chain.ts from touching the pins.
 
 The save matrix uses the same four pins as the first queue and now reads back `^ts3native 0\.36\.370-rc1219n ` in every job.
 
@@ -72,6 +73,16 @@ Known limit of `cloudedownedhold-check` step 9: counter 6003 (`marks`) only grow
 Other logRequire and logForbid lines are unchanged. The version regex stays, because the asi stays.
 
 gap2-epvenue result lines, read in `EvrStep` (CloudedBorn.cs) and `SaveAllCore.After`: a `(retry)` answer within the 60 s limit queues the lot again and returns before the log line. So a correct run prints exactly one `ep-venue recloud lot=... out` line, however many retries it took, and the "at most one line" rule stays. Giving up prints one `stays in: ...` line instead. That already failed for Central Park (required `out` line missing); the new forbid `ep-venue recloud lot=0x[0-9A-F]{16} stays in: ` (0 allowed) names the reason and covers any other venue lot.
+
+## Known gate blocker
+
+A trial gate without a stamp on a9271e3d4 (`combined-gate-pre.log`) failed, apart from the missing selftest record, only on `build+queues`: 11 older queues that use a changed repro fail their own dry run. Neither of the two queues above is among them.
+
+- Pinned package not on this machine: `clouded-destroy-gate-1211`, `clouded-native-defer-1210`, `clouded-native-defer-1210-1208w`, `clouded-savecomplete-1205`, `clouding-gap-lenovo-rerun2-1219`, `far-newrepros-1212`.
+- Pinned build lacks a fix that the ledger asks for: `far-liveness-f2-1213`, `far-newrepros-1212-far-sim-1213-ea169`, `save-empty-lot-1212`.
+- Smoke job without `stopQueueOnFail`: `night-fold-next-1213-ea`, `night-savemark-1214-ea`.
+
+Choice for the orchestrator, not made here: move the finished or replaced ones to `tools/harness/queues/archive/` (as `clouded-festival-1209` was), or repin them. Both change the head, so selftest-all and the gate run again.
 
 ## Next steps
 
