@@ -4064,6 +4064,8 @@ function run(cmd: string, args: string[], logFile: string, deadline: number, onL
 // they get 15 min, not the job deadline (default 60 min)
 const noGameDeadline = (deadline: number) => Math.min(deadline, Date.now() + 15 * 60000);
 // plannedEnd: the deadline is the end of the test (soak/routelock watchdog run for N min): no 2 GB hang dump of a healthy game (Round 6: every soak wrote one)
+// the agentPackage refusal of cycle.ts in the job's error, not only in its log file
+const pinWhy = (out: string) => { const m = /agentPackage pin [^\r\n]*/.exec(out); return m ? `: ${m[0]}` : ''; };
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void, plannedEnd = false) => run(process.execPath, args, logFile, deadline, onLine, plannedEnd);
 
 async function closeGame(probePid?: number) {
@@ -4183,6 +4185,7 @@ function installAgent(src: string): string {
   mkdirSync(join(ROOT, 'build'), { recursive: true }); // a fresh worktree has no build/ (2026-12-04: ENOENT stopped a queue at its first job)
   if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
   if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);
+  process.env.TS3_AGENT_PIN = createHash('sha256').update(readFileSync(p)).digest('hex'); // cycle.ts: no rebuild, installed file checked
   return sha(p);
 }
 // Mods/Packages ts3fixes/ts3agent/ts3-nointro at queue start (mods-restore.ts), put back at the end like the Bin pair
@@ -4376,7 +4379,7 @@ async function reloadGame(j: Job, logFile: string, deadline: number, why: string
   await rwDrop();
   await closeGame(probe?.pid); stopPin();
   const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
-  if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}`);
+  if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
   copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
   installFixesPackage(j);
@@ -4568,6 +4571,7 @@ for (const [n, j] of jobs.entries()) {
   let closedByUs = false;
   const closeLost = () => { closedByUs = gameRunning(); return closeGame(probe?.pid); };
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`), logOff = existsSync(logFile) ? statSync(logFile).size : 0;
+  process.env.TS3_AGENT_PIN = ''; // set below from agentPackage; every cycle.ts --restart of the job reads it
   process.env.TS3_AGENT_ARM = (j as any).agentArm ?? ''; // agentArm: agent command cycle.ts sends with {arm:true} before load_save
   process.env.TS3_HANG_DIR = join(OUT, `${profileTag(j)}-hang`); // children capture a hung game here before the kill (game-alive.ts captureHang)
   const sections = [...new Set(Object.keys(j.ini ?? {}).map(k => k.split('.')[0]))];
@@ -4698,7 +4702,7 @@ for (const [n, j] of jobs.entries()) {
       log(`${j.id}: atlasSet ${j.atlasSet.set}: ${p.copy.length} files installed, ${p.same.length} already there`);
     }
     const r0 = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
-    if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}`);
+    if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}${pinWhy(r0.out)}`);
     if (VANILLA) { // read back before the game starts; a miss FAILs the job here (H-fault #4)
       const vp = vanillaProblems(vanillaSpec());
       row.vanilla = { readBack: vp.length ? vp : 'OK', na: VANILLA_NA };
@@ -5033,7 +5037,7 @@ for (const [n, j] of jobs.entries()) {
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
           const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
-          if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}`);
+          if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
           copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
           writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
