@@ -1,9 +1,9 @@
 {
-  "note": "Lenovo half of the clouding gap tests, rc1219d ea169, highest player risk first (destroy/page-in defer, EP venue re-cloud, festival lots). Correctness only. Rewind auto: a refused rewind is a fresh start.",
+  "note": "Lenovo half of the clouding gap tests, rc1219d ea169, highest player risk first (destroy/page-in defer, EP venue re-cloud, festival lots). Correctness only. Rewind off: no run shows rewind working with clouding ON, and every job reloads (game 1, menu, born game) so a snapshot would save ~8 min per half at most.",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-ea169",
   "gateBranch": "merge/rc1219d-prep-1219",
   "edition": "ea",
-  "rewind": "auto",
+  "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [
@@ -1307,7 +1307,6 @@
     }
   },
   "independentJobs": true,
-  "rewindGroupBySave": true,
   "jobs": [
     {
       "id": "gap2-destroy-gate",

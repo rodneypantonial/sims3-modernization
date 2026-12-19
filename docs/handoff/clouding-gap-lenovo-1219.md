@@ -7,7 +7,7 @@ Build set `rc1219d-fold-1219-ea169` (registered, lineage integration-ea): agent 
 
 ## Queue and start
 
-Queue: `tools/harness/queues/clouding-gap-lenovo-1219.json` (6 jobs, EA 1.69, `rewind: auto`, `independentJobs: true`: a FAIL does not stop the rest).
+Queue: `tools/harness/queues/clouding-gap-lenovo-1219.json` (6 jobs, EA 1.69, `rewind: off`, `independentJobs: true`: a FAIL does not stop the rest).
 
     node tools/harness/queue.ts tools/harness/queues/clouding-gap-lenovo-1219.json --dry-run
     TS3_PROPAGATE=0 node tools/harness/chain.ts start clouding-gap-lenovo-1219 tools/harness/queues/clouding-gap-lenovo-1219.json
@@ -34,5 +34,5 @@ All jobs start a new Sunset Valley game (save `menu`) and carry the full cloudin
 ## Unchecked on EA 1.69 (first things to look at)
 
 - The queue is the Steam queue with `steam167` replaced by `ea169`; pins, save `menu` start and repro keys were not run on EA. EP venue lot id 0x7D6F001A00D62480 is from a Steam world: if the EP is not installed on EA the job goes HOLLOW (own line missing), not FAIL.
-- Rewind: recent EA/Steam chains logged `rewind off (Bin state is not apex-rewind)`. With auto, a refused rewind is a fresh start. Every job here reloads (game 1, menu, born game 2), so a snapshot is held only after the last reload (docs/270 sec 61); jobs that would reload after the cut leave the group.
+- Rewind is off on purpose: no run shows it working with clouding ON (recent chains logged `rewind off (Bin state is not apex-rewind)`), every job reloads (game 1, menu, born game 2), the plan saves ~8 min per half at most (docs/270 sec 61, snapshot-worlds.ts). Turn it on only after a proof job.
 - The Steam half runs on the other machine: `clouding-gap-steam-1219.json`.
