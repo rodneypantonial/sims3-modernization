@@ -350,3 +350,19 @@ Queue clouding-gap-b-1219 (EA): gapb-farwake HOLLOW (re-cloud refused `a househo
 - The forced go-far Sims may still not reach a park point within 240 s (suspect (a) in the handoff: `set FarRadiusM 200` shrinks R_far, speed before step 12). Then `goFar` should now be >= 1 in the hour line while `parks` stays 0: the next triage reads speed and the GoFarPending lines.
 - FpIdle back on the live path is new code in play for every far Sim: a throw there would show as a ScriptError (`scriptErrorsMax: 0` catches it).
 - The kOccupied refusal still writes no `recloud refers` line (diag not added: it needs a new build); a farwake HOLLOW at the re-cloud step stays unnamed.
+
+## 13. Gap B2 rerun 1: gapb2-homeskeep relationship compare and gapb2-generic-decay re-cloud retry (2026-12-19, `bugfix/gapb2-homeskeep-decay-1219` off e271d3961 plus the §12 merge, package `ts3fixes.package.gapb-rerun2-1219-ea169` sha 5e16d6cd, NOT RUN)
+Queue clouding-gap-b2-1219 (EA): gapb2-homeskeep FAIL, gapb2-generic-decay hollow; detail in docs/handoff/gapb2-homeskeep-decay-1219.md. Harness and repro only, no mod code. Rerun queue clouding-gap-b2-rerun1-1219 (the two jobs, other pins as b2).
+- gapb2-homeskeep: the held baby Sam lost two `Stranger 0` relationships after the load; the strict compare printed `-> none`. EA reads a missing relationship as Stranger 0, so nothing is lost; `check()` now treats a missing one that was exactly `Stranger 0` as equal, any other lost one still fails [verified: ledger line and handoff, self-check cases + mutant]. The proving condition (homes-kept=17, held 1) did happen.
+- gapb2-generic-decay: the guard flushed the re-cloud (`guard act=flush ... E3`, then `frozen cancel why=guard-E3`), so the lot was paged back before the clock jumps [verified: ts3native.log lines in the handoff]. Repro now settles 5 s, requires the last `recloud: frozen` for the picked lot after its last `recloud out` to be `done`, and re-sends catchuprecloud on a `why=guard-*` cancel (retryOn, 100 s) [inferred that the TerrariumLizard slot-parenting is the E3 source].
+
+### 13.1 Static review
+- No game path, switch or default changes; household, selected and unknown-scope handling untouched (the mod guard stays the safety design, its flush is the expected answer).
+- log_match cost on a 16 MB log: one lookahead scan per `recloud out` line of the pick. A retry while the page-back is pending gets a refusal and the next poll retries again. repro-loop --self-check PASS, npc-ledger self-check PASS (both mutants killed by hand).
+- repro.ts and npc-ledger.ts change: merge between game runs.
+
+### 13.2 Pre-mortem
+- A non-guard cancel ends hollow at maxS 150, not at once; the hollow text carries the last answer.
+- The retry may never find the lot clouded (guard fires every time): hollow with the guard name, next fix is the E3 source object.
+- Soft step 19 (`chocolatespoil` has no catalog candidate on this install) stays soft; not a cause.
+- A lost non-zero relationship is still a FAIL; a real loss of Stranger 0 is invisible by design (no gameplay effect).
