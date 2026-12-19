@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 const H = resolve(import.meta.dirname, '..', '..', 'harness');
 const all = JSON.parse(readFileSync(join(H, 'repros.json'), 'utf8'));
 const r = (Array.isArray(all) ? all : all.repros).find((x: any) => x.id === 'far-away-sv');
-const arg = (s: any) => String(s.args?.args?.[0] ?? '');
+// recloud_free steps (bc0ec238a) carry the op in args.op and their end regex in args.accept; the gate steps are reflect_call (args.args[0]).
+const arg = (s: any) => String(s.args?.op ?? s.args?.args?.[0] ?? '');
 const homes = r.steps.map((s: any, i: number) => ({ i, list: arg(s).startsWith('recloud:') ? arg(s).slice(8).split(',') : null })).filter((x: any) => x.list);
 const gateAt = r.steps.findIndex((s: any) => arg(s) === 'away-arm' && s.until?.hollow);
 const offAt = r.steps.findIndex((s: any) => arg(s) === 'away expect broken');
@@ -24,6 +25,8 @@ assert.ok(gateAt > 0 && gateAt < offAt, 'the gate is before the off arm');
 const gate = new RegExp(r.steps[gateAt].until.all[0].matches);
 for (let t = 0; t < 25; t++) for (let c = 0; c < 25; c++)
   assert.equal(gate.test(`armed: away venue lot=0x0123456789ABCDEF venue=Park want=2 hour=11 away takes=${t} claims=${c} placeholder-pickable=0 away-on=0 (away-arm)`), t + c >= 3, `takes=${t} claims=${c}`);
-const end = new RegExp(r.steps[homes[0].i].until.all[0].matches);
+const h0 = r.steps[homes[0].i];
+assert.equal(h0.cmd, 'recloud_free', 're-clouds cancel tied NPCs first (recloud_free)');
+const end = new RegExp(h0.args.accept);
 assert.ok(end.test('recloud: REFUSED every candidate: x') && end.test('recloud: recloud out lot=0x6C11001C82372890') && !end.test('recloud: running recloud:0x6C11001C82372890'));
 console.log('farawayhomes: ok');
