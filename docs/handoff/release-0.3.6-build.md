@@ -46,3 +46,8 @@ All from this worktree; BelowNormal priority; `TS3_REF_DIR` = main checkout `gam
 - `tools/harness/queues/v036-ea-rc1-0306.json`, EA ~30 min (Lenovo): v036-smoke-ea (11), v036-hh-stairlanding-ea (14), v036-hh-privacyshoo-ea (10 est).
 - Start (from this worktree, after TS3W.exe has exited, Bin state apex): `node tools/harness/queue.ts tools/harness/queues/v036-steam-rc1-0306.json` and `... v036-ea-rc1-0306.json`. Lenovo note: docs/handoff/release-0.3.6-lenovo-ea.md.
 - Not covered: household 12 h NPC stall cut (no repro exists), butler fridge, forced traits, culinary discount (off), most of the 190 new ON switches (only stair/lane/privacy twins), Steam hh-rhexitsharehh and stairobjpasshh proof jobs, EA save matrix, timing.
+
+## Status after the coordinator message (2026-12-19)
+- The sets `v036rc1-steam167` / `-ea169` above are a COMPILE PROOF only, not the release set: reachuse2 and fireclip can snap household Sims (RaScope passes false, ReachAssist.cs:111); the fix is on `bugfix/reach-snap-household-1219`. After it is merged here: run the repeatable build steps above with a new tag (e.g. `v036rc2`; rc2 needs the ts3native version line bumped only if native changes, the tag is in the ts3fixes tuning XML), register with `--no-repin`, rerun `node tools/harness/v036-make-queues.cjs <ver> <tag>` (it writes the file names v036-*-rc1-0306.json; rename or edit the `out` map), dry-run, and verify with `v036-verify.cjs` (its tag check is hard-coded to v036rc1: edit).
+- Dalexlol PR defaults (11 PRs) and the other ON switches may still change: rebuild then.
+- Rodney approved for v0.3.6: incremental selftest, no mutation records.
