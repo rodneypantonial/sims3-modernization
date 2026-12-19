@@ -293,6 +293,7 @@ namespace Ts3Fixes
         // eligible unseen NPC whose home is another lot is moved onto the same lot (a visitor: unloaddesimfarblock holds it at its home); farview points the
         // camera at that lot (the approach that wakes a held clouding take on the 250 m radius, unloaddesimfarwake).
         static ulong sUhViewLot;
+        const int kUhVisitTries = 8;   // each try walks the household refs once (~0.25 s, run 12-19)
         // farnpc takes only a home UD.PlaceHomeOk accepts (an NPC home RcPickOk accepts; never the player's or an unknown-scope one); null = ok, else why
         static string UhHomeRefusal(Lot lot)
         {
@@ -312,17 +313,25 @@ namespace Ts3Fixes
             Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
             if (lot == null) return r;
             sUhViewLot = lot.LotId;
+            string last = null;
+            int tries = 0;
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 Lot home = null;
                 try { home = s.SimDescription.LotHome; } catch (Exception) { }
                 if (!UhEligible(s) || s.LotCurrent == lot || home == null || home == lot || !TownieUnseen(s, null)) continue;
+                if (tries++ >= kUhVisitTries) break;
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                Vector3 was = s.Position;
                 s.SetPosition(lot.EntryPoint());
                 string after = UhHomeRefusal(lot);   // the re-cloud asks the same facts later: a refusal now is HOLLOW here, with its reason
-                if (after != null) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after visitor=" + s.FullName + " (" + after + ")";
-                return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                if (after == null) return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                // gapb-farwake 12-19: a visitor the household walk reaches (e.g. a household Sim's relation) makes the lot "a household
+                // lives here"; put it back and try the next unseen NPC
+                last = s.FullName + " (" + after + ")";
+                s.SetPosition(was);
             }
+            if (last != null) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after " + tries + " visitors, last visitor=" + last;
             return r + " visitor=none";
         }
         static string UhWakeView()
