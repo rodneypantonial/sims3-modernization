@@ -2678,6 +2678,13 @@ namespace Ts3Fixes
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
+            if (op.StartsWith("recloud-would:"))   // gap2-rerun4: read only, would the NPC home pick take this lot (agent choose asks per home)
+            {
+                ulong wid; if (!RcParse(op.Substring(14), out wid)) return "recloud: REFUSED bad lot id";
+                string why;
+                try { why = RcHomeRefusal(LotManager.GetLot(wid), Household.ActiveHousehold); } catch (Exception e) { why = "error " + e.GetType().Name; }
+                string wl = "recloud: would lot=0x" + wid.ToString("X16") + (why == null ? " accept" : " refuse " + why); DiagLine(wl); return wl;
+            }
             if (op.StartsWith("recloud-instate:"))   // AW34: read only, where the lot's page-in stands (sweep stall detail)
             {
                 ulong sid; if (!RcParse(op.Substring(16), out sid)) return "recloud: REFUSED bad lot id";
@@ -3012,12 +3019,7 @@ namespace Ts3Fixes
             {
                 if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
                 if (any == 0) any = lot.LotId;
-                try
-                {
-                    if (RcWouldRefuse(lot)) continue;
-                    string kr;
-                    if (UdOn() && UdKeepers(lot, out kr)) continue;   // rc1219-B-bpfar-fold2: ClearArea keeps a Sim there ("a household lives here (desim kept: keep ...)"), the pick refused 3x
-                }
+                try { if (RcHomeRefusal(lot, hh) != null) continue; }   // rc1219-B-bpfar-fold2: ClearArea keeps a Sim there, the pick refused 3x
                 catch (Exception) { continue; }
                 bool far = false;
                 try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm); } catch (Exception) { }
@@ -3029,6 +3031,18 @@ namespace Ts3Fixes
                 if (sim && simLot == 0) simLot = lot.LotId;
             }
             return farLot != 0 ? farLot : simLot != 0 ? simLot : okLot != 0 ? okLot : any;
+        }
+
+        // RcRankNpc's checks and the harness op recloud-would:<lot> (gap2-rerun4): null = a re-cloud would take this NPC home, else why not.
+        // Keepers are read only when the pick accepts (UdKeepers walks every Sim), as RcRankNpc always did.
+        static string RcHomeRefusal(Lot lot, Household hh)
+        {
+            bool npcHome = lot != null && !lot.IsWorldLot && lot.Household != null;
+            bool active = npcHome && lot.Household == hh, clouded = npcHome && CbIndex(lot.LotId) >= 0;
+            int d; string obj = null; bool pickOk = false;
+            if (npcHome && !active && !clouded) { pickOk = RcPickOk(lot, out d, out obj); if (!pickOk && obj == null) obj = CloudedCore.Name(d); }
+            string kr = ""; bool keep = pickOk && UdOn() && UdKeepers(lot, out kr);
+            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, keep, kr);
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of

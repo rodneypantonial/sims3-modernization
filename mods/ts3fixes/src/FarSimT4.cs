@@ -260,10 +260,17 @@ namespace Ts3Fixes
                     bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
                     int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                         live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
+                    bool hw = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
+                    if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
+                    {
+                        ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
+                        if (UnloadDesimCore.HomeInWake(true, true, hid, hid != 0 && CbIndex(hid) >= 0)) { k = T4.KNear; hw = true; }
+                    }
                     if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                     if (k < 0 || (k == T4.KNear && !near)) continue;
                     if (k == T4.KNear) { near = false; sFt4NearUs = us; }
-                    if (k == T4.KNear && cld) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
+                    if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
+                    if (hw) { PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                 }

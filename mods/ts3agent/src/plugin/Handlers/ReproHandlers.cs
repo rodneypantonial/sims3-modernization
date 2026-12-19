@@ -799,14 +799,23 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             if (phase == "choose")
             {
+                // gap2-rerun4: ask the mod (recloud-would:<home>) per candidate and skip homes it would refuse (a pregnant or kept
+                // housemate ties the whole home). Old mod (op unknown) = old behaviour; none accepted = first candidate + its reason.
+                int first = -1; string firstWhy = null;
                 for (int i = 0; i < Util.Picked.Count; i++)
                 {
                     SimDescription sd = SimDescription.Find(Util.Picked[i]);
                     if (!NpcHomeOk(sd, hh) || sd.IsPregnant) continue;   // pregnant = tied: farrebuild keeps her, recloud-here is refused (gap2-destroy-gate 1219)
-                    ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id);
-                    r["chosen"] = sd.FullName; r["home"] = Util.LotName(sd.LotHome); r["homeId"] = "0x" + sd.LotHome.LotId.ToString("X16");
-                    return r;
+                    string would = CbOp("recloud-would:0x" + sd.LotHome.LotId.ToString("X16"));
+                    bool known = would != null && would.StartsWith("recloud: would ");
+                    if (known && would.IndexOf(" refuse ", StringComparison.Ordinal) >= 0)
+                    {
+                        if (first < 0) { first = i; firstWhy = would; }
+                        continue;
+                    }
+                    return NpcChoose(r, i, sd, known ? would : null);
                 }
+                if (first >= 0) return NpcChoose(r, first, SimDescription.Find(Util.Picked[first]), firstWhy);
                 throw new McpException("npc_home_recloud: none of " + Util.Picked.Count + " picks is an NPC with its own home lot");
             }
             SimDescription d = Util.FindSimDescription(a, "sim");
@@ -819,18 +828,30 @@ namespace Ts3Agent
                     throw new McpException("npc_home_recloud: " + d.FullName + " stands on no lot outside the household (recloud-here refused)");
             }
             string op = "recloud:0x" + target.LotId.ToString("X16");
-            string ans = null;
+            string ans = CbOp(op);
+            if (ans == null) throw new McpException("npc_home_recloud: Ts3Fixes.Fixes.CloudedBornCheck not found");
+            r["sim"] = d.FullName; r["homeId"] = "0x" + d.LotHome.LotId.ToString("X16"); r["lotId"] = "0x" + target.LotId.ToString("X16"); r["op"] = op; r["answer"] = ans;
+            return r;
+        }
+
+        static Dictionary<string, object> NpcChoose(Dictionary<string, object> r, int i, SimDescription sd, string would)
+        {
+            ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id);
+            r["chosen"] = sd.FullName; r["home"] = Util.LotName(sd.LotHome); r["homeId"] = "0x" + sd.LotHome.LotId.ToString("X16");
+            if (would != null) r["would"] = would;
+            return r;
+        }
+
+        // Ts3Fixes.Fixes.CloudedBornCheck(op) by reflection; null = the mod is not loaded.
+        static string CbOp(string op)
+        {
             foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
             {
                 Type t = asm.GetType("Ts3Fixes.Fixes", false);
                 MethodInfo m = t != null ? t.GetMethod("CloudedBornCheck", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) : null;
-                if (m == null) continue;
-                ans = (string)m.Invoke(null, new object[] { op });
-                break;
+                if (m != null) return (string)m.Invoke(null, new object[] { op });
             }
-            if (ans == null) throw new McpException("npc_home_recloud: Ts3Fixes.Fixes.CloudedBornCheck not found");
-            r["sim"] = d.FullName; r["homeId"] = "0x" + d.LotHome.LotId.ToString("X16"); r["lotId"] = "0x" + target.LotId.ToString("X16"); r["op"] = op; r["answer"] = ans;
-            return r;
+            return null;
         }
 
         static bool NpcHomeOk(SimDescription sd, Household hh)

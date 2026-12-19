@@ -85,7 +85,7 @@ namespace Ts3Fixes
 
         // docs/410 S3-S6 counters [6275-6278]: clouding takes woken on the clouding radius / taken visitors held at home (S4) /
         // NPC homes put on the save's defer list / residents of an out home held far at load (docs/370 §10.2)
-        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278;
+        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278, kUhWakeHome = 9584;   // 9584: fixes-9584 (gap2-rerun4)
         const int kUhCldCm = (int)(kCldFarM * 100f);
         // docs/410 S3: the wake radius of a clouding take (no placeholder): the clouding radius with unloaddesimfarwake, else R_far
         static int UhWakeCm() { return UD.WakeCm(true, ShortcutOn("unloaddesimfarwake"), sFs.C.FarRadiusCm, kUhCldCm); }
@@ -521,7 +521,7 @@ namespace Ts3Fixes
                 + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
                 + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
                 + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad
-                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld]
+                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld] + " wake-home=" + ShortcutOn("unloaddesimhomewake") + "/" + PatchCounters()[kUhWakeHome]
                 + " at-home=" + ShortcutOn("unloaddesimfarblock") + "/" + PatchCounters()[kUhAtHome]
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
@@ -537,7 +537,7 @@ namespace Ts3Fixes
         // The "settings on" line of UserDiag.cs shows tunables only: farsim, farsimt3, farsimt4, farsimoneinst have none.
         static readonly string[][] sUhSw = {
             new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
-            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
+            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
                 "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
                 "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };

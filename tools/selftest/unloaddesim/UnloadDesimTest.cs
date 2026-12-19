@@ -276,6 +276,21 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, false, true, false), "switch: away, dead, no home: EA's");
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
 
+        // gap2-rerun4: the NPC home pick and recloud-would share one answer; household, festival and tie refusals stay
+        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, false, ""), "home: NPC home accepted");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, false, ""), "home: active household refused");
+        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, false, ""), "home: world lot / no household");
+        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, false, ""), "home: already clouded");
+        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", false, ""), "home: pick refusal (festival) kept");
+        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, false, ""), "home: pick refusal without a reason");
+        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+
+        Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false), "home wake: held take, home in");
+        Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false), "home wake: switch off");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, true), "home wake: home still out");
+        Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false), "home wake: placeholder take is T4's");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false), "home wake: no home");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
