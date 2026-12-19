@@ -14583,6 +14583,16 @@
       "what": "farsceneact / farscenepacks (FarSceneAct.cs, F7/F8 far-Sim liveness): FarSceneActCore.K mirrored, kFsaSlots",
       "at": "2026-12-18T22:38:09.626Z",
       "worktree": "/home/<user>/w10/L4"
+    },
+    {
+      "id": "fixes-9989",
+      "kind": "fixes",
+      "from": 9989,
+      "to": 9997,
+      "by": "duet/farsim-live-act-packs",
+      "what": "farsceneact watch of non-autonomous pushes (FarSceneAct.cs, F8 dance floor, PR #3 comment 7861463747): FarSceneActCore.D mirrored, kFsaSlots2",
+      "at": "2026-12-19T05:30:46.648Z",
+      "worktree": "/home/<user>/w10/L4"
     }
   ]
 }
