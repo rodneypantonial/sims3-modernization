@@ -24,3 +24,25 @@ Branch `release/0.3.6`. Nothing pushed, nothing registered in builds.json, no ga
 - 190 switches ON that are new since 06fe70f0b remain (117 are Hh / Household twins); the list is the effective value (build-fixes.ts TUNING_XML wins over the C# default). Clip twins (stairobjpasshh, rhexitsharehh, socialjigclip, tendclip, unstuck, reachmore) kept ON: clip is a route, not a position jump; Rodney accepted 12-16; household proof still wanted.
 - Fixes.cs: "never household Sims" comments reworded (Hh twin covers them); straycap comment fixed.
 - NOT done: ts3native.ini / savestackmap default (no hit in native, mods, tools sources: find it), kClouded*/Born check in packages (source: 37 kClouded* false), builds (Steam asi out-v036 is older than this commit: rebuild ts3fixes), builds.json, queues, chain, Lenovo note, PLAYERS.md lines for the changed defaults.
+
+## Build + queues (2026-12-19, build agent)
+Sets `v036rc1-steam167` and `v036rc1-ea169`, lineage `release-v036`, registered with `--no-repin` (rc1219d rows untouched). Nothing pushed, no game started.
+- savestackmap: ts3fixes managed switch (`Fixes.cs` case "savestackmap": false, no `ts3native.ini` key, no native code), default OFF, no TUNING_XML row. Not in v0.3.5 (06fe70f0b has no SaveStackHooks.cs). No change needed. far-sim: no kFar* tuning ON, no ini section.
+- Steam asi `native/ts3native/out-v036` was NOT stale: native/ source and ini are identical to the commit it was built from (40d941bd33), version string present; reused.
+- Read-back (`node tools/harness/v036-verify.cjs <set>` run from the worktree): 37 kClouded* False, ini `[Clouded] Born=0`, kMoveFinishHh False, build tag v036rc1, asi version string, both sets OK.
+- refs-resolve-check (needs main's game-copy): 0 unresolved.
+
+### Repeatable build steps (rerun after a rebuild; bump the tag or reuse and re-add)
+All from this worktree; BelowNormal priority; `TS3_REF_DIR` = main checkout `game-copy/assemblies`.
+1. `TS3_REF_DIR=<main>/game-copy/assemblies node tools/setup/build-fixes.ts --tag v036rc1` (one package for both editions), then `node tools/static/refs-resolve-check.ts build/Ts3Fixes.dll --src mods/ts3fixes/src --game <main>/game-copy/assemblies <main>/game-copy/simler90/ref`.
+2. `node tools/harness/build-agent.ts` (build/ts3agent.package).
+3. Steam asi: `native/ts3native/build.cmd out-v036` (needs vswhere on PATH; the earlier build was run by hand). EA asi: vcvars32, then from native/ts3native `cl /nologo /LD /O2 /MT /W4 /WX /DTS3A_TABLE /Foout-v036-ea\ /Feout-v036-ea\ts3native-ea169.asi ts3native.cpp /link /DLL /MAP:out-v036-ea\ts3native-ea169.map kernel32.lib`; then `node tools/ea-ini.ts --out native/ts3native/out-v036-ea` and use `ts3native-ea169-rc.ini`.
+4. Copy flat into `<main>/game-copy` as `ts3native.{asi,ini,map}.v036rc1-{steam167,ea169}`, `ts3fixes.package.*`, `ts3agent.package.*` (same package for both editions).
+5. builds.json: `node tools/builds.ts add <file> --name <n> --commit <c> --lineage release-v036` for asi and ts3fixes (add cannot take ini or ts3agent: those four rows were appended to docs/data/builds.json by hand, kind ini / ts3agent, sha256 only), `node tools/builds.ts register <set> --lineage release-v036 --no-repin`, `node tools/builds.ts check <file> --expect <name>` each (all 8 OK).
+6. Queues: `node tools/harness/v036-make-queues.cjs 0.36.371-v036rc1 v036rc1` (repins from the models, adds version, Clouded / kMoveFinishHh / kSaveStackMap read-backs as logRequire, logForbid and regexCases), then `node tools/harness/queue.ts <file> --dry-run`.
+
+### Queues (dry-run clean, exit 0)
+- `tools/harness/queues/v036-steam-rc1-0306.json`, Steam ~60 min: v036-smoke-steam (11), v036-hh-stairlanding-steam (14, highest risk: household stair/lane twins), v036-npcstall-venue-steam (22, npcloopexit-venue repro), srm3-make-fix-steam (8) + srm3-day-fix-removed-steam (8, mod removed, vanilla job).
+- `tools/harness/queues/v036-ea-rc1-0306.json`, EA ~30 min (Lenovo): v036-smoke-ea (11), v036-hh-stairlanding-ea (14), v036-hh-privacyshoo-ea (10 est).
+- Start (from this worktree, after TS3W.exe has exited, Bin state apex): `node tools/harness/queue.ts tools/harness/queues/v036-steam-rc1-0306.json` and `... v036-ea-rc1-0306.json`. Lenovo note: docs/handoff/release-0.3.6-lenovo-ea.md.
+- Not covered: household 12 h NPC stall cut (no repro exists), butler fridge, forced traits, culinary discount (off), most of the 190 new ON switches (only stair/lane/privacy twins), Steam hh-rhexitsharehh and stairobjpasshh proof jobs, EA save matrix, timing.
