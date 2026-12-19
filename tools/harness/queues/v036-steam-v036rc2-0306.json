@@ -1,5 +1,5 @@
 {
-  "note": "v036-steam-rc1-0.3.6 (2026-12-19, written, not started): Steam 1.67 correctness for the v0.3.6 release candidate, ~60 min on Apex + bridge. Order: smoke, highest-risk household stair/lane job, NPC stall, save + remove-mod. A FAIL stops the queue.",
+  "note": "v036-steam-0.3.6 (2026-12-19, written, not started): Steam 1.67 correctness for the v0.3.6 release candidate, ~60 min on Apex + bridge. Order: smoke, highest-risk household stair/lane job, NPC stall, save + remove-mod. A FAIL stops the queue.",
   "stopQueueOnFail": true,
   "gateBranch": "release/0.3.6",
   "agentPackage": "game-copy/ts3agent.package.v036rc2-steam167",
@@ -359,6 +359,120 @@
       },
       "timeoutMin": 18,
       "agentArm": "sim_gone_load"
+    },
+    {
+      "id": "v036-showerpeeplan-steam",
+      "note": "[est 6 min] showerpeeplan + showerpeeplanhh at the release defaults (Bunch house, Baseline-SV-Spring): Judy Bunch (household) Hygiene -50, Bladder -55, Take Shower on the tub. Pass: the settings-on line has kShowerPeePlan and kShowerPeePlanHh, and a \"showerpeeplan: ... fills the bladder too\" line appears; no such line = FAIL (plan never happened).",
+      "asi": "game-copy/ts3native.asi.v036rc2-steam167",
+      "iniBase": "game-copy/ts3native.ini.v036rc2-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v036rc2-steam167",
+      "pinReason": "v0.3.6 release candidate, set v036rc2-steam167 (release/0.3.6): ts3native.asi / ini, ts3fixes, ts3agent .v036rc2-steam167 (docs/data/builds.json), clouding off, Born=0, kMoveFinishHh off",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-SV-Spring",
+      "run": {
+        "profile": {
+          "minutes": 5,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repro": "showerpeeplan-fill"
+        }
+      },
+      "timeoutMin": 15,
+      "logRequire": {
+        "^ts3native 0[.]36[.]371-v036rc2 ": 1,
+        "^showerpeeplan: .*fills the bladder too": 1,
+        "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": 1,
+        "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "^ts3fixes: settings on: .*kClouded": 0,
+        "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
+        "^ts3fixes: settings on: .*kSaveStackMap": 0
+      },
+      "regexCases": {
+        "^ts3native 0[.]36[.]371-v036rc2 ": {
+          "match": [
+            "ts3native 0.36.371-v036rc2 2026-12-19 12:00:00"
+          ],
+          "noMatch": [
+            "ts3native 0.36.350-v035rc1 2026-12-19 12:00:00",
+            "ts3native 0.36.371-v036rc2x 2026-12-19 12:00:00",
+            "ts3native 0.36.371-v036rc0 2026-12-19 12:00:00"
+          ]
+        },
+        "^showerpeeplan: .*fills the bladder too": {
+          "match": [
+            "showerpeeplan: Judy Bunch (household), bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too"
+          ],
+          "noMatch": [
+            "showerpee: Judy Bunch (household), none: no usable toilet, takes a shower in BathtubShowerModern",
+            "showerpeeplan: Judy Bunch, would not fill the bladder"
+          ]
+        },
+        "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kShowerPeePlan, kZ",
+            "ts3fixes: settings on: kShowerPeePlan"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kShowerPeePlanHh, kZ",
+            "ts3fixes: settings off: kShowerPeePlan"
+          ]
+        },
+        "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kShowerPeePlanHh",
+            "ts3fixes: settings on: kShowerPeePlanHh, kZ"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kShowerPeePlan, kZ",
+            "ts3fixes: settings off: kShowerPeePlanHh"
+          ]
+        },
+        "^ts3fixes: settings on: .*kClouded": {
+          "match": [
+            "ts3fixes: settings on: kAgeUpAbort, kCloudedBorn, kZzz"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kAgeUpAbort, kZzz",
+            "ts3fixes: settings off: kCloudedBorn"
+          ]
+        },
+        "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kMoveFinishHh, kZ",
+            "ts3fixes: settings on: kMoveFinishHh"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kMoveFinish, kZ",
+            "ts3fixes: settings off: kMoveFinishHh"
+          ]
+        },
+        "^ts3fixes: settings on: .*kSaveStackMap": {
+          "match": [
+            "ts3fixes: settings on: kA, kSaveStackMap"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kSaveStackDump"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
     }
   ]
 }

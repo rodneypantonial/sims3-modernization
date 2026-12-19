@@ -258182,5 +258182,148 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "showerpeeplan-fill",
+    "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6)",
+    "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
+    "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
+    "note": "Judy Bunch (household): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
+    "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 17
+        },
+        "note": "everybody home",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "nothing but the order moves the Sims",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "speed x1",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "who lives here (names for the log)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "showersharelog": true,
+          "facilityplanlog": true
+        },
+        "note": "diagnostic lines on; behaviour switches stay at the release defaults (read back by the job)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Judy Bunch"
+        },
+        "note": "queue empty",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Judy Bunch",
+          "motive": "Hygiene",
+          "value": -50
+        },
+        "note": "Judy Hygiene -50 (a shower is wanted)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "Judy Bunch",
+          "motive": "Bladder",
+          "value": -55
+        },
+        "note": "Judy Bladder -55 (urgent within 2 sim-hours)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Judy Bunch",
+          "target": "@type:BathtubShowerModern",
+          "interaction": "def:TakeShower",
+          "autonomous": true
+        },
+        "note": "Judy takes a shower (the order's start is where ShpNote decides)",
+        "waitS": 5,
+        "max": 300
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "Judy in the shower",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "shower running",
+        "waitS": 60,
+        "max": 800
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "end",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Judy Bunch"
+        },
+        "note": "Judy at the end",
+        "waitS": 1,
+        "max": 300,
+        "optional": true
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "showersharelog": false,
+          "facilityplanlog": false
+        },
+        "note": "diagnostic lines off again",
+        "waitS": 1,
+        "max": 300
+      }
+    ]
   }
 ]
