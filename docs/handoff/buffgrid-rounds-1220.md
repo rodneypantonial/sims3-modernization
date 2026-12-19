@@ -56,9 +56,13 @@ The rc4 kit and its branch are untouched; this is an option for the Alienware's 
 - Repro `ui-buffgridtick-late` (repros.json, regexCases checked) and queue `v036-ea-buffgrid-rounds-1220.json` (job 1
   v036-smoke-ea, job 2 buffgridtick-late-ea; ts3fixes = -late build, rest rc4b): dry run exit 0, both jobs 9 ok. WIP squashed.
 
-## Left to do (in this order)
-1-3. done (session 3).
-4. selftest-all (base f9dbb491f) when no other selftest-all/gate-check/run-mutants node process runs (check twice 10 s apart), gate-check, push (verify ls-remote).
-5. Chain EARLY (release-candidate option): right after rc4b-rest2-1220 if it exists and nothing else waits on it, else the tail; if inserted mid-line move the waiting chain behind (stop its autoshare, chain.ts stop, restart from its worktree with --after buffgrid-rounds-1220, relaunch autoshare; never stop a running queue). Read all probe-out\queue chain-*.json, `TS3_PROPAGATE=0 node tools/harness/chain.ts start buffgrid-rounds-1220 --after <tail> <queue>`;
-   autoshare from C:/ts3wt/_selftest-logs/chain-autoshare-gap2r4.ts in a unique folder; rc4-ea-handoff.md top line;
-   PR #3 comment: option built, sha, tests, chain position; Alienware decides for v0.3.6.
+- Chained (session 3, ~07:45 PHT): chain buffgrid-rounds-1220 pid 29508 --after rc4b-rest2-1220; recskip-fix-1220 moved
+  behind it (old autoshare 36632 stopped, chain stopped while waiting, restarted pid 31988 --after buffgrid-rounds-1220, autoshare
+  relaunched pid 10752, .out3/.err3; no .posted existed). Own autoshare C:/ts3wt/_selftest-logs/chain-autoshare-buffgridrounds1220.ts
+  pid 39124 (self-check ok, folder 2026-12-20-buffgrid-rounds-ea-1220-logs). Line: protest-lights4 (running) > rc4b-rest2 > buffgrid >
+  recskip > gapb2-rerun3 > gapb-rerun4 > worldquit > timestatue2, all pids alive, no forks. rc4-ea-handoff.md top line; PR #3 7876875416.
+
+## Left to do
+4. NOT DONE: selftest-all --base f9dbb491f was blocked (another selftest-all --base 75a37317a ran 3+ min). Run it when no
+   selftest-all/gate-check/run-mutants node process runs (check twice 10 s apart), then gate-check same base, then push
+   (`git -c credential.helper= -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev HEAD:bugfix/buffgrid-rounds-1220`, verify ls-remote) BEFORE the chain reaches this queue.
