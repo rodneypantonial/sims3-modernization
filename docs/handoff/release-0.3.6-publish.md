@@ -46,6 +46,14 @@ Tip: 28a7457fdb is a descendant of cb73067646 (it adds the checklist commit on t
 - builds.json: row `ts3fixes.package.v036-final-1220` (same bytes as v036rc4b, sha b5b98ab9..., `builds.ts check --expect` OK); no rc4 row changed except a comma.
 TO-FILL still: kFireClipHh game result, EA results (rc4b-smoke-1220, rc4b-rest2-1220), date, final test count. Repeat after filling: carry selftest, pre-gate, gate-check (list below).
 
+## Fourth agent 2026-12-20 (check results at 7bde8d7729, fold, strip)
+- Full selftest at 7bde8d7729 (probe-out/selftest-final-1220e.log): 602 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP, exit 0. Test count for the notes: **634** = 602 run + 32 TIMING checks carried from 28a7457fdb ("timing: scoped, 30 of 62 TIMING checks rerun, 32 carried", docs/1015 section 11; `selftest-all.ts --list` shows 634 self-checks). Not silently skipped; the 32 are checks the diff since the last TIMING stamp does not reach.
+- Pre-gate at 7bde8d7729 (probe-out/pregate-1220e.txt): P1-P7 ok (P5: 177 files stripped, scrub and guard clean). P8 FAIL only on the strip-count guard: "the strip removed 177 files, the last publish removed 415 (under 50%) (--accept-low-strip if intended)". Waits on Rodney; `--accept-low-strip` NOT used. Origin of 415: see the third-agent note above (marker from an unrelated larger branch-only push).
+- Folded bugfix/v036-rc4-ea-smoke-rule2-1220 @c17ea86903: test rule only (tools/harness/repros.json buffgridtick mustMatch + regexCases, docs/handoff/ea-smoke-1220.md). No shipped code or package.
+- native/ts3native/out-v036-build.log (user path) removed from the branch and covered by a removeMatch rule in tools/public-strip.json. The other 22 out-*-build.log files stay as before.
+- retired-modules.json: `modules` is empty; shipped file names (tools/mts-zip.ts ALLOW) did not change since v0.3.5, so nothing to retire; `gen-retired-modules.ts --write` gives no git diff.
+- kFireClipHh game test came back HOLLOW (another agent fixes the test): stays TO-FILL, as do the EA results and the date.
+
 ## After filling the TO-FILL placeholders (EA result, test count, date; docs only)
 Every later fill commit changes only docs. Repeat after each one, on the new tip:
 1. `node tools/selftest-all.ts --carry` (carries the full stamp over a docs-only diff, docs/1015 F1): ~5-20 min, TIMING checks that read docs rerun.
