@@ -36,3 +36,10 @@ Input: queue clouding-gap2-rerun2-1219, logs in `C:\ts3wt\gap2-rerun2-fixes-1219
   untouched. TODO: add that step before the first recloud_free of repro clouded-festival-sv and `["on"]` at its end; add the real
   REFUSED line as a hollow-reason case if recloud-free gets a regex for it (not needed with the off step).
 - Remaining: steps 3-4 of "Not done" above (rerun queue with the new agent package, ledger, docs/405, selftest-all, gate, chain, push, PR #3).
+
+## 12-20 night (agent 3): done
+- Festival: repro clouded-festival-sv calls `CloudedPreloadCheck ["off"]` before its first recloud_free and `["on"]` as its last step
+  (one span: an "on" between cycles would let the ring page the out lot back in), 2 regexCases. Ring code unchanged.
+- Agent `game-copy/ts3agent.package.gap2-rerun3-1219-ea169` (sha 1d90c92d, EA 1.69 refs, refs-resolve-check 0/0/0/0), builds.json.
+- Queue `tools/harness/queues/clouding-gap2-rerun3-1219.json` (destroy-gate, festival, claims-tied), dry run exit 0; fix-ledger 3 rows,
+  docs/405 §20, PLAN.md line. Then selftest-all, gate-check, push, chain, PR #3 (see the agent report for which ran).

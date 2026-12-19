@@ -283742,6 +283742,17 @@
         "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "harness only: the preload ring holds the festival lot while the household is inside kCldFarM+120 m (gap2-rerun2: hh-m=302, recloud REFUSED, held by the preload ring); off for all three re-cloud cycles, as an \"on\" between them would page the lot back in; ring code unchanged, the ring has its own repros"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -284012,6 +284023,17 @@
           "hollow": "new set after the (replayed) kick"
         },
         "note": "new set after the (replayed) kick"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness on members=[0-9]+$",
+        "note": "ring back on at the end"
       }
     ],
     "regexCases": {
@@ -284030,6 +284052,25 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^clouded-preload: harness off members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness off members=0",
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op off",
+          "clouded-preload: harness on members=0"
+        ]
+      },
+      "^clouded-preload: harness on members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness on members=1"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op on",
+          "clouded-preload: harness off members=1"
         ]
       }
     }

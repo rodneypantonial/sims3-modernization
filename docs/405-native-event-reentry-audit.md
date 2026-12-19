@@ -463,3 +463,9 @@ Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recl
 - Props were placed before the check start: in SitPre, kept (differs honestly, not hidden).
 - All 5 candidate homes cancel for household: HOLLOW with the lot list, not FAIL.
 - Re-cloud job answer text differs from the regex: mustMatch fails loud; regexCases built from real lines.
+
+## 20. Gap2 rerun 3: destroy-gate, festival, claims-tied repros (2026-12-20, `bugfix/gap2-rerun3-1219`, harness, repro and agent only, ts3fixes unchanged `ts3fixes.package.gapa2-protest-lights3-1219-ea169`, NOT RUN)
+- gap2-destroy-gate (HOLLOW, not a gate fault): `npc_home_recloud` picked a pregnant visitor; farrebuild kept her tied (`why=pregnant`) and the home re-cloud was refused (`a household lives here (desim kept: ...)`), so no destroy ran under the visitor. The gate itself fired (`native-defer kind=flush ... src=sacs`). Agent fix: the pick skips pregnant Sims (ReproHandlers.cs). Agent `ts3agent.package.gap2-rerun3-1219-ea169` sha 1d90c92d (EA 1.69 refs; refs-resolve-check 0/0/0/0 vs assemblies-ea169).
+- gap2-festival (HOLLOW): `recloud: REFUSED lot ... is held by the preload ring (docs/384 sec. 4)`; the household was 302 m away (inside kCldFarM+120 m), so waiting never helps. The repro now calls the harness-only `CloudedPreloadCheck ["off"]` before its first re-cloud and `["on"]` at its end (as p2gc-recloud-sv-1207); one span, as an "on" between cycles would let the ring page the out lot back in. Ring code unchanged; the ring has its own repros. regexCases for both lines.
+- gap2-claims-tied (HOLLOW control half): recloud_free `clearKept` ends the visit that keeps the tied host (household lots refused), see docs/handoff/gap2-rerun3-1219.md.
+- Queue clouding-gap2-rerun3-1219 (3 jobs, independent), asi/ini rc1219d-fold-1219-ea169; dry run exit 0. Correctness only.
