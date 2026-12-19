@@ -19,3 +19,8 @@ Import of public PR #1178 (alexvixell35-stack, fix/buffgrid-stale-1218) onto rel
 
 ## ON flip (last commit, rc4 merger takes it only on Rodney's word)
 `kBuffGridTick` and `kBuffGridReuse` default true (Instantiator.cs, tuning XML in build-fixes.ts), `buffgridtick`/`buffgridreuse` active lines in proven-fixes.txt. Read-back: the repro `ui-buffgridtick-othersim` demands `switch True, ready True` in `BuffGridTickCheck grid`. Take only with a PASS of queue buffgrid-on-1219-steam; a real FAIL keeps both OFF and the follow-up fix below goes first.
+
+## Review 2026-12-19 (REA, inferred)
+- ChangedOrig now runs on the real hooked SimDisplay (sSelf = this): the original reads this.mHudModel; a fresh dummy object had no such field. A rebuild before the first event is skipped. A SimDisplay of an earlier world kept in sSelf is unverified (EA dispose not read).
+- The reports' "never changes" is not fully explained by one lost rebuild: it heals at the next clean change. A queued task that never runs, or a task id reused after a reload, would also fit (inferred). The 250 ms watchdog (TaskAlive is false for a reused or dead id; age check for a live task that never runs) is meant to cover both; the lost-rebuild arm tests only the held task.
+- Open: UpdateSimInfo returns silently without a selected Sim and Update counts it as success; the panel check does not compare with the Sim's BuffManager yet.

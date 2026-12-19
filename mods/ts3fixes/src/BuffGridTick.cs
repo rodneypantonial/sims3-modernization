@@ -38,6 +38,7 @@ namespace Ts3Fixes
             static ObjectGuid sTask;      // the queued task: a world quit kills it unrun, so a plain "queued" flag would stay set and the panel would never rebuild again
             static bool sRunning;
             static BuffGridTickCore sCore;
+            static BuffGridTickHook sSelf;  // the real hooked SimDisplay (this of the last ChangedHook): the original reads this.mHudModel, so a fresh dummy object cannot call it
 
             // the model SimInfo.OnBuffsChanged itself calls (the PR compiled Responder.Instance.HudModel; the static read names HudController.Instance.Model, which does not compile here: unverified which one the live game uses, same object per the PR), through the interface (a cast to the gameplay HudModel would
             // drop the rebuild silently if the model is another IHudModel)
@@ -57,7 +58,7 @@ namespace Ts3Fixes
                 c.QueueWatch = delegate { Simulator.AddObject(new LoopTask(Watch)); };
                 c.Count = delegate(int k) { PatchCounters()[kBgtQueued + k]++; };
                 c.Current = delegate { IHudModel hm = Model(); return hm == null ? null : hm.GetCurrentSimInfo(); };
-                c.RebuildNow = delegate(object i) { new BuffGridTickHook().ChangedOrig((SimInfo)i); };
+                c.RebuildNow = delegate(object i) { BuffGridTickHook self = sSelf; if (self != null) self.ChangedOrig((SimInfo)i); };  // no event seen yet: nothing to call, the rebuild is skipped
                 c.Update = delegate(object i)
                 {
                     IHudModel hm = Model();
@@ -77,6 +78,7 @@ namespace Ts3Fixes
 
             public void ChangedHook(SimInfo info)
             {
+                sSelf = this;
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
                 Core().Changed(info);
             }
