@@ -49,6 +49,6 @@ EA zip: copy the three `*.v036rc4b-ea169` files to an empty folder as ts3native.
 - docs/data/retired-modules.json: not checked for modules renamed since v0.3.5.
 
 ## Announcement draft (not sent)
-> v0.3.6 is out for Steam 1.67 and the EA app. It fixes the moodlet panel that could get stuck in v0.3.5, brings 27 pull requests by Dalexlol with fixes for the game's own bugs (moving house, dating, trips, food, pets, Seasons), and makes many fixes work for your own Sims too. Back up your saves before you update. Known issue: some Sims who were busy when you saved can start over after loading; v0.3.5 has this too, and a fix is planned for v0.3.7. Thanks to Dalexlol and Redemptor.
+> v0.3.6 is out for Steam 1.67 and the EA app. It fixes the moodlet panel that could get stuck in v0.3.5, brings 28 pull requests by Dalexlol with fixes for the game's own bugs (moving house, dating, trips, food, pets, Seasons), and makes many fixes work for your own Sims too. Back up your saves before you update. Known issue: some Sims who were busy when you saved can start over after loading; v0.3.5 has this too, and a fix is planned for v0.3.7. Thanks to Dalexlol and Redemptor.
 
 With option B, drop the known issue sentence.
