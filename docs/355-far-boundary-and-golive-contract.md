@@ -339,6 +339,14 @@ pushed non-autonomous, still at autonomy priority (PR #3 comment 7839353615). A 
 disallow-autonomous flag and the autonomous-only parts of EA's tests, so that row checks itself first: ages and hours as
 every row, a community lot that is open now, the floor in the world and not charred, and music in the floor's room
 (`FarSceneActCore.LotOpen`, `Music`, `WhyObj`).
+Rodney's conditions for that push (PR #3 comment 7861463747): only the instance's own autonomous flag is false, the Sim's
+autonomy setting is never written; the instance is at EA's normal autonomous priority and cancellable by the player, read
+back before the queue add (not at autonomy priority, not cancellable or must-run: never pushed, counted as
+`farsimForgedPush`; `FarSceneActCore.ShapeOk`); the same Sim gets that row again only after 30 real minutes
+(`Cooling`). A read-only watch logs when the pushed dance ends or is cancelled, whether our code still holds the Sim, and
+the Sim's next head interaction (chosen by autonomy or pushed, within about one Sim hour; `Watch`, line
+`farsceneact: dance-end`, counters slots 9989-9997). Test: `tools/selftest/farsceneact` (`ReleaseTest.cs`) and the
+dance floor checks of `farscenepacks-latenight-bp` (NOT RUN).
 Nothing else of line 3 changes: no motive write, queue empty at wake, `VisitLot` stays the only push of every other
 reason.
 

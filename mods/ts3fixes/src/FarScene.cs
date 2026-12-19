@@ -74,7 +74,7 @@ namespace Ts3Fixes
             try
             {
                 for (int i = sScnL.Count - 1; i >= 0; i--) ScnStep(sScnL[i], i, us);
-                if (sampled) ScnTry(us);
+                if (sampled) { FsaWatch(); ScnTry(us); }   // FsaWatch (FarSceneAct.cs): the end of a non-autonomous row push, read only
             }
             catch (ResetException) { throw; }
             catch (Exception) { sScn.K[FarSceneCore.Errors]++; }

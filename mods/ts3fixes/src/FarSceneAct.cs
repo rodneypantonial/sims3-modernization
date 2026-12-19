@@ -4,6 +4,7 @@ using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
@@ -44,6 +45,18 @@ namespace Ts3Fixes
     // sand jig) only ever run on such NPC scene Sims. Nothing here is saved: the row list lives in memory and is dropped with the
     // world; F2's save flush handles the Sims. Lines "farsceneact: ..." (capped); counter slots 9922-9940 (kFsaSlots,
     // docs/registry.md `fixes-9922`, PR #3 question 1): FarSceneActCore.K slot i.
+    // Rodney's three conditions for the non-autonomous dance floor push (PR #3 comment 7861463747; FarSceneActCore.ShapeOk):
+    //   1. only the instance's own autonomous flag is false (CreateInstance's autonomous argument, Row.Auto); nothing here writes
+    //      the Sim's autonomy setting;
+    //   2. EA's normal autonomous priority (InteractionPriorityLevel.Autonomous, the level of every row) and cancellable by the
+    //      player (A.kPushCancellable); the made instance is read back before the queue add (autonomy priority, cancellable, not
+    //      must-run), a wrong one is never pushed (farsimForgedPush). Nothing re-pushes it: a push needs a new hidden scene Sim
+    //      (go-live rule 3) and the row is held for that Sim for 30 real min (FarSceneActCore.Cooling, counter cool);
+    //   3. the watch (FsaWatch, once a far-frame second, read only): when the pushed instance leaves the queue (ended, or
+    //      cancelled by needs or the player), the line "farsceneact: dance-end ..." says why, whether our code still holds the
+    //      Sim (released: not in F2's hide, no row record) and the Sim's next head interaction (autonomous or pushed, the same row
+    //      or not, or none within about one Sim hour). Counters FarSceneActCore.D at slots 9989-9997 (kFsaSlots2, docs/registry.md
+    //      `fixes-9989`). [not compiled] NOT RUN.
     public static partial class Fixes
     {
         sealed class FsaRec { public Sim S; public int Row; public GameObject O; public bool Shown; }
@@ -54,7 +67,10 @@ namespace Ts3Fixes
         static bool[] sFsaPack;
         static object sFsaWorld;
         static int sFsaLines;
-        const int kFsaSlots = 9922, kFsaLogCap = 400;
+        const int kFsaSlots = 9922, kFsaSlots2 = 9989, kFsaLogCap = 400;
+        // a watched non-autonomous push (condition 3): the Sim, its ids, the row, the pushed instance, the phase and its checks
+        sealed class FsaEnd { public Sim S; public ulong Id, Lot; public int Row, Phase, Checks; public InteractionInstance Ia; public bool Cancelled, Hidden, Released; public string Why; }
+        static readonly List<FsaEnd> sFsaEnd = new List<FsaEnd>();
 
         static bool FsaOn() { return ShortcutOn("farsceneact") && ScnOn(); }
 
@@ -68,6 +84,7 @@ namespace Ts3Fixes
             finally
             {
                 if (kFsaSlots >= 0) KMirror(sFsa.K, kFsaSlots, A.kK);
+                if (kFsaSlots2 >= 0) KMirror(sFsa.D, kFsaSlots2, A.kD);
                 if (sFsa.K[A.Asked] % 10 == 0) FsaLog(sFsa.Line("sum", sFsaL.Count));
             }
         }
@@ -90,6 +107,7 @@ namespace Ts3Fixes
                 A.Row row = A.kRows[i];
                 string why = sFsa.Why(i, true, packs, row.Pack < sFsaPack.Length && sFsaPack[row.Pack], age, h, hh, sFsaObj[i] != null && sFsaDef[i] != null, snow, open);
                 if (why != null) { FsaWhy(why); continue; }
+                if (sFsa.Cooling(r.D.SimDescriptionId, i, CbNowUs())) { sFsa.D[A.DCool]++; continue; }   // condition 3: no row again on this Sim inside the cool-down
                 GameObject o = FsaObjOn(all, sFsaObj[i]);
                 if (o == null) continue;
                 why = A.WhyObj(i, o.InWorld, o.Charred, (row.Flags & A.WMusic) != 0 ? FsaMusic(all, o) : -1);   // a non-autonomous row checks itself
@@ -100,9 +118,12 @@ namespace Ts3Fixes
                 InteractionPriorityLevel lvl = InteractionPriorityLevel.Autonomous;
                 if (IsPlayerSim(s) || !FsaMayPush(r, i, lvl)) { FsaLog("placed row=" + row.Name + " push=none", r); return true; }   // EA chooses (F2)
                 bool ok = false;
+                InteractionInstance ii = null;
                 try
                 {
-                    InteractionInstance ii = sFsaDef[i].CreateInstance(o, s, new InteractionPriority(lvl), row.Auto, true);
+                    ii = sFsaDef[i].CreateInstance(o, s, new InteractionPriority(lvl), row.Auto, A.kPushCancellable);   // row.Auto: the instance's own flag only
+                    if (ii != null && !A.ShapeOk(row.Auto, ii.GetPriority().Level == InteractionPriorityLevel.Autonomous, ii.CancellableByPlayer, ii.MustRun))
+                    { sFsa.K[A.ForgedPush]++; FsaLog("placed row=" + row.Name + " push=none shape", r); return true; }   // conditions 1-2: never pushed, EA chooses (F2)
                     ok = ii != null && s.InteractionQueue != null && s.InteractionQueue.Add(ii);   // runs EA's test: EA may refuse
                 }
                 catch (ResetException) { throw; }
@@ -111,6 +132,7 @@ namespace Ts3Fixes
                 sFsa.K[A.Pushed]++;
                 FsaRec a = new FsaRec(); a.S = s; a.Row = i; a.O = o;
                 sFsaL.Add(a);
+                if (!row.Auto) FsaWatchAdd(r, i, ii);
                 FsaLog("placed row=" + row.Name + " push=ok obj=" + o.GetType().Name, r);
                 return true;
             }
@@ -293,7 +315,7 @@ namespace Ts3Fixes
         // row Sims that left F2's hidden list: shown = done, else a fail of the row (gave up, lost, turned household scope)
         static void FsaSweep()
         {
-            if (sFsaWorld != sFs) { sFsaL.Clear(); sFsaWorld = sFs; }   // a new world: its Sims went with the old one
+            if (sFsaWorld != sFs) { sFsaL.Clear(); sFsaEnd.Clear(); sFsa.CoolClear(); sFsaWorld = sFs; }   // a new world: its Sims went with the old one
             for (int i = sFsaL.Count - 1; i >= 0; i--)
             {
                 FsaRec a = sFsaL[i];
@@ -303,6 +325,63 @@ namespace Ts3Fixes
                 sFsaL.RemoveAt(i);
                 if (!a.Shown) FsaFail(a.Row, "no-fade", null);
             }
+        }
+
+        // condition 3: watch a non-autonomous push (read only); a full watch list counts watchmax and the push is not watched
+        static void FsaWatchAdd(ScnRec r, int i, InteractionInstance ii)
+        {
+            sFsa.CoolNote(r.D.SimDescriptionId, i, CbNowUs());
+            if (ii == null) return;
+            if (sFsaEnd.Count >= A.kWatchMax) { sFsa.D[A.DMax]++; return; }
+            FsaEnd e = new FsaEnd(); e.S = r.S; e.Id = r.D.SimDescriptionId; e.Lot = r.L != null ? r.L.LotId : 0UL; e.Row = i; e.Ia = ii; e.Phase = A.WRun;
+            sFsaEnd.Add(e);
+        }
+
+        // hook (FarScene.cs ScnFrame, once a far-frame second): each watched push one step (FarSceneActCore.Watch). Reads the Sim's
+        // queue only; writes nothing to the Sim. Switch off or a new world: the watch is dropped.
+        static void FsaWatch()
+        {
+            if (sFsaEnd.Count == 0) return;
+            if (!FsaOn() || sFsaWorld != sFs) { sFsaEnd.Clear(); return; }
+            try
+            {
+                for (int i = sFsaEnd.Count - 1; i >= 0; i--)
+                {
+                    FsaEnd e = sFsaEnd[i];
+                    Sim s = e.S;
+                    bool gone = s == null || s.HasBeenDestroyed || s.SimDescription == null || s.SimDescription.CreatedSim != s || IsPlayerSim(s);   // household scope: EA's, not watched
+                    InteractionQueue q = gone ? null : s.InteractionQueue;
+                    InteractionInstance cur = gone ? null : s.CurrentInteraction;
+                    bool inQ = q != null && (cur == e.Ia || q.HasInteraction(e.Ia));
+                    if (inQ && e.Ia.Cancelled) e.Cancelled = true;
+                    e.Checks++;
+                    int st = A.Watch(e.Phase, e.Checks, gone, inQ, cur != null && cur != e.Ia);
+                    if (st == A.EWait) continue;
+                    if (st == A.EEnd)
+                    {
+                        e.Cancelled = e.Cancelled || e.Ia.Cancelled;
+                        e.Why = e.Cancelled ? "cancelled" : "ended";
+                        FsaSweep();
+                        bool rec = false;
+                        foreach (FsaRec x in sFsaL) if (x.S == s) { rec = true; break; }
+                        e.Hidden = ScnHidden(s);
+                        e.Released = A.Released(e.Hidden, rec);
+                        sFsa.End(e.Cancelled, e.Hidden);
+                        e.Phase = A.WAfter; e.Checks = 0;
+                        continue;
+                    }
+                    sFsaEnd.RemoveAt(i);
+                    int next = st == A.ENext ? A.Next(cur.Autonomous, cur.InteractionDefinition == sFsaDef[e.Row]) : -1;
+                    sFsa.Outcome(st, next);
+                    string how = st == A.ENext ? "next=" + cur.GetType().Name + " auto=" + (cur.Autonomous ? 1 : 0) + " same=" + (next == A.NSame ? 1 : 0)
+                        : st == A.ENone ? "next=- auto=0 same=0" : st == A.EMax ? "next=watchmax" : "next=gone";
+                    FsaLog("farsceneact: dance-end row=" + A.kRows[e.Row].Name + " why=" + (e.Why ?? "running") + " released=" + (e.Released ? 1 : 0) + " " + how
+                        + " s=" + e.Checks + " sim=0x" + e.Id.ToString("X16") + " lot=0x" + e.Lot.ToString("X16"));
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsa.K[A.Errors]++; }
+            if (kFsaSlots2 >= 0) KMirror(sFsa.D, kFsaSlots2, A.kD);
         }
 
         static void FsaFail(int i, string why, ScnRec r)
@@ -374,7 +453,7 @@ namespace Ts3Fixes
         // off, nothing placed; "arm" = base counts; "expect fixed" = since arm a row Sim was shown on its row's test, no forged push and
         // no early show; "expect row <name>" = that row shown since arm; "expect off <name>" = that row never asked since arm (its pack
         // missing or farscenepacks off). A WRONG answer throws, so the repro step fails.
-        static long[] sFsaArm;
+        static long[] sFsaArm, sFsaArmD;
         static int[] sFsaArmShown, sFsaArmTried;
         static long sFsaArmEarly;
         public static string FarSceneActCheck(string what)
@@ -385,10 +464,11 @@ namespace Ts3Fixes
             if (what == "expect broken") r = !FsaOn() && k[A.Placed] == 0 ? "as expected: farsceneact off, no row placed" : "WRONG: farsceneact on=" + FsaOn() + " placed=" + k[A.Placed];
             else if (what == "arm")
             {
-                sFsaArm = (long[])k.Clone(); sFsaArmShown = (int[])sFsa.RowShown.Clone(); sFsaArmTried = (int[])sFsa.RowTried.Clone();
+                sFsaArm = (long[])k.Clone(); sFsaArmD = (long[])sFsa.D.Clone(); sFsaArmShown = (int[])sFsa.RowShown.Clone(); sFsaArmTried = (int[])sFsa.RowTried.Clone();
                 sFsaArmEarly = sScn.K[FarSceneCore.ShownEarly];
                 r = "armed: " + FarSceneActStatus();
             }
+            else if (what == "cancel dance") r = FsaCancelDance();
             else if (sFsaArm == null) r = "WRONG: unknown check or not armed";
             else
             {
@@ -396,7 +476,17 @@ namespace Ts3Fixes
                 string tail = " farsimForgedPush " + forged + " sceneShownEarly " + early;
                 bool clean = forged == 0 && early == 0;
                 int i = what.StartsWith("expect row ") ? A.Find(what.Substring(11)) : what.StartsWith("expect off ") ? A.Find(what.Substring(11)) : -2;
+                int rel = what.StartsWith("expect released ") ? A.Find(what.Substring(16)) : -2;
                 if (what == "expect fixed") { long shown = k[A.Shown] - sFsaArm[A.Shown]; r = (shown > 0 && clean ? "as expected: " : "WRONG: ") + "rows shown " + shown + tail; }
+                else if (rel >= 0 && !A.kRows[rel].Auto)   // condition 3: the pushed dance ended and the Sim chose its next action itself
+                {
+                    long[] d = sFsa.D;
+                    long ended = d[A.DEnded] - sFsaArmD[A.DEnded] + d[A.DCancelled] - sFsaArmD[A.DCancelled], au = d[A.DNextAuto] - sFsaArmD[A.DNextAuto];
+                    long same = d[A.DNextSame] - sFsaArmD[A.DNextSame], none = d[A.DNextNone] - sFsaArmD[A.DNextNone];
+                    r = (A.ReleasedOk(ended, au, same, none) && clean ? "as expected: " : "WRONG: ") + "row " + A.kRows[rel].Name + " ended " + ended
+                        + " cancelled " + (d[A.DCancelled] - sFsaArmD[A.DCancelled]) + " hidden " + (d[A.DHidden] - sFsaArmD[A.DHidden]) + " next auto " + au
+                        + " other " + (d[A.DNextOther] - sFsaArmD[A.DNextOther]) + " same " + same + " none " + none + " watching " + sFsaEnd.Count + tail;
+                }
                 else if (i >= 0 && what.StartsWith("expect row "))
                 {
                     int shown = sFsa.RowShown[i] - sFsaArmShown[i];
@@ -408,6 +498,25 @@ namespace Ts3Fixes
             DiagLine("farsceneact check: " + r + " (" + what + ")");
             if (r.StartsWith("WRONG")) throw new InvalidOperationException("farsceneact check: " + r);
             return r;
+        }
+
+        // harness "cancel dance": cancel each watched running non-autonomous push as EA's own cancel call does, only when the instance
+        // says it is cancellable by the player (condition 2); a running push that is not is WRONG. NPC scene Sims only.
+        static string FsaCancelDance()
+        {
+            int run = 0, can = 0, done = 0;
+            foreach (FsaEnd e in sFsaEnd)
+            {
+                Sim s = e.S;
+                if (e.Phase != A.WRun || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.InteractionQueue == null || !s.InteractionQueue.HasInteraction(e.Ia)) continue;
+                run++;
+                if (!e.Ia.CancellableByPlayer) continue;
+                can++;
+                try { s.InteractionQueue.CancelInteraction(e.Ia, false); done++; }
+                catch (ResetException) { throw; }
+                catch (Exception) { sFsa.K[A.Errors]++; }
+            }
+            return (can == run ? "" : "WRONG: ") + "dance cancel: running " + run + " cancellable " + can + " cancelled " + done;
         }
 
         // agent / harness: the counts now

@@ -14,6 +14,7 @@ static partial class FarSceneActTest
     }
 
     static partial void Rule3Cases();   // go-live rule 3, table allow-list (Rule3Test.cs)
+    static partial void ReleaseCases();   // Rodney's dance floor conditions: push shape and release (ReleaseTest.cs)
 
     static int Main()
     {
@@ -194,14 +195,18 @@ static partial class FarSceneActTest
         // counters and the line
         Eq("names", A.kK, A.kName.Length);
         A l = new A();
-        Eq("line idle", "farsceneact: x live=0 asked=0 norow=0 stub=0 packoff=0 unresolved=0 placed=0 nospot=0 pushed=0 refused=0 farsimForgedPush=0 shown=0 failed=0 rowoff=0 nohh=0 errors=0 nosnow=0 nolot=0 nomusic=0 objstate=0", l.Line("x", 0));
+        Eq("line idle", "farsceneact: x live=0 asked=0 norow=0 stub=0 packoff=0 unresolved=0 placed=0 nospot=0 pushed=0 refused=0 farsimForgedPush=0 shown=0 failed=0 rowoff=0 nohh=0 errors=0 nosnow=0 nolot=0 nomusic=0 objstate=0 ended=0 cancelled=0 endhidden=0 nextauto=0 nextother=0 nextsame=0 nextnone=0 watchmax=0 cool=0", l.Line("x", 0));
         l.RowTried[fish] = 2; l.Show(fish); l.Fail(fish);
         Eq("line row", true, l.Line("x", 1).EndsWith(" fishing=1/1/2"));
+        l.D[A.DNextAuto] = 3; l.CoolNote(1UL, A.Find("ln-dancefloor"), 5L);
         l.Clear();
         Eq("clear", 0L, l.K[A.Shown]);
+        Eq("clear D", 0L, l.D[A.DNextAuto]);
+        Eq("clear cool", 0, l.CoolCount);
         Eq("clear row", 0, l.RowShown[fish]);
 
         Rule3Cases();
+        ReleaseCases();
         Console.WriteLine(sFail == 0 ? "farsceneact: all checks passed" : "farsceneact: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }

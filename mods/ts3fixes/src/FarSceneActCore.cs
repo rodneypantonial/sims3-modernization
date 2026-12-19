@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
@@ -208,6 +209,121 @@ namespace Ts3Fixes
             K[ForgedPush]++; return false;
         }
 
+        // Rodney's conditions for the non-autonomous dance floor push (PR #3 comment 7861463747): 1. only the instance's own
+        // autonomous flag is false (Row.Auto), the Sim's autonomy setting is never written; 2. EA's normal autonomous priority (the
+        // level every row uses) and cancellable, so needs and the player's orders can still interrupt it; 3. afterwards the Sim
+        // chooses for itself (the watch below, the cool-down). The shell makes every instance with kPushCancellable and reads the
+        // made instance back before the queue add: a non-autonomous row whose instance is not at autonomy priority, not cancellable
+        // by the player or must-run is never pushed (counted farsimForgedPush, must be 0). Autonomous rows: as before.
+        // mutant: ["push not cancellable by the player", "public const bool kPushCancellable = true;", "public const bool kPushCancellable = false;"]
+        public const bool kPushCancellable = true;
+        // mutant: ["shape: any priority", "autonomyPriority && cancellable && !mustRun", "cancellable && !mustRun"]
+        // mutant: ["shape: not cancellable passes", "autonomyPriority && cancellable && !mustRun", "autonomyPriority && !mustRun"]
+        // mutant: ["shape: must-run passes", "autonomyPriority && cancellable && !mustRun", "autonomyPriority && cancellable"]
+        // mutant: ["shape: non-autonomous row not read back", "return auto || autonomyPriority", "return true || autonomyPriority"]
+        public static bool ShapeOk(bool auto, bool autonomyPriority, bool cancellable, bool mustRun) { return auto || autonomyPriority && cancellable && !mustRun; }
+
+        // condition 3, the watch of a non-autonomous push, one step a far-frame second (the far frame does not run while paused):
+        // phase WRun while the pushed instance is in the Sim's queue (at most kRunMax checks), WAfter once it left (EA ended it, or
+        // needs or the player cancelled it) until the Sim's next head interaction (at most kNextMax checks: about one Sim hour at
+        // normal speed). The watch only reads; reaching a maximum only stops the watch.
+        public const int WRun = 0, WAfter = 1, kRunMax = 1200, kNextMax = 60, kWatchMax = 16;
+        public const int EWait = 0, EEnd = 1, ENext = 2, ENone = 3, EMax = 4, EGone = 5;
+        // mutant: ["watch: gone Sim kept", "if (gone) return EGone;", ""]
+        // mutant: ["watch: ends while still queued", "return inQueue ? (checks >= kRunMax ? EMax : EWait) : EEnd;", "return checks >= kRunMax ? EMax : EEnd;"]
+        // mutant: ["watch: run without a maximum", "checks >= kRunMax ? EMax : EWait", "EWait"]
+        // mutant: ["watch: next head before the end", "if (phase == WRun)", "if (phase != WRun)"]
+        // mutant: ["watch: next wait without a maximum", "checks >= kNextMax ? ENone : EWait", "EWait"]
+        public static int Watch(int phase, int checks, bool gone, bool inQueue, bool nextHead)
+        {
+            if (gone) return EGone;
+            if (phase == WRun) return inQueue ? (checks >= kRunMax ? EMax : EWait) : EEnd;
+            if (nextHead) return ENext;
+            return checks >= kNextMax ? ENone : EWait;
+        }
+
+        // released at the end of the pushed instance: our code holds the Sim in nothing, neither F2's hide (a hidden Sim is F2's: it
+        // fades on its row's test or goes back to far) nor the row list
+        // mutant: ["released while hidden", "!hidden && !rowRecord", "!rowRecord"]
+        // mutant: ["released with a row record", "!hidden && !rowRecord", "!hidden"]
+        public static bool Released(bool hidden, bool rowRecord) { return !hidden && !rowRecord; }
+
+        // the Sim's next head after the end: the same row definition again (never ours: go-live rule 3 needs a new hidden scene Sim
+        // and the cool-down holds the row), else chosen by autonomy, else pushed by EA or the player
+        public const int NAuto = 0, NOther = 1, NSame = 2;
+        // mutant: ["next: same row counted as autonomy", "if (sameDef) return NSame;", ""]
+        // mutant: ["next: a push counted as autonomy", "return autonomous ? NAuto : NOther;", "return NAuto;"]
+        public static int Next(bool autonomous, bool sameDef)
+        {
+            if (sameDef) return NSame;
+            return autonomous ? NAuto : NOther;
+        }
+
+        // condition 3: a Sim a non-autonomous row was pushed on gets that row again only after kCoolUs (real time), so a Sim taken
+        // far and cast again soon chooses for itself; memory only, the last kCoolMax pushes. Autonomous rows are never noted, so never
+        // held (as before).
+        public const long kCoolUs = 1800L * 1000000;
+        public const int kCoolMax = 32;
+        readonly List<ulong> mCoolId = new List<ulong>();
+        readonly List<int> mCoolRow = new List<int>();
+        readonly List<long> mCoolUs = new List<long>();
+        // mutant: ["cool: no cool-down", "us >= mCoolUs[j] && us - mCoolUs[j] < kCoolUs", "false"]
+        // mutant: ["cool: a clock that went back holds", "us >= mCoolUs[j] && us - mCoolUs[j] < kCoolUs", "us - mCoolUs[j] < kCoolUs"]
+        // mutant: ["cool: other Sims held", "mCoolId[j] == id && mCoolRow[j] == i", "mCoolRow[j] == i"]
+        // mutant: ["cool: other rows held", "mCoolId[j] == id && mCoolRow[j] == i", "mCoolId[j] == id"]
+        public bool Cooling(ulong id, int i, long us)
+        {
+            for (int j = 0; j < mCoolId.Count; j++)
+                if (mCoolId[j] == id && mCoolRow[j] == i && us >= mCoolUs[j] && us - mCoolUs[j] < kCoolUs) return true;
+            return false;
+        }
+        // mutant: ["cool: autonomous rows noted", "if (kRows[i].Auto) return;", ""]
+        // mutant: ["cool: push not noted", "mCoolId.Add(id); mCoolRow.Add(i); mCoolUs.Add(us);", ""]
+        // mutant: ["cool: list without a cap", "while (mCoolId.Count > kCoolMax)", "while (false)"]
+        public void CoolNote(ulong id, int i, long us)
+        {
+            if (kRows[i].Auto) return;
+            for (int j = mCoolId.Count - 1; j >= 0; j--) if (mCoolId[j] == id && mCoolRow[j] == i) { mCoolId.RemoveAt(j); mCoolRow.RemoveAt(j); mCoolUs.RemoveAt(j); }
+            mCoolId.Add(id); mCoolRow.Add(i); mCoolUs.Add(us);
+            while (mCoolId.Count > kCoolMax) { mCoolId.RemoveAt(0); mCoolRow.RemoveAt(0); mCoolUs.RemoveAt(0); }
+        }
+        public int CoolCount { get { return mCoolId.Count; } }
+        public void CoolClear() { mCoolId.Clear(); mCoolRow.Clear(); mCoolUs.Clear(); }
+
+        // D: the watch of non-autonomous pushes (the dance floor), slots kFsaSlots2 (FarSceneAct.cs): instance ended by EA, cancelled
+        // (needs or the player), ended while still hidden (F2's), next head chosen by autonomy, pushed by EA or the player, the same
+        // row again (must be 0), no next head within kNextMax checks, watch stopped at its maximum or full, row held by the cool-down
+        public const int DEnded = 0, DCancelled = 1, DHidden = 2, DNextAuto = 3, DNextOther = 4, DNextSame = 5, DNextNone = 6, DMax = 7, DCool = 8, kD = 9;
+        public static readonly string[] kDName = { "ended", "cancelled", "endhidden", "nextauto", "nextother", "nextsame", "nextnone", "watchmax", "cool" };
+        public readonly long[] D = new long[kD];
+
+        // the pushed instance left the queue: cancelled (it was seen cancelled) or ended; hidden = F2 still hides the Sim (no release)
+        // mutant: ["end: cancel counted as an end", "D[cancelled ? DCancelled : DEnded]++;", "D[DEnded]++;"]
+        // mutant: ["end: hidden not counted", "if (hidden) D[DHidden]++;", ""]
+        public void End(bool cancelled, bool hidden)
+        {
+            D[cancelled ? DCancelled : DEnded]++;
+            if (hidden) D[DHidden]++;
+        }
+
+        // one watch outcome into D; how: the end (ENext, ENone, EMax, EGone), next: Next() for ENext
+        // mutant: ["outcome: next head not counted", "if (how == ENext) D[next == NAuto ? DNextAuto : next == NSame ? DNextSame : DNextOther]++;", ""]
+        // mutant: ["outcome: no next head not counted", "else if (how == ENone) D[DNextNone]++;", ""]
+        public void Outcome(int how, int next)
+        {
+            if (how == ENext) D[next == NAuto ? DNextAuto : next == NSame ? DNextSame : DNextOther]++;
+            else if (how == ENone) D[DNextNone]++;
+            else if (how == EMax) D[DMax]++;
+        }
+
+        // harness "expect released": since arm, at least one non-autonomous push ended, the next head chosen by autonomy at least once,
+        // never the same row again, never no next head
+        // mutant: ["released: no end needed", "ended > 0 && nextAuto > 0", "nextAuto > 0"]
+        // mutant: ["released: no autonomous next needed", "ended > 0 && nextAuto > 0", "ended > 0"]
+        // mutant: ["released: same row passes", "&& nextSame == 0", ""]
+        // mutant: ["released: no next head passes", "&& nextNone == 0", ""]
+        public static bool ReleasedOk(long ended, long nextAuto, long nextSame, long nextNone) { return ended > 0 && nextAuto > 0 && nextSame == 0 && nextNone == 0; }
+
         // fade test of a row Sim: outfit loaded, the row's own state, not routing (PR #3 Read 1 generic fallback: not routing)
         // mutant: ["fade while routing", "&& !routing", ""]
         // mutant: ["fade on any activity", "outfit && match", "outfit"]
@@ -258,14 +374,15 @@ namespace Ts3Fixes
 
         public static int Find(string name) { for (int i = 0; i < kRows.Length; i++) if (kRows[i].Name == name) return i; return -1; }
 
-        public void Clear() { Array.Clear(K, 0, kK); Array.Clear(RowShown, 0, RowShown.Length); Array.Clear(RowFail, 0, RowFail.Length); Array.Clear(RowTried, 0, RowTried.Length); Array.Clear(mOff, 0, mOff.Length); mStart = 0; }
+        public void Clear() { Array.Clear(K, 0, kK); Array.Clear(D, 0, kD); Array.Clear(RowShown, 0, RowShown.Length); Array.Clear(RowFail, 0, RowFail.Length); Array.Clear(RowTried, 0, RowTried.Length); Array.Clear(mOff, 0, mOff.Length); mStart = 0; CoolClear(); }
 
-        // fixed names, read by the tours (tools/harness/queues/farsim-live-act-packs-1218-sv-ea169.json, -bp-steam167.json): the counters, then every row asked
-        // so far as name=shown/failed/tried
+        // fixed names, read by the tours (tools/harness/queues/farsim-live-act-packs-1218-sv-ea169.json, -bp-steam167.json): the counters, the
+        // watch counters (D), then every row asked so far as name=shown/failed/tried
         public string Line(string why, int live)
         {
             string l = "farsceneact: " + why + " live=" + live;
             for (int i = 0; i < kK; i++) l += " " + kName[i] + "=" + K[i];
+            for (int i = 0; i < kD; i++) l += " " + kDName[i] + "=" + D[i];
             for (int i = 0; i < kRows.Length; i++) if (RowTried[i] > 0) l += " " + kRows[i].Name + "=" + RowShown[i] + "/" + RowFail[i] + "/" + RowTried[i] + (mOff[i] ? "/off" : "");
             return l;
         }

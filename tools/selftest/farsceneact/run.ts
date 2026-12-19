@@ -11,7 +11,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'farsceneact-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
-const tests = ['FarSceneActTest.cs', 'Rule3Test.cs'].map(f => join(import.meta.dirname, f));
+const tests = ['FarSceneActTest.cs', 'Rule3Test.cs', 'ReleaseTest.cs'].map(f => join(import.meta.dirname, f));
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, ...tests, src('FarSceneActCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
@@ -31,7 +31,32 @@ assert.ok(sc.includes('bool row; if (FsaLooksRight(s, out row)) return row;'), '
 // one push site, behind scope and go-live rule 3, at autonomy priority, through EA's own test
 assert.equal(ga.split('InteractionQueue.Add(').length - 1, 1, 'one push site');
 assert.ok(ga.includes('if (IsPlayerSim(s) || !FsaMayPush(r, i, lvl))') && ga.indexOf('if (IsPlayerSim(s) || !FsaMayPush(r, i, lvl))') < ga.indexOf('InteractionQueue.Add('), 'scope and rule 3 before the push');
-assert.ok(ga.includes('InteractionPriorityLevel lvl = InteractionPriorityLevel.Autonomous;') && ga.includes('new InteractionPriority(lvl), row.Auto, true)'), 'autonomy priority');
+assert.ok(ga.includes('InteractionPriorityLevel lvl = InteractionPriorityLevel.Autonomous;') && ga.includes('new InteractionPriority(lvl), row.Auto, A.kPushCancellable);'), 'autonomy priority, cancellable');
+// PR #3 comment 7861463747 (Rodney's conditions for the non-autonomous dance floor push)
+// 1. only the instance's own autonomous flag: nothing here writes the Sim's autonomy, priority or cancel flags
+assert.ok(!/AutonomyManager|mAutonomy|SetAutonomy|\.Autonomy\b|AutonomyDisabled|AllowAutonomy|\.MustRun\s*=|CancellableByPlayer\s*=|\.Autonomous\s*=|SetPriority\(|InteractionPriorityLevel\.(High|UserDirected|Critical|MaxDeath)/.test(ga), 'no autonomy setting, priority or cancel flag written; no priority above autonomy');
+// 2. the made instance is read back before the queue add: autonomy priority, cancellable by the player, not must-run
+const shape = ga.indexOf('if (ii != null && !A.ShapeOk(row.Auto, ii.GetPriority().Level == InteractionPriorityLevel.Autonomous, ii.CancellableByPlayer, ii.MustRun))');
+assert.ok(shape > 0 && shape < ga.indexOf('InteractionQueue.Add('), 'shape read back before the push');
+assert.ok(ga.includes('{ sFsa.K[A.ForgedPush]++; FsaLog("placed row=" + row.Name + " push=none shape", r); return true; }'), 'a wrong shape is never pushed (farsimForgedPush)');
+// no re-push: the cool-down is asked before the row is tried, the push is noted, and only one push site exists (above)
+const cool = ga.indexOf('if (sFsa.Cooling(r.D.SimDescriptionId, i, CbNowUs())) { sFsa.D[A.DCool]++; continue; }');
+assert.ok(cool > 0 && cool < ga.indexOf('sFsa.RowTried[i]++;'), 'cool-down asked before the row is tried');
+assert.ok(ga.includes('if (!row.Auto) FsaWatchAdd(r, i, ii);') && ga.includes('sFsa.CoolNote(r.D.SimDescriptionId, i, CbNowUs());'), 'a non-autonomous push is watched and noted');
+// 3. the watch runs once a far-frame second and only reads: no cancel, no push, no move, no opacity, no hold
+assert.ok(sc.includes('if (sampled) { FsaWatch(); ScnTry(us); }'), 'ScnFrame runs the watch');
+const watch = /static void FsaWatch\(\) \{ (.*?) static void FsaFail\(/.exec(ga);
+assert.ok(watch, 'FsaWatch found');
+assert.ok(!/CancelInteraction|CancelAll|\.Add\(ii|InteractionQueue\.Add|SetPosition|SetOpacity|CreateInstance|PushSim|FlsLease|ScnGiveUp/.test(watch![1]), 'the watch only reads');
+assert.ok(watch![1].includes('int st = A.Watch(e.Phase, e.Checks, gone, inQ, cur != null && cur != e.Ia);') && watch![1].includes('e.Released = A.Released(e.Hidden, rec);'), 'the watch steps by the core');
+assert.ok(watch![1].includes('A.Next(cur.Autonomous, cur.InteractionDefinition == sFsaDef[e.Row])'), 'next head: autonomy, a push, or the same row');
+assert.ok(ga.includes('"farsceneact: dance-end row=" + A.kRows[e.Row].Name + " why=" + (e.Why ?? "running") + " released=" + (e.Released ? 1 : 0) + " " + how'), 'the dance-end line');
+// the harness cancel acts as EA's cancel call, only on a cancellable NPC push it watches
+const canc = /static string FsaCancelDance\(\) \{ (.*?) \} \/\/ agent/.exec(ga);
+const cc = canc ? canc[1].indexOf('if (!e.Ia.CancellableByPlayer) continue;') : -1;
+assert.ok(canc && canc[1].includes('IsPlayerSim(s)') && cc > 0 && cc < canc[1].indexOf('CancelInteraction(e.Ia, false)'), 'harness cancel: NPC, cancellable only');
+assert.equal(ga.split('CancelInteraction(').length - 1, 1, 'one cancel site (the harness)');
+assert.ok(ga.includes('if (kFsaSlots2 >= 0) KMirror(sFsa.D, kFsaSlots2, A.kD);'), 'watch counters mirrored');
 // the move: F2's rules (spot, household 3 m, rule 2), scope first; never a make, never an opacity change of its own
 assert.ok(/static bool FsaBeside\(Sim s, Lot lot, Household act, GameObject o\) \{ if \(IsPlayerSim\(s\)\) return false;/.test(ga), 'the move refuses household scope');
 assert.ok(ga.includes('ScnHhCm(pos)') && ga.includes('if (!FarSceneCore.Rule2(inView, true)) continue;'), 'the move asks the 3 m household rule and go-live rule 2');
