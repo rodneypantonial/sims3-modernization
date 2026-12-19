@@ -295354,8 +295354,8 @@
     "bug": "docs/404 rank 2: holiday house lights of an NPC home across page-out and page-in (Bridgeport, winter)",
     "fix": "ts3fixes CatchupTimed.cs",
     "save": "menu",
-    "note": "Light one NPC home (records it), page-out and page-in are the natural re-cloud passes; the holidaylights out/in lines say whether the engine kept the lights (I-777-1). The read op prints the engine state of that lot. Needs a winter or the lights op (it lights regardless of season). NOT RUN, NOT CHAINED.",
-    "expect": "holidaylights in line with engine=1 or reapplied=1",
+    "note": "2026-12-19 A2: the old steps never re-clouded the lit lot (recloud-in came after lights-read, 'recloud: in asked 0' matched), so 'holidaylights in' was never printed = HOLLOW. Now: fill the born lots, light a loaded NPC home (gapa2-lights-set), re-cloud it (gapa2-lights-out), recloud-in, lights-read. Proof (queue logRequire): holidaylights out + holidaylights in lot=.. engine=1 recorded=1 or reapplied=1. HOLLOW: lights-set FAIL no loaded NPC home, lights-out REFUSED, recloud-in asked 0, or no holidaylights in line. NOT RUN.",
+    "expect": "holidaylights in line with engine=1 or reapplied=1, after a holidaylights out line of the same lot",
     "steps": [
       {
         "cmd": "game_state",
@@ -295370,7 +295370,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,"sameMaxS": 150
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -295522,44 +295522,6 @@
       {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
-          "args": [
-            "lights-set"
-          ]
-        },
-        "mustMatch": "cloudedborn: spawner lights-set ok lit lot=0x[0-9A-F]{16}",
-        "note": "light one NPC home"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 240,
-        "note": "re-cloud and page-in run on unpaused frames only"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
-          "args": [
-            "lights-read"
-          ]
-        },
-        "mustMatch": "cloudedborn: spawner lights-read ok lot=0x[0-9A-F]{16} engine=1",
-        "note": "the lights are on after any page-out and page-in of that lot"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 20,
-        "note": "re-cloud and page-in run on unpaused frames only"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
             "unhold"
@@ -295567,18 +295529,6 @@
         },
         "mustMatch": "^cloudedborn: unhold left \\d+ was held$",
         "note": "end the game-2 hold before the left-0 wait: hold stops the background fill until the world ends, so only must-loads paged lots in and the wait hung (spawner-sv-s9 1208: Maywood Glen, Crystal Springs, Sunnyside Strand left 3 for 1200 s)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-in"
-          ]
-        },
-        "mustMatch": "^recloud: in asked [0-9]+ started [0-9]+ ",
-        "waitS": 5,
-        "note": "rerun-tail-1209: page in the lot the recloud-kind step re-clouded; the background fill never pages a re-clouded lot in, so the left-0 wait hung at 1 (spawner-sv-s9 1208o: Maywood Glen 0x090800218A79BDF0, roundtrip pending 1)"
       },
       {
         "cmd": "reflect_call",
@@ -295608,6 +295558,67 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "gapa2-lights-set"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+        "note": "light one LOADED NPC home (born game 2 after the fill, so NPC homes are loaded); HOLLOW if 'lights-set FAIL no loaded NPC home' or recorded=0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-lights-out"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$",
+        "note": "force the re-cloud of that lot through the normal path (RcOutList); a REFUSED answer is HOLLOW"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "the out is dropped in slices on unpaused frames; the holidaylights out line is a logRequire"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "mustMatch": "^recloud: in asked [1-9][0-9]* started [0-9]+ ",
+        "note": "page the re-clouded lot in: holidaylights in (engine=1 or reapplied=1) is the proof; asked 0 = nothing was re-clouded = HOLLOW",
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "page-in settles"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedSpawnerCheck",
+          "args": [
+            "lights-read"
+          ]
+        },
+        "mustMatch": "^cloudedborn: spawner lights-read ok lot=0x[0-9A-F]{16} engine=1",
+        "note": "lights on after the out/in cycle"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "roundtrip"
           ]
         },
@@ -295623,6 +295634,40 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+        "match": [
+          "cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+        ],
+        "noMatch": [
+          "cloudedborn: gapa2: lights-set FAIL no loaded NPC home",
+          "cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
+        ]
+      },
+      "^cloudedborn: gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$": {
+        "match": [
+          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=",
+          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: recloud out lot=0x0908001F397A8970"
+        ],
+        "noMatch": [
+          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: REFUSED near a household Sim"
+        ]
+      },
+      "^recloud: in asked [1-9][0-9]* started [0-9]+ ": {
+        "match": [
+          "recloud: in asked 1 started 1 "
+        ],
+        "noMatch": [
+          "recloud: in asked 0 started 0 "
+        ]
+      },
+      "^cloudedborn: spawner lights-read ok lot=0x[0-9A-F]{16} engine=1": {
+        "match": [
+          "cloudedborn: spawner lights-read ok lot=0x0908001F397A8970 engine=1"
+        ],
+        "noMatch": [
+          "cloudedborn: spawner lights-read ok lot=0x0908001F397A8970 engine=0"
         ]
       }
     }
@@ -374565,5 +374610,814 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-gapa2-protest-bp",
+    "bug": "docs/404 rank 4: kCloudedProtestPage, a protest on a born park or City Hall lot pages it in before the podium and signs are placed",
+    "fix": "ts3fixes CatchupTimed.cs StartImprovedProtest.Run hook; test op CloudedGapsA2.cs",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-19 A2). Bridgeport game 2 (born lots held), gapa2-protest creates EA's protest on a born community lot, EA's alarm starts it, polls read counter 6163. HOLLOW: no born community lot, created=0, 6163delta=0 after ~20 sim hours. Proof lines in the queue: 'cloudedborn: protest lot lot=0x.. paged=1'.",
+    "expect": "gapa2: protest created=1, 6163delta>=1, log 'protest lot ... paged=1'",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,"sameMaxS": 150
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "born at load: the marked non-vacant lots (venues, lots no rule must-loads) stay born through the play flow (only vacant rows page in there), so left > 0 here is the born-at-load count; hold: no background fill, must-loads still run"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "re-cloud and page-in run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-protest"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: protest created=1 lot=0x[0-9A-F]{16} ",
+        "note": "EA ImprovedProtestSituation.Create on a BORN park / City Hall lot (hold keeps it born), NPC organizer, +1 sim hour; HOLLOW on 'protest FAIL no born community lot' or created=0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "EA's protest alarm (start - 30 min) runs StartImprovedProtest.Run; the hook pages the lot in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-protest-poll"
+          ]
+        },
+        "note": "early poll",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 90,
+        "note": "more sim time"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-protest-poll"
+          ]
+        },
+        "note": "second poll",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "about 20 sim hours in total"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-protest-poll"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]",
+        "note": "counter 6163 moved: the hook paged the born protest lot in. 6163delta=0 after ~20 sim hours = HOLLOW (the organizer never ran StartImprovedProtest)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "back to normal speed"
+      }
+    ],
+    "regexCases": {
+      "^cloudedborn: gapa2: protest created=1 lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "cloudedborn: gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell"
+        ],
+        "noMatch": [
+          "cloudedborn: gapa2: protest created=0 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell",
+          "cloudedborn: gapa2: protest FAIL no born community lot"
+        ]
+      },
+      "^cloudedborn: gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]": {
+        "match": [
+          "cloudedborn: gapa2: protest-poll lot=0x0908001F397A8970 6163delta=1 born=0 loaded=1"
+        ],
+        "noMatch": [
+          "cloudedborn: gapa2: protest-poll lot=0x0908001F397A8970 6163delta=0 born=1 loaded=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-gapa2-statue-ol",
+    "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
+    "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or both gapa2-portal lines say spawned=0 and the natural wait times out.",
+    "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,"sameMaxS": 150
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,"sameMaxS": 150
+        },
+        "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,"sameMaxS": 150
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-portal"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
+        "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,"sameMaxS": 900,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,"sameMaxS": 150
+        },
+        "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,"sameMaxS": 150
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "mark trip: Oasis Landing marked (no born lots in the mark game)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads"
+      },
+      {
+        "cmd": "travel_home",
+        "args": {},
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Base"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,"sameMaxS": 150
+        },
+        "note": "back through the portal (agent prepares it first)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,"sameMaxS": 150
+        },
+        "note": "home, live mode"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,"sameMaxS": 150
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,"sameMaxS": 150
+        },
+        "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,"sameMaxS": 150
+        },
+        "note": "Play on the first family (player new-game path)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 5,
+        "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-portal"
+          ]
+        },
+        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
+        "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,"sameMaxS": 900,
+          "hollow": "EA placed no time portal in 25 min (intro alarm)"
+        },
+        "note": "wait for EA's own portal intro (no harness placement)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "unresolve:2"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: unresolve type=2 holder=1",
+        "note": "game 2, home world before the trip: the Parent of Robotics record holder is one EA cannot find, so that statue stays inactive (unbuilt) at the pass; the other four are active"
+      },
+      {
+        "cmd": "travel_future",
+        "args": {
+          "prepare": true
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "world_type",
+              "equals": "Future"
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            }
+          ],
+          "everyS": 10,
+          "maxS": 1200,"sameMaxS": 150
+        },
+        "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,"sameMaxS": 150
+        },
+        "note": "arrived, live mode"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: state statues",
+        "note": "arrival done: live statues (lot not born), held lots, served count"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "BuildTimeStatues while the statue lot is clouded: no duplicate, no reset on live statues; held lots buffed from the row"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "pagein"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: pagein lots [0-9]+ in [0-9]+",
+        "note": "page the held statue lot in (0 when the fill got it first)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "page-in check, then the statue replay (after the census check)"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "page-in: active statues built with the pass holder, one proxy per pass; the inactive one unbuilt"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "BuildTimeStatues again on the live statues: same as vanilla (re-add branch), no second sculpture"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedTS-ol"
+        },
+        "waitS": 60,
+        "note": "save in the future world (statue lot live)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,"sameMaxS": 150
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedTS-ol.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900,"sameMaxS": 150
+        },
+        "note": "reload the future-world save"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "verify"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]": {
+        "match": [
+          "cloudedborn: gapa2: portal exists before=0 spawned=1 ret="
+        ],
+        "noMatch": [
+          "cloudedborn: gapa2: portal FAIL TrySpawnTimePortal not found"
+        ]
+      }
+    }
   }
 ]
