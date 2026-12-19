@@ -138,5 +138,5 @@ Left as is (decided from code):
 
 Dead `*hh` switches (ShlScope always true) whose path fakes or teleports, not fixed here:
 - `rhexitsharehh`: RhExitShare.cs:177 scope; the exit is `SetPosition` on the slot (RhExitShare.cs:22), a teleport for household Sims.
-- `showerpeehh`: ShowerShare.cs:540 and :563; the shower refills the bladder motive in place of a toilet visit, a faked result for household Sims.
+- `showerpeehh` / `showerpeeplanhh` (ShowerShare.cs ShpNote and ShpPush; fixed on bugfix/showerpee-household-1219, scope now `ShowerShareCore.PeeScope`): the shower refills the bladder motive in place of a toilet visit, a faked result for household Sims. **Explicit exception (Rodney 2026-12-19): both switches are ON by default in v0.3.6**, so household, selected and unknown-scope Sims do get the faked bladder fill (the base switch only after a failed or unreachable toilet). The PeeScope code and exemption stay; switching the pair off restores the exemption. `showerpeeplanhh` acts only together with `showerpeeplan` (off).
 Other ShlScope callers (ClipWait, FacilityPlan*, FridgeShare, LadderKeep, LaneWaitSpot, LineStale, ObjShare:171/319, ReactOverlay, ShareLanes, ShowerShare:208, Stair*, UnseenSkip:189) plan, wait or route only [read, not every body to the last line].

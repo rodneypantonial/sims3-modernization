@@ -908,7 +908,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kShowerTogether = true;  // showertogether (docs/686 §15): a Sim the player does not control that wants a shower (or all-in-one bathroom) its romantic partner is in joins it instead of queueing: both young adults or older, not disliking each other; they overlap and step out one at a time
         [Tunable] public static bool kShowerTogetherHousehold = false;  // showertogetherhh: showertogether for household and selected Sims too (both Sims must be in scope)
         [Tunable] public static bool kShowerPee = true;  // showerpee (docs/686 §15): a Sim the player does not control that has to pee on a lot with no usable toilet (none, broken, in use, queued for) takes the game's own shower instead of the bladder failure; that shower refills its bladder
-        [Tunable] public static bool kShowerPeeHousehold = false;  // showerpeehh: showerpee for household and selected Sims too
+        [Tunable] public static bool kShowerPeeHousehold = true;  // showerpeehh: showerpee for household and selected Sims too (ON, Rodney 2026-12-19, docs/1024)
         [Tunable] public static bool kShowerShareLog = false;  // showersharelog: one ts3native.log line per showertogether join and per showerpee shower
         [Tunable] public static bool kViewLenient = true;  // viewlenient (docs/686 §16): a Sim the player does not control whose route to a spot for contemplating, viewing art, watching a performer or the TV fails looks from where it stands or from the nearest place with a view (same level, no wall between) instead of playing the route-fail balloon; with no such place (and for Watch the Stars) the interaction ends without the balloon
         [Tunable] public static bool kViewLenientHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); viewlenienthh: viewlenient for household and selected Sims (stands alone)
@@ -994,7 +994,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFacilityChain = false;  // facilitychain (docs/686 §36.4): toilet then shower or bath (or the reverse) in one visit when the other need is due within 2 sim-hours, NPCs
         [Tunable] public static bool kFacilityChainHh = false;  // facilitychainhh: household and selected Sims too
         [Tunable] public static bool kShowerPeePlan = false;  // showerpeeplan (docs/686 §36.6): a shower fills the bladder of an NPC that has to pee within 2 sim-hours whatever the toilets; the planner may send a toilet waiter to a shower
-        [Tunable] public static bool kShowerPeePlanHh = false;  // showerpeeplanhh: household and selected Sims too
+        [Tunable] public static bool kShowerPeePlanHh = true;  // showerpeeplanhh: household and selected Sims too (ON, Rodney 2026-12-19, docs/1024)
         [Tunable] public static bool kShowerDirty = false;  // showerdirty (docs/686 §36.6): a shower that also filled the bladder ends at Hygiene 76, a shared one at 80 (user-approved cost)
         [Tunable] public static bool kFridgeFf = true;  // fridgeff (docs/686 §36.11): an NPC whose Fridge_Have / Fridge_EatLeftovers starts at a busy fridge and that nobody sees takes its food at once (EA's own steps, no walk, line or animation)
         [Tunable] public static bool kFridgeShare = true;  // fridgeshare (docs/686 §41): NPC short fridge uses overlap (two at most: at once off screen, beside the slot then a step in on screen), a Sim at the fridge goes before a line head still walking over, a clean-out leaves the fridge before the walk to the can

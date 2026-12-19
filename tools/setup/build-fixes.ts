@@ -265,7 +265,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFacilityChain value="False" />
     <kFacilityChainHh value="False" />
     <kShowerPeePlan value="False" />
-    <kShowerPeePlanHh value="False" />
+    <kShowerPeePlanHh value="True" />
     <kShowerDirty value="False" />
     <kFridgeFf value="True" />
     <kFridgeShare value="True" />
@@ -1579,7 +1579,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kShowerTogether value="True" />
     <kShowerTogetherHousehold value="False" />
     <kShowerPee value="True" />
-    <kShowerPeeHousehold value="False" />
+    <kShowerPeeHousehold value="True" />
     <kShowerShareLog value="False" />
     <kViewLenient value="True" />
     <kViewLenientHousehold value="True" />
