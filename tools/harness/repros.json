@@ -255125,7 +255125,7 @@
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
     "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
     "note": "The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches. Forced shower: buy_object type Shower is the same catalogue type showershare-force uses with def:TakeShower (so IShowerable holds there); a do_interaction that cannot offer TakeShower on it errors and the job fails instead of passing.",
-    "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
+    "expect": "ts3native.log: '^ts3fixes: showerpeeplan: .+ \\(household\\), .*fills the bladder too' once or more (the line is written as 'ts3fixes: ' + text); ShowerShareCheck result: bladders filled in a shower >= 1, errors 0; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh.",
     "steps": [
       {
         "cmd": "clock_hour",
@@ -255268,6 +255268,20 @@
         "max": 800
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShowerShareCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "the bladder was filled in the shower (the plan line is only the decision, ShpNote): counter bladders filled >= 1, errors 0",
+        "mustMatch": "showerpee: bladders filled in a shower [1-9]\\d*,.*; errors 0; ",
+        "hollow": "showerpee bladders filled 0: the decision was logged but the shower never filled the bladder, nothing proven",
+        "waitS": 1,
+        "max": 300
+      },
+      {
         "cmd": "sim_where",
         "note": "Judy at the end (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
@@ -255305,6 +255319,14 @@
         ],
         "noMatch": [
           "{\"name\":\"ShowerCheap\",\"id\":\"2\"}"
+        ]
+      },
+      "showerpee: bladders filled in a shower [1-9]\\d*,.*; errors 0; ": {
+        "match": [
+          "showertogether: joined a partner in a shower 0, in an all-in-one bathroom 0, exits held for the partner's 0, kept: not romantic or disliked 0, a teen or child 0, other (several Sims, not showering, a third Sim) 0, would 0, exempt 0, open pairs 0; showerpee: bladders filled in a shower 1, showers queued at the last warning 0, failures replaced by a shower 0, given back to the game (the shower never began) 0, kept: no usable shower 0, would 0, exempt 0, open 0; errors 0; "
+        ],
+        "noMatch": [
+          "showertogether: joined a partner in a shower 0, in an all-in-one bathroom 0, exits held for the partner's 0, kept: not romantic or disliked 0, a teen or child 0, other (several Sims, not showering, a third Sim) 0, would 0, exempt 0, open pairs 0; showerpee: bladders filled in a shower 0, showers queued at the last warning 0, failures replaced by a shower 0, given back to the game (the shower never began) 0, kept: no usable shower 0, would 0, exempt 0, open 0; errors 0; "
         ]
       }
     }
@@ -255508,8 +255530,8 @@
     "bug": "A household Sim stuck in a stair wait keeps waiting: stairwaitendhh gives a walk-through (StartIgnoringObstacles) after 5 sim-min, never a reset (docs/612 §2)",
     "fix": "ts3fixes StairDup82.cs SweArmHh/SweHhFire, switch stairwaitendhh (with stairwaitend); test-only agent command hold_stair_wait",
     "save": "Baseline-SV-Spring (any staircase in the world)",
-    "note": "Known limit: no real stair wait lasts 5 sim-min (docs/612: no stuck-on-stairs case in any log, rerun4 off arm 9550=0), so hold_stair_wait puts an ARTIFICIAL sleeping entry for the Sim into the nearest staircase's wait list and arms ts3fixes' own household alarm (SweArmHh) on it. This exercises only the alarm, the counters and StartIgnoringObstacles; whether the timer frees a native stair traversal stays [inferred]. Off arm: stairwaitendhh off, wait >= 6 sim-min, 9550 >= 1 (would) and 9549 = 0. On arm: release, re-hold, wait, 9549 >= 1 and errors 9551 = 0. armed:false = HOLLOW. The held entry is always released in cleanup. Needs the agent with hold_stair_wait (v036rc3sh).",
-    "expect": "off: 9550 >= 1, 9549 = 0; on: 9549 >= 1, 9551 = 0; cleanup released.",
+    "note": "Known limit: no real stair wait lasts 5 sim-min (docs/612: no stuck-on-stairs case in any log, rerun4 off arm 9550=0), so hold_stair_wait puts an ARTIFICIAL sleeping entry for the Sim into the nearest staircase's wait list and arms ts3fixes' own household alarm (SweArmHh) on it. This exercises only the alarm, the counters and StartIgnoringObstacles; whether the timer frees a native stair traversal stays [inferred]. Off arm: stairwaitend OFF, hold_stair_wait must answer armed:false (invalid handle), proving the switch gates the alarm. On arm: stairwaitend ON, armed:true, then >= 6 sim-min (waitUntil simMinutes), 9549 >= 1, errors 9551 = 0. armed:false = HOLLOW. The held entry is always released in cleanup. Needs the agent with hold_stair_wait (v036rc3sh).",
+    "expect": "off: hold_stair_wait armed:false (switch off, no alarm); on: armed:true, 9549 >= 1, 9551 = 0; cleanup released.",
     "steps": [
       {
         "cmd": "autonomy",
@@ -255534,10 +255556,10 @@
       {
         "cmd": "patches",
         "args": {
-          "stairwaitend": true,
+          "stairwaitend": false,
           "stairwaitendhh": false
         },
-        "note": "arm off",
+        "note": "off arm: stairwaitend OFF (the household alarm needs it; stairwaitendhh itself gates nothing since 6dd5dd46f)",
         "waitS": 1,
         "max": 300
       },
@@ -255546,42 +255568,9 @@
         "args": {
           "sim": "household:1"
         },
-        "note": "off: hold a household wait on the nearest staircase",
-        "mustMatch": "\"armed\":\\s*true",
-        "hollow": "hold_stair_wait armed:false or no staircase: precondition missing, not a PASS",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "note": "fast: 6+ sim-min within the arm",
-        "waitS": 200,
-        "max": 400
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "note": "off: would-count after 6+ sim-min",
-        "mustMatch": "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,",
-        "hollow": "off arm 9550=0 after the wait: the alarm never fired (clock too slow or entry not asleep), proves nothing",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "hold_stair_wait",
-        "args": {
-          "release": true
-        },
-        "note": "release the off-arm hold",
-        "mustMatch": "\"released\":\\s*[1-9]",
+        "note": "off: the alarm must NOT arm (SweArmHh returns the invalid handle)",
+        "mustMatch": "\"armed\":\\s*false,\"why\":\"SweArmHh returned the invalid handle",
+        "hollow": "hold_stair_wait armed the alarm with stairwaitend off: the switch gates nothing",
         "waitS": 1,
         "max": 300
       },
@@ -255589,9 +255578,9 @@
         "cmd": "patches",
         "args": {
           "stairwaitend": true,
-          "stairwaitendhh": true
+          "stairwaitendhh": false
         },
-        "note": "arm on",
+        "note": "arm on: stairwaitend ON (release default)",
         "waitS": 1,
         "max": 300
       },
@@ -255611,9 +255600,14 @@
         "args": {
           "speed": "fast"
         },
-        "note": "fast",
-        "waitS": 200,
-        "max": 400
+        "note": "fast, until 6 sim-minutes passed (5 sim-min is the alarm period)",
+        "waitS": 1,
+        "max": 400,
+        "waitUntil": {
+          "simMinutes": 6
+        },
+        "maxS": 300,
+        "sameMaxS": 60
       },
       {
         "cmd": "reflect_call",
@@ -255663,22 +255657,6 @@
           "{\"armed\":false,\"why\":\"x\"}"
         ]
       },
-      "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,": {
-        "match": [
-          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;"
-        ],
-        "noMatch": [
-          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0;"
-        ]
-      },
-      "\"released\":\\s*[1-9]": {
-        "match": [
-          "{\"released\":1}"
-        ],
-        "noMatch": [
-          "{\"released\":0}"
-        ]
-      },
       "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;": {
         "match": [
           "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;"
@@ -255694,6 +255672,15 @@
         ],
         "noMatch": [
           "no sims"
+        ]
+      },
+      "\"armed\":\\s*false,\"why\":\"SweArmHh returned the invalid handle": {
+        "match": [
+          "{\"armed\":false,\"why\":\"SweArmHh returned the invalid handle (stairwaitend off, or the Sim is not household scope)\"}"
+        ],
+        "noMatch": [
+          "{\"armed\":true,\"sim\":\"A B\"}",
+          "{\"armed\":false,\"why\":\"no staircase\"}"
         ]
       }
     }
