@@ -371963,6 +371963,191 @@
     ]
   },
   {
+    "id": "clouded-epvenue-recloud-slot-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
+    "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
+    "save": "menu",
+    "note": "New game on Sunset Valley (steps 0-3 = clouded-native-defer-sv steps 0-3: first-visit mark + Play on the family picker, EA places its required EP venues inside Play). Then 90 s at normal speed: the kept target is handed to the re-cloud job once the game is live. No household Sim is named; RcOut keeps every household / selected / unknown-scope refusal. Counter checks: 6272 handed, 9580 answers kept after another job took the slot (all queues, does not name the owner), 6273 out.",
+    "expect": "ep-venue recloud queued=1; ep-venue recloud lot=0x7D6F001A00D62480 out exactly once (a festival-due page-in afterwards is accepted, docs/405 §10); no crash, scriptErrorsMax 0; handed 3 or more times and 2 or more answers kept, else HOLLOW",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "out",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "venue lot handed fewer than 3 times",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          },
+          "atLeast": 3,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "fewer than 2 answers kept after another job took the slot",
+        "args": {
+          "name": "kept",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 2,
+          "untilS": 5
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "out",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 90,
+        "note": "EvrStep hands the kept target once live; expectLog = early FAIL when no answer line after 90 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
