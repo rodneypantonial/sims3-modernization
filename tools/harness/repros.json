@@ -227785,10 +227785,10 @@
       {
         "cmd": "sim_visit_lot",
         "args": {
-          "lot": "Deep-Fried Diner"
+          "lot": "visitable"
         },
         "waitS": 5,
-        "note": "the active Sim's own visit: the venue becomes the active Sim's lot (EA's getter: local autonomy for its townies)"
+        "note": "lot visitable (nearest community lot the Sim may visit; the hard-coded name Deep-Fried Diner matched no lot on Baseline-BP, 2026-12-19, now a HOLLOW). The active Sim's own visit: the venue becomes the active Sim's lot (EA's getter: local autonomy for its townies)"
       },
       {
         "cmd": "set_speed",
