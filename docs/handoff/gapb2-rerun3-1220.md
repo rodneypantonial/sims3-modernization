@@ -1,5 +1,8 @@
 # Handoff: gapb2 rerun1 triage (2026-12-20), branch bugfix/gapb2-rerun3-1220
 
+
+## 2026-12-20 night, agent 4: gate fix
+- Gate build+queues FAIL fixed: tools/harness/queues/desim-return-1212-far-sim-1213-ea169.json repinned (only this queue; jobs and rules kept) to the pins of clouding-gap-b2-rerun3-1220.json (asi/ini rc1219d-fold-1219-ea169, ts3fixes gapb-rerun2-1219-ea169, agent gapb2-rerun3-1220-ea169); version read-back `^ts3native 0\.36\.370-rc1219n ` + regexCases; dry run exit 0. desim-return-1212.json (Steam pins integration-1212d, no edition mark) got `"edition": "steam"`, so the EA gate lists it as SKIP instead of failing on its missing Steam agent. Not repinned on bugfix/gapa2-protest-lights4-1220 (noted on PR #3).
 ## 2026-12-20 night, agent 3 STOPPED at the context cap: remaining steps
 - Committed 399507027 (build, queue, docs). selftest-all `--base 75a37317a` was started (log: the agent scratchpad, lost); RERUN it from this worktree (no external timeout), then `node tools/harness/gate-check.ts --branch bugfix/gapb2-rerun3-1220 --json` (no commits during).
 - Push: `git -c credential.helper= -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev HEAD:bugfix/gapb2-rerun3-1220`, verify ls-remote.
