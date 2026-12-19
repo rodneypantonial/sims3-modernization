@@ -4,7 +4,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## v0.3.6 (TO-FILL date, contributor release)
 
-A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests with fixes for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes that used to skip your own Sims now work for them too. Lot clouding is in the code and stays off. There is no new speed number; the table in the README is from v0.3.1.
+A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests with fixes for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes that used to skip your own Sims now work for them too. Lot clouding is in the code and stays off. There is no new speed number; the table in the README is from v0.3.1. **Many of the new fixes have no in-game test yet:** see "Tested" below for which ones do.
 
 ### Download
 
@@ -20,8 +20,9 @@ A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests
 
 ### Your own Sims
 
-- **More fixes work for your household.** 65 fixes that skipped your own Sims now cover them: stairs, ladders and lifts, queues, doors, blocked chores and seats (by Dalexlol and us).
+- **More fixes work for your household.** Many fixes that skipped your own Sims now cover them: stairs, ladders and lifts, queues, doors, blocked chores and seats (by Dalexlol and us).
 - **Use the toilet before the shower.** A Sim who is sent to shower with a full bladder goes to the toilet first, your own Sims too (`kShowerPeePlan`, `kShowerPeePlanHh`). Checked in the game on Steam with an earlier candidate.
+- **Heckled magicians can die more often.** When a household magician fails the Box of Danger trick while being heckled, the chance of dying is now about 13%, up from about 3% (`kHeckleFailScaleHh`, on). Our import note says 13% is the value the game's designers meant; we have not checked that in the game. We decided to keep it on.
 - **Stuck on their own idea.** One of your Sims who is stuck in something they chose to do themselves is let go after 12 Sim hours. Something you ordered is never ended.
 
 ### Fixes for the game's own bugs (by Dalexlol)
@@ -44,17 +45,14 @@ Most of these also cover your household. The setting names are in the developer 
 
 ### Tested
 
-- Steam 1.67, release candidate 4: TO-FILL (result of queue `v036-steam-v036rc4b-1219`).
-- EA app 1.69.47, release candidate 4: TO-FILL (result of queue `v036-ea-v036rc4b-1219`).
+- Steam 1.67, release candidate 4: every game job of the release queue passed. The smoke test and the NPC stall test each passed on a rerun (the first smoke rule was too strict; the first stall run never reached its venue). Saving over a save and loading it again passed. One test that compares two saves for identical content failed; an offline comparison showed the differences come from our test tool (its test callbacks and a redrawn lot thumbnail), not from the game or the mod.
+- EA app 1.69.47, release candidate 4: TO-FILL (EA laptop result of `rc4b-rest-1220` and `rc4b-smoke-1220` not reported yet).
 - Automatic tests without the game: 634 passed, 0 failed.
-- Many of the smaller fixes ran in the game without trouble or were tested offline only: we have not seen each bug with the fix off and gone with it on. That goes for the social, trait, lifetime wish, ageing, occult, pet, reaction and chance fixes, and for part of the career and family fixes.
+- **Many of the new fixes have no in-game test yet.** Many of the smaller fixes ran in the game without trouble or were tested offline only: we have not seen each bug with the fix off and gone with it on. That goes for the social, trait, lifetime wish, ageing, occult, pet, reaction and chance fixes, and for part of the career and family fixes.
 
 ### Known issues
 
-<!-- OPTION A: only if Rodney picks option A. Remove this comment and the OPTION A END line when publishing. -->
-- **A busy Sim can start over after loading.** Some Sims who were busy when the game was saved can drop what they were doing and start over when that save is loaded. One of your own Sims can be affected. v0.3.5 has this too. We think we know the cause, and a fix is planned for v0.3.7.
-<!-- OPTION A END -->
-- **After you remove the mod,** Sims who were busy at the last save may start over once.
+- **Busy Sims can start over after loading a save.** Some Sims who were busy when you saved may start over when the save is loaded. One of your own Sims can be affected. This also happens in v0.3.5 and, less often, in the unmodded game. A fix is in progress for v0.3.7. After you remove the mod, busy Sims may start over once.
 - **A Sim saved while getting on a horse** starts over once when you load that save in v0.3.6. This has not been tested in the game.
 - Everything listed under v0.3.5's known issues still applies.
 
