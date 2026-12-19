@@ -296402,13 +296402,13 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+              "matches": "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
             }
           ],
           "everyS": 2,
           "maxS": 20
         },
-        "mustMatch": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+        "mustMatch": "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
         "note": "kCloudedHolidayLights recorded the lights (its own hook): recorded=0 is a FAIL here, before any later hollow step can hide it"
       },
       {
@@ -296578,12 +296578,14 @@
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: recloud out lot=0x0908001D21C2C960 objects=40 census=0x1A2B3C4D same=1 kept=0"
         ]
       },
-      "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+      "^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
         "match": [
-          "log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+          "log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1",
+          "log_match: cloudedborn: gapa2: lights-set ok lot=0xF59000345CBEA780 recorded=1"
         ],
         "noMatch": [
-          "log_match: none"
+          "log_match: none",
+          "log_match: cloudedborn: gapa2: lights-set ok lot=0xF59000345CBEA780 recorded=0"
         ]
       },
       "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {

@@ -40,6 +40,13 @@ if (!rep.includes('sCtsHolder[type]') || rep.includes('CtsHolderNow(')) fail('re
 if (!rep.includes('if (mini) sd.Dispose();')) fail('replay must dispose an unpacked mini description as EA does');
 const lift = glue.slice(glue.indexOf('static bool CtsLift('), glue.indexOf('static uint CtsRow('));
 if (!lift.includes('IsPlayerSim(s)') || !lift.includes('catch (Exception) { used = true; }')) fail('lift must refuse household / selected / unknown users (fail closed)');
+// test-only gapa2 protest pin (CloudedGapsA2.cs): only a non-household community lot, re-checked at each read, ends before the protest page-in
+const a2 = rd('CloudedGapsA2.cs'), tlh = rd('CatchupTimed.cs');
+if (!a2.includes('return l != null && l.IsCommunityLot && !TlHousehold(l);') || !a2.includes('return sGa2Pin != 0 && id == sGa2Pin && Ga2Pinned(id);')) fail('Ga2Held must re-check a non-household community lot at each read');
+if (!born.includes('CbNowUs() < t || Ga2Held(id); }') || !born.includes('|| RcSlicing(id) || Ga2Held(id)) continue;')) fail('CbBackedOff and the fill scan must skip the pinned lot');
+if (!a2.includes('if (l.IsWorldLot || !l.IsCommunityLot || CbIndex(l.LotId) < 0 || TlHousehold(l)) continue;') || !a2.includes('sGa2Pin = target.LotId;')) fail('protest pin must only take a non-household community lot');
+const ph = tlh.slice(tlh.indexOf('if (sGa2Pin != 0 && Target != null && Target.LotId == sGa2Pin)'));
+if (!(tlh.includes('if (sGa2Pin != 0 && Target != null') && ph.indexOf('Ga2Unpin("protest start")') >= 0 && ph.indexOf('Ga2Unpin("protest start")') < ph.indexOf('TlPage(Target, "protest lot"'))) fail('protest pin must end at the protest hook before its page-in');
 
 // mutations: each must turn the selftest red
 const core = rd('CloudedTimeStatueCore.cs');

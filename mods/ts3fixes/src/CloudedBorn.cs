@@ -2475,7 +2475,7 @@ namespace Ts3Fixes
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbClockUs += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbClockUs; }
 
-        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
+        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t || Ga2Held(id); }   // sGa2Pin: test-only gapa2-pin (CloudedGapsA2.cs), 0 unless a repro armed it
 
         // every born lot (Edit Town) or every vacant one (Play Flow, move dialog, NPC pick), now
         static void CbPageAll(string why, bool vacantOnly, LotManager.LotPredicate structural)
@@ -2809,7 +2809,7 @@ namespace Ts3Fixes
                 ulong id = CloudedIc.Id(i);
                 // a re-clouded lot comes back on a must-load, never by the fill; nor one whose sliced drop is still running (its row is
                 // written before the last slice: preload-ring-sv-1207 c1207r2c, the fill flushed the drop and paged the lot straight back in)
-                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id)) continue;
+                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id) || Ga2Held(id)) continue;
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }

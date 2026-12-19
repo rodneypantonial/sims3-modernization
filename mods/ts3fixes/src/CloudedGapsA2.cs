@@ -44,7 +44,36 @@ namespace Ts3Fixes
             if (op == "gapa2-lights-poll") return Ga2LightsPoll();
             if (op == "gapa2-protest") return Ga2Protest(false);
             if (op == "gapa2-protest-poll") return Ga2Protest(true);
+            if (op.StartsWith("gapa2-pin:")) return Ga2Pin(op.Substring(10));
+            if (op == "gapa2-unpin") return Ga2Unpin("op");
             return "gapa2: REFUSED unknown op " + op;
+        }
+
+        // Test-only protest-lot pin (from build 55703f334, lost on 432e3fe13): ProtestPage pins its picked lot, since the must-load scan
+        // pages it in once the situation exists; the pin ends at the protest hook (CatchupTimed.cs) or the gapa2-unpin op. While set it makes
+        // CbBackedOff true for that one lot, so must-load / fill / holder page-ins skip it. Armed only by a repro op; a lot that is not a
+        // non-household community lot when consulted is never held (unknown scope = household). Players never reach it.
+        static ulong sGa2Pin;
+        static bool Ga2Pinned(ulong id)
+        {
+            Lot l = LotManager.GetLot(id);
+            return l != null && l.IsCommunityLot && !TlHousehold(l);
+        }
+        static bool Ga2Held(ulong id) { return sGa2Pin != 0 && id == sGa2Pin && Ga2Pinned(id); }   // CbBackedOff and the fill scan
+        static string Ga2Pin(string arg)
+        {
+            ulong id;
+            if (!RcParse(arg, out id) || id == 0) return "gapa2: pin REFUSED bad lot id";
+            Lot l = LotManager.GetLot(id);
+            if (l != null && !Ga2Pinned(id)) return "gapa2: pin REFUSED not a non-household community lot";
+            sGa2Pin = id;
+            return "gapa2: pin lot=0x" + id.ToString("X16") + " armed loaded=" + (l != null ? 1 : 0);
+        }
+        static string Ga2Unpin(string why)
+        {
+            ulong was = sGa2Pin;
+            sGa2Pin = 0;
+            return "gapa2: unpin lot=0x" + was.ToString("X16") + " why=" + why + " born=" + (was != 0 && CbIndex(was) >= 0 ? 1 : 0);
         }
 
         // TimeStatue: EA's own portal intro (near the home mailbox), now instead of 12:00-14:00 of day 1. TrySpawnTimePortal Sleeps, so it
@@ -172,6 +201,7 @@ namespace Ts3Fixes
             if (ImprovedProtestSituation.FindProtest(target) != null) return "gapa2: protest FAIL a protest is planned there";
             sGa2Protest6163 = c[6163];
             sGa2ProtestLot = target.LotId;
+            sGa2Pin = target.LotId;   // test-only pin: the must-load scan pages the lot in as soon as the situation exists; ends at the protest hook
             DateAndTime start = SimClock.Add(SimClock.CurrentTime(), TimeUnit.Hours, 1f);
             sGa2Protest = ImprovedProtestSituation.Create(organizer, target, start, 0, ImprovedProtestSituationType.StandardProtest, ImprovedProtestCauses.AgainstAtoms);
             return "gapa2: protest created=" + (sGa2Protest != null ? 1 : 0) + " lot=0x" + sGa2ProtestLot.ToString("X16") + " sub=" + target.CommercialLotSubType + " organizer=" + organizer.FullName;
