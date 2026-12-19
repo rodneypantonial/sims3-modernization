@@ -375793,6 +375793,14 @@
         "note": "the place steps above are best-effort (soft ok): at least one item must be placed and armed, else nothing can be caught up (hollow, not a FAIL)"
       },
       {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5,
+        "note": "gapb2 1219: 5 s of normal speed so the placed items settle (EA ParentToSlot on the terrarium was the guard-E3 entry that flushed the re-cloud)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -375831,6 +375839,40 @@
         "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|FAIL)",
         "hollow": "the picked lot was not re-clouded (refused): no missed alarm to catch up",
         "note": "the re-cloud answer kept by recloud-poll: the until above also stops on a refusal; a refusal is hollow, a re-cloud FAIL goes on and fails at recloud-in"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: recloud: frozen done lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^log_match: ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-",
+            "maxS": 100,
+            "cmd": "reflect_call",
+            "args": {
+              "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+              "args": [
+                "catchuprecloud"
+              ]
+            }
+          },
+          "everyS": 12,
+          "maxS": 150,
+          "hollow": "the picked lot did not stay clouded: its re-cloud ended in a frozen cancel (the last answer names the guard) on every try"
+        },
+        "note": "gapb2 1219: the re-cloud answer said out, but the mod guard (guard-E3) cancelled the frozen drop and the lot paged straight back (catch-up dt=0.0h). Wait for this lot's last frozen done; a guard-* cancel re-begins the re-cloud (retryOn, about every 14 s for 100 s); still cancelled at 150 s = hollow naming the guard"
       },
       {
         "cmd": "set_speed",
@@ -376118,6 +376160,39 @@
         ],
         "noMatch": [
           "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0"
+        ]
+      },
+      "^ts3fixes: clouded-catchup: pick lot=(0x[0-9A-F]{16})[\\s\\S]*^ts3fixes: recloud out lot=\\1 (?![\\s\\S]*^ts3fixes: recloud out lot=\\1 )[\\s\\S]*?^ts3fixes: recloud: frozen (done|cancel) lot=\\1 .*$": {
+        "match": [
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nx\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\nts3fixes: recloud out lot=0x6C11001C941BF980 objects=9 census=0x1 same=0\nts3fixes: recloud: frozen done lot=0x6C11001C941BF980 step=drop ms=2738.4 max-slice-ms=5.3\n"
+        ],
+        "noMatch": [
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3\nts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\n",
+          "ts3fixes: clouded-catchup: pick lot=0x0908001D2809F2B0 marked=26\nts3fixes: recloud out lot=0x6C11001C941BF980 objects=9 census=0x1 same=0\nts3fixes: recloud: frozen done lot=0x6C11001C941BF980 step=drop ms=2738.4 max-slice-ms=5.3\n",
+          "ts3fixes: recloud out lot=0x0908001D2809F2B0 objects=57 census=0xBD81B1F6 same=0 kept=0\nts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2\n"
+        ]
+      },
+      "^log_match: ts3fixes: recloud: frozen done lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "log_match: ts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3",
+          "log_match: none"
+        ]
+      },
+      "^log_match: ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\\S+ .*why=guard-": {
+        "match": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1962.2 max-slice-ms=37.4 why=guard-E3"
+        ],
+        "noMatch": [
+          "log_match: ts3fixes: recloud: frozen cancel lot=0x0908001D2809F2B0 step=drop ms=1.0 max-slice-ms=0.0 why=household",
+          "log_match: ts3fixes: recloud: frozen done lot=0x0908001D2809F2B0 step=drop ms=2038.0 max-slice-ms=5.2",
+          "log_match: none"
         ]
       }
     }

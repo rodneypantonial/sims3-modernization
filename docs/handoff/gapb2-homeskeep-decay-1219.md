@@ -25,3 +25,13 @@ Branch bugfix/gapb2-homeskeep-decay-1219 from e271d3961 (bugfix/gapb-farwake-occ
 3. Rerun queue tools/harness/queues/clouding-gap-b2-rerun1-1219.json with jobs gapb2-homeskeep and gapb2-generic-decay only; `node tools/harness/queue.ts <file> --dry-run` exit 0.
 4. builds.json row note (lane clouding-gaps B2), fix-ledger row, docs/405 §12-style pre-mortem + static review.
 5. `node tools/selftest-all.ts --base 75a37317a`, gate on the same base, `chain --after gapb-rerun2-1219`, autoshare, PR #3 verdict post.
+
+## Done (2026-12-19 night, @ this commit)
+- npc-ledger.ts check(): a relationship that was exactly `Stranger 0` and is missing after the load passes (EA reads missing as Stranger 0); any other missing one still prints `-> none`. Self-check cases Stranger 0 (pass), Stranger 9/3, Friend 0 (fail); new mutant line "lost non-zero relationship passes". Both that mutant and line 42 killed (checked by hand; run-mutants needs TS3_SELFTEST_FULL).
+- repro.ts: `retryOn.cmd`/`retryOn.args` (optional) re-send another command instead of the step's own (default unchanged). Harness change: merge between game runs.
+- repros.json clouded-catchup-generic-decay-sv: a 5 s normal-speed settle before catchuprecloud; after the recloud-poll step a log_match check: the picked lot's last `recloud: frozen (done|cancel) lot=<pick>` after its last `recloud out lot=<pick>` must be `done`; a `why=guard-*` cancel re-sends catchuprecloud (retryOn, everyS 12, retries for 100 s); maxS 150 then `hollow repro:` with the last answer (names the guard). regexCases from the real 1400 log lines (pick, recloud out, frozen cancel guard-E3, frozen done), incl. another lot's out/done and a cancel without a later out. repro-loop --self-check PASS.
+
+## Still open (next agent)
+1. Queue tools/harness/queues/clouding-gap-b2-rerun1-1219.json: copy clouding-gap-b2-1219.json, keep jobs gapb2-homeskeep + gapb2-generic-decay, fixesPackage `game-copy/ts3fixes.package.gapb-rerun2-1219-ea169` (sha 5e16d6cd; builds.json row lives on commit 65fcd9917, not an ancestor of this branch: add the row/note naming lane gapb2-homeskeep-decay-1219 the 55703f334 way), other pins as b2; `node tools/harness/queue.ts <file> --dry-run` exit 0.
+2. fix-ledger row, docs/405 §12-style pre-mortem + static review (risks: log_match regex cost on a 16 MB log is one lookahead scan per `recloud out` line of the pick; a retried recloud while the page-back is still pending answers a refusal and the next poll retries again; a non-guard cancel ends hollow at 150 s, not at once), PLAN line.
+3. selftest-all --base 75a37317a, gate same base, chain --after gapb-rerun2-1219, autoshare, PR #3.

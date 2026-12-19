@@ -383,7 +383,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (ro && rt && new RegExp(ro.matches).test(rt) && Date.now() - t0 <= (ro.maxS ?? 60) * 1000) {
         console.log(`${stamp()}   retry: ${rt.slice(0, 200)}`);
         await sleep((u.everyS ?? 5) * 1000);
-        await ag(s.cmd, args, s.timeoutS);
+        await ag(ro.cmd ?? s.cmd, ro.cmd ? ro.args ?? {} : args, s.timeoutS); // retryOn.cmd/args: re-send another command (a read-only check step re-begins the re-cloud)
         await sleep(2000); // let State leave the refused answer
         continue;
       }

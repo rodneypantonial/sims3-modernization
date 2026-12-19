@@ -40,6 +40,7 @@
 // mutant: ["lost record passes","if (!a) { out.push(`${who}: record lost`); continue; }","if (!a) continue;"]
 // mutant: ["held NPC without a Sim passes","const mustBeIn = held.has(key(b)) || b.sim;","const mustBeIn = b.sim;"]
 // mutant: ["relationship drift passes","if (!w || s !== s2 || Math.abs(+n - +n2) > 5)","if (!w || s !== s2)"]
+// mutant: ["lost non-zero relationship passes","if (!w && v === 'Stranger 0') continue;","if (!w) continue;"]
 // mutant: ["unmade doomed Sim passes","r.remade < r.doomed ?","false ?"]
 // mutant: ["household with a Sim judged","const base = rows.filter(r => r.live === 0)","const base = rows"]
 // mutant: ["lost item passes","if (n < n0) fails.push","if (false) fails.push"]
@@ -116,6 +117,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
     for (const [o, v] of Object.entries(b.rel)) {
       const w = a.rel[o], [s, n] = v.split(' '), [s2, n2] = (w ?? '').split(' ');
+      if (!w && v === 'Stranger 0') continue; // EA reads a missing relationship as Stranger 0: nothing lost
       if (!w || s !== s2 || Math.abs(+n - +n2) > 5) out.push(`${who}: relationship ${o} ${v} -> ${w ?? 'none'}`);
     }
     const n0 = l.marked[key(b)]?.needs;
@@ -383,6 +385,9 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   for (const [x, re] of [[{ sim: false, needs: undefined }, /a \(held\): record but no Sim/], [{ home: 'M' }, /home L -> M/], [{ job: '' }, /job Cook/], [{ age: 'Elder' }, /age Adult/], [{ age_days: 4 }, /age_days/], [{ household: 'x' }, /household h/],
     [{ rel: {} }, /relationship z Friend 40 -> none/], [{ rel: { z: 'Friend 46' } }, /relationship/], [{ rel: { z: 'Enemy 40' } }, /relationship/], ] as [Partial<Row>, RegExp][])
     { const e = check(led(), sw(x)); assert.equal(e.length, 1, JSON.stringify([x, e])); assert.match(e[0], re); }
+  { const lz = (v: string): Ledger => { const l: Ledger = { marked: {} }; mark(l, [R('a', { rel: { z: v } }), R('b'), R('hh', { active: true })]); assert.equal(hold(l, [R('a', { sim: false, needs: undefined, rel: { z: v } }), R('b'), R('hh', { active: true })], 1), ''); return l; };
+    assert.deepEqual(check(lz('Stranger 0'), sw({ rel: {} })), [], 'a lost Stranger 0 relationship reads as Stranger 0');
+    for (const v of ['Stranger 9', 'Stranger 3', 'Friend 0']) assert.match(check(lz(v), sw({ rel: {} })).join(), new RegExp(`relationship z ${v} -> none`), v); }
   { const n: string[] = []; assert.deepEqual(check(led(), sw({ needs: { Hunger: 9 } }), n), [], 'needs never fail'); assert.match(n.join(), /need Hunger 50 -> 9/); }
   assert.match(check(led(), [])[0], /hollow/, 'nothing read back');
   assert.match(check({ ...led(), held: [] }, ok)[0], /hollow/, 'nobody held');
