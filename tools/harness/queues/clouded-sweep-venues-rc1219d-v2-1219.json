@@ -759,6 +759,14 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: (retry) route in flight"
       ]
+    },
+    "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": {
+      "match": [
+        "ts3fixes: recloud in lot=0x0812000000000123 census=differs objects=14/13"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud in lot=0x0812000000000123 census=equal objects=13/13"
+      ]
     }
   },
   "jobs": [
@@ -821,7 +829,8 @@
         "recloud: in lot=0x[0-9A-F]{16} not queued: ": 0,
         "cloudedborn: pagein-retry-refused lot=0x[0-9A-F]{16} ": 0,
         "cloudedborn: pagein lot=0x[0-9A-F]{16} why=\\S+ rc=-7 .*census=none": 0,
-        "^ts3fixes: cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": 0
+        "^ts3fixes: cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

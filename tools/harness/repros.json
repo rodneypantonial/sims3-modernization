@@ -371793,12 +371793,10 @@
           "simSettleS": 5,
           "requireVenues": [
             "kGraveyard",
-            "kCommercialUndefined",
             "kHangout"
           ],
           "forceVenues": [
             "kGraveyard",
-            "kCommercialUndefined",
             "kHangout"
           ],
           "refusedOk": [
@@ -373788,10 +373786,12 @@
           "simCheck": true,
           "simSettleS": 5,
           "requireVenues": [
-            "kGraveyard"
+            "kGraveyard",
+            "kBeach"
           ],
           "forceVenues": [
-            "kGraveyard"
+            "kGraveyard",
+            "kBeach"
           ],
           "refusedOk": [
             "kGraveyard"
