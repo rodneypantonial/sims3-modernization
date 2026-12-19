@@ -239,3 +239,17 @@ Newest section, start here. It replaces "Do not start A2 yet" and both open revi
 - `fixes-require`, `fix-repro-check`, `queue-wiring-selftest`, `repro-wiring-selftest` (`--self-check`) and the dry runs of A2, B1 and B2 were run on this state.
 
 Next: selftest-all and the gate for this branch, then the start command above with all three queues.
+
+## Selftest FAILs fixed, gate down to stale selftest (2026-12-19, ninth agent)
+
+Newest section, start here. Nothing has run in game; `mods/` and `native/` unchanged (no rebuild).
+
+- `realism.ts --self-check`: `pick_lot` had no row in docs/data/gameplay-preconditions.csv (739d952e3).
+- `interaction-sweep-report.ts --self-check`: the 8 gap repros sat after the generated `sweep-*` block; moved in front of it, byte for byte (26856ac95).
+- Gate build+queues: 7 old queues (cfo-1214a/b, clouded-catchup-timed-1210*, clouded-recskip-1205, ea-homes-at-load-1211) were picked through the changed repros and pin packages that no longer exist; each repro runs in a gap queue, so they are archived with reasons (37a51d84d).
+- Gate docs: docs/403 s5 (pre-mortem, static review) and a fix-ledger entry (5f39a63c5).
+- Duet's A2 (da1a58236a) and B1 port (787ce91bf, PR #3 comment 7865112251) were already in d319864de. Duet's note: 2 sitkeep items stay open for the Alienware.
+- `queue-wiring-selftest --self-check` ok; selftest-all `--base test/clouding-combined-1219` on 26856ac95: 127 PASS, 0 FAIL.
+- Gate on 5f39a63c5: only `selftest` FAIL (stale tree). docs PASS, build+queues no longer failing.
+
+Next: `node tools/selftest-all.ts --base test/clouding-combined-1219` (no external timeout) on this head, then the gate, then `git push dev test/clouding-gaps-lenovo-1219:test/clouding-gaps-lenovo-1219` (the dev remote needs the PERSONAL_GITHUB_TOKEN credential helper: a plain fetch answered "repository not found"), then the chain start command above with `--after` the running chain.
