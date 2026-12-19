@@ -186,3 +186,9 @@ Open, in this order:
 3. Queue `logRequire` of `gapb2-generic-producers`: accept only the exact caps, `PvZSunFlower.SpawnSun:3` or `JunkPile.RollForFillUp:4`, each followed by a comma or a space. `noMatch` cases: `:1`, `:2`, `once:`, and Tiberium alone. Take Tiberium out of the repro's place step and hollow gates. A second junk pile already on the lot would add to the count and read FAIL, not a false PASS.
 4. `gapb2-recordskip` steps 4, 5 and 9-13 and `gapb2-homesatload`: not assessed beyond Redemptor's text in 5e93daf46. By that text `homesatload` with `candidates=0` is a false FAIL, not a false PASS. For `recordskip`, check whether the job's `logRequire` (census `equal=3 differs=0`, `skips=[1-9]`, `index-written rows=[1-9]`) already covers the steps without `mustMatch`. Both repros are shared with older queues, see above.
 5. Then steps 2, 3 and 5 of the section above: rebuild, shas, focused selftests; repin and dry runs; `gapb-occult` stays out.
+
+## B2 producers job removed, queues repinned (2026-12-19, sixth agent)
+
+Newest section, start here.
+
+- `gapb2-generic-producers` is out of `clouding-gap-b2-1219.json`: it could pass on one shot of EA's own alarm. Branch `test/clouding-b2-producers-1219` fixes the producer cap (points 1 to 3 of the section above) and gives the job its own queue. The repro entry `clouded-catchup-generic-producers-sv` is unchanged here.
