@@ -94823,6 +94823,140 @@
     ]
   },
   {
+    "id": "v036-smoke",
+    "bug": "none: v0.3.6 release smoke; the v0.3.5 smoke plus the moodlet grid read after the fast play",
+    "fix": "ts3fixes BuffGridTick.cs and UiCaches.cs (switches buffgridtick, buffgrid; shipped defaults, no switch is set)",
+    "save": "Baseline-BP-Spring",
+    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play, then BuffGridTickCheck grid (the HUD moodlet grid matches the selected Sim).  No patches step: the switches= string is the shipped default (servicefix 1111001100, bufffix 1111111011). No case of a fix is forced: this proves load, hooks and save, not the fixes. The grid read proves the buffgrid hooks stayed healthy after play and a reload, not a forced moodlet case.",
+    "expect": "both status lines before and after the reload: hooks complete, errors=0, not-found=none, shipped switches; the save finishes and loads; 0 script errors; the moodlet grid matches the selected Sim (matches True, cells bad 0, failed 0)",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
+        "note": "hooks and shipped switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
+        "note": "hooks and shipped switches"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
+        "note": "same after the reload, errors still 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
+        "note": "same after the reload, errors still 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]",
+        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild"
+      }
+    ]
+  },
+  {
     "id": "servicefix-check",
     "bug": "docs/2040: six EA service NPC defects: a prank on the active household's home charges the victim the police fee (prank-call path); a Criminal's household is burgled anyway (the new-burglar fallback skips EA's test); the maid visits homes of households not being played (design); the repo man keeps the rest of the debt when he finds nothing to take; a second maid's arrival re-arms the first maid's finish alarm and leaves the old one live; a maid who quits over Bonehilda skips EA's FireSim hand-off",
     "fix": "ts3fixes ServiceFix.cs: policeprank (on, hh on), burglarcriminal, repoarrivesettle (on, hh off), maidactiveonly (off, hh off), carpoolreset, maidbonehildaquit (off, service NPCs only), docs/2040",
