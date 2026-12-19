@@ -192381,6 +192381,7 @@
           "sims": [
             "picked:1"
           ],
+          "near": "Mailbox",
           "lot": "home",
           "autonomy": false
         },
@@ -282334,7 +282335,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282555,7 +282557,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 100
         },
         "note": "waits until the page-in check has judged the lot (CbFinish); a page-in that never finishes fails here"
       },
@@ -282770,7 +282773,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282967,6 +282971,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
         },
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
@@ -282997,6 +283002,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -283025,6 +283031,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
         },
         "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
@@ -283065,6 +283072,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
         },
         "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
@@ -283105,6 +283113,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "new set after the 3:00 kick, as a lot that never left"
         },
         "note": "new set after the 3:00 kick, as a lot that never left"
@@ -283146,6 +283155,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -283185,6 +283195,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "mid-festival: loaded, window open"
         },
         "note": "mid-festival: loaded, window open"
@@ -283237,6 +283248,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -283288,6 +283300,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "new set after the (replayed) kick"
         },
         "note": "new set after the (replayed) kick"
@@ -283326,7 +283339,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -283440,6 +283454,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
         },
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
@@ -283480,6 +283495,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
         },
         "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
@@ -283520,6 +283536,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "new set after the 3:00 kick, as a lot that never left"
         },
         "note": "new set after the 3:00 kick, as a lot that never left"
@@ -283571,6 +283588,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "mid-festival: loaded, window open"
         },
         "note": "mid-festival: loaded, window open"
@@ -283623,6 +283641,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "new set after the (replayed) kick"
         },
         "note": "new set after the (replayed) kick"
@@ -328242,6 +328261,7 @@
           "sims": [
             "picked:1"
           ],
+          "near": "Mailbox",
           "lot": "home",
           "autonomy": false
         },
@@ -336486,7 +336506,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "sameMaxS": 200
         }
       },
       {
@@ -349008,7 +349029,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -349187,7 +349209,7 @@
             "probe"
           ]
         },
-        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot restored=ok$",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot [(]\\w+[)] restored=ok$",
         "note": "a household-owned object refuses the re-cloud; the owner lot put back, the lot is cloudable again"
       }
     ]
@@ -371379,6 +371401,426 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-destroy-gate-run-sv",
+    "bug": "docs/405 §9: a page-in asked inside our own destroy loop (re-cloud slice drop, frozen kill, born clear / twin / WBD sweeps) ran nested in the loop",
+    "fix": "ts3fixes CloudedBorn.cs CbDestroyGated / CloudedRecloud.cs RcSliceTick + FpoKillAfterPageIn (kCloudedDestroyGate, ts3fixes.package.clouded-reentry-cpark-1211)",
+    "save": "menu",
+    "note": "Sunset Valley, NPCs only (steps 0-15 = clouded-native-defer-sv). The visitor whose home is clouded walks to a far community lot; its home is clouded again while it is there, then that community lot is re-clouded under it (npc_home_recloud recloud-here): EA destroys of the visitor and its situation objects inside the drop ask the home page-in, which must wait for the next CbStep (src=ourdestroy). Hollow rule: no src=ourdestroy line = trigger missed (EA de-sims the visitor by its own fade, outside our loop), not a defect.",
+    "expect": "recloud out lot= twice; native-defer kind=pagein ... src=ourdestroy at least once; no crash, scriptErrorsMax 0, no household-touched / household-born line",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "pick_sims",
+        "args": {
+          "age": "adult,youngadult",
+          "count": 8,
+          "townies": true
+        },
+        "waitS": 1,
+        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "choose"
+        },
+        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced)"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "picked:1"
+          ],
+          "near": "Mailbox",
+          "lot": "home",
+          "autonomy": false
+        },
+        "waitS": 2,
+        "note": "the visitor stands on the household lot (EA Teleport Me Here: LotCurrent changes, VisitSituation is made); autonomy off so it stays until sent"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "visitor idle on the household lot"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "recloud",
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "the visitor home is clouded while it is away (harness op recloud:0x<home>; a refusal names why and the poll times out: fix-fast)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 1,
+        "note": "the walk off the lot runs at ultra"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "picked:1",
+          "lot": "far",
+          "how": "goto",
+          "autonomous": false
+        },
+        "waitS": 90,
+        "note": "the visitor walks to a far community lot (its home may page in on the way: the §5 path, not judged here)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "note": "visitor on the far community lot"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "recloud",
+          "sim": "picked:1"
+        },
+        "waitS": 30,
+        "note": "its home clouded again while it stands on the community lot (a refusal names the gate)"
+      },
+      {
+        "cmd": "npc_home_recloud",
+        "args": {
+          "phase": "recloud-here",
+          "sim": "picked:1"
+        },
+        "waitS": 60,
+        "note": "the community lot under the visitor is dropped: the page-in of its home asked inside our drop waits; expectLog = early FAIL (read HOLLOW per the note) when no src=ourdestroy line after 60 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "the deferred page-in drained at the next CbStep"
+      }
+    ]
+  },
+  {
+    "id": "clouded-epvenue-recloud-run-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues",
+    "fix": "ts3fixes CloudedBorn.cs EvrQueue / EvrStep (kCloudedEpVenueRecloud, ts3fixes.package.clouded-reentry-cpark-1211)",
+    "save": "menu",
+    "note": "New game on Sunset Valley (steps 0-3 = clouded-native-defer-sv steps 0-3: first-visit mark + Play on the family picker, EA places its required EP venues inside Play). Then 90 s at normal speed: the kept target is handed to the re-cloud job once the game is live. No household Sim is named; RcOut keeps every household / selected / unknown-scope refusal.",
+    "expect": "ep-venue recloud queued=1; ep-venue recloud lot=0x7D6F001A00D62480 out exactly once (a festival-due page-in afterwards is accepted, docs/405 §10); no crash, scriptErrorsMax 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 90,
+        "note": "EvrStep hands the kept target once live; expectLog = early FAIL when no answer line after 90 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
   },
   {
     "id": "sweep-ep1",

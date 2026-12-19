@@ -1,7 +1,13 @@
 {
-  "note": "docs/398 festival follow-ups (bugfix/clouded-festival-followups-1209): speed-aware page-in lead, late kick in a yielding task; same repros as clouded-festival-1209 (docs/370 sec. 164), CORRECTNESS, NOT RUN, NOT chained. docs/370 sec. 164 festival lots clouding (feature/clouded-festival-1209), CORRECTNESS, Bin state apex, NOT RUN, NOT chained (dry-run clean). Sunset Valley: EA places the Seasons festival grounds on the first Seasons load. Fix arm (kCloudedFestivalLots + kCloudedSeasonReplay + kCloudedAlarmCarry(+All) on 1208o tunings): case 1 census round trip + a festival that starts while the lot is out (kick pending pages it in before 3:00, replay=alarms, vanilla 3:00 kick on the loaded lot), case 2 window page-in at 12:00 (mid-festival), case 3 STRESS festival-nodue: a season change + 3:00 while out, late page-in replays the kick. Vanilla arm (Born=0, same package family with the switch off): the same clock / season steps on a loaded lot; pass = both arms show the same festival-state sequence (season / target / kick / venue lines required in both), census=equal x3, no MISS / lost eggs, scriptErrorsMax 0, household untouched. RUN FIRST item inside: the festival hours (EP8 Venues XML not in game-copy; marker default 8-23): festival-out logs open/close; re-clouds happen at 0:00 (after the 8:00 notice and the close hour); a window open at 0:00 refuses them (hollow, the poll answer names it). Season numbers are not pinned (day 0 of a season shows the Construction set when the marker has one): the kick flags, the snapshot answers and the cross-arm equality of the festival-state lines (by hand) are the measure.",
+  "note": "KEPT 2026-12-19: the vanilla arm (festival-state reference on a loaded lot, Clouded.Born=0) is in no other queue; clouding-gap-lenovo-1219 gap2-festival runs only the fix arm, on EA 1.69. Repinned to rc1219d steam167 so both arms compare on one edition. docs/398 festival follow-ups (bugfix/clouded-festival-followups-1209): speed-aware page-in lead, late kick in a yielding task; same repros as clouded-festival-1209 (docs/370 sec. 164), CORRECTNESS, NOT RUN, NOT chained. docs/370 sec. 164 festival lots clouding (feature/clouded-festival-1209), CORRECTNESS, Bin state apex, NOT RUN, NOT chained (dry-run clean). Sunset Valley: EA places the Seasons festival grounds on the first Seasons load. Fix arm (kCloudedFestivalLots + kCloudedSeasonReplay + kCloudedAlarmCarry(+All) on 1208o tunings): case 1 census round trip + a festival that starts while the lot is out (kick pending pages it in before 3:00, replay=alarms, vanilla 3:00 kick on the loaded lot), case 2 window page-in at 12:00 (mid-festival), case 3 STRESS festival-nodue: a season change + 3:00 while out, late page-in replays the kick. Vanilla arm (Born=0, same package family with the switch off): the same clock / season steps on a loaded lot; pass = both arms show the same festival-state sequence (season / target / kick / venue lines required in both), census=equal x3, no MISS / lost eggs, scriptErrorsMax 0, household untouched. RUN FIRST item inside: the festival hours (EP8 Venues XML not in game-copy; marker default 8-23): festival-out logs open/close; re-clouds happen at 0:00 (after the 8:00 notice and the close hour); a window open at 0:00 refuses them (hollow, the poll answer names it). Season numbers are not pinned (day 0 of a season shows the Construction set when the marker has one): the kick flags, the snapshot answers and the cross-arm equality of the festival-state lines (by hand) are the measure.",
+  "gateBranch": "merge/rc1219d-prep-1219",
+  "edition": "steam",
+  "rewind": "off",
+  "rewindReason": "rewind with clouding ON has no proof run yet (docs/handoff/clouding-gap-lenovo-1219.md)",
+  "rewindGroupBySave": true,
+  "independentJobs": true,
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208v",
+  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -288,8 +294,8 @@
     {
       "id": "sv-festival-fix",
       "note": "[festival-1209] fix arm, Sunset Valley (repro clouded-festival-sv).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -300,7 +306,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "timeoutMin": 60,
       "ini": {
         "Clouded.Born": 1,
@@ -353,8 +359,8 @@
     {
       "id": "sv-festival-vanilla",
       "note": "[festival-1209] vanilla arm, Sunset Valley (repro clouded-festival-vanilla-sv; Clouded.Born=0, switch off).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208v",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208v",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -365,7 +371,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208v",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "timeoutMin": 40,
       "ini": {
         "Clouded.Born": 0,
