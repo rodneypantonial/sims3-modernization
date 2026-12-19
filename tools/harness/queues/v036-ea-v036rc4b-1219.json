@@ -8,7 +8,7 @@
   "jobs": [
     {
       "id": "v036-smoke-ea",
-      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, then BuffGridTickCheck grid (the moodlet grid matches the selected Sim, failed 0). Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line. Also kBuffGridInPlace in the settings-on line.",
+      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, then BuffGridTickCheck grid (the moodlet grid matches the selected Sim, failed 0). Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line. Also kBuffGridInPlace in the settings-on line. Also kBuffGridTick and kBuffGridReuse in, kMoveFlagKeep not in the settings-on line (Alienware kit must-hold).",
       "asi": "game-copy/ts3native.asi.v036rc4b-ea169",
       "iniBase": "game-copy/ts3native.ini.v036rc4b-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.v036rc4b-ea169",
@@ -26,13 +26,16 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
-        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
         "^ts3fixes: settings on: .*kClouded": 0,
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
-        "^ts3fixes: settings on: .*kSaveStackMap": 0
+        "^ts3fixes: settings on: .*kSaveStackMap": 0,
+        "^ts3fixes: settings on: (.*, )?kMoveFlagKeep(, |$)": 0
       },
       "regexCases": {
         "^ts3native 0[.]36[.]372-v036rc4 ": {
@@ -90,6 +93,35 @@
           "noMatch": [
             "ts3fixes: settings on: kBuffGridInPlaceX",
             "ts3fixes: settings off: kBuffGridInPlace"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kBuffGridTick, kZ",
+            "ts3fixes: settings on: kBuffGridTick"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kBuffGridTickX, kZ",
+            "ts3fixes: settings off: kBuffGridTick"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kBuffGridReuse, kZ",
+            "ts3fixes: settings on: kBuffGridReuse"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kBuffGridReuseX, kZ",
+            "ts3fixes: settings off: kBuffGridReuse"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kMoveFlagKeep(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kMoveFlagKeep, kZ"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kMoveFlagKeepHh",
+            "ts3fixes: settings off: kMoveFlagKeep"
           ]
         }
       }
@@ -316,7 +348,7 @@
       "timeoutMin": 15,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
-        "^showerpeeplan: .*fills the bladder too": 1,
+        "^ts3fixes: showerpeeplan: .+ (selected|household), .*fills the bladder too": 1,
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": 1,
         "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1
       },
@@ -338,13 +370,16 @@
             "ts3native 0.36.372-v036rc3 2026-12-19 12:00:00"
           ]
         },
-        "^showerpeeplan: .*fills the bladder too": {
+        "^ts3fixes: showerpeeplan: .+ (selected|household), .*fills the bladder too": {
           "match": [
-            "showerpeeplan: Judy Bunch (household), bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too"
+            "ts3fixes: showerpeeplan: Justine Keaton selected, bladder -55 (urgent in 22 sim-min), a toilet is free but the shower is here: the shower in ShowerBasic fills the bladder too",
+            "ts3fixes: showerpeeplan: Judy Bunch household, bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too"
           ],
           "noMatch": [
-            "showerpee: Judy Bunch (household), none: no usable toilet, takes a shower in BathtubShowerModern",
-            "showerpeeplan: Judy Bunch, would not fill the bladder"
+            "showerpeeplan: Judy Bunch household, bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too",
+            "ts3fixes: showerpee: Judy Bunch household, none: no usable toilet, takes a shower in BathtubShowerModern",
+            "ts3fixes: showerpeeplan: Judy Bunch (household), bladder -55, no toilet free: the shower in X fills the bladder too",
+            "ts3fixes: showerpeeplan: Judy Bunch npc, bladder -55, no toilet free: the shower in X fills the bladder too"
           ]
         },
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": {
