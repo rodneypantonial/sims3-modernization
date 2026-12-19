@@ -231,7 +231,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does
-  // mutant: ["walk_target's hollow reads as a plain step failure", "X"]
+  // mutant: ["walk_target's hollow reads as a plain step failure","const walkHollow = (s.cmd === 'walk_target' && /^hollow: /.test(String(res.error))) ||","const walkHollow = (false) ||"]
   const walkHollow = (s.cmd === 'walk_target' && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
   if (!res.ok && (!s.optional || s.tiers) && !s.until) { if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
