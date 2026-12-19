@@ -6,13 +6,18 @@ Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @
 
 - On 0aad4a43f: focused selftests all exit 0; cloudinggates mutants 173/173 and 24/24; selftest-all 155 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP (incremental, 62 timing checks deferred).
 - Gate on 0aad4a43f: exit 2, two FAILs. The fix-ledger row is now added. **Remaining blocker: save matrix.** The gate was not rerun.
-- New queue `tools/harness/queues/save-matrix-recloud-slot-1219-ea.json`, 5 jobs, about 2.5 to 3 h (estimate): full matrix on SV and BP, save-complete re-cloud, save in a drop, travel in a drop.
+- New queue `tools/harness/queues/save-matrix-recloud-slot-1219-ea.json`, 6 jobs, about 3 to 3.5 h (estimate): full matrix on SV and BP, save-complete re-cloud, save in a drop, travel in a drop, save while the EP venue lot waits.
 
 **Pins to fill:** every `FILL-COMBINED-ea169` (asi, ini, ts3fixes, ts3agent) is the combined EA build of `test/clouding-combined-1219`, which did not exist when this was written. Add its `^ts3native ...` version line to logRequire with a regexCases entry. The gate rule wants a build registered by the branch being gated.
 
-Dry run: with the placeholders only the missing files fail the preflight. With the rc1219d pins in a scratch copy the pins resolve, but it still exits 2: the audit reports `wait-progress` violations in the existing repros `clouded-savecomplete-sv` and `clouded-save-during-pageout-sv` (waits over 60 s without `until.progress` or `sameMaxS`). The full violation list was not read; fix these in the combine step.
+Dry run (seventh agent): a scratch copy with the rc1219d-fold-1219-ea169 pins exits 0, all 6 jobs OK. The `wait-progress` violations were 4 waits in `clouded-savecomplete-sv` (steps 1, 12, 16, 23) and 4 in `clouded-save-during-pageout-sv` (steps 1, 7, 15, 17); each now has `until.progress` or `sameMaxS`, the audit is unchanged. rc1219d does not contain this fix: those pins are for the dry run only.
 
-**Not covered:** a save while a new-game EP venue lot waits in EvrStep. The matrix loads baseline saves, where that queue is empty, and no repro exists. Add one in the combine step: copy `clouded-epvenue-recloud-slot-sv`, save while counter 6272 >= 1 and 6273 + 6274 = 0, then check lot 0x7D6F001A00D62480 with `save_lot` against a reference save, and wait for 6273 >= 1.
+**Save while the EP venue lot waits:** new repro `clouded-epvenue-save-pending-sv`, job `sv-save-epvenue-pending-slot` (about 20 min, estimate, NOT RUN). It pauses once 6272 rises, and is HOLLOW unless 6273 and 6274 are unchanged before and after the paused save, no drop is open and the lot is loaded. It then needs objects of the lot in the saved file, 6273 >= 1 after the save, and after a reload without our page files a live count per object name not lower than before. Limits:
+
+- HOLLOW is possible if the venue lot goes out faster than the 1 s poll can pause the game.
+- Not proven: that the answer counters are read while paused. If the job ended right before the pause and the queue step does not run while paused, only the loaded-lot check catches it (an "out" is caught, a refusal is not).
+- Objects EA removes on the lot between the count and the reload would show as a loss: compare the names before blaming the fix.
+- The slot-loss case itself stays with `clouded-epvenue-recloud-slot-sv` on `test/clouding-combined-1219`.
 
 ### Save path review (read in code, not run)
 
