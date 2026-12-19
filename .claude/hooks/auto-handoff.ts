@@ -18,7 +18,8 @@ const SECRET = /token|secret|passw(or)?d|api[_-]?key|bearer|ghp_|github_pat_|AKI
 const DONE = /^(completed|failed|killed|cancelled|stopped|error)$/i;
 
 export type Launch = { id: string; desc: string; type: string; ts: string; agentId?: string; done: boolean };
-export type Scan = { launches: Launch[]; users: string[] };
+export type Loop = { kind: 'cron' | 'wakeup'; cron: string; id: string; ts: string; prompt: string };
+export type Scan = { launches: Launch[]; users: string[]; loops?: Loop[] };
 
 const clean = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 export const safe = (s: string) => (SECRET.test(s) ? '[line skipped: secret-like]' : s);
@@ -36,19 +37,37 @@ export async function scan(path: string): Promise<Scan> {
   const byId = new Map<string, Launch>();
   const byAgent = new Map<string, Launch>();
   const users: string[] = [];
+  const crons = new Map<string, Loop>(); // CronCreate tool_use id -> recurring call awaiting its result
+  const jobs = new Map<string, Loop>(); // job id -> live recurring loop
+  const dels = new Map<string, string>(); // CronDelete tool_use id -> job id
+  let wake: Loop | null = null;
   const rl = createInterface({ input: createReadStream(path, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
     const isUser = line.includes('"type":"user"');
-    if (!isUser && !line.includes('"name":"Agent"')) continue;
+    if (!isUser && !/"name":"(Agent|CronCreate|CronDelete|ScheduleWakeup)"/.test(line)) continue;
     let o: any;
     try { o = JSON.parse(line); } catch { continue; }
     const c = o.message?.content;
     if (o.type === 'assistant' && Array.isArray(c)) {
-      for (const b of c) if (b?.type === 'tool_use' && b.name === 'Agent') {
+      for (const b of c) if (b?.type === 'tool_use' && b.name === 'CronCreate' && b.input?.recurring === true) {
+        crons.set(b.id, { kind: 'cron', cron: String(b.input.cron ?? ''), id: '', ts: o.timestamp ?? '', prompt: String(b.input.prompt ?? '') });
+      } else if (b?.type === 'tool_use' && b.name === 'CronDelete') dels.set(b.id, String(b.input?.id ?? ''));
+      else if (b?.type === 'tool_use' && b.name === 'ScheduleWakeup') {
+        if (b.input?.stop === true) wake = null;
+        else if (b.input?.prompt) wake = { kind: 'wakeup', cron: `wakeup ${b.input.delaySeconds ?? '?'}s`, id: '', ts: o.timestamp ?? '', prompt: String(b.input.prompt) };
+      } else if (b?.type === 'tool_use' && b.name === 'Agent') {
         const l: Launch = { id: b.id, desc: clean(String(b.input?.description ?? ''), 80), type: String(b.input?.subagent_type ?? 'general-purpose'), ts: o.timestamp ?? '', done: false };
         byId.set(b.id, l);
       }
     } else if (o.type === 'user' && !o.isMeta) {
+      if (Array.isArray(c)) for (const b of c) if (b?.type === 'tool_result' && (crons.has(b.tool_use_id) || dels.has(b.tool_use_id))) {
+        const txt = typeof b.content === 'string' ? b.content : JSON.stringify(b.content ?? '');
+        const cr = crons.get(b.tool_use_id);
+        const m = /Scheduled recurring job (\w+)/.exec(txt);
+        if (cr && m && !b.is_error) jobs.set(m[1], { ...cr, id: m[1] });
+        const did = dels.get(b.tool_use_id);
+        if (did && !b.is_error && /Cancelled job/i.test(txt)) jobs.delete(did); // failed delete keeps the loop listed
+      }
       if (Array.isArray(c)) for (const b of c) if (b?.type === 'tool_result' && byId.has(b.tool_use_id)) {
         const txt = JSON.stringify(b.content ?? '');
         const m = /agentId: (\w+)/.exec(txt);
@@ -68,7 +87,7 @@ export async function scan(path: string): Promise<Scan> {
       }
     }
   }
-  return { launches: [...byId.values()], users };
+  return { launches: [...byId.values()], users, loops: [...jobs.values(), ...(wake ? [wake] : [])] };
 }
 
 function git(cwd: string, args: string[]): string {
@@ -87,6 +106,9 @@ export function render(s: Scan, g: { branch: string; head: string; worktrees: nu
     ...(g.recent.length ? ['- branches committed in last 6 h:', ...g.recent.map((r) => `  - ${r}`)] : ['- no branch committed in last 6 h']),
     `## Agents: ${s.launches.length} launched, ${done} finished, ${running.length} possibly still running (launched <24 h ago), ${open.length - running.length} older unfinished ignored`,
     ...running.slice(-15).map((l) => `- RUNNING? ${safe(l.desc)} [${l.type}] launched ${l.ts ? pht(new Date(l.ts)) : '?'}${l.agentId ? ' id ' + l.agentId : ''}`),
+    '## Active loops (session-only; they die on /clear)',
+    ...((s.loops ?? []).length ? (s.loops ?? []).map((l) => `- ${l.kind === 'cron' ? `cron "${l.cron}" job ${l.id}` : l.cron}, launched ${l.ts ? pht(new Date(l.ts)) : '?'}, prompt: ${safe(l.prompt.replace(/\s+/g, ' ').trim())}`) : ['- none']),
+    'After /clear: CronList; recreate a missing loop with the same cron and prompt, never two.',
     '## Last user messages (oldest first)', ...s.users.map((u) => `- ${safe(u)}`),
   ];
   return L.slice(0, 80).join('\n') + '\n';
@@ -147,6 +169,31 @@ async function selfCheck() {
     writeFileSync(join(d, 'MEMORY.md'), '## Start here\n- [a](a.md) — plain\n- [HANDOFF x](h-x.md) — READ FIRST: y\n');
     assert.equal(newestReadFirst(d), 'h-x.md');
     assert.ok(startContext(d).split('\n').length <= 5);
+    // Active loops: active kept, deleted dropped, failed delete kept, non-recurring ignored, wakeup stopped, none, secret scrubbed.
+    const CC = (id: string, cron: string, prompt: string, rec = true) => JSON.stringify({ type: 'assistant', timestamp: '2026-12-19T12:01:00Z', message: { content: [{ type: 'tool_use', id, name: 'CronCreate', input: { cron, prompt, recurring: rec } }] } });
+    const CR = (id: string, text: string, err = false) => JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: text, ...(err ? { is_error: true } : {}) }] } });
+    const CD = (id: string, job: string) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'CronDelete', input: { id: job } }] } });
+    const W = (id: string, input: object) => JSON.stringify({ type: 'assistant', timestamp: '2026-12-19T12:05:00Z', message: { content: [{ type: 'tool_use', id, name: 'ScheduleWakeup', input }] } });
+    const loopsOf = async (ls: string[]) => { writeFileSync(f, ls.join('\n')); return (await scan(f)).loops ?? []; };
+    const full = 'do the triage cycle\nline two ' + 'x'.repeat(300); // mutant: truncating the prompt fails the endsWith check
+    let lp = await loopsOf([CC('c1', '*/30 * * * *', full), CR('c1', 'Scheduled recurring job 44b6c331 (Every 30 minutes).')]);
+    assert.equal(lp.length, 1); assert.equal(lp[0].id, '44b6c331'); assert.equal(lp[0].cron, '*/30 * * * *'); assert.equal(lp[0].prompt, full);
+    const rl = render({ launches: [], users: [], loops: lp }, { branch: 'm', head: 'a', worktrees: 1, recent: [] }, new Date('2026-12-19T12:10:00Z'));
+    assert.match(rl, /## Active loops/); assert.match(rl, /job 44b6c331, launched 2026-12-19 20:01 PHT/); assert.ok(rl.includes('x'.repeat(300)));
+    assert.match(rl, /After \/clear: CronList; recreate a missing loop with the same cron and prompt, never two\./);
+    lp = await loopsOf([CC('c1', '* * * * *', 'p'), CR('c1', 'Scheduled recurring job aaa1'), CD('d1', 'aaa1'), CR('d1', 'Cancelled job aaa1.')]);
+    assert.equal(lp.length, 0); // mutant: ignoring CronDelete leaves a dead loop listed
+    lp = await loopsOf([CC('c1', '* * * * *', 'p'), CR('c1', 'Scheduled recurring job aaa1'), CD('d1', 'aaa1'), CR('d1', 'No such job', true)]);
+    assert.equal(lp.length, 1); // mutant: treating any CronDelete as success hides a live loop
+    lp = await loopsOf([CC('c1', '* * * * *', 'once', false), CR('c1', 'Scheduled one-shot task zzz')]);
+    assert.equal(lp.length, 0); // mutant: dropping the recurring check lists one-shots
+    lp = await loopsOf([W('w1', { delaySeconds: 600, prompt: 'first' }), W('w2', { delaySeconds: 300, prompt: 'second' })]);
+    assert.deepEqual(lp.map((l) => l.prompt), ['second']); // mutant: keeping the first wakeup call
+    lp = await loopsOf([W('w1', { delaySeconds: 600, prompt: 'first' }), W('w2', { stop: true })]);
+    assert.equal(lp.length, 0); // mutant: ignoring stop:true
+    assert.match(render({ launches: [], users: [], loops: [] }, { branch: 'm', head: 'a', worktrees: 1, recent: [] }), /Active loops[^\n]*\n- none\n/);
+    lp = await loopsOf([CC('c1', '* * * * *', 'use ghp_abcdefghijklmnop'), CR('c1', 'Scheduled recurring job bbb2')]);
+    assert.doesNotMatch(render({ launches: [], users: [], loops: lp }, { branch: 'm', head: 'a', worktrees: 1, recent: [] }), /ghp_/); // mutant: skipping safe() on the prompt
     console.log('auto-handoff self-check ok');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }
