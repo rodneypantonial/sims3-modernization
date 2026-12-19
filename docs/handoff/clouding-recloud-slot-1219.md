@@ -2,7 +2,27 @@
 
 Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written and compiled for EA 1.69, not gated, not run in game.** 
 
-## Status after the fourth agent (read this first; replaces the "Not done" list below)
+## Status after the fifth agent (read this first)
+
+- `cloudinggates/run.ts`: the three stale `ep after` rows now match the new code (same intent), and the five new CloudedReentryCore mutants are rows in the table. `--quick` passed; the normal run's result is in the summary file below.
+- Background chain, results in `C:/ts3wt/_selftest-logs/`: `rs2-summary.txt` (exit code per focused test and cloudinggates), `rs2-<name>.log`. Only if all are 0: `rs2-selftest-all.log`, then `rs2-gate.log`; `rs2-chain.txt` says how far it got. An entry that is missing there has no result.
+- Counter read-back needs **no new build** (this corrects the fourth agent's note). The agent command `reflect_get` reads any slot by index: `Ts3Fixes.Fixes.sCountersCache[<slot>]`; windowreach steps in repros.json already do this for 8237. `patches` shows only named counters, and there is no log line for these slots. 6272 and 9580 are in the ts3fixes source of this branch; the kit that runs must contain it. [read in code, not run in game]
+- Repro check for `clouded-epvenue-recloud-slot-sv`, to add in the combine step. The marks go after the `load_world` step and before `picker_play`, the checks after `set_speed` normal, in this order:
+
+```json
+{"cmd":"value_mark","args":{"name":"handed","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[6272]"}}}},
+{"cmd":"value_mark","args":{"name":"kept","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[9580]"}}}},
+{"cmd":"value_mark","args":{"name":"out","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[6273]"}}}},
+
+{"cmd":"value_check","hollow":"venue lot handed fewer than 3 times","args":{"name":"handed","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[6272]"}},"atLeast":3,"untilS":240}},
+{"cmd":"value_check","hollow":"fewer than 2 answers kept after another job took the slot","args":{"name":"kept","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[9580]"}},"atLeast":2,"untilS":5}},
+{"cmd":"value_check","args":{"name":"out","agent":{"cmd":"reflect_get","args":{"path":"Ts3Fixes.Fixes.sCountersCache[6273]"}},"atLeast":1,"untilS":240}}
+```
+
+  A miss on the first two fails as `hollow repro: ...`. Also forbid `ep-venue recloud lot=.* answer lost to` in the job. Limits: 9580 counts every queue, so it does not prove the venue lot was the owner; 6272 also rises on ordinary `(retry)` answers. The new slot order may make the collision rarer, so HOLLOW is possible with a working fix. Not run and not linted.
+- `probe-out/mutation/inflight` in the main checkout was empty on 2026-12-19 (folder date 08:47). Nothing deleted.
+
+## Status after the fourth agent
 
 Stopped at its context limit (the hook counted 119k after about ten calls). No code changed, no repro added, no mutants run, selftest-all and gate not run.
 
