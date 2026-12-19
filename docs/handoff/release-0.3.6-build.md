@@ -119,3 +119,9 @@ Then: gate-check (`node tools/harness/gate-check.ts`, no waiver), and only if it
 
 ## Handoff 2026-12-19 (rc3 step 3 agent)
 Both selftest FAILs fixed (repros.json order, proven-fixes.txt sorted; both self-checks ok). Next: `selftest-all.ts --failed`, gate-check, chain.
+
+## rc4 note (2026-12-19, decided, NOT done yet)
+rc4 = rc3 + two changes, nothing else:
+1. `moveflagkeep` default ON, only after its game test passes (see the moveflagkeep paragraph above; it stays OFF in rc3).
+2. Cherry-pick f255df74c (agent-package pin fix: a pinned agentPackage is never rebuilt, the installed agent is checked).
+Comment fix to make in rc4: mods/ts3fixes/src/Instantiator.cs line ~527 says "movefinishhh, default ON" but `kMoveFinishHh = false` on purpose in v0.3.6 (it teleports household movers; Fixes.cs:3826 says OFF). Only the comment is wrong; not touched in rc3 because any ts3fixes source edit changes the srcDigest of the built rc3 set.

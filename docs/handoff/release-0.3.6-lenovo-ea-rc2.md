@@ -1,3 +1,5 @@
+OUTDATED: this rc2 draft is replaced by release-0.3.6-lenovo-ea-rc3.md (set v036rc3-ea169). Do not send rc2.
+
 # v0.3.6 rc2, EA 1.69 kit for Lenovo (DRAFT, not posted, nothing copied to the share)
 
 Kit (set `v036rc2-ea169`, files in the main checkout `game-copy/`, sha256 prefixes from docs/data/builds.json):
