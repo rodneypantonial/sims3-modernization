@@ -55,6 +55,14 @@ answers). The `*-host-test.cpp` host builds need clang (not installed here); the
 Mutants (6, each a full native build + selftest): see the gate record. No game run: a correctness queue (BP 10 min, switch
 read-back, `scriptErrorsMax: 0`) belongs to the lane build.
 
+## Snap sites, household decision (managed, 2026-12-19, docs/626 §8)
+
+| Site | Decision |
+|---|---|
+| ReachAssist step 5 / slot snap, blockeduse snap, reachuse slot chores (`RaScope`, `SnapRun`) | household / selected / unknown-scope snap only after EA's route failed and only with the twin ON (`reachuse2hh`, `blockedusehh`, `reachusehh`; ON); seen snaps fade; limits 1.5 / 2 m unchanged. Rodney 2026-12-19 |
+| FireReach.cs:162 (`firecliphh`, ON) | same: after EA's put-out failed; seen or unseen (fade) |
+| seatsnaphh, movefinishhh (OFF), other teleports | unchanged, exempt |
+
 ## Pre-mortem (native rows)
 
 - A memo answer served to a household Sim is stale: the DmxShadow/NmServe shadow compare turns the memo off for the session on the first mismatch; the 6 mutants (own gate, memo scope, door kind, mode 1 memo, seen-NPC cut, FGL memo shadow) are all killed. [verified]

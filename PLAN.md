@@ -2157,6 +2157,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- Reach snap household scope (2026-12-19, `bugfix/reach-snap-household-1219`, docs/626 §8, docs/1024): RaScope real scope again; reach snaps only after a failed EA route; household twins blockedusehh / reachusehh / reachuse2hh / firecliphh ON (Rodney); for v0.3.6.
+
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
 
 | Switch | Fault | Fix | Owner | Date |
