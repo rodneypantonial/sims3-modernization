@@ -283701,6 +283701,47 @@
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
       },
       {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "0:00 the next day again: EA's kick can run late (hour 1.49 after the first jump), ChangeSeason then re-arms the FestivalTNS alarm and the lot answers festival notice pending; this day's 8:00 notice and window pass"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96,
+          "hollow": "festival notice still pending after the second 0:00 jump (kick or window open)"
+        },
+        "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -283974,6 +284015,14 @@
       }
     ],
     "regexCases": {
+      "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 ": {
+        "match": [
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=0 venue=SummerFestival window=0 snap=0 hour=1.49 name=Central Park Summer Festival"
+        ],
+        "noMatch": [
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=1 venue=SummerFestival window=0 snap=0 hour=0.00 name=Central Park Summer Festival"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
