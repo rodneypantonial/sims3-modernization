@@ -1,5 +1,5 @@
 {
-  "note": "v2 of clouded-sweep-egypt-rc1219d-1219 (replace it): named-warp keepkind needs kept>=1 (v1 passed at kept=0), summary needs lots>=1 PASS>=1. No tomb count line exists in game code (grep mods/ts3fixes: only the forbid line for must-load tomb pages): tomb count not added, see handoff. Egypt sweep 12-19 (rc1219d, Steam): Egypt lost its only sweep queues when clouded-sweep-a-1208zf and clouded-sweep-allworlds-1208x3 were archived (b42f3efb92); world-coverage.ts found no current queue for it. Realistic play only, no cheats. Not started: a real gap, run after the gap tests. Tomb lots: >=1 kEP1_LandmarkTomb lot swept (sweep venues line, matrix CSV).",
+  "note": "v2 of clouded-sweep-egypt-rc1219d-1219 (replace it): named-warp keepkind needs kept>=1 (v1 passed at kept=0), summary needs lots>=1 PASS>=1. No tomb count line exists in game code (grep mods/ts3fixes: only the forbid line for must-load tomb pages): tomb count not added, see handoff. Egypt sweep 12-19 (rc1219d, Steam): Egypt lost its only sweep queues when clouded-sweep-a-1208zf and clouded-sweep-allworlds-1208x3 were archived (b42f3efb92); world-coverage.ts found no current queue for it. Realistic play only, no cheats. Not started: a real gap, run after the gap tests. Tomb lots: repro step requires >=1 kEP1_LandmarkTomb lot swept (harness venue gate, matrix CSV; 0 = HOLLOW FAIL, negative cases in sweep-venues.ts self-test).",
   "gateBranch": "test/clouding-gaps-c-1219",
   "stopQueueOnFail": false,
   "rewind": "off",
@@ -809,14 +809,6 @@
       "noMatch": [
         "ts3fixes: recloud in lot=0x28590052DEFC5750 census=differs objects=12/12 x"
       ]
-    },
-    "sweep venues \\(\\d+ lots in scan\\): .*kEP1_LandmarkTomb swept [1-9]\\d* skipped \\d+ failed \\d+ of \\d+.*required kEP1_LandmarkTomb: ok$": {
-      "match": [
-        "12:00:00 sweep venues (51 lots in scan): kEP1_LandmarkTomb swept 3 skipped 0 failed 0 of 8; required kEP1_LandmarkTomb: ok"
-      ],
-      "noMatch": [
-        "12:00:00 sweep venues (51 lots in scan): kEP1_LandmarkTomb swept 0 skipped 0 failed 0 of 8; required kEP1_LandmarkTomb: HOLLOW 0 swept of kEP1_LandmarkTomb"
-      ]
     }
   },
   "jobs": [
@@ -904,8 +896,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=(.*\\+)?named warp(\\+.*)? kept=[1-9][0-9]* clouded=[1-9]": 1,
-        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 10,
-        "sweep venues \\(\\d+ lots in scan\\): .*kEP1_LandmarkTomb swept [1-9]\\d* skipped \\d+ failed \\d+ of \\d+.*required kEP1_LandmarkTomb: ok$": 1
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 10
       },
       "logForbid": {
         "clouded: native fault": 0,
