@@ -227538,6 +227538,1352 @@
     ]
   },
   {
+    "id": "fire-clip-arms",
+    "bug": "A burning small room whose goals are all covered by fire: does fireclip / firecliphh let household Sims burn or die who would not without it (they may route into burning rooms the game kept them out of; places avoid fire tiles but the walk may cross them; 20 fallbacks, last resort a move up to 1.5 m)",
+    "fix": "ts3fixes FireClip.cs: fireclip / firecliphh (shipped ON in rc4), docs/629",
+    "save": "Baseline-BP (home lot with a room of 2..10 tiles)",
+    "note": "Fire-clip proof (2026-12-20), one load, 5 rounds per arm, arms alternate off,on,... by the patches runtime toggle (hook is in because rc4 ships both ON). Each round: fires cleared, the smallest indoor room (2..10 tiles, one door) fully lit by start_room_fire (10-fire cap), household Sims stood by the mailbox, fire department called (the NPC extinguishers), 40 s at fast speed. Per round: put-out counter and fires left, active Sim moodlets (burn sample), household Sims in_world/ghost (deaths), two position samples (stuck), FireClipCheck counters (cumulative; deltas per round). Compare off vs on rounds by their note tags.",
+    "expect": "on: cases > 0 and clip walks / normal place / put out after > 0, errors 0, snaps rare (faded 0). off: would = cases, no walks. No on round with a burning Sim or a ghost/missing household Sim that the off rounds lack; sim_where samples differ (not stuck).",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "arm off #1"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear off #1"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire off #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full off #1",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window off #1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims off #1"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) off #1",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) off #1",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 off #1",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 off #1: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters off #1 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on #1"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear on #1"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire on #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full on #1",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window on #1"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims on #1"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) on #1",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) on #1",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 on #1",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 on #1: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters on #1 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "arm off #2"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear off #2"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire off #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full off #2",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window off #2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims off #2"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) off #2",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) off #2",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 off #2",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 off #2: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters off #2 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on #2"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear on #2"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire on #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full on #2",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window on #2"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims on #2"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) on #2",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) on #2",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 on #2",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 on #2: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters on #2 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "arm off #3"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear off #3"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire off #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full off #3",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window off #3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims off #3"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) off #3",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) off #3",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 off #3",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 off #3: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters off #3 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on #3"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear on #3"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire on #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full on #3",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window on #3"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims on #3"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) on #3",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) on #3",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 on #3",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 on #3: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters on #3 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "arm off #4"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear off #4"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire off #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full off #4",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window off #4"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims off #4"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) off #4",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) off #4",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 off #4",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 off #4: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters off #4 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on #4"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear on #4"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire on #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full on #4",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window on #4"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims on #4"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) on #4",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) on #4",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 on #4",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 on #4: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters on #4 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": false,
+          "firecliphh": false
+        },
+        "waitS": 1,
+        "note": "arm off #5"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear off #5"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire off #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full off #5",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window off #5"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims off #5"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) off #5",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) off #5",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 off #5",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 off #5: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters off #5 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on #5"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear on #5"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "outside": true,
+          "pick": "fits"
+        },
+        "waitS": 4,
+        "note": "fire on #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full on #5",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 15,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 40,
+        "note": "burn window on #5"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left, put out by Sims on #5"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "burn sample (moodlets) on #5",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {
+          "scope": "household"
+        },
+        "waitS": 1,
+        "note": "deaths sample (ghost, in_world) on #5",
+        "max": 1500,
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 8,
+        "note": "stuck sample 1 on #5",
+        "optional": true
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "waitS": 1,
+        "note": "stuck sample 2 on #5: same spot and same interaction, not routing = stuck",
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "counters on #5 (cumulative: cases, would, clip walks, snaps faded, put out after, errors)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "mustMatch": "cases [1-9][0-9]*.*(near walks [1-9]|normal place [1-9]|clip walks [1-9]|snaps [1-9]|put out after [1-9]|react plans repaired [1-9]).*errors 0;",
+        "hollow": "the fix never acted in the on rounds (no case handled): not a fix result",
+        "note": "proof line: the fix acted (on rounds) and 0 errors"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 5
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        }
+      }
+    ]
+  },
+  {
     "id": "celebrity-wait-stale",
     "bug": "Celebrity.OnEntered skips a Sim left in mWaitingToReact when its boo / cheer was refused or its paired photo skipped; that Sim never reacts to the celebrity again (docs/701 §2.1)",
     "fix": "ts3fixes CelebrityFans.cs: celebwaitreact (default off), docs/701",
