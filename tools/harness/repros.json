@@ -249342,6 +249342,16 @@
         "note": "read back for the verdict"
       },
       {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Gale SaveRm"
+        },
+        "optional": true,
+        "note": "diagnosis for rerun2 12-19 (census after the wait read platters []): where the active Sim stands; add_platter census reads only the lot of the active Sim, so a Sim off the home lot would read as no meal",
+        "waitS": 1,
+        "max": 400
+      },
+      {
         "cmd": "add_platter",
         "args": {
           "census": true
