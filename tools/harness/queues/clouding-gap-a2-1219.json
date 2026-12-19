@@ -1270,10 +1270,10 @@
     },
     "cloudedtimestatue: pass served=[1-9]": {
       "match": [
-        "cloudedtimestatue: pass served=2 lots=1"
+        "ts3fixes: cloudedtimestatue: pass served=4 born-lots=1"
       ],
       "noMatch": [
-        "cloudedtimestatue: pass served=0 lots=1"
+        "ts3fixes: cloudedtimestatue: pass served=0 born-lots=1"
       ]
     },
     "cloudedtimestatue: replay lot=0x[0-9A-F]{16} type=[0-9]+ built=1 n=[1-9][0-9]*$": {
@@ -1284,6 +1284,16 @@
         "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 step 3 threw NullReferenceException: x",
         "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=2 holder unresolved (EA skips it too)",
         "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=0 n=1"
+      ]
+    },
+    "cloudedtimestatue: .*threw": {
+      "match": [
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 step 3 threw NullReferenceException: x",
+        "ts3fixes: cloudedtimestatue: pass threw InvalidCastException: x",
+        "ts3fixes: cloudedtimestatue: verify threw NullReferenceException: x"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=1 n=1"
       ]
     },
     "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1": {
@@ -1334,22 +1344,12 @@
       "noMatch": [
         "cloudedborn: protest lot lot=0x0908001F397A8970 paged=0 n=0"
       ]
-    },
-    "cloudedtimestatue: .*threw": {
-      "match": [
-        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 step 3 threw NullReferenceException: x",
-        "ts3fixes: cloudedtimestatue: pass threw InvalidCastException: x",
-        "ts3fixes: cloudedtimestatue: verify threw NullReferenceException: x"
-      ],
-      "noMatch": [
-        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=1 n=1"
-      ]
     }
   },
   "jobs": [
     {
       "id": "gapa2-timestatue",
-      "note": "[forced repro] kCloudedTimeStatue: EA's TrySpawnTimePortal now (gapa2-portal), trip to Oasis Landing, statue lot born, pass serves buffs. HOLLOW if no 'cloudedtimestatue: pass served=[1-9]'.",
+      "note": "[forced repro] kCloudedTimeStatue: EA's TrySpawnTimePortal now (gapa2-portal), trip to Oasis Landing, statue lot born, pass serves buffs. HOLLOW (repro hollow steps): no time portal, or the trip-2 arrival pass served nothing (statue lot not born). FAIL: verify differs, no replay line with built=1 (a replay that threw no longer satisfies it), a cloudedtimestatue throw.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
@@ -1420,7 +1420,7 @@
     },
     {
       "id": "gapa2-holidaylights",
-      "note": "[forced repro] kCloudedHolidayLights: light a loaded NPC home, force its re-cloud, page in, lights kept. HOLLOW if no holidaylights out and in lines (clouded-timed-lights fixed 2026-12-19: it never re-clouded).",
+      "note": "[forced repro] kCloudedHolidayLights: light a loaded NPC home, force its re-cloud, page in, lights kept. HOLLOW (repro hollow steps): no loaded NPC home, re-cloud refused or unfinished, recloud-in asked 0. FAIL: recorded=0, the out / in lines of the lit lot (log_match step) or lights-read engine=0.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
@@ -1491,7 +1491,7 @@
     },
     {
       "id": "gapa2-protestpage",
-      "note": "[forced repro] kCloudedProtestPage: EA protest on a born park or City Hall lot, EA alarm runs StartImprovedProtest.Run, hook pages the lot in. HOLLOW if 6163delta=0 or no 'protest lot ... paged=1' line.",
+      "note": "[forced repro] kCloudedProtestPage: EA protest on a born park or City Hall lot, EA alarm runs StartImprovedProtest.Run, hook pages the lot in. HOLLOW (repro hollow steps): no protest planned, the lot left born before the start, or no 6163 move in the poll window ([guess] a hook miss reads the same). FAIL: the paged=1 line is not for the protest lot.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
