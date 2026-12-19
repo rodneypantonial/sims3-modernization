@@ -38,6 +38,19 @@ namespace Ts3Fixes
             return at;
         }
 
+        // active household unknown (world-file load mark): does ANY household own (part of) something on this lot? No list or a throw: yes
+        static bool AnyHhDeedHolds(ulong lot)
+        {
+            try
+            {
+                if (Household.sHouseholdList == null) return true;
+                foreach (Household h in Household.sHouseholdList)
+                    if (h != null && h.RealEstateManager != null && HhDeedHolds(h, lot)) return true;
+                return false;
+            }
+            catch (Exception) { return true; }
+        }
+
         // does the household own (part of) something on this lot? No household, a property that cannot be placed or a throw: yes
         static bool HhDeedHolds(Household hh, ulong lot)
         {

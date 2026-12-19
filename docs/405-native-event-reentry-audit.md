@@ -376,6 +376,9 @@ gapb2-homesatload FAIL: Shang Simla Base Camp (0xADE5002963814510), where the tr
 - Only the switch-ON gate changes and only toward "stays loaded"; switch OFF untouched. householdexempt selftest PASS, new mutant `homes: travel home (base camp) born` killed (135/135); 11 pre-existing scope-site FAILs in CloudedGapsA2.cs / Liveness.cs (files not touched here, sites.json unchanged).
 - Job gapb2-homesatload-r2 proof changed: arrival `candidates=0 born=0 left=0`, forbid `marked-venue ... sub=kEP1_BaseCamp`, need `homesBornAtArrival` dropped; regexCases updated.
 
+### 14.1b Unknown-household deed lots (follow-up, same branch)
+- [verified, code] With the active household unknown the mark gate kept travel homes and (switch OFF) homes loaded, but a lot any household holds a deed on (venue, rabbit-hole share, owned empty home) was still born: `hhLot` was only computed with the household known. Now `AnyHhDeedHolds` answers while unknown and both gates return kHomeUnknownHh for it (unknown scope = household). Mutants killed; householdexempt inventory now also lists 6 base sites (CloudedGapsA2, CloudedCatchUpCoop) and 5 Liveness force-op sites.
+
 ### 14.2 Pre-mortem
 - A born list written by an older build (before this gate) still bears the base camp; the job clears `lw/clouded/skip` only, so stale `lw/clouded` China lists could replay it: then `unfinished scope=household` fails the job (forbid), not silent.
 - The arrival line may not print at visit 2 if HlArrivalWorldStart skips on an empty born list: then logRequire misses = FAIL with no household harm; fix the require, not the gate.

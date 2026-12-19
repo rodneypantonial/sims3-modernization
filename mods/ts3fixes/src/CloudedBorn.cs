@@ -743,7 +743,8 @@ namespace Ts3Fixes
             {
                 bool travelHome = CbTravelHome(lot);
                 bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();
-                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId));
+                // household unknown: a lot any household holds a deed on (venue, vacation home, rabbit-hole share) is unknown scope = household (1219)
+                bool hhLot = hh != null ? (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId)) : AnyHhDeedHolds(lot.LotId);
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));

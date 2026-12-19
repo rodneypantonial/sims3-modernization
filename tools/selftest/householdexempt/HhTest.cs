@@ -112,6 +112,7 @@ static class HhTest
         Eq(CloudedCore.kHome, CloudedCore.MarkHomeGate(C, true, true, false, true), "mark: household home, household known: refused");
         Eq(CloudedCore.kHome, CloudedCore.MarkHomeGate(C, true, false, false, true), "mark: household property (venue), household known: refused");
         Eq(CloudedCore.kPinned, CloudedCore.MarkHomeGate(CloudedCore.kPinned, false, true, true, true), "mark: an earlier refusal stays");
+        Eq(D, CloudedCore.MarkHomeGate(C, false, false, false, true), "mark: venue any household holds a deed on, household unknown: deferred (unknown scope 1219)");
         Eq(CloudedCore.kYes, CloudedCore.Held(true, false, false), "held: household Sim on the lot");
         Eq(CloudedCore.kYes, CloudedCore.Held(false, true, false), "held: suitcase (owned luggage) on the lot");
         Eq(CloudedCore.kYes, CloudedCore.Held(false, false, true), "held: household-owned car on the lot");
@@ -194,6 +195,8 @@ static class HhTest
             Eq(H, CloudedHomesCore.MarkGate(C, true, true, true, false, true, hN), "homes on: known household's home: kHome");
             Eq(H, CloudedHomesCore.MarkGate(C, true, true, false, false, true, hN), "homes on: known household's property: kHome");
             Eq(C, CloudedHomesCore.MarkGate(C, true, false, false, false, false, hY), "homes on: not home-capable: cloudable");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, false, false, true, hN), "homes on: venue any household holds a deed on, household unknown: stays loaded (1219)");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, false, true, hN), "homes on: empty home any household holds a deed on, household unknown: stays loaded (1219)");
             Eq(CloudedCore.kPinned, CloudedHomesCore.MarkGate(CloudedCore.kPinned, true, false, true, false, false, hN), "homes on: earlier refusal stays");
             // held check after the gate (shell order MarkGate -> HeldGate): household Sim / suitcase / car / unknown refuse
             Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), CloudedCore.Held(true, false, false)), "homes on: empty home holding a household Sim: held");

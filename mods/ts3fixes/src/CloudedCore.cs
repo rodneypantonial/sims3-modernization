@@ -355,7 +355,7 @@ namespace Ts3Fixes
         {
             if (r != kCloudable) return r;
             if (travelHome || (!householdKnown && homeCapable)) return kHomeUnknownHh;
-            if (householdKnown && householdLot) return kHome;
+            if (householdLot) return householdKnown ? kHome : kHomeUnknownHh;   // unknown: a lot any household holds a deed on (CbHomeGate)
             return kCloudable;
         }
 
