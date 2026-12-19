@@ -58,7 +58,7 @@ namespace Ts3Agent
     public class McpException : Exception { public McpException(string m) : base(m) { } }
     public delegate object Handler(Args a);
     public static class Dispatcher { public static void Register(string n, Handler h) { } }
-    public class Args { public Sim Sim; public bool Poll; public string Str(string k) { return "1"; } public bool Has(string k) { return Sim != null; } public bool Bool(string k, bool d) { return Poll; } }
+    public class Args { public Sim Sim; public bool Poll; public string Str(string k) { return "0x0A"; } public bool Has(string k) { return Sim != null; } public bool Bool(string k, bool d) { return Poll; } }
     public static class Util
     {
         public static Sim FindSim(Args a, string k) { return a.Sim; }
@@ -70,7 +70,7 @@ namespace Ts3Agent
         static int sFails, sChecks;
         static Lot sLot; static Household sHome, sOther; static Sim sGuest, sHost; static VisitSituation sVisit;
         static void RequireLive() { }
-        static Lot FindLot(string q) { return sLot; }
+        static Lot FindLot(string q) { Check(q == "10", "a 0x lot id reaches FindLot as decimal"); return sLot; }
         static void Check(bool ok, string what) { sChecks++; if (!ok) { sFails++; Console.WriteLine("FAIL: " + what); } }
 
         static Sim NewSim(Household h) { Sim s = new Sim(); s.SimDescription = new SimDescription(); s.SimDescription.Household = h; s.SimDescription.CreatedSim = s; return s; }

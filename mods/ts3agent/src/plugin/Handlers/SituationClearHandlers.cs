@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Autonomy;
@@ -11,7 +12,7 @@ using Sims3.Gameplay.Situations;
 
 namespace Ts3Agent
 {
-    // situation_clear {lot: "<id or name>", sim?: "<Sim>", poll?: true} (docs/handoff/clouding-gap-forced-1219.md "EA exit path"):
+    // situation_clear {lot: "<id, 0x id or name>", sim?: "<Sim>", poll?: true} (docs/handoff/clouding-gap-forced-1219.md "EA exit path"):
     // ends the VisitSituation entries of a lot with EA's own Situation.Exit(), so no situation refers to the lot any more.
     //   All or nothing: every visit is checked before the first Exit, one refusal ends none. Refused: the active household's lot, a lot
     //   without household, a participant that DtScope does not clear (household, selected, unknown scope), a participant list that
@@ -27,7 +28,10 @@ namespace Ts3Agent
         static object SituationClear(Args a)
         {
             RequireLive();
-            Lot lot = FindLot(a.Str("lot"));
+            string q = a.Str("lot");
+            ulong id;  // the clouding logs print lot=0x<hex>; FindLot reads decimal only
+            if (q.StartsWith("0x") && ulong.TryParse(q.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out id)) q = id.ToString(CultureInfo.InvariantCulture);
+            Lot lot = FindLot(q);
             Sim sim = a.Has("sim") ? Util.FindSim(a, "sim") : null;
             bool poll = a.Bool("poll", false);
             List<object> refused = new List<object>(), errors = new List<object>();
