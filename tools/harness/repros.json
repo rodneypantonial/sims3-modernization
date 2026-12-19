@@ -374679,27 +374679,72 @@
       },
       {
         "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Nick Alto"
-        },
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "run-time pick: household member 1"
+          },
+          {
+            "args": {
+              "sim": "Nick Alto"
+            },
+            "note": "name"
+          }
+        ],
         "optional": true,
-        "note": "drop what was queued at Play"
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
       },
       {
         "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Vita Alto"
-        },
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:2"
+            },
+            "note": "run-time pick: household member 2"
+          },
+          {
+            "args": {
+              "sim": "Vita Alto"
+            },
+            "note": "name"
+          },
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "household has fewer members: member 1 again"
+          }
+        ],
         "optional": true,
-        "note": "drop what was queued at Play"
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
       },
       {
         "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Holly Alto"
-        },
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:3"
+            },
+            "note": "run-time pick: household member 3"
+          },
+          {
+            "args": {
+              "sim": "Holly Alto"
+            },
+            "note": "name"
+          },
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "household has fewer members: member 1 again"
+          }
+        ],
         "optional": true,
-        "note": "drop what was queued at Play"
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
       },
       {
         "cmd": "set_speed",

@@ -1388,6 +1388,7 @@
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
+      "agentPackage": "game-copy/ts3agent.package.pickers-1219-steam167",
       "pinReason": "rc1219d release candidate, untouched builds",
       "releaseDefaults": true,
       "save": "menu",

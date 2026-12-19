@@ -5855,3 +5855,4 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 
 ## 2026-12-17 sweep coverage gate rows (bugfix/sweep-coverage-1217)
 Test-audit rule 30 judged one sweep queue alone (`--queues`); now `--with` joins it to the default set, baseline regenerated (3 known uncovered features). Handoff: docs/handoff/sweep-coverage-1217.md.
+- 2026-12-19 test/clouding-gaps-b-pick-1219: repro clouded-gapb-sitkeep-sv cancel_interactions steps use tiers (household:N, name, HOLLOW), job gapb-sitkeep agentPackage pickers-1219-steam167 (docs/handoff/clouding-gaps-b-1219.md)

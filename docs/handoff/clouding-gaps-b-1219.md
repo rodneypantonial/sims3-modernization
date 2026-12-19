@@ -38,3 +38,6 @@ Bugs found: none. Switches dead/superseded: none found yet.
 ## Update 2026-12-19 (fourth agent)
 - Heads confirmed unchanged by others; queue dry-run rc 0, 0 reach errors. Queue got top-level `preflightGone` for the liveness errors/player forbid (the line is built from literal pieces, preflight cannot match the alternation: false no-op warning). Remaining WARNs are the liveness require lines that match only through a counter value (expected).
 - liveness job still reads FAIL, not HOLLOW, on a missing line (open, see above). Not run in game; occult job still needs Rodney's OK.
+
+## Pickers (2026-12-19, branch test/clouding-gaps-b-pick-1219)
+Merged bugfix/repro-pickers-1219. Repro clouded-gapb-sitkeep-sv: the three cancel_interactions steps (Nick/Vita/Holly Alto) now use `tiers`: household:N, then the name, members 2 and 3 end on household:1 (a household smaller than 3 never misses silently); all tiers missing = HOLLOW, tier used is logged. The Sim the test depends on: none by name (party guests are NPCs; the cancels only drop Play-time queues). Job gapb-sitkeep pinned to ts3agent.package.pickers-1219-steam167 at job level (product pins untouched; repin.ts skips pinReason jobs, so by hand). Queue dry-run exit 0. Not run in game. tiers.ts self-check ok.
