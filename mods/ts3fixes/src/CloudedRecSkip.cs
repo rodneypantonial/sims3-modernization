@@ -36,16 +36,31 @@ namespace Ts3Fixes
             return l != LotManager.ActiveLot;
         }
 
-        static bool RsObjOk(GameObject o)
+        static bool RsObjOk(GameObject o, Dictionary<ulong, bool> parents)
         {
-            return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse && o.Parent == null && !RsHasKids(o);
+            return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse && o.Parent == null && !RsHasKids(o, parents);
+        }
+
+        // ids of every lot object that is some object's Parent (slotted or attached without a containment slot)
+        static Dictionary<ulong, bool> RsParents(GameObject[] objs)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib profile
+            foreach (GameObject o in objs)
+                try { if (o != null && o.Parent != null) r[o.Parent.ObjectId.Value] = true; } catch (Exception) { }
+            return r;
         }
 
         // A record with slotted children (candles on a bistro table, fruit on an auto-plant) is never skipped: the children's
         // records are created at load without their parent and dropped, and no page-in brings them back (recskip census 1220).
-        static bool RsHasKids(GameObject o)
+        static bool RsHasKids(GameObject o, Dictionary<ulong, bool> parents)
         {
-            try { return o.Children != null && o.Children.Count > 0; } catch (Exception) { return true; }   // unknown: keep it
+            try
+            {
+                if (parents.ContainsKey(o.ObjectId.Value)) return true;
+                List<GameObject> kids = o.GetContainedObjectList<GameObject>(o.GetContainmentSlots());
+                return kids != null && kids.Count > 0;
+            }
+            catch (Exception) { return true; }   // unknown: keep it
         }
 
         // live record objects of the lot: count and the u32 fold of their ids
@@ -99,8 +114,10 @@ namespace Ts3Fixes
                 bool hasRh = l.GetObjects<RabbitHole>().Length > 0;
                 if (!rabbit && !hasRh && picked == 2) continue;   // the third pick waits for a rabbit-hole lot
                 List<GameObject> cand = new List<GameObject>();
-                foreach (GameObject o in l.GetObjects<GameObject>())
-                    if (RsObjOk(o) && RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(o.ObjectId.Value), Hi(o.ObjectId.Value)) == 1) cand.Add(o);
+                GameObject[] objs = l.GetObjects<GameObject>();
+                Dictionary<ulong, bool> parents = RsParents(objs);
+                foreach (GameObject o in objs)
+                    if (RsObjOk(o, parents) && RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(o.ObjectId.Value), Hi(o.ObjectId.Value)) == 1) cand.Add(o);
                 if (cand.Count < 4) continue;
                 uint xor;
                 int count = RsCensus(l, out xor);
@@ -141,9 +158,11 @@ namespace Ts3Fixes
             {
                 if (!RsLotOk(l) || RecSkipNative.Pick(6, Lo(l.LotId), Hi(l.LotId), 0, 0) < 0) continue;
                 ulong lot = l.LotId;
-                foreach (GameObject o in l.GetObjects<GameObject>())
+                GameObject[] objs = l.GetObjects<GameObject>();
+                Dictionary<ulong, bool> parents = RsParents(objs);
+                foreach (GameObject o in objs)
                 {
-                    if (!RsObjOk(o)) continue;
+                    if (!RsObjOk(o, parents)) continue;
                     ulong id = o.ObjectId.Value;
                     if (RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(id), Hi(id)) != 1) continue;
                     string name = o.GetType().Name;
