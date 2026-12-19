@@ -17,3 +17,10 @@ ts3fixes sha256 6babd8452af71b54a071a7c97995e15fc394e747d60cc1cb316d01c32aea3f8b
 3. `node tools/selftest-all.ts` (incremental) and gate-check, after v0.3.6 gates.
 4. Arm only the short repro behind the last cl-night chain (`chain.ts start <name> --after ...`), v0.3.6 first (docs/handoff/night-queue-1219.md in main checkout). Never `chain.ts stop` a waiting chain. Armed chains run from C:/ts3wt/preview-clouding-1219: untouched.
 5. Not pushed, nothing posted. No background processes of mine alive.
+
+## Update (second agent, 2026-12-19 night)
+- Repro imported by text splice: entries `clouded-epvenue-recloud-slot-sv` (new) and `clouded-epvenue-save-pending-sv` (gap2 version) in tools/harness/repros.json; repro.ts value_mark/value_check -> valueWindowStep + hollow FAIL line; reprostep asserts. The destroy-gate hunks of 282e3e32f0 were left out (not this lane).
+- Queue `tools/harness/queues/recloud-slot-cand-1219.json`: `slot-epvenue-control-rc1219d` (expectFail, rc1219d ts3fixes; proof of the old bug = log line "ep-venue recloud lot=.* answer lost to", required once: if the failed-as-expected lines name that requirement as unmet, the control is HOLLOW) and `slot-epvenue-fixed` (candidate ts3fixes; 9580 must rise in both rounds else "hollow repro", forbids "answer lost to"). Steam 1.67 pins. Dry-run rc=0, test-audit --at write rc=0.
+- Venue sweep NOT in the queue: `clouded-sweep-as-venues2`, sweep-venues.ts and the clouded-sweep.ts/repro.ts changes live on test/clouding-gaps-c-1219 (preview worktree), not here. Add after that branch folds, or take them with the merger.
+- Lot ids in the repro are fixed ids of the new-game Sunset Valley world (fallback targets, not picked at run time).
+- EA package: rc1219d rows in builds.json share one ts3fixes sha256 between steam167 and ea169 (382a51f5...), so sharing bytes has precedent. Not compiled against EA refs here: unverified.
