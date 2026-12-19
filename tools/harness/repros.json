@@ -196486,9 +196486,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "no record rows after the measuring load",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
         }
       },
       {
@@ -196585,9 +196584,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "no record was skipped at the second load",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "no record was skipped at the second load"
         }
       },
       {
@@ -378374,9 +378372,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
         }
       },
       {
@@ -378485,9 +378482,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "no born lot left after Play in game 2: nothing to page in",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "no born lot left after Play in game 2: nothing to page in"
         }
       },
       {
@@ -379026,9 +379022,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
         }
       },
       {
@@ -379137,9 +379132,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "no born lot left after Play in game 2: nothing to page in",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "no born lot left after Play in game 2: nothing to page in"
         }
       },
       {
@@ -380569,9 +380563,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 90,
-          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
-          "sameMaxS": 75
+          "maxS": 60,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle"
         }
       },
       {

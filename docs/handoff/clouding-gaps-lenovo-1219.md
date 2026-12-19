@@ -197,3 +197,33 @@ Newest section, start here.
 - `gapb2-recordskip` cannot PASS with a switch that does nothing: `logRequire` wants `index-written rows=[1-9]`, `open rows=.. skipped=[1-9]`, `pick lots=3 skips=[1-9]`, four `census lots=3 equal=3 differs=0`, the `pageout` with rc=1, two `pagein` with `created [1-9]`, and `outstanding 0`. No require added.
 - Open, expected false FAIL in `gapb2-recordskip` [read in source, not run]: it requires `record skip (create 0x939B60 at 0xC71067 gated): 1 call sites`. `clouded.cpp` logs that line only when the keep gate is off (`g_rkOn = g_clKeepOn || PatchCalls(...)`), and the pinned ini has `KeepObjects=1`, where the same patch logs `born keep objects (create 0x939B60 at 0xC71067 gated)`. Let the job accept either line, with a `regexCases` entry for both, before it runs.
 - Preflight warnings left: `gapb-liveness` (4) and `gapb2-recordskip` (2), `gapa2-protestpage` (1) have log patterns that preflight cannot match to a whole format string. Nothing has run in game.
+
+## Combined branch merged, queue fixes (2026-12-19, seventh agent)
+
+Newest section, start here. Nothing has run in game. **Do not start A2 yet** (first open point).
+
+- `test/clouding-combined-1219` @2b1feb34cb is merged. `mods/` and `native/` are identical to 36230b48d, so the pinned packages stay valid: no rebuild.
+- `gapb2-recordskip` accepts the create-site line of either owner (`record skip` or, with `KeepObjects=1`, `born keep objects`). Both log `SKIP` when the site is not patched, and that still fails.
+- farwake, generic-decay, generic-processes and recordskip poll an in-world status after each Play (60 s, HOLLOW on a timeout).
+- The merge broke `queue-wiring-selftest`: `clouded-native-defer-sv` got a menu progress guard and no longer shared a rewind prefix with the two rewind smoke repros. They now have the same guard. `test/clouding-combined-1219` has the same failure by the same cause (not run there).
+- Duet's review (PR #3 comment 7864765372), taken: `gapa2-timestatue` required only `replay lot=`, which failed replays also log. It now needs `built=1` and forbids `threw`.
+
+Open from Duet's review, read in the comment only. Both branches conflict with this one in the queue and `repros.json`:
+
+1. **Blocks A2:** 13 lines in `repros.json` match `^cloudedborn: gapa2:`, but the op is said to answer `gapa2: ...`, so lights and protest would fail falsely. Also there: tighter timed lights and protest checks (6163 delta 0 = HOLLOW). `duet/clouding-gaps-hollow-a2-1219` @da1a58236a.
+2. B1: missing preconditions should read HOLLOW, not FAIL; liveness takes wakeT4 or wakeT3. `duet/clouding-gaps-hollow-b-1219` @5ed3c6eef0.
+
+Also open: `gapa2-holidaylights` and `gapa2-protestpage` still check right after Play. In `gapb2-recordskip` the required `outstanding 0` line can already come from the first status read in game 1; the four census lines carry the proof.
+
+Start, only after selftest-all and the gate pass for this branch, with no game, chain or hold active (`node tools/harness/track.ts status`). Leave out the A2 queue until point 1 is solved:
+
+```
+cd C:/ts3wt/clouding-gaps-lenovo-1219
+TS3_PROPAGATE=0 node tools/harness/chain.ts start clouding-gaps-lenovo-1219 C:/ts3wt/clouding-gaps-lenovo-1219/tools/harness/queues/clouding-gap-a2-1219.json C:/ts3wt/clouding-gaps-lenovo-1219/tools/harness/queues/clouding-gap-b-1219.json C:/ts3wt/clouding-gaps-lenovo-1219/tools/harness/queues/clouding-gap-b2-1219.json
+```
+
+Autoshare, detached, with the PID that `chain.ts start` prints (the script lives in an older session's scratchpad; not tried for this chain):
+
+```
+node <scratchpad of session 768537757138>/autoshare.ts <pid> clouding-gaps-lenovo-1219 C:/ts3wt/clouding-gaps-lenovo-1219 "test/clouding-gaps-lenovo-1219 @$(git rev-parse --short HEAD)"
+```

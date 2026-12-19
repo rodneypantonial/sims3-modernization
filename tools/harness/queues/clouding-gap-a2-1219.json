@@ -1276,12 +1276,14 @@
         "cloudedtimestatue: pass served=0 lots=1"
       ]
     },
-    "cloudedtimestatue: replay lot=": {
+    "cloudedtimestatue: replay lot=0x[0-9A-F]{16} type=[0-9]+ built=1 n=[1-9][0-9]*$": {
       "match": [
-        "cloudedtimestatue: replay lot=0x0908001F397A8970 built=2"
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=1 n=1"
       ],
       "noMatch": [
-        "cloudedtimestatue: verify statues 2 equal 2 differs 0"
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 step 3 threw NullReferenceException: x",
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=2 holder unresolved (EA skips it too)",
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=0 n=1"
       ]
     },
     "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1": {
@@ -1331,6 +1333,16 @@
       ],
       "noMatch": [
         "cloudedborn: protest lot lot=0x0908001F397A8970 paged=0 n=0"
+      ]
+    },
+    "cloudedtimestatue: .*threw": {
+      "match": [
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 step 3 threw NullReferenceException: x",
+        "ts3fixes: cloudedtimestatue: pass threw InvalidCastException: x",
+        "ts3fixes: cloudedtimestatue: verify threw NullReferenceException: x"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedtimestatue: replay lot=0x0908001F397A8970 type=1 built=1 n=1"
       ]
     }
   },
@@ -1392,7 +1404,8 @@
         "cloudedsaveload: mark refused source": 0,
         "clouded: saveload source snapshot FAILED": 0,
         "SKIP clouded: saveload source recorder": 0,
-        "cloudedsaveload: pageone .* (in no|equal no)": 0
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "cloudedtimestatue: .*threw": 0
       },
       "run": {
         "repro": "clouded-gapa2-statue-ol"
@@ -1402,7 +1415,7 @@
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
         "cloudedtimestatue: pass served=[1-9]": 1,
-        "cloudedtimestatue: replay lot=": 1
+        "cloudedtimestatue: replay lot=0x[0-9A-F]{16} type=[0-9]+ built=1 n=[1-9][0-9]*$": 1
       }
     },
     {
