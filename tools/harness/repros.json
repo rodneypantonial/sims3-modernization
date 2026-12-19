@@ -371661,14 +371661,15 @@
           "op": "status"
         },
         "waitS": 1,
-        "mustMatch": "\"failed\":false,\"survivor\":false,\"restore_fail\":\"\"",
+        "mustMatch": "^(?=.*\"failed\":false)(?=.*\"survivor\":false)(?=.*\"restore_fail\":\"\")",
         "note": "last check: no survivor, no failed restore (a survivor or failed restore is a FAIL; the agent pauses the game, the job ends without a save)"
       }
     ],
     "regexCases": {
-      "\"failed\":false,\"survivor\":false,\"restore_fail\":\"\"": {
+      "^(?=.*\"failed\":false)(?=.*\"survivor\":false)(?=.*\"restore_fail\":\"\")": {
         "match": [
-          "{\"state\":\"done\",\"failed\":false,\"survivor\":false,\"restore_fail\":\"\",\"spawn_error\":\"\"}"
+          "{\"state\":\"done\",\"failed\":false,\"survivor\":false,\"restore_fail\":\"\",\"spawn_error\":\"\"}",
+          "{\"decoys\":5,\"survivor\":false,\"failed\":false,\"x\":1,\"restore_fail\":\"\"}"
         ],
         "noMatch": [
           "{\"state\":\"failed\",\"failed\":true,\"survivor\":true,\"restore_fail\":\"\"}",
