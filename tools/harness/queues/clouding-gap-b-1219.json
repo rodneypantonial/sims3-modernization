@@ -1322,12 +1322,13 @@
         "ts3fixes: liveness hour: checks 4 short 0 wakeT4 2"
       ]
     },
-    "^ts3fixes: liveness hour: .* wakeT4 [1-9][0-9]* ": {
+    "^ts3fixes: liveness hour: .* wakeT4 (?:[1-9][0-9]* wakeT3 [0-9]+|[0-9]+ wakeT3 [1-9][0-9]*) ": {
       "match": [
-        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 0 push 2"
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 0 push 2",
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 1 push 1"
       ],
       "noMatch": [
-        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 1 push 2"
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 0 push 0"
       ]
     },
     "^ts3fixes: liveness hour: .* vDraws [1-9][0-9]* ": {
@@ -1361,6 +1362,25 @@
       ],
       "noMatch": [
         "ts3fixes: settings on: kFarSimFloorX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kFarSim, kFarSimFloor, kFarSimVisitT4",
+        "ts3fixes: settings on: kFarSimVisitT4, kFarSimFloor"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFarSimVisitT4X",
+        "ts3fixes: settings on: kFarSim, kFarSimFloor"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kUnloadDesimFarWake(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kUnloadDesimFarWake, kUnloadDesimFarBlock"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kUnloadDesimFarBlock",
+        "ts3fixes: settings on: kUnloadDesimFarWakeX"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kUnloadDesimFarBlock(, |$)": {
@@ -1441,7 +1461,7 @@
     },
     {
       "id": "gapb-liveness",
-      "note": "[forced repro] kFarSimFloor + kFarSimVisitT4 ON, floor count 60, 4 sim hours. Proof: liveness hour line with checks/short >= 1, wakeT4 >= 1 and vDraws >= 1; errors/player 0.",
+      "note": "[forced repro] kFarSimFloor + kFarSimVisitT4 ON, floor count 60, 4 sim hours. HOLLOW (repro log_match step): no hour line with checks >= 1 and short >= 1 (the floor case never happened). FAIL: no wake (wakeT4 or wakeT3 >= 1, as the repro expect says) or vDraws 0 once the floor was short; errors/player > 0.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -1467,9 +1487,10 @@
       "logRequire": {
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kFarSimFloor(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": 1,
         "^ts3fixes: liveness hour: checks [1-9]": 1,
         "^ts3fixes: liveness hour: .* short [1-9]": 1,
-        "^ts3fixes: liveness hour: .* wakeT4 [1-9][0-9]* ": 1,
+        "^ts3fixes: liveness hour: .* wakeT4 (?:[1-9][0-9]* wakeT3 [0-9]+|[0-9]+ wakeT3 [1-9][0-9]*) ": 1,
         "^ts3fixes: liveness hour: .* vDraws [1-9][0-9]* ": 1
       },
       "logForbid": {
@@ -1501,7 +1522,7 @@
     },
     {
       "id": "gapb-farwake",
-      "note": "[forced repro] kUnloadDesimFarWake ON + kUnloadDesimFarBlock ON (patch), a resident and a visitor on one clouded NPC lot. Proof (repro mustMatch): at-home=True/[1-9] and wake-cld=True/[1-9] in the farstate line.",
+      "note": "[forced repro] kUnloadDesimFarWake ON + kUnloadDesimFarBlock ON (patch), a resident and a visitor on one clouded NPC lot. Proof (repro mustMatch): at-home=True/[1-9] and wake-cld=True/[1-9] in the farstate line. HOLLOW: no resident take / visitor, the NPC home re-cloud refused, at-home 0 or wake-cld 0 ([guess] the last two also read HOLLOW when the switch itself fails: the farstate line has no visitor-taken count).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.gapsb-1219-block",
@@ -1526,7 +1547,8 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
-        "^ts3fixes: settings on: (.*, )?kUnloadDesimFarBlock(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFarBlock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kUnloadDesimFarWake(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,

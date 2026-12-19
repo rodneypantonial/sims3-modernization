@@ -349747,7 +349747,12 @@
           ],
           "everyS": 15,
           "maxS": 420,
-          "sameMaxS": 420
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 180
+          },
+          "hollow": "no far-eligible occult or alien NPC could be armed in 420 s (arm answers armed: no far-eligible ...); [guess] an occult rule that never opens reads the same, the census step above says how many pass every rule but the occult one"
         },
         "note": "forced go-far (the real path, as force-arm) of the lowest-id far-eligible occult or alien NPC; records its digest while it has a Sim (docs/2020 §4). \"arm Vampire\" (any OccultTypes name, or Alien) asks for one type. Hollow when there is none"
       },
@@ -349774,7 +349779,12 @@
           ],
           "everyS": 20,
           "maxS": 300,
-          "sameMaxS": 300
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 180
+          },
+          "hollow": "no NPC could be force-armed for the T4 chain in 300 s (none far-eligible: timed buffs, no home, not far)"
         },
         "note": "forced go-far through the real path, polled until at least one NPC is armed (cal-1213l, 2026-12-13: 0 of 90 eligible at the first try: timed buffs, no home, not far)"
       },
@@ -375348,6 +375358,30 @@
         "waitS": 5
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "^ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "no liveness hour line with floor checks >= 1 and short >= 1: the far frame never ran the floor check, or the count near the viewer was never under the target, so there was nothing to wake"
+        },
+        "mustMatch": "^log_match: ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* ",
+        "hollow": "the floor was never checked or never short: nothing to wake",
+        "note": "reach: the hourly line shows floor checks and a short floor (the case under test); the wake (wakeT4 or wakeT3) and the visit draws are the queue logRequire lines (a FAIL)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -375361,6 +375395,23 @@
       }
     ],
     "regexCases": {
+      "^log_match: ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* ": {
+        "match": [
+          "log_match: ts3fixes: liveness hour: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 5 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "^ts3fixes: liveness hour: checks [1-9][0-9]* short [1-9][0-9]* ": {
+        "match": [
+          "ts3fixes: x\nts3fixes: liveness hour: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 5 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "ts3fixes: liveness hour: checks 40 short 0 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 5 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 0",
+          "ts3fixes: liveness hour: checks 0 short 0 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 0 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 0"
+        ]
+      },
       "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
         "match": [
           "clouded-desim: far census npc=12 held=3 far=2 nobody=0 twice=0 x"
@@ -375379,6 +375430,29 @@
     "note": "NOT RUN (2026-12-19). clouded-desimfar-bp with unloaddesimfarblock ON (patch) and farnpc-visit (farnpc plus one visitor moved onto the same lot): recloud-npc takes both. The visitor is held at its home (at-home >= 1). farview points the camera at the clouded lot: the resident take wakes on the 250 m radius (wake-cld >= 1). HOLLOW (FAIL on [1-9]) when the lot had no resident take or no visitor was found.",
     "expect": "farstate wake-cld=True/N with N>=1 and at-home=True/N with N>=1; order-bad 0 errors=0",
     "regexCases": {
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=instantiated visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible"
+        ]
+      },
+      "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {
+        "match": [
+          "recloud: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1",
+          "recloud: FAIL drop left 2"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x0908001F397A8970 a Sim routes there",
+          "recloud: REFUSED no lot RecloudDecide accepts",
+          "recloud: running recloud-npc"
+        ]
+      },
       "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
         "match": [
           "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
@@ -375418,18 +375492,6 @@
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=1 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=01 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
-        ]
-      },
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
-        "match": [
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
-        ],
-        "noMatch": [
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
-          "clouded-desim: farnpc none (no NPC home)"
         ]
       },
       "^recloud: begun recloud-npc$": {
@@ -375482,14 +375544,6 @@
         ],
         "noMatch": [
           "clouded-desim: farview none (farnpc-visit first)"
-        ]
-      },
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
-        "match": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
-        ],
-        "noMatch": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none"
         ]
       }
     },
@@ -375766,6 +375820,18 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "recloud-poll"
+          ]
+        },
+        "mustMatch": "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)",
+        "hollow": "the NPC home re-cloud was refused (recloud refused / REFUSED): nothing was offered to far, no take to hold or wake",
+        "note": "the until above also ends on a refusal: a refused re-cloud is HOLLOW here, not a FAIL of the farstate order check below (a drop FAIL still reads FAIL there)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "farstate"
           ]
         },
@@ -375830,7 +375896,12 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "no clouding take woke on the 250 m radius", "sameMaxS": 60
+          "hollow": "no clouding take woke on the 250 m radius",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
         },
         "note": "kUnloadDesimFarWake proof: a clouding take woke on the clouding radius"
       },
