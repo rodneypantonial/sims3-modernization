@@ -66,7 +66,7 @@ export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: n
 export const HOLLOW = /^hollow repro: /;
 // a lot-trip step whose lot name matches no lot of the loaded world: the condition under test never happened (2026-12-19
 // v036-npcstall-venue-steam: 'no lot named' FAILed as a product result). Agent texts: FindLotByName (ReproHandlers), FindLot (ControlHandlers).
-export const LOT_MISSING = /^no lot (named|matching) '/;
+export const LOT_MISSING = /^(no lot (named|matching) '|no community lot whose visit test passes for )/;  // 2026-12-19: VisitableLot (ReproHandlers) miss = no target = hollow
 export const stepFailText = (cmd: string, error: unknown): string => {
   const e = String(error).split('\n')[0].slice(0, 300);
   return LOT_MISSING.test(e) ? `hollow repro: step ${cmd}: ${e} (this world has no such lot)` : `repro step ${cmd} failed: ${e}`;
@@ -760,6 +760,8 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(stepFailText('sim_visit_lot', "no lot named 'Deep-Fried Diner'"), "hollow repro: step sim_visit_lot: no lot named 'Deep-Fried Diner' (this world has no such lot)");
 assert.ok(HOLLOW.test(stepFailText('crowd_visit_lot', "no lot matching 'x' (see list_lots)")));
 assert.equal(stepFailText('sim_visit_lot', 'no lot named x'), 'repro step sim_visit_lot failed: no lot named x'); // no quote: not the agent's text
+assert.ok(HOLLOW.test(stepFailText('sim_visit_lot', 'no community lot whose visit test passes for Tiara Angelista')));
+assert.ok(!HOLLOW.test(stepFailText('sim_visit_lot', 'no community lot for Tiara')));
 assert.equal(stepFailText('place_sim', 'no Sim named Bob'), 'repro step place_sim failed: no Sim named Bob');
 console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
 }
