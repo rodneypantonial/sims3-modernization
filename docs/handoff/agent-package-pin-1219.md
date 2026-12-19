@@ -1,7 +1,7 @@
 # Handoff: agent-package-pin-1219 (2026-12-19)
 
 Branch `bugfix/agent-package-pin-1219`, base `merge/rc1219d-prep-1219` @bc42f52eb, reviewed head f255df74c.
-State: WIP. Not gated: no `selftest-all.ts`, no `gate-check.ts`. No game start.
+State: code, docs and static review done (docs/TESTING.md "Agent pin"). Not gated yet: `selftest-all.ts`, then `gate-check.ts`. No game start; the queue.ts wiring is only text-checked and never ran in a live queue.
 
 ## Done
 
@@ -19,5 +19,5 @@ Known limit: a queue.ts that is killed leaves the pinned package in build/, and 
 
 ## For the agent after that
 
-Item 5: PLAN.md, `docs/data/fix-ledger.jsonl`, static review, pre-mortem. Then `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
+Item 5 is done. Left: `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
 `bugfix/clouding-gap-rerun-1219` and `test/clouding-gap-forced-1219` contain f255df74c and need this follow-up. Repeat `git merge-tree --write-tree <branch> HEAD` on the final head.

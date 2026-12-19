@@ -263,3 +263,22 @@ Goal: no skew in the data, while the world stays real. `profile-world.ts` calls 
 Fresh base saves: the agent action `fresh_world` maxes motives and drops temporary negative moodlets for every Sim in the world, repairs broken objects, cleans dirty objects, removes puddles, trash and ash piles, dirty dishes and spoiled food, empties trash cans, puts out fires and drops unpaid bills (no money charged; no Sim reset, relationships, skills or careers untouched). Only the `make-spring-*` repros that write the `-Spring` base saves use it, not every run: once at the start, then after the warm-up while paused, again after 20 s of normal speed, and a final `fresh_world {check: true, fail_if_dirty: true}` while paused fails the repro if anything is still not fresh before the save.
 
 Stuck Sims: every check (`profile-world`, `watchdog`, `repro`, `stuck-scan`, `verify-shortcut`) uses `mayBeStuck` in `tools/harness/stuck-rule.ts`. Loop-by-design jobs (`Watch Door`) and still-by-design states (`Freeze Solid`, `Thaw`, `Pass Out`, `Faint`, `Sleep`, `Nap`) do not count unless the Sim is routing without moving.
+
+## Agent pin (`agentPackage`, 2026-12-19)
+
+A job with `agentPackage` (job, queue level, or `queue.ts --agent-package <path>`, which night-plan.ts passes) runs exactly that ts3agent file. `cycle.ts --restart` gets its sha256 in `TS3_AGENT_PIN`, never rebuilds it, and reads the installed file back; a difference is VOID and stops the queue. An unpinned job and the queue end get the agent from before the pin back. A queue with `gateBranch`, or with "release" in its file name, refuses an agent that is not in builds.json; other queues warn. Code: `tools/harness/agent-pin.ts`, `agentRebuild` and `agentDbProblem` in `tools/builds.ts`.
+
+**Not proven:** the wiring inside queue.ts (install, release, `restartCycle`) is only checked as source text by `agent-pin.ts --self-check`. It has never run in a live queue. The self-check does run the real cycle.ts, with stub builds in a temp root.
+
+**Static review** (2026-12-19, diff bc42f52eb..f860c4142 read in full, no defect found):
+- All three `cycle.ts --restart` calls of queue.ts (start, reload, save-matrix reload) go through `restartCycle`, which sets or clears the pin each time, so a pin cannot leak into the next unpinned job.
+- The session reuse key contains the agent sha, so a running game is not reused for a job with another pin.
+- `ourMods: false` jobs keep the agent and do not set `TS3_VANILLA`, so a pin works there; vanilla queues skip `--agent-package` and refuse a job pin.
+- The smoke child gets the queue-level pin and the option, and the smoke cache key contains the agent sha.
+- milestone.ts and offload-phase0.ts call `cycle.ts --restart` without a pin: unchanged behaviour.
+
+**Pre-mortem:**
+- An old gate or release queue refuses to start: its agent is not registered (the v0.3.5 queues name `ts3agent.package`). Register it under its own name and repin.
+- queue.ts is killed: the pinned package stays in build/, and the next queue takes it as the starting agent (as before). night-plan.ts puts its own copy back.
+- Something writes build/ts3agent.package during a job: the next restart is VOID and the queue stops, by design.
+- The text check passes but the wiring fails live: look for `= the pinned agentPackage (read back)` in the first job log.
