@@ -497,6 +497,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPutAwayDestroyHh = true;   // putawaydestroyhh: putawaydestroy for household and selected Sims too (with putawaydestroy)
         [Tunable] public static bool kFavFoodRange = true;  // favfoodrange (docs/2044): a generated Sim's favorite food can be the first installed one (Bellagian Waffles; EA's roll starts at index 1); not for player-household Sims
         [Tunable] public static bool kVoodooBindWait = true;      // ON by default (2026-12-10 import, docs/500): voodoo Bind's wait for a sleeping Sim ends on cancel or when the sleeper is gone (EaBugs500.cs)
+<<<<<<< HEAD
         [Tunable] public static bool kMarryMoveFunds = true;  // marrymovefunds (docs/2030): after a marriage move the NPC family keeps its funds minus EA's transfer (EA subtracts it from the capped 5000 / 20000 and zeroes the rest); never when the family is or becomes the player's household
         [Tunable] public static bool kMarryMoveFundsHh = true;  // marrymovefundshh, default ON: the player's household (the target) gains EA's transfer, what the family loses, not the share of the capped base; and marrymovefunds when the family is or becomes the player's household
         [Tunable] public static bool kMoveShareGiver = true;  // movesharegiver (docs/2030): both sides of a move-in use the giving household's per-person share (EA caps it by the receiving household on one side); never with the player's household in the move
@@ -514,6 +515,25 @@ namespace Ts3Fixes
         [Tunable] public static bool kBoardingMoveIn = true;  // boardingmovein (docs/2042): a boarding-school pupil that stays in its household is not pulled out of school or instantiated by a move; never household Sims
         [Tunable] public static bool kBoardingMoveInHh = true;   // boardingmoveinhh, default ON: boardingmovein for household pupils too
         [Tunable] public static bool kAutoMoveLotPick = true;  // automovelotpick (docs/2042): the automatic move skips private / player-ownable, apartment and dormitory lots (EA's NPC move-in exclusions); never household, selected or unknown-scope Sims
+=======
+        [Tunable] public static bool kMarryMoveFunds = false;  // marrymovefunds (docs/2030): after a marriage move the NPC family keeps its funds minus EA's transfer (EA subtracts it from the capped 5000 / 20000 and zeroes the rest); never when the family is or becomes the player's household
+        [Tunable] public static bool kMarryMoveFundsHh = false;  // marrymovefundshh, default ON: the player's household (the target) gains EA's transfer, what the family loses, not the share of the capped base; and marrymovefunds when the family is or becomes the player's household
+        [Tunable] public static bool kMoveShareGiver = false;  // movesharegiver (docs/2030): both sides of a move-in use the giving household's per-person share (EA caps it by the receiving household on one side); never with the player's household in the move
+        [Tunable] public static bool kMoveShareGiverHh = false;   // movesharegiverhh: movesharegiver with the player's household in the move too (every marriage and ask-to-move-in)
+        [Tunable] public static bool kInLawMarriedOnly = false;  // inlawmarriedonly (docs/2030): uncle / aunt by marriage and sibling-in-law need a marriage, not a steady or engaged partner; never household, selected or unknown-scope Sims
+        [Tunable] public static bool kInLawMarriedOnlyHh = false;   // inlawmarriedonlyhh: inlawmarriedonly for household and selected Sims too (with inlawmarriedonly)
+        [Tunable] public static bool kNewbornParentLtr = true;  // newbornparentltr (docs/2030): the mother (the Sim who gives birth) reaches Friend with a newborn, as EA does at a home birth; never the father; never lowered; household and selected Sims via newbornparentltrhh (on)
+        [Tunable] public static bool kNewbornParentLtrHh = true;    // newbornparentltrhh: newbornparentltr for household births too (with newbornparentltr)
+        [Tunable] public static bool kPaparazziZeroWeight = false;  // paparazzizeroweight (docs/2030): with every lot weight 0 a paparazzo keeps its lot or goes to a random community lot, not the first lot of LotManager.AllLots; never household, selected or unknown-scope Sims
+        [Tunable] public static bool kPaparazziZeroWeightHh = false;   // paparazzizeroweighthh: paparazzizeroweight for household and selected Sims too (with paparazzizeroweight)
+        [Tunable] public static bool kMarryMoveHomeValue = false;  // marrymovehomevalue (docs/2042): when a marriage moves the whole household into the spouse's home, its vacated home's value is credited (EA: apartments only); never the active household's move
+        [Tunable] public static bool kMarryMoveHomeValueHh = false;   // marrymovehomevaluehh, default ON: marrymovehomevalue for the player's household (every marriage)
+        [Tunable] public static bool kMarryMoveInventory = false;  // marrymoveinventory (docs/2042): a household a marriage or merge empties hands its family and fridge inventory to the other household (EA's BinCommon.MoveInventoryInto, as Edit Town); never with the active household
+        [Tunable] public static bool kMarryMoveInventoryHh = false;   // marrymoveinventoryhh, default ON: marrymoveinventory with the player's household in the move
+        [Tunable] public static bool kBoardingMoveIn = false;  // boardingmovein (docs/2042): a boarding-school pupil that stays in its household is not pulled out of school or instantiated by a move; never household Sims
+        [Tunable] public static bool kBoardingMoveInHh = false;   // boardingmoveinhh, default ON: boardingmovein for household pupils too
+        [Tunable] public static bool kAutoMoveLotPick = false;  // automovelotpick (docs/2042): the automatic move skips private / player-ownable, apartment and dormitory lots (EA's NPC move-in exclusions); never household, selected or unknown-scope Sims
+>>>>>>> bugfix/newborn-mother-only-1219
         [Tunable] public static bool kAutoMoveLotPickHh = false;   // automovelotpickhh (docs/2048), default ON: automovelotpick for the player's Sims moving out automatically
         [Tunable] public static bool kPrivateLotCarpool = true;  // privatelotcarpool (docs/2042): after Move To This Lot every Sim of the household gets EA's carpool and school-bus reschedule (EA: the leader only); never the active household
         [Tunable] public static bool kPrivateLotCarpoolHh = true;   // privatelotcarpoolhh, default ON: privatelotcarpool for the player's household (every Move To This Lot)
