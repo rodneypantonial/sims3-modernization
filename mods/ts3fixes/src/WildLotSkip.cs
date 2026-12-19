@@ -40,6 +40,9 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static readonly WildLotSkipCore sWls = new WildLotSkipCore();
+        // NPCAnimal.ScoreLot is swapped (spawn npcanimalbigpark): MethodInfo.Invoke then throws TargetException, so the scores go
+        // through Bind on the role's own override (DelegateBind.cs; Deer and Raccoon override it)
+        delegate float WlsScoreFn(Lot lot);
         static readonly MethodInfo sWlsScore = typeof(NPCAnimal).GetMethod("ScoreLot", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, new Type[] { typeof(Lot) }, null);
         static int sWlsMinute = -1, sWlsLogged, sWlsLines;
 
@@ -184,11 +187,10 @@ namespace Ts3Fixes
                 if (WlsExempt(s)) { c[4630]++; return pick; }
                 List<Lot> lots = new List<Lot>();
                 List<float> weights = new List<float>();
-                object[] arg = new object[1];
+                WlsScoreFn score = (WlsScoreFn)Bind(typeof(WlsScoreFn), role, BodyOn(role.GetType(), sWlsScore));
                 foreach (Lot l in LotManager.AllLotsWithoutCommonExceptions)
                 {
-                    arg[0] = l;
-                    weights.Add((float)sWlsScore.Invoke(role, arg));
+                    weights.Add(score(l));
                     lots.Add(l);
                 }
                 bool[] skip = new bool[lots.Count];
@@ -243,6 +245,7 @@ namespace Ts3Fixes
             public void SimHook(float minPassed)
             {
                 if (ShortcutOn("wildlotskip")) WlsWalkGuard(((NPCAnimal)(object)this).SimInRole);
+                ScRoleTick((NPCAnimal)(object)this);  // straycap (StrayCap.cs, docs/2051): a deer or raccoon over the cap ends its role
                 SimOrig(minPassed);
             }
             public void SimOrig(float minPassed) { } // NPCAnimal.SimulateRole
@@ -261,6 +264,7 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { PatchCounters()[4630]++; }
                 }
+                ScHerdTick();  // straycap (StrayCap.cs, docs/2051): wild horses over the cap go home first
                 HerdOrig();
             }
             public void HerdOrig() { } // WildHorsePool.HerdBehaviorCallback

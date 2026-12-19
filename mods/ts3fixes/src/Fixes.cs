@@ -110,6 +110,7 @@ namespace Ts3Fixes
             ApplyCastFill();        // CastFill.cs, docs/875 (castfill: Create-a-Style pattern bin fill)
             ApplySwapInvokeDiag();  // SwapInvokeDiag.cs, docs/312 (load-time tuning kSwapInvokeDiag)
             ApplyBlankTns();        // BlankTns.cs, docs/869 (blanktns: names the sender of a blank notice; counts only while off)
+            ApplyNoTraitTips();     // NoTraitTips.cs, docs/2013 (notraittips: TraitTipsManager.ShowTraitTip returns at once while on)
             ApplySpatialCache();
             ApplyFewerPlans();
             ApplyCandidateLoops();
@@ -176,6 +177,7 @@ namespace Ts3Fixes
             ApplyDaycareQuit();       // docs/562 §2 (DaycareQuit.cs)
             ApplyPrivateEyeCase();    // docs/562 §5 (PrivateEyeCase.cs)
             ApplyWeddingCancel();    // docs/563 §1 (WeddingCancel.cs)
+            ApplyDating();           // docs/2050 (DatingFix.cs): datenpcask, jiltbreakup, dateresult, groupmotiveraise, ceremonylisten (+ hh), attractioncallgate, nemesispartner, phonedatecooldown; after ApplyWeddingCancel: jiltbreakup rides on its WcHook
             ApplyGhostSpawnArgs();    // docs/563 §2 (GhostSpawnArgs.cs)
             ApplyMoveInPartner();    // docs/563 §3 (MoveInPartner.cs)
             ApplyReaperFlow();    // docs/563 §4 (ReaperFlow.cs)
@@ -219,6 +221,7 @@ namespace Ts3Fixes
             ApplyPetsLogic();        // docs/572 §13-15 (PetsLogic.cs)
             ApplyPhoneLogic();       // docs/573 §1-6 (PhoneLogic.cs)
             ApplyUniTravelLogic();   // docs/573 §7-9 (UniTravelLogic.cs)
+            ApplyTravelFix1214();    // docs/2052 (TravelFix1214.cs): earlydepcap, vachomerezone, tripbillsmerge, midlifetripmerge, lasttriptime, tripcostreset, dyingtripend, portalboarding
             ApplySmartPhoneGive();   // docs/573 §10-11 (SmartPhoneGive.cs)
             ApplyHouseholdLogic();   // docs/574 §1-3 (HouseholdLogic.cs)
             ApplyWaSkillsLogic();    // docs/574 §4-7 (WaSkillsLogic.cs)
@@ -524,6 +527,8 @@ namespace Ts3Fixes
             ApplyFutureDescendantSize0();   // docs/587 EP4 §9.5
             ApplyJungleGymExitQueue();   // docs/587 EP4 §10.1
             ApplyWildHorseLot();   // docs/587 EP4 §10.2
+            ApplySpawnPop();  // docs/2043: npcanimalbigpark, occultpopdenom, mausoleumghostguard (default ON), EA spawn and population bugs, NPC only
+            ApplyStrayCap();  // docs/2051: straycap (default ON), EA's stray and wild animal pool caps authoritative; trims ride strayleave's and wildlotskip's hooks
             ApplyHarvesterUnripe();   // docs/587 EP4 §10.3
             ApplyHotTubSeatPosture();   // docs/587 EP4 §10.4
             ApplyTeenPartyBreakUp();   // docs/587 EP4 §10.5
@@ -532,11 +537,29 @@ namespace Ts3Fixes
             ApplyOneShotVfx();   // docs/587 EP5 §11.1
             ApplyEpBatch5b();   // docs/587 EP5 §11.2
             ApplyBuffFix();  // docs/2041: fulfilledaxis, zeromoodbuffs, meditatementalcat, singedreact, travelbuffsideeffects (+ hh), EA buff and moodlet bugs
+            ApplySocialRel();  // docs/2026: ltrgainloss, kissmakeupliking, petbffactor, stcdecayoffender, contextswitchfun, petbonushuman, dislikeschildrenvisit (+ hh), EA social and relationship bugs
+            ApplyMathScan();  // docs/2028: consignfeedbackscale, hecklefailscale, ufogemweights, horsethoughtballoon (+ hh), EA chance-scale and weight-list bugs
+            ApplyReactions();  // docs/2029: vampiredangeronenter (off), shycountfilter (off), evilfirelaugh, dancetargetexit, interviewanims, mournguard, heartbrokentravel (+ hh), EA reaction and behaviour bugs
+            ApplySocialAvail();  // docs/2032: saaallgroups, akttfix, juicedromance, frankentopicbot (+ hh), EA social availability bugs
+            ApplyLtwFix();  // docs/2031: ltwcashcount, bsltwguard, ltwretest, ltwrecurse, ltwcountnull, ltwcareerhighest (+ hh), EA lifetime wish bugs
+            ApplyLifeStageFix();  // docs/2037: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (+ hh), lifespantext, EA life-stage bugs
+            ApplyCareerFix();  // docs/2035: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (+ hh), EA career bugs
+            ApplySeasonFix1214();  // docs/2045: kissboothpay, lovetesteroccult, giftodds (off), giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (+ hh), vaccinationfill, EA Seasons bugs
+            ApplyTraitScan();  // docs/2027: traitinheritweight, traitrandomweight, lovestoswimscuba, traitrollconflicts, couchpotatojog, hydrophobicpetpuddle (+ hh), EA trait bugs
             ApplyEpBatch6();   // docs/587 EP6 §12.1
+            ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
+            ApplyAutonomyFix();  // docs/2034: funexittest, bedtimeenergydesire, resortpoolhygiene, decayfreezerestore (+ hh), EA autonomy and motive bugs
             ApplyStoreBatch1();   // docs/587 store §13
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
+            ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
+            ApplyLeftovers();  // docs/2033: traitlearnempty (+ hh), EA bug: an empty target-trait list blocks trait learning
+            ApplyPetFix();  // docs/2038: horsethrowrider, horsemountltr, horsesleepspot, shoostrayroute, littledoggreet, littledoggrowl, litterboxnausea, feedtreatskittish, lazyracing (+ hh), EA pet bugs
+            ApplyFamilyFix();  // docs/2030: marrymovefunds, movesharegiver, inlawmarriedonly, newbornparentltr, paparazzizeroweight (+ hh), EA family-tie, moving-money and paparazzi bugs
+            ApplyMoveFix();  // docs/2042: marrymovehomevalue, marrymoveinventory, boardingmovein, automovelotpick, privatelotcarpool, automoveinventory, kickoutofflot, movebiokeep (+ hh), EA household-move bugs
+            ApplyMoveHang();  // docs/2048: movefinish, movereachguard (+ hh), moveflagkeep, household moves that end in place or never end
             ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
             ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
+            ApplyDeadTuning();  // docs/2024: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (+ hh)
             ApplyAwardKeep();  // docs/546 §11, off by default
             ApplyEventRouteRetry();  // docs/546 §11, docs/548, off by default (ceremonyspot, eventcrowdring, eventrouteretry)
             ApplySimFestKeep();  // docs/546 §11, off by default
@@ -601,10 +624,13 @@ namespace Ts3Fixes
             ApplyMopClaim();           // docs/686 §43 (MopClaim.cs): mopclaim / mopclaimhh / mopclaimlog, mopclaim ON, mopclaimhh and mopclaimlog off (the probe counts either way); swaps Terrain.PuddleInteraction.GetClosestPuddle, Terrain.Mopping.Run
             ApplySibFix();             // docs/950 (SibFix.cs): turnrealwalk, the reproduced docs/905 sibling lead
             ApplyFamilyBath();    // docs/686 §44 (FamilyBath.cs): familybath / familybathhh / familybathlog, familybath and familybathhh ON, familybathlog off (changes an EA rule for household members, never past a player lock); swaps GenericPrivacySituation.OtherSimCanIgnorePrivacy
+            ApplyMoneyFix1214();  // docs/2047 (MoneyFix1214.cs): designerfunds, ON; Interior Designer renovation funds (AvailableFunds, the World funds query, CouldChangeBalance)
             ApplyCloudedBorn();    // docs/370 P2 (CloudedBorn.cs): cloudedborn, off; world-load handler + pre-hooks Lot.MoveIn, LotManager.SelectRandomLotForNPCMoveIn, RealEstateManager.ChooseLot, MovingDialog.Show (inert without native born lots)
             ApplyCloudedVenues();  // docs/370 sec. 43 (CloudedVenues.cs): kCloudedVenues, off; destination page-in hooks
             ApplyCloudedProxy();   // docs/370 sec. 52 (CloudedProxy.cs): pre-hook CareerManager.OnLoadFixup (rabbit-hole job hold; inert without a born proxy row)
             ApplyCloudedRabbitHoleHousehold();   // docs/370 sec. 74 (CloudedRabbitHoleHousehold.cs): job-building reader guards + on-demand page-in (inert while nothing is parked)
+            ApplyFoodData();  // docs/2049 (FoodData.cs): registeradultonly, putawaydestroy (+ hh); ingrpickfirst rides ApplyFood's UseUpIngredientsForOneServing swap; data items at world load
+            ApplyFood();  // docs/2044 (FoodFix.cs): foodenhancekeep, menumavenbuff, naturalcooklearn, vegretchtest, foodstandveg, culinarydiscount, nectarmealstack, restaurantcompanionmeal, butlerfridge (+ hh), favfoodrange; after ApplyCloudedRabbitHoleHousehold: Restaurant.GetCostForSim is swapped once (RhHhCostHook)
             ApplyCloudedRabbitHoleLive();   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs): rabbit-hole query / job-list page-in, GetJob held-Sim guard (inert while no rabbit-hole row is out)
             ApplyUnloadDesim();    // docs/370 sec. 42 (UnloadDesim.cs): unloaddesim, off; pre-hooks SimDescription.Instantiate(Lot|Vector3)/InstantiateOffScreen(Lot), Sim.MakeSimGoHome (inert without born lots)
             ApplyCloudedCensus();  // docs/370 P1 (CloudedCensus.cs): cloudedcensus, off; measurement only, a world-load handler
@@ -724,7 +750,9 @@ namespace Ts3Fixes
             ApplyOldSib1205();    // docs/986 (OldSib1205.cs): gnomegrabwalk (swaps MagicGnomeBase.GrabAngryGnome.Run/Cleanup), snoopleak (PrivateEyeInteractions.SnoopForClues.Run/Cleanup), household gate oldsibhh, disposebase2 (MosquitoRepellent / FVShoppingRegister / ClothingPedestal / PetBowlBottomless.Dispose), all off by default
             ApplySib3Fix1205();   // docs/926 (Sib3Fix1205.cs): gypsyfishpick (swaps GypsyCaravan.GetRandomItem(Sim)), relicregalarm (RelicStoreRegister.Dispose), crowdendalarm (CrowdMonster.ProcessEvent), bowlcosmicalarm (BowlingLane.StopTimers), all off by default
             ApplyAlarmSib1205();  // docs/907 (AlarmSib1205.cs): alarmteardown2 (swaps InteractionInstance.Cleanup, Sprinkler.PlayWithSprinkler.Cleanup), household gate alarmteardown2hh, disposebase3 (PinballMachine / PinballMachineDecades / BBallArcade.Dispose), beehivealarm (BeekeepingBox.ProduceHoney), all off by default
+            ApplyMoveApplyGuard();  // docs/2022 (MoveApplyGuard.cs): moveapplyguard (swaps GameplayMovingModel.Apply), ON
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
+            ApplySimbotWater();   // docs/2025 (SimbotWater.cs): forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (+ hh)
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
 
@@ -2451,6 +2479,15 @@ namespace Ts3Fixes
                 case "stairobjpasshh": return Instantiator.kStairObjPassHh;  // the same for household and selected Sims, off (imported off; acts only with stairobjpass)
                 case "stairreset": return Instantiator.kStairReset;  // ON in the v0.3.4 RC StairNear.cs: a stair walk on stairs that are gone or hidden ends (EA failsafe reset); camera stair mode off after a reset mid-walk
                 case "stairresethh": return Instantiator.kStairResetHh;  // the same for household and selected Sims, off (imported off; acts only with stairreset)
+                case "forcedtraitroom": return Instantiator.kForcedTraitRoom;  // EA bug fix, ON, never household Sims (SimbotWater.cs, docs/2025)
+                case "forcedtraitroomhh": return Instantiator.kForcedTraitRoomHh;  // the same for household and selected Sims, on (EA bug)
+                case "simbotwatergate": return Instantiator.kSimbotWaterGate;  // EA bug fix, ON, never household Sims (SimbotWater.cs, docs/2025)
+                case "simbotwatergatehh": return Instantiator.kSimbotWaterGateHh;  // the same for household and selected Sims, on (EA bug)
+                case "hydrophobicwaterplay": return Instantiator.kHydrophobicWaterPlay;  // EA bug fix, ON, never household Sims (SimbotWater.cs, docs/2025)
+                case "hydrophobicwaterplayhh": return Instantiator.kHydrophobicWaterPlayHh;  // the same for household and selected Sims, on (EA bug)
+                case "mermaidhydrophobic": return Instantiator.kMermaidHydrophobic;  // EA bug fix, ON, never household Sims (SimbotWater.cs, docs/2025)
+                case "mermaidhydrophobichh": return Instantiator.kMermaidHydrophobicHh;  // the same for household and selected Sims, on (EA bug)
+                case "moveapplyguard": return Instantiator.kMoveApplyGuard;  // ON MoveApplyGuard.cs (docs/2022): an exception in GameplayMovingModel.Apply is logged and the Move dialog and "Processing" are closed (EA leaves both up for good); no rollback
                 case "whackwatchnull": return Instantiator.kWhackWatchNull;  // ON in the v0.3.4 RC Stab1205.cs (docs/993): WhackASupernatural.Watch ends like EA's loop condition when the player left during the wait (EA NullReferenceException), every Sim
                 case "horsejumploop": return Instantiator.kHorseJumpLoop;  // ON in the v0.3.4 RC Stab1205.cs (docs/993): a cavaletti Jump that never ran is cleaned up without EA's next-jump continuation (unbounded Cleanup re-entry, StackOverflowException), NPC riders
                 case "horsejumploophh": return Instantiator.kHorseJumpLoopHh;  // the same for household and selected riders
@@ -2648,6 +2685,19 @@ namespace Ts3Fixes
                 case "daycarequit": return Instantiator.kDaycareQuit;
                 case "privateeyecase": return Instantiator.kPrivateEyeCase;
                 case "weddingcancel": return Instantiator.kWeddingCancel;
+                case "datenpcask": return Instantiator.kDateNpcAsk;  // EA bug fix, ON, never household Sims (DatingFix.cs, docs/2050)
+                case "datenpcaskhh": return Instantiator.kDateNpcAskHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "jiltbreakup": return Instantiator.kJiltBreakUp;  // EA bug fix, ON, never household Sims (DatingFix.cs, docs/2050)
+                case "jiltbreakuphh": return Instantiator.kJiltBreakUpHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "dateresult": return Instantiator.kDateResult;  // EA bug fix, ON, never household Sims (DatingFix.cs, docs/2050)
+                case "dateresulthh": return Instantiator.kDateResultHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "groupmotiveraise": return Instantiator.kGroupMotiveRaise;  // EA bug fix, ON, never household Sims (DatingFix.cs, docs/2050)
+                case "groupmotiveraisehh": return Instantiator.kGroupMotiveRaiseHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ceremonylisten": return Instantiator.kCeremonyListen;  // EA bug fix, ON, never household Sims (DatingFix.cs, docs/2050)
+                case "ceremonylistenhh": return Instantiator.kCeremonyListenHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "attractioncallgate": return Instantiator.kAttractionCallGate;  // EA bug fix, ON (DatingFix.cs, docs/2050)
+                case "nemesispartner": return Instantiator.kNemesisPartner;  // EA bug fix, ON (DatingFix.cs, docs/2050)
+                case "phonedatecooldown": return Instantiator.kPhoneDateCooldown;  // EA bug fix, ON (DatingFix.cs, docs/2050)
                 case "ghostspawnargs": return Instantiator.kGhostSpawnArgs;
                 case "moveinpartner": return Instantiator.kMoveInPartner;
                 case "reaperflow": return Instantiator.kReaperFlow;
@@ -2902,6 +2952,14 @@ namespace Ts3Fixes
                 case "resumetns": return Instantiator.kResumeTns;
                 case "unitravelflag": return Instantiator.kUniTravelFlag;
                 case "returnhomealarms": return Instantiator.kReturnHomeAlarms;
+                case "earlydepcap": return Instantiator.kEarlyDepCap;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "vachomerezone": return Instantiator.kVacHomeRezone;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "tripbillsmerge": return Instantiator.kTripBillsMerge;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "midlifetripmerge": return Instantiator.kMidlifeTripMerge;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "lasttriptime": return Instantiator.kLastTripTime;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "tripcostreset": return Instantiator.kTripCostReset;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "dyingtripend": return Instantiator.kDyingTripEnd;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
+                case "portalboarding": return Instantiator.kPortalBoarding;  // EA bug fix, ON, household-only by nature: one switch (TravelFix1214.cs, docs/2052)
                 case "phonefixup": return Instantiator.kPhoneFixUp;
                 case "phonegive": return Instantiator.kPhoneGive;
                 case "wildherdmother": return Instantiator.kWildHerdMother;
@@ -3547,6 +3605,7 @@ namespace Ts3Fixes
                 case "dancefloorlistdiag": return false;  // diagnostics only (DanceFloorDiag.cs, docs/253 §7)
                 case "swapinvokediag": return Instantiator.kSwapInvokeDiag;  // diagnostics only, off (SwapInvokeDiag.cs, docs/312)
                 case "blanktns": return Instantiator.kBlankTns;  // diagnostics only, off (on in betas): a blank notice names its sender (BlankTns.cs, docs/869)
+                case "notraittips": return Instantiator.kNoTraitTips;  // NoTraitTips.cs (docs/2013): EA trait tips not shown, ON proposed
                 case "boatgetoutdiag": return Instantiator.kBoatGetOutDiag;  // diagnostics only, off (BoatGetOutDiag.cs, docs/257 §7)
                 case "boatgetoutguard": return Instantiator.kBoatGetOutGuard;  // EA bug fix, off until the boat-getout-stress queue (BoatGetOutDiag.cs, docs/257 §9)
                 case "unseenoutfitnospin": return Instantiator.kUnseenOutfitNoSpin;
@@ -3566,14 +3625,241 @@ namespace Ts3Fixes
                 case "singedreacthh": return Instantiator.kSingedReactHh;  // the same for household and selected Sims, OFF (routed reactions, A/B first)
                 case "travelbuffsideeffects": return Instantiator.kTravelBuffSideEffects;  // EA bug fix, ON, never household Sims (BuffFix.cs, docs/2041)
                 case "travelbuffsideeffectshh": return Instantiator.kTravelBuffSideEffectsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ltrgainloss": return Instantiator.kLtrGainLoss;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "ltrgainlosshh": return Instantiator.kLtrGainLossHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "kissmakeupliking": return Instantiator.kKissMakeupLiking;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "kissmakeuplikinghh": return Instantiator.kKissMakeupLikingHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "petbffactor": return Instantiator.kPetBffActor;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "petbffactorhh": return Instantiator.kPetBffActorHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "stcdecayoffender": return Instantiator.kStcDecayOffender;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "stcdecayoffenderhh": return Instantiator.kStcDecayOffenderHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "contextswitchfun": return Instantiator.kContextSwitchFun;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "contextswitchfunhh": return Instantiator.kContextSwitchFunHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "petbonushuman": return Instantiator.kPetBonusHuman;  // EA bug fix, ON, never household Sims (SocialRel.cs, docs/2026)
+                case "petbonushumanhh": return Instantiator.kPetBonusHumanHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "dislikeschildrenvisit": return Instantiator.kDislikesChildrenVisit;  // EA bug fix, OFF (intent unclear), never household Sims (SocialRel.cs, docs/2026)
+                case "dislikeschildrenvisithh": return Instantiator.kDislikesChildrenVisitHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "consignfeedbackscale": return Instantiator.kConsignFeedbackScale;  // EA bug fix, ON, never household Sims (MathScan.cs, docs/2028)
+                case "consignfeedbackscalehh": return Instantiator.kConsignFeedbackScaleHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "hecklefailscale": return Instantiator.kHeckleFailScale;  // EA bug fix, ON, never household Sims (MathScan.cs, docs/2028)
+                case "hecklefailscalehh": return Instantiator.kHeckleFailScaleHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ufogemweights": return Instantiator.kUfoGemWeights;  // EA bug fix, ON, never household Sims (MathScan.cs, docs/2028)
+                case "ufogemweightshh": return Instantiator.kUfoGemWeightsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "horsethoughtballoon": return Instantiator.kHorseThoughtBalloon;  // EA bug fix, ON, never household Sims (MathScan.cs, docs/2028)
+                case "horsethoughtballoonhh": return Instantiator.kHorseThoughtBalloonHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "vampiredangeronenter": return Instantiator.kVampireDangerOnEnter;  // EA bug fix, OFF (intent unclear), never household Sims (Reactions.cs, docs/2029)
+                case "vampiredangeronenterhh": return Instantiator.kVampireDangerOnEnterHh;  // the same for household and selected Sims, off (with vampiredangeronenter)
+                case "shycountfilter": return Instantiator.kShyCountFilter;  // EA bug fix, OFF (intent unclear), never household Sims (Reactions.cs, docs/2029)
+                case "shycountfilterhh": return Instantiator.kShyCountFilterHh;  // the same for household and selected Sims, off (intent unclear)
+                case "evilfirelaugh": return Instantiator.kEvilFireLaugh;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
+                case "evilfirelaughhh": return Instantiator.kEvilFireLaughHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "dancetargetexit": return Instantiator.kDanceTargetExit;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
+                case "dancetargetexithh": return Instantiator.kDanceTargetExitHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "interviewanims": return Instantiator.kInterviewAnims;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
+                case "interviewanimshh": return Instantiator.kInterviewAnimsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "mournguard": return Instantiator.kMournGuard;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
+                case "mournguardhh": return Instantiator.kMournGuardHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "heartbrokentravel": return Instantiator.kHeartBrokenTravel;  // EA bug fix, ON, never household Sims (Reactions.cs, docs/2029)
+                case "heartbrokentravelhh": return Instantiator.kHeartBrokenTravelHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "saaallgroups": return Instantiator.kSaaAllGroups;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "saaallgroupshh": return Instantiator.kSaaAllGroupsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "akttfix": return Instantiator.kAkttFix;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "akttfixhh": return Instantiator.kAkttFixHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "juicedromance": return Instantiator.kJuicedRomance;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "juicedromancehh": return Instantiator.kJuicedRomanceHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "frankentopicbot": return Instantiator.kFrankenTopicBot;  // EA bug fix, ON, never household Sims (SocialAvail.cs, docs/2032)
+                case "frankentopicbothh": return Instantiator.kFrankenTopicBotHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ltwcashcount": return Instantiator.kLtwCashCount;  // EA bug fix, ON, display only (LtwFix.cs, docs/2031)
+                case "bsltwguard": return Instantiator.kBsLtwGuard;  // EA bug fix, ON: the no-manager guard for any Sim, the LTW part never household Sims (LtwFix.cs, docs/2031)
+                case "bsltwguardhh": return Instantiator.kBsLtwGuardHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ltwretest": return Instantiator.kLtwRetest;  // EA bug fix, ON, never household Sims (LtwFix.cs, docs/2031)
+                case "ltwretesthh": return Instantiator.kLtwRetestHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "ltwrecurse": return Instantiator.kLtwRecurse;  // EA bug fix, ON, crash guard (LtwFix.cs, docs/2031)
+                case "ltwcountnull": return Instantiator.kLtwCountNull;  // EA bug fix, ON, display only (LtwFix.cs, docs/2031)
+                case "ltwcareerhighest": return Instantiator.kLtwCareerHighest;  // EA bug fix, ON, never household Sims (LtwFix.cs, docs/2031)
+                case "ltwcareerhighesthh": return Instantiator.kLtwCareerHighestHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "resurrectmarryable": return Instantiator.kResurrectMarryable;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "resurrectmarryablehh": return Instantiator.kResurrectMarryableHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "npcageoccult": return Instantiator.kNpcAgeOccult;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "npcageocculthh": return Instantiator.kNpcAgeOccultHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "twingenderdraw": return Instantiator.kTwinGenderDraw;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "twingenderdrawhh": return Instantiator.kTwinGenderDrawHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lifefruitextend": return Instantiator.kLifeFruitExtend;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "lifefruitextendhh": return Instantiator.kLifeFruitExtendHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "tripregnancymerge": return Instantiator.kTripPregnancyMerge;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "tripregnancymergehh": return Instantiator.kTripPregnancyMergeHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "supervampelder": return Instantiator.kSuperVampElder;  // EA bug fix, ON, never household Sims (LifeStageFix.cs, docs/2037)
+                case "supervampelderhh": return Instantiator.kSuperVampElderHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "petaginground": return Instantiator.kPetAgingRound;  // EA bug fix, ON, acts only with petagingroundhh (one setting for every pet) (LifeStageFix.cs, docs/2037)
+                case "petagingroundhh": return Instantiator.kPetAgingRoundHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lifespantext": return Instantiator.kLifeSpanText;  // EA bug fix, ON, options panel text only (LifeStageFix.cs, docs/2037)
+                case "careerclonefresh": return Instantiator.kCareerCloneFresh;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "careerclonefreshhh": return Instantiator.kCareerCloneFreshHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "reportsalarmkeep": return Instantiator.kReportsAlarmKeep;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "reportsalarmkeephh": return Instantiator.kReportsAlarmKeepHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "skillstipendload": return Instantiator.kSkillStipendLoad;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "skillstipendloadhh": return Instantiator.kSkillStipendLoadHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "xplossbuffs": return Instantiator.kXpLossBuffs;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "xplossbuffshh": return Instantiator.kXpLossBuffsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "overmaxgoal": return Instantiator.kOvermaxGoal;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "overmaxgoalhh": return Instantiator.kOvermaxGoalHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "embezzleclamp": return Instantiator.kEmbezzleClamp;  // EA bug fix, ON, never household Sims (CareerFix.cs, docs/2035)
+                case "embezzleclamphh": return Instantiator.kEmbezzleClampHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "horsethrowrider": return Instantiator.kHorseThrowRider;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsethrowriderhh": return Instantiator.kHorseThrowRiderHh;  // the same for household and selected Sims and pets, OFF (balance change for the player's horses: the user decides)
+                case "horsemountltr": return Instantiator.kHorseMountLtr;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsemountltrhh": return Instantiator.kHorseMountLtrHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "horsesleepspot": return Instantiator.kHorseSleepSpot;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "horsesleepspothh": return Instantiator.kHorseSleepSpotHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "shoostrayroute": return Instantiator.kShooStrayRoute;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "shoostrayroutehh": return Instantiator.kShooStrayRouteHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "littledoggreet": return Instantiator.kLittleDogGreet;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "littledoggreethh": return Instantiator.kLittleDogGreetHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "littledoggrowl": return Instantiator.kLittleDogGrowl;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "littledoggrowlhh": return Instantiator.kLittleDogGrowlHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "litterboxnausea": return Instantiator.kLitterBoxNausea;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "litterboxnauseahh": return Instantiator.kLitterBoxNauseaHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "feedtreatskittish": return Instantiator.kFeedTreatSkittish;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "feedtreatskittishhh": return Instantiator.kFeedTreatSkittishHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "lazyracing": return Instantiator.kLazyRacing;  // EA bug fix, ON, never household Sims or pets (PetFix.cs, docs/2038)
+                case "lazyracinghh": return Instantiator.kLazyRacingHh;  // the same for household and selected Sims and pets, on (EA bug, EA's own path)
+                case "kissboothpay": return Instantiator.kKissBoothPay;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "kissboothpayhh": return Instantiator.kKissBoothPayHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "lovetesteroccult": return Instantiator.kLoveTesterOccult;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "lovetesterocculthh": return Instantiator.kLoveTesterOccultHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "giftodds": return Instantiator.kGiftOdds;  // EA tuning fix, OFF (design call), never household Sims (SeasonFix1214.cs, docs/2045)
+                case "giftoddshh": return Instantiator.kGiftOddsHh;  // the same for household and selected Sims, off
+                case "giftpileempty": return Instantiator.kGiftPileEmpty;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "giftpileemptyhh": return Instantiator.kGiftPileEmptyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "snowdayoff": return Instantiator.kSnowDayOff;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "snowdayoffhh": return Instantiator.kSnowDayOffHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "snowballhitchance": return Instantiator.kSnowballHitChance;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "snowballhitchancehh": return Instantiator.kSnowballHitChanceHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "insideoutsidespam": return Instantiator.kInsideOutsideSpam;  // EA bug fix, ON, never household Sims (SeasonFix1214.cs, docs/2045)
+                case "insideoutsidespamhh": return Instantiator.kInsideOutsideSpamHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "vaccinationfill": return Instantiator.kVaccinationFill;  // EA bug fix, ON, moves NPCs only (SeasonFix1214.cs, docs/2045)
+                case "traitinheritweight": return Instantiator.kTraitInheritWeight;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "traitinheritweighthh": return Instantiator.kTraitInheritWeightHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitrandomweight": return Instantiator.kTraitRandomWeight;  // EA data bug fix, ON, the game's own trait rolls only (TraitScan.cs, docs/2027)
+                case "lovestoswimscuba": return Instantiator.kLovesToSwimScuba;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "lovestoswimscubahh": return Instantiator.kLovesToSwimScubaHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitrollconflicts": return Instantiator.kTraitRollConflicts;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "traitrollconflictshh": return Instantiator.kTraitRollConflictsHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "couchpotatojog": return Instantiator.kCouchPotatoJog;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "couchpotatojoghh": return Instantiator.kCouchPotatoJogHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "hydrophobicpetpuddle": return Instantiator.kHydrophobicPetPuddle;  // EA bug fix, ON, never household Sims (TraitScan.cs, docs/2027)
+                case "hydrophobicpetpuddlehh": return Instantiator.kHydrophobicPetPuddleHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "foodenhancekeep": return Instantiator.kFoodEnhanceKeep;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "foodenhancekeephh": return Instantiator.kFoodEnhanceKeepHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "menumavenbuff": return Instantiator.kMenuMavenBuff;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "menumavenbuffhh": return Instantiator.kMenuMavenBuffHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "naturalcooklearn": return Instantiator.kNaturalCookLearn;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "naturalcooklearnhh": return Instantiator.kNaturalCookLearnHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "vegretchtest": return Instantiator.kVegRetchTest;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "vegretchtesthh": return Instantiator.kVegRetchTestHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "foodstandveg": return Instantiator.kFoodStandVeg;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "foodstandveghh": return Instantiator.kFoodStandVegHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "culinarydiscount": return Instantiator.kCulinaryDiscount;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "culinarydiscounthh": return Instantiator.kCulinaryDiscountHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "nectarmealstack": return Instantiator.kNectarMealStack;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "nectarmealstackhh": return Instantiator.kNectarMealStackHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "restaurantcompanionmeal": return Instantiator.kRestaurantCompanionMeal;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "restaurantcompanionmealhh": return Instantiator.kRestaurantCompanionMealHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "butlerfridge": return Instantiator.kButlerFridge;  // EA bug fix, ON, never household Sims (FoodFix.cs, docs/2044)
+                case "butlerfridgehh": return Instantiator.kButlerFridgeHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "icecreamveg": return Instantiator.kIceCreamVeg;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "barcrepes": return Instantiator.kBarCrepes;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "tofuprep": return Instantiator.kTofuPrep;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "venuecostfix": return Instantiator.kVenueCostFix;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "banananectar": return Instantiator.kBananaNectar;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "neverspoil": return Instantiator.kNeverSpoil;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "barfoodflags": return Instantiator.kBarFoodFlags;  // EA data fix, OFF (EA put these foods on the menus on purpose), world load (FoodData.cs, docs/2049)
+                case "adultonlytypo": return Instantiator.kAdultOnlyTypo;  // EA data fix, ON, world load (FoodData.cs, docs/2049)
+                case "ingrpickfirst": return Instantiator.kIngrPickFirst;  // EA bug fix, ON, never household Sims (FoodData.cs, docs/2049)
+                case "ingrpickfirsthh": return Instantiator.kIngrPickFirstHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "registeradultonly": return Instantiator.kRegisterAdultOnly;  // EA bug fix, ON, never household Sims (FoodData.cs, docs/2049)
+                case "registeradultonlyhh": return Instantiator.kRegisterAdultOnlyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "putawaydestroy": return Instantiator.kPutAwayDestroy;  // EA bug fix, ON, never household Sims (FoodData.cs, docs/2049)
+                case "putawaydestroyhh": return Instantiator.kPutAwayDestroyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "favfoodrange": return Instantiator.kFavFoodRange;  // EA bug fix, ON, Sims generated outside a player household (FoodFix.cs, docs/2044)
                 case "voodoobindwait": return Instantiator.kVoodooBindWait;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "saunawoohoopreg": return Instantiator.kSaunaWooHooPreg;  // EA bug fix, ON (EaBugs500.cs, docs/500)
+                case "vampcuretrait": return Instantiator.kVampCureTrait;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
+                case "vampcuretraithh": return Instantiator.kVampCureTraitHh;  // the same for household and selected Sims, on (EA bug, EA's own call)
+                case "curebite": return Instantiator.kCureBite;  // EA bug fix, OFF (design call), never household Sims (OccultFix.cs, docs/2036)
+                case "curebitehh": return Instantiator.kCureBiteHh;  // the same for household and selected Sims, OFF
+                case "zombieflagswap": return Instantiator.kZombieFlagSwap;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
+                case "zombieflagswaphh": return Instantiator.kZombieFlagSwapHh;  // the same for household and selected Sims, on (EA bug, EA's own flag)
+                case "werewolfvoice": return Instantiator.kWerewolfVoice;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
+                case "werewolfvoicehh": return Instantiator.kWerewolfVoiceHh;  // the same for household and selected Sims, on (EA bug, EA's saved pitch only)
+                case "mermaidtimer": return Instantiator.kMermaidTimer;  // EA bug fix, ON, never household Sims (OccultFix.cs, docs/2036)
+                case "mermaidtimerhh": return Instantiator.kMermaidTimerHh;  // the same for household and selected Sims, on (EA bug, EA's own alarm)
+                case "zombiegohomehh": return Instantiator.kZombieGoHomeHh;  // EA bug fix, ON, household and selected Sims only: NPCs keep EA's go-home (OccultFix.cs, docs/2036)
+                case "brainfreezechance": return Instantiator.kBrainFreezeChance;  // EA tuning reading, OFF, every Sim (OccultFix.cs, docs/2036)
+                case "marrymovefunds": return Instantiator.kMarryMoveFunds;  // EA bug fix, ON, never the player's household money (FamilyFix.cs, docs/2030)
+                case "marrymovefundshh": return Instantiator.kMarryMoveFundsHh;  // EA bug fix, ON: the player's household gains what the family loses, and the source side when the family is or becomes the player's household
+                case "movesharegiver": return Instantiator.kMoveShareGiver;  // EA bug fix, ON, never the player's household money (FamilyFix.cs, docs/2030)
+                case "movesharegiverhh": return Instantiator.kMoveShareGiverHh;  // the same with the player's household in the move, on (EA bug, EA's own path)
+                case "inlawmarriedonly": return Instantiator.kInLawMarriedOnly;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "inlawmarriedonlyhh": return Instantiator.kInLawMarriedOnlyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "newbornparentltr": return Instantiator.kNewbornParentLtr;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "newbornparentltrhh": return Instantiator.kNewbornParentLtrHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "paparazzizeroweight": return Instantiator.kPaparazziZeroWeight;  // EA bug fix, ON, never household Sims (FamilyFix.cs, docs/2030)
+                case "paparazzizeroweighthh": return Instantiator.kPaparazziZeroWeightHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "marrymovehomevalue": return Instantiator.kMarryMoveHomeValue;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "marrymovehomevaluehh": return Instantiator.kMarryMoveHomeValueHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "marrymoveinventory": return Instantiator.kMarryMoveInventory;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "marrymoveinventoryhh": return Instantiator.kMarryMoveInventoryHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "boardingmovein": return Instantiator.kBoardingMoveIn;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "boardingmoveinhh": return Instantiator.kBoardingMoveInHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "automovelotpick": return Instantiator.kAutoMoveLotPick;  // EA bug fix, ON, never household, selected or unknown-scope Sims (MoveFix.cs, docs/2042)
+                case "automovelotpickhh": return Instantiator.kAutoMoveLotPickHh;  // the same for household and selected Sims, on (EA's own exclusions; docs/2048)
+                case "privatelotcarpool": return Instantiator.kPrivateLotCarpool;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "privatelotcarpoolhh": return Instantiator.kPrivateLotCarpoolHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "automoveinventory": return Instantiator.kAutoMoveInventory;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "automoveinventoryhh": return Instantiator.kAutoMoveInventoryHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "kickoutofflot": return Instantiator.kKickOutOffLot;  // EA bug fix, OFF (hang risk unproven), never household Sims (MoveFix.cs, docs/2042)
+                case "kickoutofflothh": return Instantiator.kKickOutOffLotHh;  // the same for the active household's move, off
+                case "movebiokeep": return Instantiator.kMoveBioKeep;  // EA bug fix, ON, never household Sims or the active household's move (MoveFix.cs, docs/2042)
+                case "movebiokeephh": return Instantiator.kMoveBioKeepHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "movefinish": return Instantiator.kMoveFinish;  // EA bug fix, ON, never household, selected or unknown-scope Sims (MoveHang.cs, docs/2048)
+                case "movefinishhh": return Instantiator.kMoveFinishHh;  // the same for household and selected Sims, on (EA's own teleport and Exit)
+                case "movereachguard": return Instantiator.kMoveReachGuard;  // EA bug fix, ON, never household, selected or unknown-scope Sims (MoveHang.cs, docs/2048)
+                case "movereachguardhh": return Instantiator.kMoveReachGuardHh;  // the same for household and selected Sims, on (EA's own Exit)
+                case "moveflagkeep": return Instantiator.kMoveFlagKeep;  // EA bug fix, ON, no hh switch: the global moving flag (MoveHang.cs, docs/2048)
+                case "funexittest": return Instantiator.kFunExitTest;  // EA bug fix, OFF (A/B: symptom never seen), never household Sims (AutonomyFix.cs, docs/2034)
+                case "funexittesthh": return Instantiator.kFunExitTestHh;  // the same for household and selected Sims, off (with funexittest)
+                case "bedtimeenergydesire": return Instantiator.kBedtimeEnergyDesire;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "bedtimeenergydesirehh": return Instantiator.kBedtimeEnergyDesireHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "resortpoolhygiene": return Instantiator.kResortPoolHygiene;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "resortpoolhygienehh": return Instantiator.kResortPoolHygieneHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "decayfreezerestore": return Instantiator.kDecayFreezeRestore;  // EA bug fix, ON, never household Sims (AutonomyFix.cs, docs/2034)
+                case "decayfreezerestorehh": return Instantiator.kDecayFreezeRestoreHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "designerfunds": return Instantiator.kDesignerFunds;  // EA bug fix, ON, the player's renovating Sim only, no hh pair (MoneyFix1214.cs, docs/2047)
                 case "lotentrypet": return Instantiator.kLotEntryPet;  // EA bug fix, off in the v0.3.4 RC (EaBugs500.cs, docs/500)
                 case "horselotentry": return Instantiator.kHorseLotEntry;  // EA bug fix, off in the v0.3.4 RC (EaBugs500b.cs, docs/500)
+                case "socialruleties": return Instantiator.kSocialRuleTies;  // EA bug fix, ON, never household Sims (SocialRules.cs, docs/2023)
+                case "socialruletieshh": return Instantiator.kSocialRuleTiesHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "socialdesiretarget": return Instantiator.kSocialDesireTarget;  // EA bug fix, ON, never household Sims (SocialRules.cs, docs/2023)
+                case "socialdesiretargethh": return Instantiator.kSocialDesireTargetHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "traitlearnempty": return Instantiator.kTraitLearnEmpty;  // EA bug fix, ON, never household Sims (Leftovers.cs, docs/2033)
+                case "traitlearnemptyhh": return Instantiator.kTraitLearnEmptyHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "npcanimalbigpark": return Instantiator.kNpcAnimalBigPark;  // EA bug fix, ON, NPC only (SpawnPop.cs, docs/2043)
+                case "occultpopdenom": return Instantiator.kOccultPopDenom;  // EA bug fix, ON, NPC only (SpawnPop.cs, docs/2043)
+                case "mausoleumghostguard": return Instantiator.kMausoleumGhostGuard;  // EA bug fix, ON, no household gate: also keeps a playable ghost out of the NPC household (SpawnPop.cs, docs/2043 §3)
+                case "straycap": return Instantiator.kStrayCap;  // EA cap fix, ON, pet-household animals only (StrayCap.cs, docs/2051)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;
                 case "minihomelot": return Instantiator.kMiniHomeLot;  // EA bug fix, on (MiniHomeLot.cs, docs/266)
+                case "consignskillcurve": return Instantiator.kConsignSkillCurve;  // EA bug fix, ON, never household Sims (DeadTuning.cs, docs/2024)
+                case "consignskillcurvehh": return Instantiator.kConsignSkillCurveHh;  // the same for household and selected Sims, on (EA bug, EA's own tunables)
+                case "studybuffbonus": return Instantiator.kStudyBuffBonus;  // EA bug fix, ON, never household Sims (DeadTuning.cs, docs/2024)
+                case "studybuffbonushh": return Instantiator.kStudyBuffBonusHh;  // the same for household and selected Sims, on (EA bug, EA's own tunables)
+                case "geniusiqboost": return Instantiator.kGeniusIqBoost;  // EA bug fix, ON, never household Sims (DeadTuning.cs, docs/2024)
+                case "geniusiqboosthh": return Instantiator.kGeniusIqBoostHh;  // the same for household and selected Sims, on (EA bug, EA's own tunables)
+                case "lunacychance": return Instantiator.kLunacyChance;  // EA bug fix, ON, never household Sims (DeadTuning.cs, docs/2024)
+                case "lunacychancehh": return Instantiator.kLunacyChanceHh;  // the same for household and selected Sims, on (EA bug, EA's own tunables)
                 case "dancefloorlistguard": return Instantiator.kDanceFloorListGuard;  // EA bug fix, ON in release (Rodney 2026-11-09; DanceFloorDiag.cs, docs/253 §12)
                 case "basementgreet": return Instantiator.kBasementGreet;  // BasementSweep.cs (docs/748): EA's walk-in greeting (Sim.RoomChanged) also on a basement level, NPC visitors, off
                 case "basementgreethh": return Instantiator.kBasementGreetHh;  // BasementSweep.cs (docs/748): the same for household Sims, off

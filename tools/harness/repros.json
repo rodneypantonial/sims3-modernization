@@ -1,5 +1,60 @@
 [
   {
+    "id": "moneyfix1214-check",
+    "bug": "docs/2047: an Interior Designer renovation over budget (kAllowPlayerToUseFamilyFundsToGoOverBudget, shipped True) counts the overspend twice: the buy-mode funds readout (Renovation.AvailableFunds) and the World funds query the catalog asks return budget left + family funds after ChangeBalance already took the overspend from the family funds (budget 1000, family 5000, spend 1500: 4000 shown, 4500 real); CouldChangeBalance locks family-inventory items by FamilyFunds + delta - mBalance (too strict under budget, too loose over it)",
+    "fix": "ts3fixes MoneyFix1214.cs: designerfunds (default on; one switch, no hh pair: only the player's renovating Sim reaches these paths), docs/2047",
+    "save": "any world (arm and status check)",
+    "note": "MoneyFix1214Check 'status' prints the hooks in place and how often a funds readout or lock test differed from EA's this session. The fix is only armed here: no step enters renovation buy mode. The harness does not save.",
+    "expect": "both status lines: hooks=3/3 missed=none errors=0 overbudget-tunable=1 not-found=none; the first ends switches=0, the second switches=1. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "designerfunds": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoneyFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switches=0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "designerfunds": true
+        },
+        "note": "on (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoneyFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=3/3 missed=none, switches=1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "designerfunds": true
+        }
+      }
+    ]
+  },
+  {
     "id": "rewind-s1-smoke-sv",
     "bug": "docs/270 §43 two-level snapshots: S1 = Sunset Valley first-visit load after Play (no skip list, born clouds no lot)",
     "fix": "harness only (queue.ts rewindAt S1)",
@@ -95741,6 +95796,122 @@
     ]
   },
   {
+    "id": "spawnpop-check",
+    "bug": "docs/2043: three EA spawn and population defects (NPC only): NPCAnimal.ScoreLot never weights the first preferred commercial lot type, so deer and raccoons score a big park 1 instead of its tuned weight; story progression's six occult shares divide the occults Collect counts by every household's humans (service NPCs, tourists, aliens, mermaids, servobots, urn ghosts included); the mausoleum field trip spawns a ghost from an urn whose ghost is already out",
+    "fix": "ts3fixes SpawnPop.cs: npcanimalbigpark, occultpopdenom, mausoleumghostguard (default on, NPC only, no hh switch), docs/2043",
+    "save": "any world (arm and status check)",
+    "note": "SpawnPopCheck 'status' prints the hooks in place, how often each fix acted this session and, per occult, n with EA's and the fixed denominator and share at the last evaluation (story progression's next tick fills them). No step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=9/9 errors=0 not-found=none; the first ends switches=000, the second switches=111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "npcanimalbigpark": false,
+          "occultpopdenom": false,
+          "mausoleumghostguard": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SpawnPopCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switches=000"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "npcanimalbigpark": true,
+          "occultpopdenom": true,
+          "mausoleumghostguard": true
+        },
+        "note": "on (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SpawnPopCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=9/9, switches=111"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "npcanimalbigpark": true,
+          "occultpopdenom": true,
+          "mausoleumghostguard": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "straycap-check",
+    "bug": "docs/2051: the stray and wild animal caps of EA's pet pool config (PetPoolConfig.Range[1], which NRaas Register's \"Maximum ...\" settings overwrite) are not authoritative: the hourly stray visit picks any free pool stray, WildHorsePool.HerdBehaviorCallback re-spawns every pool horse not in the world each tick, SpawnNPCUnicorn and GetNPCAnimalDescription ignore the cap, deer and raccoons keep their role after the cap drops, and animals Register could not delete stay in the pet household outside every pool",
+    "fix": "ts3fixes StrayCap.cs: straycap (default on, pet-household animals only, no hh switch): spawn gates in GetStrayForLot / SpawnWildHorse / SpawnNPCUnicorn / GetNPCAnimalDescription, over-cap trims inside EA's own ticks (strayleave's StrayPetHelper and wildlotskip's HerdBehaviorCallback / SimulateRole hooks), one orphan sweep a sim-minute after each world load, docs/2051",
+    "save": "any world (arm and status check)",
+    "note": "StrayCapCheck 'status' prints the hooks in place (4 own swaps), the three EA ticks the trims ride, whether this load's pass ran, and per type cap, pool members, instantiated, spawns blocked, sent home over the cap, orphans sent home; NRaas Register's live maximums when it is installed (read only). With stock caps every count but cap/pool/inst stays 0. No step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=4/4 missed=none rides=3/3 load-pass done=1 errors=0; the first ends switch=0, the second switch=1. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "straycap": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StrayCapCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switch=0 (load-pass done=1 from the load, the switch was on then)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "straycap": true
+        },
+        "note": "on (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StrayCapCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=4/4 missed=none rides=3/3, switch=1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "straycap": true
+        }
+      }
+    ]
+  },
+  {
     "id": "harvesterunripe-check",
     "bug": "The Harvester no longer harvests unripe or dead plants (household-visible) (docs/587 EP4 §10.3)",
     "fix": "ts3fixes EpBatch4bLogic.cs: harvesterunripe (default off), docs/587 EP4 §10.3",
@@ -114662,6 +114833,251 @@
     ]
   },
   {
+    "id": "familyfix-check",
+    "bug": "docs/2030: five EA family-tie, moving-money and paparazzi defects: a marriage move zeroes the NPC family's funds above the 5000 / 20000 cap; the two sides of a move-in use different per-person shares (the receiving household's count on one side); steady and engaged partners are labelled uncle, aunt or sibling-in-law; parents get no relationship with a newborn (only the mother after a home birth); with every lot weight 0 every paparazzo goes to the first lot of LotManager.AllLots",
+    "fix": "ts3fixes FamilyFix.cs: marrymovefunds, movesharegiver, inlawmarriedonly, newbornparentltr, paparazzizeroweight (default on) and their hh switches for household and selected Sims (default on; marrymovefundshh also makes the player's household gain what the NPC family loses in a marriage), docs/2030",
+    "save": "any world (arm and status check)",
+    "note": "FamilyFixCheck 'status' prints the hooks in place (8, two of them uncleguard's side-uncle swaps) and how often each fix acted this session. The five fixes are only armed here; the last step asks EA's moving models for the funds of a marriage and an Ask to Move In (read only, nothing applied). The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=0101010101, the second switches=1111111111. The funds line (read only, no names; skipped on vacation or with no NPC family): pick=qualified, fix-src = funds - EA's source-side transfer and fix-src > ea-src (marrymovefunds); marriage ok=true (marrymovefunds + hh: fix-tgt - tgt-funds = funds - fix-src); move ok=true (movesharegiver). Ball-1214e's pair (66128, 4 members, cap 20000; 25919, 2 members): ea-src=3468 ea-tgt=31919 fix-src=49596 fix-tgt=42451. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": false,
+          "movesharegiver": false,
+          "inlawmarriedonly": false,
+          "newbornparentltr": false,
+          "paparazzizeroweight": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 for each fix (base off, hh at its default on)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": true,
+          "marrymovefundshh": true,
+          "movesharegiver": true,
+          "movesharegiverhh": true,
+          "inlawmarriedonly": true,
+          "inlawmarriedonlyhh": true,
+          "newbornparentltr": true,
+          "newbornparentltrhh": true,
+          "paparazzizeroweight": true,
+          "paparazzizeroweighthh": true
+        },
+        "note": "on, household Sims and the player's household money too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyFixCheck",
+          "args": [
+            "funds"
+          ]
+        },
+        "max": 6000,
+        "note": "read-only probe: EA's marriage and Ask to Move In models, GetHouseholdFunds with the four money switches off, then on (restored after)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovefunds": true,
+          "marrymovefundshh": true,
+          "movesharegiver": true,
+          "movesharegiverhh": true,
+          "inlawmarriedonly": true,
+          "inlawmarriedonlyhh": true,
+          "newbornparentltr": true,
+          "newbornparentltrhh": true,
+          "paparazzizeroweight": true,
+          "paparazzizeroweighthh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "movefix-check",
+    "bug": "docs/2042: seven EA household-move defects: a marriage that moves the player's whole household into the spouse's home credits the vacated home for an apartment only (and charges packed furniture); an emptied household's family and fridge inventory is disposed (Edit Town moves it); every listed boarding-school pupil is pulled out of school or instantiated, the receiving household's own included; the automatic move picks private, apartment and dormitory lots; Move To This Lot reschedules the leader's carpool only; an automatic move hands the movers' inventory to a staying Sim and destroys phones; a household description is erased by a whole-household move; a move out with nobody on the home lot starts no situation",
+    "fix": "ts3fixes MoveFix.cs (+ FamilyFix.cs's GetHouseholdFunds hook): marrymovehomevalue, marrymoveinventory, boardingmovein, automovelotpick, privatelotcarpool, automoveinventory, movebiokeep (default on) and their hh switches (default on; automovelotpickhh added by docs/2048); kickoutofflot and kickoutofflothh default off, docs/2042",
+    "save": "any world (arm and status check)",
+    "note": "MoveFixCheck 'status' prints the hooks in place (8: 7 in MoveFix.cs plus FamilyFix's GetHouseholdFunds hook) and how often each fix acted this session. The fixes are only armed here: no step moves a household. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=0101010101010001, the second switches=1111111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": false,
+          "marrymoveinventory": false,
+          "boardingmovein": false,
+          "automovelotpick": false,
+          "privatelotcarpool": false,
+          "automoveinventory": false,
+          "kickoutofflot": false,
+          "movebiokeep": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 per fix (kickoutofflot 00: its hh is off by default)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": true,
+          "marrymovehomevaluehh": true,
+          "marrymoveinventory": true,
+          "marrymoveinventoryhh": true,
+          "boardingmovein": true,
+          "boardingmoveinhh": true,
+          "automovelotpick": true,
+          "automovelotpickhh": true,
+          "privatelotcarpool": true,
+          "privatelotcarpoolhh": true,
+          "automoveinventory": true,
+          "automoveinventoryhh": true,
+          "kickoutofflot": true,
+          "kickoutofflothh": true,
+          "movebiokeep": true,
+          "movebiokeephh": true
+        },
+        "note": "on, household Sims and the active household's moves too (kickoutofflot armed for the check only)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "marrymovehomevalue": true,
+          "marrymovehomevaluehh": true,
+          "marrymoveinventory": true,
+          "marrymoveinventoryhh": true,
+          "boardingmovein": true,
+          "boardingmoveinhh": true,
+          "automovelotpick": true,
+          "automovelotpickhh": true,
+          "privatelotcarpool": true,
+          "privatelotcarpoolhh": true,
+          "automoveinventory": true,
+          "automoveinventoryhh": true,
+          "kickoutofflot": false,
+          "kickoutofflothh": false,
+          "movebiokeep": true,
+          "movebiokeephh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "movehang-check",
+    "bug": "docs/2048: a household move's walk (MovingSituation) that ends or never ends: a reset, cancel or failed route of the leader ends the move with every mover where it stands (the move counts as done, the household on the street or at the old house); a move stuck in the wave stage, or whose Exit stopped in a child's CleanUp, keeps autonomy off, socials hidden and the moving mark on its Sims for good (Build/Buy, Edit Town, travel and Move refused); an exception in an arrival or wave callback leaves the move alive with nothing to end it; a deleted mover keeps its socials hidden; the marriage move's first group clears the move-in-progress flag while the second still walks",
+    "fix": "ts3fixes MoveHang.cs: movefinish (arrival sweep with EA's GoHereWith timeout teleport, a 30 sim-minute watchdog alarm that ends a move alive past kMoveFinishMinutes 240 with EA's Exit and finishes an exited, never cleaned-up one, the deleted mover's fields), movereachguard (try/catch/finally with EA's Exit around the six arrival and wave callbacks), each with an hh switch (all default on), and moveflagkeep (default on, no hh), docs/2048",
+    "save": "any world (arm and status check)",
+    "note": "MoveHangCheck 'status' prints the hooks in place (8: the 8 Patch calls of ApplyMoveHang), the swaps refused (missed=), the watchdog alarm and its limit, and how often each fix acted this session. The fixes are only armed here: no step moves a household. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 missed=none alarm=on limit=240 errors=0 not-found=none; the first has switches=01010, the second switches=11111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": false,
+          "movereachguard": false,
+          "moveflagkeep": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveHangCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 per fix with an hh switch (the hh switch alone does nothing), moveflagkeep 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": true,
+          "movefinishhh": true,
+          "movereachguard": true,
+          "movereachguardhh": true,
+          "moveflagkeep": true
+        },
+        "note": "on, household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MoveHangCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "movefinish": true,
+          "movefinishhh": true,
+          "movereachguard": true,
+          "movereachguardhh": true,
+          "moveflagkeep": true
+        }
+      }
+    ]
+  },
+  {
     "id": "playpenflags-check",
     "bug": "A playpen busy mark (pick-up, outside play, toddler sync) stays set after a reset or exception mid-run, so the toddler and later adults wait for good (household-visible) (docs/500)",
     "fix": "ts3fixes EaBugs500.cs: playpenflags (default off), docs/500",
@@ -114906,6 +115322,879 @@
     ]
   },
   {
+    "id": "socialrel-check",
+    "bug": "docs/2026: seven EA social and relationship defects: gain multipliers (Nurturing, Super Nanny, Store room sets) scale relationship losses and the midnight decay; Kiss And Make Up / Rebound Kiss roll the liking anew; a pet's autonomous BFF removes the BFF of the wrong Sim; the short-term context decay makes Sim A or the active Sim the offender; the Fun gain / loss for a context switch never fires; pet acceptance bonuses apply to human targets; the Dislikes Children zero is overwritten on visits and at parties",
+    "fix": "ts3fixes SocialRel.cs: ltrgainloss, kissmakeupliking, petbffactor, stcdecayoffender, contextswitchfun, petbonushuman, dislikeschildrenvisit (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2026",
+    "save": "any world (arm and status check)",
+    "note": "SocialRelCheck 'status' prints the hooks in place and how often each fix acted this session. The seven fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=9/9 errors=0 not-found=none; the first ends switches=01010101010101, the second switches=11111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ltrgainloss": false,
+          "kissmakeupliking": false,
+          "petbffactor": false,
+          "stcdecayoffender": false,
+          "contextswitchfun": false,
+          "petbonushuman": false,
+          "dislikeschildrenvisit": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialRelCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ltrgainloss": true,
+          "ltrgainlosshh": true,
+          "kissmakeupliking": true,
+          "kissmakeuplikinghh": true,
+          "petbffactor": true,
+          "petbffactorhh": true,
+          "stcdecayoffender": true,
+          "stcdecayoffenderhh": true,
+          "contextswitchfun": true,
+          "contextswitchfunhh": true,
+          "petbonushuman": true,
+          "petbonushumanhh": true,
+          "dislikeschildrenvisit": true,
+          "dislikeschildrenvisithh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialRelCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=9/9, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ltrgainloss": true,
+          "ltrgainlosshh": true,
+          "kissmakeupliking": true,
+          "kissmakeuplikinghh": true,
+          "petbffactor": true,
+          "petbffactorhh": true,
+          "stcdecayoffender": true,
+          "stcdecayoffenderhh": true,
+          "contextswitchfun": true,
+          "contextswitchfunhh": true,
+          "petbonushuman": true,
+          "petbonushumanhh": true,
+          "dislikeschildrenvisit": true,
+          "dislikeschildrenvisithh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "reactions-check",
+    "bug": "docs/2029: seven EA reaction and behaviour defects: the vampire danger reaction fires when a Sim leaves the vampire's range; Feeling Shy counts babies, toddlers and Sims in other rooms; an Evil Sim who laughed at a fire away from home panics a pulse later; one musician stopping ends dances to other instruments; Interview plays its question animations only on cancel; the Mourn guard of the grave's heartbroken reaction is never true; after travel the HeartBroken broadcaster sits on the heartbroken Sim instead of the ex",
+    "fix": "ts3fixes Reactions.cs: vampiredangeronenter (default off), shycountfilter, evilfirelaugh, dancetargetexit, interviewanims, mournguard, heartbrokentravel (default on) and their hh switches for household and selected Sims (default on except vampiredangeronenterhh), docs/2029",
+    "save": "any world (arm and status check)",
+    "note": "ReactionsCheck 'status' prints the hooks in place and how often each fix acted this session. The seven fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=00000101010101, the second switches=11111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vampiredangeronenter": false,
+          "shycountfilter": false,
+          "evilfirelaugh": false,
+          "dancetargetexit": false,
+          "interviewanims": false,
+          "mournguard": false,
+          "heartbrokentravel": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReactionsCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each, 00 for vampiredangeronenter (its hh switch defaults off)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vampiredangeronenter": true,
+          "vampiredangeronenterhh": true,
+          "shycountfilter": true,
+          "shycountfilterhh": true,
+          "evilfirelaugh": true,
+          "evilfirelaughhh": true,
+          "dancetargetexit": true,
+          "dancetargetexithh": true,
+          "interviewanims": true,
+          "interviewanimshh": true,
+          "mournguard": true,
+          "mournguardhh": true,
+          "heartbrokentravel": true,
+          "heartbrokentravelhh": true
+        },
+        "note": "on, household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReactionsCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vampiredangeronenter": false,
+          "vampiredangeronenterhh": false,
+          "shycountfilter": false,
+          "shycountfilterhh": false,
+          "evilfirelaugh": true,
+          "evilfirelaughhh": true,
+          "dancetargetexit": true,
+          "dancetargetexithh": true,
+          "interviewanims": true,
+          "interviewanimshh": true,
+          "mournguard": true,
+          "mournguardhh": true,
+          "heartbrokentravel": true,
+          "heartbrokentravelhh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "socialavail-check",
+    "bug": "docs/2032: four EA social availability defects: a relationship group that only \"Gr All\" rows of the availability table made (EP10: Disliked, Distant Friend, Ex, Enemy... in Ok, Friendly, Very Friendly, Flirty) gets only those rows' social, not Default's list; a social that needs the target to have a trait (Applaud Vegetarianism, Compliment Cleverness...) skips that test when the actor has the trait; Juiced Kiss / Juiced Make Out have no romance gate (teen and adult); Show Off Features, Talk About Oil Brands and Boast About Computing Power need a bot chip but keep the Frankenstein test no plumbot passes",
+    "fix": "ts3fixes SocialAvail.cs: saaallgroups, akttfix, juicedromance, frankentopicbot (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2032",
+    "save": "any world (arm and status check)",
+    "note": "SocialAvailCheck 'status' prints the hooks in place, the availability table check (the groups only All rows made, with EA's live counts: group socials/Default socials) and how often each fix acted this session. No step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=4/4 build=ok errors=0. allonly and table= are read from EA's live table: the static scan predicts allonly=15 and ok 3/45 (Disliked, DistantFriend, ExSpouse, Ex, Enemy, OldEnemies), friendly 3/48 and veryfriendly 2/37 (Disliked, DistantFriend), flirty 1/14 (Stranger, Disliked, DistantFriend, Enemy, OldEnemies); allonly=0 or other numbers disprove it. The first line ends switches=01010101, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "saaallgroups": false,
+          "akttfix": false,
+          "juicedromance": false,
+          "frankentopicbot": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialAvailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each; the table check is filled on this first call"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "saaallgroups": true,
+          "saaallgroupshh": true,
+          "akttfix": true,
+          "akttfixhh": true,
+          "juicedromance": true,
+          "juicedromancehh": true,
+          "frankentopicbot": true,
+          "frankentopicbothh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialAvailCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=4/4, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "saaallgroups": true,
+          "saaallgroupshh": true,
+          "akttfix": true,
+          "akttfixhh": true,
+          "juicedromance": true,
+          "juicedromancehh": true,
+          "frankentopicbot": true,
+          "frankentopicbothh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "ltwfix-check",
+    "bug": "docs/2031: EA lifetime wish defects: the cash LTW's progress text shows the base number, not the target; a boarding school graduate without a wish manager gets the no-cancel LTW picker and an exception, one with an LTW is asked again; the LTW slot is never retested, so an active-career 'Level 10' LTW of a Sim already at level 10 never completes; TryAddLifetimeWish calls itself without end when no LTW can be picked; the 'Raise $n children' and 'Have $n friends' progress texts skip their checks' guards; 'Reach level 5 in 4 careers' counts the current level, not the highest",
+    "fix": "ts3fixes LtwFix.cs: ltwcashcount, bsltwguard, ltwretest, ltwrecurse, ltwcountnull, ltwcareerhighest (default on) and the hh switches of bsltwguard, ltwretest, ltwcareerhighest for household and selected Sims (default on: EA bugs, EA's own path), docs/2031",
+    "save": "any world (arm and status check)",
+    "note": "LtwFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=9/9 errors=0 not-found=none; the first ends switches=001010001, the second switches=111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ltwcashcount": false,
+          "bsltwguard": false,
+          "ltwretest": false,
+          "ltwrecurse": false,
+          "ltwcountnull": false,
+          "ltwcareerhighest": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LtwFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the base switches read 0, the hh switches 1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ltwcashcount": true,
+          "bsltwguard": true,
+          "bsltwguardhh": true,
+          "ltwretest": true,
+          "ltwretesthh": true,
+          "ltwrecurse": true,
+          "ltwcountnull": true,
+          "ltwcareerhighest": true,
+          "ltwcareerhighesthh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LtwFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=9/9, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ltwcashcount": true,
+          "bsltwguard": true,
+          "bsltwguardhh": true,
+          "ltwretest": true,
+          "ltwretesthh": true,
+          "ltwrecurse": true,
+          "ltwcountnull": true,
+          "ltwcareerhighest": true,
+          "ltwcareerhighesthh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "leftovers-check",
+    "bug": "docs/2033: every shipped social rule has a Trait element, so Relationship.ConsiderLearningAboutTargetSim takes its target-trait arm with an empty list, learns nothing and never reaches the effectiveness and random-trait arms (Chat's 25% random trait never fires)",
+    "fix": "ts3fixes Leftovers.cs: traitlearnempty (default on) and traitlearnemptyhh for household and selected Sims (default on: EA bug, EA's own path; EA runs the method for the active Sim only), docs/2033",
+    "save": "any world (arm and status check)",
+    "note": "LeftoversCheck 'status' prints the hook in place and how often the target-trait arm was skipped this session. The fix is only armed here: no step forces a social. The harness does not save.",
+    "expect": "both status lines: hooks=1/1 errors=0 not-found=none; the first ends switches=01, the second switches=11. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "traitlearnempty": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LeftoversCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "traitlearnempty": true,
+          "traitlearnemptyhh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LeftoversCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=1/1, switches=11"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "traitlearnempty": true,
+          "traitlearnemptyhh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "lifestagefix-check",
+    "bug": "docs/2037: eight EA life-stage defects: a Sim brought back to life stays unmarryable; an age-up without a Sim (NPCs, boarding school) skips the vampire and mermaid steps of the interactive age-up (NPC mermaid teens get no tail); after the doctor's gender reveal twins are the same sex; life fruit past the elder minimum drops a larger stored extension; a pregnancy that began on a trip loses its seed, revealed gender, forced trait, twins chance, ghost flags and the dad's occult at home; a Super Vampire elder dies of old age; pet stage lengths from the options are rounded to 0.1 aging year at load (Epic: 2 or 3 days become 0); the options lifespan text for a level uses the live setting's elder death chance",
+    "fix": "ts3fixes LifeStageFix.cs: resurrectmarryable, npcageoccult, twingenderdraw, lifefruitextend, tripregnancymerge, supervampelder, petaginground (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path; petaginground needs its hh switch); lifespantext (default on, options text only), docs/2037",
+    "save": "any world (arm and status check)",
+    "note": "LifeStageFixCheck 'status' prints the hooks in place, how often each fix acted this session and stuck-unmarryable (loaded Sims that look resurrected and are still not marryable: counted, never repaired). The fixes are only armed here: no step forces a case; petaginground acts at world load. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 errors=0 not-found=none; the first ends switches=010101010101010, the second switches=111111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "resurrectmarryable": false,
+          "npcageoccult": false,
+          "twingenderdraw": false,
+          "lifefruitextend": false,
+          "tripregnancymerge": false,
+          "supervampelder": false,
+          "petaginground": false,
+          "lifespantext": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LifeStageFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pairs read 01, lifespantext 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "resurrectmarryable": true,
+          "resurrectmarryablehh": true,
+          "npcageoccult": true,
+          "npcageocculthh": true,
+          "twingenderdraw": true,
+          "twingenderdrawhh": true,
+          "lifefruitextend": true,
+          "lifefruitextendhh": true,
+          "tripregnancymerge": true,
+          "tripregnancymergehh": true,
+          "supervampelder": true,
+          "supervampelderhh": true,
+          "petaginground": true,
+          "petagingroundhh": true,
+          "lifespantext": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LifeStageFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "resurrectmarryable": true,
+          "resurrectmarryablehh": true,
+          "npcageoccult": true,
+          "npcageocculthh": true,
+          "twingenderdraw": true,
+          "twingenderdrawhh": true,
+          "lifefruitextend": true,
+          "lifefruitextendhh": true,
+          "tripregnancymerge": true,
+          "tripregnancymergehh": true,
+          "supervampelder": true,
+          "supervampelderhh": true,
+          "petaginground": true,
+          "petagingroundhh": true,
+          "lifespantext": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "careerfix-check",
+    "bug": "docs/2035: six EA career defects: Career.Clone / ActiveCareer.Clone share the static career's metric lists and arrays with every Sim of the job (Business, Education, Journalism, Law Enforcement, Fortune Teller, Private Eye, Daycare: each Sim's daily alarm shifts the one array); every second promotion removes the Journalism / Law Enforcement reports alarm; the self-employed weekly stipend alarm is never armed again after a load; Jobtastic and Basil scale career xp losses; the overmax goal adds its initial multiplier (overmax ~15% cheaper than tuned); the campaign-fund theft takes at least 50 and drives the fund negative",
+    "fix": "ts3fixes CareerFix.cs: careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, embezzleclamp (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2035",
+    "save": "any world with working Sims (arm and status check)",
+    "note": "CareerFixCheck 'status' prints the hooks in place, shared-at-load (careers found sharing a container with the static career or another Sim's at the last world load; -1 = no scan), shared-now and unshared (careers given their own copies, load + status), and how often each fix acted this session. The status call unshares as the load does (not while careerclonefresh is off). The other five fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "every status line: hooks=10/10 errors=0 not-found=none; switches=111111111111 at load, 010101010101 off, 111111111111 on; shared-at-load >= 0; the last line shared-now=0. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CareerFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "on at load (the default): shared-at-load is the in-game count, unshared what the load and this call copied"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "careerclonefresh": false,
+          "reportsalarmkeep": false,
+          "skillstipendload": false,
+          "xplossbuffs": false,
+          "overmaxgoal": false,
+          "embezzleclamp": false
+        },
+        "note": "off",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CareerFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each, unshared unchanged"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "careerclonefresh": true,
+          "careerclonefreshhh": true,
+          "reportsalarmkeep": true,
+          "reportsalarmkeephh": true,
+          "skillstipendload": true,
+          "skillstipendloadhh": true,
+          "xplossbuffs": true,
+          "xplossbuffshh": true,
+          "overmaxgoal": true,
+          "overmaxgoalhh": true,
+          "embezzleclamp": true,
+          "embezzleclamphh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CareerFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "on: hooks=10/10, switches all 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CareerFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on again: shared-now=0 (everything in scope was unshared)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "careerclonefresh": true,
+          "careerclonefreshhh": true,
+          "reportsalarmkeep": true,
+          "reportsalarmkeephh": true,
+          "skillstipendload": true,
+          "skillstipendloadhh": true,
+          "xplossbuffs": true,
+          "xplossbuffshh": true,
+          "overmaxgoal": true,
+          "overmaxgoalhh": true,
+          "embezzleclamp": true,
+          "embezzleclamphh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "petfix-check",
+    "bug": "docs/2038: EA pet and horse defects: an untrained horse throws by mood on every mood change and never by liking, an Ornery horse's threshold is gated away; an untrained horse is mounted from the saddle threshold; a horse's failed favourite-spot roll takes the dog weights (a household Sim's bed); Shoo stops when its route fails; a little dog greets at liking 0 and never growls at Let Sniff Hand; the litter box adds the Skittish multiplier; Feed Treat asks the human's Skittish multiplier; a Lazy horse's Racing share is subtracted twice (never gains Racing)",
+    "fix": "ts3fixes PetFix.cs: horsethrowrider, horsemountltr, horsesleepspot, shoostrayroute, littledoggreet, littledoggrowl, litterboxnausea, feedtreatskittish, lazyracing (default on) and their hh switches for household and selected Sims and pets (default on: EA bugs, EA's own path), docs/2038",
+    "save": "any world (arm and status check)",
+    "note": "PetFixCheck 'status' prints the hooks in place and how often each fix acted this session. The nine fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=8/8 mounthook=in errors=0 not-found=none; the first ends switches=000101010101010101 (horsethrowriderhh is off by default), the second switches=111111111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horsethrowrider": false,
+          "horsemountltr": false,
+          "horsesleepspot": false,
+          "shoostrayroute": false,
+          "littledoggreet": false,
+          "littledoggrowl": false,
+          "litterboxnausea": false,
+          "feedtreatskittish": false,
+          "lazyracing": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "off: the switches read 01 each, 00 for horsethrowrider (hh off by default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "horsethrowrider": true,
+          "horsethrowriderhh": true,
+          "horsemountltr": true,
+          "horsemountltrhh": true,
+          "horsesleepspot": true,
+          "horsesleepspothh": true,
+          "shoostrayroute": true,
+          "shoostrayroutehh": true,
+          "littledoggreet": true,
+          "littledoggreethh": true,
+          "littledoggrowl": true,
+          "littledoggrowlhh": true,
+          "litterboxnausea": true,
+          "litterboxnauseahh": true,
+          "feedtreatskittish": true,
+          "feedtreatskittishhh": true,
+          "lazyracing": true,
+          "lazyracinghh": true
+        },
+        "note": "on (the default, horsethrowriderhh too though it is off by default), household Sims and pets too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PetFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=8/8, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horsethrowrider": true,
+          "horsethrowriderhh": false,
+          "horsemountltr": true,
+          "horsemountltrhh": true,
+          "horsesleepspot": true,
+          "horsesleepspothh": true,
+          "shoostrayroute": true,
+          "shoostrayroutehh": true,
+          "littledoggreet": true,
+          "littledoggreethh": true,
+          "littledoggrowl": true,
+          "littledoggrowlhh": true,
+          "litterboxnausea": true,
+          "litterboxnauseahh": true,
+          "feedtreatskittish": true,
+          "feedtreatskittishhh": true,
+          "lazyracing": true,
+          "lazyracinghh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "seasonfix1214-check",
+    "bug": "docs/2045: EA Seasons defects: the kissing booth pays the NPC customer, not the selectable attendant; the love tester's vampire + human and witch + human rules never fire (HasOccultType(None)); the gift pile's shipped shares sum to 1.3 (general gifts unreachable), and OpenNextGift indexes an empty ready list; a snow day is no day off (\"skipped school\") and its flag stays set until the next school morning; the snowball hit chance reads the target's negative traits; the inside/outside event repeats every update under sun protection (allergy rolls); a vaccination session routes the whole request again after the sick NPCs",
+    "fix": "ts3fixes SeasonFix1214.cs: kissboothpay, lovetesteroccult, giftpileempty, snowdayoff, snowballhitchance, insideoutsidespam (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path); giftodds and giftoddshh (default off: design call); vaccinationfill (default on, NPCs only, no hh switch), docs/2045",
+    "save": "any world (arm and status check)",
+    "note": "SeasonFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "three status lines: hooks=11/11 errors=0 not-found=none; the first ends switches=010100010101010 (giftoddshh is off by default), the second switches=111111111111111, the third (defaults) switches=111100111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "kissboothpay": false,
+          "lovetesteroccult": false,
+          "giftodds": false,
+          "giftpileempty": false,
+          "snowdayoff": false,
+          "snowballhitchance": false,
+          "insideoutsidespam": false,
+          "vaccinationfill": false
+        },
+        "waitS": 1,
+        "note": "off first"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each (giftodds 00), vaccinationfill 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "kissboothpay": true,
+          "kissboothpayhh": true,
+          "lovetesteroccult": true,
+          "lovetesterocculthh": true,
+          "giftodds": true,
+          "giftoddshh": true,
+          "giftpileempty": true,
+          "giftpileemptyhh": true,
+          "snowdayoff": true,
+          "snowdayoffhh": true,
+          "snowballhitchance": true,
+          "snowballhitchancehh": true,
+          "insideoutsidespam": true,
+          "insideoutsidespamhh": true,
+          "vaccinationfill": true
+        },
+        "waitS": 1,
+        "note": "on, household Sims too (giftodds as well)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "on: hooks=10/10, switches all 1"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "kissboothpay": true,
+          "kissboothpayhh": true,
+          "lovetesteroccult": true,
+          "lovetesterocculthh": true,
+          "giftodds": false,
+          "giftoddshh": false,
+          "giftpileempty": true,
+          "giftpileemptyhh": true,
+          "snowdayoff": true,
+          "snowdayoffhh": true,
+          "snowballhitchance": true,
+          "snowballhitchancehh": true,
+          "insideoutsidespam": true,
+          "insideoutsidespamhh": true,
+          "vaccinationfill": true
+        },
+        "waitS": 1,
+        "note": "the defaults (giftodds and giftoddshh off)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SeasonFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "defaults"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "kissboothpay": true,
+          "kissboothpayhh": true,
+          "lovetesteroccult": true,
+          "lovetesterocculthh": true,
+          "giftodds": false,
+          "giftoddshh": false,
+          "giftpileempty": true,
+          "giftpileemptyhh": true,
+          "snowdayoff": true,
+          "snowdayoffhh": true,
+          "snowballhitchance": true,
+          "snowballhitchancehh": true,
+          "insideoutsidespam": true,
+          "insideoutsidespamhh": true,
+          "vaccinationfill": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "traitscan-check",
+    "bug": "docs/2027: six EA trait defects: a newborn's inherited trait is drawn with another trait's weight (grandparent / parent weight list built positives first, decoded negatives first); 11 visible traits with RandomWeight 0 are never rolled; losing Loves to Swim never takes back its scuba gain modifier; Good / Mean Spirited, Genius / Clueless pet, Loyal / Independent pet, Friendly / Shy pet and Loves the Cold / Heat can be rolled together; the Couch Potato workout gate is missing on Go Jogging and Jog Here; Hydrophobic dogs play in puddles autonomously",
+    "fix": "ts3fixes TraitScan.cs: traitinheritweight, traitrandomweight, lovestoswimscuba, traitrollconflicts, couchpotatojog, hydrophobicpetpuddle (default on) and the hh switches for household and selected Sims (default on: EA bugs, EA's own path; traitrandomweight has none), docs/2027",
+    "save": "any world (arm and status check)",
+    "note": "TraitScanCheck 'status' prints the hooks in place, the medians traitrandomweight uses and how often each fix acted this session. The six fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=13/13 errors=0 not-found=none, medians 10 for the human traits and 5 for ShyPet; the first ends switches=01001010101, the second switches=11111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "traitinheritweight": false,
+          "traitrandomweight": false,
+          "lovestoswimscuba": false,
+          "traitrollconflicts": false,
+          "couchpotatojog": false,
+          "hydrophobicpetpuddle": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TraitScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pair switches read 01, traitrandomweight 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "traitinheritweight": true,
+          "traitinheritweighthh": true,
+          "traitrandomweight": true,
+          "lovestoswimscuba": true,
+          "lovestoswimscubahh": true,
+          "traitrollconflicts": true,
+          "traitrollconflictshh": true,
+          "couchpotatojog": true,
+          "couchpotatojoghh": true,
+          "hydrophobicpetpuddle": true,
+          "hydrophobicpetpuddlehh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TraitScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=13/13, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "traitinheritweight": true,
+          "traitinheritweighthh": true,
+          "traitrandomweight": true,
+          "lovestoswimscuba": true,
+          "lovestoswimscubahh": true,
+          "traitrollconflicts": true,
+          "traitrollconflictshh": true,
+          "couchpotatojog": true,
+          "couchpotatojoghh": true,
+          "hydrophobicpetpuddle": true,
+          "hydrophobicpetpuddlehh": true
+        }
+      }
+    ]
+  },
+  {
     "id": "saunawoohoopreg-check",
     "bug": "Sauna WooHoo is offered on a visibly pregnant target: EA tests the actor twice (household-visible) (docs/500)",
     "fix": "ts3fixes EaBugs500.cs: saunawoohoopreg (default off), docs/500",
@@ -114987,6 +116276,166 @@
     ]
   },
   {
+    "id": "occultfix-check",
+    "bug": "docs/2036: EA occult defects: a cured vampire keeps VampireHiddenTrait (story progression, children, teens) and turns back at the next live-mode start; The Cure leaves a vampire or werewolf bite that turns the Sim later; a Zombie / PermaZombie swap clears IsZombie; a Werewolf buff that ends without the transformation to human leaves the wolf pitch, and Practice Fight's wolf form gets an old or never-saved pitch back; a household Sim is sent home when its zombie buff ends; Brain Freeze's shipped chances (0.5 / 0.1) are read as percent; every load and instantiation restarts a mermaid's 24-hour Diving Deficiency timer",
+    "fix": "ts3fixes OccultFix.cs: vampcuretrait, zombieflagswap, werewolfvoice, mermaidtimer (default on) and their hh switches (on), curebite and curebitehh (default OFF), zombiegohomehh (on, household and selected Sims only), brainfreezechance (default OFF), docs/2036",
+    "save": "any world (arm and status check)",
+    "note": "OccultFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=12/12 errors=0 not-found=none; the first ends switches=010101010100, the second switches=111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vampcuretrait": false,
+          "vampcuretraithh": true,
+          "curebite": false,
+          "curebitehh": true,
+          "zombieflagswap": false,
+          "zombieflagswaphh": true,
+          "werewolfvoice": false,
+          "werewolfvoicehh": true,
+          "mermaidtimer": false,
+          "mermaidtimerhh": true,
+          "zombiegohomehh": false,
+          "brainfreezechance": false
+        },
+        "note": "off first (hh switches on, so the base switch alone decides)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OccultFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pairs read 01, the two single switches 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vampcuretrait": true,
+          "vampcuretraithh": true,
+          "curebite": true,
+          "curebitehh": true,
+          "zombieflagswap": true,
+          "zombieflagswaphh": true,
+          "werewolfvoice": true,
+          "werewolfvoicehh": true,
+          "mermaidtimer": true,
+          "mermaidtimerhh": true,
+          "zombiegohomehh": true,
+          "brainfreezechance": true
+        },
+        "note": "on, household Sims too, the two default-OFF fixes included",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.OccultFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=12/12, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vampcuretrait": true,
+          "vampcuretraithh": true,
+          "curebite": false,
+          "curebitehh": false,
+          "zombieflagswap": true,
+          "zombieflagswaphh": true,
+          "werewolfvoice": true,
+          "werewolfvoicehh": true,
+          "mermaidtimer": true,
+          "mermaidtimerhh": true,
+          "zombiegohomehh": true,
+          "brainfreezechance": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "autonomyfix-check",
+    "bug": "docs/2034: four EA autonomy and motive defects: the autonomous FunExit test blocks at the user-directed human limits while the exit uses the autonomous (human or pet) ones, and the normal fun exit leaves for a motive the interaction itself satisfies; at bedtime every Energy change, zero or negative included, gets the full sleep desire; the -20/h Hygiene loss of an unchlorinated resort pool never runs (the swim posture freezes Hygiene); SetDecay / RestoreDecay(s) end the decay freeze of Pristine, Stuffed, Sanguine Snack, Short Out and Fairy Aura Failure while the buff stays",
+    "fix": "ts3fixes AutonomyFix.cs: bedtimeenergydesire, resortpoolhygiene, decayfreezerestore (default on), funexittest (default off) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2034",
+    "save": "any world (arm and status check)",
+    "note": "AutonomyFixCheck 'status' prints the hooks in place, the observe-only A/B counters (fun-quick-exits human / pet, bed-picks, other-energy-picks) and how often each fix acted this session; 'reset' zeroes them (one A/B arm). The four fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=9/9 errors=0 not-found=none; the first ends switches=01010101, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "funexittest": false,
+          "bedtimeenergydesire": false,
+          "resortpoolhygiene": false,
+          "decayfreezerestore": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AutonomyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "funexittest": true,
+          "funexittesthh": true,
+          "bedtimeenergydesire": true,
+          "bedtimeenergydesirehh": true,
+          "resortpoolhygiene": true,
+          "resortpoolhygienehh": true,
+          "decayfreezerestore": true,
+          "decayfreezerestorehh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AutonomyFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=9/9, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "funexittest": true,
+          "funexittesthh": true,
+          "bedtimeenergydesire": true,
+          "bedtimeenergydesirehh": true,
+          "resortpoolhygiene": true,
+          "resortpoolhygienehh": true,
+          "decayfreezerestore": true,
+          "decayfreezerestorehh": true
+        }
+      }
+    ]
+  },
+  {
     "id": "lotentrypet-check",
     "bug": "A horse's or pet's failed door plan validates Lot.PlanRouteIntoLot's cache, so every later Sim plans to the mailbox (household-visible) (docs/500)",
     "fix": "ts3fixes EaBugs500.cs: lotentrypet (default off), docs/500",
@@ -115063,6 +116512,77 @@
         "cmd": "patches",
         "args": {
           "lotentrypet": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "socialrules-check",
+    "bug": "docs/2023: Conversation.FindMostSuitableRule takes the first suitable reply rule of two lists that SocialRuleLHS.ParseXML sorts with a comparer that answers 0 for equal priorities and an unstable sort, so the order inside a tie is an accident (a tied pair comes out reversed) and a reply the data lists first can never be picked; also SocialComponent's desired social commodity is one saved field per Sim that is computed for one target and reused for every other Sim",
+    "fix": "ts3fixes SocialRules.cs: socialruleties, socialdesiretarget (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2023",
+    "save": "any world (pure check)",
+    "note": "SocialRulesCheck 'run' puts every rule list in the order a pick between two non-household Sims uses now and reads the lists back (lists, tied, reorderable, first-rule-changes, in-ea-order). 'status' prints the picks in each order and the desired-commodity recomputations. socialdesiretarget is only armed here (its two hooks are in hooks=3/3). The harness does not save.",
+    "expect": "off: 'verdict: BROKEN' with reorderable > 0 and in-ea-order = reorderable. on: 'verdict: FIXED' with in-ea-order=0. status: errors=0 hooks=3/3. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "socialruleties": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialRulesCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's order"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "socialruleties": true,
+          "socialruletieshh": true,
+          "socialdesiretarget": true,
+          "socialdesiretargethh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialRulesCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: the defined order"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SocialRulesCheck",
+          "args": [
+            "status"
+          ]
+        }
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "socialruleties": true,
+          "socialruletieshh": true,
+          "socialdesiretarget": true,
+          "socialdesiretargethh": true
         }
       }
     ]
@@ -228173,6 +229693,158 @@
     ]
   },
   {
+    "id": "notraittips-check",
+    "bug": "EA shows a trait tip (\"X is an Evil Sim, which means ...\") once per trait per save, about 40 of them, so a long save keeps showing these new-player hints (docs/2013)",
+    "fix": "ts3fixes notraittips (NoTraitTips.cs, docs/2013): TraitTipsManager.ShowTraitTip(ulong, Sim) returns at once while on, nothing added to the saved list",
+    "save": "Baseline-BP",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.sTraitTipDisplay.ContainsKey",
+          "args": [
+            "13271263770231522448"
+          ]
+        },
+        "waitS": 60,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.sTraitTipDisplay.ContainsKey",
+            "args": [
+              "13271263770231522448"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "after the post-load settling: the Natural Cook tip text is loaded (else the check is hollow)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.sDisplayedTraitTips.Remove",
+          "args": [
+            "13271263770231522448"
+          ]
+        },
+        "note": "forget a tip this save may have shown already"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kNoTraitTips",
+          "value": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.ShowTraitTip",
+          "args": [
+            "13271263770231522448",
+            "@sim"
+          ]
+        },
+        "waitS": 2,
+        "note": "on: no notice"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.HasTraitTipBeenDisplayed",
+          "args": [
+            "13271263770231522448"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.HasTraitTipBeenDisplayed",
+            "args": [
+              "13271263770231522448"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": false
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5
+        },
+        "note": "on: not shown, nothing added to the saved list"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kNoTraitTips",
+          "value": false
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.ShowTraitTip",
+          "args": [
+            "13271263770231522448",
+            "@sim"
+          ]
+        },
+        "waitS": 2,
+        "note": "off: EA's notice shows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.HasTraitTipBeenDisplayed",
+          "args": [
+            "13271263770231522448"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Sims3.Gameplay.ActorSystems.TraitTipsManager.HasTraitTipBeenDisplayed",
+            "args": [
+              "13271263770231522448"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5
+        },
+        "note": "off: EA showed it and saved it as shown"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kNoTraitTips",
+          "value": true
+        },
+        "waitS": 1
+      }
+    ],
+    "expect": "the tip text is loaded; on: HasTraitTipBeenDisplayed stays false and no notice shows; off: EA's Natural Cook notice shows and HasTraitTipBeenDisplayed is true; no new script errors",
+    "switches": [
+      "notraittips"
+    ]
+  },
+  {
     "id": "memload-bp",
     "bug": "docs/66 §3: memory breakdown at Bridgeport world load, clouding ON vs OFF (never measured)",
     "fix": "harness only (queue key memAtLoad, tools/harness/mem-at-load.ts)",
@@ -252672,6 +254344,658 @@
       }
     ],
     "expect": "ts3native.log holds savestackdump lines of frames other than #0 that fit, none that is OFF, and session totals with off=0"
+  },
+  {
+    "id": "deadtuning-check",
+    "bug": "docs/2024: the consignment, bot shop and potion shop registers build the skill curve of the sale chance from the consign-attempts arrays, so a higher Consignment skill lowers the chance; also the three study buffs' academic performance bonus, the Genius IQ performance multiplier and the Lunacy freak-out chance tunable have no reader",
+    "fix": "ts3fixes DeadTuning.cs: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own tunables), docs/2024",
+    "save": "Baseline-BP",
+    "note": "Forced check of fix 1: DeadTuningCheck 'consign' runs the curve step the three daily alarms run and prints each register's skill term at Consignment level 0 / level 5 and its direction. On: rising (EA's skill arrays). With consignskillcurvehh off: falling (EA's curve from the consign-attempts arrays, the bug). The other three fixes are only armed here (their hooks are in the applied log); 'status' prints their hit counts and the tuned values as the game loaded them (lunacy-chance, study-bonus, genius, class-list).",
+    "expect": "on: three registers rising; hh off: three falling; status errors=0 hooks=6/6. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurve": true,
+          "consignskillcurvehh": true,
+          "studybuffbonus": true,
+          "studybuffbonushh": true,
+          "geniusiqboost": true,
+          "geniusiqboosthh": true,
+          "lunacychance": true,
+          "lunacychancehh": true
+        },
+        "note": "all four fixes, household Sims too (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "on: the skill term rises with the skill",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": false
+        },
+        "note": "every sale roll is for an active-household Sim: without hh the fix is off",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "off: EA's curve, the skill term falls with the skill (the bug)",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/falling BotShopRegister=[0-9.-]+/[0-9.-]+/falling PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/falling errors=0 "
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": true
+        },
+        "note": "back to the default",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "consign"
+          ]
+        },
+        "note": "on again",
+        "mustMatch": "deadtuning: consign ConsignmentRegister=[0-9.-]+/[0-9.-]+/rising BotShopRegister=[0-9.-]+/[0-9.-]+/rising PotionShopConsignmentRegister=[0-9.-]+/[0-9.-]+/rising errors=0 "
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 s live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DeadTuningCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "all five hooks in place, no error",
+        "mustMatch": "deadtuning: status consign-skill-days=[0-9]+ .* errors=0 hooks=6/6 switches=11111111"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignskillcurvehh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "simbotwater-check",
+    "bug": "docs/2025: EA's sites that force one trait ignore TraitManager.AddElement's false answer (wrong hidden flag, a conflicting trait, the trait cap) and make room with a random pick over hidden and reward traits too: a SimBot with Loves To Swim gets no Hydrophobic, angry ghosts never get Hydrophobic or Technophobe, a mummy-curse death or a cursed sarcophagus sleep can take a hidden trait; seven autonomous water tests refuse a SimBot only by the Hydrophobic trait and three later ones (sprinkler, puddle, water balloon) have no gate; a Hydrophobic Sim that becomes a mermaid keeps Hydrophobic",
+    "fix": "ts3fixes SimbotWater.cs: forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (default on) and their hh switches for household and selected Sims (default on: EA bugs), docs/2025",
+    "save": "Baseline-BP",
+    "note": "Arm check. SimbotWaterCheck 'status' prints hooks=n/20 and the counts of natural hits (forced-landed / forced-removed / forced-blocked / forced-failed / cursed-undone / gate-simbot / gate-hydrophobic / mermaid-dropped). No SimBot, mermaid or angry ghost is made here: the rule itself is checked offline (tools/selftest/simbotwater). gate-hydrophobic counts when a Hydrophobic Sim of the save autonomously tests a sprinkler, puddle or water balloon fight.",
+    "expect": "simbotwater: status ... errors=0 hooks=20/20 switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "forcedtraitroom": true,
+          "forcedtraitroomhh": true,
+          "simbotwatergate": true,
+          "simbotwatergatehh": true,
+          "hydrophobicwaterplay": true,
+          "hydrophobicwaterplayhh": true,
+          "mermaidhydrophobic": true,
+          "mermaidhydrophobichh": true
+        },
+        "note": "the four fixes, household Sims too (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "30 s live"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimbotWaterCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "all hooks in, no error",
+        "mustMatch": "simbotwater: status forced-landed=[0-9]+ .* errors=0 hooks=20/20 "
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "forcedtraitroomhh": true,
+          "simbotwatergatehh": true,
+          "hydrophobicwaterplayhh": true,
+          "mermaidhydrophobichh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "mathscan-check",
+    "bug": "docs/2028: four EA chance-scale and weight-list bugs: the consignment positive-feedback chance (0-1 tuning, 0-100 roll: 0.2%-0.7%); the heckle-fail chance added as 0.1 points at five 0-100 sites (Sing-a-Gram, Box of Danger, Box of Mystery); the UFO space gem reward picked with the 5 metal weights (5 of the 10 gems never come); the horse thought balloon chance (75, a percent, in a 0-1 roll: always)",
+    "fix": "ts3fixes MathScan.cs: consignfeedbackscale, hecklefailscale, ufogemweights, horsethoughtballoon (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), docs/2028",
+    "save": "any world (arm and status check)",
+    "note": "MathScanCheck 'status' prints the hooks in place, how often each fix acted this session and the tuning values the game loaded. The four fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=6/6 errors=0 not-found=none consign=0.2/0.6,0.2/0.6,0.2/0.6 bornsalesman=0.3/0.7 heckle=0.1 ufo-gems=10/10 balloon=75 (shipped tuning); the first ends switches=01010101, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": false,
+          "hecklefailscale": false,
+          "ufogemweights": false,
+          "horsethoughtballoon": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MathScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the switches read 01 each"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": true,
+          "consignfeedbackscalehh": true,
+          "hecklefailscale": true,
+          "hecklefailscalehh": true,
+          "ufogemweights": true,
+          "ufogemweightshh": true,
+          "horsethoughtballoon": true,
+          "horsethoughtballoonhh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MathScanCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=6/6, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "consignfeedbackscale": true,
+          "consignfeedbackscalehh": true,
+          "hecklefailscale": true,
+          "hecklefailscalehh": true,
+          "ufogemweights": true,
+          "ufogemweightshh": true,
+          "horsethoughtballoon": true,
+          "horsethoughtballoonhh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "move-apartment-bp",
+    "bug": "player report: the game \"freezes\" after the household moves into an apartment: Household.SetLot fires for the new lot (kLotChosenForActiveHousehold), the move never completes, the sim thread keeps ticking, no script error",
+    "fix": "none yet: repro only. Suspects: GameplayMovingModel.Apply -> Lot.MoveSelectableIntoRoommateLot / MoveIn -> MovingSituation.MoveAllActiveSimsToActiveLot never finishes, or Apply's ProgressDialog (\"Processing\") stays open",
+    "save": "Baseline-BP",
+    "note": "move_active_household (MoveHouseholdHandlers.cs) makes the Move dialog's model calls for a whole-household move without the dialog, so the simulator is not paused during Apply as it is under the dialog. kind house: the lowest-id free furnished lot of the dialog's house list, as both player moves (an unoccupied lot in a custom world; Bridgeport has no University Life apartment lots, mvr-1213a)",
+    "steps": [
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "kind": "house"
+        },
+        "waitS": 1,
+        "note": "queue the move; FAILS when Apply threw or the move was refused (error), or Apply has not returned in 120 s",
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120
+        }
+      },
+      {
+        "cmd": "move_active_household_status",
+        "note": "right after Apply: state, funds, modal, where every Sim is",
+        "mustMatch": "\"state\":\"applied\""
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "let the moving situation walk the household to the new lot"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "note": "FAILS unless the home is the target lot, no modal window is open (a stuck Processing dialog) and no Sim is still in the moving situation",
+        "mustMatch": "\"state\":\"applied\"",
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "home_is_target",
+              "equals": true
+            },
+            {
+              "path": "modal",
+              "equals": false
+            },
+            {
+              "path": "moving",
+              "equals": 0
+            },
+            {
+              "path": "moving_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60
+        }
+      }
+    ],
+    "expect": "Apply returns (state applied, no error); 90-150 s later the household's home is the target apartment, no modal window is open, moving 0 and moving_in_progress false. A FAIL at step 1 = Apply threw / never returned; at step 4 = the move never completed (the player's freeze): the last answer's modal_title and each Sim's lot / interaction say where it hangs"
+  },
+  {
+    "id": "datingfix-check",
+    "bug": "docs/2050: eight EA dating and break-up defects: a date an NPC asked for is led by the NPC and never scored (no Great / Bad Date, cooldown, date count or liking); Cancel Wedding leaves the pair Fiance(e) without partners; dates between two household Sims get no Great / Bad Date; joining a group sets Fun and Social to 10; an attracted NPC calls for dates at any liking, as an enemy or in the bad-date cooldown; Declare Nemesis on a partner, fiance(e) or spouse is a hidden break-up; the phone's Ask on Date exempts the receiver's Hopeless Romantic, not the caller's; a loaded wedding ceremony loses its ring-Sim-died and arch listeners",
+    "fix": "ts3fixes DatingFix.cs: datenpcask, jiltbreakup, dateresult, groupmotiveraise, ceremonylisten (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), attractioncallgate, nemesispartner, phonedatecooldown (default on, an NPC call gate and two menu tests), docs/2050",
+    "save": "any world (arm and status check)",
+    "note": "DatingFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=7/7 missed=none wc-hook=1 errors=0 not-found=none; the first ends switches=0101010101000, the second switches=1111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": false,
+          "jiltbreakup": false,
+          "dateresult": false,
+          "groupmotiveraise": false,
+          "ceremonylisten": false,
+          "attractioncallgate": false,
+          "nemesispartner": false,
+          "phonedatecooldown": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DatingFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pairs read 01, the singles 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": true,
+          "datenpcaskhh": true,
+          "jiltbreakup": true,
+          "jiltbreakuphh": true,
+          "dateresult": true,
+          "dateresulthh": true,
+          "groupmotiveraise": true,
+          "groupmotiveraisehh": true,
+          "ceremonylisten": true,
+          "ceremonylistenhh": true,
+          "attractioncallgate": true,
+          "nemesispartner": true,
+          "phonedatecooldown": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.DatingFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=7/7 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "datenpcask": true,
+          "datenpcaskhh": true,
+          "jiltbreakup": true,
+          "jiltbreakuphh": true,
+          "dateresult": true,
+          "dateresulthh": true,
+          "groupmotiveraise": true,
+          "groupmotiveraisehh": true,
+          "ceremonylisten": true,
+          "ceremonylistenhh": true,
+          "attractioncallgate": true,
+          "nemesispartner": true,
+          "phonedatecooldown": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "travelfix1214-check",
+    "bug": "docs/2052: eight EA travel defects: early leavers count nowhere during a trip (household cap of 8 broken); a rezoned vacation home is refunded on every trip and stays on the bills; trip bills (restaurant, bar, Eiffel Tower) are lost on the return; midlife crisis records of a trip are lost and a repeat visit keeps the last trip's; the last-trip day is never set, so 'N days since last trip' wish and challenge nodes are always thrown away; a reset before boarding keeps the trip cost or tuition; a dying Sim on the trip-over night adds the days twice and shows 'trip over' without a return; the time portal's boarding check skips the Sim who travels",
+    "fix": "ts3fixes TravelFix1214.cs: earlydepcap, vachomerezone, tripbillsmerge, midlifetripmerge, lasttriptime, tripcostreset, dyingtripend, portalboarding (default on, one switch each: only the active household travels), docs/2052",
+    "save": "any world (arm and status check)",
+    "note": "TravelFix1214Check 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step travels or forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=11/11 missed=none errors=0 not-found=none; the first ends switches=00000000, the second switches=11111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": false,
+          "vachomerezone": false,
+          "tripbillsmerge": false,
+          "midlifetripmerge": false,
+          "lasttriptime": false,
+          "tripcostreset": false,
+          "dyingtripend": false,
+          "portalboarding": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switches all 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": true,
+          "vachomerezone": true,
+          "tripbillsmerge": true,
+          "midlifetripmerge": true,
+          "lasttriptime": true,
+          "tripcostreset": true,
+          "dyingtripend": true,
+          "portalboarding": true
+        },
+        "note": "on (the default)",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.TravelFix1214Check",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=11/11 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "earlydepcap": true,
+          "vachomerezone": true,
+          "tripbillsmerge": true,
+          "midlifetripmerge": true,
+          "lasttriptime": true,
+          "tripcostreset": true,
+          "dyingtripend": true,
+          "portalboarding": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "foodfix-check",
+    "bug": "docs/2044: ten EA food defects: enhancing food drops the Menu Maven / EfficientChip tier and the Star Chef factor; a Menu Maven meal's buff strength stays at the lower tier; Natural Cook learns no recipe of level 2+ by eating (shipped rate 0.50); a vegetarian retches at a meat-free recipe cooked by a non-vegetarian; an autonomous food-stand buy gives a vegetarian meat; the Culinary all-restaurants discount is lost above its level; a meal on Good Nectar takes the nectar's bonus twice; a vampire dining companion gets Meal instead of Sated; generated Sims never get the first favorite food; a butler never cooks with the employer's fridge",
+    "fix": "ts3fixes FoodFix.cs: foodenhancekeep, menumavenbuff, naturalcooklearn, vegretchtest, foodstandveg, culinarydiscount, nectarmealstack, restaurantcompanionmeal, butlerfridge (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path), favfoodrange (default on, generation only), docs/2044",
+    "save": "any world (arm and status check)",
+    "note": "FoodFixCheck 'status' prints the hooks in place and how often each fix acted this session. The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=12/12 missed=none errors=0 not-found=none; the first ends switches=0101010101010101010, the second switches=1111111111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": false,
+          "menumavenbuff": false,
+          "naturalcooklearn": false,
+          "vegretchtest": false,
+          "foodstandveg": false,
+          "culinarydiscount": false,
+          "nectarmealstack": false,
+          "restaurantcompanionmeal": false,
+          "butlerfridge": false,
+          "favfoodrange": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: the pairs read 01, favfoodrange 0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": true,
+          "foodenhancekeephh": true,
+          "menumavenbuff": true,
+          "menumavenbuffhh": true,
+          "naturalcooklearn": true,
+          "naturalcooklearnhh": true,
+          "vegretchtest": true,
+          "vegretchtesthh": true,
+          "foodstandveg": true,
+          "foodstandveghh": true,
+          "culinarydiscount": true,
+          "culinarydiscounthh": true,
+          "nectarmealstack": true,
+          "nectarmealstackhh": true,
+          "restaurantcompanionmeal": true,
+          "restaurantcompanionmealhh": true,
+          "butlerfridge": true,
+          "butlerfridgehh": true,
+          "favfoodrange": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=12/12 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": true,
+          "foodenhancekeephh": true,
+          "menumavenbuff": true,
+          "menumavenbuffhh": true,
+          "naturalcooklearn": true,
+          "naturalcooklearnhh": true,
+          "vegretchtest": true,
+          "vegretchtesthh": true,
+          "foodstandveg": true,
+          "foodstandveghh": true,
+          "culinarydiscount": true,
+          "culinarydiscounthh": true,
+          "nectarmealstack": true,
+          "nectarmealstackhh": true,
+          "restaurantcompanionmeal": true,
+          "restaurantcompanionmealhh": true,
+          "butlerfridge": true,
+          "butlerfridgehh": true,
+          "favfoodrange": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "fooddata-check",
+    "bug": "docs/2049: EA food data and leftovers defects: stand ice creams not vegetarian, bar menus list \"Crepes\" (key \"Crepe\"), TofuDog / TriTipTofuSteak prepped with hot dog / steak props (VegetarianDimSum with fish), six recipes at the placeholder VenueCost 8, Banana nectar value 0, four stand foods never spoil, bar menu foods with no serving flag, MacAndCheese / AutumnSalad / BellagianWaffles adult-only by a column typo; cooking takes the first ingredient match (a general slot eats a specific slot's item, valuables and inedible items go in); registers sell adult-only food to teens, children and pregnant Sims; leftovers put away on an owned lot with no fridge inventory are destroyed",
+    "fix": "ts3fixes FoodData.cs: icecreamveg, barcrepes, tofuprep, venuecostfix, banananectar, neverspoil, barfoodflags, adultonlytypo (data, default on, applied at world load while the value is EA's shipped one); ingrpickfirst (rides FoodFix.cs's UseUpIngredientsForOneServing swap), registeradultonly, putawaydestroy (default on) and their hh switches for household and selected Sims (default on: EA bugs, EA's own path)",
+    "save": "any world (arm and status check)",
+    "note": "FoodDataCheck 'status' prints the hooks in place, how often each code fix acted this session and per data item fixed/skipped/errors since the game started (the world load before the first step applied them; switching a data item off later does not undo it). The fixes are only armed here: no step forces a case. The harness does not save.",
+    "expect": "both status lines: hooks=3/3 missed=none use-hook=1 errors=0 not-found=none, each data item x/0/0 (full install: icecreamveg=4 barcrepes=9 tofuprep=3 venuecostfix=6 banananectar=1 neverspoil=4 barfoodflags=19 adultonlytypo=3; fewer with packs missing); the first ends switches=00000000010101, the second switches=11111111111111. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": false,
+          "barcrepes": false,
+          "tofuprep": false,
+          "venuecostfix": false,
+          "banananectar": false,
+          "neverspoil": false,
+          "barfoodflags": false,
+          "adultonlytypo": false,
+          "ingrpickfirst": false,
+          "registeradultonly": false,
+          "putawaydestroy": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: data items 0, the pairs read 01"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": true,
+          "barcrepes": true,
+          "tofuprep": true,
+          "venuecostfix": true,
+          "banananectar": true,
+          "neverspoil": true,
+          "barfoodflags": true,
+          "adultonlytypo": true,
+          "ingrpickfirst": true,
+          "ingrpickfirsthh": true,
+          "registeradultonly": true,
+          "registeradultonlyhh": true,
+          "putawaydestroy": true,
+          "putawaydestroyhh": true
+        },
+        "note": "on (the default), household Sims too",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "on: hooks=3/3 missed=none, switches all 1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": true,
+          "barcrepes": true,
+          "tofuprep": true,
+          "venuecostfix": true,
+          "banananectar": true,
+          "neverspoil": true,
+          "barfoodflags": true,
+          "adultonlytypo": true,
+          "ingrpickfirst": true,
+          "ingrpickfirsthh": true,
+          "registeradultonly": true,
+          "registeradultonlyhh": true,
+          "putawaydestroy": true,
+          "putawaydestroyhh": true
+        }
+      }
+    ]
   },
   {
     "id": "sweep-ep1",
