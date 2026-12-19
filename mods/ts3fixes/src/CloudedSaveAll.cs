@@ -94,12 +94,15 @@ namespace Ts3Fixes
         {
             if (sScRunning != 0)
             {
-                if (sRcJob != null) return;
-                ulong id = sScRunning; sScRunning = 0;
+                ulong id = sScRunning;
+                string op = "recloud:0x" + id.ToString("X16");
+                if (sRcJob == op) return;
+                sScRunning = 0;
+                string ans = RcAnswerOf(op);
                 long first; sScFirst.TryGetValue(id, out first);
-                int a = SaveAllCore.After(sRcJobAnswer, first, CbNowUs());
+                int a = SaveAllCore.After(ans, first, CbNowUs());
                 if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame
-                else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + sRcJobAnswer); }
+                else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + ans); }
                 if (sScQueue.Count == 0)
                     DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused));
                 return;

@@ -2513,7 +2513,7 @@ namespace Ts3Fixes
 
         // >>> docs/405 §9 kCloudedDestroyGate: our own destroy loops raise the native-event depth (CbPageIn / flush asks inside wait
         // for the next CbStep, NevDefers); the native destroy's only managed entry is event 0x13, gated at World.OnObjectPendingDestruction
-        const int kDgDeferred = 6271, kEvrHanded = 6272, kEvrDone = 6273, kEvrRefused = 6274;
+        const int kDgDeferred = 6271, kEvrHanded = 6272, kEvrDone = 6273, kEvrRefused = 6274, kRcAnsKept = 9580;
         static string CbDestroyEnter() { return CloudedReentryCore.DestroyEnter(Instantiator.kCloudedDestroyGate, sCbNativeEv); }
         static void CbDestroyLeave(string t) { CloudedReentryCore.DestroyLeave(t, sCbNativeEv); }
         static void CbDestroyGated(GameObject g) { string t = CbDestroyEnter(); try { g.Destroy(); } finally { CbDestroyLeave(t); } }
@@ -2525,7 +2525,7 @@ namespace Ts3Fixes
         static readonly List<ulong> sEvrKept = new List<ulong>(), sEvrQueue = new List<ulong>();
         static ulong sEvrRunning;
         static bool sEvrPlacing;   // the mark ran on a load where EA places its required venues (new game, its own gate)
-        static long sEvrFirst, sEvrDue;
+        static long sEvrFirst, sEvrDue, sEvrGiven;
         static void EvrQueue()
         {
             if (!CloudedReentryCore.EpQueue(Instantiator.kCloudedEpVenueRecloud, sEvrPlacing, true, sEvrKept.Count)) return;
@@ -2534,27 +2534,29 @@ namespace Ts3Fixes
             CbEnsureTask();
         }
         static string sEvrJob;   // the op string we handed (another holder of sRcJob means ours ended)
-        static bool sEvrLost;    // this lot's answer was already lost once to a concurrent job (CloudedReentryCore.EpAfter)
+        static bool sEvrLost;    // this lot's job already ended once without an answer (CloudedReentryCore.EpAfter)
         static void EvrStep()
         {
             if (sEvrRunning != 0)
             {
                 ulong id = sEvrRunning;
-                int a = CloudedReentryCore.EpAfter(sRcJob != null, sRcJob == sEvrJob, CbIndex(id) >= 0 || RcIsOut(id), sEvrLost,
-                    sRcJob == null ? SaveAllCore.After(sRcJobAnswer, sEvrFirst, CbNowUs()) : 1);
+                bool ours = sRcJob == sEvrJob;
+                string ans = ours ? null : RcAnswerOf(sEvrJob);
+                bool lost = ans == null;
+                int a = CloudedReentryCore.EpAfter(ours, CbIndex(id) >= 0 || RcIsOut(id), !lost, sEvrLost, SaveAllCore.After(ans, sEvrFirst, CbNowUs()));
                 if (a == 3) return;
-                bool lost = sRcJob != null;
                 sEvrRunning = 0; sEvrJob = null;
                 if (a == 0) PatchCounters()[kEvrDone]++;
                 else if (a == 2) { if (lost) sEvrLost = true; sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + (lost ? 1 : RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst)); return; }
                 else PatchCounters()[kEvrRefused]++;
-                DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + (lost ? "answer lost to " + sRcJob : sRcJobAnswer)));
+                DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : "stays in: " + (lost ? "answer lost to " + (sRcJob ?? "none") : ans)));
                 return;
             }
             if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sSaveBarrier || SaveInProgress(), sEvrDue, CbNowUs())) return;
             ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
-            if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; return; }
-            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; }   // a fresh lot (not a retry)
+            if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; sEvrDue = 0; return; }   // the next lot is a fresh one
+            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; sEvrGiven = 0; }   // a fresh lot (not a retry)
+            else { long back = CloudedReentryCore.GiveBack(sEvrDue, sEvrGiven, CbNowUs()); sEvrFirst += back; sEvrGiven += back; }
             sEvrDue = 0;
             sEvrRunning = next; PatchCounters()[kEvrHanded]++;
             sEvrJob = "recloud:0x" + next.ToString("X16");

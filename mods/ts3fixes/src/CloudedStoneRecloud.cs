@@ -52,8 +52,9 @@ namespace Ts3Fixes
         {
             if (sStRcLot != 0)
             {
-                if (sRcJob != null) return;
-                string ans = sRcJobAnswer ?? "recloud: out";
+                string op = "recloud:0x" + sStRcLot.ToString("X16");
+                if (sRcJob == op) return;
+                string ans = RcAnswerOf(op) ?? "recloud: out";
                 sStRcLast += " answer " + ans;   // the fed line stays in front: "fed kind=.. answer recloud: .."
                 CbDiag("stonercl: " + sStRcLast);
                 sRcKeepWant.Remove(sStRcLot);
