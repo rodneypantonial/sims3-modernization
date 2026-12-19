@@ -177,7 +177,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
   // allLots (vacation worlds: the arrival fill pages every lot in, 0 clouded at start in china-rb / france-rb 12-18): every listed lot joins, clouded or paged in
-  if (a.allLots) a = { ...a, onlyLots: lots.result.map((l: { id: unknown }) => String(l.id)) };
+  if (a.allLots) { const want = a.onlyLots?.map(x => BigInt(x)); a = { ...a, onlyLots: lots.result.map((l: { id: unknown }) => String(l.id)).filter((id: string) => !want || want.includes(BigInt(id))) }; }   // allLots + onlyLots = just those listed lots, paged in or not (single-lot decider)
   const only = onlyFilter(clouded, a.onlyLots);
   // precheck.ts (docs/400): the facts a job's `needs` read, before the first page-in (queue.ts stops the child at HOLLOW-PRE)
   d.out(`precheck: cloudableLots=${clouded.length}`);
