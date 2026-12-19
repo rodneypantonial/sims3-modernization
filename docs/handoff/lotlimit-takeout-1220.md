@@ -28,3 +28,8 @@ Repro `clouding-worldquit-reset-sv` appended to repros.json; queue `tools/harnes
 (job worldquit-reset, dry run exit 0); fix-ledger row. queue.ts logForbid is per line, so no session-2 window: the check is
 value_check handed2 (6272) atMost 0 after 150 s in session 2. No `mark skipped world` logRequire: CloudedBorn.cs logs it only
 when the save load reads 0 manifest lots (n == 0) and session 1 writes a manifest.
+
+## Next (handed over at the context limit, 2026-12-20)
+Step 4 not started: selftest-all (pid 5804, base 432e3fe13) and gate-check of bugfix/recskip-census-1220 (pid 10760) were
+running. Wait with ONE background `node tools/harness/waitfor.ts no-proc <args> --timeout 2h` (kinds: log|pid-exit|no-proc|...;
+no sleeps over 60 s), check twice 10 s apart, then selftest-all --base 75a37317a, gate-check, push, ls-remote. Then step 5.
