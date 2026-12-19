@@ -38,6 +38,7 @@ namespace Ts3Fixes
             static ObjectGuid sTask;      // the queued task: a world quit kills it unrun, so a plain "queued" flag would stay set and the panel would never rebuild again
             static bool sRunning;
             static BuffGridTickCore sCore;
+            static bool sOrigCalled;  // the original was entered for this event: a throw from it is EA's, never run it a second time
             static BuffGridTickHook sSelf;  // the real hooked SimDisplay (this of the last ChangedHook): the original reads this.mHudModel, so a fresh dummy object cannot call it
 
             // the model SimInfo.OnBuffsChanged itself calls (the PR compiled Responder.Instance.HudModel; the static read names HudController.Instance.Model, which does not compile here: unverified which one the live game uses, same object per the PR), through the interface (a cast to the gameplay HudModel would
@@ -58,7 +59,7 @@ namespace Ts3Fixes
                 c.QueueWatch = delegate { Simulator.AddObject(new LoopTask(Watch)); };
                 c.Count = delegate(int k) { PatchCounters()[kBgtQueued + k]++; };
                 c.Current = delegate { IHudModel hm = Model(); return hm == null ? null : hm.GetCurrentSimInfo(); };
-                c.RebuildNow = delegate(object i) { BuffGridTickHook self = sSelf; if (self != null) self.ChangedOrig((SimInfo)i); };  // no event seen yet: nothing to call, the rebuild is skipped
+                c.RebuildNow = delegate(object i) { BuffGridTickHook self = sSelf; sOrigCalled = true; if (self != null && (sBgtInstance == null || ReferenceEquals(sBgtInstance.GetValue(null), self))) self.ChangedOrig((SimInfo)i); };  // no event seen yet: nothing to call, the rebuild is skipped
                 c.Update = delegate(object i)
                 {
                     IHudModel hm = Model();
@@ -78,9 +79,11 @@ namespace Ts3Fixes
 
             public void ChangedHook(SimInfo info)
             {
-                sSelf = this;
+                sSelf = this; sOrigCalled = false;
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
-                Core().Changed(info);
+                try { Core().Changed(info); }
+                catch (ResetException) { throw; }
+                catch (Exception) { PatchCounters()[kBgtFailed]++; if (sOrigCalled) throw; ChangedOrig(info); }  // our fault: the game's own rebuild; its own throw goes on as it was
             }
 
             static void Run()
