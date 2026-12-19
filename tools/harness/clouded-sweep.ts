@@ -48,7 +48,7 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
@@ -176,6 +176,8 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   clouded.sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1));
   // resume (the job after a crash or a failed rewind, on a fresh load): lots the earlier job finished and the one it crashed in are not run again
   const seen = (id: string) => !!prev && (prev.done.has(hexOf(id)) || prev.open === hexOf(id));
+  // allLots (vacation worlds: the arrival fill pages every lot in, 0 clouded at start in china-rb / france-rb 12-18): every listed lot joins, clouded or paged in
+  if (a.allLots) { const want = a.onlyLots?.map(x => BigInt(x)); a = { ...a, onlyLots: lots.result.map((l: { id: unknown }) => String(l.id)).filter((id: string) => !want || want.includes(BigInt(id))) }; }   // allLots + onlyLots = just those listed lots, paged in or not (single-lot decider)
   const only = onlyFilter(clouded, a.onlyLots);
   // precheck.ts (docs/400): the facts a job's `needs` read, before the first page-in (queue.ts stops the child at HOLLOW-PRE)
   d.out(`precheck: cloudableLots=${clouded.length}`);

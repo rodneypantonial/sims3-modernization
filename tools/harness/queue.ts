@@ -306,6 +306,7 @@ export function studiedError(xml: string, res: string[], before?: number | null)
   return before !== null && t !== null && t < before; // window or Log-Time unknown: not studied (counts)
 }
 
+export const BARE_NAME = "^[A-Z][A-Za-z'.-]*( [A-Z][A-Za-z'.-]*)+$"; // a job's scriptErrorsAllow entry equal to this is section-checked
 export function allowedCorrection(xml: string, allow: string[]): boolean {
   if (correctionOnly(xml)) return true;
   if (!allow.length) return false;
@@ -313,9 +314,21 @@ export function allowedCorrection(xml: string, allow: string[]): boolean {
   // a "-- Dereferencing --" section only says what still held the destroyed object: left out, its header may also be the first line
   const body = xml.match(/<Content>([\s\S]*?)(?:Loaded Assemblies:|<\/Content>)/)?.[1]?.split(/--\s*Dereferencing\s*--/)[0];
   if (body === undefined) return false;
-  const lines = body.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^--.*--$/.test(l));
-  const res = allow.map(s => new RegExp(s));
-  return lines.length > 0 && lines.every(l => res.some(r => r.test(l)));
+  const res = allow.map(s => ({ s, r: new RegExp(s) }));
+  let head = '', n = 0; // the bare-name allow regex only counts under a "-- Recover Missing Logs --" header (a Sim name elsewhere is not the proven harmless case)
+  for (const l of body.split(/\r?\n/).map(l => l.trim()).filter(Boolean)) {
+    if (/^--.*--$/.test(l)) { head = l; continue; }
+    n++;
+    if (!res.some(({ s, r }) => r.test(l) && (s !== BARE_NAME || /^--\s*Recover Missing Logs\s*--$/i.test(head)))) return false;
+  }
+  return n > 0;
+}
+// names listed under "-- Recover Missing Logs --" (NRaas rebuilt a Sim our re-cloud faded): printed in the verdict, the harness has no list of swept Sims to check them against
+export function recoverNames(xml: string): string[] {
+  const body = xml.match(/<Content>([\s\S]*?)(?:Loaded Assemblies:|<\/Content>)/)?.[1]?.split(/--\s*Dereferencing\s*--/)[0] ?? '';
+  let on = false; const out: string[] = [];
+  for (const l of body.split(/\r?\n/).map(l => l.trim()).filter(Boolean)) { if (/^--.*--$/.test(l)) on = /^--\s*Recover Missing Logs\s*--$/i.test(l); else if (on && new RegExp(BARE_NAME).test(l)) out.push(l); }
+  return out;
 }
 import { EA_PACKAGE_LOCK } from '../dump-locks.ts';
 import { MARKER } from '../publish-public.ts';
@@ -2632,6 +2645,17 @@ if (values['self-check']) {
     const jig = ' Out of World Object Found 2: Sims3.Gameplay.Core.SocialJigOnePerson\n Destroyed: Sims3.Gameplay.Core.SocialJigOnePerson (ID=0x0)\n\n -- Dereferencing --\n Potential Object Found: Sims3.Gameplay.Core.SocialJigOnePerson\n Reference Continue: Sims3.Gameplay.Roles.RolePaparazzi+FollowCelebrity mJig';
     assert.equal(allowedCorrection(rep(jig), al), true, 'Dereferencing lines after the correction lines do not count');
     assert.equal(allowedCorrection(rep(`${jig}\n #0: 0x0003b callvirt   in Sims3.Gameplay.X:Y () ()`), al), false, 'Dereferencing with a stack frame still counts');
+    { // bare-name allow only under "-- Recover Missing Logs --" (synthetic names)
+      const nm = [BARE_NAME], rm = (h: string, c: string) => `<NRaas.ErrorTrap>\n<Content>\n  -- ${h} --\n${c}\n\n Loaded Assemblies: A B\n</Content>\n</NRaas.ErrorTrap>`;
+      assert.equal(allowedCorrection(rm('Recover Missing Logs', ' Zed Quux\n Ann-Marie O\'Test'), nm), true, 'names under Recover Missing pass');
+      assert.deepEqual(recoverNames(rm('Recover Missing Logs', ' Zed Quux\n Ann-Marie O\'Test')), ['Zed Quux', "Ann-Marie O'Test"]);
+      assert.equal(allowedCorrection(rm('Remove Logs', ' Zed Quux'), nm), false, 'a name under another header counts');
+      assert.equal(allowedCorrection(rm('Recover Missing Logs', ' Zed Quux'), []), false, 'no allow entry: counts');
+      assert.equal(allowedCorrection(rm('Recover Missing Logs', ' Zed Quux\n SimDescription Removed: Zed Quux'), nm), false, 'a removed SimDescription is not a bare name');
+      assert.equal(allowedCorrection(rm('Recover Missing Logs', ' Zed Quux\n Destroyed: Sims3.Gameplay.Foo (ID=0x1)'), nm), false, 'a destroyed object is not a bare name');
+      assert.equal(allowedCorrection(rm('Recover Missing Logs', ' Zed Quux\n #0: 0x0003b callvirt   in A:B () ()'), nm), false, 'a stack frame counts');
+      assert.equal(allowedCorrection(`<Content>\n Zed Quux\n Loaded Assemblies: A\n</Content>`, nm), false, 'a name with no header counts');
+    }
     assert.throws(() => parseQueue([{ id: 'x', asi: 'tested', save: 'S', scriptErrorsMax: 0, scriptErrorsAllow: ['('], run: { script: ['idle-watch.ts'] } }]), /bad regex/);
     assert.throws(() => parseQueue([{ id: 'x', asi: 'tested', save: 'S', scriptErrorsMax: 0, scriptErrorsReport: ['('], run: { script: ['idle-watch.ts'] } }]), /scriptErrorsReport: bad regex/);
     const df = ['Collection was modified[\\s\\S]*FindAndRouteOntoADanceFloorWithFollower'];
@@ -5254,6 +5278,8 @@ for (const [n, j] of jobs.entries()) {
     for (const l of triageLines(tri)) row.verdict.push(`REPORT: ${l}`);
     { const loss = news.filter(f => !unknown.includes(f)).map(f => { try { return { f, ...correctionLoss(readFileSync(join(USER, f), 'utf8')) }; } catch { return { f, sims: 0, destroyed: 0, outOfWorld: 0 }; } }).filter(x => x.sims + x.destroyed + x.outOfWorld > 0);
       if (loss.length) row.verdict.push(`REPORT: ErrorTrap correction lines (not a FAIL, data loss to review): ${loss.reduce((a, x) => a + x.sims, 0)} SimDescription Removed, ${loss.reduce((a, x) => a + x.destroyed, 0)} Destroyed: Sims3, ${loss.reduce((a, x) => a + x.outOfWorld, 0)} Out of World in ${loss.slice(0, 3).map(x => x.f).join(', ')}`); }
+    { const rn = news.filter(f => !unknown.includes(f)).flatMap(f => { try { return recoverNames(readFileSync(join(USER, f), 'utf8')); } catch { return []; } });
+      if (rn.length) row.verdict.push(`REPORT: ErrorTrap Recover Missing Logs (allowed, not a FAIL; review that no household Sim is listed): ${rn.slice(0, 12).join(', ')}${rn.length > 12 ? ` (+${rn.length - 12})` : ''}`); }
     const bad = unknown.length > j.scriptErrorsMax;
     row.verdict.push(`${bad ? 'FAIL' : 'PASS'}: ${unknown.length} new script errors (max ${j.scriptErrorsMax}${knownN > 0 ? `, ${knownN} known EA ignored` : ''}${dumpN ? `, ${dumpN} mod report dump(s) not counted` : ''})${unknown.length ? `: ${unknown.slice(0, 3).join(', ')}` : ''}`);
     if (bad) row.pass = false;
