@@ -2159,6 +2159,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+**Hook bodies for v0.3.6 saves (2026-12-19, branch bugfix/hookbodies-v035-1219, docs/1032, compiled, NOT RUN):** 12 changed hooks keep the v0.3.5 body as `_v035` (IL checksums match the published v0.3.5 DLL, ssremap `--tag v035`); MountHook allowed (checksum shared, kept body refused), decision for Rodney in the doc; hookbodies default base now the v0.3.5 tag. Open: game test with a v0.3.5 save asleep in UpdateMotives.
+
 
 - Reach snap household scope (2026-12-19, `bugfix/reach-snap-household-1219`, docs/626 §8, docs/1024): RaScope real scope again; reach snaps only after a failed EA route; household twins blockedusehh / reachusehh / reachuse2hh / firecliphh ON (Rodney); for v0.3.6.
 **showerpee household scope fix 2026-12-19 (`bugfix/showerpee-household-1219`, for v0.3.6, docs/686 §15):** `showerpee` / `showerpeeplan` filled the bladder (a faked result) of household and selected Sims because `ShlScope` is always true; now `ShowerShareCore.PeeScope(hhSwitch, IsPlayerSim)`, so they stay out without `showerpeehh` / `showerpeeplanhh` (both off). `rhexitshare` read: no teleport of ours, unchanged. docs/2030 corrected: `newbornparentltrhh` is off in the v036rc1 Steam build. Selftest showershare 59 ok (fails without the fix). Not built into a release set; the release merge rebuilds.

@@ -248,6 +248,13 @@ namespace Ts3Fixes
                 ScRoleTick((NPCAnimal)(object)this);  // straycap (StrayCap.cs, docs/2051): a deer or raccoon over the cap ends its role
                 SimOrig(minPassed);
             }
+
+            // SimHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public void SimHook_v035(float minPassed)
+            {
+                if (ShortcutOn("wildlotskip")) WlsWalkGuard(((NPCAnimal)(object)this).SimInRole);
+                SimOrig(minPassed);
+            }
             public void SimOrig(float minPassed) { } // NPCAnimal.SimulateRole
         }
 
@@ -265,6 +272,21 @@ namespace Ts3Fixes
                     catch (Exception) { PatchCounters()[4630]++; }
                 }
                 ScHerdTick();  // straycap (StrayCap.cs, docs/2051): wild horses over the cap go home first
+                HerdOrig();
+            }
+
+            // HerdHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            public void HerdHook_v035()
+            {
+                if (ShortcutOn("wildlotskip"))
+                {
+                    try
+                    {
+                        List<SimDescription> herd = PetPoolManager.GetPetsByType(PetPoolType.WildHorse);
+                        if (herd != null) for (int i = 0; i < herd.Count; i++) if (herd[i] != null) WlsWalkGuard(herd[i].CreatedSim);
+                    }
+                    catch (Exception) { PatchCounters()[4630]++; }
+                }
                 HerdOrig();
             }
             public void HerdOrig() { } // WildHorsePool.HerdBehaviorCallback

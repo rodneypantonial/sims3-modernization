@@ -338,6 +338,7 @@ namespace Ts3Fixes
                 try { return MountOrig(); }
                 finally { if (pf) PfMountAfter(); }
             }
+
             public bool MountOrig() { return false; }  // receives Sim.Mount.Run
             public bool DismountHook() { RideNoteRun(this); return DismountOrig(); }
             public bool DismountOrig() { return false; }  // receives Sim.Dismount.Run
