@@ -2921,6 +2921,7 @@ namespace Ts3Fixes
             if (op == "hhdest") return CaHhDestCheck();   // docs/391 MP-2
             if (op == "hhdest-poll") return CaHhDestPoll();   // the vanilla answer on the whole lot
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
+            if (op.StartsWith("gapa2-")) return GapsA2Check(op);   // test-only ops of clouding gaps A2 (CloudedGapsA2.cs)
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             if (op == "desimrefs") return DhCensus();   // docs/handoff/desim-dead-refs-fix-1213.md: destroyed Sims still named by situations and wish timers
