@@ -306,6 +306,11 @@ if (process.argv.includes('--mutate')) {
     ['hold at load: switch', '&& on && gateOpen && ageCareerOk;', '&& gateOpen && ageCareerOk;', 'core'],
     ['hold at load: gate', '&& on && gateOpen && ageCareerOk;', '&& on && ageCareerOk;', 'core'],
     ['hold at load: age/career', '&& on && gateOpen && ageCareerOk;', '&& on && gateOpen;', 'core'],
+    ['home wake: only with the switch', '{ return noPh && on && homeId != 0 && !homeOut; }', '{ return noPh && homeId != 0 && !homeOut; }', 'core'],
+    ['home wake: not while the home is out', '{ return noPh && on && homeId != 0 && !homeOut; }', '{ return noPh && on && homeId != 0; }', 'core'],
+    ['home: active household refused', '            if (active) return "active household";\n', '', 'core'],
+    ['home: pick refusal kept', 'if (!pickOk) return pickWhy', 'if (false) return pickWhy', 'core'],
+    ['home: keepers refused', 'if (keepers) return "a household', 'if (false) return "a household', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;
