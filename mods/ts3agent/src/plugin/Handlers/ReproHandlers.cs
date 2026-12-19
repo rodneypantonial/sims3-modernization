@@ -802,7 +802,7 @@ namespace Ts3Agent
                 for (int i = 0; i < Util.Picked.Count; i++)
                 {
                     SimDescription sd = SimDescription.Find(Util.Picked[i]);
-                    if (!NpcHomeOk(sd, hh)) continue;
+                    if (!NpcHomeOk(sd, hh) || sd.IsPregnant) continue;   // pregnant = tied: farrebuild keeps her, recloud-here is refused (gap2-destroy-gate 1219)
                     ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id);
                     r["chosen"] = sd.FullName; r["home"] = Util.LotName(sd.LotHome); r["homeId"] = "0x" + sd.LotHome.LotId.ToString("X16");
                     return r;
