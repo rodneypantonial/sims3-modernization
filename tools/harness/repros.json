@@ -372957,7 +372957,10 @@
         "args": {
           "phase": "choose"
         },
-        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced)"
+        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced); keeps its home lot id",
+        "keep": {
+          "homeLot": "homeId"
+        }
       },
       {
         "cmd": "setup_sims",
@@ -372998,29 +373001,15 @@
         "note": "visitor idle on the household lot"
       },
       {
-        "cmd": "npc_home_recloud",
+        "cmd": "recloud_free",
         "args": {
-          "phase": "recloud",
-          "sim": "picked:1"
-        },
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16}"
-            }
-          ],
-          "everyS": 2,
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:{{homeLot}}",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16}",
           "maxS": 60
         },
-        "note": "the visitor home is clouded while it is away (harness op recloud:0x<home>; a refusal names why and the poll times out: fix-fast)"
+        "max": 120,
+        "note": "the visitor home is clouded while it is away; a tied NPC's queue is cancelled and the ask repeated (recloud-free.ts), a household Sim is never cancelled: hollow"
       },
       {
         "cmd": "set_speed",

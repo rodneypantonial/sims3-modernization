@@ -5,7 +5,7 @@
 //   which ends VisitSituation only and refuses household, selected and unknown-scope Sims and every NpcParty.
 //   A party is never ended. Its Sim refuses the lot only while it routes there or near it, so the step asks again every second or
 //   two, to hit a moment between two routes, until maxS (default 60 s), then hollow with the number of asks.
-//   "a tied Sim routes to the lot: sim=X" (clouddesimtied: a pregnant NPC, or one tied to the household): its queue is cancelled with the
+//   "a tied Sim routes to the lot: sim=X" or "a tied Sim uses T: X (retry)" (clouddesimtied: a pregnant NPC, or one tied to the household): its queue is cancelled with the
 //   agent command cancel_interactions, then the step asks again. A name in household_where is never cancelled: hollow.
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
@@ -14,6 +14,7 @@ export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms
 const ON_LOT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): a role, situation or service refers to the lot/;
 const ROUTES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim a running situation names routes to the lot: sim=(.+?) route=/;
 const TIED = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a tied Sim routes to the lot: sim=(.+?) route=/;
+const TIED_USES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a tied Sim uses \S+: (.+?) \(retry\)/; // the same tie, found on the Sim's object instead of its route
 const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] };
 const PARTY_MS = 1000; // a party names its Sim the whole time: only the end of the route helps, so ask often
 const KEEP_MEMO_MS = 6000; // DH.kKeepMemoS is 5 s: an earlier "keeps" answer is reused that long
@@ -33,7 +34,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     asks++;
     do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); } // selftest-pure-ok: injected clock, the self-check passes a fake one
     while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
-    const tied = TIED.exec(last)?.[1];
+    const tied = TIED.exec(last)?.[1] ?? TIED_USES.exec(last)?.[1];
     if (tied) {
       const members = (await io.ag('household_where'))?.result?.members;
       // mutant: ["a household Sim is cancelled", "members.some((m: any) => m.name === tied)", "false"]
@@ -105,6 +106,9 @@ async function selfCheck() {
   x = await run([tied, tied, out], { accept: any }); assert.equal(x.r.result, out, 'a tied Sim is a blocker, not an accepted answer'); assert.deepEqual(x.calls, [{ sim: 'Justine Keaton' }, { sim: 'Justine Keaton' }]);
   x = await run([tied], { accept: any }); assert.match(x.r.error!, /^hollow: still blocked/);
   for (const members of [[{ name: 'Justine Keaton' }], []]) { x = await run([tied, out], { members }); assert.match(x.r.error!, /^hollow: .*not cancelled/); assert.equal(x.calls.length, 0, 'household or unknown: no cancel'); }
+  const usesT = `recloud: recloud refused lot=${L}: a tied Sim uses TrashcanIndoorWithLid: Justine Keaton (retry)`; // real line, gap2-destroy-gate 2026-12-19
+  x = await run([usesT, out], { accept: any }); assert.equal(x.r.result, out); assert.deepEqual(x.calls, [{ sim: 'Justine Keaton' }]);
+  x = await run([usesT, out], { members: [{ name: 'Justine Keaton' }] }); assert.match(x.r.error!, /^hollow: .*not cancelled/); assert.equal(x.calls.length, 0);
   const kept2 = `recloud: recloud refused lot=${L}: a household lives here (desim kept: keep Jamie Jolina; )`;
   x = await run([kept2], { accept: any }); assert.equal(x.r.result, kept2, 'the tie refusal is the answer under test'); assert.equal(x.calls.length, 0);
   console.log('recloud-free self-check OK');
