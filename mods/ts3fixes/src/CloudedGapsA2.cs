@@ -47,6 +47,7 @@ namespace Ts3Fixes
         }
 
         // TimeStatue: EA's own portal intro spawn (TimePortal.TrySpawnTimePortal, near the home mailbox), run now instead of waiting for 12:00-14:00.
+        // EA's TrySpawnTimePortal places the portal near the household mailbox by design; test command only.
         static string Ga2Portal()
         {
             if (GameUtils.IsFutureWorld()) return "gapa2: portal REFUSED future world";
