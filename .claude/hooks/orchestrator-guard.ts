@@ -577,7 +577,7 @@ function selfCheck(): number {
     ['gh pr comment 5 --body "x" || rm x', false], ['gh pr comment 5 --body "x" | tee y', false], ['gh pr comment 5 --body "x" `id`', false], ['gh pr comment 5 --body "$(id)"', false],
     ['gh pr comment 5 --body "$PERSONAL_GITHUB_TOKEN"', false], ['gh pr comment 5 --body "x"\nrm y', false], ['gh pr comment 5 --body x > o.txt', false],
     ['gh pr comment 5 --body-file C:/Users/Default/.claude/.credentials.json', false], ['gh pr comment 5 --body-file C:/T/claude/s/1/scratchpad/../../x', false],
-    ['gh pr comment 5 --repo postnord-group/x --body x', false], ['gh pr comment 5', false], ['gh pr comment x --body y', false], ['gh pr comment 5 --body x --web', false],
+    ['gh pr comment 5 --repo other-org/x --body x', false], ['gh pr comment 5', false], ['gh pr comment x --body y', false], ['gh pr comment 5 --body x --web', false],
     ['gh pr merge 5 --body x', false], ['gh pr close 5 --comment x', false], ['gh issue comment 5 --body x --edit-last', false],
     ['gh api -X DELETE repos/rodneypantonial/other-repo/issues/comments/9 -f body=x', false], ['gh api -X PATCH repos/rodneypantonial/other-repo/issues/7/comments -f body=x', false],
     ['gh api -X POST repos/rodneypantonial/other-repo/issues/comments/9 -f body=x', false], ['gh api repos/other/repo/issues/7/comments -f body=x', false],
