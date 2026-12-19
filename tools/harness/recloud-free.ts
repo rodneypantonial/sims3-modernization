@@ -8,6 +8,8 @@
 //   "a tied Sim routes to the lot: sim=X" or "a tied Sim uses T: X (retry)" (clouddesimtied: a pregnant NPC, or one tied to the household): its queue is cancelled with the
 //   agent command cancel_interactions, then the step asks again. A name in household_where is never cancelled: hollow.
 //   "recloud: REFUSED busy with X" (another re-cloud holds the single slot): wait 1 s and ask again until maxS, then hollow naming X.
+//   A clear situation_clear refuses (the blocker's lot or Sim is household or unknown scope) on a "recloud:a,b,.." list: that home goes
+//   last and the next one is asked, each home once; a single lot, or every home refused, is hollow naming each refusal.
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
@@ -28,9 +30,10 @@ export function keptAt(log: string, sim: string): { type: string; lot: string } 
 
 export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
   const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
-  let last = 'no answer', why = '', asks = 0, holder = '';
+  let last = 'no answer', why = '', asks = 0, holder = '', op = a.op;
+  const skipped: string[] = [];
   while (io.now() < end) {
-    const b = await io.ag('reflect_call', { path: a.path, args: [a.op] });
+    const b = await io.ag('reflect_call', { path: a.path, args: [op] });
     // another re-cloud holds the single slot (the release ep-venue job retries and frees it between tries): wait, then ask again
     // mutant: ["a busy slot ends the step at once", "if (busy) {", "if (false) {"]
     const busy = /^recloud: REFUSED busy with (\S+)/.exec(String(b?.result))?.[1];
@@ -64,7 +67,17 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     why = `${at.type} listed ${JSON.stringify(p.result.listed_types)}`;
     if (!party) {
       // mutant: ["a refused clear is ignored", "if (p.result.refused !== 0", "if (false"]
-      if (p.result.refused !== 0 || p.result.errors !== 0) return hollow(`situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`);
+      if (p.result.refused !== 0 || p.result.errors !== 0) {
+        // a blocker we may not end (household or unknown-scope lot, e.g. a GoHereWithSituation on a community venue, gap2-far-away
+        // 12-19): the refused home goes last and the next home of the list is asked; every home refused once = hollow naming each
+        const r = `situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`;
+        const ids = op.startsWith('recloud:') ? op.slice(8).split(',') : [], lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
+        // mutant: ["a refused blocker skips without bound", "skipped.length + 1 >= ids.length", "false"]
+        if (!lot || !ids.includes(lot) || skipped.length + 1 >= ids.length) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
+        skipped.push(`${lot} ${r}`); op = `recloud:${[...ids.filter(i => i !== lot), lot].join(',')}`;
+        io.out(`recloud_free skip: ${lot} (${r}), next home ${op.slice(8, 26)}`);
+        continue;
+      }
       if (p.result.found === 0 && onLot) return hollow(`${last}; no visit on the lot (a role, a service request or ${why})`);
       const c = await io.ag('situation_clear', args), x = c?.result;
       // mutant: ["a visit that stays counts as ended", "x.still_listed !== 0", "false"]
@@ -85,18 +98,18 @@ async function selfCheck() {
   const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
   const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
   const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
-  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string; members?: object[]; begins?: string[] } = {}) => {
-    let t = 0, i = -1; const calls: any[] = [], asked: number[] = [];
-    const r = await recloudFree({ path: 'P', op: 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30 }, { now: () => t, out: () => {}, log: () => o.log ?? '', sleep: async ms => { t += ms; },
+  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string; members?: object[]; begins?: string[]; op?: string } = {}) => {
+    let t = 0, i = -1; const calls: any[] = [], asked: number[] = [], ops: string[] = [];
+    const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30 }, { now: () => t, out: () => {}, log: () => o.log ?? '', sleep: async ms => { t += ms; },
       ag: async (cmd, args: any) => {
         if (cmd === 'situation_clear') { calls.push(args); return { ok: true, result: { ...ok, ...o.clear, ...(args.poll ? { exited: 0 } : {}) } }; }
         if (cmd === 'household_where') return { ok: true, result: { members: o.members ?? [{ name: 'Nick Alto' }] } };
         if (cmd === 'cancel_interactions') { calls.push(args); return { ok: true }; }
         if (args.args[0] === 'recloud-poll') return { ok: true, result: answers[Math.min(i, answers.length - 1)] };
         if (o.begins?.length) return { ok: true, result: o.begins.shift() };
-        i++; asked.push(t); return { ok: true, result: 'recloud: begun op' };
+        i++; asked.push(t); ops.push(args.args[0]); return { ok: true, result: 'recloud: begun op' };
       } });
-    return { r, calls, asked };
+    return { r, calls, asked, ops };
   };
   let x = await run([out]); assert.equal(x.r.result, out); assert.equal(x.calls.length, 0, 'nothing blocked, nothing cleared');
   x = await run([ref, out]); assert.equal(x.r.result, out); assert.deepEqual(x.calls, [{ lot: L, poll: true }, { lot: L }]);
@@ -122,6 +135,15 @@ async function selfCheck() {
   const busy = 'recloud: REFUSED busy with recloud:0x7D6F001A00D62480'; // real line, gap2-destroy-gate 2026-12-19
   x = await run([out], { begins: [busy, busy, busy] }); assert.equal(x.r.result, out, 'a busy slot is waited out'); assert.equal(x.asked.length, 1);
   x = await run([out], { begins: Array(100).fill(busy) }); assert.match(x.r.error!, /^hollow: slot held by recloud:0x7D6F001A00D62480 /);
+  // real lines, gap2-far-away 2026-12-19: Miraj Alvi's GoHereWithSituation sits on a community lot (no household), the clear is refused
+  const L2 = '0x6C11001B93EA37D0', goHere = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Miraj Alvi route=near (retry)`;
+  const keptG = 'ts3fixes: desimrefs: kept sim=Miraj Alvi situation=GoHereWithSituation lot=0x6C11001C113080A0 home=0\n', comm = { refused: 1, refused_why: ['lot: unknown scope (no household)'], found: 0, listed_types: ['GoHereWithSituation'] };
+  const out2 = `recloud: recloud out lot=${L2} objects=9`;
+  x = await run([goHere, out2], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
+  assert.equal(x.r.result, out2, 'the next home goes out'); assert.deepEqual(x.ops, [`recloud:${L},${L2}`, `recloud:${L2},${L}`]); assert.ok(x.calls.every(c => c.poll), 'nothing ended');
+  x = await run([goHere], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
+  assert.match(x.r.error!, /^hollow: every home blocked: 0x6C11001CBF267060 situation_clear refused: \["lot: unknown scope \(no household\)"\]/); assert.equal(x.ops.length, 2, 'each home once');
+  x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'one lot: no other home');
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }
