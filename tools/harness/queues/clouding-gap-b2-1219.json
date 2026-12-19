@@ -1430,12 +1430,15 @@
         "SKIP clouded: born version 1 Born=0 Verbose=0: off (Born=0)"
       ]
     },
-    "^OK   clouded: record skip \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": {
+    "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": {
       "match": [
-        "OK   clouded: record skip (create 0x939B60 at 0xC71067 gated): 1 call sites"
+        "OK   clouded: record skip (create 0x939B60 at 0xC71067 gated): 1 call sites",
+        "OK   clouded: born keep objects (create 0x939B60 at 0xC71067 gated): 1 call sites"
       ],
       "noMatch": [
-        "SKIP clouded: record skip (create 0x939B60 at 0xC71067 gated): 0 call sites"
+        "SKIP clouded: record skip (create 0x939B60 at 0xC71067 gated): 0 call sites",
+        "SKIP clouded: born keep objects (create 0x939B60 at 0xC71067 gated): call at 0x00C71067 is not a call to 0x00939B60, nothing written",
+        "OK   clouded: record skip RecordSkip=1 version 1 (world-file loads only; index lw/clouded/record-index-*.bin)"
       ]
     },
     "^OK   clouded: record skip RecordSkip=1 version 1 ": {
@@ -1812,7 +1815,7 @@
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
-        "^OK   clouded: record skip \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
+        "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
         "^OK   clouded: record skip RecordSkip=1 version 1 ": 1,
         "clouded: recskip index-written rows=[1-9]": 1,
         "clouded: recskip open rows=[1-9][0-9]* measured=\\d+ skipped=[1-9]": 1,

@@ -20,7 +20,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -148,7 +153,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -196460,7 +196470,26 @@
             "status"
           ]
         },
-        "note": "index rows > 0 after the measuring load"
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "no record rows after the measuring load",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "reflect_call",
@@ -196540,7 +196569,26 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedRecordSkip is off after the last world load",
-        "note": "switch read-back after the last world load"
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9][0-9]* skipped [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "no record was skipped at the second load",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "reflect_call",
@@ -196623,6 +196671,22 @@
         ],
         "noMatch": [
           "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
         ]
       }
     }
@@ -378294,7 +378358,26 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "reflect_call",
@@ -378386,7 +378469,26 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedGenericDecay is off after the last world load",
-        "note": "switch read-back after the last world load"
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9][0-9]* marks "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "no born lot left after Play in game 2: nothing to page in",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "set_speed",
@@ -378792,6 +378894,14 @@
         "noMatch": [
           "false"
         ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks ": {
+        "match": [
+          "cloudedborn: status left 12 marks 1 ok 21 failed 2 refills 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0"
+        ]
       }
     }
   },
@@ -378900,7 +379010,26 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "reflect_call",
@@ -378992,7 +379121,26 @@
         },
         "mustMatch": "^true$",
         "hollow": "kCloudedGenericProcesses is off after the last world load",
-        "note": "switch read-back after the last world load"
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [1-9][0-9]* marks "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "no born lot left after Play in game 2: nothing to page in",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "set_speed",
@@ -379397,6 +379545,14 @@
         ],
         "noMatch": [
           "false"
+        ]
+      },
+      "cloudedborn: status left [1-9][0-9]* marks ": {
+        "match": [
+          "cloudedborn: status left 12 marks 1 ok 21 failed 2 refills 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0"
         ]
       }
     }
@@ -380397,7 +380553,26 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
-        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "hollow": "the born mark never ran (marks 0 after Play): no skip list, nothing to settle",
+          "sameMaxS": 75
+        }
       },
       {
         "cmd": "main_menu",
