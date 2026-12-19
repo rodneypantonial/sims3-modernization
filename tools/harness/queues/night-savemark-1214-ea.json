@@ -1,10 +1,10 @@
 {
-  "gateBranch": "merge/savemark-1214",
+  "gateBranch": "test/clouding-combined-1219",
   "note": "EA 1.69, correctness only, NOT RUN. Set savemark-1214b-ea169 (merge/savemark-1214, native 0.36.366-savemark1214b, the save mark path fix, the double mailbox fix is in). Copy of night-fold-next-1213-ea (same jobs and read-backs), repinned. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. Jobs that save or travel are left out as in the fold-next queue: their repros need the save-matrix queue of this fold (not written yet). Window per job = fixed waits of its repro steps + a load allowance of 8-45 min.",
   "rewind": "off",
   "stopQueueOnFail": false,
   "independentJobs": true,
-  "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169",
+  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": {
       "match": [
@@ -280,13 +280,13 @@
         "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.347-int1212b": {
+    "^diag: world load #1, .* ts3native 0\\.36\\.370-rc1219n": {
       "match": [
-        "diag: world load #1, uptime 4 min, ts3native 0.36.347-int1212b, mods 59 packages (14 script) 5869 MB"
+        "diag: world load #1, ts3fixes x, ts3native 0.36.370-rc1219n (asi)"
       ],
       "noMatch": [
-        "diag: world load #1, uptime 4 min, ts3native 0.36.338-cc1208x, mods 59 packages (14 script) 5869 MB",
-        "diag: world load #2, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+        "diag: world load #1, ts3native 0.36.360-int1212d",
+        "diag: world load #2, ts3native 0.36.366-savemark1214b"
       ]
     },
     "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": {
@@ -1462,9 +1462,9 @@
         "FAIL clouded: born keep objects (create"
       ]
     },
-    "^ts3native 0.36.347-int1212b ": {
+    "^ts3native 0.36.370-rc1219n ": {
       "match": [
-        "ts3native 0.36.347-int1212b (Steam 1.67)"
+        "ts3native 0.36.370-rc1219n (Steam 1.67)"
       ],
       "noMatch": [
         "ts3native 0.36.334-cc1208u (Steam 1.67)"
@@ -1479,9 +1479,9 @@
         "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
       ]
     },
-    "^ts3native 0\\.36\\.355-int1212e ": {
+    "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [
-        "ts3native 0.36.355-int1212e loaded"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
         "ts3native 0.36.350-savepaged1212 loaded"
@@ -1941,12 +1941,14 @@
         "ts3fixes: tuned: cloudedmodguard on: UnParent patched"
       ]
     },
-    "^ts3native 0[.]36[.]355-int1212e ": {
+    "^ts3native 0[.]36[.]370-rc1219n ": {
       "match": [
-        "ts3native 0.36.355-int1212e 2026-12-12 21:00:00"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.348-int1212c 2026-12-12 21:00:00"
+        "ts3native 0.36.360-int1212d loaded",
+        "ts3native 0.35.364-int1212e loaded",
+        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": {
@@ -2041,14 +2043,6 @@
         "ts3fixes: recloud in lot=0x6C11001CBF267060 census=differs objects=111/112"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.355-int1212e": {
-      "match": [
-        "diag: world load #1, 41 s ts3native 0.36.355-int1212e"
-      ],
-      "noMatch": [
-        "diag: world load #1, 41 s ts3native 0.36.338-cc1208x"
-      ]
-    },
     "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0(?: .*)?:": {
       "match": [
         "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
@@ -2091,13 +2085,14 @@
         "ts3fixes: cloudedborn: household-held-born lot=0x6C11002A4B3CE340 why=x"
       ]
     },
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": {
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": {
       "match": [
-        "ts3native 0.36.12-int1212d build 2026-12-13 (EA 1.69)"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.12-int1212c build 2026-12-12",
-        "ts3native 0.35.4-int1212d build"
+        "ts3native 0.36.360-int1212d loaded",
+        "ts3native 0.35.364-int1212e loaded",
+        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "cloudedborn: holder [^ ]+ FAIL": {
@@ -2505,16 +2500,6 @@
         "ts3fixes: far repro check: as expected: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=1 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=1 need=8 open=1, household held 0 (festival expect fixed)"
       ]
     },
-    "^ts3native 0[.]36[.][0-9]+-savemark1214b ": {
-      "match": [
-        "ts3native 0.36.366-savemark1214b loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.360-int1212d loaded",
-        "ts3native 0.35.364-int1212e loaded",
-        " ts3native 0.36.366-savemark1214b loaded"
-      ]
-    },
     "^ts3fixes: desimreturn: removed=[1-9][0-9]* back=": {
       "match": [
         "ts3fixes: desimreturn: removed=2 back=0 other=0 gone=2 waiting=2 failed=0"
@@ -2539,16 +2524,6 @@
       "noMatch": [
         "ts3fixes: recloud refused lot=0x0908001F397A8970: near a household Sim",
         "ts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x00000001 same=1"
-      ]
-    },
-    "^ts3native 0[.]36[.]366-savemark1214b ": {
-      "match": [
-        "ts3native 0.36.366-savemark1214b loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.360-int1212d loaded",
-        "ts3native 0.35.364-int1212e loaded",
-        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": {
@@ -2584,23 +2559,31 @@
         "ts3fixes: settings on: kA, kZ"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.366-savemark1214b": {
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": {
       "match": [
-        "diag: world load #1, ts3fixes x, ts3native 0.36.366-savemark1214b (asi)"
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: sliced walk threw (unknown scope)"
       ],
       "noMatch": [
-        "diag: world load #1, ts3native 0.36.360-int1212d",
-        "diag: world load #2, ts3native 0.36.366-savemark1214b"
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: walk stale, x"
+      ]
+    },
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": {
+      "match": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: walk stale, a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use) changed since the walk began (retry)"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: page-in check in flight (retry)"
       ]
     }
   },
   "jobs": [
     {
       "id": "smoke-festival",
+      "stopQueueOnFail": true,
       "note": "Short smoke on the new set: loads, the version, the four far-on switches on and kPlayWaitGuard off are read back, the festival smoke repro runs. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -2630,9 +2613,9 @@
         "cloudedborn: .* threw": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169",
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
@@ -2645,9 +2628,9 @@
         "cloudableLots"
       ],
       "note": "BigPark (Bridgeport) census and careers settle (docs/handoff/bigpark-census-1213.md, careers-settle-bp): the census check must not count a wild bird; careers equal, rhsettle ok. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2666,7 +2649,7 @@
         "repro": "careers-settle-bp"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "clouded: born mark-written lots=[1-9]": 1,
@@ -2684,7 +2667,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
         "cloudedborn: careers stored [1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
-        "^diag: world load #1, .* ts3native 0\\.36\\.366-savemark1214b": 1,
+        "^diag: world load #1, .* ts3native 0\\.36\\.370-rc1219n": 1,
         "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=1:": 1,
         "cloudedborn: rhsettle rabbit-holes=[1-9]\\d* locations=[1-9]\\d* rows-out=0 .* owner-gone=0 unbound=0 waiting=0 ok=True": 1,
         "^OK   clouded: born keep objects \\(": 1,
@@ -2738,14 +2721,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "bp-guard-tombstone-ops",
       "note": "Guard tombstone (docs/handoff/triage-bigpark-alarm-1213.md): the harness destroys one object between two drop slices; the lot stays out and the object goes again after the page-in. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2769,7 +2752,7 @@
         "repro": "clouded-modguard-ops"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
@@ -2891,14 +2874,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-clouded-alarmcarry",
       "note": "Alarm carry on the guard fix: the lot must still be out after the clock jumps (sv-clouded-alarmcarry). No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2919,7 +2902,7 @@
         "repro": "clouded-alarmcarry-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
@@ -2971,14 +2954,14 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-rcauto-hh",
       "note": "Recloud-auto, no household-scope lot ever out (hh-out=0), at least 3 starts. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3004,12 +2987,14 @@
       ],
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
-        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 3,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1
       },
       "logForbid": {
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
@@ -3021,16 +3006,19 @@
         "recloud-auto: round threw": 0,
         "clouded-desim: household-touched": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
-        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "[/]Users[/][^<]": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-rcauto-stale",
       "note": "Recloud-auto, walk-stale refusal when the camera moves onto the lot, never paged out under the camera. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3057,11 +3045,14 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
         "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": 1
       },
       "logForbid": {
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
@@ -3073,16 +3064,19 @@
         "recloud-auto: round threw": 0,
         "clouded-desim: household-touched": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
-        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "[/]Users[/][^<]": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-rcauto-rabbithole",
       "note": "Recloud-auto, a lot with rabbit-hole workers goes out, they stay inside, no household Sim in an out lot. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "rewind": false,
@@ -3109,7 +3103,7 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
         "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
@@ -3127,14 +3121,14 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-far-away",
       "note": "farsimaway with the far stack: venue bring, visit bring, NPC party host. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3159,7 +3153,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "far repro check: as expected: liveaway: state on=0 lists=0 venue=0 visit=0 host=0 .* [(]away expect broken[)]$": 1,
@@ -3218,7 +3212,7 @@
         "^ts3fixes: liveaway: brought .* onscreen=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-clouded-sweep",
@@ -3226,9 +3220,9 @@
         "cloudableLots"
       ],
       "note": "Full clouded sweep of Sunset Valley (every clouded lot: page in, re-cloud, page in), exactness only. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -3248,7 +3242,7 @@
         "repro": "clouded-sweep-sv"
       },
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -3336,14 +3330,14 @@
         "ts3native/lw/clouded/skip"
       ],
       "sweepRewind": true,
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-far-claims-tied",
       "note": "clouddesimreturn + farrebuildunseen + clouddesimwake + clouddesimtied read back; claims woken. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3368,7 +3362,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "far repro check: as expected: .+ body True, lot loaded True, taken False, lots kept [+][1-9][0-9]* [(].*romance:[1-9][0-9]*.*[)], household held 0 [(]tied expect fixed[)]$": 1,
@@ -3429,14 +3423,14 @@
         "^ts3fixes: farsim: hour .* stood=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
     {
       "id": "sv-far-eventcrowd",
       "note": "eventcrowd with the far stack: fall forced, camera on the festival lot. No save, no travel.",
-      "asi": "game-copy/ts3native.asi.savemark-1214b-ea169",
-      "iniBase": "game-copy/ts3native.ini.savemark-1214b-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savemark-1214b-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3461,7 +3455,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0[.]36[.]366-savemark1214b ": 1,
+        "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "far repro check: as expected: brought [1-9][0-9]*; eventcrowd: state on=1 events=[1-9][0-9]* ours=[0-9]+ nospot=[0-9]+ errors=0 player=0 ": 1,
@@ -3520,7 +3514,7 @@
         "^ts3fixes: farsim: hour .* stood=1$": 0,
         "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
       },
-      "agentPackage": "game-copy/ts3agent.package.savemark-1214b-ea169"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     }
   ]
 }

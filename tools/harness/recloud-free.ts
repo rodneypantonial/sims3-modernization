@@ -8,7 +8,7 @@
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
-export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms: number): Promise<unknown>; now(): number; out(l: string): void; log(): string }
+export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms: number): Promise<unknown>; now(): number; out(l: string): void; log(): string } // selftest-pure-ok: interface only, the caller passes the clock
 const ON_LOT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): a role, situation or service refers to the lot/;
 const ROUTES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim a running situation names routes to the lot: sim=(.+?) route=/;
 const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] };
@@ -28,7 +28,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     const b = await io.ag('reflect_call', { path: a.path, args: [a.op] });
     if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
     asks++;
-    do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); }
+    do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); } // selftest-pure-ok: injected clock, the self-check passes a fake one
     while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
     const onLot = ON_LOT.exec(last), routes = ROUTES.exec(last);
     // mutant: ["a blocked re-cloud passes", "if (!onLot && !routes)", "if (true)"]
@@ -52,7 +52,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     }
     // mutant: ["asks again inside the 5 s keep memo", "party ? PARTY_MS : KEEP_MEMO_MS", "PARTY_MS"]
     // mutant: ["a party is asked as rarely as a visit", "party ? PARTY_MS : KEEP_MEMO_MS", "KEEP_MEMO_MS"]
-    if (routes) await io.sleep(party ? PARTY_MS : KEEP_MEMO_MS);
+    if (routes) await io.sleep(party ? PARTY_MS : KEEP_MEMO_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
   }
   return hollow(`still blocked after ${a.maxS ?? 60} s, ${asks} asks: ${last}; ${why}`);
 }

@@ -12,6 +12,7 @@ Branch `test/clouding-combined-1219`, from `dev/merge/rc1219d-prep-1219` @199070
 | `test/clouding-gap-repros-1219` | 53f26b56a, then d91341a7f |
 | `test/clouding-gap-forced-1219` | 6cab01acf, then 3c3702253 |
 | `test/clouding-gap-faraway-1219` | cea44a486 |
+| `bugfix/combined-old-queues-1219` | ca823ef7a |
 
 Conflicts were text only: PLAN.md (both entries kept) and `clouding-gap-forced-1219.md` twice (sections of both sides kept).
 
@@ -74,15 +75,9 @@ Other logRequire and logForbid lines are unchanged. The version regex stays, bec
 
 gap2-epvenue result lines, read in `EvrStep` (CloudedBorn.cs) and `SaveAllCore.After`: a `(retry)` answer within the 60 s limit queues the lot again and returns before the log line. So a correct run prints exactly one `ep-venue recloud lot=... out` line, however many retries it took, and the "at most one line" rule stays. Giving up prints one `stays in: ...` line instead. That already failed for Central Park (required `out` line missing); the new forbid `ep-venue recloud lot=0x[0-9A-F]{16} stays in: ` (0 allowed) names the reason and covers any other venue lot.
 
-## Known gate blocker
+## Old queues that blocked the gate (solved)
 
-A trial gate without a stamp on a9271e3d4 (`combined-gate-pre.log`) failed, apart from the missing selftest record, only on `build+queues`: 11 older queues that use a changed repro fail their own dry run. Neither of the two queues above is among them.
-
-- Pinned package not on this machine: `clouded-destroy-gate-1211`, `clouded-native-defer-1210`, `clouded-native-defer-1210-1208w`, `clouded-savecomplete-1205`, `clouding-gap-lenovo-rerun2-1219`, `far-newrepros-1212`.
-- Pinned build lacks a fix that the ledger asks for: `far-liveness-f2-1213`, `far-newrepros-1212-far-sim-1213-ea169`, `save-empty-lot-1212`.
-- Smoke job without `stopQueueOnFail`: `night-fold-next-1213-ea`, `night-savemark-1214-ea`.
-
-Choice for the orchestrator, not made here: move the finished or replaced ones to `tools/harness/queues/archive/` (as `clouded-festival-1209` was), or repin them. Both change the head, so selftest-all and the gate run again.
+The trial gate on a9271e3d4 failed on `build+queues` because 11 older queues that use a changed repro failed their own dry run. `bugfix/combined-old-queues-1219` (ca823ef7a) is merged: the finished or replaced queues are in `tools/harness/queues/archive/`, the others are repinned (list in `combined-old-queues-1219.md`). After that merge both queues above dry-run with exit 0, and `git diff 095013f7d HEAD -- mods native` is still empty, so the packages stay valid.
 
 ## Next steps
 
