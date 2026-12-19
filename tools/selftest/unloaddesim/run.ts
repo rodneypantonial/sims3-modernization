@@ -31,6 +31,10 @@ const ft = rdn(join(SRC, 'FarTake.cs'), 'utf8'), fp = rdn(join(SRC, 'FarSimPark.
 const ds = rdn(join(SRC, 'DesimSave.cs'), 'utf8');
 const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = rdn(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
 const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
+// the live IdleHook body (up to the next method) calls FpIdle(me) after QwIdleAfter(me)
+function liveIdleFp(src: string): boolean { const m = /public void IdleHook\(\)\s*\{([\s\S]*?)\n            \}/.exec(src); return !!m && /QwIdleAfter\(me\);\s*FpIdle\(me\);/.test(m[1]); }
+// the frozen v0.3.4 body must not call it (merge 401741db5 put it there)
+function frozenIdleFp(src: string): boolean { const m = /public void IdleHook_v034\(\)[\s\S]*?\n            \}/.exec(src); return !!m && m[0].includes('FpIdle'); }
 const shape: [string, boolean][] = [
   // docs/handoff/far-rebuild-1212.md
   ['rebuild: the three switches default on (far-Sim set, 2026-12-12)', ['kFarRebuildUnseen', 'kCloudedDesimWake', 'kCloudedDesimTied'].every(k => inst.includes(`public static bool ${k} = true;`))],
@@ -185,6 +189,11 @@ const shape: [string, boolean][] = [
   ['S4: visitor held at home via HoldAtHome', /UD\.HoldAtHome\(ShortcutOn\("unloaddesimfarblock"\), home != null \? home\.LotId : 0, from\)\) \{ t\.At = home\.EntryPoint\(\)/.test(ft)],
   ['S6: reinstate holds clouded-home residents far, scope first', /r == UnloadDesimCore\.kRsClouded && UdRsHoldFar\(d, home\)/.test(ud) && /d\.CreatedSim != null \|\| IsPlayerDesc\(d\)\) return false;/.test(ft)],
   ['S6 switches: farfirst ON (far-Sim set, 2026-12-12), farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = true;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(rdn(join(SRC, 'Fixes.cs'), 'latin1'))],
+  // 2026-12-19: merge 401741db5 dropped FpIdle from the live IdleHook and put it into the frozen IdleHook_v034, so no far Sim parked (goFar=0)
+  ['far park: the live IdleHook calls FpIdle after QwIdleAfter', liveIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8'))],
+  ['far park pin: a live IdleHook without FpIdle is caught (mutant)', !liveIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8').replace(/(public void IdleHook\(\)[\s\S]*?QwIdleAfter\(me\);)\s*FpIdle\(me\);[^\n]*/, '$1'))],
+  ['far park: the frozen IdleHook_v034 has no FpIdle (v0.3.4 body)', !frozenIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8'))],
+  ['far park pin: FpIdle in the frozen body is caught (mutant)', frozenIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8').replace(/(public void IdleHook_v034\(\)[\s\S]*?QwIdleAfter\(me\);)/, '$1 FpIdle(me);'))],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
