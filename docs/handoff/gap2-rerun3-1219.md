@@ -43,3 +43,12 @@ Input: queue clouding-gap2-rerun2-1219, logs in `C:\ts3wt\gap2-rerun2-fixes-1219
 - Agent `game-copy/ts3agent.package.gap2-rerun3-1219-ea169` (sha 1d90c92d, EA 1.69 refs, refs-resolve-check 0/0/0/0), builds.json.
 - Queue `tools/harness/queues/clouding-gap2-rerun3-1219.json` (destroy-gate, festival, claims-tied), dry run exit 0; fix-ledger 3 rows,
   docs/405 §20, PLAN.md line. Then selftest-all, gate-check, push, chain, PR #3 (see the agent report for which ran).
+- selftest-all --base 75a37317a: 113 PASS, 0 FAIL (log C:/ts3wt/_selftest-logs/gap2-rerun3-selftest.log). Native untouched: no native selftest.
+- gate-check --branch bugfix/gap2-rerun3-1219 --base 75a37317a started on 681725725; result in C:/ts3wt/_selftest-logs/gap2-rerun3-gate.log
+  (read it; if it did not finish, rerun it: no other node selftest-all/gate-check/run-mutants first).
+- Autoshare ready: C:/ts3wt/_selftest-logs/chain-autoshare-gap2rerun3.ts (its self-check needs the chain json, so it only runs after chain start).
+## Next agent (agent 4)
+1. Gate PASS, then push (personal token credential helper) `HEAD:bugfix/gap2-rerun3-1219`, verify ls-remote.
+2. Chain at the real tail: `TS3_PROPAGATE=0 node tools/harness/chain.ts start gap2-rerun3-1219 --after <tail> C:/ts3wt/gap2-rerun3-1219/tools/harness/queues/clouding-gap2-rerun3-1219.json`;
+   start the autoshare detached with the chain pid as argv[2], verify alive.
+3. PR #3 short note.
