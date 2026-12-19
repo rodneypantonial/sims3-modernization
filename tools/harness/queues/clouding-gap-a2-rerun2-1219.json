@@ -1361,8 +1361,8 @@
       "note": "[forced repro] kCloudedTimeStatue: intro forced (kPortalIntroStartTime=0, EA SetupIntroAlarm queues TrySpawnTimePortal on a task), trip to Oasis Landing, statue lot born, pass serves buffs. HOLLOW (repro hollow steps): no time portal, or the trip-2 arrival pass served nothing (statue lot not born). FAIL: verify differs, no replay line with built=1 (a replay that threw no longer satisfies it), a cloudedtimestatue throw.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.gap2-rerun2-1219-ea169",
-      "pinReason": "ts3fixes gap2-rerun2-1219-ea169 (no mod code change in lane gapa2-timeportal-1219: repro-only fix); asi and ini stay rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.gapa2-timeportal-1219-ea169",
+      "pinReason": "ts3fixes gapa2-timeportal-1219-ea169 (gap2-rerun2 source + fixed test op gapa2-portal for game 2); asi and ini stay rc1219d-fold-1219-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

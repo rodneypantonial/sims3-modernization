@@ -374607,7 +374607,7 @@
           ]
         },
         "mustMatch": "^gapa2: portal exists before=(1 spawned=0|0 spawned=1)",
-        "note": "EA's TrySpawnTimePortal now, asked again every 15 s while CanRunIntroSpawn is false; no portal in the end = HOLLOW",
+        "note": "game 2: the op sets kPortalIntroStartTime=0 and runs EA ClearIntroAlarm+SetupIntroAlarm (spawn on EA's own task, as game 1 steps 5-7), queued again at most once per sim hour; polled every 15 s until the portal exists; no portal in the end = HOLLOW",
         "until": {
           "cmd": "reflect_call",
           "args": {

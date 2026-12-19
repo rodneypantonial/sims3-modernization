@@ -46,20 +46,29 @@ namespace Ts3Fixes
             return "gapa2: REFUSED unknown op " + op;
         }
 
-        // TimeStatue: EA's own portal intro spawn (TimePortal.TrySpawnTimePortal, near the home mailbox), run now instead of waiting for 12:00-14:00.
-        // EA's TrySpawnTimePortal places the portal near the household mailbox by design; test command only.
+        // TimeStatue: EA's own portal intro (near the home mailbox), now instead of 12:00-14:00 of day 1. TrySpawnTimePortal Sleeps, so it
+        // never runs inline here (2026-12-20: inline it threw at Simulator.Sleep after clearing EA's alarm and left an out-of-world portal
+        // per poll). As the repro's game-1 steps: intro hour 0 (test tuning, in memory only), then EA's ClearIntroAlarm + SetupIntroAlarm,
+        // which queue TrySpawnTimePortal on EA's own OneShotFunction task. Queued again only after a sim hour or in a new game (clock went back),
+        // so a spawn still sleeping is never doubled. Later polls report the portal EA made.
+        static float sGa2PortalAt = -1f;
         static string Ga2Portal()
         {
             if (GameUtils.IsFutureWorld()) return "gapa2: portal REFUSED future world";
-            bool before = Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists();
-            if (before) return "gapa2: portal exists before=1 spawned=0";
-            MethodInfo m = typeof(Sims3.Gameplay.Objects.Miscellaneous.TimePortal).GetMethod("TrySpawnTimePortal", BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-            if (m == null) return "gapa2: portal FAIL TrySpawnTimePortal not found";
-            ParameterInfo[] ps = m.GetParameters();
-            object[] args = new object[ps.Length];
-            for (int i = 0; i < ps.Length; i++) args[i] = ps[i].ParameterType.IsValueType ? Activator.CreateInstance(ps[i].ParameterType) : null;
-            object res = m.Invoke(null, args);   // shortcut: assumes static; an instance method fails here with a clear exception line
-            return "gapa2: portal exists before=0 spawned=" + (Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists() ? 1 : 0) + " ret=" + res;
+            if (Sims3.Gameplay.Objects.Miscellaneous.TimePortal.TimePortalExists()) return "gapa2: portal exists before=1 spawned=0";
+            float h = SimClock.ElapsedTime(TimeUnit.Hours);
+            if (sGa2PortalAt >= 0f && h >= sGa2PortalAt && h - sGa2PortalAt < 1f) return "gapa2: portal exists before=0 spawned=0 queued=wait";
+            Type tp = typeof(Sims3.Gameplay.Objects.Miscellaneous.TimePortal);
+            const BindingFlags st = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+            FieldInfo f = tp.GetField("kPortalIntroStartTime", st);
+            MethodInfo clear = tp.GetMethod("ClearIntroAlarm", st, null, Type.EmptyTypes, null);
+            MethodInfo setup = tp.GetMethod("SetupIntroAlarm", st, null, Type.EmptyTypes, null);
+            if (f == null || clear == null || setup == null) return "gapa2: portal FAIL members not found field=" + (f != null ? 1 : 0) + " clear=" + (clear != null ? 1 : 0) + " setup=" + (setup != null ? 1 : 0);
+            f.SetValue(null, 0);
+            clear.Invoke(null, null);   // drop EA's pending RepeatSpawnPortalAlarm: one spawn task only
+            setup.Invoke(null, null);   // CanRunIntroSpawn now true: EA queues OneShotFunction(TrySpawnTimePortal)
+            sGa2PortalAt = h;
+            return "gapa2: portal exists before=0 spawned=0 queued=1";
         }
 
         // HolidayLights: light one loaded NPC home (EA's own SetHolidayHouseLightsColor, our hook records it), then force its re-cloud

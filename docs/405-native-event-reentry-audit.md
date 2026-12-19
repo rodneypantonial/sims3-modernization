@@ -430,3 +430,20 @@ Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recl
 - bp-savematrix-recloud-slot: `recloud: REFUSED busy with recloud:0xF5900033BA9E8C60` (the game's own re-cloud of Marina Field retrying after `recloud frozen user-cancel ... scope=npc`). recloud-free.ts waits out a busy slot since cd370dddf (in this base, not in 89e78070b); save-matrix.ts --recloud-first maxS 120 -> 180 like destroy-gate.
 - Pre-mortem: (1) the travel hold barrier no longer runs (hold refused): `kind=travel hold` missing, job FAILs, not a silent pass; (2) a later drop flushed by a plain save would match `flushed-by=save`: the repro holds only one drop and the hold require ties it to the travel; (3) lotless mark picks a folder of an older run: only pages newer than the run start count, and 2+ folders fail; (4) the Marina Field re-cloud retries past 180 s: hollow naming the holder, not a pass; (5) mod code unchanged, so household, selected-Sim and unknown-scope handling is as in fab719f8.
 - Static review: page-files.ts keeps WORLD/GUID validation for a given lot, `pre` is `page.` only when lot is absent; no mod or agent change; queue pins unchanged except fixesPackage and gateBranch; dry run exit 0.
+
+## 18. Gap A2 time statue: portal intro through EA's own task (2026-12-20, `bugfix/gapa2-timeportal-1219`, package `ts3fixes.package.gapa2-timeportal-1219-ea169` sha c889c9b9, NOT RUN)
+- Source run: clouding-gap-a2-rerun1-1219 gapa2-timestatue HOLLOW `no time portal exists (gapa2-portal: before=0 spawned=0)`; EP11 installed (registry pack list). Our bug in a test-only op, not EP11 or the world.
+- Cause [verified, IL of EA 1.69 Sims3GameplayObjects]: `TimePortal.TrySpawnTimePortal` (public static, no args) = ClearIntroAlarm; exists? return; !CanRunIntroSpawn? SetupIntroAlarm, return; CreateObjectOutOfWorld ... `Simulator.Sleep` ... AddToWorld. Op `gapa2-portal` called it inline from reflect_call (no sim task): once CanRunIntroSpawn held, Sleep threw TargetInvocationException after the alarm was cleared, so EA never spawned and one out-of-world portal leaked per poll.
+- EA 1.69 members [verified, ildasm]: `.field private static int32 kPortalIntroStartTime` (tunable), `private static void SetupIntroAlarm()` (CanRunIntroSpawn true: `Simulator.AddObject(new OneShotFunction(TrySpawnTimePortal))`, else 10-min `RepeatSpawnPortalAlarm`), `private static void ClearIntroAlarm()` (removes `sRepeatUntilSpawnedAlarm`).
+- Fix: repro game 1 (steps 5-7) sets kPortalIntroStartTime=0, ClearIntroAlarm, SetupIntroAlarm. Game 2 still polls the op, so `Ga2Portal` (CloudedGapsA2.cs) now does the same by reflection and never calls TrySpawnTimePortal itself; it queues again only after a sim hour or when the clock went back (new game), so a spawn still sleeping is not doubled. Reply format kept (`before=1 spawned=0` once EA made the portal), so mustMatch and hollow text are unchanged. Future-world refusal unchanged; the op touches no Sim.
+- Queue clouding-gap-a2-rerun2-1219 repinned to the new package, dry run exit 0 (41 ok, 0 warn, 0 fail).
+
+### 18.1 Static review
+- One spawn task: ClearIntroAlarm runs first, SetupIntroAlarm with CanRunIntroSpawn true queues one OneShotFunction and leaves the alarm null; TrySpawnTimePortal rechecks TimePortalExists.
+- Test tuning only: kPortalIntroStartTime is an in-memory static (reset at restart), set only by the test op or repro; no fix behaviour changes. The portal lands where EA puts it (active household lot, EA's own intro): household untouched beyond EA's own intro.
+- refs-resolve-check ran against game-copy/assemblies (Steam); the three members were checked in the EA 1.69 IL by hand.
+
+### 18.2 Pre-mortem
+- CanRunIntroSpawn still false at the first poll (HoursUntil(day 1 00:00) < -2 needs 02:00 of day 1; new games start 08:00): SetupIntroAlarm then re-arms EA's 10-min alarm and the op queues again after a sim hour. HOLLOW, not FAIL, if no portal within 1500 s.
+- Game 2 first poll inside [game-1 queue hour, +1 h): waits up to one sim hour; ultra speed covers it.
+- reflect_set mustMatch `^0$` on game 1 fails loud if Describe output differs.
