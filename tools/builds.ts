@@ -232,11 +232,7 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       assert.equal(agentRebuild(pin, pin, pin), false, 'pin equal to the last build: not rebuilt from changed source');
       assert.throws(() => agentRebuild(pin, other, other), /agentPackage pin 878787878787, but .* is fefefefefefe \(refused before touching the game\)/);
       assert.throws(() => agentRebuild(pin, undefined, undefined), /is missing \(refused/);
-      assert.deepEqual([agentRebuild('', undefined, undefined), agentRebuild('', pin, undefined), agentRebuild('', pin, pin), agentRebuild('', pin, other)], [true, true, true, false], 'no pin: as before');
-      const src = (f: string) => readFileSync(join(import.meta.dirname, 'harness', f), 'utf8'), cy = src('cycle.ts'), qu = src('queue.ts');
-      assert.match(cy, /if \(!agentRebuild\(agentPin, [^\n]*\n[^\n]*\n  else execFileSync\([^\n]*build-agent\.ts/, 'cycle.ts: the rebuild asks agentRebuild');
-      assert.match(cy, /agentRebuild\(agentPin, sha\(join\(pkgs, 'ts3agent\.package'\)\)/, 'cycle.ts: installed agent checked against the pin');
-      assert.match(qu, /process\.env\.TS3_AGENT_PIN = j\.agentPackage \? createHash/, 'queue.ts: a pinned job passes the pin'); assert.match(qu, /process\.env\.TS3_AGENT_PIN = '';/, 'queue.ts: pin cleared per job'); }
+      assert.deepEqual([agentRebuild('', undefined, undefined), agentRebuild('', pin, undefined), agentRebuild('', pin, pin), agentRebuild('', pin, other)], [true, true, true, false], 'no pin: as before'); }
     assert.equal(testedBuild([ab('ts3native.asi.mcname1-1119', '2026-11-19')]), undefined);
     assert.equal(t1.digest, sha256(Buffer.from(xml, 'utf8')), 'tuning digest = sha256 of the XML build-fixes.ts writes');
     assert.equal(t1.tuning.kInstantiator, true); assert.equal(typeof t1.tuning.kUnseenThrottleEvery, 'number');

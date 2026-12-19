@@ -417,7 +417,7 @@ import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
-import { agentSlot, pinJobs } from './agent-pin.ts';
+import { agentSlot, pinJobs, restartPinned } from './agent-pin.ts';
 import { agentDbProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
@@ -4372,12 +4372,13 @@ async function cycleSave(j: Job, file: string, logFile: string, deadline: number
   log(`${j.id}: launch direct ok: ${file} in world ${p.s} s after launch`);
   return r;
 }
+const restartCycle = (j: Job, logFile: string, deadline: number) => restartPinned(j.agentPackage && resolve(ROOT, j.agentPackage), () => node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline)));
 // a reload inside a job (drift or a failed repro between profile.repros): close, restart, the job's asi and ini again, load
 async function reloadGame(j: Job, logFile: string, deadline: number, why: string) {
   log(`${j.id}: reload (${why})`);
   await rwDrop();
   await closeGame(probe?.pid); stopPin();
-  const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+  const rr = await restartCycle(j, logFile, deadline);
   if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
   copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
@@ -4570,7 +4571,6 @@ for (const [n, j] of jobs.entries()) {
   let closedByUs = false;
   const closeLost = () => { closedByUs = gameRunning(); return closeGame(probe?.pid); };
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`), logOff = existsSync(logFile) ? statSync(logFile).size : 0;
-  process.env.TS3_AGENT_PIN = ''; // set below from agentPackage; every cycle.ts --restart of the job reads it
   process.env.TS3_AGENT_ARM = (j as any).agentArm ?? ''; // agentArm: agent command cycle.ts sends with {arm:true} before load_save
   process.env.TS3_HANG_DIR = join(OUT, `${profileTag(j)}-hang`); // children capture a hung game here before the kill (game-alive.ts captureHang)
   const sections = [...new Set(Object.keys(j.ini ?? {}).map(k => k.split('.')[0]))];
@@ -4637,7 +4637,6 @@ for (const [n, j] of jobs.entries()) {
     if (!values['dry-run']) {
       if (j.agentPackage) log(`${j.id}: agentPackage ${j.agentPackage} (${agentPkg.install(j.agentPackage).slice(0, 12)}) in build/ts3agent.package`);
       else { const l = agentPkg.release(); if (l) log(`${j.id}: ${l}`); }
-      process.env.TS3_AGENT_PIN = j.agentPackage ? createHash('sha256').update(readFileSync(resolve(ROOT, j.agentPackage))).digest('hex') : ''; // cycle.ts: no rebuild, installed file checked
     }
     if (!reused) { // ---- game start and load (indent kept: the pre-docs/170 body)
     if (j.run.worldimage && !existsSync(String(jobIni(j)!['WorldImage.Helper']))) throw new Error(`worldimage helper missing: ${jobIni(j)!['WorldImage.Helper']} (build: native\\worldimage\\build.cmd; refused before touching the game)`);
@@ -4704,7 +4703,7 @@ for (const [n, j] of jobs.entries()) {
       row.atlasSet = { set: j.atlasSet.set, copied: p.copy.length, same: p.same.length };
       log(`${j.id}: atlasSet ${j.atlasSet.set}: ${p.copy.length} files installed, ${p.same.length} already there`);
     }
-    const r0 = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+    const r0 = await restartCycle(j, logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}${pinWhy(r0.out)}`);
     if (VANILLA) { // read back before the game starts; a miss FAILs the job here (H-fault #4)
       const vp = vanillaProblems(vanillaSpec());
@@ -5039,7 +5038,7 @@ for (const [n, j] of jobs.entries()) {
           if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
-          const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+          const rr = await restartCycle(j, logFile, deadline);
           if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
           copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
