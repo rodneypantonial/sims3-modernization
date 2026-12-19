@@ -19,5 +19,7 @@ Known limit: a queue.ts that is killed leaves the pinned package in build/, and 
 
 ## For the agent after that
 
+**First:** selftest-all on 2b31186b3 (2026-12-19) exited 1 and ran no check: `UNCLASSIFIED tools/harness/agent-pin.ts  suggest TIMING`. Add the line `tools/harness/agent-pin.ts TIMING` to `tools/selftest-pure.txt` (check the class against that file's rules), commit, push, then rerun. The gate has not run.
+
 Item 5 is done. Left: `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
 `bugfix/clouding-gap-rerun-1219` and `test/clouding-gap-forced-1219` contain f255df74c and need this follow-up. Repeat `git merge-tree --write-tree <branch> HEAD` on the final head.
