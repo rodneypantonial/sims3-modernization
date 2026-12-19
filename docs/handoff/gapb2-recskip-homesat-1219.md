@@ -47,3 +47,6 @@ Queue dry run: `node tools/harness/queue.ts tools/harness/queues/clouding-gap-b2
   repin tools/harness/queues/clouding-gap-b2-rerun2-1219.json, dry run exit 0; then steps 3-4 of the brief (selftest-all --base 75a37317a,
   gate, push, chain --after gapb2-rerun-1219, autoshare, PR #3 note). Risk: an unplaceable deed object (HhDeedLot known=false) makes
   every lot count as the household's while unknown -> fewer lots born at world-file loads (safe direction; watch the mark line counts).
+
+## Update 12-19 night 2: rerun3 built
+- Build `ts3fixes.package.gapb2-rerun3-1219-ea169` (0a6f6661b, EA 1.69 refs, sha256 in builds.json); queue clouding-gap-b2-rerun2-1219 repinned, dry run exit 0. Left: selftest-all, gate, push, chain, autoshare, PR #3 note.
