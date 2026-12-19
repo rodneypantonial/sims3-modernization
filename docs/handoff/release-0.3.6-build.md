@@ -82,3 +82,9 @@ NOT done (in this order):
 moveflagkeep (OFF, stays OFF): EA's MovingSituation.CleanUp sets the global "move in progress" flag false. The marriage move starts two moving groups; when the first finishes the flag is false while the second still walks, so Edit Town/Build and Move open and a second move can draft Sims still walking. moveflagkeep sets the flag back to true after CleanUp (MoveHang.cs MvhFlagKeep, also in the orphan finish) while another live MovingSituation exists. ON risk: a move that never ends (a stuck second situation) keeps the flag set and blocks Edit Town/Build and Move; the movefinish watchdog (4 sim-hours) is the backstop, and movefinish off leaves that. OFF risk: EA's bug stays (flag cleared too early, second group drafted twice). One global flag, so no hh switch; never run in game (docs/2048, "untested in game").
 
 Switch inventory trick: effective values = build-fixes.ts TUNING_XML (wins over C# default). showerpeeplanhh is ON but needs showerpeeplan (OFF).
+
+## Handoff 2026-12-19 (rc2 finisher 2: registered, queues made; nothing pushed, no game, no chain)
+- builds.json: 8 rows for v036rc2-steam167 / -ea169 (source commit ea43014937), registered `--no-repin`, `builds.ts check` OK for asi, ini, ts3fixes, ts3agent each. The ts3fixes rows were added with `add -` and then their tuningDigest/tuning replaced by the PACKAGE's (the package XML carries a `<!-- build v036rc2 -->` comment line the source TUNING_XML lacks, so `add -` digest 6ef6fc43dfcc never matches; package digest 79ded6a8a7b4).
+- Queues: `tools/harness/queues/v036-steam-v036rc2-0306.json`, `v036-ea-v036rc2-0306.json` (dry-run exit 0, regexCases present, rc0 = noMatch).
+- Ini (Steam + EA): AutShadow Enabled=1, Clouded Born=0, RouteAsync Kinds=2, RouteSnap DoorMemoX=3, WorldPrecompute WaterScanTable=1; all equal to v0.3.5.
+- Switch doc: s3-release-notes-0.3.6/v036-final-switches.md. Lenovo draft: docs/handoff/release-0.3.6-lenovo-ea-rc2.md.
