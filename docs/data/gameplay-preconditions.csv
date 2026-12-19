@@ -74,6 +74,7 @@ time,ControlHandlers,Any,none (read),harness,,handler,none
 set_speed,ControlHandlers,Live,speed buttons (pause / 1 / 2 / 3); skip only while the whole household sleeps or works,natural,speed skip: the game offers it only when every active Sim sleeps or is away,handler + R-MODE-4,none
 clock_state,ControlHandlers,Any,none (read),harness,,handler,none
 list_lots,ControlHandlers,Any,none (read),harness,,handler,none
+pick_lot,ControlHandlers,Any,none (read: picks a lot by role/sim/lot name),harness,,handler,none
 list_objects,ControlHandlers,Any,none (read),harness,,handler,none
 object_details,ControlHandlers,Any,none (read),harness,,handler,none
 list_interactions,ControlHandlers,Live,opening a pie menu,natural,,handler,none
