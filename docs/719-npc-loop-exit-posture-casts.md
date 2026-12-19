@@ -249,3 +249,14 @@ Rerun4 fix arm: `reset_household:1` already at load (minutes_run 0, our mods rem
 
 Pre-mortem: the reset may be EA load noise that the control hides by a different save moment (Gale at the hospital); then the strict mustMatch fails a correct build, and the failed types decide. The same-meal check may fail when the game replaces the platter object by design.
 Static review: repro and verdict script only; no agent, switch, household exemption site or save path touched; incremental selftest 143 PASS 0 FAIL. Not run in game.
+
+## 13. npcloopexit-venue rerun9 (2026-12-19)
+
+rerun7sh (branch bugfix/v036-sound-pass-1219) failed with "no community lot whose visit test passes for <active Sim>": that branch did not
+contain the visit fix (player-directed `autonomous:false`, hour 13), so the autonomous visit test refused every lot [verified: the same text
+in the rerun2 FAIL; the fix commits are not ancestors of the sound-pass tip]. rerun3 with the fix queued the visit, then went HOLLOW: 240 s
+at 3x is 32 sim-h, the Sim had visited, worked and slept before the arrival check. Now: travel at 3x with a 5 s arrival poll
+(`sameMaxS` 45), 40 s on the venue, `sim_go_home`, 150 s at 3x. The guard needs `npcloopexit_let_through` >= 1 and `npcloopexit_errors` 0
+(lookaheads, key order does not matter): a run where no stale-flag loop outlived 3 sim-h after the Sim left is HOLLOW. Open: the agent's
+`visitable` pick does not list why each lot was refused (only the first Sim and the nearest passing lot); a run-time candidate report
+needs an agent change.
