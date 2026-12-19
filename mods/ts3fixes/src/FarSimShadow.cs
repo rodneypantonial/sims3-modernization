@@ -134,7 +134,7 @@ namespace Ts3Fixes
 
         static void FsStart()
         {
-            if (sFsQuit == null) sFsQuit = delegate { FsReset(); };
+            if (sFsQuit == null) sFsQuit = delegate { FsReset(); sFt4Due.Clear(); sFt4DueCb.Clear(); sFt4Wakes.Clear(); };   // docs/405 §10.1: due wakes name this world's descriptions
             World.OnWorldQuitEventHandler -= sFsQuit;
             World.OnWorldQuitEventHandler += sFsQuit;
             if (sFs == null)

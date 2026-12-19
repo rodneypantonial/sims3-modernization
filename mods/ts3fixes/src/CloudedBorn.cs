@@ -548,6 +548,7 @@ namespace Ts3Fixes
             CarryReset();   // docs/1001
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
+            Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405 §10.1: second-pass feed (lot ids, due times), twin-slot baselines, movie-set parents end with their world (were reset only at a new game's mark)
             if (!CbLive()) return;
             CslArm();
             CdQuit();
