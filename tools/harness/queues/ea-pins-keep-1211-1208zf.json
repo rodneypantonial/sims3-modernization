@@ -2,12 +2,12 @@
   "note": "docs/990 keep kinds (2026-12-11, branch feature/clouded-pins-keep-1211): kind 1 resident vehicle (docs/370 §217) on SV and TB, the two base worlds with the most resident-vehicle pins. Each job is the §77 sweep (every clouded lot paged in, roundtrip census, differs 0) on the fold asi/ini/agent + ts3fixes clouded-pins-keep-1211-ea169; reader checks = keepkind vehicle rows present + roundtrip differs 0 + no household-born lot (household untouched). Correctness only, EA laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), after the v0.3.4 RC. Not armed. Urnstone / role-giver M5 / gangway / named-warp jobs: not built yet (probe-out/HANDOFF-pins-keep.md). + kind urnstone (kCloudedKeepUrns) on tb-pins-keep-vehicle-ea169. + kind role set (kCloudedKeepRoleSets) on ol-pins-keep-roleset-ea169,bp-pins-keep-roleset-ea169. + kind gangway (kCloudedKeepGangways) on ip-pins-keep-gangway-ea169. + named-warp step 1 (kCloudedNamedWarpTargets) on egypt-pins-keep-warp-ea169.",
   "stopQueueOnFail": false,
   "rewind": "auto",
-  "agentPackage": "game-copy/ts3agent.package.clouded-1208z-fix-1212",
+  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "regexCases": {
-    "^ts3native 0\\.36\\.344-cc1208zf ": {
+    "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [
-        "ts3native 0.36.344-cc1208zf (x86) loaded",
-        "ts3native 0.36.344-cc1208zf 2026-12-11 17:40:00"
+        "ts3native 0.36.370-rc1219n (x86) loaded",
+        "ts3native 0.36.370-rc1219n 2026-12-11 17:40:00"
       ],
       "noMatch": [
         "ts3native 0.36.337-cc1208wrc7 (x86) loaded",
@@ -907,9 +907,9 @@
       "id": "sv-pins-keep-vehicle",
       "rewind": false,
       "note": "docs/990 §3.3 keep kind vehicle: SV sweep with roundtrip census; NPC homes pinned only by resident vehicles are born as keep rows (vehicle + holder loaded, keepkind line), the rest clouds; every page-in census equal, differs 0, household homes never born.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -931,7 +931,7 @@
         "repro": "clouded-sweep-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1031,9 +1031,9 @@
       "id": "ol-pins-keep-roleset",
       "rewind": false,
       "note": "docs/990 §3.2 keep kind role set: OL sweep with roundtrip census; community lots whose M5 role givers (piano, bars, show stage, velvet ropes) pin them are born as keep rows (giver + partners loaded, keepkind line), the rest clouds; every page-in census equal, differs 0, household homes never born.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1055,7 +1055,7 @@
         "repro": "clouded-sweep-ol"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1157,9 +1157,9 @@
       "id": "egypt-pins-keep-warp",
       "rewind": false,
       "note": "docs/990 §3.6 named-warp step 1: Al Simhara sweep with roundtrip census; with named dive-well / cave links in the world, only lots holding a possible named target (an object with its own name) stay held, link-only sources and closest wells cloud (keepkind named warp lines); every page-in census equal, differs 0, household homes never born. No line = the world holds no named link (answers docs/990 §6 Q4 for it).",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1181,7 +1181,7 @@
         "repro": "clouded-sweep-egypt"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1283,9 +1283,9 @@
     {
       "id": "tb-pins-keep-vehicle",
       "note": "docs/990 §3.3 keep kind vehicle: TB sweep with roundtrip census; NPC homes pinned only by resident vehicles are born as keep rows (vehicle + holder loaded, keepkind line), the rest clouds; every page-in census equal, differs 0, household homes never born.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1307,7 +1307,7 @@
         "repro": "clouded-sweep-tb"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1408,9 +1408,9 @@
     {
       "id": "bp-pins-keep-roleset",
       "note": "docs/990 §3.2 keep kind role set: BP sweep with roundtrip census; community lots whose M5 role givers pin them are born as keep rows (giver + partners loaded, keepkind line), the rest clouds; every page-in census equal, differs 0, household homes never born.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1432,7 +1432,7 @@
         "repro": "clouded-sweep-bp"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1533,9 +1533,9 @@
     {
       "id": "ip-pins-keep-gangway",
       "note": "docs/990 §3.4 keep kind gangway: Isla Paradiso sweep with roundtrip census; empty ports (no hull bound) are born as keep rows (Gangway loaded, keepkind line), the rest clouds; docked units keep the §174 whole-unit rule; every page-in census equal, differs 0, household homes never born.",
-      "asi": "game-copy/ts3native.asi.clouded-1208z-fix-1212",
-      "iniBase": "game-copy/ts3native.ini.clouded-1208z-fix-1212",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-1208z-fix-1212",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1557,7 +1557,7 @@
         "repro": "clouded-sweep-ip"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.344-cc1208zf ": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
