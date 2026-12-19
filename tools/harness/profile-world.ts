@@ -543,11 +543,13 @@ const reproFail = async (why: string) => {
 // mutant: ["value steps use the native marks", "ag }, valueMarks)", "ag }, nativeMarks)"]
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
+const keptVars: Record<string, string> = {}; // step "keep" {name: path} -> a later step's {{name}} (walk-target.ts, as repro.ts)
 // Repro GIF windows (docs: ts3-repro-gif skill; Rodney 2026-11-07: record only the action, a frame a second, a plain label):
 //   gif_begin {name, label, everySec? = 1}   starts frames through the probe's screenshot command (no window focus)
 //   gif_label {name, label}                  changes the label of the following frames
 //   gif_end {name, status?: <agent cmd answering {text}>, tailS? = 5}   the status sentence joins the label for tailS more seconds, then the GIF is stitched
 // the GIF lands at <profile tag>-<name>.gif (probe-out/profile/); fail-soft like recordGif
+// public strip (tools/public-strip.json) removes this block up to its `};` only when reproSeq/reproStep follows it directly: declare nothing in between
 const gifWins = new Map<string, { rec: ReturnType<typeof startRecorder>; label: string }>();
 const gifCount = new Map<string, number>();  // one file per window: <tag>-<name>-<n>.gif
 // '{arm}' in a label: the loop arm of the step note ("... on #3": the player's switches, off: vanilla-like)
@@ -583,7 +585,6 @@ const gifStep = async (s: any): Promise<{ ok: boolean; result?: unknown; error?:
   console.log(`${stamp()} gif ${name}: ${line}`);
   return { ok: true, result: { gif: out, status, line } };
 };
-const keptVars: Record<string, string> = {}; // step "keep" {name: path} -> a later step's {{name}} (walk-target.ts, as repro.ts)
 let reproSeq = 0; // docs/51 §948: the step number in ts3native_reprostep ([Crash] HeapCall lines name it) and in repro.jsonl "seq"
 const reproStep = async (s: any) => {
   const seq = ++reproSeq;
