@@ -1,7 +1,7 @@
 {
-  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Pinned to set clouding-combined-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only. Job sv-savecomplete-recloud-slot: step 15 now recloud_free. Jobs 1-2: save-matrix.ts --recloud-first (a lot out before the first case, else hollow). Jobs 4-5 as in the source queue.",
+  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Pinned to set clouding-gap2-rerun-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only. Job sv-savecomplete-recloud-slot: step 15 now recloud_free. Jobs 1-2: save-matrix.ts --recloud-first (a lot out before the first case, else hollow). Jobs 4-5 as in the source queue.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
+  "agentPackage": "game-copy/ts3agent.package.clouding-gap2-rerun-1219-ea169",
   "gateBranch": "test/clouding-gap2-rerun-1219",
   "edition": "ea",
   "rewind": "off",
@@ -490,7 +490,7 @@
       "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -512,7 +512,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
       },
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "logForbid": {
         "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
       },
@@ -523,7 +523,7 @@
       "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -545,7 +545,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
       },
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "logForbid": {
         "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
       },
@@ -559,7 +559,7 @@
       "note": "[est 20 min] ScStep itself: lots out, save pages them all in, the re-cloud is held, then released; every queued lot gets an answer (queued=0 running=0), reload.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -636,7 +636,7 @@
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
       "stopQueueOnFail": true,
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "rerunOf": "save-matrix-recloud-slot-1219-ea sv-savecomplete-recloud-slot (hollow: step 15 one-shot re-cloud refused by Monika Morris VisitSituation)"
     },
     {
@@ -644,7 +644,7 @@
       "note": "[est 20 min] Save in the middle of a re-cloud drop (a residential lot): the lot is whole in the saved file and after a reload without our page files.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -717,14 +717,14 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-travel-in-recloud-slot",
       "note": "[est 22 min] Travel save in the middle of a re-cloud drop: the home world file holds the whole lot.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -797,14 +797,14 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gap2-rerun-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -883,7 +883,7 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
+      "pinReason": "Agent (same bytes as combined) and ts3fixes of the gap2 rerun branch with the save-guard plant-fruit fix (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     }
   ]
 }

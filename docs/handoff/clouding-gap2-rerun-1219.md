@@ -33,3 +33,24 @@ Source: `C:\ts3wt\clouding-combined-1219\probe-out\queue\save-matrix-recloud-slo
 - `save-matrix-recloud-slot-rerun1-1219.json`: 6 jobs: sv/bp-savematrix-recloud-slot (`run.matrix: ["--recloud-first"]`, rerunOf set), sv-savecomplete-recloud-slot, sv-save-in-recloud-slot and sv-travel-in-recloud-slot (as the source queue), sv-save-epvenue-pending-slot. Dry run exit 0. The reload-check restarts of the release-mode matrix do not get --recloud-first (not needed: the lot-out check is the first half).
 - queue-wiring-selftest cause: `clouded-native-defer-sv` step 0 gained an until `progress` key, so its prefix key differed from rewind-s1/s2 and it was never grouped (no "not grouped" line). Fix: `queue-rewind.ts` stepKey drops `progress` (read-only stall watch) as it drops `note`. queue-rewind and queue-wiring self-checks OK.
 - Not run: selftest-all (slot held by another agent), gate.
+
+## 12-19 agent: save-guard fix merged, set clouding-gap2-rerun-1219-ea169 (built, not run)
+- Merged `bugfix/save-guard-doubled-1219` @b1071e9ce (SgDoubled drops the born census's random objects, i.e. plant fruit regrown with new ids at a page-in; log-only check, no Sim or save change). Fix-ledger row added (kind game, scope all).
+- Build: `TS3_REF_DIR=<main checkout>/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts --tag clouding-gap2-rerun-1219-ea169` from the merge commit; refs-resolve-check 0 unresolved. Tuning equals the combined row (only the tag differs).
+
+| file in `game-copy` | sha256 |
+|---|---|
+| `ts3fixes.package.clouding-gap2-rerun-1219-ea169` | `4c907d69815f3df3b5d8aa35227c11419724b0e044f38fe4b02fb2dce9d12e1f` (tuning 6a9fe8ae9720) |
+| `ts3agent.package.clouding-gap2-rerun-1219-ea169` | `c5d049a14f8698b3dcdb5077686cc4ac50354437b2250dcd6278729f1d3c2ac9` (same bytes as combined, no agent change) |
+
+asi and ini stay `rc1219d-fold-1219-ea169` (no native change); the read-back `ts3native 0.36.370-rc1219n` is unchanged, so no regex or regexCase change was needed.
+- Repinned: `clouding-gap2-rerun-1219.json` and `save-matrix-recloud-slot-rerun1-1219.json` (agentPackage + every fixesPackage, pinReason/note). Dry runs exit 0, 0 fail (warnings: festival 6, claims-tied 3, far-away 1, as on combined).
+- Selftests: saveguard 254/254 + shape 27, save-matrix, recloud-free, queue-wiring-selftest, builds: all OK. Not run: selftest-all (slot held), gate.
+
+### Start (after gate-check passes on this head; no game, no other queue running)
+```
+cd C:/ts3wt/clouding-gap2-rerun-1219
+node tools/harness/gate-check.ts --branch test/clouding-gap2-rerun-1219
+TS3_PROPAGATE=0 node tools/harness/chain.ts start clouding-gap2-rerun-1219 tools/harness/queues/clouding-gap2-rerun-1219.json tools/harness/queues/save-matrix-recloud-slot-rerun1-1219.json
+```
+Both queues name `gateBranch` `test/clouding-gap2-rerun-1219`: queue.ts refuses to start without a gate pass covering the pinned files. `TS3_PROPAGATE=0` keeps chain.ts from touching the pins.
