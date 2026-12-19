@@ -1,6 +1,19 @@
 # Re-cloud job slot: handoff (2026-12-19)
 
-Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: cause confirmed, **fix not written**. No code, counter, test or build exists yet; this file is the only change. The agent stopped at its context limit.
+Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written, not compiled as a package, not run in game.** The second agent stopped at its context limit.
+
+## Status after the second agent
+
+Done: answers per op, read by every queue and the trigger; slot order; give-back with a maximum; `sEvrDue` cleared for a missing lot; counter 9580; docs/405 section 10. Selftest rows replay the gap2-epvenue order. Passed: `cloudinggates --quick`, `savecomplete --quick`, `recloudtrigger`, `cloudedalarmcarry`.
+
+Not done, in this order:
+
+1. Compile ts3fixes for EA 1.69 (`TS3_REF_DIR` on the EA files, not Steam), fix compile errors, register `ts3fixes.package.clouding-recloud-slot-1219-ea169` in builds.json. The focused tests compile only the pure cores, so the shell edits (CloudedBorn, Recloud, SaveAll, SecondMark, HouseboatsLive, StoneRecloud, RecloudTrigger, FrozenPageOut) have never been compiled.
+2. Focused tests not run: `recloud`, `householdexempt` (sites.json), `keepkinds`, `cloudedhouseboats`, `frozenpageout`, `rhcloud`, `savebarrier`. The five new core mutants and the four new source mutants were not run (`--quick` skips the core ones).
+3. repros.json entry and the gap2-epvenue forbid change (see "Left to do").
+4. Full selftest-all, gate, repro run.
+
+The sections below are the original design notes; "Left to do" is replaced by this list except for the repro details.
 
 Code was read in the `clouding-gap-rerun-1219` worktree, not in this base. Compare the four `Cloud*.cs` files named below before editing.
 
