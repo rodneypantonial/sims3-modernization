@@ -227934,7 +227934,7 @@
       "npcstallend",
       "npcloopexit"
     ],
-    "note": "Forced in part: the active Sim stays on a busy venue long enough for its townies to start fun loops while it is there (flag set true), then goes home, and time runs past 3 sim-hours. Off arm: npcstallend lines 'ea3h: ... -> stale local-autonomy flag' and npcstallend_why_stale_flag > 0 show the case. On arm: npcloopexit_let_through > 0 and fewer stale-flag cuts. Natural traffic decides which loops start (Hogan's has arcade / stereo / chat loops on most loads); a run with npcstallend_why_stale_flag 0 in the off arm is HOLLOW, not a pass. Rerun 2026-12-19: shorter stay (travel + 40 s at ultra), then home and 150 s; strict guard npcloopexit_let_through. npcloopexit is set per arm by the job (spool arms set {npcloopexit: false|true}); the steps do not set it (repro.ts sends a top-level \"$on\" literally, which the patches command reads as false).",
+    "note": "Forced in part: the active Sim stays on a busy venue long enough for its townies to start fun loops while it is there (flag set true), then goes home, and time runs past 3 sim-hours. Off arm: npcstallend lines 'ea3h: ... -> stale local-autonomy flag' and npcstallend_why_stale_flag > 0 show the case. On arm: npcloopexit_let_through > 0 and fewer stale-flag cuts. Natural traffic decides which loops start (Hogan's has arcade / stereo / chat loops on most loads); a run with npcstallend_why_stale_flag 0 in the off arm is HOLLOW, not a pass. Rerun 2026-12-19: shorter stay (travel + 40 s at ultra), then home and 150 s; strict guard npcloopexit_let_through. npcloopexit is set per arm by the job (spool arms set {npcloopexit: false|true}); the steps do not set it (repro.ts sends a top-level \"$on\" literally, which the patches command reads as false). Rerun 2026-12-20 (bugfix/npcstall-venue-arrive-1220): the venue is the lot of a run-time picked non-household adult (pick_sims + sim_where), travel at 1x, arrival wait up to 300 s with no sameMaxS; the Sim stays at ultra for 40 s as before. let_through >= 1 stays the only PASS proof; no retry with a second Sim (repro.ts has none): a failed arrival is HOLLOW.",
     "steps": [
       {
         "cmd": "patches",
@@ -227960,23 +227960,73 @@
         "note": "the lot the Sim starts on (its home): the arrival check below needs a different lot, or a Sim that never left would pass it"
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "pick_sims",
         "args": {
-          "lot": "visitable",
-          "autonomous": false
+          "age": "adult",
+          "count": 6,
+          "townies": true
         },
-        "mustMatch": "\"queued\":true",
-        "hollow": "no community lot the active Sim may visit was queued (visit test refused every lot, or the queue refused it)",
-        "waitS": 5,
-        "note": "lot visitable, player-directed (2026-12-19: autonomous true made SharedVisitTests refuse every lot for a selectable Sim below AutonomyLevel.Max, 'no community lot whose visit test passes'). The venue becomes the active Sim's lot (EA's getter: local autonomy for its townies); the arrival check below compares with the kept start lot, not the venue name (2026-12-19 rerun: the agent picks the lot at run time from every community lot; if none passes the FAIL names the Sim and the refusals when the agent reports them; autonomous false because the autonomous visit test refused every lot for the selectable Sim)"
+        "waitS": 1,
+        "note": "run-time pick (2026-12-20): non-household adults in the world; the venue is the lot the first one stands on now, not the nearest lot (the nearest lot was the Overlook Point Subway in rc3 rerun3 and rc4b: the Sim passed through and was home again before the arrival poll)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "the picked townie kept routing for 40 s, so no lot to visit could be read"
+        },
+        "note": "wait until the picked townie stands (its lot is then stable)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "keep": {
+          "venue": "lot"
+        },
+        "note": "the lot the picked townie is on now (a busy venue, or its home: either way townies stand there)"
       },
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "ultra"
+          "speed": "normal"
         },
         "waitS": 1,
-        "note": "travel at 3x: the Sim reaches the venue within a few sim-hours (rerun3: 240 s at ultra = 32 sim-h, the Sim had visited, worked and gone home asleep before the arrival check)"
+        "note": "travel at 1x: the arrival poll sees the Sim on the venue (rc4b at 3x: lot null while routing, then home again within one poll gap)"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "{{venue}}",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "the visit to the picked townie's lot was not queued (same lot as the start lot, or the visit test refused it)",
+        "waitS": 5,
+        "note": "lot = the picked townie's lot, player-directed (autonomous true made SharedVisitTests refuse the selectable Sim); a name goes through FindLotByName: community lot -> VisitCommunityLot, home -> VisitLot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "travel at 1x (see the pick note)"
       },
       {
         "cmd": "sim_where",
@@ -227998,10 +228048,10 @@
               "equals": true
             }
           ],
-          "everyS": 5,
-          "maxS": 120,
-          "hollow": "the active Sim never stood still on another lot than the one it started on after the queued visit (precondition: the loops start while the player is there)",
-          "sameMaxS": 45
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the active Sim never stood still on another lot than the one it started on within 300 s at 1x after the queued visit to the picked townie's lot (precondition: the loops start while the player is there)",
+          "sameMaxS": 90
         },
         "note": "precondition: arrived on a lot other than its start lot, standing; polled every 5 s so the Sim cannot have gone home before the check"
       },
