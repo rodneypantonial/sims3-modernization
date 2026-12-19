@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 export type Tier = { args?: unknown; note?: string };
 type Ans = { ok: boolean; result?: unknown; error?: unknown };
 export const TIER_HOLLOW = /^hollow repro: no target for /;
+// mutant: ["a working tier is not used","if (r.ok) {","if (!r.ok) {"]
+// mutant: ["every tier called with the first args","const r = await call(t.args);","const r = await call(tiers[0].args);"]
+// mutant: ["miss texts not joined with ;","errs.join('; ')","errs.join(', ')"]
+// mutant: ["empty tiers pass as a miss","if (!Array.isArray(tiers) || !tiers.length) return { ok: false,","if (!Array.isArray(tiers) || !tiers.length) return { ok: true,"]
 export async function runTiers(cmd: string, tiers: Tier[], call: (args: unknown) => Promise<Ans>, log: (l: string) => void): Promise<Ans> {
   if (!Array.isArray(tiers) || !tiers.length) return { ok: false, error: `hollow repro: no target for ${cmd}: tiers is empty` };
   const errs: string[] = [];
@@ -31,6 +35,6 @@ if (process.argv.includes('--self-check') && /tiers.ts$/.test(process.argv[1] ??
   assert.equal(r.ok, false); assert.match(String(r.error), TIER_HOLLOW); assert.match(String(r.error), /tier 1: no Sim named x; tier 2: no Sim named y/);
   assert.match(String(r.error), /^hollow repro: /);
   assert.ok(!TIER_HOLLOW.test('FAIL: step failed') && !TIER_HOLLOW.test('hollow repro: no lot'));
-  assert.match(String((await runTiers('c', [], mk({}), log)).error), TIER_HOLLOW);
+  const empty = await runTiers('c', [], mk({}), log); assert.equal(empty.ok, false); assert.match(String(empty.error), TIER_HOLLOW);
   console.log('tiers self-check ok');
 }

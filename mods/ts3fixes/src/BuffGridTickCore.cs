@@ -27,6 +27,13 @@ namespace Ts3Fixes
         public BgtObjStr Update;   // HudModel.UpdateSimInfo(info, BuffsChange); null = ok, else the reason it did not run (EA ignores a SimInfo that is not the current one)
         public BgtInt Count;             // 0 queued, 1 folded, 2 failed
 
+        // mutant: ["other Sim touches the queued rebuild","if (cur == null || !ReferenceEquals(cur, info))","if (cur == null)"]
+        // mutant: ["fold onto a stale task","if (Rule == 2 || unchecked(Now() - QueuedUs) < StaleUs) { Info = info;","if (true) { Info = info;"]
+        // mutant: ["watchdog runs for every rule","if (!Pending || Rule != 0) return false;","if (!Pending) return false;"]
+        // mutant: ["watchdog runs before the stale time","if (unchecked(Now() - QueuedUs) < StaleUs) return true;","if (false) return true;"]
+        // mutant: ["update runs on the old Sim","if (Rule == 0) i = Current() ?? i;","if (false) i = Current() ?? i;"]
+        // mutant: ["failed update error not kept","LastError = err;","LastError = null;"]
+        // mutant: ["direct rebuild for every rule","if (Rule != 0) return;","if (false) return;"]
         public int Rule;                      // test-only: 0 ours; 1 PR 1178 (stale drop, stored SimInfo, no filter); 2 v0.3.5 (fold onto any live task)
         public bool Trace;                    // test-only: keep the last events in Log
         public object Info;                   // rule 1 and 2: the SimInfo the queued rebuild updates; rule 0: only non-null while a rebuild is pending

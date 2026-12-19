@@ -171,6 +171,18 @@ static class BuffGridTickTest
             Check(e.C.Log().Contains("queue") && e.C.Log().Contains("other sim") && e.C.Log().Contains("run"), "trace on: queue, other sim, run recorded");
         }
 
+        // the update error stays in LastError after the direct rebuild saved the panel
+        {
+            e = New(0, 1000, out a, out b); e.ThrowUpdate = true; e.Change(a, 1); e.Frames(3, 16);
+            Check(e.Ok && e.C.LastError != null && e.C.LastError.Contains("update"), "failed update: panel rebuilt directly, the update error is kept");
+        }
+        // the watchdog is rule 0 only, and waits for StaleUs
+        {
+            e = New(1, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.Clock += 400000;
+            Check(!e.C.WatchStep() && e.C.Pending, "rule 1: the watchdog does not run the lost rebuild");
+            e = New(0, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.Clock += 100000;
+            Check(e.C.WatchStep() && e.C.Pending, "rule 0: the watchdog waits until the rebuild is StaleUs old");
+        }
         Console.WriteLine("buffgridtick: " + sRun + " checks, " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }
