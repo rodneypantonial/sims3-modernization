@@ -255190,7 +255190,7 @@
     "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
     "fix": "BuffGridTickCore.cs rule 0: other Sims pass through, Run updates the current SimInfo, watchdog + fallback; arms rule2 (v0.3.5) and rule1 (PR 1178) are the mutants; docs/1040",
     "save": "Baseline-BP-Spring",
-    "expect": "rule 2 and 1: A then B leaves matches False; rule 0: A then B and B then A match True; lost rebuild: rule 0 True (watchdog), rule 2 False; a True in a rule 1/2 arm = HOLLOW (SimInfo may be refreshed lazily or the Sims never shared a frame)",
+    "expect": "rule 2 and 1: A then B leaves matches False; rule 0: A then B and B then A match True; lost rebuild: rule 0 True (watchdog), rule 2 False; a True in a rule 1/2 arm = HOLLOW (SimInfo may be refreshed lazily or the Sims never shared a frame); first step reads the default back: switch True, ready True (the ON build)",
     "steps": [
       {
         "cmd": "set_aging",
@@ -255198,6 +255198,19 @@
           "enabled": false
         },
         "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
       },
       {
         "cmd": "patches",
@@ -255267,7 +255280,8 @@
         "waitS": 1,
         "max": 1500,
         "note": "v0.3.5 A then B: panel vs model",
-        "mustMatch": "matches False"
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
       },
       {
         "cmd": "reflect_call",
@@ -255328,7 +255342,8 @@
         "waitS": 1,
         "max": 1500,
         "note": "PR 1178 A then B: panel vs model",
-        "mustMatch": "matches False"
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
       },
       {
         "cmd": "reflect_call",
@@ -255584,7 +255599,8 @@
         "waitS": 1,
         "max": 1500,
         "note": "lost: v0.3.5 stays stale (HOLLOW if True: the loss did not happen)",
-        "mustMatch": "matches False"
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
       },
       {
         "cmd": "reflect_call",
@@ -255679,6 +255695,14 @@
         ],
         "noMatch": [
           "buffgridtick grid: matches True (grid 6"
+        ]
+      },
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
         ]
       }
     }

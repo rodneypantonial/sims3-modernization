@@ -6,8 +6,8 @@
   {
    "asi": "game-copy/ts3native.asi.v036rc3-steam167",
    "iniBase": "game-copy/ts3native.ini.v036rc3-steam167",
-   "fixesPackage": "game-copy/buffgrid-on-1219/ts3fixes.package",
-   "pinReason": "ts3fixes bugfix/buffgrid-on-1219 (BuffGridTickCore rule 0 + test-only modes), switches set by the repro",
+   "fixesPackage": "game-copy/buffgrid-on-1219-on/ts3fixes.package",
+   "pinReason": "ts3fixes bugfix/buffgrid-on-1219 (BuffGridTickCore rule 0 + test-only modes), ON build (ts3fixes.package.buffgridon-1219b-steam167, default ON); othersim reads the default back first, arms set rule0/1/2 themselves",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -39,8 +39,8 @@
   {
    "asi": "game-copy/ts3native.asi.v036rc3-steam167",
    "iniBase": "game-copy/ts3native.ini.v036rc3-steam167",
-   "fixesPackage": "game-copy/buffgrid-on-1219/ts3fixes.package",
-   "pinReason": "ts3fixes bugfix/buffgrid-on-1219 (BuffGridTickCore rule 0 + test-only modes), switches set by the repro",
+   "fixesPackage": "game-copy/buffgrid-on-1219-on/ts3fixes.package",
+   "pinReason": "ts3fixes bugfix/buffgrid-on-1219 (BuffGridTickCore rule 0 + test-only modes), ON build (ts3fixes.package.buffgridon-1219b-steam167, default ON); othersim reads the default back first, arms set rule0/1/2 themselves",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
