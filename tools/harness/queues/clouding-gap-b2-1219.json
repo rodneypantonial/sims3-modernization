@@ -1313,6 +1313,15 @@
         "ts3fixes: desimreturn: state on=1 keep=0 away=0"
       ]
     },
+    "^ts3fixes: desimreturn: state on=1 keep=1 .* homes-kept=[1-9]": {
+      "match": [
+        "ts3fixes: desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=2"
+      ],
+      "noMatch": [
+        "ts3fixes: desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+        "ts3fixes: desimreturn: state on=1 keep=0 removed=3 back=0 other=0 gone=3 waiting=3 failed=0 load-made=0 home-pageins=0 homes-kept=1"
+      ]
+    },
     "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth):[1-9]": {
       "match": [
         "clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:3 x"
@@ -1553,7 +1562,7 @@
   "jobs": [
     {
       "id": "gapb2-homeskeep",
-      "note": "[forced repro] kCloudedHomesKeepOccupied (clouddesimkeep, flipped by the repro patches step, default stays OFF): repro clouded-desim-return-homeskeep-sv. Proving line: desimreturn: state on=1 keep=1 (read back after the flip). HOLLOW when no resident was removed (removed=0).",
+      "note": "[forced repro] kCloudedHomesKeepOccupied (clouddesimkeep, flipped by the repro patches step, default stays OFF): repro clouded-desim-return-homeskeep-sv. Proving line: desimreturn: state on=1 keep=1 .. homes-kept=[1-9] (the keep counter, read by npc_ledger returns at step 15; on=1 keep=1 alone is only the read-back of the flip). A removal of 0 (npc_ledger hollow: removed 0) reaches the verdict as a plain FAIL: step failed (repro.ts maps no npc_ledger hollow).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -1581,7 +1590,8 @@
         "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
         "^ts3fixes: desimreturn: removed=[1-9][0-9]* back=": 1,
         "^ts3fixes: desimreturn: made sim=.+ lot=0x[0-9A-F]{16}": 1,
-        "^ts3fixes: desimreturn: state on=1 keep=1 ": 2
+        "^ts3fixes: desimreturn: state on=1 keep=1 ": 2,
+        "^ts3fixes: desimreturn: state on=1 keep=1 .* homes-kept=[1-9]": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1850,7 +1860,7 @@
     },
     {
       "id": "gapb2-recordskip",
-      "note": "[repro] kCloudedRecordSkip: repro clouded-recskip-sv (job sv-clouded-recskip of clouded-recskip-1205, on rc1219d pins; switch set and read back by the repro). Proving lines: recskip: census lots=3 equal=3 differs=0 (x4), recskip: pick lots=3 skips=[1-9].., clouded: recskip index-written rows=[1-9]. HOLLOW at skips=0 / rows=0.",
+      "note": "[repro] kCloudedRecordSkip: repro clouded-recskip-sv (job sv-clouded-recskip of clouded-recskip-1205, on rc1219d pins; switch set and read back by the repro). Proving lines: recskip: census lots=3 equal=3 differs=0 (x4), recskip: pick lots=3 skips=[1-9].., clouded: recskip index-written rows=[1-9]. skips=0 / rows=0 read FAIL (logRequire), not HOLLOW: the repro checks no step (pick, status, census have no mustMatch).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
@@ -1937,7 +1947,7 @@
     },
     {
       "id": "gapb2-homesatload",
-      "note": "[repro, real proof] kCloudedHomesAtLoad (default OFF; set and read back by the repro): repro homes-at-load-china (docs/370 sec 216; SV x2 + China visit 1 mark + visit 2 arrival + travel home; france is the same repro on France, kept as the spare). Proving line: cloudedborn: homes-at-load arrival why=arrival .. candidates=[1-9] born=[1-9] left=0 = empty homes (base camp, vacation homes) were born at the load mark and the arrival pre-hook paged them in whole before EA placed the household. OFF comparison: the arrival hooks and the empty-home mark gate run only with the switch ON (HlOn / MarkGate), so OFF prints no arrival line at all and keeps every home-capable lot loaded (recorded OFF count, docs/370 sec 167: China 30 lots held); a switch that does nothing leaves the proving line missing = FAIL. HOLLOW-PRE homesBornAtArrival>=1 when the first arrival line with candidates>=1 shows born=0 (no home born at the mark: nothing for the hooks to page in); the job is then cut at once, not a FAIL. Forbids homes-at-load unfinished scope=household. Needs the China world (WA). Never run: repro UNVERIFIED (static only 2026-12-11). Estimate ~40 min [inferred].",
+      "note": "[repro, real proof] kCloudedHomesAtLoad (default OFF; set and read back by the repro): repro homes-at-load-china (docs/370 sec 216; SV x2 + China visit 1 mark + visit 2 arrival + travel home; france is the same repro on France, kept as the spare). Proving line: cloudedborn: homes-at-load arrival why=arrival .. candidates=[1-9] born=[1-9] left=0 = empty homes (base camp, vacation homes) were born at the load mark and the arrival pre-hook paged them in whole before EA placed the household. OFF comparison: the arrival hooks and the empty-home mark gate run only with the switch ON (HlOn / MarkGate), so OFF prints no arrival line at all and keeps every home-capable lot loaded (recorded OFF count, docs/370 sec 167: China 30 lots held); a switch that does nothing leaves the proving line missing = FAIL. HOLLOW-PRE homesBornAtArrival>=1 when the first arrival line with candidates>=1 shows born=0 (no home born at the mark: nothing for the hooks to page in); the job is then cut at once, not a FAIL. Review 12-19: born counts the candidates that are still on the born list and the candidates come from that list, so born equals candidates and this need cannot fire; the real never-reached case (candidates=0 at the visit-2 arrival) is a plainForbids homes-at-load unfinished scope=household. Needs the China world (WA). Never run: repro UNVERIFIED (static only 2026-12-11). Estimate ~40 min [inferred].",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
