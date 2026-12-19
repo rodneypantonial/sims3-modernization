@@ -312,7 +312,7 @@ export function preflight(plan: Plan, now = new Date()): { problems: string[]; n
     const unmarked = expectFailUnmarked(q);
     if (unmarked.length) problems.push(`${at}: note says FAIL by design but no expectFail: true: ${unmarked.join(', ')}`);
     try {
-      const out = execFileSync(process.execPath, ['tools/harness/queue.ts', qf, '--dry-run'], { windowsHide: true, cwd: wt, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
+      const out = execFileSync(process.execPath, ['tools/harness/queue.ts', qf, '--dry-run', ...(agent && readFileSync(join(wt, 'tools', 'harness', 'queue.ts'), 'utf8').includes("'agent-package'") ? ['--agent-package', agent] : [])], { windowsHide: true, cwd: wt, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
       const bad = out.split(/\r?\n/).filter(l => /\*\*[^*]*(MISSING|REFUSED|refuses)[^*]*\*\*/.test(l));
       if (bad.length) problems.push(`${at}: dry-run: ${bad.length} refusal line(s): ${bad[0].trim().slice(0, 160)}`);
     } catch (e: any) { problems.push(`${at}: dry-run refused: ${String(e.stderr ?? e.stdout ?? e.message).trim().split('\n').slice(-1)[0].slice(0, 200)}`); }
@@ -378,6 +378,7 @@ agentin() { # worktree agent tag: back up the worktree's build/ts3agent.package 
   [ -f "$b" ] && cp -p "$b" "$bak" && echo "$1" > $D/agent-$3.wt
   cp "$2" "$b" && cmp -s "$b" "$2"; }
 agentout() { local b=$1/build/ts3agent.package bak=$D/agent-$2.bak; [ -f "$bak" ] && ! cmp -s "$bak" "$b" && cp -p "$bak" "$b" && mk "agent put back in $1"; }
+agentopt() { grep -q "'agent-package'" $1/tools/harness/queue.ts && echo "--agent-package $2"; } # a worktree on an older branch has no such option
 runq() { # worktree queue agent est timeout tag [--only ids]
   local w=$1 q=$2 a=$3 e=$4 to=$5 tag=$6 name=$(basename $2 .json); shift 6
   local st; st=$($NP --bin-state $q --wt $w --stage < /dev/null 2>&1) || { mk "SKIPPED $name$tag: Bin state refused ($(echo "$st" | tail -1 | cut -c1-140))"; return 1; }; st=$(echo "$st" | tail -1)
@@ -385,7 +386,7 @@ runq() { # worktree queue agent est timeout tag [--only ids]
   agentin $w $a $name || { mk "SKIPPED $name$tag: agent install failed ($a)"; return 1; }
   mk "queue $name$tag start ($(basename $w), agent $(basename $a), est \${e}m, timeout \${to}m, Bin $st)"
   local t0=$(date +%s)
-  (cd $w && timeout \${to}m node --no-warnings tools/harness/queue.ts $q "$@" > $O/$C-$name$tag.out 2>&1 < /dev/null)
+  (cd $w && timeout \${to}m node --no-warnings tools/harness/queue.ts $q "$@" $(agentopt $w $a) > $O/$C-$name$tag.out 2>&1 < /dev/null)
   local rc=$? min=$(( ($(date +%s) - t0) / 60 ))
   [ $rc -ne 0 ] && { taskkill //F //T //IM ${GAME_EXE} < /dev/null > /dev/null 2>&1; nogame; }
   agentout $w $name
@@ -398,7 +399,7 @@ echo "$RUNS" | while IFS='|' read -r w q a e to xf g h; do
   name=$(basename $q .json)
   [ $(date +%s) -ge $CUT ] && { mk "SKIPPED $name: past the ${plan.cutoff} cutoff"; continue; }
   [ $(( $(date +%s) + e * 60 )) -gt $(( CUT + 1800 )) ] && { mk "SKIPPED $name: est \${e}m runs > 30 min past the cutoff"; continue; }
-  (cd $w && timeout 180 node --no-warnings tools/harness/queue.ts $q --dry-run < /dev/null > $O/$C-dry-$name.out 2>&1) || { mk "SKIPPED $name: dry-run refused ($(tail -1 $O/$C-dry-$name.out | cut -c1-100))"; wake "FAIL $name dry-run refused"; continue; }
+  (cd $w && timeout 180 node --no-warnings tools/harness/queue.ts $q --dry-run $(agentopt $w $a) < /dev/null > $O/$C-dry-$name.out 2>&1) || { mk "SKIPPED $name: dry-run refused ($(tail -1 $O/$C-dry-$name.out | cut -c1-100))"; wake "FAIL $name dry-run refused"; continue; }
   runq $w $q $a $e $to ""; rc=$?
   if [ "$h" = 1 ] && [ $rc -ne 0 ]; then # holdOnFail: no auto rerun, nothing after it; the .held file names what failed
     echo "$(ts) $name rc $rc: $(grep -oE 'queue: \\S+: (FAIL|N/A|VOID|CRASH|KILLED) in' $O/$C-$name.out | cut -d' ' -f2 | tr -d ':' | tr '\\n' ' ')" > $O/$N.held
@@ -530,7 +531,7 @@ function selfCheck() {
   assert.match(sh, /st=\$\(\$NP --bin-state \$q --wt \$w --stage < \/dev\/null 2>&1\) \|\| \{ mk "SKIPPED/, 'state from night-plan, refused = skipped');
   assert.ok(!/case "\$st"/.test(sh), 'no apex|apex-rewind whitelist forcing apex');
   assert.ok(sh.indexOf('$TC state $D $st') < sh.indexOf('queue.ts $q "$@"') && sh.indexOf('queue.ts $q "$@"') < sh.indexOf('$TC state $D apex >'), 'state before the queue, apex after');
-  assert.match(sh, /RUNS=".*\|20\|40\|off\|0\|0"/); assert.match(sh, /setall=0,0,0 setdim=0/); assert.match(sh, /trap restore EXIT/); assert.match(sh, /--rerun-ids "\$xf"/); assert.ok(sh.includes('queue.ts $q "$@" > $O/$C-$name$tag.out 2>'), 'fresh .out per run: a rerun chain of the same night must not rerun old FAIL ids');
+  assert.match(sh, /RUNS=".*\|20\|40\|off\|0\|0"/); assert.match(sh, /setall=0,0,0 setdim=0/); assert.match(sh, /trap restore EXIT/); assert.match(sh, /--rerun-ids "\$xf"/); assert.ok(sh.includes('queue.ts $q "$@" $(agentopt $w $a) > $O/$C-$name$tag.out 2>'), 'fresh .out per run: a rerun chain of the same night must not rerun old FAIL ids');
   // nogame is one managed wait (docs/1009), never a tasklist/sleep shell loop
   assert.ok(/\nnogame\(\) \{ node [^\n]*waitfor\.ts no-proc (\S+) --image /.exec(sh)?.[1] === GAME_EXE && !/grep -qi \S+\.exe; do sleep/.test(sh), 'nogame = waitfor.ts on the game of this machine');
   assert.ok(sh.includes(`taskkill //F //T //IM ${GAME_EXE} <`), 'a failed queue ends the game of this machine');
