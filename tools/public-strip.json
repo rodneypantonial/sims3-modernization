@@ -347,14 +347,6 @@
         [
           "anim_m98_impl_HandleEffect",
           "0x5835C0"
-        ],
-        [
-          "public-strip-repro-gif-1212",
-          "public-strip-1212"
-        ],
-        [
-          "repro-gif|recordGif",
-          "(held-back tool)"
         ]
       ]
     },
