@@ -1515,6 +1515,14 @@
       "noMatch": [
         "cloudedborn: household-held-born lot=0x6C1100337D1DB570"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)"
+      ]
     }
   },
   "jobs": [

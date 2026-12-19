@@ -282,11 +282,11 @@
     },
     "^diag: world load #1, .* ts3native 0\\.36\\.370-rc1219n": {
       "match": [
-        "diag: world load #1, uptime 4 min, ts3native 0.36.347-int1212b, mods 59 packages (14 script) 5869 MB"
+        "diag: world load #1, ts3fixes x, ts3native 0.36.370-rc1219n (asi)"
       ],
       "noMatch": [
-        "diag: world load #1, uptime 4 min, ts3native 0.36.338-cc1208x, mods 59 packages (14 script) 5869 MB",
-        "diag: world load #2, uptime 4 min, ts3native 0.36.344-cc1208zf, mods 59 packages (14 script) 5869 MB"
+        "diag: world load #1, ts3native 0.36.360-int1212d",
+        "diag: world load #2, ts3native 0.36.366-savemark1214b"
       ]
     },
     "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0:": {
@@ -1943,10 +1943,12 @@
     },
     "^ts3native 0[.]36[.]370-rc1219n ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-12 21:00:00"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.348-int1212c 2026-12-12 21:00:00"
+        "ts3native 0.36.360-int1212d loaded",
+        "ts3native 0.35.364-int1212e loaded",
+        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": {
@@ -2041,14 +2043,6 @@
         "ts3fixes: recloud in lot=0x6C11001CBF267060 census=differs objects=111/112"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.370-rc1219n": {
-      "match": [
-        "diag: world load #1, 41 s ts3native 0.36.370-rc1219n"
-      ],
-      "noMatch": [
-        "diag: world load #1, 41 s ts3native 0.36.338-cc1208x"
-      ]
-    },
     "^OK   clouded: born version 1 Born=1 SaveLoad=\\d Verbose=\\d KeepObjects=0(?: .*)?:": {
       "match": [
         "OK   clouded: born version 1 Born=1 SaveLoad=0 Verbose=0 KeepObjects=0 RabbitHoleCloud=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
@@ -2093,11 +2087,12 @@
     },
     "^ts3native 0[.]36[.][0-9]+-rc1219n ": {
       "match": [
-        "ts3native 0.36.370-rc1219n build 2026-12-13 (EA 1.69)"
+        "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
-        "ts3native 0.36.12-int1212c build 2026-12-12",
-        "ts3native 0.35.4-int1212d build"
+        "ts3native 0.36.360-int1212d loaded",
+        "ts3native 0.35.364-int1212e loaded",
+        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "cloudedborn: holder [^ ]+ FAIL": {
@@ -2505,16 +2500,6 @@
         "ts3fixes: far repro check: as expected: brought 1; eventcrowd: state on=1 events=1 ours=3 nospot=0 errors=0 player=1 | eventcrowd: lot=0x0908001F397A8970 venue=FallFestival target=8 live-before=2 back-far=1 back-removed=0 back-parked=0 back-homeless=0 at-opening=3 refused=0 player=1 need=8 open=1, household held 0 (festival expect fixed)"
       ]
     },
-    "^ts3native 0[.]36[.][0-9]+-rc1219n ": {
-      "match": [
-        "ts3native 0.36.370-rc1219n loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.360-int1212d loaded",
-        "ts3native 0.35.364-int1212e loaded",
-        " ts3native 0.36.366-savemark1214b loaded"
-      ]
-    },
     "^ts3fixes: desimreturn: removed=[1-9][0-9]* back=": {
       "match": [
         "ts3fixes: desimreturn: removed=2 back=0 other=0 gone=2 waiting=2 failed=0"
@@ -2539,16 +2524,6 @@
       "noMatch": [
         "ts3fixes: recloud refused lot=0x0908001F397A8970: near a household Sim",
         "ts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x00000001 same=1"
-      ]
-    },
-    "^ts3native 0[.]36[.]370-rc1219n ": {
-      "match": [
-        "ts3native 0.36.370-rc1219n loaded"
-      ],
-      "noMatch": [
-        "ts3native 0.36.360-int1212d loaded",
-        "ts3native 0.35.364-int1212e loaded",
-        " ts3native 0.36.366-savemark1214b loaded"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": {
@@ -2584,13 +2559,20 @@
         "ts3fixes: settings on: kA, kZ"
       ]
     },
-    "^diag: world load #1, .* ts3native 0\\.36\\.370-rc1219n": {
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": {
       "match": [
-        "diag: world load #1, ts3fixes x, ts3native 0.36.370-rc1219n (asi)"
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: sliced walk threw (unknown scope)"
       ],
       "noMatch": [
-        "diag: world load #1, ts3native 0.36.360-int1212d",
-        "diag: world load #2, ts3native 0.36.366-savemark1214b"
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: walk stale, x"
+      ]
+    },
+    "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": {
+      "match": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: walk stale, a refusal input (household-scope Sim band, route end, target, Sim on the lot, camera band or objects in use) changed since the walk began (retry)"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud refused lot=0x0908001F397A8970: page-in check in flight (retry)"
       ]
     }
   },
@@ -3005,12 +2987,14 @@
       ],
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
-        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
+        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 3,
         "^ts3native 0[.]36[.]370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1
       },
       "logForbid": {
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
@@ -3022,7 +3006,10 @@
         "recloud-auto: round threw": 0,
         "clouded-desim: household-touched": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
-        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "[/]Users[/][^<]": 0
       },
       "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },
@@ -3062,7 +3049,10 @@
         "^ts3fixes: settings on: (.*, )?kDesimRefs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kEventCrowd(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: walk stale, ": 1
       },
       "logForbid": {
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0,
@@ -3074,7 +3064,10 @@
         "recloud-auto: round threw": 0,
         "clouded-desim: household-touched": 0,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 0,
-        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0
+        "^ts3fixes: settings on: (.*, )?kPlayWaitGuard(, |$)": 0,
+        "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: sliced walk threw": 0,
+        "^ts3fixes: recloud: FAIL slice": 0,
+        "[/]Users[/][^<]": 0
       },
       "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     },

@@ -631,7 +631,7 @@
         "Clouded.SaveLoad": 1
       },
       "run": {
-        "repro": "clouded-saveload-sv"
+        "repro": "clouded-saveload-guarded-sv"
       },
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
