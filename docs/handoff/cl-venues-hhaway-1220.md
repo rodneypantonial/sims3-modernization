@@ -18,3 +18,9 @@ Cause [verified]: RecloudDecide refuses any lot within kCldFarM (250 m, rect dis
 ## Done 2026-12-20 night (follow-up)
 - repros -hh x7 + as-venues2-hh-proof (maxLots 4, minEqual 2) added; clouded-sweep.ts moves the camera to the household spot after each move (soft, logged `sweep hhAway: camera to lot`; self-test asserts it).
 - queue tools/harness/queues/clouded-sweep-venues-hhaway-1220.json (8 jobs, dry-run clean); armed after rc1219d2-fpidle-1219 by the finishing agent.
+
+## Handoff 2026-12-20 (late): gate not yet PASS, chain not armed
+- First gate (no --base, tip 5d005eea00) FAILED only on build+queues: it diffed against master. Always pass `--base bugfix/rc1219d-fpidle-1219`.
+- rh-hh requires kHangout only; mv-hh requires no venue but keeps minEqual 3 (step HOLLOW below 3 census=equal) and logRequire census=equal >= 3.
+- Next, in this order, after the v036 gates (bugfix/v036-rc4-ea-unblock-1220 two runs, test/v036rc4-savematrix-1220) have results:
+  1. `node tools/selftest-all.ts` in the worktree (incremental; expect 0 FAIL), 2. nothing else to commit, 3. `node <main>/tools/harness/gate-check.ts --branch bugfix/cl-venues-hhaway-1220 --base bugfix/rc1219d-fpidle-1219` (background, exit 4 = another holder), needs GATE PASS at the exact tip, 4. queue dry-run, 5. `TS3_PROPAGATE=0 node <worktree>/tools/harness/chain.ts cl-venues-hhaway-1220 --after <last clouding chain>` after reading live states (no cycle).

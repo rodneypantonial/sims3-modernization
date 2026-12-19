@@ -378411,15 +378411,10 @@
           "simCheck": true,
           "simSettleS": 5,
           "requireVenues": [
-            "kGraveyard",
             "kHangout"
           ],
           "forceVenues": [
-            "kGraveyard",
             "kHangout"
-          ],
-          "refusedOk": [
-            "kGraveyard"
           ],
           "hhAway": true,
           "minEqual": 3
@@ -379410,17 +379405,6 @@
           ],
           "simCheck": true,
           "simSettleS": 5,
-          "requireVenues": [
-            "kGraveyard",
-            "kLibrary"
-          ],
-          "forceVenues": [
-            "kGraveyard",
-            "kLibrary"
-          ],
-          "refusedOk": [
-            "kGraveyard"
-          ],
           "hhAway": true,
           "minEqual": 3
         },
