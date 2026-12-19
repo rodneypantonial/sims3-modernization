@@ -192381,6 +192381,7 @@
           "sims": [
             "picked:1"
           ],
+          "near": "Mailbox",
           "lot": "home",
           "autonomy": false
         },
@@ -328234,6 +328235,7 @@
           "sims": [
             "picked:1"
           ],
+          "near": "Mailbox",
           "lot": "home",
           "autonomy": false
         },
@@ -349181,7 +349183,7 @@
             "probe"
           ]
         },
-        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot restored=ok$",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot [(]\\w+[)] restored=ok$",
         "note": "a household-owned object refuses the re-cloud; the owner lot put back, the lot is cloudable again"
       }
     ]
@@ -371580,6 +371582,7 @@
           "sims": [
             "picked:1"
           ],
+          "near": "Mailbox",
           "lot": "home",
           "autonomy": false
         },
