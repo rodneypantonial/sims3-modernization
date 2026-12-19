@@ -32,3 +32,12 @@ Not done: items below. Open: BuRouteHook RouteUse/RouteReach etc. and LdsQueueHo
 - Sets v036ufrc4-steam167 / -ea169 (lineage release-v036, --no-repin) from commit 5ab2f7eac5: ts3fixes package rebuilt (tag unsavable-frames-rc4-1220, tuning values identical to rc4b: Tick/Reuse ON, MoveFlagKeep false), asi/ini/map/agent bytes = v036rc4b. EA set is the same package, no EA queue.
 - Queue tools/harness/queues/srm3-fixarm-1220.json: smoke (rc4b smoke-rule queue @2906cac7fb, pinned to the new set) then srm3-sf-fix-steam (30 saves SvFail-fix-NN, repro srm3-savefail-fix, copied from srm3-savefail-rc4). Brought over from bugfix/srm3-rc4arm-1220: srm3-scan.ts, srm3-match.ts, repros srm3-savefail-*, PreSaveDump.cs (agent source; the queue pins the prebuilt ts3agent.package.srm3sf-1220, registered here). Rate afterwards: `node tools/harness/srm3-scan.ts --prefix SvFail-fix-` (rc4b: 18 of 30).
 - Dry run exit 0, reach 0 errors.
+
+## Next commands (written at the context cap, 2026-12-20; laptop restart checked: commits, both packages and builds.json rows intact, hashes d89ad68c1e match)
+Gate round 1 at 260ac3f96a FAILED two rows only: `selftest` (no stamp for the tip tree) and `docs` (no design doc changed).
+1. `node tools/registry.ts reserve doc --for unsavable-frames-fix`; write docs/NNNN-unsavable-frames-fix.md (design = this handoff + docs/handoff/unsavable-hook-frames-1220.md, "static review" entry, pre-mortem, index line in docs/index.md, ledger entry).
+2. `node tools/selftest-all.ts` (incremental; 205 PASS, 0 FAIL before), commit, push dev with the token helper. `git ls-remote dev` said "Repository not found" after the restart: check `git remote -v` and the token first.
+3. `node C:/Users/rodne/IdeaProjects/sims-3-modernization/tools/harness/gate-check.ts --branch bugfix/unsavable-frames-rc4-1220 --base d928468ec0` must say GATE PASS; no commit after it.
+4. `node tools/harness/queue.ts tools/harness/queues/srm3-fixarm-1220.json --dry-run < /dev/null` (was exit 0, reach 0 errors).
+5. Arm from this worktree, no --after: `TS3_PROPAGATE=0 node tools/harness/chain.ts start srm3-fixarm-1220 tools/harness/queues/srm3-fixarm-1220.json`. Nothing references srm3-fixarm: no cycle.
+6. Rate afterwards: `node tools/harness/srm3-scan.ts --prefix SvFail-fix-` (rc4b 18 of 30).
