@@ -252033,6 +252033,14 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Collins"
+        },
+        "waitS": 30,
+        "note": "Baseline-IP loads with Dregg active, so Collins were NPCs (v036rc3 FAIL 12-19: counters 0 in both arms); stairwaitendhh acts only for household Sims, make Collins the active household first"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
