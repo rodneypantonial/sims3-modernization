@@ -75,7 +75,7 @@ export function seenAt(log: string): Record<string, number> {
   return at;
 }
 // the answers before and after the wait for the meal to go bad: two of each, and equal
-const MEAL = [/\bstep add_platter \{"census":true\}: \{.*"platters":(\[\{.*?\}\])/, /\bstep reflect_get \{[^}]*ServingContainerGroup\.ObjectId"[^}]*\}: (?!ERROR)(.+)$/];
+const MEAL = [/\bstep add_platter \{"census":true(?:,"home":true)?\}: \{.*"platters":(\[\{.*?\}\])/, /\bstep reflect_get \{[^}]*(?:ServingContainerGroup|@obj:\d+)\.ObjectId"[^}]*\}: (?!ERROR)(.+)$/];
 export const sameMeal = (day: string) => MEAL.every(re => {
   const v = day.split(/\r?\n/).flatMap(l => { const m = re.exec(l); return m ? [(m[1].match(/"id":"\d+"/g) ?? [m[1]]).sort().join()] : []; });
   return !(v.length !== 2 || new Set(v).size !== 1);
@@ -203,6 +203,14 @@ function selfCheck() {
   for (const d of [second(meal('18433797282654942337')), second(meal(undefined, '<ObjectGuid> 0xffd2')), second('')]) {
     assert.match(T(timers(mk(), d)).lines.at(-1)!, /FAIL: not the same meal/); assert.ok(T(timers(mk(), d), true).pass, 'reported for --expect-lost'); assert.match(T(ref, false, timers(mk(), d)).lines.at(-1)!, /the reference does not show the same meal/);
   }
+  // rerun4 12-19: the repro reads the home lot, {"census":true,"home":true}; a verdict that only knew the old form called every arm another meal
+  const home = (s: string) => s.split('{"census":true}').join('{"census":true,"home":true}');
+  assert.ok(sameMeal(home(dy())), 'the home form is the same meal');
+  assert.ok(!sameMeal(home(second(meal('18433797282654942337')))), 'the home form with another id is not');
+  // 2026-12-19 srm3 rerun5: the repro reads the meal by its id (@obj:<platter id>); the nearest-meal form (@type:) picked another meal after the wait
+  const byId = (s: string) => s.split('@type:ServingContainerGroup.ObjectId').join('@obj:18433797282654942336.ObjectId');
+  assert.ok(sameMeal(byId(home(dy()))), 'the @obj form is the same meal');
+  assert.ok(!sameMeal(byId(home(second(meal(undefined, '<ObjectGuid> 0xffd2'))))), 'the @obj form with another object answer is not');
   // hour 71 inside the polls for the meal is timed by the next clock answer, not at their end
   assert.equal(timers(mk(), spoil(true) + clock(580) + left(1) + spoil(true) + clock(640) + left(0) + clock(700) + size(3) + clock(900)).after['pregnancy hour 71'], 530);
   for (const [o, why] of [[{ household_food_spoil_alarms: 0 }, /no food alarm before the save in /], [{ pregnant: [] }, /no pregnancy alarm before the save in /],

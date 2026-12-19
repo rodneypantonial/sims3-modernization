@@ -227768,8 +227768,12 @@
     "id": "npcloopexit-venue",
     "regexCases": {
       "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]": {
-        "match": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"],
-        "noMatch": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"]
+        "match": [
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+        ],
+        "noMatch": [
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+        ]
       }
     },
     "bug": "EA's 3 sim-hour exit for NPC fun/stress loops (InteractionInstance.UpdateLoop) is skipped while Autonomy.IsRunningLocalAutonomy is true, and that flag is only written when the Sim last chose an action: a townie that started its loop while the player was on the lot keeps it after the player leaves, until npcstallend cuts it at 3 h (docs/719)",
@@ -248356,6 +248360,14 @@
         "note": "census right after the load"
       },
       {
+        "cmd": "sim_gone_load",
+        "args": {},
+        "optional": true,
+        "show": "sim_gone_load_f",
+        "max": 280,
+        "note": "diagnosis right after the load, read only (platter srm3 12-19: reset_household 1 in the fix arm at minutes_run 0): the types of the stacks the game failed at load"
+      },
+      {
         "cmd": "test_env",
         "setup": true,
         "args": {
@@ -248409,29 +248421,36 @@
         "waitS": 1
       },
       {
+        "cmd": "add_platter",
+        "args": {
+          "census": true,
+          "home": true
+        },
+        "max": 600,
+        "mustMatch": "\"platters\":\\[\\{",
+        "note": "reads only: the group meals of the home lot and their ids, before the wait",
+        "keep": {
+          "platter": "platters.0.id"
+        }
+      },
+      {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "mustMatch": "^false$",
         "note": "the meal is still fresh after the load"
       },
       {
-        "cmd": "add_platter",
-        "args": {
-          "census": true
-        },
-        "max": 600,
-        "mustMatch": "\"platters\":\\[\\{",
-        "note": "reads only: the group meals of the home lot and their ids, before the wait"
-      },
-      {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.ObjectId",
+          "path": "@obj:{{platter}}.ObjectId",
           "depth": 0
         },
-        "note": "which meal the IsSpoiled reads look at, before the wait"
+        "note": "which meal the IsSpoiled reads look at, before the wait",
+        "keep": {
+          "meal": ""
+        }
       },
       {
         "cmd": "set_speed",
@@ -248461,7 +248480,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248499,7 +248518,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248537,7 +248556,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248575,7 +248594,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248613,7 +248632,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248651,7 +248670,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248689,7 +248708,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248727,7 +248746,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248765,7 +248784,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248803,7 +248822,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248841,7 +248860,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248879,7 +248898,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248917,7 +248936,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248955,7 +248974,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248993,7 +249012,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249031,7 +249050,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249069,7 +249088,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249107,7 +249126,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249145,7 +249164,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249183,7 +249202,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249221,7 +249240,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249259,7 +249278,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249297,7 +249316,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249335,7 +249354,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249348,27 +249367,39 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "mustMatch": "^true$",
         "note": "read back for the verdict"
       },
       {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "Gale SaveRm"
+        },
+        "optional": true,
+        "note": "diagnosis for rerun2 12-19 (census after the wait read platters []): where the active Sim stands; add_platter census reads only the lot of the active Sim, so a Sim off the home lot would read as no meal",
+        "waitS": 1,
+        "max": 400
+      },
+      {
         "cmd": "add_platter",
         "args": {
-          "census": true
+          "census": true,
+          "home": true
         },
         "max": 600,
-        "mustMatch": "\"platters\":\\[\\{",
+        "mustMatch": "\"platters\":\\[\\{(?=.*\"id\":\"{{platter}}\")",
         "note": "reads only: the group meals of the home lot and their ids, after the wait"
       },
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.ObjectId",
+          "path": "@obj:{{platter}}.ObjectId",
           "depth": 0
         },
-        "note": "which meal the IsSpoiled reads look at, after the wait"
+        "note": "which meal the IsSpoiled reads look at, after the wait",
+        "mustMatch": "^{{meal}}$"
       },
       {
         "cmd": "time",
@@ -249580,7 +249611,16 @@
           "everyS": 5,
           "maxS": 30
         },
-        "note": "census after one game day; every household plant has grown (none is still at state 0 with progress 0)"
+        "note": "census after one game day; every household plant has grown (none is still at state 0 with progress 0); mustMatch (rerun4 12-19): no household Sim reset by the load. The census right after the load read reset_household 1 in the fix arm (reference 0), and the job still PASSed because nothing judged it",
+        "mustMatch": "\"reset_household\":0[,}]"
+      },
+      {
+        "cmd": "sim_gone_load",
+        "args": {},
+        "optional": true,
+        "show": "sim_gone_load_f",
+        "max": 600,
+        "note": "diagnosis, read only (no arm): the types and frames of the Sims the load reset (reset_household 1, reset_other 25 in the fix arm, rerun4 12-19)"
       }
     ],
     "expect": "exactly four household plants with one growth alarm each, right after the load and a game day later, all four grown; the pregnancy keeps its alarm, the meal goes bad, the pregnancy reaches hour 71 and the baby is born within the day"
@@ -252062,19 +252102,19 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
-        "cmd": "list_sims",
-        "args": {},
-        "note": "precondition: the four Collins Sims of the hard-coded landing must exist in this save, else HOLLOW (not a switch_household FAIL)",
-        "mustMatch": "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)",
-        "hollow": "the Collins household (Rosemarie, Omar, Cristobel, Christopher) is not in this save: the hard-coded landing test has no Sims"
-      },
-      {
         "cmd": "switch_household",
         "args": {
           "household": "Collins"
         },
         "waitS": 30,
         "note": "Baseline-IP loads with Dregg active, so Collins were NPCs (v036rc3 FAIL 12-19: counters 0 in both arms); stairwaitendhh acts only for household Sims, make Collins the active household first"
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition, read AFTER switch_household: list_sims lists the active household, and Baseline-IP loads with Dregg active (rerun2 12-19 HOLLOW: Collins were NPCs, not absent), so it must follow the switch; the four Collins Sims of the hard-coded landing must be in the household, else HOLLOW",
+        "mustMatch": "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)",
+        "hollow": "the Collins household (Rosemarie, Omar, Cristobel, Christopher) is not in this save: the hard-coded landing test has no Sims"
       },
       {
         "cmd": "set_speed",
@@ -252516,8 +252556,12 @@
     ],
     "regexCases": {
       "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)": {
-        "match": ["Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"],
-        "noMatch": ["Rosemarie Collins, Omar Collins, Dregg Sim"]
+        "match": [
+          "Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"
+        ],
+        "noMatch": [
+          "Rosemarie Collins, Omar Collins, Dregg Sim"
+        ]
       },
       "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;": {
         "match": [
@@ -255105,7 +255149,7 @@
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
     "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
-    "note": "Judy Bunch (household): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
+    "note": "The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
     "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
     "steps": [
       {
@@ -255141,9 +255185,9 @@
       {
         "cmd": "list_sims",
         "args": {},
-        "note": "who lives here (names for the log)",
-        "mustMatch": "Judy Bunch",
-        "hollow": "no Sim named Judy Bunch in this save (the repro and the queue name her): nothing to test",
+        "note": "precondition: the active household has a Sim (the run-time pick household:1); Judy Bunch is only the fallback name",
+        "mustMatch": "\"?(Hygiene|name|sim|FullName|Name)\"?|[A-Z][a-z]+ [A-Z][a-z]+",
+        "hollow": "no Sims listed in this save: nothing to test",
         "waitS": 1,
         "max": 300
       },
@@ -255172,46 +255216,46 @@
       },
       {
         "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Judy Bunch"
-        },
-        "note": "queue empty",
+        "note": "queue empty (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
-        "max": 300
+        "max": 300,
+        "args": {
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "set_motive",
+        "note": "Judy Hygiene -50 (a shower is wanted) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 1,
+        "max": 300,
         "args": {
-          "sim": "Judy Bunch",
           "motive": "Hygiene",
-          "value": -50
-        },
-        "note": "Judy Hygiene -50 (a shower is wanted)",
-        "waitS": 1,
-        "max": 300
+          "value": -50,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "set_motive",
-        "args": {
-          "sim": "Judy Bunch",
-          "motive": "Bladder",
-          "value": -55
-        },
-        "note": "Judy Bladder -55 (urgent within 2 sim-hours)",
+        "note": "Judy Bladder -55 (urgent within 2 sim-hours) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
-        "max": 300
+        "max": 300,
+        "args": {
+          "motive": "Bladder",
+          "value": -55,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "do_interaction",
+        "note": "Judy takes a shower (the order's start is where ShpNote decides) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 5,
+        "max": 300,
         "args": {
-          "sim": "Judy Bunch",
           "target": "@type:BathtubShowerModern",
           "interaction": "def:TakeShower",
-          "autonomous": true
-        },
-        "note": "Judy takes a shower (the order's start is where ShpNote decides)",
-        "waitS": 5,
-        "max": 300
+          "autonomous": true,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "queues",
@@ -255236,13 +255280,13 @@
       },
       {
         "cmd": "sim_where",
-        "args": {
-          "sim": "Judy Bunch"
-        },
-        "note": "Judy at the end",
+        "note": "Judy at the end (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
         "max": 300,
-        "optional": true
+        "optional": true,
+        "args": {
+          "sim": "household:1"
+        }
       }
     ],
     "cleanup": [
@@ -255259,12 +255303,20 @@
     ],
     "regexCases": {
       "Judy Bunch": {
-        "match": ["{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"],
-        "noMatch": ["{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"]
+        "match": [
+          "{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"
+        ]
       },
       "BathtubShowerModern": {
-        "match": ["{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"],
-        "noMatch": ["{\"name\":\"ShowerCheap\",\"id\":\"2\"}"]
+        "match": [
+          "{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"ShowerCheap\",\"id\":\"2\"}"
+        ]
       }
     }
   },
