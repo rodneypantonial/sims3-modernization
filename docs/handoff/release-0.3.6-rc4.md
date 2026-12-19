@@ -5,3 +5,8 @@ Native code unchanged vs rc3 (only the version tag 0.36.372-v036rc4); agent pack
 
 Sets v036rc4-steam167 and v036rc4-ea169 (lineage release-v036, registered --no-repin), flat in main game-copy.
 Queues: tools/harness/queues/v036-steam-v036rc4-1219.json (smoke + npcstall-venue with fixed repro), v036-ea-v036rc4-1219.json (smoke). Both read back buffgridtick/buffgridreuse OFF (logForbid + regexCases); to flip ON later change logForbid to logRequire in these two files, kBuffGridTick/kBuffGridReuse in Instantiator.cs and build-fixes.ts TUNING_XML, and the CHANGELOG v0.3.6 entry.
+
+## State at stop (coordinator changed inputs mid-run)
+- Incremental selftest (selftest-v036rc4.log in this worktree, 09:45-09:57 UTC, BelowNormal): 162 PASS, 3 FAIL, 1 RETRY(test-audit 60 s timeout). FAILs: (1) tools/selftest/hookbodies: BuffGridTickHook.ChangedHook body differs from v0.3.5 and the released body is not kept (PR 1178 change; needs ChangedHook_v035 kept body, or the buffgrid-on-1219 rework); (2) tools/publish-public.ts --self-check: public-strip rule "Repro GIF windows" matches tools/harness/profile-world.ts (from the npcstall lot branch); (3) tools/release/pre-gate.ts --self-check P7: "kGoHomeShortcut: command not found" (probably environment, unchecked). Gate-check NOT run (inputs still moving).
+- Still to fold, per coordinator: npcstall-venue-visit tip 2a26841839 (+ maybe one stamp commit) replacing defe0c3067; bugfix/buffgrid-on-1219 (tip e496799f8e; switches stay OFF until confirmed; no final packages until then); bugfix/rerun4-hollow-pickers-1219 5da237906d (its queue/agent pins are rc3); moveflagkeep.
+- Any new ts3fixes source means rebuilding ts3fixes (~20 s) and re-registering; asi/agent bytes stay.
