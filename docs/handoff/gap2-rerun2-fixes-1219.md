@@ -64,3 +64,7 @@ Base dev `bugfix/gapb2-recskip-homesat-1219` 17bfc6d90 (has FpIdle fix e271d3961
   `far gate closed \(first missing stood down\)` on gap2-claims-tied (no source prints it any more; the current text is
   `(far gate closed)` in CloudedSaveLoad.cs:613; liveness-ratio.ts reads it as the old gate line). Harmless (a forbid that never
   matches); not in the two fixed repros, so not touched.
+- Built ts3fixes `gap2-rerun2-1219-ea169` (sha fab719f8, tuning ff7be2813dea) at 7d1bcbb4a, registered; queue
+  `tools/harness/queues/clouding-gap2-rerun2-1219.json` (destroy-gate, festival, claims-tied; asi rc1219d-fold, agent unchanged), dry run exit 0.
+  gap2-far-away FAILed too (hollow: situation_clear refused "lot: unknown scope (no household)"): not queued, needs triage.
+- Next (not done): `node tools/selftest-all.ts --base 75a37317a`, gate same base, chain --after gapb2-rerun2-1219, autoshare.

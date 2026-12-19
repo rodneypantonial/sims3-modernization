@@ -399,3 +399,18 @@ Pre-mortem (how this fails in game):
 - A queue keyed on `progress` differences now shares one rewind snapshot; `progress` only reads the stall watch, so the game state at the cut is the same.
 
 Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recloud-free.ts, save-matrix.ts, repro.ts, queue-rewind.ts, CloudedSaveGuard.cs, CloudedRecloud.cs, the agent's `CancelInteractions` (ControlHandlers.cs) and both selftests. Finding fixed (dd971dd80): a hollow `--recloud-first` called `process.exit(1)` before the restore block, so `--script-on` switches, autopilot and speed stayed as set and no results file was written; it now records a FAIL row `recloud-first`, runs no case and leaves through restore + writeMd (exit 1). Listed, not fixed: the FindSim name collision and the 16 MB log window above (test-only, both fail hollow, not PASS).
+
+## 15. Gap2 rerun 2: destroy-gate busy slot, festival late kick, claims-tied rebuild (2026-12-19, `bugfix/gap2-rerun2-fixes-1219`, package `ts3fixes.package.gap2-rerun2-1219-ea169` sha fab719f8, NOT RUN)
+- gap2-destroy-gate (hollow repro): the release ep-venue re-cloud holds the single slot between retries; `recloud_free` now waits 1 s and asks again on `recloud: REFUSED busy with X` until maxS (180 s), then `hollow: slot held by X` [verified: recloud-free.ts self-check with the real line; mutant killed by hand].
+- gap2-festival (hollow repro): EA's kick ran late (hour 1.49), FestivalTNS re-armed, refusal `festival notice pending`; repro jumps to 0:00 again and waits (120 s, bounded) for `kick=0 ... window=0` before the first re-cloud; regexCases from the real line.
+- gap2-claims-tied (our bug): the run's build lacked e271d3961 (FpIdle); this package is built from a head that has it. No mod code changed on this branch.
+- Queue `clouding-gap2-rerun2-1219.json` (3 jobs), dry run exit 0. gap2-far-away also FAILed (hollow: `situation_clear refused: lot: unknown scope (no household)`): not in this queue, needs its own triage.
+
+### 15.1 Static review
+- Harness-only diff; no switch default, no Sim-affecting code. The busy wait sends only the same re-cloud ask; household/unknown handling of `recloud_free` unchanged (existing self-check cases still pass).
+- 12 of 13 log texts without a source literal are built by format/concat (handoff list); the dead forbid `far gate closed \(first missing stood down\)` on gap2-claims-tied never matches: harmless, left.
+
+### 15.2 Pre-mortem
+- The ep-venue job retries for longer than 180 s (route cancel keeps coming back): destroy-gate reads `hollow: slot held by recloud:0x7D6F...`, never PASS.
+- The second 0:00 jump makes a new day where the kick again runs late: the until times out and reads hollow with the notice text.
+- claims-tied still WRONG on the new build: then FpIdle is not the whole cause; check `farsim: hour ... goFar=0` lines first.
