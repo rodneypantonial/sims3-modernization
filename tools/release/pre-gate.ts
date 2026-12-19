@@ -1,7 +1,7 @@
 // Release pre-gate (docs/1020 §3): every check that can fail at publish time, run on the release-candidate sha BEFORE the first game
 // gate, so a tool-chain fault costs minutes instead of two gates (v0.3.5: four such faults surfaced one at a time after both gates).
 //   node tools/release/pre-gate.ts --ref <sha> --tag vX.Y.Z --prev-ini <shipped ts3native.ini> --prev-package <shipped ts3fixes.package>
-//        [--native-version V (default: TS3NATIVE_VERSION at <ref>)] [--package <built ts3fixes.package>]... [--public-paths <file>]
+//        [--native-version V (default: TS3NATIVE_VERSION at <ref>)] [--package <built ts3fixes.package>]... [--public-paths <file> (default: the files of the fetched refs/remotes/pub/main)]
 //        [--from P<n>] [--until P<n>] [--json <out file>] [--publish-dry-run]
 //   node tools/release/pre-gate.ts --self-check
 // Exit 0 = every check passed; 1 = the first failing check, printed as ONE reason line plus a resume command; 2 = usage.
@@ -45,6 +45,11 @@ import { FEATURES } from '../release-features.ts';
 export type Check = { id: string; ok: boolean; detail: string };
 export type Opts = { repo: string; ref: string; tag: string; nativeVersion?: string; prevIni?: string; prevPkg?: string; packages: string[];
   publicPaths?: string[]; from?: string; until?: string; publishDryRun?: boolean; run?: (cmd: string, args: string[], cwd: string, env?: NodeJS.ProcessEnv) => void };
+// Default for --public-paths: the files of the last fetched public main (refs/remotes/pub/main). The real publish judges the paths the public
+// repo already holds as public (a hook the contributors run stays); without this P5 failed on them offline. None fetched = none exempt.
+function pubPathsFromRef(repo: string): string[] | undefined {
+  try { return execFileSync('git', ['-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', 'refs/remotes/pub/main'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).split('\n').filter(Boolean); } catch { return undefined; }
+}
 export const IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'] as const;
 const idx = (id: string) => IDS.indexOf(id as any);
 const BIG = { maxBuffer: 1 << 30, windowsHide: true };
@@ -245,7 +250,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     const work = mkdtempSync(join(tmpdir(), 'ts3-pregate-'));
     try {
       const r = await preGate({ repo: resolve(import.meta.dirname, '..', '..'), ref: a.ref, tag: a.tag, nativeVersion: a['native-version'], prevIni: a['prev-ini'], prevPkg: a['prev-package'],
-        packages: a.package ?? [], publicPaths: a['public-paths'] ? readFileSync(a['public-paths'], 'utf8').split(/\r?\n/).filter(Boolean) : undefined, from: a.from, until: a.until, publishDryRun: !!a['publish-dry-run'] }, work);
+        packages: a.package ?? [], publicPaths: a['public-paths'] ? readFileSync(a['public-paths'], 'utf8').split(/\r?\n/).filter(Boolean) : pubPathsFromRef(resolve(import.meta.dirname, '..', '..')), from: a.from, until: a.until, publishDryRun: !!a['publish-dry-run'] }, work);
       for (const c of r.checks) console.log(`pre-gate ${c.id} ${c.ok ? 'ok  ' : 'FAIL'} ${c.detail}`);
       // the record names the sha and the inputs, never a time: the same sha and inputs give the same record
       if (a.json) writeFileSync(a.json, JSON.stringify({ schema: 1, sha: r.sha, tag: a.tag, inputs: { prevIni: a['prev-ini'] && sha256(readFileSync(a['prev-ini'])), prevPkg: a['prev-package'] && sha256(readFileSync(a['prev-package'])), packages: (a.package ?? []).map(p => sha256(readFileSync(p))) },

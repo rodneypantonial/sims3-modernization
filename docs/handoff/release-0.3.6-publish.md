@@ -1,6 +1,6 @@
 # v0.3.6 publish checklist (2026-12-20, updated after decisions)
 
-**Status 2026-12-20 (merge/v036-final-1220 @ see git log, private dev only):** decided: save issue = option A (ship rc4 as v0.3.6, fix in v0.3.7); `kHeckleFailScaleHh` stays ON (13%, named in notes and changelog). Open: the other new switches (two audits running: recount with proof clouding is OFF, evidence per switch; no switch count in public text until then). PUBLISHING WAITS FOR BOTH AUDITS. Nothing is public.
+**Status 2026-12-20 (merge/v036-final-1220 @ see git log, private dev only):** decided: save issue = option A (ship rc4 as v0.3.6, fix in v0.3.7); `kHeckleFailScale` and `kHeckleFailScaleHh` stay ON (Rodney 2026-12-20 with the full numbers: death per heckled trick at low skill ~1.5% -> ~7-8%, at skill 10 ~0.5% -> ~3%, no change without heckling, NPCs too; intent unclear, not called EA's value; named in notes and changelog). Open: the other new switches (two audits running: recount with proof clouding is OFF, evidence per switch; no switch count in public text until then). PUBLISHING WAITS FOR BOTH AUDITS. Nothing is public.
 
 Done on the branch: 4 test/notes branches folded (3-way; same-named `v036-steam-v036rc4b-rerun1-1220.json` keeps both jobs; PLAN.md keeps both entries), CHANGELOG known-issue text final, Tested filled (Steam), docs/release-notes/v0.3.6.md written, packages untouched (hashes below match game-copy).
 
@@ -29,7 +29,7 @@ Prepared on `release-notes/v0.3.6-1220` from rc4 d928468ec0. Nothing is public. 
 
 ## Decide first (Rodney)
 1. Save issue: A (ship, fix in 0.3.7; keep the OPTION A block in CHANGELOG, remove its two comment lines) or B (fix first; new build, new gates; delete the block).
-2. `kHeckleFailScaleHh` is ON. The import note of PR #1103 says it raises deaths of household magicians on a failed Box of Danger from about 3% to 13%, and leaves the call to Rodney. No approval found. OFF means a new package and new game runs.
+2. DECIDED 2026-12-20: stays ON. (Old text: the PR #1103 import note said 3% to 13% after a failed trick; that was only the chance of dying after a failure.) OFF means a new package and new game runs.
 3. `kVaccinationFill` is ON although its import turned it off (it runs a retyped copy of an EA method, which v0.3.5 took out). Same cost to change.
 4. Many imports were OFF "until a behaviour repro runs" and went ON in the defaults pass f133b5c5fa. CHANGELOG "Tested" says so. OK as is?
 

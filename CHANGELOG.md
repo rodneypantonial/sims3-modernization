@@ -22,7 +22,7 @@ A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests
 
 - **More fixes work for your household.** Many fixes that skipped your own Sims now cover them: stairs, ladders and lifts, queues, doors, blocked chores and seats (by Dalexlol and us).
 - **Use the toilet before the shower.** A Sim who is sent to shower with a full bladder goes to the toilet first, your own Sims too (`kShowerPeePlan`, `kShowerPeePlanHh`). Checked in the game on Steam with an earlier candidate.
-- **Heckled magicians can die more often.** When a household magician fails the Box of Danger trick while being heckled, the chance of dying is now about 13%, up from about 3% (`kHeckleFailScaleHh`, on). Our import note says 13% is the value the game's designers meant; we have not checked that in the game. We decided to keep it on.
+- **Heckled magicians fail and die more often.** A magician who is heckled while doing the Box of Danger trick on their own box now fails the trick more often and dies more often (`kHeckleFailScale`, `kHeckleFailScaleHh`, both on). The total chance of dying per heckled trick is about 7 to 8% at low magic skill (was about 1.5%) and about 3% at skill 10 (was about 0.5%). Without heckling nothing changes. It applies to Sims you do not control too. We do not know what the game's designers intended, and we decided to keep it on.
 - **Stuck on their own idea.** One of your Sims who is stuck in something they chose to do themselves is let go after 12 Sim hours. Something you ordered is never ended.
 
 ### Fixes for the game's own bugs (by Dalexlol)
