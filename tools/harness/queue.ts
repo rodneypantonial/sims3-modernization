@@ -1357,6 +1357,8 @@ export function routeHookState(ini: string, n: any): string {
   const v = Number(n.invokeHook);
   return v > 0 ? '' : v < 0 ? 'self check: route worker hook failed (invokeHook -1): async off, run void' : 'wait';
 }
+// a job stopped by its own early log rule (FAIL early, child stopped) kills the game, so /native cannot answer at the end: the real FAIL stays, no UNKNOWN void on top (2026-12-19 showerpeeplan: a wrong logRequire regex hid behind 'did not answer')
+export const earlyStopKeepsFail = (verdict: string[], c1: any): boolean => !c1 && verdict.some(v => /FAIL early:/.test(v));
 // post-run self check: [RouteAsync] on but no async job started = the async arm never ran ('' when fine)
 export function asyncIdle(ini: string, c0: any, c1: any, saveOnly = false): string {
   if (iniNum(ini, 'RouteAsync', 'Enabled') !== 1 || iniNum(ini, 'RouteAsync', 'Mode') < 1) return '';
@@ -2305,6 +2307,7 @@ if (values['self-check']) {
       { '@a': 2, a: 5, '@xReady': 3, xReady: 3 }, 'per-game deltas add up; @ and *Ready keep the last game\'s value'); }
   assert.deepEqual(featureIdle(fIni.replace('DeferFootprint=1', 'DeferFootprint=0').replace('Mode=1', 'Mode=0'), {}, { rgEntries: 3, usfDeferred: 0, rcDeferred: 0, rcWould: 0 }), []);
   assert.equal(featureIdle(fIni, null, null).length, 3); assert.match(featureIdle(fIni, null, null)[0], /missing from \/native \(no answer\)/);
+  assert.equal(earlyStopKeepsFail(['FAIL: FAIL early: log /x/ 0 lines (want >= 1) at the repro end; child stopped'], null), true); assert.equal(earlyStopKeepsFail(['FAIL: FAIL early: x; child stopped'], { asyncStarted: 3 }), false); assert.equal(earlyStopKeepsFail(['FAIL: exit 1 with no verdict line'], null), false); // only an early log stop keeps its FAIL
   assert.match(asyncIdle(raOn, {}, null), /^UNKNOWN: \[RouteAsync\] on but \/native did not answer/); assert.match(asyncIdle(raOn, {}, { invokeHook: 1 }), /has no asyncStarted/);
   assert.equal(fixesOnFail(undefined, ''), ''); assert.equal(fixesOnFail('a,b', '12:00:00 fixes on: a,b (verified)\n'), '');
   assert.match(fixesOnFail('a,b', '12:00:00 fixes on: a (verified)\n'), /fixesOn a,b without/);
@@ -4724,7 +4727,7 @@ for (const [n, j] of jobs.entries()) {
     const c1 = afterRun?.native ?? await get('native');
     if (j.nativeRequire) row.nativeDelta = nSegs.length ? sumDeltas([...nSegs, flatDelta(nFrom, c1)]) : flatDelta(c0, c1);
     // no world loaded (save "menu", e.g. the dxdiag-cache menu arms 11-17): no route plan can run, so 0 async jobs is no void
-    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
+    const idle = j.run.menuMemory || j.run.matrix || noOurs(j) || !j.save || j.save === 'menu' || earlyStopKeepsFail(row.verdict, c1) ? '' : asyncIdle(jobIniText, c0, c1, !!j.quitsGame); // the hook can still fail after the check: plans prove it ran
     if (idle) { row.verdict.push(`FAIL: ${idle}`); row.selfCheckFail = idle; }
     // forced repro loops exercise one path: a default-on feature the job's own ini does not name may idle there (2026-10-25:
     // DeferFootprint voided the boat and Overwatch verify jobs), so it is a note; natural and bundle runs keep the void

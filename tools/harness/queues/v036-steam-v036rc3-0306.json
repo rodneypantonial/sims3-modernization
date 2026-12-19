@@ -9,7 +9,7 @@
   "jobs": [
     {
       "id": "v036-smoke-steam",
-      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again. Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line.",
+      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, then BuffGridTickCheck grid (the moodlet grid matches the selected Sim, failed 0). Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line. Also kBuffGridInPlace in the settings-on line.",
       "asi": "game-copy/ts3native.asi.v036rc3-steam167",
       "iniBase": "game-copy/ts3native.ini.v036rc3-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v036rc3-steam167",
@@ -21,12 +21,13 @@
       ],
       "noiseCheck": false,
       "run": {
-        "repro": "v035-final3-smoke"
+        "repro": "v036-smoke"
       },
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]372-v036rc3 ": 1
+        "^ts3native 0[.]36[.]372-v036rc3 ": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -79,6 +80,16 @@
           "noMatch": [
             "FAILED to open x",
             "SKIP uaf check: x"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kBuffGridInPlace, kZ",
+            "ts3fixes: settings on: kBuffGridInPlace"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBuffGridInPlaceX",
+            "ts3fixes: settings off: kBuffGridInPlace"
           ]
         }
       }
@@ -196,7 +207,8 @@
       "timeoutMin": 35,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc3 ": 1,
-        "^ts3fixes: settings on: (.*, )?kNpcStallEnd(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kNpcStallEnd(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kNpcLoopExit(, |$)": 1
       },
       "regexCases": {
         "^ts3native 0[.]36[.]372-v036rc3 ": {
@@ -253,6 +265,16 @@
           "noMatch": [
             "FAILED to open x",
             "SKIP uaf check: x"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kNpcLoopExit(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kNpcLoopExit, kZ",
+            "ts3fixes: settings on: kNpcLoopExit"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kNpcLoopExitX",
+            "ts3fixes: settings off: kNpcLoopExit"
           ]
         }
       },

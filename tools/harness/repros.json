@@ -94823,6 +94823,140 @@
     ]
   },
   {
+    "id": "v036-smoke",
+    "bug": "none: v0.3.6 release smoke; the v0.3.5 smoke plus the moodlet grid read after the fast play",
+    "fix": "ts3fixes BuffGridTick.cs and UiCaches.cs (switches buffgridtick, buffgrid; shipped defaults, no switch is set)",
+    "save": "Baseline-BP-Spring",
+    "note": "Load, status read-back, 2 min fast play, save, load again, status read-back, 1 min fast play, then BuffGridTickCheck grid (the HUD moodlet grid matches the selected Sim).  No patches step: the switches= string is the shipped default (servicefix 1111001100, bufffix 1111111011). No case of a fix is forced: this proves load, hooks and save, not the fixes. The grid read proves the buffgrid hooks stayed healthy after play and a reload, not a forced moodlet case.",
+    "expect": "both status lines before and after the reload: hooks complete, errors=0, not-found=none, shipped switches; the save finishes and loads; 0 script errors; the moodlet grid matches the selected Sim (matches True, cells bad 0, failed 0)",
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
+        "note": "hooks and shipped switches"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
+        "note": "hooks and shipped switches"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 120,
+        "note": "fast play"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "V035Final3-smoke"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "V035Final3-smoke.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "V035Final3-smoke.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "the save loads again"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60,
+        "note": "fast play after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ServiceFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "servicefix: status hooks=6/6 .* errors=0 not-found=none switches=1111001100",
+        "note": "same after the reload, errors still 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffFixCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "bufffix: status hooks=8/8 .* errors=0 not-found=none switches=1111111011",
+        "note": "same after the reload, errors still 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]",
+        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild"
+      }
+    ]
+  },
+  {
     "id": "servicefix-check",
     "bug": "docs/2040: six EA service NPC defects: a prank on the active household's home charges the victim the police fee (prank-call path); a Criminal's household is burgled anyway (the new-burglar fallback skips EA's test); the maid visits homes of households not being played (design); the repo man keeps the rest of the debt when he finds nothing to take; a second maid's arrival re-arms the first maid's finish alarm and leaves the old one live; a maid who quits over Bonehilda skips EA's FireSim hand-off",
     "fix": "ts3fixes ServiceFix.cs: policeprank (on, hh on), burglarcriminal, repoarrivesettle (on, hh off), maidactiveonly (off, hh off), carpoolreset, maidbonehildaquit (off, service NPCs only), docs/2040",
@@ -227767,12 +227901,13 @@
   {
     "id": "npcloopexit-venue",
     "regexCases": {
-      "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]": {
+      "^(?=[^]*\"npcloopexit_let_through\":[1-9])(?=[^]*\"npcloopexit_errors\":0[,}])": {
         "match": [
-          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+          "{\"npcloopexit_let_through\":2,\"npcloopexit_still_local\":0,\"npcloopexit_errors\":0,\"npcstallend_why_stale_flag\":1}"
         ],
         "noMatch": [
-          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":3,\"npcloopexit_errors\":0,\"npcstallend_why_stale_flag\":4}",
+          "{\"npcloopexit_let_through\":1,\"npcloopexit_still_local\":0,\"npcloopexit_errors\":2}"
         ]
       }
     },
@@ -227858,8 +227993,8 @@
       {
         "cmd": "patches",
         "args": {},
-        "mustMatch": "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]",
-        "hollow": "no NPC fun loop reached the stall exit (npcloopexit_let_through, _still_local, _exempt and npcstallend_why_stale_flag all 0): the venue was quiet or the lot not busy",
+        "mustMatch": "^(?=[^]*\"npcloopexit_let_through\":[1-9])(?=[^]*\"npcloopexit_errors\":0[,}])",
+        "hollow": "npcloopexit_let_through is 0 or npcloopexit_errors > 0: no NPC loop was let through to EA exit, so the fix did not act (still_local, exempt and stale-flag counters do not prove it): the venue was quiet or the lot not busy",
         "note": "hollow guard (2026-12-19, lot visitable may be quiet): counters must show a loop met the exit, else HOLLOW, not PASS"
       }
     ],
@@ -252102,6 +252237,15 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
+        "cmd": "patches",
+        "args": {},
+        "note": "precondition, read before any write: stairwaitend must be ON in the build (release default); off = wrong ini or pin, the on arm cannot arm the alarm",
+        "mustMatch": "\"stairwaitend\":\\s*true",
+        "hollow": "stairwaitend is OFF in this build before the arms: wrong ini or pin, nothing can arm",
+        "waitS": 1,
+        "max": 300
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "Collins"
@@ -252127,7 +252271,7 @@
       {
         "cmd": "patches",
         "args": {
-          "stairwaitend": true,
+          "stairwaitend": false,
           "stairwaitendhh": false,
           "standwaitfix": true,
           "standwaitfixhh": false,
@@ -252138,7 +252282,7 @@
           "simpasshh": false,
           "clipwaithh": false
         },
-        "note": "arm off: stairwaitendhh off; the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
+        "note": "arm off: stairwaitend off (stairwaitendhh gates nothing since 6dd5dd46f, StairDup82.cs SweArmHh/SweHhFire test only stairwaitend); the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
         "waitS": 1
       },
       {
@@ -252308,8 +252452,7 @@
         },
         "note": "off: counters after the arm (9549 walk-throughs on, 9550 would off)",
         "waitS": 2,
-        "mustMatch": "would \\(stairwaitendhh off\\) 9550=[1-9]\\d*,",
-        "hollow": "off arm 9550=0: no household stair wait passed 5 sim-min, the jam did not form (Collins not active, or Sims left the landing)"
+        "mustMatch": "household walk-throughs \\d+=0, would \\(stairwaitendhh off\\) \\d+=0, errors \\d+=0;"
       },
       {
         "cmd": "reflect_call",
@@ -252457,6 +252600,7 @@
           ]
         },
         "note": "on Rosemarie after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252469,6 +252613,7 @@
           ]
         },
         "note": "on Omar after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252481,6 +252626,7 @@
           ]
         },
         "note": "on Cristobel after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252493,6 +252639,7 @@
           ]
         },
         "note": "on Christopher after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252516,6 +252663,7 @@
           ]
         },
         "note": "on: stairwaitend counters (3448 household waits past 30 sim-min kept, never 3446 for them)",
+        "mustMatch": "errors 3449=0;",
         "waitS": 2
       },
       {
@@ -252555,6 +252703,22 @@
       }
     ],
     "regexCases": {
+      "\"stairwaitend\":\\s*true": {
+        "match": ["{\"applied\":[],\"stairwaitend\":true,\"stairwaitendhh\":false}"],
+        "noMatch": ["{\"applied\":[],\"stairwaitend\":false,\"stairwaitendhh\":true}"]
+      },
+      "household walk-throughs \\d+=0, would \\(stairwaitendhh off\\) \\d+=0, errors \\d+=0;": {
+        "match": ["stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"],
+        "noMatch": ["stairwaitendhh: household walk-throughs 9549=2, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"]
+      },
+      "level 0 hidden": {
+        "match": ["room 3 level 0 hidden no exit=ok pos 1,2,3"],
+        "noMatch": ["room 3 level 1 hidden no exit=ok pos 1,2,3"]
+      },
+      "errors 3449=0;": {
+        "match": ["stairwaitend: x 3446=0, errors 3449=0; hooks"],
+        "noMatch": ["stairwaitend: x 3446=0, errors 3449=2; hooks"]
+      },
       "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)": {
         "match": [
           "Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"
@@ -255149,8 +255313,8 @@
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
     "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
-    "note": "The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
-    "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
+    "note": "The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches. Forced shower: buy_object type Shower is the same catalogue type showershare-force uses with def:TakeShower (so IShowerable holds there); a do_interaction that cannot offer TakeShower on it errors and the job fails instead of passing.",
+    "expect": "ts3native.log: '^ts3fixes: showerpeeplan: .+ \\(household\\), .*fills the bladder too' once or more (the line is written as 'ts3fixes: ' + text); ShowerShareCheck result: bladders filled in a shower >= 1, errors 0; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh.",
     "steps": [
       {
         "cmd": "clock_hour",
@@ -255192,14 +255356,28 @@
         "max": 300
       },
       {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Shower",
+          "name": "shower",
+          "near": "@type:Mailbox",
+          "free": true,
+          "must_place": true,
+          "label": "forcedshower"
+        },
+        "note": "forced precondition (rerun4 HOLLOW: Baseline-SV-Spring active lot has no BathtubShowerModern): buy one shower free on the active lot; if a catalogue shower cannot be placed the step errors and the job reads HOLLOW",
+        "waitS": 2,
+        "max": 300
+      },
+      {
         "cmd": "list_objects",
         "args": {
-          "query": "BathtubShowerModern",
+          "query": "Shower",
           "include_sims": false,
           "limit": 3
         },
-        "note": "precondition: the shower tub the Take Shower targets (by type) must stand on the active Sim's lot",
-        "mustMatch": "BathtubShowerModern",
+        "note": "precondition: a shower (the bought one) stands on the active Sim's lot",
+        "mustMatch": "Shower",
         "hollow": "no BathtubShowerModern on the active Sim's lot in this save: the shower never starts, nothing to test",
         "waitS": 1,
         "max": 300
@@ -255251,7 +255429,221 @@
         "waitS": 5,
         "max": 300,
         "args": {
-          "target": "@type:BathtubShowerModern",
+          "target": "@label:forcedshower",
+          "interaction": "def:TakeShower",
+          "autonomous": true,
+          "sim": "household:1"
+        }
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "Judy in the shower",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "shower running",
+        "waitS": 60,
+        "max": 800
+      },
+      {
+        "cmd": "queues",
+        "args": {},
+        "note": "end",
+        "waitS": 30,
+        "max": 800
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShowerShareCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "the bladder was filled in the shower (the plan line is only the decision, ShpNote): counter bladders filled >= 1, errors 0",
+        "mustMatch": "showerpee: bladders filled in a shower [1-9]\\d*,.*; errors 0; ",
+        "hollow": "showerpee bladders filled 0: the decision was logged but the shower never filled the bladder, nothing proven",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "sim_where",
+        "note": "Judy at the end (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 1,
+        "max": 300,
+        "optional": true,
+        "args": {
+          "sim": "household:1"
+        }
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "showersharelog": false,
+          "facilityplanlog": false
+        },
+        "note": "diagnostic lines off again",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "regexCases": {
+      "Judy Bunch": {
+        "match": [
+          "{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"
+        ]
+      },
+      "BathtubShowerModern": {
+        "match": [
+          "{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"ShowerCheap\",\"id\":\"2\"}"
+        ]
+      },
+      "showerpee: bladders filled in a shower [1-9]\\d*,.*; errors 0; ": {
+        "match": [
+          "showertogether: joined a partner in a shower 0, in an all-in-one bathroom 0, exits held for the partner's 0, kept: not romantic or disliked 0, a teen or child 0, other (several Sims, not showering, a third Sim) 0, would 0, exempt 0, open pairs 0; showerpee: bladders filled in a shower 1, showers queued at the last warning 0, failures replaced by a shower 0, given back to the game (the shower never began) 0, kept: no usable shower 0, would 0, exempt 0, open 0; errors 0; "
+        ],
+        "noMatch": [
+          "showertogether: joined a partner in a shower 0, in an all-in-one bathroom 0, exits held for the partner's 0, kept: not romantic or disliked 0, a teen or child 0, other (several Sims, not showering, a third Sim) 0, would 0, exempt 0, open pairs 0; showerpee: bladders filled in a shower 0, showers queued at the last warning 0, failures replaced by a shower 0, given back to the game (the shower never began) 0, kept: no usable shower 0, would 0, exempt 0, open 0; errors 0; "
+        ]
+      }
+    }
+  },
+  {
+    "id": "showerpeeplan-off",
+    "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6) (switch-off arm: the fix off, so the plan line must not appear)",
+    "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
+    "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
+    "note": "Switch-off arm of showerpeeplan-fill: same forced shower and Sim, but showerpeeplan and showerpeeplanhh OFF. ShpNote then returns kWould (counter 4761, not read back) and logs no plan line. The job FORBIDs the plan line; that the hook is reached at all is shown by the on job (same code path), not by this one. The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
+    "expect": "ts3native.log: NO '^showerpeeplan: .*fills the bladder too'; settings-on read-back has neither kShowerPeePlan nor kShowerPeePlanHh; errors 0.",
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 17
+        },
+        "note": "everybody home",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "nothing but the order moves the Sims",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "speed x1",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition: the active household has a Sim (the run-time pick household:1); Judy Bunch is only the fallback name",
+        "mustMatch": "\"?(Hygiene|name|sim|FullName|Name)\"?|[A-Z][a-z]+ [A-Z][a-z]+",
+        "hollow": "no Sims listed in this save: nothing to test",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Shower",
+          "name": "shower",
+          "near": "@type:Mailbox",
+          "free": true,
+          "must_place": true,
+          "label": "forcedshower"
+        },
+        "note": "forced precondition (rerun4 HOLLOW: Baseline-SV-Spring active lot has no BathtubShowerModern): buy one shower free on the active lot; if a catalogue shower cannot be placed the step errors and the job reads HOLLOW",
+        "waitS": 2,
+        "max": 300
+      },
+      {
+        "cmd": "list_objects",
+        "args": {
+          "query": "Shower",
+          "include_sims": false,
+          "limit": 3
+        },
+        "note": "precondition: a shower (the bought one) stands on the active Sim's lot",
+        "mustMatch": "Shower",
+        "hollow": "no BathtubShowerModern on the active Sim's lot in this save: the shower never starts, nothing to test",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "showersharelog": true,
+          "facilityplanlog": true,
+          "showerpeeplan": false,
+          "showerpeeplanhh": false
+        },
+        "note": "fix OFF (showerpeeplan, showerpeeplanhh) + diagnostic lines on",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "cancel_interactions",
+        "note": "queue empty (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 1,
+        "max": 300,
+        "args": {
+          "sim": "household:1"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "note": "Judy Hygiene -50 (a shower is wanted) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 1,
+        "max": 300,
+        "args": {
+          "motive": "Hygiene",
+          "value": -50,
+          "sim": "household:1"
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "note": "Judy Bladder -55 (urgent within 2 sim-hours) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 1,
+        "max": 300,
+        "args": {
+          "motive": "Bladder",
+          "value": -55,
+          "sim": "household:1"
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "note": "Judy takes a shower (the order's start is where ShpNote decides) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
+        "waitS": 5,
+        "max": 300,
+        "args": {
+          "target": "@label:forcedshower",
           "interaction": "def:TakeShower",
           "autonomous": true,
           "sim": "household:1"
@@ -255294,9 +255686,11 @@
         "cmd": "patches",
         "args": {
           "showersharelog": false,
-          "facilityplanlog": false
+          "facilityplanlog": false,
+          "showerpeeplan": true,
+          "showerpeeplanhh": true
         },
-        "note": "diagnostic lines off again",
+        "note": "diagnostic lines off, behaviour switches back to the release defaults",
         "waitS": 1,
         "max": 300
       }
@@ -255316,6 +255710,207 @@
         ],
         "noMatch": [
           "{\"name\":\"ShowerCheap\",\"id\":\"2\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "stairwaitendhh-hold",
+    "bug": "A household Sim stuck in a stair wait keeps waiting: stairwaitendhh gives a walk-through (StartIgnoringObstacles) after 5 sim-min, never a reset (docs/612 §2)",
+    "fix": "ts3fixes StairDup82.cs SweArmHh/SweHhFire, switch stairwaitendhh (with stairwaitend); test-only agent command hold_stair_wait",
+    "save": "Baseline-SV-Spring (any staircase in the world)",
+    "note": "Known limit: no real stair wait lasts 5 sim-min (docs/612: no stuck-on-stairs case in any log, rerun4 off arm 9550=0), so hold_stair_wait puts an ARTIFICIAL sleeping entry for the Sim into the nearest staircase's wait list and arms ts3fixes' own household alarm (SweArmHh) on it. This exercises only the alarm, the counters and StartIgnoringObstacles; whether the timer frees a native stair traversal stays [inferred]. Off arm: stairwaitend OFF, hold_stair_wait must answer armed:false (invalid handle), proving the switch gates the alarm. On arm: stairwaitend ON, armed:true, then >= 6 sim-min (waitUntil simMinutes), 9549 >= 1, errors 9551 = 0. armed:false = HOLLOW. The held entry is always released in cleanup. Needs the agent with hold_stair_wait (v036rc3sh).",
+    "expect": "off: hold_stair_wait armed:false (switch off, no alarm); on: armed:true, 9549 >= 1, 9551 = 0; cleanup released.",
+    "steps": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "nothing but the hold moves the Sims",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition: the active household has a Sim",
+        "mustMatch": "[A-Z][a-z]+ [A-Z][a-z]+",
+        "hollow": "no Sims listed: nothing to hold",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "precondition, read before any write: the build's own stairwaitend default must be ON (release default); off here means a wrong ini or pin, not an arm to judge",
+        "mustMatch": "\"stairwaitend\":\\s*true",
+        "hollow": "stairwaitend is OFF in this build before the off arm: the on arm cannot arm the alarm, wrong ini or pin",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": false,
+          "stairwaitendhh": false
+        },
+        "note": "off arm: stairwaitend OFF (the household alarm needs it; stairwaitendhh itself gates nothing since 6dd5dd46f)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "sim": "household:1"
+        },
+        "note": "off: the alarm must NOT arm (SweArmHh returns the invalid handle)",
+        "mustMatch": "(?=[^]*\"armed\":\\s*false)(?=[^]*\"why\":\"SweArmHh returned the invalid handle)",
+        "hollow": "hold_stair_wait did not answer armed:false with the invalid-handle why while stairwaitend is off (the alarm armed anyway, or the answer shape changed); key order in the answer is not fixed",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off arm baseline: no household walk-through yet (9549=0), so the on arm's count comes from the hold",
+        "mustMatch": "household walk-throughs\\s+9549=0,.*errors\\s+9551=0;",
+        "hollow": "9549 is not 0 before the on arm armed anything: a walk-through counted from somewhere else, the on arm proves nothing",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        },
+        "note": "arm on: stairwaitend ON (release default)",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "sim": "household:1"
+        },
+        "note": "on: hold again (fresh alarm)",
+        "mustMatch": "\"armed\":\\s*true",
+        "hollow": "hold_stair_wait armed:false on the on arm: precondition missing, not a PASS",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "note": "fast, until 6 sim-minutes passed (5 sim-min is the alarm period)",
+        "waitS": 1,
+        "max": 400,
+        "waitUntil": {
+          "simMinutes": 6
+        },
+        "maxS": 300,
+        "sameMaxS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: walk-throughs >= 1, errors 0",
+        "mustMatch": "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "release": true
+        },
+        "note": "always release the held wait",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        },
+        "note": "back to defaults"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      }
+    ],
+    "regexCases": {
+      "\"armed\":\\s*true": {
+        "match": [
+          "{\"armed\":true,\"sim\":\"A B\"}"
+        ],
+        "noMatch": [
+          "{\"armed\":false,\"why\":\"x\"}"
+        ]
+      },
+      "household walk-throughs\\s+9549=0,.*errors\\s+9551=0;": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0;"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;",
+          "stairwaitendhh: household walk-throughs 9549=10, would (stairwaitendhh off) 9550=0, errors 9551=0;"
+        ]
+      },
+      "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;",
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=1;"
+        ]
+      },
+      "[A-Z][a-z]+ [A-Z][a-z]+": {
+        "match": [
+          "Judy Bunch"
+        ],
+        "noMatch": [
+          "no sims"
+        ]
+      },
+      "(?=[^]*\"armed\":\\s*false)(?=[^]*\"why\":\"SweArmHh returned the invalid handle)": {
+        "match": [
+          "{\"why\":\"SweArmHh returned the invalid handle (stairwaitend off, or the Sim is not household scope)\",\"armed\":false}",
+          "{\"armed\":false,\"why\":\"SweArmHh returned the invalid handle (stairwaitend off, or the Sim is not household scope)\"}"
+        ],
+        "noMatch": [
+          "{\"armed\":true,\"sim\":\"A B\"}",
+          "{\"armed\":false,\"why\":\"no staircase\"}"
+        ]
+      },
+      "\"stairwaitend\":\\s*true": {
+        "match": [
+          "{\"applied\":[],\"stairwaitend\":true,\"stairwaitendhh\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"stairwaitend\":false,\"stairwaitendhh\":true}"
         ]
       }
     }

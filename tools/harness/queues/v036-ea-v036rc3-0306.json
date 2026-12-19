@@ -8,7 +8,7 @@
   "jobs": [
     {
       "id": "v036-smoke-ea",
-      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again. Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line.",
+      "note": "[est 11 min] [natural play, no cheats] Load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, then BuffGridTickCheck grid (the moodlet grid matches the selected Sim, failed 0). Pass: every step, 0 script errors, 0 FAIL lines, native version and package hash read back. Also: no kClouded*, kMoveFinishHh, kSaveStackMap in the settings-on line. Also kBuffGridInPlace in the settings-on line.",
       "asi": "game-copy/ts3native.asi.v036rc3-ea169",
       "iniBase": "game-copy/ts3native.ini.v036rc3-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.v036rc3-ea169",
@@ -20,12 +20,13 @@
       ],
       "noiseCheck": false,
       "run": {
-        "repro": "v035-final3-smoke"
+        "repro": "v036-smoke"
       },
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]372-v036rc3 ": 1
+        "^ts3native 0[.]36[.]372-v036rc3 ": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -78,6 +79,16 @@
           "noMatch": [
             "FAILED to open x",
             "SKIP uaf check: x"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBuffGridInPlace(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kBuffGridInPlace, kZ",
+            "ts3fixes: settings on: kBuffGridInPlace"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBuffGridInPlaceX",
+            "ts3fixes: settings off: kBuffGridInPlace"
           ]
         }
       }
@@ -201,7 +212,8 @@
       "timeoutMin": 20,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc3 ": 1,
-        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": 1
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [5-9]\\.\\d\\d sim-min to \\w+, room clear while waiting (?!0\\.00)[0-9.]+ sim-min, ended by us 0": 1,
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-4]\\.\\d\\d sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -218,15 +230,6 @@
             "ts3native 0.36.350-v035rc1 2026-12-19 12:00:00",
             "ts3native 0.36.372-v036rc3x 2026-12-19 12:00:00",
             "ts3native 0.36.371-v036rc0 2026-12-19 12:00:00"
-          ]
-        },
-        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-9.]+ sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": {
-          "match": [
-            "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: Jack Bunch (Use)"
-          ],
-          "noMatch": [
-            "privacyshoo: Lisa Bunch (household) ToiletPrivacySituation: 1 round(s), 7.00 sim-min to Undisturbed, room clear while waiting 6.50 sim-min, ended by us 0; list: Jack Bunch (Use)",
-            "privacyshoo: Gobias Koffi (NPC) ToiletPrivacySituation: 1 round(s), 1.25 sim-min to Undisturbed, room clear while waiting 0.25 sim-min, ended by us 1; list: -"
           ]
         },
         "^FAIL\\b": {
@@ -263,6 +266,23 @@
           ],
           "noMatch": [
             "ts3fixes: settings on: kA, kSaveStackDump"
+          ]
+        },
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [5-9]\\.\\d\\d sim-min to \\w+, room clear while waiting (?!0\\.00)[0-9.]+ sim-min, ended by us 0": {
+          "match": [
+            "ts3fixes: privacyshoo: Lisa Bunch (household) GenericPrivacySituation: 1 round(s), 7.00 sim-min to Sleep, room clear while waiting 6.50 sim-min, ended by us 0; list: Jack"
+          ],
+          "noMatch": [
+            "privacyshoo: Lisa Bunch (household) X: 1 round(s), 7.00 sim-min to S, room clear while waiting 0.00 sim-min, ended by us 0",
+            "privacyshoo: Lisa Bunch (household) X: 1 round(s), 1.00 sim-min to S, room clear while waiting 0.5 sim-min, ended by us 1"
+          ]
+        },
+        "privacyshoo: .+ \\(household\\) \\w+: \\d+ round\\(s\\), [0-4]\\.\\d\\d sim-min to \\w+, room clear while waiting [0-9.]+ sim-min, ended by us [1-9]": {
+          "match": [
+            "privacyshoo: Lisa Bunch (household) X: 1 round(s), 0.50 sim-min to S, room clear while waiting 0.4 sim-min, ended by us 1; list: Jack"
+          ],
+          "noMatch": [
+            "privacyshoo: Lisa Bunch (household) X: 1 round(s), 7.00 sim-min to S, room clear while waiting 6.5 sim-min, ended by us 0"
           ]
         }
       }

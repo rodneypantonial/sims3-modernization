@@ -75,6 +75,7 @@ set_speed,ControlHandlers,Live,speed buttons (pause / 1 / 2 / 3); skip only whil
 clock_state,ControlHandlers,Any,none (read),harness,,handler,none
 list_lots,ControlHandlers,Any,none (read),harness,,handler,none
 pick_lot,ControlHandlers,Any,none (read),harness,,handler,none
+hold_stair_wait,StairHoldHandlers,Live,none (test only: holds an artificial stair wait),harness,,handler,live
 list_objects,ControlHandlers,Any,none (read),harness,,handler,none
 object_details,ControlHandlers,Any,none (read),harness,,handler,none
 list_interactions,ControlHandlers,Live,opening a pie menu,natural,,handler,none
