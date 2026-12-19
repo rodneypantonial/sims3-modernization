@@ -1,11 +1,15 @@
 {
-  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN, pins NOT FILLED): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Every FILL-COMBINED pin is the combined EA 1.69 build of test/clouding-combined-1219; add its native version read-back when filling. Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only.",
+  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Pinned to set clouding-combined-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.FILL-COMBINED-ea169",
+  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
   "gateBranch": "test/clouding-combined-1219",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
+    "^ts3native 0\\.36\\.370-rc1219n ": {
+      "match": ["ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"],
+      "noMatch": ["ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"]
+    },
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -429,9 +433,9 @@
     {
       "id": "sv-savematrix-recloud-slot",
       "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -446,11 +450,12 @@
       "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
       },
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "logForbid": {
         "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
       }
@@ -458,9 +463,9 @@
     {
       "id": "bp-savematrix-recloud-slot",
       "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "gameArgs": [
         "-disablestoryprogression"
       ],
@@ -475,11 +480,12 @@
       "timeoutMin": 90,
       "scriptErrorsMax": 0,
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
       },
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "logForbid": {
         "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
       }
@@ -490,9 +496,9 @@
         "deferrableHomes"
       ],
       "note": "[est 20 min] ScStep itself: lots out, save pages them all in, the re-cloud is held, then released; every queued lot gets an answer (queued=0 running=0), reload.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -513,6 +519,7 @@
         "repro": "clouded-savecomplete-sv"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
@@ -568,14 +575,14 @@
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
       "stopQueueOnFail": true,
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219"
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-save-in-recloud-slot",
       "note": "[est 20 min] Save in the middle of a re-cloud drop (a residential lot): the lot is whole in the saved file and after a reload without our page files.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -596,6 +603,7 @@
         "repro": "clouded-save-during-pageout-sv"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save": 1
@@ -647,14 +655,14 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219"
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-travel-in-recloud-slot",
       "note": "[est 22 min] Travel save in the middle of a re-cloud drop: the home world file holds the whole lot.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -675,6 +683,7 @@
         "repro": "clouded-travel-during-pageout-sv"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=travel": 1
@@ -726,14 +735,14 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219"
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.FILL-COMBINED-ea169",
-      "iniBase": "game-copy/ts3native.ini.FILL-COMBINED-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.FILL-COMBINED-ea169",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -754,6 +763,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "ep-venue recloud lot=0x7D6F001A00D62480 out": 1
@@ -806,7 +816,7 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "FILL: combined EA 1.69 build of test/clouding-combined-1219"
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     }
   ]
 }

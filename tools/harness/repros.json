@@ -202381,6 +202381,24 @@
             "status"
           ]
         },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 75
+        },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
@@ -282866,6 +282884,24 @@
             "status"
           ]
         },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 75
+        },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
@@ -349733,6 +349769,24 @@
             "status"
           ]
         },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 75
+        },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
@@ -349806,6 +349860,24 @@
           ]
         },
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 75
+        },
         "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
       },
       {
@@ -372126,6 +372198,24 @@
           "args": [
             "status"
           ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedborn: status left [0-9]+ marks [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 90,
+          "sameMaxS": 75
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
