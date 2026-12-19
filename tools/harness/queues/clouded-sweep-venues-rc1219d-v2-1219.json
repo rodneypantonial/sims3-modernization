@@ -1,5 +1,5 @@
 {
-  "gateBranch": "test/clouding-gaps-c-1219",
+  "gateBranch": "bugfix/cl-night-grave-1219",
   "note": "v2 of clouded-sweep-venues-rc1219d-1219 (replace it): the repro step already fails HOLLOW at 0 swept of kBeach/kMisc_NoVisitors; v2 also requires in the game log a re-cloud census=equal of >=1 kBeach lot and >=1 kMisc_NoVisitors lot by lot id (12-05 scan ids), >=10 re-clouds, and lots>=1 PASS>=1 in the summary. Pins as v1. Task 2 of test/clouding-grave-venue-1219: covers venue:kBeach and venue:kMisc_NoVisitors via Aurora Skies. Pins copied from rc1219-census-vac-rerun1-1219. ~60-120 min, correctness. | rc1219d lacks the re-cloud slot fix (bugfix/clouding-recloud-slot-1219, not built or gated): a FAIL on the logForbid \"ep-venue recloud ... stays in: answer lost to\" IS that known bug, do not triage again. Graveyards: args.refusedOk kGraveyard (a pin refusal is its own \"sweep venue-refused\" line, not swept).",
   "rewind": "off",
   "stopQueueOnFail": false,

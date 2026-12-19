@@ -15,3 +15,12 @@ None of hs, mh, rh, st, mv, lp has a result on rc1219d (docs/handoff/clouding-ga
 
 ## Chains
 chain.ts starts `queue.ts <queue>` at run time with cwd = the queue's worktree (C:/ts3wt/preview-clouding-1219), so the corrected queue files, repros.json, clouded-sweep.ts and sweep-venues.ts were copied into that worktree (uncommitted there). No chain was stopped.
+
+## Gate (2026-12-19 evening)
+- Fault [verified]: the four queues named `gateBranch: test/clouding-gaps-c-1219`, which has no gate stamp, so `queue.ts` would refuse every cl-night chain at its start. They now name `bugfix/cl-night-grave-1219`, the branch that holds the armed queue and harness files. Test content is unchanged and no waiver was added.
+- The same one-line edit is in place in `C:/ts3wt/preview-clouding-1219`. `chain.ts` starts `queue.ts` at run time and that reads the queue file then, so no chain needs a restart.
+- The edit alone does not make the chains start: they are accepted only after a GATE PASS on this branch. Base for the selftest and the gate: `merge/rc1219d-prep-1219`, as for the preview-src gate. Its builds.json lists the pinned rc1219d steam167 set, built at 849ea55a79, an ancestor of this branch.
+- Log: `probe-out/gate/cl-night-grave-1219.log` in the main checkout (selftest, then gate-check). Do not commit to this branch while it runs: gate-check fails when the tip moves.
+- Static review: four `gateBranch` lines and this section.
+- Pre-mortem: (a) selftest or gate FAILs, the chains still exit within seconds; (b) the pass comes after cl-night-as starts, that chain is lost and must be started again; (c) a later preflight refusal is not covered by the gate.
+- After the pass: run `queueGate` (gate-stamp.ts) and `queue.ts <queue> --dry-run` on the three armed queues in the preview worktree.
