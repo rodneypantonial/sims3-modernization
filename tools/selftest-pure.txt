@@ -55,6 +55,7 @@ tools/harness/session-reuse.ts
 tools/harness/snap-report.ts
 tools/harness/snapshot-worlds.ts
 tools/harness/stove-repeat-core.ts
+tools/harness/meteor-target-core.ts
 tools/harness/verify-verdicts.ts
 tools/hook-sites.ts
 tools/indirect-live-vs-static.ts

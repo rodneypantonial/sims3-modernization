@@ -3,46 +3,38 @@ using System;
 namespace Ts3Agent
 {
     // docs/1036: the pure rules of the test-only meteor_lot command (MeteorLotHandlers.cs), offline-testable. Plain C# 2.
-    // Every tunable of the design lives here, so a correction from the REA read is one edit: margin, timing, filter, counts.
+    // REA 1.67 correction: the blast spread is NOT bounded (placement radius 10,000,000, lightning/rock/fire spots re-draw with no
+    // distance check), so the tool never lets an impact or lightning happen: the meteor is destroyed in the same call that made it.
     public static class MeteorTargetCore
     {
-        public const float MarginM = 40f;          // docs/1036 s5: 21.3 m blast diagonal + placement shift [I-1036-1]
-        public const int GuardMinuteFrom = 29;     // guard checks every tick from this sim minute (fall effect at 30)
-        public const int ImpactMinute = 33;        // impact, sim minutes after creation
-        public const int GuardDeadlineMinute = 36; // no impact by now: the guard gives up and reports "no-impact"
+        public const float LightningMinMinutes = 3f;  // StartAlarm: first lightning at least 3 sim min after creation [V MeteorShower.cs:295]
+        public const float DestroyDeadlineMin = 1f;   // our destroy must be done within this, leaving 2 sim min of margin
         public const int DecoysDefault = 8;
         public const int DecoysMax = 20;
-        public const int ProbeDraws = 50;          // draws with no predicate to prove the filter is live
-        public const float RockRadiusM = 15f;      // the new large space rock must lie within this of the meteor
+        public const int ProbeDraws = 50;             // draws with no predicate: agent-side check, NOT the proof for the hook's call
         public const int OffArmFiresMax = 5;
-
-        // the margin rule: a Sim or household lot edge at exactly the margin is outside
-        public static bool OutsideMargin(float meters) { return !float.IsNaN(meters) && meters >= MarginM; }
 
         // the candidate filter of the narrowed draw: armed = only the set; disarmed = EA's own (any lot)
         public static bool FilterPass(bool armed, bool inSet) { return !armed || inSet; }
 
-        // guard cadence: per sim minute until GuardMinuteFrom, then per tick
-        public static bool GuardDue(int minute, int lastMinute) { return minute >= GuardMinuteFrom || minute != lastMinute; }
+        // destroyed before the first lightning could fire, with margin
+        public static bool DestroyedEarly(int remaining, float elapsedMin) { return remaining == 0 && elapsedMin >= 0f && elapsedMin < DestroyDeadlineMin; }
 
-        // the hollow/pass/fail row of docs/1036 s6. drawn: "target", "decoy" or "none"; switchOn: the arm
-        public static string Verdict(bool pickOk, bool probeLive, string drawn, bool switchOn, int counterRise, bool landedShadow, bool aborted, bool impacted, bool newRock, bool impactWanted)
+        // impact is refused: the blast spread is unbounded
+        public static string ImpactRefusal(bool impactAsked) { return impactAsked ? "blast spread unbounded" : ""; }
+
+        // PASS/HOLLOW/FAIL. drawn: lot returned by the narrowed draw at the hook's own call: "target", "decoy" or "none"; hookCalls: narrowed
+        // draws seen during the spawn call (0 = the hook's call never reached our draw)
+        public static string Verdict(bool pickOk, bool probeLive, int hookCalls, string drawn, bool switchOn, int counterRise, bool destroyedEarly)
         {
             if (!pickOk) return "HOLLOW pick";
             if (!probeLive) return "HOLLOW filter not live";
-            if (switchOn)
-            {
-                if (drawn == "decoy") return "FAIL decoy drawn with the switch on";
-                if (counterRise != 1 || drawn != "target") return "HOLLOW no draw line or counter rise";
-            }
-            else
-            {
-                return drawn == "decoy" ? "PASS off arm drew a decoy" : "NOTE off arm drew " + drawn;
-            }
-            if (!landedShadow) return "HOLLOW no meteor on the target lot";
-            if (!impactWanted) return "PASS draw only";
-            if (aborted) return "HOLLOW aborted by guard";
-            if (!impacted || !newRock) return "HOLLOW not landed";
+            if (!destroyedEarly) return "FAIL meteor not destroyed early";
+            if (hookCalls < 1) return "HOLLOW narrowed draw not reached by the spawn call";
+            if (!switchOn) return drawn == "decoy" ? "PASS off arm drew a decoy" : "NOTE off arm drew " + drawn;
+            if (drawn == "decoy") return "FAIL decoy drawn with the switch on";
+            if (counterRise != 1) return "HOLLOW no counter rise";
+            if (drawn != "target") return "HOLLOW no lot drawn";
             return "PASS";
         }
     }

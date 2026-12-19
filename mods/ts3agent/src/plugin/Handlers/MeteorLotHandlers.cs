@@ -13,56 +13,35 @@ using Sims3.SimIFace;
 namespace Ts3Agent
 {
     // meteor_lot (docs/1036, TEST ONLY, never in a release package): EA's own random meteor draw limited to one safe loaded lot plus
-    // born (clouded) decoy lots, so ts3fixes kCloudedMeteorSkip is really passed. Constants and pure rules: MeteorTargetCore.cs.
+    // born (clouded) decoy lots, so ts3fixes kCloudedMeteorSkip is really passed. NO IMPACT, EVER: the blast spread is unbounded
+    // (REA 1.67), so the meteor is destroyed in the same call that made it (zero sim ticks, first lightning is >= 3 sim min away).
+    // It tests the random lot draw, not the landing. Constants and pure rules: MeteorTargetCore.cs.
     //   {op: pick}                                    read only: target and decoys, or "hollow: <reason>"
-    //   {op: fire, lot: "0x<16 hex>", decoys: 8, impact: true, switch: on|off}   checks, narrows the draw, calls
-    //            MeteorShower.SpawnMeteorShowerOnRandomLot once, starts the guard; switch off turns kCloudedMeteorSkip off for the call only
-    //   {op: status}                                  state, positions, reason, evidence     {op: abort}  destroys our meteor
-    // Household, selected-Sim and unknown-scope Sims are never inside the margin of a meteor we make; unreadable counts as unsafe.
-    // Throwaway game only: never save. A save in the window keeps a live meteor (docs/1036 s5).
+    //   {op: fire, lot: "0x<16 hex>", decoys: 8, switch: on|off}   checks, narrows the draw, calls MeteorShower.SpawnMeteorShowerOnRandomLot
+    //            once, destroys the meteor at once; switch off turns kCloudedMeteorSkip off for the call only; impact:true is refused
+    //   {op: status}                                  state, evidence     {op: abort}  destroys our meteor if one is left
+    // Household, selected-Sim and unknown-scope Sims are never on the target or a decoy lot; unreadable counts as unsafe.
+    // Throwaway game only: never save (persisted alarms after a save are inferred).
     public static partial class Handlers
     {
         static void RegisterMeteorLot() { Dispatcher.Register("meteor_lot", MeteorLotCmd); }
 
         sealed class MlState
         {
-            public string State = "idle", Reason = "", Verdict = "";
+            public string State = "idle", Reason = "", Verdict = "", Evidence = "";
             public ulong Target; public List<ulong> Decoys = new List<ulong>(); public ulong Drawn;
-            public bool Probe, Impacted, NewRock, Aborted, Impact, SwitchOn = true;
-            public int CounterBefore, CounterAfter; public ObjectGuid Meteor; public Vector3 Pos;
-            public float StartMin; public ulong RockBefore; public string Evidence = "";
-            public int Gen; public bool Landed, Passerby;
+            public bool Probe, SwitchOn = true, Destroyed;
+            public int CounterBefore, CounterAfter, HookCalls, Made; public float ElapsedMin; public Vector3 Pos;
         }
         static MlState sMl = new MlState();
-        static int sMlGen;
         static Dictionary<ulong, bool> sMlSet; static bool sMlArmed;   // the narrowed draw: set of allowed lots, armed only inside fire
+        static bool sMlSpawn; static int sMlHookCalls; static ulong sMlLastDrawn;   // draws made during the spawn call (the hook's own call site)
 
         // ts3fixes helpers, bound at run time: an unbound helper refuses the pick
         static MethodInfo MlFix(string m) { Type f = FindType("Ts3Fixes.Fixes"); return f == null ? null : f.GetMethod(m, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public); }
         static bool MlBorn(ulong id) { MethodInfo m = MlFix("CbIndex"); if (m == null) throw new McpException("no Ts3Fixes.Fixes.CbIndex"); return (int)m.Invoke(null, new object[] { id }) >= 0; }
         static bool MlOut(ulong id) { MethodInfo m = MlFix("HpClouded"); if (m == null) throw new McpException("no Ts3Fixes.Fixes.HpClouded"); return (bool)m.Invoke(null, new object[] { id }); }
         static int MlCounter() { MethodInfo m = MlFix("PatchCounters"); if (m == null) throw new McpException("no Ts3Fixes.Fixes.PatchCounters"); int[] c = m.Invoke(null, null) as int[]; if (c == null) throw new McpException("PatchCounters not int[]"); return c[6014]; }
-
-        // Sim scope: household = active household or selectable; no household or description = unknown, counts as household
-        static bool MlHouseholdScope(Sim s)
-        {
-            try
-            {
-                if (s == null || s.SimDescription == null || s.Household == null) return true;
-                return s.Household == Household.ActiveHousehold || s.IsSelectable || s == Sim.ActiveActor;
-            }
-            catch (Exception) { return true; }
-        }
-
-        static float MlDist(Vector3 a, Vector3 b) { float dx = a.x - b.x, dz = a.z - b.z; return (float)Math.Sqrt(dx * dx + dz * dz); }
-
-        // metres from p to the nearest edge of the lot (0 inside); conservative (centre distance minus the largest corner radius)
-        static float MlEdge(Lot l, Vector3 p)
-        {
-            Vector3 c = l.Position; float r = 0f;
-            for (int i = 0; i < 4; i++) r = Math.Max(r, MlDist(c, l.Corners[(Corner)i]));
-            return Math.Max(0f, MlDist(p, c) - r);
-        }
 
         static bool MlOwnedOrHome(Lot l)
         {
@@ -71,36 +50,29 @@ namespace Ts3Agent
             return l.Household == h || h.LotHome == l || (l.Household != null && l.Household.IsActive);
         }
 
-        // "" = safe; else the reason. target: also the lot rules. p: the meteor's position (null at pick time = lot centre)
-        static string MlUnsafe(Lot lot, Vector3 p, bool targetRules)
+        // "" = safe; else the reason. Any Sim on the lot refuses it (household, selected and unknown scope are all Sims here). A decoy
+        // (born) lot passes the same household, ownership and Sim rules, only "not loaded" is reversed.
+        static string MlUnsafe(Lot lot, bool decoy)
         {
             try
             {
                 if (lot == null) return "no lot";
                 if (Household.ActiveHousehold == null) return "no active household";
-                if (targetRules)
-                {
-                    if (lot.IsWorldLot) return "world lot";
-                    if (lot.Household != null) return "lot has a household";
-                    if (MlOwnedOrHome(lot)) return "household home or owned";
-                    if (lot.IsActive || lot == LotManager.ActiveLot) return "active lot";
-                    if (lot.IsApartmentLot || lot.IsDormitoryLot) return "apartment or dormitory lot";
-                    if (MlOut(lot.LotId) || MlBorn(lot.LotId)) return "not loaded";
-                }
+                if (lot.IsWorldLot) return "world lot";
+                if (lot.Household != null) return "lot has a household";
+                if (MlOwnedOrHome(lot)) return "household home or owned";
+                if (lot.IsActive || lot == LotManager.ActiveLot) return "active lot";
+                if (lot.IsApartmentLot || lot.IsDormitoryLot) return "apartment or dormitory lot";
+                if (decoy) { if (!MlBorn(lot.LotId)) return "decoy not born"; }
+                else if (MlOut(lot.LotId) || MlBorn(lot.LotId)) return "not loaded";
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
-                    if (s == null || s.HasBeenDestroyed || !s.InWorld) continue;
-                    float d = MlDist(s.Position, p);
-                    if (MeteorTargetCore.OutsideMargin(d)) continue;
-                    return (MlHouseholdScope(s) ? "household/selected/unknown Sim " : "Sim ") + s.SimDescription.FirstName + " at " + d.ToString("0.0") + " m";
-                }
-                foreach (Lot o in LotManager.AllLots)
-                {
-                    if (o == null || o.IsWorldLot) continue;
-                    if (!MeteorTargetCore.OutsideMargin(MlEdge(o, p)) && MlOwnedOrHome(o)) return "household lot within the margin";
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    if (s.LotCurrent == lot) return "Sim on the lot";
                 }
                 return "";
             }
+            catch (McpException) { throw; }
             catch (Exception e) { return "unreadable: " + e.GetType().Name; }
         }
 
@@ -112,8 +84,8 @@ namespace Ts3Agent
                 if (l == null || l.IsWorldLot) continue;
                 try
                 {
-                    if (MlBorn(l.LotId)) { if (!MlOwnedOrHome(l) && l.Household == null) born.Add(l); continue; }
-                    if (MlUnsafe(l, l.Position, true) == "") ok.Add(l);
+                    if (MlBorn(l.LotId)) { if (MlUnsafe(l, true) == "") born.Add(l); continue; }
+                    if (MlUnsafe(l, false) == "") ok.Add(l);
                 }
                 catch (McpException) { throw; }
                 catch (Exception) { }
@@ -129,7 +101,7 @@ namespace Ts3Agent
             if (op == "status") return MlStatus();
             RequireLive();
             if (op == "pick") return MlPick();
-            if (op == "abort") { MlAbort("operator"); return MlStatus(); }
+            if (op == "abort") { MlDestroyAll(); return MlStatus(); }
             if (op == "fire") return MlFire(a);
             throw new McpException("op: pick, fire, status or abort");
         }
@@ -144,19 +116,22 @@ namespace Ts3Agent
         }
 
         // the narrowed draw: EA's SelectRandomLot (no world lot, caller's predicate, uniform) plus the set. Swapped in only inside fire.
+        // Draws made during the spawn call are recorded: they are the hook's own call (or EA's body when the switch is off).
         public static Lot MlSelectRandomLot(LotManager.LotPredicate predicate)
         {
             List<Lot> list = new List<Lot>();
             foreach (Lot l in LotManager.AllLots)
                 if (!l.IsWorldLot && MeteorTargetCore.FilterPass(sMlArmed, sMlSet != null && sMlSet.ContainsKey(l.LotId)) && (predicate == null || predicate(l))) list.Add(l);
-            return list.Count > 0 ? RandomUtil.GetRandomObjectFromList(list) : null;
+            Lot r = list.Count > 0 ? RandomUtil.GetRandomObjectFromList(list) : null;
+            if (sMlSpawn) { sMlHookCalls++; sMlLastDrawn = r != null ? r.LotId : 0; }
+            return r;
         }
 
         static object MlFire(Args a)
         {
-            if (sMl.State == "armed" || sMl.State == "guarding") throw new McpException("meteor_lot: a meteor is live, abort first");
-            MlState st = new MlState(); st.Gen = ++sMlGen; sMl = st;
-            st.Impact = a.Bool("impact", true);
+            MlState st = new MlState(); sMl = st;
+            string refusal = MeteorTargetCore.ImpactRefusal(a.Bool("impact", false));
+            if (refusal != "") return MlRefuse(st, refusal);
             string sw = a.Str("switch", "on"); st.SwitchOn = sw != "off";
             if (a.Str("lot", "") == "") throw new McpException("fire needs lot (from pick)");
             st.Target = Convert.ToUInt64(a.Str("lot").Replace("0x", ""), 16);
@@ -164,55 +139,52 @@ namespace Ts3Agent
             if (Sims3.Gameplay.Queries.GetObjects<MeteorShower>().Length > 0) return MlRefuse(st, "a MeteorShower already exists");
             Lot target = LotManager.GetLot(st.Target);
             List<Lot> born; string why; List<Lot> ok = MlTargets(out born, out why);
-            if (target == null || !ok.Contains(target)) return MlRefuse(st, "target not safe now: " + MlUnsafe(target, target != null ? target.Position : Vector3.Invalid, true));
+            if (target == null || !ok.Contains(target)) return MlRefuse(st, "target not safe now: " + MlUnsafe(target, false));
             if (born.Count == 0) return MlRefuse(st, "no born decoy lot");
             sMlSet = new Dictionary<ulong, bool>(); sMlSet[st.Target] = true;
             for (int i = 0; i < born.Count && i < decoys; i++) { sMlSet[born[i].LotId] = true; st.Decoys.Add(born[i].LotId); }
-            string noSafe = MlUnsafe(target, target.Position, true);
-            if (noSafe != "") return MlRefuse(st, "target not safe: " + noSafe);
             MethodInfo sel = typeof(LotManager).GetMethod("SelectRandomLot", BindingFlags.Static | BindingFlags.Public, null, new Type[] { typeof(LotManager.LotPredicate) }, null);
             MethodInfo mine = typeof(Handlers).GetMethod("MlSelectRandomLot", BindingFlags.Static | BindingFlags.Public);
             FieldInfo skip = FindType("Ts3Fixes.Instantiator") != null ? FindType("Ts3Fixes.Instantiator").GetField("kCloudedMeteorSkip") : null;
             if (sel == null || mine == null || skip == null) return MlRefuse(st, "hollow: draw or switch field not found");
             bool skipWas = (bool)skip.GetValue(null);
             byte[] saved = SwapMethod(sel, mine);
-            Lot probeOut = null; bool live = true;
+            float t0 = 0f;
             try
             {
                 sMlArmed = true;
-                for (int i = 0; i < MeteorTargetCore.ProbeDraws && live; i++)
+                st.Probe = true;
+                for (int i = 0; i < MeteorTargetCore.ProbeDraws && st.Probe; i++)
                 {
                     Lot p = LotManager.SelectRandomLot(null);
-                    if (p != null && !sMlSet.ContainsKey(p.LotId)) { live = false; probeOut = p; }
+                    if (p != null && !sMlSet.ContainsKey(p.LotId)) st.Probe = false;
                 }
-                st.Probe = live;
-                if (!live) return MlRefuse(st, "hollow: filter not live (a lot outside the set was drawn)");
+                if (!st.Probe) return MlRefuse(st, "hollow: filter not live (a lot outside the set was drawn)");
                 skip.SetValue(null, st.SwitchOn);
                 st.CounterBefore = MlCounter();
-                st.StartMin = SimClock.ElapsedTime(TimeUnit.Minutes);
-                MeteorShower.SpawnMeteorShowerOnRandomLot();
+                sMlHookCalls = 0; sMlLastDrawn = 0; sMlSpawn = true;
+                t0 = SimClock.ElapsedTime(TimeUnit.Minutes);
+                try { MeteorShower.SpawnMeteorShowerOnRandomLot(); }
+                finally
+                {
+                    sMlSpawn = false;
+                    // no sim tick has run since the call began: destroy every MeteorShower now, before any alarm can fire
+                    MeteorShower[] made = Sims3.Gameplay.Queries.GetObjects<MeteorShower>();
+                    st.Made = made.Length;
+                    foreach (MeteorShower m in made) { st.Pos = m.Position; MlDestroy(m); }
+                    st.ElapsedMin = SimClock.ElapsedTime(TimeUnit.Minutes) - t0;
+                }
             }
-            finally { sMlArmed = false; RestoreMethod(sel, saved); skip.SetValue(null, skipWas); sMlSet = null; }
+            finally { sMlArmed = false; sMlSpawn = false; RestoreMethod(sel, saved); skip.SetValue(null, skipWas); sMlSet = null; }
             st.CounterAfter = MlCounter();
-            MeteorShower[] made = Sims3.Gameplay.Queries.GetObjects<MeteorShower>();
-            st.Evidence = "counter " + st.CounterBefore + "->" + st.CounterAfter + " switch=" + (st.SwitchOn ? "on" : "off");
-            if (made.Length == 0) { st.State = "done"; st.Verdict = MeteorTargetCore.Verdict(true, true, "none", st.SwitchOn, st.CounterAfter - st.CounterBefore, false, false, false, false, st.Impact); st.Reason = "no valid spot"; return MlStatus(); }
-            MeteorShower m = made[0]; st.Meteor = m.ObjectId; st.Pos = m.Position;
-            Lot at = LotManager.GetLotAtPoint(m.Position);
-            st.Drawn = at != null ? at.LotId : 0;
+            st.HookCalls = sMlHookCalls; st.Drawn = sMlLastDrawn;
+            int left = Sims3.Gameplay.Queries.GetObjects<MeteorShower>().Length;
+            st.Destroyed = MeteorTargetCore.DestroyedEarly(left, st.ElapsedMin);
             string drawn = st.Drawn == st.Target ? "target" : (st.Decoys.Contains(st.Drawn) ? "decoy" : "none");
-            string bad = drawn == "target" ? MlUnsafe(at, m.Position, true) : "";
-            if (drawn != "target" || bad != "" || !st.Impact)
-            {
-                MlDestroy(m);
-                st.Aborted = bad != ""; st.Reason = bad != "" ? "safety at real position: " + bad : (drawn != "target" ? "drawn " + drawn : "draw only");
-                st.State = "done";
-                st.Verdict = MeteorTargetCore.Verdict(true, true, drawn, st.SwitchOn, st.CounterAfter - st.CounterBefore, drawn == "target", st.Aborted, false, false, st.Impact);
-                return MlStatus();
-            }
-            st.Landed = true; st.State = "guarding";
-            ulong rock = MlRockCount(); st.RockBefore = rock;
-            Simulator.AddObject(new MlGuard(st));
+            st.Evidence = "counter " + st.CounterBefore + "->" + st.CounterAfter + " switch=" + (st.SwitchOn ? "on" : "off") + " hookdraws=" + st.HookCalls
+                + " made=" + st.Made + " left=" + left + " elapsed_min=" + st.ElapsedMin.ToString("0.000") + " landing not tested";
+            st.Verdict = MeteorTargetCore.Verdict(true, st.Probe, st.HookCalls, drawn, st.SwitchOn, st.CounterAfter - st.CounterBefore, st.Destroyed);
+            st.State = "done"; st.Reason = "draw only, meteor destroyed at once";
             return MlStatus();
         }
 
@@ -222,73 +194,15 @@ namespace Ts3Agent
             return MlStatus();
         }
 
-        static ulong MlRockCount()
-        {
-            ulong n = 0;
-            foreach (RockGemMetalBase r in Sims3.Gameplay.Queries.GetObjects<RockGemMetalBase>())
-                if (r != null && !r.Collected && r.Guid == RockGemMetal.SpaceRockLarge) n++;
-            return n;
-        }
-
         static void MlDestroy(MeteorShower m)
         {
             try { m.RemoveFromWorld(); } catch (Exception) { }
             try { m.Destroy(); } catch (Exception) { }
         }
 
-        static void MlAbort(string why)
+        static void MlDestroyAll()
         {
-            MlState st = sMl;
-            foreach (MeteorShower m in Sims3.Gameplay.Queries.GetObjects<MeteorShower>()) if (m.ObjectId == st.Meteor) MlDestroy(m);
-            if (st.State == "guarding") { st.Aborted = true; st.Reason = why; st.State = "done"; st.Verdict = "HOLLOW aborted: " + why; }
-            st.Gen = -1;
-        }
-
-        // guard: per sim minute, then every tick from minute 29; abort when a household-scope Sim, the lot, the active household or a
-        // missed check says unsafe. Ends at mHasImpacted (rock check) or the deadline minute.
-        sealed class MlGuard : Task
-        {
-            readonly MlState mSt; readonly ulong mHh; readonly ulong mLot;
-            public MlGuard(MlState st) { mSt = st; mHh = Household.ActiveHousehold != null ? Household.ActiveHousehold.HouseholdId : 0; mLot = LotManager.ActiveLot != null ? LotManager.ActiveLot.LotId : 0; }
-            public override void Simulate()
-            {
-                int last = -1;
-                try
-                {
-                    while (mSt.State == "guarding" && mSt.Gen == sMlGen)
-                    {
-                        float min = SimClock.ElapsedTime(TimeUnit.Minutes) - mSt.StartMin;
-                        int mi = (int)min;
-                        MeteorShower m = null;
-                        foreach (MeteorShower x in Sims3.Gameplay.Queries.GetObjects<MeteorShower>()) if (x.ObjectId == mSt.Meteor) m = x;
-                        if (m == null || m.HasBeenDestroyed) { MlFinish(mSt, mi); break; }
-                        if (m.mHasImpacted) { MlFinish(mSt, mi); break; }
-                        if (mi > MeteorTargetCore.GuardDeadlineMinute) { mSt.Reason = "no-impact"; MlFinish(mSt, mi); break; }
-                        if (MeteorTargetCore.GuardDue(mi, last))
-                        {
-                            last = mi;
-                            Household hh = Household.ActiveHousehold;
-                            string bad = MlUnsafe(LotManager.GetLotAtPoint(m.Position), m.Position, false);
-                            if (hh == null || hh.HouseholdId != mHh || (LotManager.ActiveLot != null ? LotManager.ActiveLot.LotId : 0) != mLot) bad = "active household or lot changed";
-                            if (bad != "") { MlAbort(bad); break; }
-                        }
-                        Simulator.Sleep(0);
-                    }
-                }
-                catch (Exception e) { MlAbort("guard threw " + e.GetType().Name); }
-                Simulator.DestroyObject(ObjectId);
-            }
-        }
-
-        static void MlFinish(MlState st, int minute)
-        {
-            if (st.State != "guarding") return;
-            st.Impacted = true;
-            foreach (MeteorShower x in Sims3.Gameplay.Queries.GetObjects<MeteorShower>()) if (x.ObjectId == st.Meteor) st.Impacted = x.mHasImpacted;
-            st.NewRock = MlRockCount() > st.RockBefore;
-            st.State = "done";
-            st.Verdict = MeteorTargetCore.Verdict(true, true, st.Drawn == st.Target ? "target" : "decoy", st.SwitchOn, st.CounterAfter - st.CounterBefore, st.Landed, st.Aborted, st.Impacted, st.NewRock, st.Impact);
-            st.Evidence += " impacted=" + st.Impacted + " newrock=" + st.NewRock + " minute=" + minute;
+            foreach (MeteorShower m in Sims3.Gameplay.Queries.GetObjects<MeteorShower>()) MlDestroy(m);
         }
 
         static object MlStatus()
@@ -296,9 +210,8 @@ namespace Ts3Agent
             MlState s = sMl; Dictionary<string, object> r = Util.Obj();
             r["state"] = s.State; r["reason"] = s.Reason; r["verdict"] = s.Verdict; r["evidence"] = s.Evidence;
             r["target"] = s.Target == 0 ? "" : "0x" + s.Target.ToString("X16"); r["drawn"] = s.Drawn == 0 ? "" : "0x" + s.Drawn.ToString("X16");
-            r["decoys"] = s.Decoys.Count; r["probe"] = s.Probe; r["impacted"] = s.Impacted; r["new_rock"] = s.NewRock; r["aborted"] = s.Aborted;
+            r["decoys"] = s.Decoys.Count; r["probe"] = s.Probe; r["hook_draws"] = s.HookCalls; r["destroyed_early"] = s.Destroyed;
             r["counter_before"] = s.CounterBefore; r["counter_after"] = s.CounterAfter; r["switch_on"] = s.SwitchOn;
-            r["pos"] = s.Pos.x.ToString("0.0") + "," + s.Pos.z.ToString("0.0");
             return r;
         }
     }
