@@ -82,6 +82,7 @@ import { loadWorldLive } from './live-wait.ts';
 import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, verdictFail, nativeWindowStep, numericFields, parseRequire, stepTally, valueWindowStep } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
+import { fillStep, keepVars } from './walk-target.ts';
 import { HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
@@ -582,6 +583,7 @@ const gifStep = async (s: any): Promise<{ ok: boolean; result?: unknown; error?:
   console.log(`${stamp()} gif ${name}: ${line}`);
   return { ok: true, result: { gif: out, status, line } };
 };
+const keptVars: Record<string, string> = {}; // step "keep" {name: path} -> a later step's {{name}} (walk-target.ts, as repro.ts)
 let reproSeq = 0; // docs/51 §948: the step number in ts3native_reprostep ([Crash] HeapCall lines name it) and in repro.jsonl "seq"
 const reproStep = async (s: any) => {
   const seq = ++reproSeq;
@@ -605,6 +607,7 @@ const reproStep = async (s: any) => {
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
   // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
   if (!r.ok && !s.optional) await reproFail(stepFailText(s.cmd, r.error));
+  if (s.keep && r.ok) try { console.log(`${stamp()}   kept ${keepVars(s.keep, r.result, keptVars)}`); } catch (e: any) { await reproFail(`hollow repro: ${e.message} (step ${s.cmd}: the value to compare against was not there)`); }
   const mm = mmr.fail; // "mustMatch": the answer must show the case happened (an "N/A" answer is not a PASS)
   if (mm) await reproFail(mm);
   // mutant: ["expected verdict not tested", "if (vf) await reproFail(vf);", ""]
@@ -617,7 +620,7 @@ const reproStep = async (s: any) => {
 const reproRun = (async () => {
   // fixed waitS or adaptive waitUntil, then until; every wait ends at the window end, then the steps stop at the first until /
   // waitUntil (repro-loop.ts runSteps)
-  const ran = await runSteps(reproSteps, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
+  const ran = await runSteps(reproSteps, { ag, step: reproStep, fill: s0 => fillStep(s0, keptVars), sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
     .catch(async (e: Error) => { await reproFail(HOLLOW.test(e.message) ? e.message : `repro ${e.message}`); return -1; });
   pauseBySpeed = false; // a pause the steps left behind is no longer declared: the rest of the window must play
   if (story) await story.run({ ag, sleep, halted: () => stopped || Date.now() >= at(secs), pre }).catch(e => reproFail(e.message)); // household creation failed: stop the job

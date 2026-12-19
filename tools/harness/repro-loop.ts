@@ -55,11 +55,11 @@ export type LoopStep = {
   waitUntil?: WaitUntil; minS?: number; maxS?: number; sameMaxS?: number; between?: 'normal' | 'fast'; setup?: boolean; until?: Until1;
 };
 // hollow: "<text>": a timed-out poll means the condition under test never happened ("hollow repro: <text>; ..."), not a fix result
-export type UntilCond = { path: string; equals?: unknown; atLeast?: number; atMost?: number; matches?: string };
+export type UntilCond = { path: string; equals?: unknown; notEquals?: unknown; atLeast?: number; atMost?: number; matches?: string };
 // one until condition on the value at its path; matches: a regex on the value (a string as is, else its JSON), e.g. a harness op
 // polled until its answer line has the wanted shape (recloud-sv-move: the move op until it placed an object, rc1e)
 export function condMet(c: UntilCond, v: any): boolean {
-  return c.equals !== undefined ? v === c.equals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost
+  return c.equals !== undefined ? v === c.equals : c.notEquals !== undefined ? v !== undefined && v !== null && v !== c.notEquals : c.atLeast !== undefined ? v >= c.atLeast : c.atMost !== undefined ? v <= c.atMost
     : c.matches !== undefined ? v !== undefined && new RegExp(c.matches).test(typeof v === 'string' ? v : JSON.stringify(v)) : !!v;
 }
 export type Until1 = { cmd: string; args?: unknown; all: UntilCond[]; everyS?: number; maxS?: number; failOn?: string; hollow?: string; sameMaxS?: number; timeoutS?: number };
@@ -153,6 +153,7 @@ export type StepIO = {
   sleep: (ms: number) => Promise<unknown>;
   now: () => number;
   halted: () => boolean;
+  fill?: (s: LoopStep) => LoopStep;                               // a step's {{name}} filled in just before it runs (profile-world keep, 2026-12-19)
   log?: (line: string) => void;                                   // default: console.log with an HH:MM:SS UTC stamp
   taskDone?: (name: string, sinceMs: number) => Promise<boolean>; // stutter profiler task records ({taskDone} conds)
 };
@@ -168,11 +169,11 @@ export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally`;
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep`,
-  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
+  prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
-const COMPARE = ['equals', 'atLeast', 'atMost', 'matches'];
+const COMPARE = ['equals', 'notEquals', 'atLeast', 'atMost', 'matches'];
 // mutant: ["unknown step keys pass", "!known.includes(k)", "false"]
 // mutant: ["a second comparison passes", "cmp.length > 1", "false"]
 // mutant: ["a wait key without waitUntil passes", "if (s.waitUntil === undefined) for", "if (false) for"]
@@ -315,7 +316,8 @@ export async function runSteps(steps: LoopStep[], io: StepIO): Promise<number> {
   const wio: StepIO = { ...io, sleep: async ms => {
     for (let left = ms; left > 0; left -= POLL_MS) { if (io.halted()) { cut = true; return; } await io.sleep(Math.min(POLL_MS, left)); }
   } };
-  for (const s of steps) {
+  for (const s0 of steps) {
+    const s = io.fill ? io.fill(s0) : s0;
     const waits = !!(s.until || s.waitUntil);
     if (waits && io.halted()) break;
     await runStep(s, wio);
@@ -608,6 +610,16 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(condMet({ path: '', matches: mv }, 'recloud: move none placed (born baselines 6)'), false);
     assert.equal(condMet({ path: 'x', matches: mv }, undefined), false);
     assert.equal(condMet({ path: '', matches: '"left":0' }, { left: 0 }), true);
+    // notEquals (npcloopexit-venue arrival: the lot is not the one the Sim started on); a missing or null value (in transit) is not "another lot"
+    assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, 'Hogan\'s'), true);
+    assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, 'Home'), false);
+    assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, null), false);
+    assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, undefined), false);
+    { // fill: runSteps hands every step through io.fill just before it runs (a kept {{name}} reaches until and args)
+      const seen: unknown[] = [];
+      await runSteps([{ cmd: 'a', args: { x: '{{k}}' } }], { ...io, fill: s => ({ ...s, args: { x: 'filled' } }), step: async s => { seen.push(s.args); return { ok: true }; } });
+      assert.deepEqual(seen, [{ x: 'filled' }]);
+    }
     const answers = ['recloud: move none placed (born baselines 6) skips 0908001F397A8970 pending routes',
       'recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned'];
     const seq: StepIO = { ...io, ag: async () => ({ ok: true, result: answers.shift() }) };
@@ -675,7 +687,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.deepEqual(ig({ cmd: 'a', until: { cmd: 'b', all: [], every: 3 } }), ['step 0 a until: every']);
     assert.deepEqual(ig({ cmd: 'a', keep: { l: 'lot' }, until: { cmd: 'b', all: [], moves: { times: 2, minM: 0.05 } } }), []); // walk-target.ts
     assert.deepEqual(ig({ cmd: 'a', until: { cmd: 'b', all: [], moves: { time: 2 } } }), ['step 0 a until.moves: time']);
-    assert.deepEqual(ig({ cmd: 'a', keep: { l: 'lot' } }, 'prof'), ['step 0 a: keep']);
+    assert.deepEqual(ig({ cmd: 'a', keep: { l: 'lot' } }, 'prof'), []);
     assert.deepEqual(ig({ cmd: 'a', expectError: 'no', waitS: 3 }), ['step 0 a: until / mustMatch / waitUntil / waitS after expectError']);
     assert.deepEqual(ig({ cmd: 'clouded_sweep', args: { reload: [{ cmd: 'load_world', soft: true }] } }), ['step 0 clouded_sweep reload 0 load_world: soft']);
     assert.match(ig({ cmd: 'a', waitUntil: { simMinutes: 4 } })[0], /maxS/);
