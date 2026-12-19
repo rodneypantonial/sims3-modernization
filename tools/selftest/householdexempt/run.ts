@@ -306,6 +306,7 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedHomesCore.cs', 'homes: switch ignored (gate on while off)', 'if (!on) return CloudedCore.MarkHomeGate(r, householdKnown, homeCapable, travelHome, householdLot);', ''],
   ['CloudedHomesCore.cs', 'homes: inhabited home born', 'return inhabited == CloudedCore.kNo ? CloudedCore.kCloudable : CloudedCore.kHomeUnknownHh;', 'return CloudedCore.kCloudable;'],
   ['CloudedHomesCore.cs', 'homes: unknown inhabitant born', 'return inhabited == CloudedCore.kNo ? CloudedCore.kCloudable', 'return inhabited != CloudedCore.kYes ? CloudedCore.kCloudable'],
+  ['CloudedHomesCore.cs', 'homes: travel home (base camp) born', 'if (travelHome) return CloudedCore.kHomeUnknownHh;', ''],
   ['CloudedHomesCore.cs', 'homes: known household home born', 'if (householdKnown && householdLot) return CloudedCore.kHome;', ''],
   ['CloudedHomesCore.cs', 'homes: drop the page-in', 'for (int t = 0; t < tries && born(id); t++) pageIn(id);', ''],
   ['CloudedHomesCore.cs', 'homes: page in after the orig', '            if (on && candidates != null)', '            orig(); if (on && candidates != null)'],

@@ -366,3 +366,17 @@ Queue clouding-gap-b2-1219 (EA): gapb2-homeskeep FAIL, gapb2-generic-decay hollo
 - The retry may never find the lot clouded (guard fires every time): hollow with the guard name, next fix is the E3 source object.
 - Soft step 19 (`chocolatespoil` has no catalog candidate on this install) stays soft; not a cause.
 - A lost non-zero relationship is still a FAIL; a real loss of Stranger 0 is invisible by design (no gameplay effect).
+
+## 14. Gap B2 rerun 2: gapb2-homesatload household-rule fix (2026-12-19, `bugfix/gapb2-recskip-homesat-1219`, package `ts3fixes.package.gapb2-rerun2-1219-ea169`, NOT RUN)
+gapb2-homesatload FAIL: Shang Simla Base Camp (0xADE5002963814510), where the travelling active household lands, was marked born at China visit 1 (`marked-venue ... sub=kEP1_BaseCamp`, household unknown at the mark) and at visit 2 its page-in was refused (`before-objects before=4 kept=0: -7`, sticky foreign), `left` stayed 1 for 669 s [verified: job ts3native.log]. **Household-rule bug**: a travel home is a household (or unknown-scope) lot and must never be born. Only with `kCloudedHomesAtLoad=1` (default OFF; on in no release or RC set, only in the §216 test jobs `ea-homes-at-load-1211` and `clouding-gap-b2*`): the OFF path (`CloudedCore.MarkHomeGate`) already kept every travel home loaded.
+- Fix: `CloudedHomesCore.MarkGate` on-path returns `kHomeUnknownHh` for every travel home (`CbTravelHome`: base camp, kEP1_PlayerOwnable vacation home, dorm, apartment, residential on a travel world), as the OFF path does. §216 keeps only empty homes on base worlds (Lot.MoveIn pre-hook).
+- No bounded skip for a refused `left` lot: a household-scope lot that stays born is the bug itself, not a case to skip; the gate removes the cause. The 4 before-objects stay unnamed (open, [inferred] arrival objects).
+
+### 14.1 Static review
+- Only the switch-ON gate changes and only toward "stays loaded"; switch OFF untouched. householdexempt selftest PASS, new mutant `homes: travel home (base camp) born` killed (135/135); 11 pre-existing scope-site FAILs in CloudedGapsA2.cs / Liveness.cs (files not touched here, sites.json unchanged).
+- Job gapb2-homesatload-r2 proof changed: arrival `candidates=0 born=0 left=0`, forbid `marked-venue ... sub=kEP1_BaseCamp`, need `homesBornAtArrival` dropped; regexCases updated.
+
+### 14.2 Pre-mortem
+- A born list written by an older build (before this gate) still bears the base camp; the job clears `lw/clouded/skip` only, so stale `lw/clouded` China lists could replay it: then `unfinished scope=household` fails the job (forbid), not silent.
+- The arrival line may not print at visit 2 if HlArrivalWorldStart skips on an empty born list: then logRequire misses = FAIL with no household harm; fix the require, not the gate.
+

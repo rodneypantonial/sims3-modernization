@@ -27,3 +27,9 @@ Branch `bugfix/gapb2-recskip-homesat-1219` off dev `bugfix/gapb2-homeskeep-decay
 2. docs/405 pre-mortem + static review section, regexCases (none changed here).
 3. `node tools/selftest-all.ts --base 75a37317a`, gate same base, `chain --after gapb2-rerun-1219` with clouding-gap-b2-rerun2-1219.json, autoshare, PR #3 note.
 Queue dry run: `node tools/harness/queue.ts tools/harness/queues/clouding-gap-b2-rerun2-1219.json --dry-run --no-preflight` exit 0.
+
+## Update 12-19 night: homesatload FIXED (household-rule bug)
+- Base camp was marked born at China visit 1 (household unknown, switch ON path let empty travel homes be born). Fix `CloudedHomesCore.MarkGate`: travel homes stay loaded. docs/405 §14, fix-ledger row.
+- Build `ts3fixes.package.gapb2-rerun2-1219-ea169`; queue clouding-gap-b2-rerun2-1219 repinned, homesatload proof now candidates=0 born=0 left=0 + no base camp mark. Dry run exit 0.
+- Left: selftest-all --base 75a37317a, gate, chain --after gapb2-rerun-1219.
+

@@ -188,15 +188,16 @@ static class HhTest
             Eq(C, CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), "homes on: empty home, household unknown: born");
             Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, false, false, hY), "homes on: inhabited home, household unknown: stays loaded");
             Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, false, false, Uk), "homes on: unknown inhabitant counts as inhabited");
-            Eq(C, CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), "homes on: empty travel home (base camp / dorm / travel world), household unknown: born");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), "homes on: empty travel home (base camp / dorm / travel world), household unknown: stays loaded (household rule 1219)");
+            Eq(D, CloudedHomesCore.MarkGate(C, true, true, true, true, false, hN), "homes on: empty base camp, household known elsewhere: stays loaded");
             Eq(D, CloudedHomesCore.MarkGate(C, true, false, true, true, false, hY), "homes on: inhabited travel home: stays loaded");
             Eq(H, CloudedHomesCore.MarkGate(C, true, true, true, false, true, hN), "homes on: known household's home: kHome");
             Eq(H, CloudedHomesCore.MarkGate(C, true, true, false, false, true, hN), "homes on: known household's property: kHome");
             Eq(C, CloudedHomesCore.MarkGate(C, true, false, false, false, false, hY), "homes on: not home-capable: cloudable");
             Eq(CloudedCore.kPinned, CloudedHomesCore.MarkGate(CloudedCore.kPinned, true, false, true, false, false, hN), "homes on: earlier refusal stays");
             // held check after the gate (shell order MarkGate -> HeldGate): household Sim / suitcase / car / unknown refuse
-            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), CloudedCore.Held(true, false, false)), "homes on: empty base camp holding a household Sim: held");
-            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, true, false, hN), CloudedCore.Held(false, true, false)), "homes on: SU suitcase: held");
+            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), CloudedCore.Held(true, false, false)), "homes on: empty home holding a household Sim: held");
+            Eq(CloudedCore.kHouseholdHeld, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), CloudedCore.Held(false, true, false)), "homes on: suitcase on an empty home: held");
             Eq(CloudedCore.kUnknownFact, CloudedCore.HeldGate(CloudedHomesCore.MarkGate(C, true, false, true, false, false, hN), U), "homes on: held unknown: refused");
             // arrival candidates
             Eq(true, CloudedHomesCore.ArrivalCandidate(false, false, false, true, false, false, false, false, false, false), "arrival: WA base camp");

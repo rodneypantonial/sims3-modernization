@@ -20,6 +20,9 @@ namespace Ts3Fixes
             if (!on) return CloudedCore.MarkHomeGate(r, householdKnown, homeCapable, travelHome, householdLot);
             if (r != CloudedCore.kCloudable) return r;
             if (householdKnown && householdLot) return CloudedCore.kHome;
+            // 1219 household rule: travel homes (base camp, vacation home, dorm, apartment, travel-world house) are where a travelling
+            // household lands, so they count as household and never get born (page-in at arrival can be refused: gapb2-homesatload -7)
+            if (travelHome) return CloudedCore.kHomeUnknownHh;
             if (!homeCapable) return CloudedCore.kCloudable;
             return inhabited == CloudedCore.kNo ? CloudedCore.kCloudable : CloudedCore.kHomeUnknownHh;
         }
