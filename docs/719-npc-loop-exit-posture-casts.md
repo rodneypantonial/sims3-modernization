@@ -192,3 +192,39 @@ Pass for npcloopexit:
 Fix-ledger row (the file is not on this branch's base; add it at the merge):
 `{"at":"2026-12-11","branch":"post/npcloopexit-1209","kind":"diag","scope":"npcstallendlog","note":"docs/719 §9:
 npcstallend cancel step log (log only, default off); soak pair nle1211off/on also proves npcloopexit"}`.
+
+## 10. Rerun2 repro review (2026-12-19, branch `bugfix/npcstall-venue-lot-1219`, harness only, no game code)
+
+Why: `v036-npcstall-venue-steam` (repro `npcloopexit-venue`) FAILed in the v0.3.6 rc3 run with `no lot named 'Deep-Fried Diner'`:
+the repro hard-coded a venue name that matches no lot on Baseline-BP, and the agent's lookup error was read as a product FAIL.
+Fix on the branch: the repro visits lot `visitable` (ReproHandlers `VisitableLot`, in release/0.3.6) and `repro-loop.ts`
+`stepFailText` turns `no lot named '...'` / `no lot matching '...'` into `hollow repro: ...`.
+
+Pre-mortem (how this fix could still read wrong):
+- The final `patches` guard goes HOLLOW unless one of `npcloopexit_let_through`, `_still_local`, `_exempt` or
+  `npcstallend_why_stale_flag` is above 0. The counters are session-wide (slots 8600-8602, 8609): they rise for any NPC loop
+  that meets the exit anywhere in the world, so a pass proves "a loop met the exit", not "at the venue". Accepted: the fix is
+  world-wide and the repro text never claimed the venue.
+- A quiet venue gives all four at 0 -> HOLLOW, never PASS (the intended outcome).
+- `stepFailText` matches only the two agent texts with the quote after the lot word (`no lot named '`), anchored at the start of
+  the line, so a Sim/object miss or a product exception keeps its FAIL. A real product FAIL cannot carry that text.
+- `independentJobs` in rerun2: `srm3-day-fix-removed-steam` loads the save `srm3-make-fix-steam` writes. If make-fix fails,
+  the day job still starts. SaveRm3-fix is absent from Saves now, so a missing save fails the load (a load FAIL, not a run on a
+  stale save); a stale copy from an earlier run is the only risk, and make-fix overwrites it. queue.ts is not changed.
+- Pins: dry-run build check shows asi `a9e1aa3a0b81`, `ts3native 0.36.372-v036rc3` and the ts3fixes tuning `bdf23034dd3c` of
+  `v036rc3-steam167` for every job: equal to rc3.
+
+Static review (this section was written by an independent reviewer of `git diff cbd18fff3b..HEAD`):
+- Counters exist in release/0.3.6 `PatchHandlers.cs` (`c[8600..8602]`, `c[8609]`, output keys `npcloopexit_let_through`,
+  `npcloopexit_still_local`, `npcloopexit_exempt`, `npcstallend_why_stale_flag`), so the pinned rc3 agent reports them. The guard
+  regex `"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)":[1-9]` matches the compact JSON the
+  `patches` command prints (same style as other repros' `"readyowndone":true`). It had no regexCases; added now (match: a line
+  with the counter above 0; noMatch: all four at 0).
+- Found, same family: two more hard-coded targets in rerun2. `showerpeeplan-fill` names Judy Bunch and `@type:BathtubShowerModern`;
+  `stairwaitendhh-landing` names the four Collins Sims and fixed landing coordinates. A miss was a product FAIL. Added a
+  first-step precondition each (`list_sims` must show the names, `list_objects` must show the tub) with `hollow` text and
+  regexCases. A run-time pick with a fallback is not possible with the pinned agent: the repro runner has no
+  conditional or fallback step, and no landing finder exists in the rc3 agent (`list_objects min_level 1` lists upper-floor
+  objects but gives no landing). Follow-up: a `pick_landing` agent command plus a fallback step key.
+- The dry-run prints `Baseline-IP.sims3 missing` and `Baseline-SV-Spring.sims3 missing` in the save guard: those two saves are
+  not in the Saves folder now. If they are not restored before the chain reaches them, both jobs end at the load, not at the repro.
