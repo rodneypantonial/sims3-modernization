@@ -1,14 +1,14 @@
 {
- "gateBranch": "feature/far-sim-1212d",
+ "gateBranch": "test/clouding-combined-1219",
  "note": "EA 1.69 copy of tools/harness/queues/far-newrepros-1212.json pinned to set far-sim-1213-ea169 (0.36.360-int1212d, feature/far-sim-1212d, docs/handoff/far-sim-1212d-merge-1213.md); the original keeps the Steam pins. Run with TS3_LAUNCH=ea TS3_EXE=Sims3Launcher.exe. NOT RUN. DRAFT, NOT ARMED, NOT RUN, correctness only, placeholder pins (repin.ts sets the pins and the version regex). The pinned ts3fixes and ts3agent packages must be built from a merge that holds bugfix/far-newrepros-1212 (FarReproCheck, switch_household @fixes:) and bugfix/far-mustfix-1212 (party put-back line, slot 9228); the plain integration-1212d packages do not have them. One job per repro: each turns on only the default-off switches it proves and reads them back in its own check lines. sv-far-switch-race is expected to FAIL until the F9 fix is merged. Docs: docs/handoff/far-newrepros-1212.md.",
  "rewind": "off",
  "stopQueueOnFail": false,
  "independentJobs": true,
- "agentPackage": "game-copy/ts3agent.package.far-sim-1213-ea169",
+ "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
  "regexCases": {
-  "^ts3native 0[.]36[.][0-9]+-int1212d ": {
+  "^ts3native 0[.]36[.][0-9]+-rc1219n ": {
    "match": [
-    "ts3native 0.36.12-int1212d build 2026-12-13 (EA 1.69)"
+    "ts3native 0.36.370-rc1219n build 2026-12-13 (EA 1.69)"
    ],
    "noMatch": [
     "ts3native 0.36.12-int1212c build 2026-12-12",
@@ -604,9 +604,9 @@
   {
    "id": "bp-far-tie",
    "note": "Far stack on (farsim, farsimt3, farhold, farsimt4). A best friend of the selected Sim is refused as \"excluded tie\" and keeps its body for 180 s at ultra; control: the same NPC goes far without the tie. farcensus prints the old / new moodlet rule counts (9365-9369) with the rule off. Household: forced go-far of every household Sim refused. [est 13 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -630,7 +630,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "far repro check: as expected: .+ body True, forced go-far answered \"excluded tie\", far or parked False, household held 0 [(]tie-keep expect fixed[)]$": 1,
     "far repro check: as expected: .+ without the tie: parked (True|False), held (True|False), far record (True|False), household held 0 [(]tie-control expect fixed[)]$": 1,
     "^ts3fixes: clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=0$": 1
@@ -648,9 +648,9 @@
   {
    "id": "bp-far-buffs",
    "note": "farsimbuffs on. A plain timed moodlet is carried over the far hold and comes back run down (9327 +1, 9329 +0); an end-effect moodlet still refuses the Sim. farcensus prints the rule counts with the rule on. Household: T4 household check refused. [est 11 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -674,7 +674,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "far repro check: as expected: .+ put back [+][1-9][0-9]*, errors [+]0; end-effect Sim kept its body True and its moodlet True, household held 0 [(]buff-back expect fixed[)]$": 1,
     "^ts3fixes: clouded-desim: far buffcensus far-old=[0-9]+ far-new=[0-9]+ buff-end=[0-9]+ buff-other=[0-9]+ buff-carry=[0-9]+ rule-on=1$": 1
    },
@@ -691,9 +691,9 @@
   {
    "id": "bp-far-rebuild-unseen",
    "note": "farrebuildunseen off first (9300-9302 stay 0), then on: an alarm wake builds at an unseen spot (9300 >= 1, least visible 9302 = 0: above 0 is a finding, far-review must-fix 6), an approach wake waits (9301 >= 1). Household held 0. [est 11 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -717,7 +717,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "far repro check: as expected: farrebuild: state unseen=0 .* spot=0 waits=0 least=0 .*[(]rebuild expect broken[)]$": 1,
     "far repro check: as expected: farrebuild: state unseen=1 .* spot=[1-9][0-9]* waits=[0-9]+ least=0 .* household-held=0 [(]rebuild expect fixed[)]$": 1,
     "far repro check: as expected: farrebuild: state unseen=1 .* waits=[1-9][0-9]* least=[0-9]+ .* household-held=0 [(]rebuild-wait expect fixed[)]$": 1
@@ -735,9 +735,9 @@
   {
    "id": "bp-far-partyback",
    "note": "npcpartyhost off first (EA drops every far host), then on: the hook puts far hosts back (slot 9228 and its log line, needs dev bugfix/far-mustfix-1212 6076839f6 in the pinned build), then one forced NPC party with a far host. FORCED: no player step starts an NPC party. Player hosts 0, household held 0. [est 10 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -761,7 +761,7 @@
    },
    "timeoutMin": 30,
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "far repro check: as expected: far hosts offered [1-9][0-9]*, kept by EA's list 0, put back 0, player 0, npcpartyhost False, household held 0 [(]party-back expect broken[)]$": 1,
     "far repro check: as expected: far hosts offered [1-9][0-9]*, kept by EA's list [1-9][0-9]*, put back [1-9][0-9]*, player 0, npcpartyhost True, household held 0 [(]party-back expect fixed[)]$": 1,
     "^ts3fixes: npcparty: far hosts put back [1-9][0-9]* type=NpcParty total=[1-9][0-9]*$": 1
@@ -779,9 +779,9 @@
   {
    "id": "sv-far-claims-tied",
    "note": "clouddesimreturn + farrebuildunseen + clouddesimwake + clouddesimtied on (read back: unseen=1 wake=1 tied=1). An NPC in a romance with the selected Sim keeps its body and its lot stays loaded (9305); control without the tie: lot out, Sim taken; a claim of the stub is woken by EA's own career call (9303 +1, 9304 +0). Household never offered (must0=0), household held 0. [est 25 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -806,7 +806,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "far repro check: as expected: .+ body True, lot loaded True, taken False, lots kept [+][1-9][0-9]* [(].*romance:[1-9][0-9]*.*[)], household held 0 [(]tied expect fixed[)]$": 1,
@@ -866,9 +866,9 @@
   {
    "id": "sv-far-switch-household",
    "note": "Return table F10. clouddesimreturn + far stack on. A family whose home is clouded (members far, removed or parked) becomes the played household through Edit Town's own switch: every member one body at home, no far record, claim or park left, job, relationships, inventory, skills and traits as before; checked twice (at once, after 30 s). The household played before is checked untouched before the switch. [est 20 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -893,7 +893,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "far repro check: as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 .* active 1 home-loaded 1 paused-at-removal 0 [(]switch expect fixed[)]$": 2,
@@ -952,9 +952,9 @@
   {
    "id": "sv-far-switch-race",
    "note": "Return table F9. EXPECTED TO FAIL until the F9 fix is in the pinned build (a FAIL with bodies below members is the bug shown; PASS proves the fix). Far stack off, clouddesimreturn on: the game is paused at the first stub removal in the marked family (inside the one sim minute of fade), the player switches to it, then time runs. [est 18 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -979,7 +979,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "far repro check: as expected: .+: members ([1-9][0-9]*) bodies \\1 at-home \\1 twins 0 far 0 claims 0 fading 0 parked 0 .* active 1 home-loaded 1 paused-at-removal 1 [(]switch expect fixed[)]$": 1,
@@ -1038,9 +1038,9 @@
   {
    "id": "sv-far-eventcrowd",
    "note": "eventcrowd on with the far stack (read back: eventcrowd state on=1). Fall forced, the camera on the festival lot as a player looks at it; the crowd code brings at least one NPC (far, removed, parked or homeless), errors 0, player 0, household held 0. Needs Seasons. Hollow FAIL when the festival lot never opens. [est 30 min]",
-   "asi": "game-copy/ts3native.asi.far-sim-1213-ea169",
-   "iniBase": "game-copy/ts3native.ini.far-sim-1213-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.far-sim-1213-ea169",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "gameArgs": [
@@ -1065,7 +1065,7 @@
     "ts3native/lw/clouded/skip"
    ],
    "logRequire": {
-    "^ts3native 0[.]36[.][0-9]+-int1212d ": 1,
+    "^ts3native 0[.]36[.][0-9]+-rc1219n ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
     "far repro check: as expected: brought [1-9][0-9]*; eventcrowd: state on=1 events=[1-9][0-9]* ours=[0-9]+ nospot=[0-9]+ errors=0 player=0 ": 1
