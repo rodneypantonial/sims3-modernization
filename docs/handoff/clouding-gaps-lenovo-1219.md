@@ -253,3 +253,7 @@ Newest section, start here. Nothing has run in game; `mods/` and `native/` uncha
 - Gate on 5f39a63c5: only `selftest` FAIL (stale tree). docs PASS, build+queues no longer failing.
 
 Next: `node tools/selftest-all.ts --base test/clouding-combined-1219` (no external timeout) on this head, then the gate, then `git push dev test/clouding-gaps-lenovo-1219:test/clouding-gaps-lenovo-1219` (the dev remote needs the PERSONAL_GITHUB_TOKEN credential helper: a plain fetch answered "repository not found"), then the chain start command above with `--after` the running chain.
+
+## Liveness wake require rewritten (2026-12-19, chain preflight)
+
+`chain.ts start` exited 2: preflight FAILed `gapb-liveness` on `^ts3fixes: liveness hour: .* wakeT4 (?:[1-9][0-9]* wakeT3 [0-9]+|[0-9]+ wakeT3 [1-9][0-9]*) `. Not a stale build: `LivenessCore.Line` (`mods/ts3fixes/src/LivenessCore.cs`) has written `wakeT4 <n> wakeT3 <n> push` unchanged since before the pinned build [verified in source]. The line is joined from pieces at run time and `hour` is a value, so preflight finds it only through `%s/{n}` values; the alternation pushed the share of such letters past the FAIL limit (21 of 23). Same meaning without alternation: `^ts3fixes: liveness hour: .* wakeT[34] [1-9][0-9]* ` (only the fields `wakeT4` and `wakeT3` start with lower-case `wakeT`). Preflight now WARNs on it like the three other liveness requires; `regexCases` gained `wakeT4 10` (match) and a zero-wake line with `vWakes 2` (noMatch). Dry runs of A2, B and B2 exit 0, preflight ok.

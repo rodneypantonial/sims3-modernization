@@ -1373,13 +1373,15 @@
         "liveness hour: checks 1"
       ]
     },
-    "^ts3fixes: liveness hour: .* wakeT4 (?:[1-9][0-9]* wakeT3 [0-9]+|[0-9]+ wakeT3 [1-9][0-9]*) ": {
+    "^ts3fixes: liveness hour: .* wakeT[34] [1-9][0-9]* ": {
       "match": [
         "ts3fixes: liveness hour: checks 40 short 3 wakeT4 2 wakeT3 0 push 2",
-        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 1 push 1"
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 1 push 1",
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 10 wakeT3 0 push 2"
       ],
       "noMatch": [
-        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 0 push 0"
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 0 push 0",
+        "ts3fixes: liveness hour: checks 40 short 3 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 5 vWakes 2 vPush 1"
       ]
     },
     "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": {
@@ -1493,7 +1495,7 @@
         "^ts3fixes: liveness hour: .* short [1-9]": 1,
         "^ts3fixes: liveness hour: .* vDraws [1-9][0-9]* ": 1,
         "^ts3fixes: settings on: (.*, )?kFarSimVisitT4(, |$)": 1,
-        "^ts3fixes: liveness hour: .* wakeT4 (?:[1-9][0-9]* wakeT3 [0-9]+|[0-9]+ wakeT3 [1-9][0-9]*) ": 1
+        "^ts3fixes: liveness hour: .* wakeT[34] [1-9][0-9]* ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
