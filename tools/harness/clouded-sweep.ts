@@ -50,12 +50,12 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; forceVenues?: string[]; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; forceVenues?: string[]; venueCsv?: string; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
 export const hexOf = (id: string) => BigInt(id).toString(16).toUpperCase().padStart(16, '0');
-// args.forceVenues (e.g. ["kGraveyard"]): lots of these venue types (scan CSV of sweep-venues.ts) that are NOT clouded at start join the sweep paged in, like a listed
+// args.forceVenues (e.g. ["kGraveyard"]): lots of these venue types (args.venueCsv, else the scan CSV of sweep-venues.ts) that are NOT clouded at start join the sweep paged in, like a listed
 // onlyLots lot (a graveyard is never born: 12-05 scan, born_all_levers n, reason purchasable venue type + urnstone pin), so requireVenues is not hollow for want of a born lot
 export function forcedVenueLots(clouded: { id: string }[], vm: Map<string, string>, venues?: string[]): string[] {
   const have = new Set(clouded.map(c => hexOf(c.id)));
@@ -199,7 +199,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     if (l) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); }
   }
   if (a.forceVenues?.length) {
-    const forced = forcedVenueLots(only.lots, venueMap(readFileSync(VENUE_CSV, 'utf8'), world), a.forceVenues);
+    const forced = forcedVenueLots(only.lots, venueMap(readFileSync(a.venueCsv ?? VENUE_CSV, 'utf8'), world), a.forceVenues);   // the CSV venueGated joins (Egypt: matrix CSV)
     let n = 0;
     for (const h of forced) { const l = lots.result.find((x: { id: unknown }) => hexOf(String(x.id)) === h.toUpperCase()); if (l && !only.lots.some(x => hexOf(x.id) === hexOf(String(l.id)))) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); n++; } }
     d.out(`sweep forceVenues ${a.forceVenues.join(',')}: ${forced.length} not clouded at start, ${n} in the world joined paged in`);
