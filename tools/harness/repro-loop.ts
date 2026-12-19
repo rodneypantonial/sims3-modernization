@@ -168,13 +168,8 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally`;
-<<<<<<< HEAD
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep tiers`,
-  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
-=======
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep`,
   prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
->>>>>>> defe0c3067 (🐛 npcloopexit-venue: arrival check compares with the kept start lot (notEquals), profile-world keep/fill)
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
