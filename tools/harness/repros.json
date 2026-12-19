@@ -256935,6 +256935,159 @@
     }
   },
   {
+    "id": "ui-buffgridtick-late",
+    "bug": "buffgridtick counted a late but live rebuild as failed when the sim thread was busy (250 ms real-time bound, EA rc4b smoke)",
+    "fix": "docs/1040 (rounds rule)",
+    "save": "Baseline-BP-Spring",
+    "expect": "three late changes (400 ms busy frame) each report failed +0; grid then matches with failed 0 and BuffManager True; first step reads the default back: switch True, ready True",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back: buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "sim runs 30 s so the task loop is warm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 1: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 2: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 3: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "grid after the late changes: same cells as the Sim, no failed rebuild",
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True": {
+        "match": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch True, ready True, queued 3, folded 1, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +1; switch True, ready True, queued 3, folded 0, failed 1, last error queued rebuild did not run within 250 ms",
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch False, ready True, queued 0",
+          "buffgridtick: no selected Sim; switch True, ready True, queued 0"
+        ]
+      },
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; BuffManager True"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; BuffManager True",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; BuffManager False"
+        ]
+      }
+    }
+  },
+  {
     "id": "showerpeeplan-off",
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6) (switch-off arm: the fix off, so the plan line must not appear)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",

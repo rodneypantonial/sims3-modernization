@@ -49,13 +49,16 @@ The rc4 kit and its branch are untouched; this is an option for the Alienware's 
   read-back "switch True, ready True", set_speed ultra 30 s, late x3 with mustMatch "failed \+0", grid mustMatch failed 0 + BuffManager
   True, cleanup) with regexCases.
 
+## Session 3 (2026-12-20)
+- Rebuilt with the late mode: `ts3fixes.package.buffgrid-rounds-1220-ea169-late` sha256 4bf2a81c13d8166ede1c2f66c846f1a75fc1d3462e1471d63ab81410407f5b88
+  (builds.json row, tuning f51e0169 = rc4b), copied to game-copy. refs-resolve-check vs assemblies-ea169: 0/0/0/0. Offline 68/0;
+  mutants BuffGridTickCore.cs 8 killed 0 survived (BuffGridTick.cs has no markers; its late mode is game-only).
+- Repro `ui-buffgridtick-late` (repros.json, regexCases checked) and queue `v036-ea-buffgrid-rounds-1220.json` (job 1
+  v036-smoke-ea, job 2 buffgridtick-late-ea; ts3fixes = -late build, rest rc4b): dry run exit 0, both jobs 9 ok. WIP squashed.
+
 ## Left to do (in this order)
-1-2. done (session 2). 2b. rebuild with the late mode + repro ui-buffgridtick-late (see Session 2).
-3. Queue `tools/harness/queues/v036-ea-buffgrid-rounds-1220.json`: copy of v036-ea-v036rc4b-smoke-1220.json, fixesPackage
-   = game-copy/ts3fixes.package.buffgrid-rounds-1220-ea169 (other pins rc4b), gateBranch bugfix/buffgrid-rounds-1220,
-   plus a forced job running ui-buffgridtick-late, regexCases; dry run exit 0. Squash both WIP commits into clean commits.
-4. selftest-all (base 75a37317a, or f9dbb491f if inherited flagged) when no other selftest-all/gate-check/run-mutants node
-   process runs (check twice 10 s apart), gate-check, push (verify ls-remote).
+1-3. done (session 3).
+4. selftest-all (base f9dbb491f) when no other selftest-all/gate-check/run-mutants node process runs (check twice 10 s apart), gate-check, push (verify ls-remote).
 5. Chain EARLY (release-candidate option): right after rc4b-rest2-1220 if it exists and nothing else waits on it, else the tail; if inserted mid-line move the waiting chain behind (stop its autoshare, chain.ts stop, restart from its worktree with --after buffgrid-rounds-1220, relaunch autoshare; never stop a running queue). Read all probe-out\queue chain-*.json, `TS3_PROPAGATE=0 node tools/harness/chain.ts start buffgrid-rounds-1220 --after <tail> <queue>`;
    autoshare from C:/ts3wt/_selftest-logs/chain-autoshare-gap2r4.ts in a unique folder; rc4-ea-handoff.md top line;
    PR #3 comment: option built, sha, tests, chain position; Alienware decides for v0.3.6.
