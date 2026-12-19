@@ -2,6 +2,12 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v0.3.6 (unreleased, contributor release, draft)
+
+Draft section: only the entries decided so far; the rest is filled in at the release wrap-up.
+
+- **Moodlet panel off again (PR #1178, by alexvixell35-stack).** A player reported the moodlet panel getting stuck on v0.3.5, where the two moodlet-panel switches were on (see the v0.3.5 entry below, which is left as it was). In v0.3.6 `kBuffGridTick` and `kBuffGridReuse` are off by default, so the panel is rebuilt the game's own way. The panel also no longer folds a change onto a rebuild that has been waiting too long. No game run of the stuck panel exists; the fix is checked offline only.
+
 ## v0.3.5 (2026-12-15, contributor release)
 
 A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. There are three exceptions. For five service and moodlet fixes, that check did not record whether it ran on a played household. Six of the wish fixes are tested offline only. In the travel fix, only the Power Nap case was seen in the game. Other fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.
