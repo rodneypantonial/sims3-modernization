@@ -255274,6 +255274,20 @@
         "args": {
           "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
           "args": [
+            "log"
+          ]
+        },
+        "waitS": 0,
+        "max": 3000,
+        "note": "v0.3.5 A then B: the event log must show the selected Sim event then the other Sim event",
+        "mustMatch": "event selected[\\s\\S]{0,80}event other",
+        "hollow": "the other Sim event never reached the hook in the selected Sim frame (no event other after event selected): the loss cannot happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
             "grid"
           ]
         },
@@ -255330,6 +255344,20 @@
         "waitS": 1,
         "max": 1500,
         "note": "PR 1178 A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 0,
+        "max": 3000,
+        "note": "PR 1178 A then B: the event log must show the selected Sim event then the other Sim event",
+        "mustMatch": "event selected[\\s\\S]{0,80}event other",
+        "hollow": "the other Sim event never reached the hook in the selected Sim frame (no event other after event selected): the loss cannot happen"
       },
       {
         "cmd": "reflect_call",

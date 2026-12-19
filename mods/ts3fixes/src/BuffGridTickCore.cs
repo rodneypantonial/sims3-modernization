@@ -51,6 +51,7 @@ namespace Ts3Fixes
 
         public void Changed(object info)
         {
+            if (Trace) { object c0 = Current(); Note(c0 != null && ReferenceEquals(c0, info) ? "event selected" : "event other"); }  // proof the other Sim event reached the hook
             if (Rule == 0)
             {
                 // HudModel.UpdateSimInfo raises the buff event for every household Sim and visitor, EA's handler ignores all but the

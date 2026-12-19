@@ -120,6 +120,12 @@ namespace Ts3Fixes
         static readonly FieldInfo sBgtModel = typeof(SimDisplay).GetField("mHudModel", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly FieldInfo sBgtInstance = typeof(SimDisplay).GetField("sInstance", BindingFlags.Static | BindingFlags.NonPublic);
 
+        static void BgtToggle(Sims3.Gameplay.Actors.Sim s, Sims3.Gameplay.ActorSystems.BuffNames bn, Sims3.Gameplay.ActorSystems.Origin og, bool removeOnly)
+        {
+            if (s.BuffManager.HasElement(bn)) s.BuffManager.RemoveElement(bn);
+            else if (!removeOnly) s.BuffManager.AddElement(bn, og);
+        }
+
         public static string BuffGridTickCheck(string mode)
         {
             int[] c = PatchCounters();
@@ -141,10 +147,11 @@ namespace Ts3Fixes
                 if (other == null) return "buffgridtick " + mode + ": no second Sim in the household" + ctr;
                 Sims3.Gameplay.ActorSystems.BuffNames bn = Sims3.Gameplay.ActorSystems.BuffNames.Inspired;
                 Sims3.Gameplay.ActorSystems.Origin og = Sims3.Gameplay.ActorSystems.Origin.None;
-                if (mode == "prep") { sim.BuffManager.AddElement(bn, og); other.BuffManager.AddElement(bn, og); }
-                else if (mode == "ab") { sim.BuffManager.RemoveElement(bn); other.BuffManager.AddElement(bn, og); }   // selected Sim first, then the other
-                else if (mode == "ba") { other.BuffManager.RemoveElement(bn); sim.BuffManager.AddElement(bn, og); }   // control: other Sim first
-                else { sim.BuffManager.RemoveElement(bn); other.BuffManager.RemoveElement(bn); }
+                // every mode changes both Sims for sure (toggle: a buff already there is removed, else added), so the repro never
+                // depends on what the Sim had before; the order is the point (A = selected, B = other)
+                if (mode == "prep" || mode == "ab") { BgtToggle(sim, bn, og, false); BgtToggle(other, bn, og, false); }
+                else if (mode == "ba") { BgtToggle(other, bn, og, false); BgtToggle(sim, bn, og, false); }
+                else { BgtToggle(sim, bn, og, true); BgtToggle(other, bn, og, true); }
                 return "buffgridtick " + mode + ": A " + sim.FullName + " (" + sim.BuffManager.Count + " buffs), B " + other.FullName + " (" + other.BuffManager.Count + " buffs)" + ctr;
             }
             if (mode == "time")
@@ -170,10 +177,12 @@ namespace Ts3Fixes
             for (int i = 0; same && i < items.Count; i++) same = items[i].mTag == (object)info.mBuffs[i];
             int bad = 0;  // cells whose window lost the tag or tooltip the game set (buffgridreuse re-sets both)
             foreach (Sims3.UI.ItemGridCellItem it in items) if (it.mWin == null || it.mWin.Tag != it.mTag || BgrTip(it.mWin) == null) bad++;
+            bool mgr = items.Count == sim.BuffManager.Count;  // the panel against the selected Sim's own BuffManager (by buff guid), not only against its SimInfo
+            if (mgr) foreach (Sims3.UI.ItemGridCellItem it in items) { Sims3.Gameplay.ActorSystems.BuffInstance bi = it.mTag as Sims3.Gameplay.ActorSystems.BuffInstance; if (bi == null || sim.BuffManager.GetElement(bi.BuffGuid) == null) mgr = false; }
             return "buffgridtick grid: matches " + same + " (grid " + items.Count + ", SimInfo " + info.mBuffs.Count + ", Sim " + sim.BuffManager.Count + " buffs, cells bad " + bad + ")" + ctr
                 + "; reuse " + ShortcutOn("buffgridreuse") + ": rebuilds " + c[kBgrRebuilds] + ", kept " + c[kBgrKept] + ", loaded " + c[kBgrLoaded] + ", failed " + c[kBgrFailed]
                 + "; us: reuse rebuild avg " + (sBgrUs[5] == 0 ? 0 : sBgrUs[3] / sBgrUs[5]) + " (n " + sBgrUs[5] + "; clear " + sBgrUs[0] + ", load " + sBgrUs[1] + ", additem " + sBgrUs[2] + " total)"
-                + ", game rebuild avg " + (sBgrUs[6] == 0 ? 0 : sBgrUs[4] / sBgrUs[6]) + " (n " + sBgrUs[6] + ")";
+                + ", game rebuild avg " + (sBgrUs[6] == 0 ? 0 : sBgrUs[4] / sBgrUs[6]) + " (n " + sBgrUs[6] + ")" + "; BuffManager " + mgr + (core.Trace ? "; events " + core.Log() : "");
         }
     }
 }
