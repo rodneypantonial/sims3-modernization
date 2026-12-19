@@ -227542,7 +227542,7 @@
     "bug": "A burning small room whose goals are all covered by fire: does fireclip / firecliphh let household Sims burn or die who would not without it (they may route into burning rooms the game kept them out of; places avoid fire tiles but the walk may cross them; 20 fallbacks, last resort a move up to 1.5 m)",
     "fix": "ts3fixes FireClip.cs: fireclip / firecliphh (shipped ON in rc4), docs/629",
     "save": "Baseline-BP (home lot with a room of 2..10 tiles)",
-    "note": "Fire-clip proof (2026-12-20), one load, 5 rounds per arm, arms alternate off,on,... by the patches runtime toggle (hook is in because rc4 ships both ON). Each round: fires cleared, the smallest indoor room (2..10 tiles, one door) fully lit by start_room_fire (10-fire cap), household Sims stood by the mailbox, fire department called (the NPC extinguishers), 40 s at fast speed. Per round: put-out counter and fires left, active Sim moodlets (burn sample), household Sims in_world/ghost (deaths), two position samples (stuck), FireClipCheck counters (cumulative; deltas per round). Compare off vs on rounds by their note tags.",
+    "note": "Fire-clip proof (2026-12-20), one load, 5 rounds per arm, arms alternate off,on,... by the patches runtime toggle (hook is in because rc4 ships both ON). Each round: fires cleared, the smallest indoor room (2..10 tiles, one door) fully lit by start_room_fire (10-fire cap), household Sims stood by the mailbox, fire department called only after the room is proven full (the 12-20 run called it at the lighting and the room read 7 of 8 burning 4 s later, 1 put out, so it never read full: HOLLOW; the second call lights the far side of the door so a new fire exists and the call goes out), 40 s at fast speed. Per round: put-out counter and fires left, active Sim moodlets (burn sample), household Sims in_world/ghost (deaths), two position samples (stuck), FireClipCheck counters (cumulative; deltas per round). Compare off vs on rounds by their note tags.",
     "expect": "on: cases > 0 and clip walks / normal place / put out after > 0, errors 0, snaps rare (faded 0). off: would = cases, no walks. No on round with a burning Sim or a ghost/missing household Sim that the off rounds lack; sim_where samples differ (not stuck).",
     "steps": [
       {
@@ -227567,13 +227567,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire off #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire off #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -227601,6 +227601,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called off #1",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -227697,13 +227711,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire on #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire on #1: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -227731,6 +227745,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called on #1",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -227827,13 +227855,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire off #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire off #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -227861,6 +227889,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called off #2",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -227957,13 +227999,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire on #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire on #2: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -227991,6 +228033,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called on #2",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228087,13 +228143,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire off #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire off #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228121,6 +228177,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called off #3",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228217,13 +228287,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire on #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire on #3: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228251,6 +228321,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called on #3",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228347,13 +228431,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire off #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire off #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228381,6 +228465,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called off #4",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228477,13 +228575,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire on #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire on #4: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228511,6 +228609,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called on #4",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228607,13 +228719,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire off #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire off #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228641,6 +228753,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called off #5",
+        "optional": true
       },
       {
         "cmd": "set_speed",
@@ -228737,13 +228863,13 @@
         "args": {
           "max": 10,
           "radius": 6,
-          "call": true,
+          "call": false,
           "force": true,
           "outside": true,
           "pick": "fits"
         },
-        "waitS": 4,
-        "note": "fire on #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox, fire department called"
+        "waitS": 1,
+        "note": "fire on #5: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
       },
       {
         "cmd": "start_room_fire",
@@ -228771,6 +228897,20 @@
           "maxS": 15,
           "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
         }
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "call": true,
+          "force": true,
+          "doors": true,
+          "pick": "fits"
+        },
+        "waitS": 3,
+        "note": "fire department called on #5",
+        "optional": true
       },
       {
         "cmd": "set_speed",
