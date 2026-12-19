@@ -1,5 +1,30 @@
 # Handoff: gapa2 protestpage HOLLOW + holidaylights FAIL (clouding-gap-a2-rerun3-1219)
 
+## Pass 2 (2026-12-20 night), stopped at the context cap
+Done:
+- 241ac7352: holidaylights log_match regex `^log_match: (?:ts3fixes: )?cloudedborn: gapa2: lights-set ok ...` (3 sites in repros.json: until.matches,
+  mustMatch, regexCases key) + regexCases for both forms (match with/without prefix, noMatch recorded=0).
+- 241ac7352: protest pin ported from 55703f334 (sGa2Pin/Ga2Pinned/Ga2Held/Ga2Pin/Ga2Unpin, ops gapa2-pin:/gapa2-unpin, `sGa2Pin = target.LotId`
+  in Ga2Protest create path, CbBackedOff `|| Ga2Held(id)` (also covers the must-load loop, which checks CbBackedOff first), fill scan
+  `|| Ga2Held(id)`, CatchupTimed.cs unpin "protest start" before TlPage). Timestatue unpins NOT ported (432e3fe13 forces its own born lot).
+  Selftest lines in tools/selftest/cloudedtimestatue/run.ts (OK, 13/13 mutants).
+- WHY missing: not a merge drop. Pin commits 0744d6d06/66a15e0c4/55fb7813b/f6dad52fb lived only on the gapa2-rerun-1219 lane (55703f334);
+  it and the protest-lights2 lane (e84a910a5, ancestor of 432e3fe13) both branched from 75a37317a in parallel; the pin lane was never merged.
+- Build ts3fixes.package.gapa2-protest-lights4-1220-ea169 sha256 fbc3555e949baac38f9a2bb8293f874a5c9b76646dff8b94935fb0b9dadbc841
+  (commit 241ac7352, TS3_REF_DIR must be ABSOLUTE: C:/ts3wt/gapa2-protest-lights4-1220/game-copy/assemblies-ea169), builds.json added,
+  copied to game-copy/ts3fixes.package.gapa2-protest-lights4-1220-ea169; refs-resolve-check --game game-copy/assemblies-ea169: 0/0/0/0.
+
+Left (next agent):
+1. Queue tools/harness/queues/clouding-gap-a2-rerun4-1220.json: copy rerun3 (2 jobs), fixesPackage + pinReason -> the build above,
+   gateBranch bugfix/gapa2-protest-lights4-1220, note; protest job logRequire add `cloudedborn: gapa2: unpin lot=0x[0-9A-F]{16} why=protest start born=1`
+   + regexCases (match that line, noMatch `... born=0`). Add `until.progress` ({cmd:time,path:minutes_total,maxS:300}, as 432e3fe13) on the long
+   waits of repros clouded-timed-lights / clouded-gapa2-protest-bp (repros.json is an object with .steps; some steps have no args).
+2. fix-ledger entry, docs/403-uncloud-catchup-items.md entry, PLAN.md line; dry run exit 0; commit.
+3. selftest-all --base 75a37317a (else 432e3fe13) when no selftest-all/gate-check/run-mutants node runs; gate-check; push (brief cmd); chain after
+   tail (expected savematrix-slot2-1219) with TS3_PROPAGATE=0, autoshare copy (unique folder), rc4-ea-handoff.md line, PR #3 note incl. the WHY above.
+
+## Pass 1 (triage)
+
 Branch bugfix/gapa2-protest-lights4-1220 from dev bugfix/gapa2-timestatue-1220 @432e3fe13, worktree C:\ts3wt\gapa2-protest-lights4-1220 (game-copy junction made).
 Logs: C:\ts3wt\gapa2-protest-lights2-1219\probe-out\queue\clouding-gap-a2-rerun3-1219-2026-12-19-gapa2-{holidaylights-2011,protestpage-2019}-ts3native.log and the job .log files.
 Triage only so far; NO code changed, no build, no queue, no commit beyond this note. Stopped at the context cap.
