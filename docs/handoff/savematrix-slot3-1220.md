@@ -25,3 +25,13 @@ Run data: C:\ts3wt\savematrix-slot2-1219\probe-out\queue\save-matrix-recloud-slo
 - fix-ledger 2 rows, docs/405 sec. 22. No new log regexes (regexCases copied from rerun3).
 - Harness file changed: tools/harness/recloud-free.ts. Merge it into the main checkout only between game runs.
 - selftest-all, gate-check, push, chain and PR #3 post: see the top line of the EA handoff (C:/ts3wt/_selftest-logs/rc4-ea-handoff.md).
+
+## Not done (next agent, stopped at the context cap 2026-12-20 night)
+Commits d703ba2f3 (recloud-free.ts) + this one; WIP squashed. NOT pushed, no selftest, no gate, no chain yet.
+1. Wait until no node selftest-all/gate-check/run-mutants runs (check twice 10 s apart; v0.3.6 lanes stairlanding/smoke-regex first):
+   from this worktree `node tools/harness/waitfor.ts no-proc gate-check.ts --poll 60 --timeout 3h` (poll max 60).
+2. `node tools/selftest-all.ts --base 75a37317a` 0 FAIL, then gate-check, push (verify ls-remote).
+3. Chain: tail at 12-20 night was worldquit-reset-1220 (protest-lights4 -> recskip-fix -> gapb2-rerun3 -> gapb-rerun4 -> worldquit-reset);
+   re-check all chain-*.json, then `TS3_PROPAGATE=0 node tools/harness/chain.ts start savematrix-slot3-1220 --after <tail> <full queue path>`; re-read for forks.
+4. Autoshare ready: C:/ts3wt/_selftest-logs/chain-autoshare-smslot3.ts (run detached with the chain pid after --self-check).
+5. PR #3 triage text ready: C:/ts3wt/_selftest-logs/savematrix-slot3-pr3.body.md (fill POSITION_PLACEHOLDER), then top line in rc4-ea-handoff.md.
