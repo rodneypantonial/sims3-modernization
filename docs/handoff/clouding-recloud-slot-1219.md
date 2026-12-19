@@ -1,6 +1,26 @@
 # Re-cloud job slot: handoff (2026-12-19)
 
-Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written and compiled for EA 1.69, not gated, not run in game.** The third agent stopped at its context ## Status after the third agent (read this first)
+Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written and compiled for EA 1.69, not gated, not run in game.** 
+
+## Status after the fourth agent (read this first; replaces the "Not done" list below)
+
+Stopped at its context limit (the hook counted 119k after about ten calls). No code changed, no repro added, no mutants run, selftest-all and gate not run.
+
+- Focused selftests: only `householdexempt` finished (exit 0, 94 s). `keepkinds` was stopped part-way by us, so it has no result. `cloudedhouseboats`, `frozenpageout`, `rhcloud`, `savebarrier` and `recloud` were not started. Run them as one background job: `bash C:/ts3wt/_selftest-logs/rs2-run.sh <names>`; exit codes go to `rs2-summary.txt`, output to `rs2-<name>.log`.
+- Mutants:
+  - `cloudinggates/run.ts` without `--quick` runs its own table, and that table does NOT hold the five new core mutants. They exist only as `// mutant:` lines in CloudedReentryCore.cs.
+  - Three old rows in the table no longer match the code and will fail as "anchor not unique or missing": `ep after: no wait on our op` (`if (busy && ours) return 3;`), `ep after: lost answer loops` and `ep after: lost answer dropped` (`if (busy) return lostOnce ? 1 : 2;`). The code now has `if (ours) return 3;` and `if (!answered) return lostOnce ? 1 : 2;`. Fix these rows and add the five new ones. This is a test edit. [read in code, not run]
+  - The marker lines need `gate-check.ts --run-mutants`. The hook selftest-scope-guard.ts allows that only to the ts3-merger agent on a fold, merge, release or master branch, and the tool asks for TS3_SELFTEST_FULL=1. It was not bypassed. The lane gate needs no mutation record; a `--record-mutation` record is hand-entered and fails a `--full-timing` gate.
+- Repro: `clouded-epvenue-recloud-run-sv` and the gap2-epvenue job are only on fa0acbd6a, not on this branch. `clouded-epvenue-recloud-sv` is here and has the same id stem. Design for a new entry `clouded-epvenue-recloud-slot-sv`, copied from it:
+  - After the 90 s step, poll for the venue lot to end (counter 6273 out or 6274 refused).
+  - Then an `until` with `"hollow"`: 6272 (handed) >= 3 and 9580 (answers kept after another job took the slot) >= 2. The old code gave up at the second lost answer, so a third hand is the proof that both losses were exercised. 9580 counts all queues and does not name the owner.
+  - Then 6273 >= 1. The job's logForbid gets `ep-venue recloud lot=.* answer lost to`.
+  - Open: no source line in mods/ts3agent reads 6271 to 6274 or 9580 by index, so find a way to read them first. The `patches` op prints only named counters (PatchHandlers.cs:431 is the pattern). Adding them there needs a new agent build; a counter line in `CloudedBornCheck status` would need a new ts3fixes build.
+- `registry.ts check`, all 5 problems, none names 9580 or this branch: slots in source without a row (5230-5235, 6003-6011, 9232-9235, 9291); fixes-6060 (6060-6139) overlaps fixes-6085, fixes-6090, fixes-6100 and fixes-6104.
+
+Next, in order: table rows in cloudinggates; counter read-back and repro; focused selftests; `selftest-all` (background, log); gate with `--base dev/merge/rc1219d-prep-1219`.
+
+## Status after the third agent
 
 Done:
 
@@ -27,7 +47,6 @@ Not done, in this order:
 4. Build ts3fixes again with the command above and a new tag; build the agent too if the forced branch changed it. Register the set with lineage and `--no-repin`.
 5. Run selftest-all and the gate on the merged head, pin the single rerun queue to the new set, dry-run it. Do not queue the lane build above: it lacks the harness fixes and forced repros.
 
-limit.
 
 ## Status after the second agent
 
