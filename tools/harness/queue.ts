@@ -615,7 +615,7 @@ export function vanillaRefusals(j: Job): string[] {
   const out: string[] = [];
   if (j.asi !== 'none') out.push(`asi "${j.asi}" (vanilla jobs say "none")`);
   if (Object.keys(j.ini ?? {}).length) out.push('ini');
-  for (const k of ['fixes', 'fixesBuild', 'fixesPackage', 'fixesRequire', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'earlyGates', 'routingFailFast', 'saveMatrix', 'callSites', 'releaseDefaults'] as const)
+  for (const k of ['agentPackage', 'fixes', 'fixesBuild', 'fixesPackage', 'fixesRequire', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'earlyGates', 'routingFailFast', 'saveMatrix', 'callSites', 'releaseDefaults'] as const)
     if ((j as any)[k] !== undefined) out.push(k);
   for (const k of ['profile', 'routelock', 'worldimage'] as const) if ((j.run as any)[k]) out.push(`run.${k}`);
   return out;
@@ -1859,7 +1859,10 @@ export function loadCrashError(error: string | null | undefined, crash: string):
 // stop rule after a job: same job crashed twice (earlier rows count), or this and the previous job both crashed
 // 2026-12-05: a setup error before the game started (pinned file or build/ unreachable, ENOENT on copyfile) is the harness's, not the job's:
 // the row is VOID (harness) and the queue stops, instead of failing every later job in 0 min.
-export const harnessSetupError = (error: string | null | undefined, launched: boolean): boolean => !launched && !!error && /refused before touching the game|ENOENT|EPERM.*copyfile|copyfile|junction/i.test(error);
+// a reload's pin refusal comes after a launch, but the wrong agent never ran: VOID too
+export const harnessSetupError = (error: string | null | undefined, launched: boolean): boolean => !!error && /agentPackage pin .*refused before touching the game/.test(error) || !launched && !!error && /refused before touching the game|ENOENT|EPERM.*copyfile|copyfile|junction/i.test(error);
+// the agentPackage refusal of cycle.ts in the job's error; ^Error: because Node prints the throwing source line first
+export const pinWhy = (out: string): string => { const m = /^Error: (agentPackage pin [^\r\n]*)/m.exec(out); return m ? `: ${m[1]}` : ''; };
 // docs/236 (2026-12-09): the launch refusal when another user holds the console (ts3probe.py NO_DISPLAY) is VOID (no data, rerun), never FAIL
 export const consoleRefusal = (error: string | null | undefined): boolean => !!error && /no display for D3D/.test(error);
 const consoleCheck = () => { const sc = spawnSync('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'session-check'], { windowsHide: true, encoding: 'utf8', timeout: 30000 }), o = sc.stdout.split(/\r?\n/); return { line: o[0], why: sc.status === 3 ? o[1] : null }; };
@@ -1979,6 +1982,11 @@ if (values['self-check']) {
     assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], o('/main', new Set(have))), [], 'tested asi is not a path');
     assert.ok(consoleRefusal('session disconnected from console (another user is active); no display for D3D; refused before the game started') && !consoleRefusal('world load: nothing moved') && !consoleRefusal(null), 'console refusal = VOID, no queue stop');
     assert.ok(harnessSetupError("ENOENT: no such file or directory, copyfile 'a' -> 'b'", false) && harnessSetupError('asi missing: x (refused before touching the game)', false) && !harnessSetupError('ENOENT x', true) && !harnessSetupError('world load: nothing moved', false), 'harness setup error = VOID + stop');
+    { const uncaught = (code: string) => spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import { agentRebuild } from ${JSON.stringify(new URL('../builds.ts', import.meta.url).href)}; ${code}`], { windowsHide: true, encoding: 'utf8' }).stderr;
+      const why = pinWhy(uncaught(`agentRebuild('${'87'.repeat(32)}', '${'fe'.repeat(32)}', undefined)`));
+      assert.equal(why, ': agentPackage pin 878787878787, but the ts3agent.package to run is fefefefefefe (refused before touching the game)', 'pinWhy on real uncaught output, not the source line');
+      assert.equal(pinWhy(uncaught(`throw new Error('no agentPackage pin here')`)), '', 'another uncaught error is not a pin refusal');
+      for (const l of [false, true]) assert.ok(harnessSetupError(`reload: cycle.ts --restart exit 1${why}`, l), 'pin refusal = VOID + stop, also at a reload'); }
     { // heal: build/ created, dangling link relinked, real dir / foreign link refused
       const ex = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok', '/main/wt/game-copy', '/main/wt/game-copy/ts3native.asi.ok']), dirs: string[] = [], logs: string[] = [];
       const h = (kind: 'none' | 'link' | 'other', real = '/main/game-copy') => ({ ...o('/main/wt', ex), kind: () => kind, real: (p: string) => norm(p) === '/main/game-copy' ? '/main/game-copy' : real, unlink: () => {}, mkdir: (p: string) => { dirs.push(norm(p)); }, log: (m: string) => logs.push(m) });
@@ -2457,6 +2465,7 @@ if (values['self-check']) {
     assert.throws(() => aj({ apexLogForbid: { 'On at': 0 }, regexCases: { 'On at': { match: ['x'], noMatch: ['y'] } } }), /does not match/);
     assert.equal(aj({ apexLogRequire: { 'On at': 1 }, regexCases: { 'On at': { match: [on], noMatch: ['Index built'] } } }).length, 1);
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', apexLogForbid: { x: 0 } })[0]), ['apexLogForbid']);
+    assert.deepEqual(vanillaRefusals(aj({ asi: 'none', agentPackage: 'game-copy/ts3agent.package.t' })[0]), ['agentPackage']);
   }
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
@@ -4064,8 +4073,6 @@ function run(cmd: string, args: string[], logFile: string, deadline: number, onL
 // they get 15 min, not the job deadline (default 60 min)
 const noGameDeadline = (deadline: number) => Math.min(deadline, Date.now() + 15 * 60000);
 // plannedEnd: the deadline is the end of the test (soak/routelock watchdog run for N min): no 2 GB hang dump of a healthy game (Round 6: every soak wrote one)
-// the agentPackage refusal of cycle.ts in the job's error, not only in its log file
-const pinWhy = (out: string) => { const m = /agentPackage pin [^\r\n]*/.exec(out); return m ? `: ${m[0]}` : ''; };
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void, plannedEnd = false) => run(process.execPath, args, logFile, deadline, onLine, plannedEnd);
 
 async function closeGame(probePid?: number) {

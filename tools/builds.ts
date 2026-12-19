@@ -84,7 +84,7 @@ export function agentDbProblem(db: Build[], src: string, sha256: string): { text
 // queue's agentPackage (TS3_AGENT_PIN, '' = none): never rebuilt, other bytes throw. Without a pin only a package other than the
 // last build (<package>.built) is kept. A fresh worktree has no .built, so the pin was rebuilt away (chain rc1219d-lenovo, 2026-12-19)
 export function agentRebuild(pin: string, pkg: string | undefined, built: string | undefined): boolean {
-  if (pin && pkg !== pin) throw new Error(`agentPackage pin ${pin.slice(0, 12)}, but the ts3agent.package to run is ${pkg?.slice(0, 12) ?? 'missing'}: refused before the game starts`);
+  if (pin && pkg !== pin) throw new Error(`agentPackage pin ${pin.slice(0, 12)}, but the ts3agent.package to run is ${pkg?.slice(0, 12) ?? 'missing'} (refused before touching the game)`);
   return !pin && !(pkg && built && pkg !== built);
 }
 
@@ -229,8 +229,8 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     { const [pin, other] = ['87'.repeat(32), 'fe'.repeat(32)]; // agentPackage pin (rc1219d-lenovo: pinned 875c870af63f, ran fe4b4514eb88)
       assert.equal(agentRebuild(pin, pin, undefined), false, 'fresh worktree without .built: the pin is kept');
       assert.equal(agentRebuild(pin, pin, pin), false, 'pin equal to the last build: not rebuilt from changed source');
-      assert.throws(() => agentRebuild(pin, other, other), /agentPackage pin 878787878787, but .* is fefefefefefe: refused before the game starts/);
-      assert.throws(() => agentRebuild(pin, undefined, undefined), /is missing: refused/);
+      assert.throws(() => agentRebuild(pin, other, other), /agentPackage pin 878787878787, but .* is fefefefefefe \(refused before touching the game\)/);
+      assert.throws(() => agentRebuild(pin, undefined, undefined), /is missing \(refused/);
       assert.deepEqual([agentRebuild('', undefined, undefined), agentRebuild('', pin, undefined), agentRebuild('', pin, pin), agentRebuild('', pin, other)], [true, true, true, false], 'no pin: as before');
       const src = (f: string) => readFileSync(join(import.meta.dirname, 'harness', f), 'utf8'), cy = src('cycle.ts'), qu = src('queue.ts');
       assert.match(cy, /if \(!agentRebuild\(agentPin, [^\n]*\n[^\n]*\n  else execFileSync\([^\n]*build-agent\.ts/, 'cycle.ts: the rebuild asks agentRebuild');
