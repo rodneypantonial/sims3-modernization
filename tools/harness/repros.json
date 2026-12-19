@@ -374156,8 +374156,8 @@
     "bug": "Bridgeport bars and clubs in view at night show nobody dancing, drinking or playing darts (design: far-Sim liveness F8, pack scenes, Late Night)",
     "fix": "ts3fixes FarSceneAct.cs / FarSceneActCore.cs (farscenepacks, F8: the Late Night rows of the activity table, only with Late Night installed), default off, needs farsceneact and farscene; go-live rule 3 table allow-list (docs/355 §4.2)",
     "save": "menu",
-    "note": "NOT RUN, [not compiled] (2026-12-18). Prefix of farviewcars-road-bp up to Monday, then farview, farscene and farsceneact on with farscenepacks off: a dive bar at 21 h (pack rows never asked), then farscenepacks on: the dive bar at 21 h and the rave club at 22 h on Monday and Tuesday night, plus a big park at 11 h on Tuesday for the base rows. Lot ids from docs/data/clouded-holders-matrix-integ-1205b.csv (community DiveBarCriminal, DanceClubRave, BigPark). The bar row needs EA's bartender on duty; dancing needs music. Both test games have every EP and SP (Rodney 2026-12-18, PR #3 question 4: all EPs and SPs), so Late Night is there on either laptop.",
-    "expect": "packs off: ln-bar never asked; packs on: a Late Night row shown on its own test, the bar row at least once; farsimForgedPush 0, sceneShownEarly 0, player 0; census twice=0",
+    "note": "NOT RUN, [not compiled] (2026-12-18). Prefix of farviewcars-road-bp up to Monday, then farview, farscene and farsceneact on with farscenepacks off: a dive bar at 21 h (pack rows never asked), then farscenepacks on: the dive bar at 21 h and the rave club at 22 h on Monday and Tuesday night, plus a big park at 11 h on Tuesday for the base rows. Lot ids from docs/data/clouded-holders-matrix-integ-1205b.csv (community DiveBarCriminal, DanceClubRave, BigPark). The bar row needs EA's bartender on duty; dancing needs music. Both test games have every EP and SP (Rodney 2026-12-18, PR #3 question 4: all EPs and SPs), so Late Night is there on either laptop. Condition 3 of the dance floor push (Rodney, PR #3 comment 7861463747): after each rave club visit the pushed dances still running are cancelled the way EA's own cancel call does (only where the instance is cancellable by the player), and at the end the check asks that a dance ended and the Sim then chose its next action by autonomy.",
+    "expect": "packs off: ln-bar never asked; packs on: a Late Night row shown on its own test, the bar row at least once; farsimForgedPush 0, sceneShownEarly 0, player 0; census twice=0; dance floor: a pushed dance ends or is cancelled, the Sim's next head is autonomous (dance-end auto=1 same=0), no next head never, no running dance that is not cancellable",
     "steps": [
       {
         "cmd": "game_state",
@@ -374494,6 +374494,18 @@
         "note": "visit 1: the dive bar at 21 h, the rave club at 22 h"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneActCheck",
+          "args": [
+            "cancel dance"
+          ]
+        },
+        "waitS": 75,
+        "mustMatch": "^dance cancel: running [0-9]+ cancellable [0-9]+ cancelled [0-9]+$",
+        "note": "Rodney's conditions 2 and 3 (PR #3 comment 7861463747), visit 1: cancel each pushed dance still running, as EA's own cancel call does and only where the instance says it is cancellable by the player (a running dance that is not cancellable is WRONG and throws); then 75 s for the watch to see the end and the Sim's next head (at most 60 far-frame seconds)"
+      },
+      {
         "cmd": "clock_hour",
         "args": {
           "day": "Wednesday",
@@ -374533,6 +374545,18 @@
         "max": 1200,
         "mustMatch": "^live_tour: 2 of 2 places sampled, [1-9][0-9]* samples",
         "note": "visit 2: the dive bar at 21 h, the rave club at 22 h"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneActCheck",
+          "args": [
+            "cancel dance"
+          ]
+        },
+        "waitS": 75,
+        "mustMatch": "^dance cancel: running [0-9]+ cancellable [0-9]+ cancelled [0-9]+$",
+        "note": "Rodney's conditions 2 and 3 (PR #3 comment 7861463747), visit 2: cancel each pushed dance still running, as EA's own cancel call does and only where the instance says it is cancellable by the player (a running dance that is not cancellable is WRONG and throws); then 75 s for the watch to see the end and the Sim's next head (at most 60 far-frame seconds)"
       },
       {
         "cmd": "reflect_call",
@@ -374579,6 +374603,18 @@
         "waitS": 1,
         "mustMatch": "^as expected: row ln-bar shown [1-9][0-9]* failed [0-9]+ tried [1-9][0-9]* farsimForgedPush 0 sceneShownEarly 0$",
         "note": "row stop: the bar row shown on its own test at least once over both nights"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSceneActCheck",
+          "args": [
+            "expect released ln-dancefloor"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: row ln-dancefloor ended [1-9][0-9]* cancelled [0-9]+ hidden [0-9]+ next auto [1-9][0-9]* other [0-9]+ same 0 none 0 watching [0-9]+ farsimForgedPush 0 sceneShownEarly 0$",
+        "note": "Rodney's condition 3 (PR #3 comment 7861463747): since arm, a pushed dance ended or was cancelled, and the Sim's next head interaction was chosen by autonomy (dance-end line auto=1), never the same dance row again and never no next head within about one Sim hour; no forged push (a WRONG answer throws)"
       }
     ],
     "regexCases": {
@@ -374681,6 +374717,26 @@
           "as expected: row ln-bar shown 0 failed 1 tried 3 farsimForgedPush 0 sceneShownEarly 0",
           "WRONG: row ln-bar shown 2 failed 0 tried 2 farsimForgedPush 1 sceneShownEarly 0",
           "as expected: row ln-barx shown 2 failed 0 tried 2 farsimForgedPush 0 sceneShownEarly 0"
+        ]
+      },
+      "^dance cancel: running [0-9]+ cancellable [0-9]+ cancelled [0-9]+$": {
+        "match": [
+          "dance cancel: running 1 cancellable 1 cancelled 1",
+          "dance cancel: running 0 cancellable 0 cancelled 0"
+        ],
+        "noMatch": [
+          "WRONG: dance cancel: running 1 cancellable 0 cancelled 0",
+          "dance cancel: running 1 cancellable 1 cancelled x"
+        ]
+      },
+      "^as expected: row ln-dancefloor ended [1-9][0-9]* cancelled [0-9]+ hidden [0-9]+ next auto [1-9][0-9]* other [0-9]+ same 0 none 0 watching [0-9]+ farsimForgedPush 0 sceneShownEarly 0$": {
+        "match": [
+          "as expected: row ln-dancefloor ended 2 cancelled 1 hidden 0 next auto 2 other 0 same 0 none 0 watching 0 farsimForgedPush 0 sceneShownEarly 0"
+        ],
+        "noMatch": [
+          "as expected: row ln-dancefloor ended 0 cancelled 0 hidden 0 next auto 0 other 0 same 0 none 0 watching 0 farsimForgedPush 0 sceneShownEarly 0",
+          "WRONG: row ln-dancefloor ended 2 cancelled 1 hidden 0 next auto 1 other 0 same 1 none 0 watching 0 farsimForgedPush 0 sceneShownEarly 0",
+          "as expected: row ln-dancefloor ended 2 cancelled 1 hidden 0 next auto 1 other 0 same 0 none 1 watching 0 farsimForgedPush 0 sceneShownEarly 0"
         ]
       }
     }
