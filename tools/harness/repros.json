@@ -252212,6 +252212,15 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
+        "cmd": "patches",
+        "args": {},
+        "note": "precondition, read before any write: stairwaitend must be ON in the build (release default); off = wrong ini or pin, the on arm cannot arm the alarm",
+        "mustMatch": "\"stairwaitend\":\\s*true",
+        "hollow": "stairwaitend is OFF in this build before the arms: wrong ini or pin, nothing can arm",
+        "waitS": 1,
+        "max": 300
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "Collins"
@@ -252669,6 +252678,10 @@
       }
     ],
     "regexCases": {
+      "\"stairwaitend\":\\s*true": {
+        "match": ["{\"applied\":[],\"stairwaitend\":true,\"stairwaitendhh\":false}"],
+        "noMatch": ["{\"applied\":[],\"stairwaitend\":false,\"stairwaitendhh\":true}"]
+      },
       "household walk-throughs \\d+=0, would \\(stairwaitendhh off\\) \\d+=0, errors \\d+=0;": {
         "match": ["stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"],
         "noMatch": ["stairwaitendhh: household walk-throughs 9549=2, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"]
@@ -255706,6 +255719,15 @@
       },
       {
         "cmd": "patches",
+        "args": {},
+        "note": "precondition, read before any write: the build's own stairwaitend default must be ON (release default); off here means a wrong ini or pin, not an arm to judge",
+        "mustMatch": "\"stairwaitend\":\\s*true",
+        "hollow": "stairwaitend is OFF in this build before the off arm: the on arm cannot arm the alarm, wrong ini or pin",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
         "args": {
           "stairwaitend": false,
           "stairwaitendhh": false
@@ -255720,8 +255742,8 @@
           "sim": "household:1"
         },
         "note": "off: the alarm must NOT arm (SweArmHh returns the invalid handle)",
-        "mustMatch": "\"armed\":\\s*false,\"why\":\"SweArmHh returned the invalid handle",
-        "hollow": "hold_stair_wait armed the alarm with stairwaitend off: the switch gates nothing",
+        "mustMatch": "(?=[^]*\"armed\":\\s*false)(?=[^]*\"why\":\"SweArmHh returned the invalid handle)",
+        "hollow": "hold_stair_wait did not answer armed:false with the invalid-handle why while stairwaitend is off (the alarm armed anyway, or the answer shape changed); key order in the answer is not fixed",
         "waitS": 1,
         "max": 300
       },
@@ -255825,13 +255847,22 @@
           "no sims"
         ]
       },
-      "\"armed\":\\s*false,\"why\":\"SweArmHh returned the invalid handle": {
+      "(?=[^]*\"armed\":\\s*false)(?=[^]*\"why\":\"SweArmHh returned the invalid handle)": {
         "match": [
+          "{\"why\":\"SweArmHh returned the invalid handle (stairwaitend off, or the Sim is not household scope)\",\"armed\":false}",
           "{\"armed\":false,\"why\":\"SweArmHh returned the invalid handle (stairwaitend off, or the Sim is not household scope)\"}"
         ],
         "noMatch": [
           "{\"armed\":true,\"sim\":\"A B\"}",
           "{\"armed\":false,\"why\":\"no staircase\"}"
+        ]
+      },
+      "\"stairwaitend\":\\s*true": {
+        "match": [
+          "{\"applied\":[],\"stairwaitend\":true,\"stairwaitendhh\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":[],\"stairwaitend\":false,\"stairwaitendhh\":true}"
         ]
       }
     }
