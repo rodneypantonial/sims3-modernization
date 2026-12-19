@@ -307,32 +307,60 @@ namespace Ts3Fixes
             }
             catch (Exception e) { return "unknown scope: " + e.GetType().Name; }
         }
+        const int kUhHomeTries = 3;   // gapb-farwake 12-20: homes the resident placement may spoil before the visitor step gives up
         static string UhPlaceNpcVisit()
         {
-            string r = UhPlaceNpc();
-            Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
-            if (lot == null) return r;
+            // gapb-farwake 12-20 (rerun3): all 9 visitors were refused for one lot-level reason (a role, situation or service refers to
+            // the lot) [inferred: the resident placement made it]. Ask the home again right after UhPlaceNpc, before any visitor; a home
+            // it refuses is left (RcRankNpc skips it now) and the next NPC home is prepared, bounded. Guards (UhHomeRefusal, UhEligible,
+            // TownieUnseen) unchanged.
+            string r = null, homes = "";
+            Lot lot = null;
+            for (int h = 0; h < kUhHomeTries && lot == null; h++)
+            {
+                r = UhPlaceNpc();
+                lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
+                if (lot == null) return r + homes;
+                string pre = UhHomeRefusal(lot);
+                if (pre == null) break;
+                homes += " [resident placement refused (" + pre + ") " + r + "]";
+                sRcNpcPrepared = 0;
+                lot = null;
+            }
+            if (lot == null) return "clouded-desim: farnpc resident placement refused on " + kUhHomeTries + " homes" + homes;
             sUhViewLot = lot.LotId;
-            string last = null;
+            Dictionary<string, int> why = new Dictionary<string, int>();
             int tries = 0;
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 Lot home = null;
                 try { home = s.SimDescription.LotHome; } catch (Exception) { }
                 if (!UhEligible(s) || s.LotCurrent == lot || home == null || home == lot || !TownieUnseen(s, null)) continue;
-                if (tries++ >= kUhVisitTries) break;
+                if (tries >= kUhVisitTries) break;
+                tries++;
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                 Vector3 was = s.Position;
                 s.SetPosition(lot.EntryPoint());
                 string after = UhHomeRefusal(lot);   // the re-cloud asks the same facts later: a refusal now is HOLLOW here, with its reason
-                if (after == null) return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                if (after == null)
+                {
+                    string ok = r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                    if (homes.Length > 0 || why.Count > 0) DiagLine("farnpc-visit: " + ok + homes + " refused before:" + UhWhy(why));
+                    return ok;
+                }
                 // gapb-farwake 12-19: a visitor the household walk reaches (e.g. a household Sim's relation) makes the lot "a household
                 // lives here"; put it back and try the next unseen NPC
-                last = s.FullName + " (" + after + ")";
+                int n; why.TryGetValue(after, out n); why[after] = n + 1;
                 s.SetPosition(was);
             }
-            if (last != null) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after " + tries + " visitors, last visitor=" + last;
-            return r + " visitor=none";
+            if (tries > 0) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after " + tries + " visitors:" + UhWhy(why) + "; placement: " + r + homes;
+            return r + " visitor=none" + homes;
+        }
+        static string UhWhy(Dictionary<string, int> why)
+        {
+            string t = "";
+            foreach (KeyValuePair<string, int> e in why) t += " " + e.Key + " x" + e.Value;
+            return t;
         }
         static string UhWakeView()
         {

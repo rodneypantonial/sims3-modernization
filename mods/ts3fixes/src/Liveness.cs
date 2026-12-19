@@ -170,16 +170,22 @@ namespace Ts3Fixes
 
         // test-only force ops (LivenessOp floor-force / visit-force): the first idle, not pending T4 record LgT4 would wake that
         // LivenessCore.ForceMay allows (unknown scope = household: no household or no active household refuses).
-        static SimDescription LgForcePick(Household act)
+        // why: on null, the refusal count per filter (gapb-liveness 12-20: a HOLLOW floor-force did not say which filter refused; log only)
+        static SimDescription LgForcePick(Household act, out string why)
         {
+            int notT4 = 0, pending = 0, busy = 0, mayNo = 0;
             foreach (ulong id in sFt4.Ids())
             {
                 int dist;
                 SimDescription d = LgT4(id, out dist);
-                if (d == null || sLg.IsPending(id) || !LgIdle(id)) continue;
+                if (d == null) { notT4++; continue; }
+                if (sLg.IsPending(id)) { pending++; continue; }
+                if (!LgIdle(id)) { busy++; continue; }
                 Sim c = d.CreatedSim;
-                if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) return d;
+                if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) { why = null; return d; }
+                mayNo++;
             }
+            why = "lgT4 " + notT4 + " pending " + pending + " busy " + busy + " forceMay " + mayNo;
             return null;
         }
 
@@ -205,8 +211,11 @@ namespace Ts3Fixes
                     }
             }
             if (to == null) return tag + ": REFUSED no " + (visit ? "household home" : "community lot");
-            SimDescription d = LgForcePick(act);
-            if (d == null) return tag + ": REFUSED no T4 record to arm (t4 " + sFt4.Count + ", viewers " + sFsViewers.Count + ")";
+            string why;
+            SimDescription d = LgForcePick(act, out why);
+            if (d == null) return tag + ": REFUSED no T4 record to arm (t4 " + sFt4.Count + ", viewers " + sFsViewers.Count + "; " + why + ")"
+                // gapb-liveness 12-20: the natural floor / G2 draw may already have taken the idle ones; the repro accepts that as the proof
+                + (visit ? " natural vDraws " + sLg.K[LivenessCore.VDraws] : " natural wakeT4 " + sLg.K[LivenessCore.FWakeT4]);
             ulong id = d.SimDescriptionId;
             long now = SimClock.CurrentTicks;
             string who = " sim=0x" + id.ToString("X16") + " lot=0x" + to.LotId.ToString("X16");

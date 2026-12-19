@@ -47,5 +47,5 @@ assert.ok(lv.includes('if (forVenue && sFt4.Count == 0 && (!FrOn() || Fp.Count =
 assert.ok(!lv.includes('AwayHostMore(sLaHostSpot.Count)') && lv.includes('if (d.CreatedSim != null || !LivenessCore.AwayHostMore(awayTried)) continue;')
   && lv.includes('awayTried++; // counted before the search') && lv.indexOf('awayTried++;') < lv.indexOf('if (!LaSpot(home, out spot)) continue;'), 'away hosts: the cap counts searches');
 // gapb-liveness force ops: the pick asks the household / selected / unknown-scope rule
-assert.ok(lv.includes('if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) return d;'), 'force ops arm only NPC records of known scope');
+assert.ok(lv.includes('if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) { why = null; return d; }'), 'force ops arm only NPC records of known scope');
 console.log('liveness: source pins ok');

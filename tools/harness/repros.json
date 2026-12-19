@@ -378035,7 +378035,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^floor-force: ok "
+              "matches": "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])"
             }
           ],
           "everyS": 10,
@@ -378062,7 +378062,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^visit-force: ok armed "
+              "matches": "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])"
             }
           ],
           "everyS": 10,
@@ -378194,21 +378194,26 @@
           "clouded-desim: far census npc=212 held=0 far=0 nobody=0 twice=0 household=4 why"
         ]
       },
-      "^floor-force: ok ": {
+      "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])": {
         "match": [
-          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0"
+          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 2"
         ],
         "noMatch": [
           "floor-force: REFUSED no T4 record to arm (t4 0, viewers 1)",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 0",
+          "floor-force: REFUSED no go-live budget or no Sim built (errors 0)",
           "floor-force: ERROR NullReferenceException: x"
         ]
       },
-      "^visit-force: ok armed ": {
+      "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])": {
         "match": [
-          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1"
+          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural vDraws 12"
         ],
         "noMatch": [
-          "visit-force: REFUSED no household home"
+          "visit-force: REFUSED no household home",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 22 pending 0 busy 0 forceMay 0) natural vDraws 0"
         ]
       },
       " wakeT[34] [1-9]": {
@@ -378250,7 +378255,9 @@
           "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted (occupied)",
           "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)",
           "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after visitor=Lenny Shutter (a household lives here)",
-          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after 8 visitors, last visitor=Lenny Shutter (a household lives here)"
+          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after 8 visitors, last visitor=Lenny Shutter (a household lives here)",
+          "clouded-desim: farnpc lot=0xF5900033F6B25900 none accepted after 8 visitors: a role, situation or service refers to the lot x8; placement: clouded-desim: farnpc lot=0xF5900033F6B25900 sim=Ann Bee placed=on-lot",
+          "clouded-desim: farnpc resident placement refused on 3 homes [resident placement refused (occupied) clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated]"
         ]
       },
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {
