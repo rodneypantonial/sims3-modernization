@@ -243,3 +243,9 @@ mods) in the rerun4 queue: same repro, same census. Control FAIL too = repro/exp
 Pre-mortem: the home lot may be unloaded when the Sim is away (census empty again: then `on_home_lot` and sim_where tell it); the control save may hold no platter (its make job PASSed 12-14 with the meal);
 the spoiled meal may be replaced by another object type (reflect_get @type lookup would then read a different object).
 Static review: the census is read only; no switch, no household exemption site touched; selftest 143 PASS 0 FAIL (incremental), realism CSV row for pick_lot, reprostep regex for the tiers line. Not run in game.
+
+## 12. srm3 day repro judges the reset and the meal (2026-12-19, branch `bugfix/rerun4-forced-1219`, harness only)
+Rerun4 fix arm: `reset_household:1` already at load (minutes_run 0, our mods removed), van control 0; the meal ObjectId read after the wait differed. The repro (`save-removal-timers-day`) now fails itself on those points and the verdict regex knows `{"census":true,"home":true}`. Queue `v036-steam-v036rc3-rerun5-srm3-1219` runs the two srm3 day jobs; `sim_gone_load` names the failed types. Cause (ours / EA / harness) is open until that run.
+
+Pre-mortem: the reset may be EA load noise that the control hides by a different save moment (Gale at the hospital); then the strict mustMatch fails a correct build, and the failed types decide. The same-meal check may fail when the game replaces the platter object by design.
+Static review: repro and verdict script only; no agent, switch, household exemption site or save path touched; incremental selftest 143 PASS 0 FAIL. Not run in game.
