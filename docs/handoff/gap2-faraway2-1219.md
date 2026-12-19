@@ -22,3 +22,21 @@ Per forced re-cloud (job log lines 30-38, ts3native.log 6540-6830):
 1. Why a home that is out pages back in with `must-load: residential` / `a Sim refers to the lot` / guard-E3, and whether `clouddesimreturn=true` in step 3 brings the residents back (desimreturn back=18..19 during the window). Check the far-eventcrowd-sv prefix and docs/handoff/far-liveness-f2-1213.md for how homes were meant to stay out; candidate: clouddesimreturn off for the forced window, or an `away-arm` ask right after each out. Never weaken household or unknown-scope rules.
 2. "native begin -7": grep ts3native for the code meaning (likely slot/lot state); confirm before rotating past it.
 3. Then: queue `tools/harness/queues/clouding-gap2-faraway-rerun2-1219.json` (gateBranch this lane, package gapa2-protest-lights3-1219-ea169, agent gap2-rerun3-1219-ea169), builds.json note, fix-ledger, docs/405, regexCases, dry run, selftest-all --base 75a37317a (only when no selftest/gate-check/run-mutants node runs), gate-check, push dev, chain after the real tail, autoshare from C:/ts3wt/_selftest-logs/chain-autoshare-gap2rerun3.ts, PR #3 note.
+
+## 12-20 night: open questions answered (static, no build, context cap again)
+(a) Out homes paging back in = protective design, not our bug [code; per-instance Sim not checked]. `CbScanBody`
+(mods/ts3fixes/src/CloudedBorn.cs:2659-2705) re-decides every out lot once a second; `residential` / `a Sim refers to the lot`
+are lifted only by `UdLive` (UnloadDesim.cs:561) -> `ClearArea(lot, "born", clouded=true)`. With clouddesimreturn on, an NPC
+on the out lot answers false "on the clouded lot" (UnloadDesim.cs:120) and an NPC heading there answers kPageIn
+(UnloadDesim.cs:113); the must-load loop then pages in (CloudedBorn.cs:2786-2793). `guard act=flush entry=E3 by=ea` = EA itself
+touched the lot (flush, then pagein-after-flush). So the repro must pick homes whose residents are neither on nor heading to them.
+(b) `native begin -7` = native/ts3native/clouded.cpp:2282: a page-in in flight (g_clReq), lot already in the clouded set, or the set
+full. B58EF05C0 at ts3native.log 6722 was live (140 objects walked), so a page-in in flight (AE960E9F0's guard-E3 page-in at
+6552/6568) [inferred]. Transient: a later retry clears it.
+(c) Yes, desimreturn remakes residents of refused homes: `DrHomeBusy` (DesimReturn.cs:87-92) covers a lot only while `sRcJob`
+names it; after the refused job ends (log 6722-6728: refused, then `desimreturn: made sim=Sam Sekemoto`). Do NOT turn it off:
+claims are away candidates only when DrOn (EventCrowd.cs:225; far-liveness-f2-1213.md:18) and it ships ON; the repro read-back
+expects on=1.
+Repro fix to do (next agent): in recloud_free for far-away-sv, retry a home on "desim in flight" / "native begin -7" within the
+same step (now retries=1, waited 3 s) instead of moving on, and prefer homes with no resident live outside (ClearArea answers
+true). Then the queue/ledger/doc/selftest/gate/push/chain list of "Open" item 3 above.
