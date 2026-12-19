@@ -255504,6 +255504,201 @@
     }
   },
   {
+    "id": "stairwaitendhh-hold",
+    "bug": "A household Sim stuck in a stair wait keeps waiting: stairwaitendhh gives a walk-through (StartIgnoringObstacles) after 5 sim-min, never a reset (docs/612 §2)",
+    "fix": "ts3fixes StairDup82.cs SweArmHh/SweHhFire, switch stairwaitendhh (with stairwaitend); test-only agent command hold_stair_wait",
+    "save": "Baseline-SV-Spring (any staircase in the world)",
+    "note": "Known limit: no real stair wait lasts 5 sim-min (docs/612: no stuck-on-stairs case in any log, rerun4 off arm 9550=0), so hold_stair_wait puts an ARTIFICIAL sleeping entry for the Sim into the nearest staircase's wait list and arms ts3fixes' own household alarm (SweArmHh) on it. This exercises only the alarm, the counters and StartIgnoringObstacles; whether the timer frees a native stair traversal stays [inferred]. Off arm: stairwaitendhh off, wait >= 6 sim-min, 9550 >= 1 (would) and 9549 = 0. On arm: release, re-hold, wait, 9549 >= 1 and errors 9551 = 0. armed:false = HOLLOW. The held entry is always released in cleanup. Needs the agent with hold_stair_wait (v036rc3sh).",
+    "expect": "off: 9550 >= 1, 9549 = 0; on: 9549 >= 1, 9551 = 0; cleanup released.",
+    "steps": [
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "nothing but the hold moves the Sims",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition: the active household has a Sim",
+        "mustMatch": "[A-Z][a-z]+ [A-Z][a-z]+",
+        "hollow": "no Sims listed: nothing to hold",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        },
+        "note": "arm off",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "sim": "household:1"
+        },
+        "note": "off: hold a household wait on the nearest staircase",
+        "mustMatch": "\"armed\":\\s*true",
+        "hollow": "hold_stair_wait armed:false or no staircase: precondition missing, not a PASS",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "note": "fast: 6+ sim-min within the arm",
+        "waitS": 200,
+        "max": 400
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off: would-count after 6+ sim-min",
+        "mustMatch": "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,",
+        "hollow": "off arm 9550=0 after the wait: the alarm never fired (clock too slow or entry not asleep), proves nothing",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "release": true
+        },
+        "note": "release the off-arm hold",
+        "mustMatch": "\"released\":\\s*[1-9]",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": true
+        },
+        "note": "arm on",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "sim": "household:1"
+        },
+        "note": "on: hold again (fresh alarm)",
+        "mustMatch": "\"armed\":\\s*true",
+        "hollow": "hold_stair_wait armed:false on the on arm: precondition missing, not a PASS",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "note": "fast",
+        "waitS": 200,
+        "max": 400
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "on: walk-throughs >= 1, errors 0",
+        "mustMatch": "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "hold_stair_wait",
+        "args": {
+          "release": true
+        },
+        "note": "always release the held wait",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stairwaitend": true,
+          "stairwaitendhh": false
+        },
+        "note": "back to defaults"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "enabled": true
+        }
+      }
+    ],
+    "regexCases": {
+      "\"armed\":\\s*true": {
+        "match": [
+          "{\"armed\":true,\"sim\":\"A B\"}"
+        ],
+        "noMatch": [
+          "{\"armed\":false,\"why\":\"x\"}"
+        ]
+      },
+      "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0;"
+        ]
+      },
+      "\"released\":\\s*[1-9]": {
+        "match": [
+          "{\"released\":1}"
+        ],
+        "noMatch": [
+          "{\"released\":0}"
+        ]
+      },
+      "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;",
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=1;"
+        ]
+      },
+      "[A-Z][a-z]+ [A-Z][a-z]+": {
+        "match": [
+          "Judy Bunch"
+        ],
+        "noMatch": [
+          "no sims"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -258688,200 +258883,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "stairwaitendhh-hold",
-    "bug": "A household Sim stuck in a stair wait keeps waiting: stairwaitendhh gives a walk-through (StartIgnoringObstacles) after 5 sim-min, never a reset (docs/612 §2)",
-    "fix": "ts3fixes StairDup82.cs SweArmHh/SweHhFire, switch stairwaitendhh (with stairwaitend); test-only agent command hold_stair_wait",
-    "save": "Baseline-SV-Spring (any staircase in the world)",
-    "note": "Known limit: no real stair wait lasts 5 sim-min (docs/612: no stuck-on-stairs case in any log, rerun4 off arm 9550=0), so hold_stair_wait puts an ARTIFICIAL sleeping entry for the Sim into the nearest staircase's wait list and arms ts3fixes' own household alarm (SweArmHh) on it. This exercises only the alarm, the counters and StartIgnoringObstacles; whether the timer frees a native stair traversal stays [inferred]. Off arm: stairwaitendhh off, wait >= 6 sim-min, 9550 >= 1 (would) and 9549 = 0. On arm: release, re-hold, wait, 9549 >= 1 and errors 9551 = 0. armed:false = HOLLOW. The held entry is always released in cleanup. Needs the agent with hold_stair_wait (v036rc3sh).",
-    "expect": "off: 9550 >= 1, 9549 = 0; on: 9549 >= 1, 9551 = 0; cleanup released.",
-    "steps": [
-      {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "note": "nothing but the hold moves the Sims",
-        "waitS": 1,
-        "max": 300,
-        "setup": true
-      },
-      {
-        "cmd": "list_sims",
-        "args": {},
-        "note": "precondition: the active household has a Sim",
-        "mustMatch": "[A-Z][a-z]+ [A-Z][a-z]+",
-        "hollow": "no Sims listed: nothing to hold",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stairwaitend": true,
-          "stairwaitendhh": false
-        },
-        "note": "arm off",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "hold_stair_wait",
-        "args": {
-          "sim": "household:1"
-        },
-        "note": "off: hold a household wait on the nearest staircase",
-        "mustMatch": "\"armed\":\\s*true",
-        "hollow": "hold_stair_wait armed:false or no staircase: precondition missing, not a PASS",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "note": "fast: 6+ sim-min within the arm",
-        "waitS": 200,
-        "max": 400
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "note": "off: would-count after 6+ sim-min",
-        "mustMatch": "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,",
-        "hollow": "off arm 9550=0 after the wait: the alarm never fired (clock too slow or entry not asleep), proves nothing",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "hold_stair_wait",
-        "args": {
-          "release": true
-        },
-        "note": "release the off-arm hold",
-        "mustMatch": "\"released\":\\s*[1-9]",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stairwaitend": true,
-          "stairwaitendhh": true
-        },
-        "note": "arm on",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "hold_stair_wait",
-        "args": {
-          "sim": "household:1"
-        },
-        "note": "on: hold again (fresh alarm)",
-        "mustMatch": "\"armed\":\\s*true",
-        "hollow": "hold_stair_wait armed:false on the on arm: precondition missing, not a PASS",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "note": "fast",
-        "waitS": 200,
-        "max": 400
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
-          "args": [
-            "result"
-          ]
-        },
-        "note": "on: walk-throughs >= 1, errors 0",
-        "mustMatch": "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;",
-        "waitS": 1,
-        "max": 300
-      }
-    ],
-    "cleanup": [
-      {
-        "cmd": "hold_stair_wait",
-        "args": {
-          "release": true
-        },
-        "note": "always release the held wait",
-        "waitS": 1,
-        "max": 300
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "stairwaitend": true,
-          "stairwaitendhh": false
-        },
-        "note": "back to defaults"
-      },
-      {
-        "cmd": "autonomy",
-        "args": {
-          "enabled": true
-        }
-      }
-    ],
-    "regexCases": {
-      "\"armed\":\\s*true": {
-        "match": [
-          "{\"armed\":true,\"sim\":\"A B\"}"
-        ],
-        "noMatch": [
-          "{\"armed\":false,\"why\":\"x\"}"
-        ]
-      },
-      "would \\(stairwaitendhh off\\)\\s+9550=[1-9]\\d*,": {
-        "match": [
-          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;"
-        ],
-        "noMatch": [
-          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0;"
-        ]
-      },
-      "\"released\":\\s*[1-9]": {
-        "match": [
-          "{\"released\":1}"
-        ],
-        "noMatch": [
-          "{\"released\":0}"
-        ]
-      },
-      "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;": {
-        "match": [
-          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;"
-        ],
-        "noMatch": [
-          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=2, errors 9551=0;",
-          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=1;"
-        ]
-      },
-      "[A-Z][a-z]+ [A-Z][a-z]+": {
-        "match": [
-          "Judy Bunch"
-        ],
-        "noMatch": [
-          "no sims"
-        ]
-      }
-    }
   }
 ]
