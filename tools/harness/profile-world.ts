@@ -585,7 +585,6 @@ const gifStep = async (s: any): Promise<{ ok: boolean; result?: unknown; error?:
   console.log(`${stamp()} gif ${name}: ${line}`);
   return { ok: true, result: { gif: out, status, line } };
 };
-const keptVars: Record<string, string> = {}; // step "keep" {name: path} -> a later step's {{name}} (walk-target.ts, as repro.ts)
 let reproSeq = 0; // docs/51 §948: the step number in ts3native_reprostep ([Crash] HeapCall lines name it) and in repro.jsonl "seq"
 const reproStep = async (s: any) => {
   const seq = ++reproSeq;
