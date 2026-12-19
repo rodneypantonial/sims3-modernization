@@ -545,6 +545,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSaunaWooHooPreg value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
+    <kNpcAnimalBigPark value="True" />
+    <kOccultPopDenom value="True" />
+    <kMausoleumGhostGuard value="True" />
+    <kStrayCap value="True" />
     <kMiniHomeLot value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
