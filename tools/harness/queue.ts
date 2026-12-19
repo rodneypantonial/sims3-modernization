@@ -416,7 +416,7 @@ import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
-import { agentDbProblem, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
+import { agentDbProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
@@ -581,7 +581,7 @@ export function ourModsRefusals(j: Job): string[] {
 // launch "direct" (Apex Radiance's launcher path, Boundless Atlas docs/027 B5): the probe starts the game with -worldFile:"<save>.sims3"
 // and cycle.ts --direct only waits for that world. Refused where the job needs the menu or cannot pass the switch.
 export const isDirect = (j: Job) => j.launch === 'direct';
-export function launchRefusals(j: Job, launch = LAUNCH): string[] {
+export function launchRefusals(j: Job, launch = values['self-check'] ? 'direct' : LAUNCH) /* the self-check runs on any edition */: string[] {
   if (j.launch === undefined || j.launch === 'menu') return [];
   if (j.launch !== 'direct') return [`launch must be "direct" or "menu", not ${JSON.stringify(j.launch)}`];
   const out: string[] = [];
@@ -4181,7 +4181,7 @@ const BEFORE = join(OUT, 'bin-before');
 // first install goes back at the queue end
 const AGENT_PKG = join(ROOT, 'build', 'ts3agent.package'), AGENT_BAK = join(OUT, 'agent-before.package');
 let agentSaved = false;
-function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex')); }  // a function: the dry run calls it above this line
+function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex'), isGateQueue(file, queueJson)); }  // a function: the dry run calls it above this line
 function installAgent(src: string): string {
   const p = resolve(ROOT, src);
   if (!existsSync(p)) throw new Error(`agentPackage missing: ${src} (refused before touching the game)`);

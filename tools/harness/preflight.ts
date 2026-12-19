@@ -26,7 +26,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, rulePairs, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
 import { s3saImages } from '../extract-assemblies.ts';
-import { agentDbProblem, loadDb, packageTuning, type Build } from '../builds.ts';
+import { agentDbProblem, isGateQueue, loadDb, packageTuning, type Build } from '../builds.ts';
 import { rewindExeState } from './queue-rewind.ts';
 import { EXE as REWIND_EXE } from './rewind-smoke.ts';
 import { offlineFails } from './precheck.ts';
@@ -265,7 +265,7 @@ export function preflight(queueFile: string, o: Opts = {}): Row[] {
     try { for (const f of offlineFails(j)) add('WARN', f); } catch (e) { add('WARN', `needs: ${(e as Error).message}`); }
     // a3. agentPackage against builds.json: the same refusal queue.ts's installAgent makes at the job (2026-12-06: dry-run passed, the job refused)
     { const ap = j.agentPackage ?? top.agentPackage;
-      if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex')); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }
+      if (typeof ap === 'string' && ap && existsSync(pathIn(root, ap))) { const dbp = agentDbProblem(o.db ?? loadDb(), ap, createHash('sha256').update(readFileSync(pathIn(root, ap))).digest('hex'), isGateQueue(queueFile, top)); if (dbp.refuse) add('FAIL', `pin: agentPackage ${ap} ${dbp.text}`); } }
     // a4. §145: no per-page-in diagnostic in a queue that measures ms
     { const fp = j.fixesPackage;
       if (typeof fp === 'string' && fp && existsSync(pathIn(root, fp))) {
@@ -400,7 +400,11 @@ function selfCheck() {
       const qa = (db: Build[]) => preflight((writeFileSync(join(d, 'q3.json'), JSON.stringify({ agentPackage: 'ts3agent.package.zq', jobs: [{ id: 'p', asi: 'tested' }] })), join(d, 'q3.json')), { cwd: d, atlasRepo: d, db });
       const ent = (sha256: string) => [{ name: 'ts3agent.package.zq', kind: 'ts3agent', sha256, created: 'x' } as unknown as Build];
       assert.ok(qa(ent('0'.repeat(64))).some(r => r.level === 'FAIL' && /pin: agentPackage .* is not ts3agent\.package\.zq of builds\.json/.test(r.what)), 'sha mismatch vs builds.json FAILs');
-      assert.ok(!qa(ent(ah)).some(r => /agentPackage/.test(r.what)), 'matching sha ok'); assert.ok(!qa([]).some(r => /agentPackage/.test(r.what)), 'unregistered only warns in queue.ts: no FAIL'); }
+      assert.ok(!qa(ent(ah)).some(r => /agentPackage/.test(r.what)), 'matching sha ok'); assert.ok(!qa([]).some(r => /agentPackage/.test(r.what)), 'unregistered only warns in queue.ts: no FAIL');
+      for (const [f, top] of [['q5.json', { gateBranch: 'feature/x' }], ['release-q6.json', {}]] as const) {
+        writeFileSync(join(d, f), JSON.stringify({ ...top, agentPackage: 'ts3agent.package.zq', jobs: [{ id: 'p', asi: 'tested' }] }));
+        const bad = (db: Build[]) => preflight(join(d, f), { cwd: d, atlasRepo: d, db }).some(r => r.level === 'FAIL' && /pin: agentPackage .* not registered in builds\.json/.test(r.what));
+        assert.ok(bad([]), `${f}: an unregistered agent refuses a gate or release queue`); assert.ok(!bad(ent(ah)), `${f}: registered ok`); } }
     const lv = (rows: Row[], what: RegExp) => rows.find(r => what.test(r.what))?.level;
     const r1 = run([job({ logRequire: {
       '^atlas 0\\.3\\.21 p1=\\d+ built .*, TS3W\\.exe link stamp 0x[0-9A-F]{8}$': 1,   // stale: commit field appended

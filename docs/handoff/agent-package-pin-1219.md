@@ -1,30 +1,28 @@
 # Handoff: agent-package-pin-1219 (2026-12-19)
 
 Branch `bugfix/agent-package-pin-1219`, base `merge/rc1219d-prep-1219` @bc42f52eb, reviewed head f255df74c.
-State: WIP. Not gated: no `selftest-all.ts`, no `gate-check.ts` on this head. No game start.
+State: WIP. Not gated: no `selftest-all.ts`, no `gate-check.ts`. No game start.
 
 ## Done
 
 1. `pinWhy` (queue.ts) is anchored on `^Error: ` and exported; tested on the real stderr of an uncaught `agentRebuild` and on another uncaught error.
-2. The refusal says "(refused before touching the game)". `harnessSetupError` accepts a pin refusal also after a launch (reload), so the row is VOID and the queue stops (`stopWhy`). Only `harnessSetupError` is tested. Open: a test case for `NEVER_RAN` in verdict.ts.
+2. The refusal says "(refused before touching the game)". `harnessSetupError` accepts a pin refusal also after a launch (reload), so the row is VOID and the queue stops (`stopWhy`). Only `harnessSetupError` is tested. The `NEVER_RAN` case is tested in verdict.ts.
 6. `vanillaRefusals` lists `agentPackage` (tested). `cycle.ts --restart` throws on a vanilla start with `TS3_AGENT_PIN` (no test yet).
 
-## Open
+8. An unregistered pin refuses a gate or release queue (`isGateQueue` in builds.ts: `gateBranch`, or "release" in the file name), in `preflight.ts` and `installAgent`. Other queues still only warn. The v0.3.5 gate queues that name the agent `ts3agent.package` (release-onswitch-v035-rc1-ea, release-verify-v035-rc1-ea, save-matrix-v035-saves-1214, v035-final3-smoke-1214-ea and others) refuse now and need a registered name before a rerun.
+9. queue.ts `--self-check` no longer depends on `TS3_LAUNCH` (`launchRefusals`).
 
-3. night-plan.ts: confirmed by reading. `agentin` copies the agent into build/, queue.ts clears `TS3_AGENT_PIN` for a job without `agentPackage`, so cycle.ts rebuilds when `.built` is missing.
-   Plan: queue.ts option `--agent-package <path>`, set on every non-vanilla job without its own `agentPackage` right after `const all = parseQueue(queueJson)`; night-plan.ts passes `$a` in `runq` and in the dry run. The smoke child must get it too.
-4. Behaviour tests. The text matches in the builds.ts self-check stay until these replace them.
-   - cycle.ts: run a copy of `tools/` in a temp root with stubs for `build-agent.ts`, `build-fixes.ts` and `nointro.ts`, `TS3_USER` and `TS3_BIN` in the temp folder, `TS3_EXE` a name that does not exist and an unused `--port`. Never run the real `--restart` in a self-check: it kills the game. Cases: pin kept without `.built`, build/ with other bytes refused, installed file differing from the pin refused.
-   - queue.ts: the pin must reach the `cycle.ts --restart` child. Suggested: one helper for the three call sites that sets the pin from the job at the spawn.
-   - Mutants that must die: installed-file check `if (false)`, another env name in cycle.ts, pin cleared after install, `pinWhy` returning nothing (the new test covers the last one).
-5. PLAN.md, `docs/data/fix-ledger.jsonl`, static review and pre-mortem (AGENTS.md "Build lane quality gate").
-7. An unpinned job after a pinned one keeps the pinned agent in build/. Queues that mix a pin with no pin: the 13 `clouded-sliced-pagein-p2gc-1207*` files, each with one unpinned job last. Other queues mix two different pins, which is fine.
-   Plan: for a job without a pin, copy `AGENT_BAK` back when `agentSaved`; remove the file when build/ had none at the start. Check first whether the unpinned job relied on the pinned agent.
-8. An unregistered pin only warns. Plan: refuse in `installAgent` and `preflight.ts` when the queue has `gateBranch` or is a release queue.
+## Open (designed, no code yet)
 
-## Notes
+New module `tools/harness/agent-pin.ts` with its own `--self-check`:
 
-- queue.ts `--self-check` fails on a machine with `TS3_LAUNCH=ea` (assert at "launch direct refuses"), not caused by this branch's change; run it with the edition variables unset.
-- `bugfix/clouding-gap-rerun-1219` and `test/clouding-gap-forced-1219` contain f255df74c and need this follow-up. Repeat `git merge-tree --write-tree <branch> HEAD` on the final head.
+- `agentSlot(build, bak)` (item 7): `install(src)` backs up build/ at every change from unpinned to pinned (or notes that there was no file), copies, reads back. `release()` copies the backup back or deletes the file. queue.ts calls `release()` for a job without `agentPackage` and at the queue end (replaces `agentSaved` near the end of the file). Backing up per change, not once, keeps the package and its `.built` in step after an unpinned rebuild. The last job of the 13 mixed files (`p2gc-bp10-1207`) is a 10 min natural-play profile with no agent feature, so it does not need the pinned agent.
+- `restartPinned(pinFile, start)` (item 4): sets `TS3_AGENT_PIN` to the sha256 of the file ('' = no pin, 'missing' = no file), then calls `start()`. In queue.ts one `restartCycle(j, logFile, deadline)` uses it for the three `cycle.ts --restart` calls (grep `'--restart'`). Then drop the env lines in `installAgent` and at the job start, and the four text matches in the builds.ts self-check.
+- `pinJobs(jobs, agent)` (item 3): sets the pin on every job without its own. queue.ts option `--agent-package <path>`, applied after the `VANILLA` block (skip on vanilla); refuse a missing file or a name that is not a ts3agent.package. Pass it to the smoke child (grep `'--no-smoke', '--port'`) and add the agent's sha to `smokeKey`. night-plan.ts: `runq`, the chain dry run and the `execFileSync` dry run in the plan check; the assert `queue.ts $q "$@" > ` in its self-check changes with it. A mixed file under night-plan then runs its unpinned job on the chain's agent, as an explicit pin.
+- Behaviour tests (item 4): copy `tools/` without `harness/queues` (about 34 MB) to a temp root, stub `build-agent.ts`, `build-fixes.ts`, `nointro.ts`; `TS3_USER`, `TS3_BIN` in the temp root, `TS3_EXE` a name that does not exist. Use a small local HTTP server on a free port as `--port`: `cycle.ts` retries a refused connection for 10 s, and the server cannot reach a real probe. Start cycle.ts with async `execFile`, `spawnSync` would block the server. Never run the real `--restart`. Cases: pin kept without `.built`; build/ with other bytes refused; installed file differs (let the `build-fixes.ts` stub overwrite build/ts3agent.package, the copy read-back hides every other way); pin plus `TS3_VANILLA=1` refused.
+- Mutants to run in a scratch copy, none run yet: installed-file check `if (false)`, another env name in cycle.ts, pin cleared after install, `pinWhy` returning nothing.
 
-Next: items 3, 4, 7, 8, then 5, then `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
+## For the agent after that
+
+Item 5: PLAN.md, `docs/data/fix-ledger.jsonl`, static review, pre-mortem. Then `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
+`bugfix/clouding-gap-rerun-1219` and `test/clouding-gap-forced-1219` contain f255df74c and need this follow-up. Repeat `git merge-tree --write-tree <branch> HEAD` on the final head.

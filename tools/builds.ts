@@ -72,11 +72,12 @@ export function loadDb(path = DB_PATH): Build[] { return existsSync(path) ? JSON
 export function saveDb(db: Build[], path = DB_PATH) { writeFileSync(path, `{ "builds": [\n${db.map(b => `  ${JSON.stringify(b)}`).join(',\n')}\n] }\n`); }
 // The pinned agent file against docs/data/builds.json: the entry is found by the file's base name (as asi and ini pins), so
 // game-copy/ts3agent.package.<tag> must be registered as ts3agent.package.<tag>. '' = registered and the bytes match;
-// a registered name with other bytes refuses the job; an unregistered file only warns (older queues).
+// a registered name with other bytes refuses the job; an unregistered file only warns (older queues), but refuses a gate or release queue (strict).
 // (moved from queue.ts: preflight.ts fails a queue on the same check)
-export function agentDbProblem(db: Build[], src: string, sha256: string): { text: string; refuse: boolean } {
+export const isGateQueue = (file: string, q: any): boolean => typeof q?.gateBranch === 'string' || /(^|[-_])release([-_.]|$)/i.test(file.replace(/\\/g, '/').split('/').pop()!);
+export function agentDbProblem(db: Build[], src: string, sha256: string, strict = false): { text: string; refuse: boolean } {
   const name = src.replace(/\\/g, '/').split('/').pop()!, e = db.find(b => b.kind === 'ts3agent' && b.name === name);
-  if (!e) return { text: `not registered in builds.json as ${name}`, refuse: false };
+  if (!e) return { text: `not registered in builds.json as ${name}`, refuse: strict };
   return e.sha256 === sha256 ? { text: '', refuse: false } : { text: `is not ${name} of builds.json (sha256 ${sha256.slice(0, 12)}, registered ${e.sha256.slice(0, 12)})`, refuse: true };
 }
 
