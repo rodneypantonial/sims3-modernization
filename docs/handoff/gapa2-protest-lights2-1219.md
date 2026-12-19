@@ -1,0 +1,36 @@
+# Handoff: gapa2 protestpage MISMATCH + holidaylights HOLLOW (clouding-gap-a2-rerun1-1219)
+
+Branch bugfix/gapa2-protest-lights2-1219 from dev bugfix/gapa2-timeportal-1219 @24563313b. Worktree C:\ts3wt\gapa2-protest-lights2-1219.
+Logs: C:\ts3wt\gapa2-lights-protest-1219\probe-out\queue\clouding-gap-a2-rerun1-1219-2026-12-19-gapa2-{holidaylights-1640,protestpage-1649}-ts3native.log
+No code changed yet. Triage done, fixes below are not written.
+
+## protestpage: verdict our compare (census), not save junk
+- Lot 0x6C11003475C24E60 "Buena Vista Resort", community SmallPark (log 1271, 2046), not household; organizer NPC Lenny Shutter (3659).
+- Page-in by our hook at protest start (3736-3740: unpin why=protest start, pagein-native objects=70 vanilla=69, protest lot paged=1).
+- Then fp at=pagein objects=71 (4176) and differs ... extra Podium,ProtestBanner (4177, objdiff 4180: ids 0xFFD200F6798698A0/B0, src=native+script, new ids, not world-file ids).
+- Podium "Salutary_Speakers?_Podium" + signBannerProtestStandard are EA's ImprovedProtestSituation props, placed by the
+  situation after the page-in (the lot was born, so they could not exist before). Vanilla would place them on a loaded lot too.
+- Fix (mod code, needs EA 1.69 build): the born compare (CloudedBorn.cs, the "differs" / objdiff judge) must not count
+  objects created after the page-in by a running situation on the lot. Smallest: skip extra objects whose id is newer than
+  the page-in mark AND whose class is in the protest prop set (Podium, ProtestBanner) while an ImprovedProtestSituation names
+  the lot; log them as "situation-props n=2" instead. Not hidden in the queue regex.
+
+## holidaylights: verdict hollow repro (legit freeze cancel), harness fix
+- lights-set lot=0xF59000345CBEAE40 "Founders Keep" (3779), RcOut sliced, freeze begun, then
+  "recloud: frozen cancel lot=0xF59000345CBEAE40 step=pre-write ms=7401.0 ... why=household" (3796).
+- why=household = FpoFCancel with "run"/"queue" (a household-scope actor ran/queued on a lot object, CloudedVenues.cs:296/306)
+  or FarLotExempt true (CloudedFrozenPageOut.cs:565). The log does not name the actor (no "frozen linked" line). Active
+  household Angelista lives on Air Spray, not this lot. Correct household behaviour, not a bug.
+- Ga2LightsOut uses RcOutList directly (CloudedGapsA2.cs:91-97): no sRcJob, so the cancel answer is lost and the repro waits 60 s blind.
+- Harness fix (no mod build):
+  1. walk-target.ts keepVars: accept a regex path "/re/" on a string answer (group 1), with self-check cases.
+  2. repros.json clouded-timed-lights: step 13 keep {lot: "/lot=(0x[0-9A-F]{16})/"}; replace steps 15-17 with
+     recloud_free {path: Ts3Fixes.Fixes.CloudedBornCheck, op: "recloud:{{lot}}", accept: "^recloud: recloud out lot={{lot}} ", maxS: 180}.
+  3. recloud-free.ts: "recloud: REFUSED frozen lot cancelled (X)" -> wait 2 s, ask again until maxS, then
+     "hollow: frozen lot cancelled (X) N asks"; mutant + self-check case.
+- Open: which household reader cancels (add a DiagLine with actor name in FpoFCancel if it repeats).
+
+## Then
+Rerun queue tools/harness/queues/clouding-gap-a2-rerun3-1219.json (2 jobs). Package gapa2-timeportal-1219-ea169 only if
+the protest fix is not in; with it: new EA 1.69 build (TS3_REF_DIR=game-copy/assemblies-ea169, builds.ts add). fix-ledger,
+docs/405 pre-mortem, regexCases, dry run, selftest-all --base 75a37317a, gate, chain --after gapa2-timeportal-1219.
