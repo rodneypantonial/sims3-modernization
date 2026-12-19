@@ -119,10 +119,16 @@ namespace Ts3Fixes
         // the candidate hosts limited to T4 records that LgT4 would wake now (NPC, no Sim, off screen, past R_far). Household,
         // selected and unknown-scope Sims are never hosts (LgT4 refuses them); EA picks guests and invites as in play.
         //   npcparty-t4[:<hours>]  party in <hours> sim hours (default 2); refused when EA already has a party scheduled
+        //   floor-force  (gapb-liveness repro) one G1 wake now: the first idle T4 record LgT4 would wake, sent to the venue near the
+        //                viewers LgVenue picks, else the community lot nearest the viewers; counts wakeT4 and push / pushNo
+        //   visit-force  (gapb-liveness repro) the day's G2 draw of the first idle T4 record, made now (vDraws) and planned due now;
+        //                LgVisits wakes it at its next frame when EA's visitor limits allow (vWakes)
+        //   Both arm only records LivenessCore.ForceMay allows: held, no Sim, not household, not selected, known scope.
         public static string LivenessOp(string op)
         {
             if (op == "eventcrowd") return EcStatus();
             if (op == "away") return LaStatus();
+            if (op == "floor-force" || op == "visit-force") { try { return LgForce(op == "visit-force"); } catch (ResetException) { throw; } catch (Exception x) { return op + ": ERROR " + x.GetType().Name + ": " + x.Message; } }
             if (op == "away-venue" || op == "away-visit") { try { return LaForce(op == "away-visit"); } catch (ResetException) { throw; } catch (Exception x) { return "liveaway: op ERROR " + x.GetType().Name + ": " + x.Message; } }
             //   npcparty-away[:<hours>]  the same with the hosts limited to residents of a home that is out (farsimaway, return-table F2)
             bool awayOp = op != null && op.StartsWith("npcparty-away");
@@ -160,6 +166,61 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception x) { Exception e = x.InnerException ?? x; return (op.StartsWith("npcparty-away") ? "npcparty-away" : "npcparty-t4") + ": ERROR " + e.GetType().Name + ": " + e.Message; }
+        }
+
+        // test-only force ops (LivenessOp floor-force / visit-force): the first idle, not pending T4 record LgT4 would wake that
+        // LivenessCore.ForceMay allows (unknown scope = household: no household or no active household refuses).
+        static SimDescription LgForcePick(Household act)
+        {
+            foreach (ulong id in sFt4.Ids())
+            {
+                int dist;
+                SimDescription d = LgT4(id, out dist);
+                if (d == null || sLg.IsPending(id) || !LgIdle(id)) continue;
+                Sim c = d.CreatedSim;
+                if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) return d;
+            }
+            return null;
+        }
+
+        static string LgForce(bool visit)
+        {
+            string tag = visit ? "visit-force" : "floor-force";
+            if (!(visit ? ShortcutOn("farsimvisitt4") && Ft4On() && sFs != null && FsoLive() : LgFloorOn())) return tag + ": REFUSED switch off or far driver not live";
+            Household act = Household.ActiveHousehold;
+            Lot to = null;
+            if (visit) to = act != null ? act.LotHome : null;
+            else
+            {
+                float gap;
+                to = LgVenue(LgRadiusCm(), SimClock.HoursPassedOfDay, out gap);
+                int best = int.MaxValue;
+                if (to == null)
+                    foreach (object o in LotManager.AllLots)
+                    {   // no venue with EA demand near the viewers (run 2026-12-19): the community lot nearest the viewers
+                        Lot l = o as Lot;
+                        if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null || CbOut(l)) continue;
+                        int dc = FsDistCm(l.GetCenterPosition());
+                        if (dc < best) { best = dc; to = l; }
+                    }
+            }
+            if (to == null) return tag + ": REFUSED no " + (visit ? "household home" : "community lot");
+            SimDescription d = LgForcePick(act);
+            if (d == null) return tag + ": REFUSED no T4 record to arm (t4 " + sFt4.Count + ", viewers " + sFsViewers.Count + ")";
+            ulong id = d.SimDescriptionId;
+            long now = SimClock.CurrentTicks;
+            string who = " sim=0x" + id.ToString("X16") + " lot=0x" + to.LotId.ToString("X16");
+            if (visit)
+            {
+                int day = (int)(now / sFs.C.TicksPerDay), minute = (int)(SimClock.HoursPassedOfDay * 60f);
+                if (sLg.DrawDue(id, day)) sLg.K[LivenessCore.VDraws]++;   // the day's draw, made now
+                sLg.Plan(id, minute + Math.Max(1, sFs.C.PrebuildMin));    // inside LivenessCore.WakeNow's window from this minute
+                return tag + ": ok armed" + who + " vDraws " + sLg.K[LivenessCore.VDraws];
+            }
+            if (!LgWakeT4(d, to, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) return tag + ": REFUSED no go-live budget or no Sim built (errors " + sLg.K[LivenessCore.Errors] + ")";
+            sLg.Woke(id, now);
+            sLgForVenue[id] = to;
+            return tag + ": ok" + who + " wakeT4 " + sLg.K[LivenessCore.FWakeT4] + " push " + sLg.K[LivenessCore.FPush] + " pushNo " + sLg.K[LivenessCore.FPushNo] + " player " + sLg.K[LivenessCore.Player];
         }
 
         // far-review M4: proof that the party put-back ran. Slot 9228 (spare liveness slot, written here and nowhere else; not

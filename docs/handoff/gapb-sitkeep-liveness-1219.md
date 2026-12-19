@@ -23,3 +23,14 @@ Queue clouding-gap-b-1219 (EA, chain clouding-gaps-lenovo-1219, worktree @75a373
 2. `node tools/harness/gate-check.ts --base 75a37317a`.
 3. Chain the rerun after the running chain: `chain.ts --after clouding-gaps-lenovo-1219` with clouding-gap-b-rerun1-1219.json.
 4. autoshare the result.
+
+## Force ops built (WIP commit, agent stopped at the context cap)
+- `LivenessOp("floor-force")`: one G1 wake now (first idle, not pending T4 record LgT4 would wake; venue = LgVenue, else the community lot nearest the viewers, never a lot that is out). Counts wakeT4, push/pushNo. `LivenessOp("visit-force")`: the day's G2 draw made now (vDraws) and planned due now; LgVisits wakes it at its next frame (vWakes). Reply lines: `floor-force: ok sim=0x... lot=0x... wakeT4 N ...`, `visit-force: ok armed sim=0x... lot=0x... vDraws N`, else `<op>: REFUSED ...` (t4 and viewer counts named).
+- Scope: `LivenessCore.ForceMay(held, hasSim, household, selected, scopeKnown)`; no household or no active household = unknown scope = refused. Selftest cases + 3 mutants in LivenessCore.cs, source pin in tools/selftest/liveness/run.ts. liveness selftest PASS. No ini switch changed; no new switch (test-only ops).
+- Build: `game-copy/ts3fixes.package.gapb-rerun-1219-ea169` (sha256 prefix eee6026fcd79), builds.json row added, lineage clouding-gaps-lenovo-1219.
+
+## Still to do (next agent)
+1. Repro far-gapb-liveness-sv (repros.json; never print it whole): after the kFarSimFloorCount step, at normal speed: `reflect_call Ts3Fixes.Fixes.LivenessOp ["floor-force"]` with `until` matches `^floor-force: ok ` (everyS 10, maxS 300, `hollow`: "no T4 record or no community lot to arm the floor wake"), same for `visit-force` (`^visit-force: ok armed `); then poll `LivenessStatus` until `wakeT4 [1-9]` and `vDraws [1-9]`; drop or shorten the 4 x 240 s fast waits (one hour change is enough for the hour line, normal speed). Check the agent's reflect_call path name format against another repro first.
+2. Queue clouding-gap-b-rerun1-1219.json: add `gapb-liveness` (copy from clouding-gap-b-1219.json), both jobs `fixesPackage` -> `game-copy/ts3fixes.package.gapb-rerun-1219-ea169`, other pins as before; regexCases for any new regex on real line format (see top of this file); update `note`; dry run exit 0.
+3. fix-ledger row; repros.json entries before the sweep-* block (if new ids).
+4. selftest-all (`--base 75a37317a`, only when no other selftest-all/gate-check node runs), gate-check, push to dev, chain `gapb-rerun-1219 --after <last chain>`, autoshare, short PR #3 post (see the lane brief).

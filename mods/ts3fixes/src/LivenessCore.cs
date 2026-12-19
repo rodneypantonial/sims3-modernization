@@ -120,6 +120,13 @@ namespace Ts3Fixes
         // budget; never a player Sim. Refused: EA's path runs as before G3.
         public static bool HostWake(bool held, bool hasSim, bool player, bool unseen, bool budget) { return held && !hasSim && !player && unseen && budget; }
 
+        // Harness force ops (LivenessOp floor-force / visit-force, test-only): a T4 record may be armed only when it is held,
+        // has no Sim, is not in the active household, not selected and of known scope (unknown scope counts as household).
+        // mutant: ["force: household armed", " && !household", ""]
+        // mutant: ["force: unknown scope armed", " && scopeKnown", ""]
+        // mutant: ["force: selected armed", " && !selected", ""]
+        public static bool ForceMay(bool held, bool hasSim, bool household, bool selected, bool scopeKnown) { return held && !hasSim && !household && !selected && scopeKnown; }
+
         // G3: a far host that EA's NpcParty.RemoveInvalidHosts dropped only because it has no Sim may go back on the list.
         // wakeNow = LgHost would wake it in this same call (record held, NPC, unseen, budget): a chosen host that cannot wake
         // cancels the party. pools < 0 = not known (home lot out). celebMax = EA's forced-party limit, 0 = no forced party.
