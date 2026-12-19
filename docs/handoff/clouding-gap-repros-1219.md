@@ -16,8 +16,25 @@ Branch `test/clouding-gap-repros-1219`, from `6cab01acf`. Causes and the command
 
 **Not proven**
 - [inferred] A visit caused the claims-tied refusal. A role or service request gives the same text and ends hollow.
-- The festival blocker of the last run was an NpcParty. The command cannot end it; the step only waits 120 s (about 2 game hours). It can be HOLLOW again if a party is running.
+- The festival blocker of the last run was an NpcParty; see the next section. It can still be HOLLOW.
 - A cleared guest still on the lot can get a new visit before the next ask; the step then clears again.
 - The tied Sim could leave the lot during retries; that would read as FAIL, not HOLLOW.
 - `desimrefs: kept` is logged once per Sim, so its situation and lot can be old.
 - The vanilla arm's `festival-state` lines are compared by hand.
+
+## The festival party (second pass, 2026-12-19)
+
+Evidence from job `gap2-festival` of `clouding-gap-lenovo-1219`:
+- [verified: log] The party is an `NpcParty` at `0x6C11001CBE300EE0`, the home of Xander and Bessie Clavell. It is not on the festival lot `0x7D6F001A00D62480` (Central Park).
+- [verified: log] The repro has no save: it starts a new Sunset Valley game (Sunday 08:02), so the party object was made during the run. The first line that names it is at about 00:21 to 00:23 on the third day, after the clock jumps 08:02 to 04:00 to 00:00. Its start time is not logged; that the jump over the evening started it is [inferred].
+- [verified: log + `RcRouteLots`, `RcRouteClear`] The party alone does not refuse the lot. Xander refused it because he was routing (`route=near`) at that moment. A named Sim that is not routing passes this check.
+- [verified: log] The old job asked for the re-cloud once (one `recloud begun`) and then read the same stored answer for 97 s. It does not show that the lot stayed blocked.
+
+**Route taken:** `recloud_free` asks again every 1 to 2 s while a party Sim blocks (was about 8 s), to hit a moment between two routes. It ends nothing, the party stays, and every accept pattern and the HOLLOW rule are unchanged. The hollow text now gives the number of asks. No repro step, queue job or control arm changed, so the two arms stay comparable.
+
+**Not chosen**
+- A longer wait: case 1 was asked at 01:27 and 120 s is about 1.6 game hours, so it already ends near 03:00, the festival change. Case 3 must be out before 03:00.
+- An extra skipped day: it crosses one more evening and can start another party. EA's party schedule was not read (no IL reader on this machine's path).
+- Cloud before the evening: the lot has a pending 08:00 notice then, and never clouds.
+
+**If it is HOLLOW again on the party:** read the asks and the `recloud_free blocked` lines. If Xander routes near the lot in all of them, read EA's party schedule (`NpcParty` in `Sims3GameplaySystems.dll`) and pick a weekday without one, the same day in both arms (`clock_hour` takes `day`).
