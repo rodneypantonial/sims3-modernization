@@ -248412,7 +248412,10 @@
         },
         "max": 600,
         "mustMatch": "\"platters\":\\[\\{",
-        "note": "reads only: the group meals of the home lot and their ids, before the wait"
+        "note": "reads only: the group meals of the home lot and their ids, before the wait",
+        "keep": {
+          "platter": "platters.0.id"
+        }
       },
       {
         "cmd": "reflect_get",
@@ -248420,7 +248423,10 @@
           "path": "@type:ServingContainerGroup.ObjectId",
           "depth": 0
         },
-        "note": "which meal the IsSpoiled reads look at, before the wait"
+        "note": "which meal the IsSpoiled reads look at, before the wait",
+        "keep": {
+          "meal": ""
+        }
       },
       {
         "cmd": "set_speed",
@@ -249359,7 +249365,7 @@
           "home": true
         },
         "max": 600,
-        "mustMatch": "\"platters\":\\[\\{",
+        "mustMatch": "\"platters\":\\[\\{(?=.*\"id\":\"{{platter}}\")",
         "note": "reads only: the group meals of the home lot and their ids, after the wait"
       },
       {
@@ -249368,7 +249374,8 @@
           "path": "@type:ServingContainerGroup.ObjectId",
           "depth": 0
         },
-        "note": "which meal the IsSpoiled reads look at, after the wait"
+        "note": "which meal the IsSpoiled reads look at, after the wait",
+        "mustMatch": "^{{meal}}$"
       },
       {
         "cmd": "time",
@@ -249580,7 +249587,15 @@
           "everyS": 5,
           "maxS": 30
         },
-        "note": "census after one game day; every household plant has grown (none is still at state 0 with progress 0)"
+        "note": "census after one game day; every household plant has grown (none is still at state 0 with progress 0); mustMatch (rerun4 12-19): no household Sim reset by the load. The census right after the load read reset_household 1 in the fix arm (reference 0), and the job still PASSed because nothing judged it",
+        "mustMatch": "\"reset_household\":0[,}]"
+      },
+      {
+        "cmd": "sim_gone_load",
+        "args": {},
+        "optional": true,
+        "max": 6000,
+        "note": "diagnosis, read only (no arm): the types and frames of the Sims the load reset (reset_household 1, reset_other 25 in the fix arm, rerun4 12-19)"
       }
     ],
     "expect": "exactly four household plants with one growth alarm each, right after the load and a game day later, all four grown; the pregnancy keeps its alarm, the meal goes bad, the pregnancy reaches hour 71 and the baby is born within the day"
