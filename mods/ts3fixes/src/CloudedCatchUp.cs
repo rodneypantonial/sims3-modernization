@@ -581,6 +581,7 @@ namespace Ts3Fixes
             }
             if (op == "catchupcarry") { DiagLine(sAcLast); return sAcLast; }   // docs/clouded-mutations-objtime.md §4
             if (op == "catchupcoop") return CePlace();   // docs/403 §1b
+            if (op.StartsWith("catchupplace:")) return CpPlace(op.Substring(13));   // docs/403 §4.8 generic families
             return "clouded-catchup: unknown op " + op;
         }
 

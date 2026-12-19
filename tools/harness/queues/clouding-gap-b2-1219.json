@@ -1,5 +1,5 @@
 {
-  "note": "Gap tests B2 (2026-12-19): OFF-by-default clouding switches, rc1219d steam167 pins. Job 1 = HomesKeepOccupied. RecordSkip, HomesAtLoad and the three Generic family jobs wait for a test-package build (docs/handoff/clouding-gaps-b2-1219.md). Correctness only, rewind off.",
+  "note": "Gap tests B2 (2026-12-19): OFF-by-default clouding switches, rc1219d steam167 pins. Jobs: HomesKeepOccupied, Generic producers/decay/processes (catchupplace test op), RecordSkip, HomesAtLoad. The last five need package gapb2-1219. Correctness only, rewind off.",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "gateBranch": "test/clouding-gaps-b2-1219",
   "edition": "steam",
@@ -1312,6 +1312,231 @@
       "noMatch": [
         "ts3fixes: desimreturn: state on=1 keep=0 away=0"
       ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth):[1-9]": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:3 x"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:PvZSunFlower.SpawnSun x",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=PvZSunFlower.SpawnSun:0 x"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericProducers(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericProducers"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericProducersX"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=ChocolateFountain.OnSpoiled:1 x"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:ChocolateFountain.OnSpoiled x",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=ChocolateFountain.OnSpoiled:0 x"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericDecay(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericDecay"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericDecayX"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback):[1-9]": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:1 x"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=once:Dishwasher.DishwasherFinishedCallback x",
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=Dishwasher.DishwasherFinishedCallback:0 x"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericProcesses(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericProcesses"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedGenericProcessesX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedCatchUp"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedCatchUpCoopEggs"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHomesAtLoad(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn, kCloudedHomesAtLoad"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBorn"
+      ]
+    },
+    "cloudedborn: born-deferred-unknown-hh n=[0-9]+ held n=[0-9]+ household unknown": {
+      "match": [
+        "cloudedborn: born-deferred-unknown-hh n=36 held n=3 household unknown"
+      ],
+      "noMatch": [
+        "cloudedborn: born-deferred-unknown-hh n=x"
+      ]
+    },
+    "cloudedborn: homes-at-load unfinished lot=0x[0-9A-F]{16} why=.* scope=household": {
+      "match": [
+        "ts3fixes: cloudedborn: homes-at-load unfinished lot=0x6C11002A4B3CE340 why=move-in scope=household"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: homes-at-load unfinished lot=0x6C11002A4B3CE340 why=move-in scope=npc"
+      ]
+    },
+    "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": {
+      "match": [
+        "clouded-catchup: lot=0x0812000000000123 FAIL x"
+      ],
+      "noMatch": [
+        "clouded-catchup: lot=0x0812000000000123 mechanisms=none"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCastFill, kCloudedBorn, kCloudedVacant",
+        "ts3fixes: settings on: kCloudedBorn"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedBornX"
+      ]
+    },
+    "^OK   clouded: born version 1 Born=1 ": {
+      "match": [
+        "OK   clouded: born version 1 Born=1 Verbose=0: lot vtable +0x24 slot 0x0106528C 0x00C70320 -> born thunk, read back ok"
+      ],
+      "noMatch": [
+        "SKIP clouded: born version 1 Born=0 Verbose=0: off (Born=0)"
+      ]
+    },
+    "^OK   clouded: record skip \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": {
+      "match": [
+        "OK   clouded: record skip (create 0x939B60 at 0xC71067 gated): 1 call sites"
+      ],
+      "noMatch": [
+        "SKIP clouded: record skip (create 0x939B60 at 0xC71067 gated): 0 call sites"
+      ]
+    },
+    "^OK   clouded: record skip RecordSkip=1 version 1 ": {
+      "match": [
+        "OK   clouded: record skip RecordSkip=1 version 1 (world-file loads only; index lw/clouded/record-index-*.bin)"
+      ],
+      "noMatch": [
+        "clouded: record skip RecordSkip=0"
+      ]
+    },
+    "clouded: recskip index-written rows=[1-9]": {
+      "match": [
+        "clouded: recskip index-written rows=5120 lw/clouded/record-index-x-0123.bin"
+      ],
+      "noMatch": [
+        "clouded: recskip index-written rows=0 ",
+        "clouded: recskip index-fail rows=3 "
+      ]
+    },
+    "clouded: recskip open rows=[1-9][0-9]* measured=\\d+ skipped=[1-9]": {
+      "match": [
+        "clouded: recskip open rows=5120 measured=0 skipped=31 outstanding=31 mismatch=0 layer-ms=900"
+      ],
+      "noMatch": [
+        "clouded: recskip open rows=5120 measured=5120 skipped=0 outstanding=0 mismatch=0 layer-ms=900"
+      ]
+    },
+    "recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9]": {
+      "match": [
+        "[t] recskip: pick lots=3 skips=31 rabbithole=True written=31"
+      ],
+      "noMatch": [
+        "recskip: pick lots=3 skips=31 rabbithole=False written=31",
+        "recskip: pick lots=2 skips=9 rabbithole=True written=9"
+      ]
+    },
+    "recskip: census lots=3 equal=3 differs=0": {
+      "match": [
+        "recskip: census lots=3 equal=3 differs=0"
+      ],
+      "noMatch": [
+        "recskip: census lots=3 equal=2 differs=1"
+      ]
+    },
+    "recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1": {
+      "match": [
+        "recskip: pageout lot=0x0908001F397A8970 obj=0x00000000ABCD0001 class Bench rc=1"
+      ],
+      "noMatch": [
+        "recskip: pageout lot=0x0908001F397A8970 obj=0x00000000ABCD0001 class Bench rc=-3",
+        "recskip: pageout none"
+      ]
+    },
+    "clouded: recskip pagein lot=0x[0-9A-F]{16} io 0 load 0x1 ctx 1 created [1-9]": {
+      "match": [
+        "clouded: recskip pagein lot=0x0908001F397A8970 io 0 load 0x1 ctx 1 created 12 left 19"
+      ],
+      "noMatch": [
+        "clouded: recskip pagein lot=0x0908001F397A8970 io 0 load 0x1 ctx 1 created 0 left 31",
+        "clouded: recskip pagein lot=0x0908001F397A8970 io -10 load 0x0 ctx 0 created 0 left 31"
+      ]
+    },
+    "recskip: status rows [1-9][0-9]* .* outstanding 0 ": {
+      "match": [
+        "recskip: status rows 5120 skipped 31 outstanding 0 pagedin 32 seeked 40 refused 0 mismatch 0"
+      ],
+      "noMatch": [
+        "recskip: status rows 5120 skipped 31 outstanding 3 pagedin 28 seeked 40 refused 0 mismatch 0"
+      ]
+    },
+    "recskip: .* threw": {
+      "match": [
+        "recskip: pick threw NullReferenceException: x"
+      ],
+      "noMatch": [
+        "recskip: pick lots=3"
+      ]
+    },
+    "recskip: REFUSED": {
+      "match": [
+        "recskip: REFUSED off"
+      ],
+      "noMatch": [
+        "recskip: status rows 1"
+      ]
+    },
+    "recskip: census lot=0x[0-9A-F]{16} .* differs": {
+      "match": [
+        "recskip: census lot=0x0908001F397A8970 objects=40 expect=41 differs"
+      ],
+      "noMatch": [
+        "recskip: census lot=0x0908001F397A8970 objects=41 expect=41 equal"
+      ]
+    },
+    "clouded: recskip (save-pagein|index|pick)-fail": {
+      "match": [
+        "clouded: recskip save-pagein-fail lot=0x1 rc=-2 left=3 (x)",
+        "clouded: recskip pick-fail rows=3 lots=3"
+      ],
+      "noMatch": [
+        "clouded: recskip pick-written rows=31 lots=3"
+      ]
+    },
+    "clouded: recskip open .* mismatch=[1-9]": {
+      "match": [
+        "clouded: recskip open rows=1 measured=0 skipped=1 outstanding=1 mismatch=2 layer-ms=9"
+      ],
+      "noMatch": [
+        "clouded: recskip open rows=1 measured=0 skipped=1 outstanding=1 mismatch=0 layer-ms=9"
+      ]
     }
   },
   "independentJobs": true,
@@ -1392,6 +1617,389 @@
         "^ts3fixes: desimreturn: make failed ": 0,
         "^ts3fixes: desimreturn: tick threw ": 0,
         "clouded-desim: household-touched": 0
+      }
+    },
+    {
+      "id": "gapb2-generic-producers",
+      "note": "[forced repro] kCloudedGenericProducers (default OFF in source; ON in package gapb2-1219): repro clouded-catchup-generic-producers-sv. Proving line: clouded-catchup: lot=0x.. mechanisms=(..,)?<callback>:N. HOLLOW at 0 (no catalog item placed / alarm lost over the re-cloud). Unverified: catalog item accepts the hand-armed alarm and the alarm carry keeps it.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
+      "pinReason": "test package gapb2-1219 = rc1219d ts3fixes + catchupplace test op, five switches on; asi/ini/agent rc1219d",
+      "releaseDefaults": true,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "clouded-catchup-generic-producers-sv"
+      },
+      "timeoutMin": 60,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericProducers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(PvZSunFlower\\.SpawnSun|JunkPile\\.RollForFillUp|Tiberium\\.TryGrowth):[1-9]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0
+      }
+    },
+    {
+      "id": "gapb2-generic-decay",
+      "note": "[forced repro] kCloudedGenericDecay (default OFF in source; ON in package gapb2-1219): repro clouded-catchup-generic-decay-sv. Proving line: clouded-catchup: lot=0x.. mechanisms=(..,)?<callback>:N. HOLLOW at 0 (no catalog item placed / alarm lost over the re-cloud). Unverified: catalog item accepts the hand-armed alarm and the alarm carry keeps it.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
+      "pinReason": "test package gapb2-1219 = rc1219d ts3fixes + catchupplace test op, five switches on; asi/ini/agent rc1219d",
+      "releaseDefaults": true,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "clouded-catchup-generic-decay-sv"
+      },
+      "timeoutMin": 60,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericDecay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0
+      }
+    },
+    {
+      "id": "gapb2-generic-processes",
+      "note": "[forced repro] kCloudedGenericProcesses (default OFF in source; ON in package gapb2-1219): repro clouded-catchup-generic-processes-sv. Proving line: clouded-catchup: lot=0x.. mechanisms=(..,)?<callback>:N. HOLLOW at 0 (no catalog item placed / alarm lost over the re-cloud). Unverified: catalog item accepts the hand-armed alarm and the alarm carry keeps it.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
+      "pinReason": "test package gapb2-1219 = rc1219d ts3fixes + catchupplace test op, five switches on; asi/ini/agent rc1219d",
+      "releaseDefaults": true,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "clouded-catchup-generic-processes-sv"
+      },
+      "timeoutMin": 60,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericProcesses(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(Dishwasher\\.DishwasherFinishedCallback|Clothesline\\.ClothesAreDryCallback):[1-9]": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "clouded-catchup: lot=0x[0-9A-F]{16} FAIL": 0
+      }
+    },
+    {
+      "id": "gapb2-recordskip",
+      "note": "[repro] kCloudedRecordSkip: repro clouded-recskip-sv (job sv-clouded-recskip of clouded-recskip-1205, on rc1219d pins + package gapb2-1219). Proving lines: recskip: census lots=3 equal=3 differs=0 (x4), recskip: pick lots=3 skips=[1-9].., clouded: recskip index-written rows=[1-9]. HOLLOW at skips=0 / rows=0.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
+      "pinReason": "rc1219d release candidate, untouched builds",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.RecordSkip": 1
+      },
+      "run": {
+        "repro": "clouded-recskip-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
+        "^OK   clouded: record skip RecordSkip=1 version 1 ": 1,
+        "clouded: recskip index-written rows=[1-9]": 1,
+        "clouded: recskip open rows=[1-9][0-9]* measured=\\d+ skipped=[1-9]": 1,
+        "recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9]": 1,
+        "recskip: census lots=3 equal=3 differs=0": 4,
+        "recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1": 1,
+        "clouded: recskip pagein lot=0x[0-9A-F]{16} io 0 load 0x1 ctx 1 created [1-9]": 2,
+        "recskip: status rows [1-9][0-9]* .* outstanding 0 ": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "recskip: .* threw": 0,
+        "recskip: REFUSED": 0,
+        "recskip: census lot=0x[0-9A-F]{16} .* differs": 0,
+        "clouded: recskip (save-pagein|index|pick)-fail": 0,
+        "clouded: recskip open .* mismatch=[1-9]": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded"
+      ]
+    },
+    {
+      "id": "gapb2-homesatload",
+      "note": "[repro, proving line weak] kCloudedHomesAtLoad (ON in package gapb2-1219): repro homes-at-load-sv (docs/370 sec 216). Proving: settings on kCloudedHomesAtLoad + the mark line cloudedborn: born-deferred-unknown-hh n=N (with the switch ON only inhabited homes are deferred; compare N with an OFF run, SV OFF = about 61 home-capable lots). No arrival lines on SV (home world). HOLLOW if the line is missing. Forbids homes-at-load unfinished scope=household.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.gapb2-1219",
+      "pinReason": "rc1219d release candidate, untouched builds",
+      "releaseDefaults": true,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "homes-at-load-sv"
+      },
+      "timeoutMin": 60,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHomesAtLoad(, |$)": 1,
+        "cloudedborn: born-deferred-unknown-hh n=[0-9]+ held n=[0-9]+ household unknown": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: load-now": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedborn: saveload-roundtrip .* differs [1-9]": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "cloudedsaveload: pageone .* (in no|equal no)": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "cloudedborn: homes-at-load unfinished lot=0x[0-9A-F]{16} why=.* scope=household": 0
       }
     }
   ]

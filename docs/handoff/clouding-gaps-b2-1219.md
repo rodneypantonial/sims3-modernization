@@ -1,23 +1,16 @@
-# Handoff: clouding gap tests B2 (2026-12-19), WIP
+# Handoff: clouding gap tests B2 (2026-12-19)
 
-Branch `test/clouding-gaps-b2-1219` (worktree `.claude/worktrees/clouding-gaps-b2-1219`, from `test/clouding-gaps-b-1219` @1e2886d66d). Stopped at the context cap. Nothing built, nothing run. Queue `tools/harness/queues/clouding-gap-b2-1219.json` has ONE job, `gapb2-homeskeep` (dry-run clean: exit 0, `reach: 0 error(s)`; `gateBranch` this branch; rc1219d steam167 pins; rewind off).
+Branch `test/clouding-gaps-b2-1219`. Queue `tools/harness/queues/clouding-gap-b2-1219.json`, 6 jobs, dry-run exit 2 = 2 not-checkable WARNs (native selftest lines of gapb2-recordskip, same as the 1205 job), `reach: 0 error(s)`. Nothing run in game.
 
-## Per switch
+Test package: `node tools/setup/build-fixes.ts --on kCloudedGenericProducers,kCloudedGenericDecay,kCloudedGenericProcesses,kCloudedRecordSkip,kCloudedHomesAtLoad --name gapb2-1219 --tag gapb2-1219`, copied to `game-copy/ts3fixes.package.gapb2-1219`, `builds.ts add` (lineage `clouding-gaps-b2-1219`). asi/ini/agent stay rc1219d. Rebuild + re-add if ts3fixes source changes.
 
-| Switch | State | Proving line / counter | Next |
-|---|---|---|---|
-| kCloudedHomesKeepOccupied (`clouddesimkeep`) | JOB DONE | repro `clouded-desim-return-homeskeep-sv` (50 steps) flips it with a `patches` step; steps 8 and 42 mustMatch `^desimreturn: state on=1 keep=1 `; the job requires that line 2x plus the template's `desimreturn: removed=[1-9]` (HOLLOW when no resident was removed). `gap2-desim-return` runs `clouded-desim-return-sv`, which sets keep false: not a cover. No new package. | run it |
-| kCloudedGenericProducers / Decay / Processes | NOT BUILT, plan below | counters 9330 R / 9331 D / 9332 T exist (GenericCatchUp.cs `GcCount`) and each call shows in the `ts3fixes: clouded-catchup: lot=0x.. mechanisms=<Type.Callback>:N` line (docs/403 sec 4.8). No new counter needed. | plan below |
-| kCloudedHomesAtLoad | NOT READ past CloudedBorn.cs:748 | `CloudedHomesCore.MarkGate`; `HlOn()` = switch AND `ShortcutOn("cloudedborn")` AND `CbLive()` (CloudedHomesAtLoad.cs:25). Tunable: needs a test package with it on | read CloudedHomesAtLoad.cs for its log line; base repro = born-mark first half of `clouded-catchup-sv` |
-| kCloudedRecordSkip | NOT BUILT | repro `clouded-recskip-sv` exists. Job `sv-clouded-recskip` in `tools/harness/queues/clouded-recskip-1205.json` has the full logRequire set (`recskip: census lots=3 equal=3 differs=0` x4, `recskip: pick lots=3 skips=[1-9]...`, `clouded: recskip index-written rows=[1-9]`) and ini `Clouded.RecordSkip: 1`, `Clouded.Born: 1`. Copy it with rc1219d pins and a switch-on package; drop the template's logForbid `settings on ... kCloudedRecordSkip` row | needs package |
+| Switch | Job | Repro | Proving line | Unverified |
+|---|---|---|---|---|
+| HomesKeepOccupied | gapb2-homeskeep | clouded-desim-return-homeskeep-sv | `desimreturn: state on=1 keep=1` x2 | - |
+| GenericProducers | gapb2-generic-producers | clouded-catchup-generic-producers-sv (sunflower, junkpile, tiberium; soft place steps) | `clouded-catchup: lot=.. mechanisms=(..,)?<callback>:[1-9]` | catalog item exists (SP/Store), takes the hand-armed alarm, carry keeps it |
+| GenericDecay | gapb2-generic-decay | ...-decay-sv (terrariumdirt, chocolatespoil) | same | same |
+| GenericProcesses | gapb2-generic-processes | ...-processes-sv (dishwasher, clothesline) | same | callback may throw on an object without state (shows as `threw`) |
+| RecordSkip | gapb2-recordskip | clouded-recskip-sv | `recskip: census ... equal=3 differs=0` x4, `recskip: pick ... skips=[1-9]`, `index-written rows=[1-9]` | none new |
+| HomesAtLoad | gapb2-homesatload | homes-at-load-sv | `settings on kCloudedHomesAtLoad` + `born-deferred-unknown-hh n=..` | WEAK: no own log line on SV (no travel arrival); the effect (smaller n than OFF, about 61) is not asserted. Real proof = travel worlds (homes-at-load-china/france/su, `homes-at-load arrival why=`), needs those worlds |
 
-## Test package (RecordSkip, HomesAtLoad, Generic x3)
-A Tunable default is flipped per package, not per job: queue.ts `tuningPinMiss` checks every logRequire `settings on: kX` against the package's builds.json `tuning` (its message names `build-fixes.ts --on`). Build one low-priority test package from rc1219d with those five switches on, register `ts3fixes.gapb2-1219` in docs/data/builds.json (lineage per docs/1010), pin the five jobs to it. `tools/build-fixes.ts` does not exist at that path: `ls tools | grep -i build`. Source defaults stay OFF.
-
-## Generic family plan (new test op, ts3fixes only, no agent change)
-No shipped world holds these objects on a non-household lot with a live alarm, so a pick on SV is hollow (docs/403 says the same). Add op `catchupplace:<item>` to `CxCheck` (CloudedCatchUp.cs ~l.543, next to `catchupcoop`; copy `CePlace`, CloudedCatchUpCoop.cs:83: `CreateObjectOutOfWorld`, `FindGoodLocationNearby`, `AddToWorld` on the picked lot, refuse a household lot). Find the product in the buy catalog (`UserToolUtils.GetObjectProductListFiltered(3221225471u, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0)`, as ts3agent `Catalog()`; match `CatalogName` / `ObjectInstanceName`; create until the type name, walking BaseType, equals the row's type). Then arm the real alarm: `Delegate.CreateDelegate(typeof(AlarmTimerCallback), obj, method)` for the row callback (CloudedCore.kEndStateItems / kProducerItems), `obj.AddAlarm(1f, TimeUnit.Hours, cb, name, AlarmType.AlwaysPersisted)` (`AddAlarmRepeating` for `terrariumdirt`). AlwaysPersisted so kCloudedAlarmCarry (CloudedAlarmCarryCore.cs:19) carries it over the re-cloud; the coop's is re-made by OnStartup, a hand-armed one is not. Log `clouded-catchup: place item=<x> lot=0x.. created=<Type> placed=<bool> alarms=<CxItemAlarms>`.
-Items: R `tiberium` / `sunflower` (needs SP), `junkpile` (probably not in the catalog: reports created=none); D `terrariumdirt`, `chocolatespoil`; T `dishwasher`, `clothesline`.
-Flow: copy `clouded-catchup-coopeggs-sv` (26 steps: mark, pick, game 2, page in, place, `catchuprecloud`, two day jumps, `recloud-in`, `catchupstate`); step 14 becomes `catchupplace:<item>`; final mustMatch `clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\S*,)?<Callback>:[1-9]`. One repro per family. Job logRequire: that regex (HOLLOW at 0), `settings on: kCloudedGeneric<X>`, `scriptErrorsMax 0`, logForbid `threw=`. OFF arm (default package): the line shows the GC-9 `once:<key>` form and not the callback key, so the job can FAIL both ways.
-
-## Unverified
-Whether a catalog dishwasher / clothesline accepts a hand-armed alarm and the carry keeps it; whether kCloudedHomesAtLoad has its own log line; the exact switch-on build tool and flags. No bugs found. No switch found dead.
+Test op: `catchupplace:<item>` (CloudedCatchUpCoop.cs `CpPlace`), reached only by a harness reflect_call, refuses a household lot, prints `clouded-catchup: place item=.. created=.. placed=.. armed=.. alarms=..`.
