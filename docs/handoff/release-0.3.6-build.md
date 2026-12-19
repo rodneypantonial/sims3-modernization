@@ -88,3 +88,7 @@ Switch inventory trick: effective values = build-fixes.ts TUNING_XML (wins over 
 - Queues: `tools/harness/queues/v036-steam-v036rc2-0306.json`, `v036-ea-v036rc2-0306.json` (dry-run exit 0, regexCases present, rc0 = noMatch).
 - Ini (Steam + EA): AutShadow Enabled=1, Clouded Born=0, RouteAsync Kinds=2, RouteSnap DoorMemoX=3, WorldPrecompute WaterScanTable=1; all equal to v0.3.5.
 - Switch doc: s3-release-notes-0.3.6/v036-final-switches.md. Lenovo draft: docs/handoff/release-0.3.6-lenovo-ea-rc2.md.
+
+## Handoff 2026-12-19 (rc2 finisher 2, stopped at context cap)
+Steps 1-4, 6 done (see section above). Step 5 open: incremental `node tools/selftest-all.ts` on head (commit e609eaf86f + this one) was started, 50 PASS 0 FAIL, then waited for the selftest lock held by farobj-lot-apply-fire-1219 (pid 50444); it is killed when this agent stops. Rerun it, then `node tools/harness/gate-check.ts` (no gateWaived; waived rows only: incremental selftest, mutation records). Log of the partial run: probe-out-selftest-v036rc2.log (untracked, worktree root).
+Steam start: `cd <worktree> && TS3_PROPAGATE=0 node tools/harness/chain.ts tools/harness/queues/v036-steam-v036rc2-0306.json` (check chain.ts args first; direct queue.ts fallback: `node tools/harness/queue.ts <same file>`).
