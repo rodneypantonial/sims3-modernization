@@ -104,3 +104,9 @@ NOT done: docs (docs/686 section 36.6 + line 1275, docs/1024:141 and the rhexits
 - New repro showerpeeplan-fill (tools/harness/repros.json, last entry) and jobs v036-showerpeeplan-steam / -ea added to v036-make-queues.cjs and to tools/harness/queues/v036-{steam,ea}-v036rc2-0306.json (pins unchanged; regenerated with `v036-make-queues.cjs 0.36.371-v036rc2 v036rc2`). Step 2: rerun the script with the rc3 version/tag (jobs and read-backs come with it; it still needs the Judy Bunch / BathtubShowerModern world = Baseline-SV-Spring, not run yet).
 - hookbodies: rc3 SlotHook change (RhExitShare.cs:177) made `RxsSlotHook.SlotHook` a changed body; allow.txt lines added (SlotHook@v0.3.5, @06fe70f0b4, MountHook@06fe70f0b4). NOT approved by Rodney as an allowance; alternative: keep SlotHook_v035. PASS against 06fe70f0b4 and v0.3.5. release/v035-final-6 is remote-only here: pass the commit.
 - docs/1032 already names 06fe70f0b4 (no 429e60cb16 in it).
+
+## Handoff 2026-12-19 (rc3 step 2: built, registered, queues made; nothing pushed)
+- SlotHook: allow.txt lines removed, RxsSlotHook.SlotHook_v035 kept (RhExitShare.cs), docs/1032 updated. hookbodies PASS vs v0.3.5 and 06fe70f0b4 (14 kept, 32 allowed); ssremap --tag v035 against the DLL extracted from the published package (sha 0140b3c5): 14 kept bodies match and are unique.
+- Source commit of the builds: a77688de25 (native 0.36.372-v036rc3). Sets v036rc3-steam167 / -ea169 in main game-copy, 8 builds.json rows (lineage release-v036, --no-repin), builds.ts check OK each, v036-verify.cjs OK both.
+- Queues: tools/harness/queues/v036-{steam,ea}-v036rc3-0306.json (rc2 files removed), dry-run exit 0, regexCases present.
+- Ini vs v0.3.5: Steam only Cleanup.RetiredModules 1 (new); EA also the EA zeroing rows and ThreadStack.Skip 0x76C360, EaCrashFixes/ImageGuard keys. No clouding, Born=0, SaveWrite 1.

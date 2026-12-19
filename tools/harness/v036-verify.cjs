@@ -1,5 +1,5 @@
 // Read-back of the shipped files: node tools/harness/v036-verify.cjs <set-suffix e.g. v036rc3-steam167> [version e.g. 0.36.372-v036rc3]
-const fs = require('fs'); const g = '../../../game-copy/'; const s = process.argv[2]; const tag = s.split('-')[0]; const ver = process.argv[3] || '0.36.371-' + tag;
+const fs = require('fs'); const g = '../../../game-copy/'; const s = process.argv[2]; const tag = s.split('-')[0]; const ver = process.argv[3] || '0.36.372-' + tag;
 const pkg = fs.readFileSync(g + 'ts3fixes.package.' + s).toString('latin1');
 const xml = pkg.slice(pkg.indexOf('<?xml'), pkg.lastIndexOf('</base>') + 7);
 const kv = [...xml.matchAll(/<(k\w+) value="([^"]*)"/g)].map(m => [m[1], m[2]]);
