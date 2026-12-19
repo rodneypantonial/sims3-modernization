@@ -342334,10 +342334,11 @@
           "path": "Ts3Fixes.Fixes.FarReproCheck",
           "op": "tied-recloud-arm",
           "accept": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
-          "maxS": 60
+          "maxS": 60,
+          "clearKept": true
         },
         "max": 600,
-        "note": "control: the same lot is asked again; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only"
+        "note": "control: the same lot is asked again; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only; clearKept: a Sim the visit of the tied Sim keeps (gap2-claims-tied 12-19: host Jamie Jolina) is ended too"
       },
       {
         "cmd": "reflect_call",
