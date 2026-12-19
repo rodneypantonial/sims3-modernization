@@ -227789,12 +227789,18 @@
         "waitS": 1
       },
       {
+        "cmd": "clock_hour",
+        "args": { "hour": 13 },
+        "waitS": 1,
+        "note": "setup (2026-12-19): venues are open at 13:00 (VisitCommunityLot.SharedVisitVenueTests hours of operation); the load hour decides otherwise"
+      },
+      {
         "cmd": "sim_visit_lot",
-        "args": {
-          "lot": "visitable"
-        },
+        "args": { "lot": "visitable", "autonomous": false },
+        "mustMatch": "\"queued\":true",
+        "hollow": "no community lot the active Sim may visit was queued (visit test refused every lot, or the queue refused it)",
         "waitS": 5,
-        "note": "lot visitable (nearest community lot the Sim may visit; the hard-coded name Deep-Fried Diner matched no lot on Baseline-BP, 2026-12-19, now a HOLLOW). The active Sim's own visit: the venue becomes the active Sim's lot (EA's getter: local autonomy for its townies)"
+        "note": "lot visitable, player-directed (2026-12-19: autonomous true made SharedVisitTests refuse every lot for a selectable Sim below AutonomyLevel.Max, 'no community lot whose visit test passes'). The venue becomes the active Sim's lot (EA's getter: local autonomy for its townies); the repro runner of profile-world has no keep, so the arrival check below is not tied to the venue name"
       },
       {
         "cmd": "set_speed",
@@ -227810,12 +227816,16 @@
         "waitS": 1
       },
       {
-        "cmd": "sim_visit_lot",
-        "args": {
-          "lot": "home"
-        },
+        "cmd": "sim_where",
+        "args": {},
+        "until": { "cmd": "sim_where", "args": {}, "all": [{ "path": "lot", "matches": "." }, { "path": "routing", "equals": false }, { "path": "standing", "equals": true }], "everyS": 10, "maxS": 60, "hollow": "the active Sim never stood still on a lot after the queued visit (precondition: the loops start while the player is there)" },
+        "note": "precondition: the Sim has finished its trip (not routing, standing, on a lot) before the loops are timed. The counters are session-wide; the venue is not named (no keep in profile-world), so this proves the visit ran, not which lot"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {},
         "waitS": 5,
-        "note": "the player leaves: the townies' flags stay true (stale)"
+        "note": "the player leaves (Sim.MakeSimGoHome; sim_visit_lot home was refused by the own-lot gate): the townies' flags stay true (stale)"
       },
       {
         "cmd": "set_speed",
