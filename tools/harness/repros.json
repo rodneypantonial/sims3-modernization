@@ -374580,7 +374580,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         }
       },
       {
@@ -374867,7 +374872,12 @@
           },
           "everyS": 3,
           "maxS": 300,
-          "hollow": "the time statue lot 0x5DE50055482D9E50 could not be re-clouded after the trip-2 arrival"
+          "hollow": "the time statue lot 0x5DE50055482D9E50 could not be re-clouded after the trip-2 arrival",
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         },
         "hollow": "the time statue lot could not be re-clouded",
         "note": "force (2026-12-20): the trip-2 arrival paged the statue lot in before the pass (venue queue VisitCommunityLotLabLecture, a third-party mod interaction), so the pass saw born-lots=0; re-cloud it (Oasis Landing time statue lot, rerun2 log) so the forced pass below finds it born"
@@ -374906,7 +374916,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         }
       },
       {
@@ -375002,7 +375017,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         }
       },
       {
@@ -375031,7 +375051,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         }
       },
       {
@@ -375109,7 +375134,12 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          }
         }
       }
     ],

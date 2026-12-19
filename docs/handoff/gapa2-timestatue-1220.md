@@ -16,3 +16,7 @@ Verdict (part 1): hollow repro + verify timing race, NOT our bug. Source logs: C
 
 ## Unproven
 - Recloud of the statue lot may be refused (venue/lecture Sims on it); CwtRowOf of a re-clouded lot must carry the statue type bits (row written at re-cloud mark) or the pass gives born-lots=0 again: both show as HOLLOW with clear lines. Lot id taken from the rerun2 log (world lot ids are stable per world).
+
+## Part 3 (2026-12-20, finish)
+- wait-progress lint (rule 22) made the dry-run fail: added `until.progress {cmd time, path minutes_total, maxS 300}` to the 6 reflect_call verify/build/recloud untils (#13 #27 #29 #35 #36 #40); dry run exit 0. docs/403 entry added (gapa2-timestatue-1220 section).
+- Gate base: branch sits on gap2-rerun3 tip 834bfa153 (not on master), so `--base 75a37317a` counts rerun3's 14 inherited native/mods files and demands a builds.json row for this lane (none: no code change here). Gate this lane with `--base 834bfa153`.
