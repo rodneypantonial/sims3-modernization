@@ -5856,4 +5856,5 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 Test-audit rule 30 judged one sweep queue alone (`--queues`); now `--with` joins it to the default set, baseline regenerated (3 known uncovered features). Handoff: docs/handoff/sweep-coverage-1217.md.
 
 ## 2026-12-19 forced clouding repros: situation_clear (test/clouding-gap-forced-1219)
+- Repros festival and claims-tied rewritten with the harness step `recloud_free` (2026-12-19, not run): `docs/handoff/clouding-gap-repros-1219.md`, queue `clouding-gap-lenovo-rerun2-1219`; repin the agent to the combined EA build first.
 Agent command that ends or polls the visits on an NPC lot is built and selftested, not run in game (docs/51 section 869). Next: the claims-tied and festival repros and the queue, steps in docs/handoff/clouding-gap-forced-1219.md.

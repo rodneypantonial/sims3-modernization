@@ -1,0 +1,84 @@
+// repro.ts step "recloud_free" {path, op, accept, maxS?}: asks for one re-cloud and removes the NPC visits that refuse it, so a
+// repro reaches its own check (docs/handoff/clouding-gap-repros-1219.md). A blocker that stays is "hollow: ...", never a pass.
+//   Blockers: "a role, situation or service refers to the lot" (visits on that lot) and "a Sim a running situation names routes to
+//   the lot: sim=X" (X's visit, on the lot of its last "desimrefs: kept" line). Both go through the agent command situation_clear,
+//   which ends VisitSituation only and refuses household, selected and unknown-scope Sims and every NpcParty.
+//   A party is never ended: the step asks again until maxS (default 60 s), then hollow.
+//   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
+import { strict as assert } from 'node:assert';
+
+export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms: number): Promise<unknown>; now(): number; out(l: string): void; log(): string }
+const ON_LOT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): a role, situation or service refers to the lot/;
+const ROUTES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim a running situation names routes to the lot: sim=(.+?) route=/;
+const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] };
+const KEEP_MEMO_MS = 6000; // DH.kKeepMemoS is 5 s: an earlier "keeps" answer is reused that long
+
+export function keptAt(log: string, sim: string): { type: string; lot: string } | null {
+  let r: { type: string; lot: string } | null = null;
+  for (const m of log.matchAll(/desimrefs: kept sim=(.+?) situation=(\S+) lot=(0x[0-9A-F]{16}) /g)) if (m[1] === sim) r = { type: m[2], lot: m[3] };
+  return r;
+}
+
+export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
+  const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
+  let last = 'no answer', why = '';
+  while (io.now() < end) {
+    const b = await io.ag('reflect_call', { path: a.path, args: [a.op] });
+    if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
+    do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); }
+    while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
+    const onLot = ON_LOT.exec(last), routes = ROUTES.exec(last);
+    // mutant: ["a blocked re-cloud passes", "if (!onLot && !routes)", "if (true)"]
+    if (!onLot && !routes) return new RegExp(a.accept).test(last) ? { ok: true, result: last } : hollow(`${last} (accept ${a.accept})`);
+    const at = onLot ? { type: '?', lot: onLot[1] } : keptAt(io.log(), routes![1]);
+    if (!at) return hollow(`${last}; no "desimrefs: kept" line names the Sim's situation`);
+    const args = { lot: at.lot, ...(routes ? { sim: routes[1] } : {}) };
+    const p = (await io.ag('situation_clear', { ...args, poll: true }));
+    if (!p?.ok) return hollow(`situation_clear: ${p?.error}`);
+    io.out(`recloud_free blocked: ${last} | ${at.type} ${JSON.stringify(p.result).slice(0, 600)}`);
+    const party = /Party/.test(at.type) || (p.result.listed_types ?? []).some((t: string) => /Party/.test(t));
+    why = `${at.type} listed ${JSON.stringify(p.result.listed_types)}`;
+    if (!party) {
+      // mutant: ["a refused clear is ignored", "if (p.result.refused !== 0", "if (false"]
+      if (p.result.refused !== 0 || p.result.errors !== 0) return hollow(`situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`);
+      if (p.result.found === 0 && onLot) return hollow(`${last}; no visit on the lot (a role, a service request or ${why})`);
+      const c = await io.ag('situation_clear', args), x = c?.result;
+      // mutant: ["a visit that stays counts as ended", "x.still_listed !== 0", "false"]
+      if (!c?.ok || x.refused !== 0 || x.errors !== 0 || x.still_listed !== 0 || x.exited !== x.found) return hollow(`visit not ended: ${JSON.stringify(x ?? c?.error).slice(0, 600)}`);
+      io.out(`recloud_free cleared: lot=${at.lot} found=${x.found} exited=${x.exited} listed=${x.listed} guests=${x.guests_on_lot}`);
+    }
+    // mutant: ["asks again inside the 5 s keep memo", "if (routes) await io.sleep(KEEP_MEMO_MS)", "if (false) await io.sleep(KEEP_MEMO_MS)"]
+    if (routes) await io.sleep(KEEP_MEMO_MS);
+  }
+  return hollow(`still blocked after ${a.maxS ?? 60} s: ${last}; ${why}`);
+}
+
+async function selfCheck() {
+  const L = '0x6C11001CBF267060', H = '0x6C11001CBE300EE0';
+  const out = `recloud: recloud out lot=${L} objects=3`, ref = `recloud: recloud refused lot=${L}: a role, situation or service refers to the lot`;
+  const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
+  const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
+  const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
+  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string } = {}) => {
+    let t = 0, i = -1; const calls: any[] = [], asked: number[] = [];
+    const r = await recloudFree({ path: 'P', op: 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30 }, { now: () => t, out: () => {}, log: () => o.log ?? '', sleep: async ms => { t += ms; },
+      ag: async (cmd, args: any) => {
+        if (cmd === 'situation_clear') { calls.push(args); return { ok: true, result: { ...ok, ...o.clear, ...(args.poll ? { exited: 0 } : {}) } }; }
+        if (args.args[0] === 'recloud-poll') return { ok: true, result: answers[Math.min(i, answers.length - 1)] };
+        i++; asked.push(t); return { ok: true, result: 'recloud: begun op' };
+      } });
+    return { r, calls, asked };
+  };
+  let x = await run([out]); assert.equal(x.r.result, out); assert.equal(x.calls.length, 0, 'nothing blocked, nothing cleared');
+  x = await run([ref, out]); assert.equal(x.r.result, out); assert.deepEqual(x.calls, [{ lot: L, poll: true }, { lot: L }]);
+  x = await run([ref], { accept: '^recloud: recloud (out|refused) lot=' }); assert.match(x.r.error!, /^hollow: still blocked/, 'a blocker never matches accept');
+  x = await run([ref], { clear: { refused: 1, refused_why: ['household'] } }); assert.match(x.r.error!, /^hollow: situation_clear refused/); assert.equal(x.calls.length, 1, 'a refusal ends nothing');
+  x = await run([ref], { clear: { found: 0, listed_types: [] } }); assert.match(x.r.error!, /no visit on the lot/);
+  x = await run([ref, out], { clear: { still_listed: 1 } }); assert.match(x.r.error!, /^hollow: visit not ended/);
+  x = await run([near, out], { log: kept('VisitSituation') }); assert.equal(x.r.result, out); assert.deepEqual(x.calls[1], { lot: H, sim: 'Xander Clavell' }); assert.ok(x.asked[1] - x.asked[0] > 5000, 'past the keep memo');
+  x = await run([near], { log: kept('NpcParty') }); assert.match(x.r.error!, /^hollow: still blocked.*NpcParty/); assert.ok(x.calls.every(c => c.poll), 'a party is never cleared');
+  x = await run([near]); assert.match(x.r.error!, /no "desimrefs: kept" line/);
+  x = await run([`recloud: recloud refused lot=${L}: household`]); assert.match(x.r.error!, /^hollow: .*household/);
+  console.log('recloud-free self-check OK');
+}
+if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }

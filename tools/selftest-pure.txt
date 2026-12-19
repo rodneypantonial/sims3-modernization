@@ -313,6 +313,7 @@ tools/harness/proof-chart.ts SLOW
 tools/harness/quiet-window.ts SLOW
 tools/harness/read-chain.ts SLOW
 tools/harness/recloud-all.ts SLOW
+tools/harness/recloud-free.ts
 tools/harness/regex-intersect.ts SLOW
 tools/harness/release-numbers.ts SLOW
 tools/harness/repin.ts SLOW

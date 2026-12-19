@@ -17,6 +17,7 @@ import { logTail, stallGuard, watchGame } from './game-alive.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { recloudAll } from './recloud-all.ts';
+import { recloudFree } from './recloud-free.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
@@ -242,6 +243,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
+    : s.cmd === 'recloud_free' // one re-cloud, the NPC visits that refuse it ended first (recloud-free.ts)
+    ? await recloudFree(args, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`), log: () => logTail(1 << 24, logStart) })
     : s.cmd === 'walk_target' // a routable Go Here target on the made lot, route-tested first (walk-target.ts)
     ? await walkTarget(args, { ag, log: l => console.log(`${stamp()} ${l}`), now: Date.now })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
@@ -291,8 +294,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does
-  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
-  const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));
+  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = (s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
+  const walkHollow = (s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error));
   if (!res.ok && !s.optional && !s.until) { if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
