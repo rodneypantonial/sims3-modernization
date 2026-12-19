@@ -96,7 +96,7 @@ namespace Ts3Agent
             return r;
         }
 
-        // every Sim the visit and its child states refer to: their Sim fields and collections, forced and own interactions. Unset fields are no Sim.
+        // every Sim the visit and its child states refer to: their Sim fields and collections, forced and own interactions, walk style requests. Unset fields are no Sim.
         static List<object> ScSims(Situation top)
         {
             List<object> r = new List<object>();
@@ -109,10 +109,19 @@ namespace Ts3Agent
                     LcAddSims(r, i.InstanceActor);
                     LcAddSims(r, i.Target as Sim);
                 }
-                IEnumerable forced = LcGet(s, "mForcedInteractions") as IEnumerable;
-                if (forced != null) foreach (object pair in forced) LcAddSims(r, LcGet(pair, "First"));
+                object walk = ScPart(s, "mWalkStyleRequestHelper"), forced = ScPart(s, "mForcedInteractions");
+                if (walk != null) LcAddSims(r, ScPart(ScPart(walk, "mWalkStyleRequests"), "mKeys"));
+                if (forced != null) foreach (object pair in (IEnumerable)forced) LcAddSims(r, ScPart(pair, "First"));
             }
             return r;
+        }
+
+        // LcGet, but a missing field throws: a Sim list that is not found must refuse, not read as empty
+        static object ScPart(object o, string name)
+        {
+            FieldInfo f = LcF(o.GetType(), name);
+            if (f == null) throw new McpException("no field " + o.GetType().Name + "." + name);
+            return f.GetValue(o);
         }
     }
 }
