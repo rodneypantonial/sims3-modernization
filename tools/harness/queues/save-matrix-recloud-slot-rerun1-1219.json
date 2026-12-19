@@ -1,5 +1,5 @@
 {
-  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Pinned to set clouding-combined-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only. Job sv-savecomplete-recloud-slot: step 15 now recloud_free.",
+  "note": "save-matrix-recloud-slot-1219-ea (NOT RUN): save matrix for the per-op re-cloud answers (CloudedSaveAll.cs ScStep, docs/405 §10). Pinned to set clouding-combined-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). Job sv-save-epvenue-pending-slot: a save while a new-game EP venue lot waits in EvrStep. Correctness only. Job sv-savecomplete-recloud-slot: step 15 now recloud_free. Jobs 1-2: save-matrix.ts --recloud-first (a lot out before the first case, else hollow). Jobs 4-5 as in the source queue.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
   "gateBranch": "test/clouding-gap2-rerun-1219",
@@ -486,6 +486,72 @@
   },
   "jobs": [
     {
+      "id": "sv-savematrix-recloud-slot",
+      "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-SV-Spring",
+      "run": {
+        "matrix": [
+          "--recloud-first"
+        ]
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "minCounters": 79,
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
+      },
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "logForbid": {
+        "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
+      },
+      "rerunOf": "save-matrix-recloud-slot-1219-ea sv-savematrix-recloud-slot (hollow: no lot out, every save-report carried=0; now --recloud-first, hollow if no lot goes out)"
+    },
+    {
+      "id": "bp-savematrix-recloud-slot",
+      "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Overwrite and back-to-back save again while the lots of the save before may still wait for their re-cloud. Pass: every case, 0 crashes, 0 script errors, lots were out at a save.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "matrix": [
+          "--recloud-first"
+        ]
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "minCounters": 79,
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
+      },
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "logForbid": {
+        "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
+      },
+      "rerunOf": "save-matrix-recloud-slot-1219-ea bp-savematrix-recloud-slot (hollow: no lot out, every save-report carried=0; now --recloud-first, hollow if no lot goes out)"
+    },
+    {
       "id": "sv-savecomplete-recloud-slot",
       "needs": [
         "deferrableHomes"
@@ -572,6 +638,166 @@
       "stopQueueOnFail": true,
       "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "rerunOf": "save-matrix-recloud-slot-1219-ea sv-savecomplete-recloud-slot (hollow: step 15 one-shot re-cloud refused by Monika Morris VisitSituation)"
+    },
+    {
+      "id": "sv-save-in-recloud-slot",
+      "note": "[est 20 min] Save in the middle of a re-cloud drop (a residential lot): the lot is whole in the saved file and after a reload without our page files.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 55,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.SaveLoad": 1
+      },
+      "run": {
+        "repro": "clouded-save-during-pageout-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=save": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "^ts3fixes: save-guard: lot=0x": 0,
+        "\\(save refused: EA keeps the old file\\)": 0,
+        "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "scriptErrorsReport": [
+        "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
+      ],
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
+    },
+    {
+      "id": "sv-travel-in-recloud-slot",
+      "note": "[est 22 min] Travel save in the middle of a re-cloud drop: the home world file holds the whole lot.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 59,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.SaveLoad": 1
+      },
+      "run": {
+        "repro": "clouded-travel-during-pageout-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=travel": 1
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "cloudedsaveload: ERROR": 0,
+        "cloudedsaveload: .*threw": 0,
+        "clouded: saveload defer-match NO": 0,
+        "cloudedsaveload: household deferred [1-9]": 0,
+        "cloudedsaveload: household check (unknown|unavailable)": 0,
+        "clouded: saveload defer-list-fail": 0,
+        "cloudedsaveload: mark refused source": 0,
+        "clouded: saveload source snapshot FAILED": 0,
+        "SKIP clouded: saveload source recorder": 0,
+        "clouded: saveload reserve-refused no-ids=[1-9]": 0,
+        "clouded: saveload reserve-refused no-ids=0 full=[1-9]": 0,
+        "clouded: identity remap-fail": 0,
+        "clouded: identity collisions=[1-9]": 0,
+        "\\(travel: cannot be refused, written without their objects": 0,
+        "^ts3fixes: save-guard: lot=0x": 0,
+        "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "scriptErrorsReport": [
+        "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
+      ],
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "sv-save-epvenue-pending-slot",

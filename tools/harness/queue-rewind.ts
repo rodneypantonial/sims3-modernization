@@ -74,7 +74,8 @@ export function rewindBlock(j: any, vanilla = false, steps?: any[]): string {
 // there, then it runs its own steps (--steps cut:); later jobs rewind and run only their own steps. cut = the longest step prefix
 // all members share that ends right after a hard picker_play (in world, live; for the born repros the born game's Play).
 // A step's "note" is not part of the comparison; clouded_sweep and delete_scratch (files outside the game) end the candidates.
-const stepKey = (s: any) => JSON.stringify(s, (k, v) => (k === 'note' ? undefined : v));
+// note and progress (an until's read-only stall watch) never change the game state a snapshot holds (queue-wiring-selftest 2026-12-19: a progress key split clouded-native-defer-sv off)
+const stepKey = (s: any) => JSON.stringify(s, (k, v) => (k === 'note' || k === 'progress' ? undefined : v));
 export function playCuts(steps: any[]): number[] {
   const out: number[] = [];
   for (const [i, s] of steps.entries()) { if (s?.cmd === 'clouded_sweep' || s?.cmd === 'delete_scratch') break; if (s?.cmd === 'picker_play' && !s.soft) out.push(i + 1); }
