@@ -13,6 +13,11 @@
 //   clearKept (a control step, after the tie under test is cleared): "a household lives here (desim kept: keep X; ...)" where X's
 //   last "desimrefs: kept" line names a situation is cleared as a route blocker (X's visit, situation_clear refuses household);
 //   without clearKept that refusal is the answer under test (gap2-claims-tied 12-19: Erin's visit kept host Jamie Jolina).
+//   "native begin -7" (clouded.cpp: a page-in in flight, lot already out or set full) and "desim kept: desim in flight N" clear on
+//   a later ask: the same home is asked again after 3 s, up to 3 times, then (on a list) it goes last and the next home is asked.
+//   settleS (gap2-far-away 12-20): an out home whose resident is on or heading to it pages back in by design (CloudedBorn must-load,
+//   UnloadDesim.cs:113/120); the step waits settleS after "recloud out lot=X" and, on "recloud in-why lot=X" in the log, asks the
+//   next home of the list, each home once. Every home tried: the last answer goes to accept, as before (the repro's gate counts).
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
@@ -25,6 +30,10 @@ const TIED_USES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a tied Sim uses
 const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] };
 const PARTY_MS = 1000; // a party names its Sim the whole time: only the end of the route helps, so ask often
 const KEEP_MEMO_MS = 6000; // DH.kKeepMemoS is 5 s: an earlier "keeps" answer is reused that long
+export const TRANSIENT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): (native begin -7 |a household lives here \(desim kept: desim in flight \d+\))/;
+const TRANSIENT_TRIES = 3, TRANSIENT_MS = 3000;
+// page-in lines of a lot ('recloud in-why lot=X why=...'): their count and the newest reason
+export const inWhy = (log: string, lot: string) => { const m = [...log.matchAll(new RegExp(`recloud in-why lot=${lot} why=([^\r\n]*)`, 'g'))]; return { n: m.length, why: m.at(-1)?.[1] ?? '?' }; };
 
 export function keptAt(log: string, sim: string): { type: string; lot: string } | null {
   let r: { type: string; lot: string } | null = null;
@@ -32,10 +41,20 @@ export function keptAt(log: string, sim: string): { type: string; lot: string } 
   return r;
 }
 
-export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number; clearKept?: boolean }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
+export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number; clearKept?: boolean; settleS?: number }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
   const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
   let last = 'no answer', why = '', asks = 0, holder = '', op = a.op;
   const skipped: string[] = [];
+  let tries = 0, snap = '';
+  // the home that answered goes last and the next one is asked; false when every home of the list was tried once
+  const rotate = (lot: string, why: string) => {
+    const ids = op.startsWith('recloud:') ? op.slice(8).split(',') : [];
+    // mutant: ["a rotation runs without bound", "skipped.length + 1 >= ids.length", "false"]
+    if (!ids.includes(lot) || skipped.length + 1 >= ids.length) return false;
+    skipped.push(`${lot} ${why}`); op = `recloud:${[...ids.filter(i => i !== lot), lot].join(',')}`; tries = 0;
+    io.out(`recloud_free skip: ${lot} (${why}), next home ${op.slice(8, 26)}`);
+    return true;
+  };
   while (io.now() < end) {
     const b = await io.ag('reflect_call', { path: a.path, args: [op] });
     // another re-cloud holds the single slot (the release ep-venue job retries and frees it between tries): wait, then ask again
@@ -44,9 +63,15 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     if (busy) { holder = busy; await io.sleep(1000); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
     holder = '';
     if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
-    asks++;
+    asks++; if (a.settleS) snap = io.log();
     do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); } // selftest-pure-ok: injected clock, the self-check passes a fake one
     while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
+    const tr = TRANSIENT.exec(last);
+    if (tr) {
+      // mutant: ["a transient refusal is the answer", "if (tr) {", "if (false) {"]
+      if (++tries < TRANSIENT_TRIES) { io.out(`recloud_free transient: ${last} | ask again (${tries})`); await io.sleep(TRANSIENT_MS); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
+      if (rotate(tr[1], tr[2].trim())) continue;
+    }
     const tied = TIED.exec(last)?.[1] ?? TIED_USES.exec(last)?.[1];
     if (tied) {
       const members = (await io.ag('household_where'))?.result?.members;
@@ -62,7 +87,16 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     // mutant: ["a kept Sim is cleared without clearKept", "a.clearKept ? KEPT.exec(last)", "KEPT.exec(last)"]
     const routes = ROUTES.exec(last) ?? (a.clearKept ? KEPT.exec(last) : null);
     // mutant: ["a blocked re-cloud passes", "if (!onLot && !routes)", "if (true)"]
-    if (!onLot && !routes) return new RegExp(a.accept).test(last) ? { ok: true, result: last } : hollow(`${last} (accept ${a.accept})`);
+    if (!onLot && !routes) {
+      const out = /^recloud: recloud out lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
+      if (out && a.settleS) {
+        await io.sleep(a.settleS * 1000); // selftest-pure-ok: injected clock, the self-check passes a fake one
+        const now = inWhy(io.log(), out);
+        // mutant: ["a home that paged back in counts", "now.n > inWhy(snap, out).n", "false"]
+        if (now.n > inWhy(snap, out).n && rotate(out, `paged back in: ${now.why}`)) continue;
+      }
+      return new RegExp(a.accept).test(last) ? { ok: true, result: last } : hollow(`${last} (accept ${a.accept})`);
+    }
     const at = onLot ? { type: '?', lot: onLot[1] } : keptAt(io.log(), routes![1]);
     if (!at) return hollow(`${last}; no "desimrefs: kept" line names the Sim's situation`);
     const args = { lot: at.lot, ...(routes ? { sim: routes[1] } : {}) };
@@ -77,11 +111,8 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
         // a blocker we may not end (household or unknown-scope lot, e.g. a GoHereWithSituation on a community venue, gap2-far-away
         // 12-19): the refused home goes last and the next home of the list is asked; every home refused once = hollow naming each
         const r = `situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`;
-        const ids = op.startsWith('recloud:') ? op.slice(8).split(',') : [], lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
-        // mutant: ["a refused blocker skips without bound", "skipped.length + 1 >= ids.length", "false"]
-        if (!lot || !ids.includes(lot) || skipped.length + 1 >= ids.length) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
-        skipped.push(`${lot} ${r}`); op = `recloud:${[...ids.filter(i => i !== lot), lot].join(',')}`;
-        io.out(`recloud_free skip: ${lot} (${r}), next home ${op.slice(8, 26)}`);
+        const lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
+        if (!lot || !rotate(lot, r)) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
         continue;
       }
       if (p.result.found === 0 && onLot) return hollow(`${last}; no visit on the lot (a role, a service request or ${why})`);
@@ -104,9 +135,9 @@ async function selfCheck() {
   const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
   const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
   const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
-  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean } = {}) => {
+  const run = async (answers: string[], o: { clear?: object; log?: string | (() => string); settleS?: number; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean } = {}) => {
     let t = 0, i = -1; const calls: any[] = [], asked: number[] = [], ops: string[] = [];
-    const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30, clearKept: o.clearKept }, { now: () => t, out: () => {}, log: () => o.log ?? '', sleep: async ms => { t += ms; },
+    const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30, clearKept: o.clearKept, settleS: o.settleS }, { now: () => t, out: () => {}, log: () => typeof o.log === 'function' ? o.log() : o.log ?? '', sleep: async ms => { t += ms; },
       ag: async (cmd, args: any) => {
         if (cmd === 'situation_clear') { calls.push(args); return { ok: true, result: { ...ok, ...o.clear, ...(args.poll ? { exited: 0 } : {}) } }; }
         if (cmd === 'household_where') return { ok: true, result: { members: o.members ?? [{ name: 'Nick Alto' }] } };
@@ -155,6 +186,22 @@ async function selfCheck() {
   x = await run([goHere], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
   assert.match(x.r.error!, /^hollow: every home blocked: 0x6C11001CBF267060 situation_clear refused: \["lot: unknown scope \(no household\)"\]/); assert.equal(x.ops.length, 2, 'each home once');
   x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'one lot: no other home');
+  // real lines, gap2-far-away 2026-12-19 (job log 37, ts3native.log 3404): transient, asked again; other "in flight" refusals are not
+  const m7 = `recloud: recloud refused lot=0x6C11001B58EF05C0: native begin -7 (lot untouched)`, dif = `recloud: recloud refused lot=${L}: a household lives here (desim kept: desim in flight 1)`;
+  for (const [l, lot] of [[m7, '0x6C11001B58EF05C0'], [dif, L]]) assert.equal(TRANSIENT.exec(l)?.[1], lot);
+  for (const l of [`recloud: recloud refused lot=${L}: a household lives here (desim kept: far in flight 2)`, `recloud: recloud refused lot=${L}: route cancel in flight 2 (retry)`, `recloud: recloud refused lot=${L}: native begin -3 (lot untouched)`, out]) assert.equal(TRANSIENT.exec(l), null, l);
+  x = await run([m7, dif, out], { accept: any }); assert.equal(x.r.result, out, 'a transient refusal is asked again'); assert.deepEqual(x.ops, ['op', 'op', 'op']); assert.ok(x.asked[1] - x.asked[0] >= 3000);
+  const M7 = '0x6C11001B58EF05C0';
+  x = await run([m7], { op: `recloud:${M7},${L2}`, accept: any }); assert.equal(x.r.result, m7, 'every home tried: the answer goes to accept'); assert.deepEqual(x.ops, [...Array(3).fill(`recloud:${M7},${L2}`), ...Array(3).fill(`recloud:${L2},${M7}`)]);
+  x = await run([m7], { op: `recloud:${M7},${L2}` }); assert.match(x.r.error!, /^hollow: .*native begin -7/);
+  // real line, gap2-far-away 2026-12-19 (ts3native.log 5262): the home that went out pages back in, the next home is asked
+  const A = '0x6C11001AE960E9F0', outA = `recloud: recloud out lot=${A} objects=250`, back = `ts3fixes: recloud in-why lot=${A} why=must-load: a Sim refers to the lot\n`;
+  let n = 0; const later = () => (++n > 1 ? back : '');
+  x = await run([outA, out2], { op: `recloud:${A},${L2}`, settleS: 15, log: later }); assert.equal(x.r.result, out2, 'the home that paged back in is skipped'); assert.deepEqual(x.ops, [`recloud:${A},${L2}`, `recloud:${L2},${A}`]);
+  x = await run([outA], { op: `recloud:${A},${L2}`, settleS: 15, log: back }); assert.equal(x.r.result, outA, 'an older page-in line does not count'); assert.equal(x.ops.length, 1);
+  n = 0; x = await run([outA], { op: `recloud:${A},${L2}`, log: later }); assert.equal(x.r.result, outA, 'no settleS: no check'); assert.equal(x.ops.length, 1);
+  n = 0; x = await run([outA], { op: `recloud:${A}`, settleS: 15, log: later }); assert.equal(x.r.result, outA, 'one home: the answer goes to accept');
+  assert.equal(inWhy(back + back.replace(A, L2), A).why, 'must-load: a Sim refers to the lot'); assert.equal(inWhy(back, L2).n, 0);
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }
