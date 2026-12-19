@@ -255107,7 +255107,7 @@
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
     "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
-    "note": "The first Sim of the active household (run-time pick, Judy Bunch only as fallback): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
+    "note": "The first Sim of the active household (run-time pick, no hard-coded fallback: the profile runner has no tiers): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
     "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
     "steps": [
       {
@@ -255174,97 +255174,46 @@
       },
       {
         "cmd": "cancel_interactions",
-        "note": "queue empty",
+        "note": "queue empty (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
         "max": 300,
-        "tiers": [
-          {
-            "args": {
-              "sim": "household:1"
-            },
-            "note": "run-time pick: first member of the active household"
-          },
-          {
-            "args": {
-              "sim": "Judy Bunch"
-            },
-            "note": "hard-coded"
-          }
-        ]
+        "args": {
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "set_motive",
-        "note": "Judy Hygiene -50 (a shower is wanted)",
+        "note": "Judy Hygiene -50 (a shower is wanted) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
         "max": 300,
-        "tiers": [
-          {
-            "args": {
-              "motive": "Hygiene",
-              "value": -50,
-              "sim": "household:1"
-            },
-            "note": "run-time pick: first member of the active household"
-          },
-          {
-            "args": {
-              "motive": "Hygiene",
-              "value": -50,
-              "sim": "Judy Bunch"
-            },
-            "note": "hard-coded"
-          }
-        ]
+        "args": {
+          "motive": "Hygiene",
+          "value": -50,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "set_motive",
-        "note": "Judy Bladder -55 (urgent within 2 sim-hours)",
+        "note": "Judy Bladder -55 (urgent within 2 sim-hours) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
         "max": 300,
-        "tiers": [
-          {
-            "args": {
-              "motive": "Bladder",
-              "value": -55,
-              "sim": "household:1"
-            },
-            "note": "run-time pick: first member of the active household"
-          },
-          {
-            "args": {
-              "motive": "Bladder",
-              "value": -55,
-              "sim": "Judy Bunch"
-            },
-            "note": "hard-coded"
-          }
-        ]
+        "args": {
+          "motive": "Bladder",
+          "value": -55,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "do_interaction",
-        "note": "Judy takes a shower (the order's start is where ShpNote decides)",
+        "note": "Judy takes a shower (the order's start is where ShpNote decides) (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 5,
         "max": 300,
-        "tiers": [
-          {
-            "args": {
-              "target": "@type:BathtubShowerModern",
-              "interaction": "def:TakeShower",
-              "autonomous": true,
-              "sim": "household:1"
-            },
-            "note": "run-time pick: first member of the active household"
-          },
-          {
-            "args": {
-              "target": "@type:BathtubShowerModern",
-              "interaction": "def:TakeShower",
-              "autonomous": true,
-              "sim": "Judy Bunch"
-            },
-            "note": "hard-coded"
-          }
-        ]
+        "args": {
+          "target": "@type:BathtubShowerModern",
+          "interaction": "def:TakeShower",
+          "autonomous": true,
+          "sim": "household:1"
+        }
       },
       {
         "cmd": "queues",
@@ -255289,24 +255238,13 @@
       },
       {
         "cmd": "sim_where",
-        "note": "Judy at the end",
+        "note": "Judy at the end (run-time pick household:1; the profile runner has no tiers, so no Judy Bunch fallback)",
         "waitS": 1,
         "max": 300,
         "optional": true,
-        "tiers": [
-          {
-            "args": {
-              "sim": "household:1"
-            },
-            "note": "run-time pick: first member of the active household"
-          },
-          {
-            "args": {
-              "sim": "Judy Bunch"
-            },
-            "note": "hard-coded"
-          }
-        ]
+        "args": {
+          "sim": "household:1"
+        }
       }
     ],
     "cleanup": [
