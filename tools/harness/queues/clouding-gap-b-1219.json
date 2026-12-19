@@ -1,4 +1,5 @@
 {
+  "preflightGone": ["^ts3fixes: liveness hour: .* (errors|player) [1-9]"],
   "note": "Clouding gap tests B (2026-12-19), rc1219d pins, correctness only, rewind off. Jobs: kDesimSitKeep; kFarSimFloor + kFarSimVisitT4; kUnloadDesimFarWake + kUnloadDesimFarBlock (ts3fixes.package.gapsb-1219: rc1219d source + two test ops, same tuning). kFarSimOccult: job gapb-occult runs the existing repro farsim-occult-roundtrip (docs/2020, switch flipped by patches, test only). Each job is HOLLOW (repro step \"hollow\", not a log count) when the path was not reached. Needs a quiet machine for none (no timing).",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "gateBranch": "test/clouding-gaps-b-1219",
