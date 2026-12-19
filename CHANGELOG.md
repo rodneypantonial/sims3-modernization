@@ -2,11 +2,66 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
-## v0.3.6 (unreleased, contributor release, draft)
+## v0.3.6 (TO-FILL date, contributor release)
 
-Draft section: only the entries decided so far; the rest is filled in at the release wrap-up.
+A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests with fixes for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes that used to skip your own Sims now work for them too. Lot clouding is in the code and stays off. There is no new speed number; the table in the README is from v0.3.1.
 
-- **Moodlet panel fixed (PR #1178, by alexvixell35-stack).** A player reported the moodlet panel getting stuck on v0.3.5, where the two moodlet-panel switches were on (see the v0.3.5 entry below, which is left as it was). In v0.3.6 `kBuffGridTick` and `kBuffGridReuse` are on by default again: a change of another Sim's moodlets no longer overwrites the selected Sim's rebuild, and a rebuild that has been waiting too long is not folded onto. Checked in the game with a forced test (a change and a read in one call, with a control that shows the old panel) on the build that carries the fix.
+### Download
+
+- `ts3native-v0.3.6.zip` (Steam 1.67): `ts3native.asi` and `ts3native.ini`; replace both. The log shows `ts3native 0.36.372-v036rc4`.
+- `ts3native-ea169-v0.3.6.zip` (EA app 1.69.47): `ts3native.asi`, `ts3native.ini` and `ts3fixes.package`; replace all three.
+- `ts3fixes.package`: replace the v0.3.5 file.
+- Same setup as before (Apex Radiance with its RTX Remix bridge recommended).
+- **Before you update or remove the mod,** back up `Documents\Electronic Arts\The Sims 3\Saves`.
+
+### Fixed since v0.3.5
+
+- **Moodlet panel (by Dalexlol, PR #1178).** A player reported that the panel could get stuck in v0.3.5. A change to another Sim's moodlets no longer replaces the update of the Sim you have selected (`kBuffGridTick`, `kBuffGridReuse`, both on). Checked in the game with a forced test, in a build before the release candidate.
+
+### Your own Sims
+
+- **More fixes work for your household.** 65 fixes that skipped your own Sims now cover them: stairs, ladders and lifts, queues, doors, blocked chores and seats (by Dalexlol and us).
+- **Use the toilet before the shower.** A Sim who is sent to shower with a full bladder goes to the toilet first, your own Sims too (`kShowerPeePlan`, `kShowerPeePlanHh`). Checked in the game on Steam with an earlier candidate.
+- **Stuck on their own idea.** One of your Sims who is stuck in something they chose to do themselves is let go after 12 Sim hours. Something you ordered is never ended.
+
+### Fixes for the game's own bugs (by Dalexlol)
+
+Most of these also cover your household. The setting names are in the developer part of the player guide.
+
+- **Moving house (PRs #1109, #1117, #1123).** Moving in with a spouse no longer loses the value of your old home, the belongings of an emptied household, the other family's money or the household description. Moves of other families that never end are finished.
+- **Dating and weddings (PR #1126).** Dates that another Sim asked for, and dates between two Sims of your household, get a result. Cancel Wedding ends the engagement. A wedding ceremony goes on after loading a save. Joining a group no longer lowers Fun and Social.
+- **Trips (PR #1127).** Bills and midlife crisis changes from a trip are kept when you come home, and a rezoned vacation home is no longer refunded on every trip.
+- **Food (PRs #1120, #1124).** Natural Cooks learn higher recipes by eating, vegetarians no longer retch at meat-free recipes or buy meat at food stands, the top Culinary level keeps its restaurant discount, and generated Sims can get the first favourite food on the list.
+- **Seasons (PR #1119).** The kissing booth no longer pays the customer, the love tester knows occult Sims, a snow day is a real day off, and clumsy Sims are easier to hit with a snowball.
+- **Needs (PR #1122).** Not every change in Energy makes a Sim want to go to bed, and an unchlorinated resort pool lowers Hygiene as meant.
+- **Family (PR #1109).** A mother and her newborn start with a relationship, and partners who are not married are no longer called uncle, aunt or in-law.
+- **Work and town (PRs #1112, #1118, #1125, #1128, #1088).** Careers no longer share data after loading a save, an Interior Designer's overspend counts once, and the limits for stray and wild animals hold.
+- **Smaller fixes** for social interactions, traits, lifetime wishes, ageing, occult Sims, pets and horses, reactions and chances (PRs #1085, #1087, #1089, #1101 to #1106, #1108, #1110, #1111, #1113).
+
+### Installing
+
+- **Old files are moved aside.** If an update renames or drops one of our files, the old copy is moved to a folder the game does not read. Nothing is deleted (`[Cleanup] RetiredModules`).
+
+### Tested
+
+- Steam 1.67, release candidate 4: TO-FILL (result of queue `v036-steam-v036rc4b-1219`).
+- EA app 1.69.47, release candidate 4: TO-FILL (result of queue `v036-ea-v036rc4b-1219`).
+- Automatic tests without the game: 634 passed, 0 failed.
+- Many of the smaller fixes ran in the game without trouble or were tested offline only: we have not seen each bug with the fix off and gone with it on. That goes for the social, trait, lifetime wish, ageing, occult, pet, reaction and chance fixes, and for part of the career and family fixes.
+
+### Known issues
+
+<!-- OPTION A: only if Rodney picks option A. Remove this comment and the OPTION A END line when publishing. -->
+- **A busy Sim can start over after loading.** Some Sims who were busy when the game was saved can drop what they were doing and start over when that save is loaded. One of your own Sims can be affected. v0.3.5 has this too. We think we know the cause, and a fix is planned for v0.3.7.
+<!-- OPTION A END -->
+- **After you remove the mod,** Sims who were busy at the last save may start over once.
+- **A Sim saved while getting on a horse** starts over once when you load that save in v0.3.6. This has not been tested in the game.
+- Everything listed under v0.3.5's known issues still applies.
+
+### Thanks
+
+- Thank you, Dalexlol (alexvixell35-stack), for the contributor fixes in this release, and Redemptor (redpantonial02) for bringing them in, extending fixes to your household, and testing.
+- Thank you to the player who reported the stuck moodlet panel.
 
 ## v0.3.5 (2026-12-15, contributor release)
 
