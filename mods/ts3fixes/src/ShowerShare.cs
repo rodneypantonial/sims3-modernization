@@ -537,7 +537,7 @@ namespace Ts3Fixes
             GameObject unused;
             bool toilet = ShpToiletOnLot(a, out unused);
             bool plan;
-            int d = ShowerShareCore.PeeAtShower(baseOn, ShlScope(a, ShortcutOn("showerpeehh")), planOn, ShlScope(a, ShortcutOn("showerpeeplanhh")), true, low, soon, toilet, out plan);
+            int d = ShowerShareCore.PeeAtShower(baseOn, ShowerShareCore.PeeScope(ShortcutOn("showerpeehh"), IsPlayerSim(a)), planOn, ShowerShareCore.PeeScope(ShortcutOn("showerpeeplanhh"), IsPlayerSim(a)), true, low, soon, toilet, out plan);
             if (d == ShowerShareCore.kWould) { PatchCounters()[kShpPlanWould]++; return; }
             if (d != ShowerShareCore.kGo) return;
             ShpAdd(a, ia, obj, false).Plan = plan;
@@ -560,7 +560,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             GameObject shower;
             bool toilet = ShpToiletOnLot(s, out shower);
-            int d = ShowerShareCore.Pee(ShortcutOn("showerpee"), true, toilet, shower != null, ShlScope(s, ShortcutOn("showerpeehh")));
+            int d = ShowerShareCore.Pee(ShortcutOn("showerpee"), true, toilet, shower != null, ShowerShareCore.PeeScope(ShortcutOn("showerpeehh"), IsPlayerSim(s)));
             if (failure)
             {
                 if (d == ShowerShareCore.kNoShower) c[kShpNoShower]++;

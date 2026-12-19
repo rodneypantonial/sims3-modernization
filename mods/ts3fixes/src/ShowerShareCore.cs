@@ -65,6 +65,10 @@ namespace Ts3Fixes
         // A Sim whose bladder is about to fail (or has failed) on a lot.
         //   simOk   a human, child or older, no robot, not swimming
         //   kGo = it takes a shower and its bladder fills there; kNoShower = no shower either, the game's own way.
+        // Scope of showerpee / showerpeeplan: they fill the bladder motive (a faked result), so household, selected and unknown-scope
+        // Sims (isPlayerSim = Fixes.IsPlayerSim) are in scope only with the hh switch (docs/1024). ShlScope is always true: not for this.
+        public static bool PeeScope(bool hhSwitchOn, bool isPlayerSim) { return hhSwitchOn || !isPlayerSim; }
+
         public static int Pee(bool on, bool simOk, bool toiletUsable, bool showerUsable, bool simScope)
         {
             if (!simOk || toiletUsable) return kNone;

@@ -2157,6 +2157,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+**showerpee household scope fix 2026-12-19 (`bugfix/showerpee-household-1219`, for v0.3.6, docs/686 §15):** `showerpee` / `showerpeeplan` filled the bladder (a faked result) of household and selected Sims because `ShlScope` is always true; now `ShowerShareCore.PeeScope(hhSwitch, IsPlayerSim)`, so they stay out without `showerpeehh` / `showerpeeplanhh` (both off). `rhexitshare` read: no teleport of ours, unchanged. docs/2030 corrected: `newbornparentltrhh` is off in the v036rc1 Steam build. Selftest showershare 59 ok (fails without the fix). Not built into a release set; the release merge rebuilds.
+
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
 
 | Switch | Fault | Fix | Owner | Date |
