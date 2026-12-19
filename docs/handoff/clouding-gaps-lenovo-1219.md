@@ -227,3 +227,15 @@ Autoshare, detached, with the PID that `chain.ts start` prints (the script lives
 ```
 node <scratchpad of session 768537757138>/autoshare.ts <pid> clouding-gaps-lenovo-1219 C:/ts3wt/clouding-gaps-lenovo-1219 "test/clouding-gaps-lenovo-1219 @$(git rev-parse --short HEAD)"
 ```
+
+## Duet's hollow fixes merged, gapb-occult back (2026-12-19, eighth agent)
+
+Newest section, start here. It replaces "Do not start A2 yet" and both open review points above. Nothing has run in game. `mods/` and `native/` did not change: no rebuild.
+
+- `duet/clouding-gaps-hollow-a2-1219` @da1a58236a is merged. The 13 lines were wrong [verified in source]: `GapsA2Check` (`CloudedGapsA2.cs`) returns `gapa2: ...`, only its log line has the `cloudedborn: ` prefix. The time portal steps keep our hard retry, with the right prefix and a sim-clock progress guard instead of `sameMaxS`, which dropped the hollow text.
+- `duet/clouding-gaps-hollow-b-pick-1219` @787ce91bf is merged (not the older 5ed3c6eef0). `gapb-farwake` still does not require the `kUnloadDesimFarBlock` settings line: the repro switches it on at run time.
+- `clouded-timed-lights` and `clouded-gapa2-protest-bp` poll the born status after each Play (60 s, HOLLOW on a timeout).
+- `gapb-occult` is back in `clouding-gap-b-1219.json` with the EA pins and 75 min. The coordinating agent reports that Rodney confirmed it for a test only: no release switch, no merge to master from it. Its arm waits read HOLLOW when no occult NPC can be armed; the proof is the `compare` step ("round trip whole", not N/A).
+- `fixes-require`, `fix-repro-check`, `queue-wiring-selftest`, `repro-wiring-selftest` (`--self-check`) and the dry runs of A2, B1 and B2 were run on this state.
+
+Next: selftest-all and the gate for this branch, then the start command above with all three queues.
