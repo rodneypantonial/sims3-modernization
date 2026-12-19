@@ -22,3 +22,9 @@ Worktree has a game-copy junction (unlink before removing the worktree).
   polls, fix-ledger entry, dry run exit 0. Commit.
 - Then brief step 4 (selftest-all base 75a37317a when no other selftest-all/gate-check/run-mutants node runs; gate-check;
   push) and step 5 (chain at tail, autoshare, rc4-ea-handoff line, PR #3 note).
+
+## Step 3 done (2026-12-20)
+Repro `clouding-worldquit-reset-sv` appended to repros.json; queue `tools/harness/queues/clouding-worldquit-reset-1220.json`
+(job worldquit-reset, dry run exit 0); fix-ledger row. queue.ts logForbid is per line, so no session-2 window: the check is
+value_check handed2 (6272) atMost 0 after 150 s in session 2. No `mark skipped world` logRequire: CloudedBorn.cs logs it only
+when the save load reads 0 manifest lots (n == 0) and session 1 writes a manifest.
