@@ -144,3 +144,74 @@ Waits for Rodney's OK. To put it back, add this to `jobs`:
  }
 }
 ```
+
+## Run-time switches done (2026-12-19, third agent)
+
+Replaces the "To do" column of the switch table. Not run in game, not repinned.
+
+- The five B2 repros set their switch with `reflect_set` before the first `load_world` and read it back with `reflect_get` (`^true$`, HOLLOW when off) after the set and after the last load; `homes-at-load-china` also in China on both visits. The matching `settings on` logRequires are gone, also the one of `gapb-farwake`.
+- `reflect_get` returns a JSON bool, matched as `true` / `false` [verified in source]. No ts3fixes or ts3agent code writes these fields back at a world load [verified by grep]. EA tunes them in the start-up initializers, before the menu (docs/339); that EA does not tune again on a load or trip is [inferred], the later read-backs test it.
+- `clouded-recskip-1205.json` and `ea-homes-at-load-1211.json` have no OFF arm on the shared repros: both jobs require the switch on.
+- `clouded-gapa2-statue-ol`: both `gapa2-portal` steps are hard, accept only before=1 or spawned=1, and ask again every 15 s (25 min at most), else HOLLOW. That repeated `TrySpawnTimePortal` calls are harmless is [inferred].
+
+### gapb-occult, taken out of clouding-gap-b-1219.json
+
+Waits for Rodney's OK. To put it back, add this to `jobs`:
+
+```json
+{
+ "id": "gapb-occult",
+ "note": "[forced repro, queued only: needs Rodney OK, docs/2020 NOT RUN] kFarSimOccult ON (patch) + default type mask 0x80000605: occult NPC far round trip (census, arm, held, wake, compare), Baseline-BP. HOLLOW (N/A) when no occult NPC is far-eligible. Proof: compare \"round trip whole\".",
+ "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+ "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+ "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
+ "pinReason": "rc1219d release candidate, untouched builds",
+ "releaseDefaults": true,
+ "save": "Baseline-BP",
+ "gameArgs": [
+  "-disablestoryprogression"
+ ],
+ "clearUserDirs": [
+  "ts3native/lw/clouded/skip"
+ ],
+ "noiseCheck": false,
+ "ini": {
+  "Clouded.Verbose": 0,
+  "UserDiag.LinesPerPrefix": 8000
+ },
+ "run": {
+  "repro": "farsim-occult-roundtrip"
+ },
+ "timeoutMin": 60,
+ "scriptErrorsMax": 0,
+ "logRequire": {
+  "^ts3native 0\\.36\\.370-rc1219n ": 1
+ },
+ "logForbid": {
+  "^FAIL\\b": 0,
+  "clouded: native fault": 0,
+  "clouded: fault in": 0,
+  "cloudedborn: .* threw": 0,
+  "clouded: born manifest-fail": 0,
+  "clouded: born mark-fail": 0,
+  "[/]Users[/][^<]": 0,
+  "clouded: born mark-refused": 0,
+  "^ts3fixes: cloudedborn: differs lot=": 0,
+  "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+  "^ts3fixes: cloudedborn: foreign lot=": 0,
+  "clouded: born manifest-read .* world file changed": 0,
+  "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+  "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+  "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+  "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+  "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+  "cloudedborn: holder [^ ]+ FAIL": 0,
+  "cloudedborn: (weather stone|penthouse check) threw": 0,
+  "cloudedborn: time portal replay missing": 0,
+  "cloudedborn: travel arrival threw": 0,
+  "^ts3fixes: bornscript: .*threw": 0,
+  "\\bFAIL\\b.*liveness": 0,
+  "^ts3fixes: liveness hour: .* (errors|player) [1-9]": 0
+ }
+}
+```

@@ -196386,6 +196386,23 @@
         "note": "the autopilot accepts new-game dialogs"
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+          "value": true
+        },
+        "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -196512,6 +196529,15 @@
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the last world load",
+        "note": "switch read-back after the last world load"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedRecSkip",
@@ -196584,7 +196610,17 @@
         },
         "note": "quit to the main menu"
       }
-    ]
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-integ-ap",
@@ -313151,6 +313187,23 @@
         "note": "the autopilot accepts new-game dialogs"
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad",
+          "value": true
+        },
+        "note": "kCloudedHomesAtLoad on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
         "cmd": "load_world",
         "timeoutS": 900,
         "args": {
@@ -313239,6 +313292,15 @@
         },
         "waitS": 30,
         "note": "in China: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off in China on visit 1, before the mark read",
+        "note": "switch read-back in China on visit 1, before the mark read"
       },
       {
         "cmd": "reflect_call",
@@ -313402,6 +313464,15 @@
         "note": "game 2: china from the skip list: tomb lots and adventure-key lots born"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off after the arrival in China on visit 2",
+        "note": "switch read-back after the arrival in China on visit 2"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -313502,6 +313573,15 @@
         "note": "live mode entered (InWorldState.Startup finished)"
       },
       {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedHomesAtLoad"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedHomesAtLoad is off back home, after the last world load",
+        "note": "switch read-back back home, after the last world load"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
@@ -313542,7 +313622,17 @@
         },
         "note": "home world after the return"
       }
-    ]
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      }
+    }
   },
   {
     "id": "homes-at-load-france",
@@ -376275,7 +376365,7 @@
     "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
     "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or both gapa2-portal lines say spawned=0 and the natural wait times out.",
+    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or no time portal exists before a trip (both gapa2-portal steps are hard).",
     "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
     "steps": [
       {
@@ -376291,7 +376381,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330,"sameMaxS": 150
+          "maxS": 330,
+          "sameMaxS": 150
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -376325,7 +376416,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900,"sameMaxS": 150
+          "maxS": 900,
+          "sameMaxS": 150
         },
         "note": "new game 1 on Sunset Valley (home world; its own born list is game 1 mark)"
       },
@@ -376345,7 +376437,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,"sameMaxS": 150
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "Play on the first family (player new-game path)"
       },
@@ -376365,9 +376458,27 @@
             "gapa2-portal"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
-        "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
-        "soft": true
+        "mustMatch": "^cloudedborn: gapa2: portal exists before=(1 spawned=0|0 spawned=1)",
+        "note": "EA's TrySpawnTimePortal now, asked again every 15 s while CanRunIntroSpawn is false; no portal in the end = HOLLOW",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "gapa2-portal"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: gapa2: portal exists before=(1 spawned=0|0 spawned=1)"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "sameMaxS": 900,
+          "hollow": "no time portal exists (gapa2-portal: before=0 spawned=0)"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -376386,10 +376497,12 @@
             }
           ],
           "everyS": 15,
-          "maxS": 1500,"sameMaxS": 900,
+          "maxS": 1500,
+          "sameMaxS": 900,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
-        "note": "wait for EA's own portal intro (no harness placement)"
+        "note": "wait for EA's own portal intro (no harness placement)",
+        "mustMatch": "^true$"
       },
       {
         "cmd": "travel_future",
@@ -376410,7 +376523,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200,"sameMaxS": 150
+          "maxS": 1200,
+          "sameMaxS": 150
         },
         "note": "trip 1 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
       },
@@ -376429,7 +376543,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,"sameMaxS": 150
+          "maxS": 600,
+          "sameMaxS": 150
         },
         "note": "arrived, live mode"
       },
@@ -376473,7 +376588,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200,"sameMaxS": 150
+          "maxS": 1200,
+          "sameMaxS": 150
         },
         "note": "back through the portal (agent prepares it first)"
       },
@@ -376492,7 +376608,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,"sameMaxS": 150
+          "maxS": 600,
+          "sameMaxS": 150
         },
         "note": "home, live mode"
       },
@@ -376508,7 +376625,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600,"sameMaxS": 150
+          "maxS": 600,
+          "sameMaxS": 150
         },
         "note": "quit to the main menu"
       },
@@ -376533,7 +376651,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900,"sameMaxS": 150
+          "maxS": 900,
+          "sameMaxS": 150
         },
         "note": "new game 2 on Sunset Valley (home world; its own born list is game 2 born)"
       },
@@ -376553,7 +376672,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,"sameMaxS": 150
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "Play on the first family (player new-game path)"
       },
@@ -376573,9 +376693,27 @@
             "gapa2-portal"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
-        "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
-        "soft": true
+        "mustMatch": "^cloudedborn: gapa2: portal exists before=(1 spawned=0|0 spawned=1)",
+        "note": "EA's TrySpawnTimePortal now, asked again every 15 s while CanRunIntroSpawn is false; no portal in the end = HOLLOW",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "gapa2-portal"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedborn: gapa2: portal exists before=(1 spawned=0|0 spawned=1)"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 1500,
+          "sameMaxS": 900,
+          "hollow": "no time portal exists (gapa2-portal: before=0 spawned=0)"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -376594,10 +376732,12 @@
             }
           ],
           "everyS": 15,
-          "maxS": 1500,"sameMaxS": 900,
+          "maxS": 1500,
+          "sameMaxS": 900,
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
-        "note": "wait for EA's own portal intro (no harness placement)"
+        "note": "wait for EA's own portal intro (no harness placement)",
+        "mustMatch": "^true$"
       },
       {
         "soft": true,
@@ -376630,7 +376770,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 1200,"sameMaxS": 150
+          "maxS": 1200,
+          "sameMaxS": 150
         },
         "note": "trip 2 to Oasis Landing through the portal (queued portal Travel; first arrival of this save = a .world load)"
       },
@@ -376649,7 +376790,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,"sameMaxS": 150
+          "maxS": 600,
+          "sameMaxS": 150
         },
         "note": "arrived, live mode"
       },
@@ -376752,7 +376894,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600,"sameMaxS": 150
+          "maxS": 600,
+          "sameMaxS": 150
         },
         "note": "quit to the main menu"
       },
@@ -376775,7 +376918,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900,"sameMaxS": 150
+          "maxS": 900,
+          "sameMaxS": 150
         },
         "note": "reload the future-world save"
       },
@@ -376802,12 +376946,23 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]": {
+      "^cloudedborn: gapa2: portal exists before=(1 spawned=0|0 spawned=1)": {
         "match": [
-          "cloudedborn: gapa2: portal exists before=0 spawned=1 ret="
+          "cloudedborn: gapa2: portal exists before=0 spawned=1 ret=",
+          "cloudedborn: gapa2: portal exists before=1 spawned=0"
         ],
         "noMatch": [
-          "cloudedborn: gapa2: portal FAIL TrySpawnTimePortal not found"
+          "cloudedborn: gapa2: portal exists before=0 spawned=0 ret=",
+          "cloudedborn: gapa2: portal FAIL TrySpawnTimePortal not found",
+          "cloudedborn: gapa2: portal REFUSED future world"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
         ]
       }
     }
@@ -376845,6 +377000,23 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers",
+          "value": true
+        },
+        "note": "kCloudedGenericProducers on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProducers is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -376984,6 +377156,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProducers"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProducers is off after the last world load",
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "set_speed",
@@ -377308,6 +377489,14 @@
         "noMatch": [
           "clouded-catchup: state lot=0x0812000000000123 plants=3 born=True day=3.50 on=True"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
       }
     }
   },
@@ -377344,6 +377533,23 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay",
+          "value": true
+        },
+        "note": "kCloudedGenericDecay on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericDecay is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -377483,6 +377689,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericDecay"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericDecay is off after the last world load",
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "set_speed",
@@ -377786,6 +378001,14 @@
         "noMatch": [
           "clouded-catchup: state lot=0x0812000000000123 plants=3 born=True day=3.50 on=True"
         ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
       }
     }
   },
@@ -377822,6 +378045,23 @@
           "all_seconds": 1800
         },
         "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses",
+          "value": true
+        },
+        "note": "kCloudedGenericProcesses on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProcesses is off after the set",
+        "note": "switch read-back after the set"
       },
       {
         "cmd": "load_world",
@@ -377961,6 +378201,15 @@
           "maxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedGenericProcesses"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedGenericProcesses is off after the last world load",
+        "note": "switch read-back after the last world load"
       },
       {
         "cmd": "set_speed",
@@ -378263,6 +378512,14 @@
         ],
         "noMatch": [
           "clouded-catchup: state lot=0x0812000000000123 plants=3 born=True day=3.50 on=True"
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
         ]
       }
     }
