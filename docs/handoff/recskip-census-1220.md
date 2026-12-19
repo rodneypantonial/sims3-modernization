@@ -14,8 +14,7 @@ Branch bugfix/recskip-census-1220, worktree C:\ts3wt\recskip-census-1220 (game-c
 - Autoshare copy C:/ts3wt/_selftest-logs/chain-autoshare-recskipfix1220.ts (folder 2026-12-20-recskip-fix-ea-1220-logs), not started.
 
 ## Left
-1. gate-check result: C:/ts3wt/_selftest-logs/recskip-census-1220-gate.log (started; rerun if missing:
-   `node tools/harness/gate-check.ts --branch bugfix/recskip-census-1220 --base 75a37317a`).
+1. gate-check GATE PASS (base 75a37317a, at d8c294293; this handoff commit is docs only).
 2. Push (personal token credential helper, see brief), verify `git ls-remote dev bugfix/recskip-census-1220`.
 3. Tail: newest chain in probe-out/queue (was chain-gapa2-protest-lights4-1220 at 05:08; gapb2-rerun3-1220 may follow), re-check, then
    from this worktree `TS3_PROPAGATE=0 node tools/harness/chain.ts start recskip-fix-1220 --after <tail> tools/harness/queues/clouding-recskip-fix-1220.json`.
