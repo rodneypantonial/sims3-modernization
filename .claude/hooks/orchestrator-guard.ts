@@ -415,8 +415,9 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
   const tool = input.tool_name ?? '';
   const mainN = ctx.subCtx(input)?.n ?? 0;
+  // One-off (Rodney 2026-12-19): main cap also lifted 2026-12-19T12:00Z up to 2026-12-20T00:00Z (08:00 PHT); expires by itself.
   // mutant: ["main cap not lifted at night", "mainN >= MAIN_DENY && !mainNight", "mainN >= MAIN_DENY"]
-  let mainNight = false; try { mainNight = isNightPht(ctx.now?.() ?? new Date()); } catch { /* clock error: day rule */ }
+  let mainNight = false; try { const nw = ctx.now?.() ?? new Date(); mainNight = isNightPht(nw) || (nw.getTime() >= Date.UTC(2026, 11, 19, 12) && nw.getTime() < Date.UTC(2026, 11, 20)); } catch { /* clock error: day rule */ }
   if (mainN >= MAIN_DENY && !mainNight && (tool === 'Agent' || tool === 'SendMessage')) return deny(MAIN_REASON);
   const v = decideMain(input, ctx, tool);
   if (v.allow && !v.note && mainN >= MAIN_DENY) return { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: past ${MAIN_DENY / 1000}k, Agent/SendMessage still allowed at night (23:00-08:00 PHT). Keep STATUS.md current; the block returns at 08:00 PHT.` };
@@ -712,6 +713,8 @@ function selfCheck(): number {
   t('main night: 07:59 PHT allowed, 08:00 PHT denied', M('Agent', 180_000, atZ('23:59:00')).allow && !M('Agent', 180_000, atZ('00:00:00')).allow);
   t('main night: 179k Agent quiet', (() => { const v = M('Agent', 179_999, atZ('16:00:00')) as any; return v.allow && /120k|180k/.test(v.note ?? '180k') && !/still allowed/.test(v.note ?? ''); })());
   t('main night: other main rules still deny', !decide(main('Bash', { command: 'msbuild x.sln' }), mk({ now: atZ('16:00:00'), subCtx: () => ({ n: 180_000, model: '' }) })).allow && !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/a.md' }), mk({ now: atZ('16:00:00') })).allow);
+  const atD = (iso: string) => () => new Date(iso);
+  t('main one-off 2026-12-19: 180k Agent/SendMessage allowed at 12:30Z, denied at 12-20T00:00Z and 12:30Z', (['Agent', 'SendMessage'] as const).every((x) => M(x, 180_000, atD('2026-12-19T12:30:00Z')).allow && !M(x, 180_000, atD('2026-12-20T00:00:00Z')).allow && !M(x, 180_000, atD('2026-12-20T12:30:00Z')).allow));
   t('main night: clock error keeps the day rule', !decide(main('Agent', {}), mk({ now: () => { throw new Error('boom'); }, subCtx: () => ({ n: 180_000, model: '' }) })).allow);
   t('main night: sub-agent over cap stays denied', !decide(main('Bash', { command: 'msbuild x.sln' }, { agent_id: 'a1', agent_type: 'general-purpose' }), mk({ now: atZ('16:00:00'), subCtx: () => ({ n: 150_000, model: 'claude-opus-5-5' }) })).allow);
   // fake transcripts: tail parse, partial first line, big lines, missing file
