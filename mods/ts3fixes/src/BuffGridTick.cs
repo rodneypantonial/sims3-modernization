@@ -93,6 +93,18 @@ namespace Ts3Fixes
                 while (c.WatchStep()) Simulator.Sleep(0);
             }
 
+            // ChangedHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies). sInfo only lets it compile; the queued Run is the current one.
+            static SimInfo sInfo;
+            public void ChangedHook_v035(SimInfo info)
+            {
+                if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
+                int[] c = PatchCounters();
+                sInfo = info;
+                if (TaskAlive(sTask)) { c[kBgtFolded]++; return; }
+                c[kBgtQueued]++;
+                sTask = Simulator.AddObject(new LoopTask(Run));
+            }
+
             public void ChangedOrig(SimInfo info) { } // receives SimDisplay.OnBuffsChanged's original header
         }
 
