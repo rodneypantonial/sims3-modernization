@@ -377763,7 +377763,9 @@
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True visitor=Bob Cee home=0x6C11001AFEEEF711 on=True",
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none",
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=False",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible"
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted (occupied)",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)"
         ]
       },
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {

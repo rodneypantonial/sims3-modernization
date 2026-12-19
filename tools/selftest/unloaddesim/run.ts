@@ -185,12 +185,17 @@ const shape: [string, boolean][] = [
   ['S4: visitor held at home via HoldAtHome', /UD\.HoldAtHome\(ShortcutOn\("unloaddesimfarblock"\), home != null \? home\.LotId : 0, from\)\) \{ t\.At = home\.EntryPoint\(\)/.test(ft)],
   ['S6: reinstate holds clouded-home residents far, scope first', /r == UnloadDesimCore\.kRsClouded && UdRsHoldFar\(d, home\)/.test(ud) && /d\.CreatedSim != null \|\| IsPlayerDesc\(d\)\) return false;/.test(ft)],
   ['S6 switches: farfirst ON (far-Sim set, 2026-12-12), farsim/t3/t4/oneinst follow it', /public static bool kFarFirst = true;/.test(inst) && /case "farsim": case "farsimt3": case "farsimt4": case "farsimoneinst": return ShortcutOn\("farfirst"\);/.test(rdn(join(SRC, 'Fixes.cs'), 'latin1'))],
+  ['farnpc: UhPlaceNpc asks UhHomeRefusal before it prepares the home, farnpc-visit again after the visitor', /string refused = UhHomeRefusal\(lot\);\r?\n\s*if \(refused != null\) \{ sRcNpcPrepared = 0; return "clouded-desim: farnpc " \+ at \+ " none accepted \(" \+ refused \+ "\)"; \}/.test(ft)
+    && ft.indexOf('string refused = UhHomeRefusal(lot);') < ft.indexOf('sRcNpcPrepared = id;') && ft.includes('string after = UhHomeRefusal(lot);') && ft.includes('if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['farnpc: a refused home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && !unknownScope; }', 'core'],
+    ['farnpc: the player\'s home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !unknownScope && pickOk; }', 'core'],
+    ['farnpc: an unknown-scope home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && pickOk; }', 'core'],
     ['farnpc: the prepared home is not the pick', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return ranked; }', 'core'],
     ['farnpc: a prepared home that went is the pick', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }', 'public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 ? prepared : ranked; }', 'core'],
     ['return: far claim taken', 'return !far && !listed &&', 'return !listed &&', 'core'],
