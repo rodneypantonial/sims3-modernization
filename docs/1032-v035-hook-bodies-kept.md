@@ -15,7 +15,7 @@ The audit path goes through SimDescription.get_IsFemale, whose closure reaches L
 
 ## RideRunHook.MountHook: kept body impossible, allowed
 The v0.3.5 body (`RideNoteRun(this); return MountOrig();`) has an IL checksum shared by DismountHook, BeingDismountedHook and 10+ other tiny hooks [verified by ssremap: MountHook_v035 failed "checksum shared by ..."]. SsRemap refuses a shared checksum, so MountHook_v035 could never be found: removed. MountHook is allowed with a reason (allow.txt `RideRunHook.MountHook@v0.3.5` and `#locals`): a Sim asleep in Sim.Mount.Run resets once. The same sharing existed in v0.3.5 itself [inferred: how the game picked a twin there is unknown].
-Decision for Rodney: (a) accept this; (b) revert MountHook to the released body and drop the horsemountltr swap, or move it to a method that is not on a saved stack. The swap needs try/finally around MountOrig, so it cannot live outside the body.
+Decision (Rodney 2026-12-19, relayed by the coordinator): accepted. v0.3.6 ships MountHook as changed, horsemountltr and horsemountltrhh ON, with the one-time reset for a Sim saved while mounting a horse. Not a publish blocker any more. (Rejected alternative: revert MountHook to the released body and drop the swap; the swap needs try/finally around MountOrig, so it cannot live outside the body.)
 
 ## Check changes
 - ssremap `--tag vNNN`: only `_vNNN` bodies are compared to `--old`; no tag = all kept bodies (as before), so other releases are checked by their own `--old`/`--tag` run. The check now lists every failing body. Proof: MotherHook_v035 with its return negated fails (0xe9bf319c vs 0x8785122f); without `--tag` the _v034 bodies still fail against the v0.3.5 DLL (16 lines).
