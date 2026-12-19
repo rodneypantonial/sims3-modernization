@@ -1,11 +1,19 @@
 {
-  "note": "Combined rerun of the clouding gap jobs (docs/handoff/clouding-combined-1219.md): destroy-gate, owned-hold, epvenue, festival with its vanilla control, claims-tied, far-away. Correctness only. REPIN agentPackage, asi, iniBase and fixesPackage to the combined build before any run. No gate waiver.",
-  "agentPackage": "game-copy/ts3agent.package.situationclear-1219-ea169",
+  "note": "Combined rerun of the clouding gap jobs (docs/handoff/clouding-combined-1219.md): destroy-gate, owned-hold, epvenue, festival with its vanilla control, claims-tied, far-away. Correctness only. Pinned to set clouding-combined-1219-ea169; asi and ini stay rc1219d-fold-1219-ea169 (no native change). No gate waiver.",
+  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
   "gateBranch": "test/clouding-combined-1219",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
   "regexCases": {
+    "cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: ": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: a Sim uses Chair: npc (retry)"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+      ]
+    },
     "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [
         "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
@@ -925,8 +933,8 @@
       "note": "[forced repro] kCloudedDestroyGate, kCloudedNativeEventDefer: first game run of repro clouded-destroy-gate-run-sv. Own log lines required as in clouded-destroy-gate-1211. HOLLOW if they never appear.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -991,8 +999,8 @@
       "note": "[forced repro] kCloudedOwnedHold: first game run of repro cloudedownedhold-check. The repro steps check the own answer lines. HOLLOW if they never appear.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1024,8 +1032,8 @@
       "note": "[forced repro] kCloudedEpVenueRecloud: the venue lot keeps its own re-cloud answer while the second pass uses the job slot. Counters 6272, 9580 and 6273 are read back; HOLLOW if the collision does not happen.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1084,6 +1092,7 @@
         "clouded-desim: household-touched": 0,
         "cloudedborn: household-born lot=": 0,
         "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 ": 1,
+        "cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: ": 0,
         "ep-venue recloud queue threw": 0,
         "answer lost to": 0
       }
@@ -1093,8 +1102,8 @@
       "note": "[forced repro] kCloudedFestivalLots: first game run of repro clouded-festival-sv. Own log lines required as in clouded-festival-followups-1209. HOLLOW if they never appear.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1165,7 +1174,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "timeoutMin": 40,
       "ini": {
         "Clouded.Born": 0,
@@ -1197,15 +1206,15 @@
         "festival-state: REFUSED": 0,
         "(get_Name|GetMetaAutonomyVenueType).*(REFUSED|not patched|PATCHED TWICE)": 0
       },
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set"
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged"
     },
     {
       "id": "gap2-claims-tied",
       "note": "[forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen: first game run of repro far-claims-tied-sv. Own log lines required as in night-savemark-1214-ea. HOLLOW if they never appear.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1290,8 +1299,8 @@
       "note": "[forced repro] kFarSimAway: six NPC home re-clouds, then a gate of 3 or more NPCs away. Fewer = HOLLOW, not PASS.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-ea169",
-      "pinReason": "NOT REPINNED: still rc1219d builds without the re-cloud slot fix; repin to the combined EA 1.69 set",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

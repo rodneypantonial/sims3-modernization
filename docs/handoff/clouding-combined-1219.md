@@ -1,6 +1,6 @@
 # Clouding branches combined (2026-12-19)
 
-Branch `test/clouding-combined-1219`, from `dev/merge/rc1219d-prep-1219` @1990709c5. State: merged, one rerun queue written. **Not built, selftest-all not run, not gated, not run in game.**
+Branch `test/clouding-combined-1219`, from `dev/merge/rc1219d-prep-1219` @1990709c5. State: merged, built for EA 1.69, queue repinned. **selftest-all not run, not gated, not run in game.**
 
 ## Taken
 
@@ -19,7 +19,19 @@ Source against what the branches built: `mods/ts3fixes` equals 3a1763cf7 (source
 
 New here, beyond the merges: the queue, and repro `clouded-epvenue-recloud-slot-sv` (the design from `clouding-recloud-slot-1219.md`: steps of the `-run-sv` repro plus read-backs of counters 6272, 9580, 6273). It has never run.
 
-## Still to come, merge before the build
+## Build (from 095013f7d, set `clouding-combined-1219-ea169`)
+
+| file in `game-copy` | sha256 |
+|---|---|
+| `ts3fixes.package.clouding-combined-1219-ea169` | `960e2c40413367d3c1d47851b976944d392c93a8107b28156fdb4819b8ab74e0` |
+| `ts3agent.package.clouding-combined-1219-ea169` | `c5d049a14f8698b3dcdb5077686cc4ac50354437b2250dcd6278729f1d3c2ac9` (same bytes as `situationclear-1219-ea169`) |
+
+asi and ini stay `rc1219d-fold-1219-ea169`: `native/` is equal to 849ea55a7, the commit of that asi, and both file hashes match builds.json. Read back from the packages: `situation_clear` in the agent, `JobAnswers`, `kRcAnsKept` and `GiveBack` in ts3fixes; the rc1219d packages have none of these. References resolve against the EA 1.69 assemblies (0 unresolved).
+
+## Still to come, merge before the gate
+
+The two open commits below touch no mod or native source, so they need no rebuild.
+
 
 - `bugfix/clouding-recloud-slot-1219`: an epvenue ledger row and a save-matrix queue.
 - `test/clouding-gap-repros-1219`: a festival repro change.
@@ -41,28 +53,23 @@ Check with `git log --oneline HEAD..dev/<branch>`. After a merge, check that the
 | gap2-claims-tied | far-claims-tied-sv | rerun2 |
 | gap2-far-away | far-away-sv | faraway (`faraway-forced`) |
 
-All other logRequire and logForbid lines are unchanged. gap2-epvenue still allows at most one `ep-venue recloud lot=0x7D6F001A00D62480 ` line; whether a kept `(retry)` answer prints a second one was not checked. Check it before the run.
+Other logRequire and logForbid lines are unchanged. The version regex stays, because the asi stays.
 
-## Next steps for the build agent
+gap2-epvenue result lines, read in `EvrStep` (CloudedBorn.cs) and `SaveAllCore.After`: a `(retry)` answer within the 60 s limit queues the lot again and returns before the log line. So a correct run prints exactly one `ep-venue recloud lot=... out` line, however many retries it took, and the "at most one line" rule stays. Giving up prints one `stays in: ...` line instead. That already failed for Central Park (required `out` line missing); the new forbid `ep-venue recloud lot=0x[0-9A-F]{16} stays in: ` (0 allowed) names the reason and covers any other venue lot.
 
-1. Merge the open commits above. Worktree `C:/ts3wt/clouding-combined-1219` exists and has a `game-copy` junction: remove it only with `tools/worktree-clean.ts`.
-2. Build ts3fixes for EA 1.69, absolute path, `TS3_BUILD_DIR` unset:
-   `TS3_REF_DIR=<main checkout>/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts --tag <set>-ea169`
-3. Build the agent with the same `TS3_REF_DIR`: `node tools/harness/build-agent.ts` (writes `build/ts3agent.package`). Copy it to `game-copy/ts3agent.package.<set>-ea169`.
-4. Register both: `node tools/builds.ts add <file> --name <name> --commit <sha> --no-repin --note ...` with a lineage, then `node tools/builds.ts check` on each. An unregistered agent is refused, because the queue has a `gateBranch`.
-5. Repin the queue:
-   - `agentPackage` (top level): now `situationclear-1219-ea169`, which is not in the main `game-copy`.
-   - `fixesPackage` in all 7 jobs: now `rc1219d-fold-1219-ea169`, **without** the re-cloud slot fix. The epvenue job means nothing on it.
-   - `asi`, `iniBase` in all 7 jobs: `rc1219d-fold-1219-ea169`. They can stay, unless a new native build is made.
-   - Version regex `^ts3native 0\.36\.370-rc1219n ` in `logRequire` and its `regexCases`: change only with a new asi.
-   - `pinReason` in all 7 jobs: says NOT REPINNED, replace it.
-   - `gateBranch`: `test/clouding-combined-1219`; change only if the gated branch has another name.
-6. Preflight: `node tools/harness/queue.ts tools/harness/queues/clouding-gap-combined-1219.json --dry-run`. Today the only failure per job is the missing agent package; the warnings are patterns the checker cannot match to a whole format.
-7. Commit, then one `node tools/selftest-all.ts` (nothing else heavy beside it, no second run in the same worktree).
-8. Gate: `node tools/harness/gate-check.ts --branch test/clouding-combined-1219 --base dev/merge/rc1219d-prep-1219`. There is no `gateWaived`; the earlier waiver covered one run. Mutation records may be missing (the five CloudedReentryCore mutants); report that, do not waive it.
+## Next steps
+
+1. Merge the open commits above. Worktree `C:/ts3wt/clouding-combined-1219` has a `game-copy` junction: remove it only with `tools/worktree-clean.ts`. If a merge changes `mods/` or `native/`, rebuild under a new set name and repin.
+2. Preflight again: `node tools/harness/queue.ts tools/harness/queues/clouding-gap-combined-1219.json --dry-run`.
+3. Commit, then one `node tools/selftest-all.ts` (nothing else heavy beside it, no second run in the same worktree).
+4. Gate: `node tools/harness/gate-check.ts --branch test/clouding-combined-1219 --base dev/merge/rc1219d-prep-1219`. There is no `gateWaived`; the earlier waiver covered one run. Mutation records may be missing (the five CloudedReentryCore mutants); report that, do not waive it.
 
 ## Checks done
 
 Self-checks passed: recloud-free, agent-pin, builds, reach-check, agent-merge, farawayhomes, realism (after the 3c3702253 merge). Changed JSON parses, no conflict markers, all entries of the branches present in repros.json. The personal path scan found only the `someone` placeholders in regexCases. No added file is a binary or package. The C# diff was not read line by line for copied code here. `registry.ts check` lists 5 problems, the same as in the re-cloud slot handoff; none names 9580.
 
-Not run: situationclear and cloudinggates selftests on the combined tree.
+After the build: selftests situationclear (69 checks) and cloudinggates (173/173 core and 24/24 shape mutants killed) pass on this tree. Preflight and dry run: 0 fail in all 7 jobs. Warnings: festival 6, claims-tied 3, far-away 1 (patterns the checker cannot match to a whole format), and 4 reach warnings (check right after `picker_play` with no until-wait: destroy-gate, owned-hold twice, festival).
+
+The 5 `registry.ts check` problems do not come from this branch: its diff against the base adds no line with those slots or reservations. Not changed here.
+
+Not run: selftest-all, native selftest, gate, game.
