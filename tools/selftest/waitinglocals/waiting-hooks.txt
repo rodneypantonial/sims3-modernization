@@ -1,13 +1,4 @@
-# Hooks whose frame sits on a Sim's script stack while it waits (a sleep inside the replaced call or a helper that sleeps).
-# No local of our own class, closure, delegate or enumerator type may be on these frames (tools/waiting-hook-locals.ts).
-# Add a hook here when it gets a body that waits; "allow <method prefix> <local type> # reason" for a proven exception.
-Ts3Fixes.Fixes+ScChairHook::RouteHook
-Ts3Fixes.Fixes+ScStoolHook::RouteHook
-Ts3Fixes.Fixes+ScPushHook::PushHook(
-Ts3Fixes.Fixes::ScTakenEarly
-Ts3Fixes.Fixes::NpPass(
-Ts3Fixes.Fixes::TcRoute
-Ts3Fixes.Fixes::CcPlan
-Ts3Fixes.Fixes+SwePortalHook::StartHook(
-Ts3Fixes.Fixes+VenuePickHook::PickHook
-Ts3Fixes.Fixes+VenuePickHook::FindHook
+# Allow list for tools/waiting-hook-locals.ts. Hooks are DISCOVERED (every caller of a *Orig method and every method of ours above it),
+# the hand list is gone. A finding that cannot be a sleeping frame is allowed here with a one-line proof after #:
+#   allow <method id prefix> <type> # why this method cannot be on a saved stack holding such a value
+# known-offenders.txt is the open triage backlog (methods with a finding that are not fixed yet); it may only shrink.
