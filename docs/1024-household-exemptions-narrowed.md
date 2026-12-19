@@ -91,7 +91,7 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
 
 ## 3. `npcstallend`: 12 sim-hours for household Sims (Rodney, 2026-12-19)
 
-Branch `bugfix/npcstallend-household-12h-1219`, NOT RUN in game. The deadline still applies to all Sims. NPC: 3 sim-hours as before.
+Branch `bugfix/npcstallend-household-12h-1219`. EA 1.69 test PASS 2026-12-19 (test branch `test/npcstallend-stall-hold-1219` @379cb0b76, result commit 7beafb061, PR #3 comment 7857681528): holds forced; NPC ended at 3.2 sim-h (limit 3); household autonomous ended at 12.2 (limit 12); household player-ordered kept, last seen held at 12.79 sim-h. Not tested: Steam in game, natural stalls, ordered holds beyond 12.79 h. The queue gate was waived for `mutant-left` only. The deadline still applies to all Sims. NPC: 3 sim-hours as before.
 Household, selected or unknown-scope Sim (`IsPlayerSim`; `HouseholdExempt` is never wider): 12 sim-hours for an autonomous head
 interaction, never for a player-ordered one; an unreadable priority counts as ordered. Reason: 8 household cuts in the rc1219
 logs, all ordinary autonomous activity (work from home 7, painting 1), none a hang.

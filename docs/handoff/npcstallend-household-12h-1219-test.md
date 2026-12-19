@@ -1,6 +1,6 @@
 # Handoff: in-game test for npcstallend household 12 h (2026-12-19)
 
-Covers item 4 of `npcstallend-household-12h-1219.md`. Status: **design only. No step, repro or queue exists yet; nothing was audited or dry-run.** The author stopped at the context limit.
+Covers item 4 of `npcstallend-household-12h-1219.md`. Status: superseded. Repro, queue and EA run exist: EA 1.69 test PASS 2026-12-19 (test branch `test/npcstallend-stall-hold-1219` @379cb0b76, result commit 7beafb061, PR #3 comment 7857681528): holds forced; NPC ended at 3.2 sim-h (limit 3); household autonomous ended at 12.2 (limit 12); household player-ordered kept, last seen held at 12.79 sim-h. Not tested: Steam in game, natural stalls, ordered holds beyond 12.79 h. The queue gate was waived for `mutant-left` only. The author stopped at the context limit.
 
 ## Found (read in the source on 9368a3754)
 - Log lines (`NpcStallEnd.cs`): end = `npcstallend: <name> <def> stuck H sim-h, ended...; household|NPC, priority <level>[ autonomous], limit 12|3 h`; kept = `npcstallend: <name> <def> still H sim-h, kept (ordered); household, ...`.
