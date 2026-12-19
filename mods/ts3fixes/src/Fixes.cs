@@ -2514,7 +2514,7 @@ namespace Ts3Fixes
                 case "doorshare": return Instantiator.kDoorShare;  // DoorShare.cs (docs/674): mark Sim-independent door answers for ts3native [RouteSnap] DoorShare, off
                 case "doorbumpdedup": return Instantiator.kDoorBumpDedup;  // ON in the v0.3.4 RC NpcPop.cs (docs/997): DoorGen sends no bump for a greeting / Household.Add / FillInWorldRole call that changed nothing
                 case "sendhomenull": return Instantiator.kSendHomeNull;  // ON in the v0.3.4 RC NpcPop.cs (docs/997): SendSimHome's instantiate-at-home branch checks for a null Sim (NPCs)
-                case "sendhomenullhh": return Instantiator.kSendHomeNullHousehold;  // NpcPop.cs (docs/997): household and selected Sims too, off
+                case "sendhomenullhh": return Instantiator.kSendHomeNullHousehold;  // NpcPop.cs (docs/997): household and selected Sims too, OFF (teleport, docs/1024)
                 case "instnullguard": return Instantiator.kInstNullGuard;  // ON in the v0.3.4 RC NpcPop2.cs (docs/997 �5): AddRoommate.Execute / Urnstone.GhostSpawn end cleanly after a null instantiate instead of throwing
                 case "servicesloopguard": return Instantiator.kServicesLoopGuard;  // ON in the v0.3.4 RC NpcPop2.cs (docs/997 �6, #905 family): one throwing service no longer ends the services task
                 case "servicerobotnull": return Instantiator.kServiceRobotNull;  // ON in the v0.3.4 RC NpcPop2.cs (docs/997 �6): CreateOrUpdateServiceNpc answers null for a null robot / NPC description
@@ -2847,7 +2847,7 @@ namespace Ts3Fixes
                 case "crowdporthh": return Instantiator.kCrowdPortHousehold;  // CrowdPort.cs: the same for household and selected Sims, off
                 case "crowdportlog": return Instantiator.kCrowdPortLog;  // CrowdPort.cs (docs/686 §19): one line per act, off
                 case "rhexitshare": return Instantiator.kRhExitShare;  // RhExitShare.cs (docs/686 §50): an NPC leaving a rabbit hole whose exit slots are all held comes out by one (kRhExitGap after the Sim before it), off
-                case "rhexitsharehh": return Instantiator.kRhExitShareHh;  // RhExitShare.cs (docs/686 §50): household and selected Sims too, off
+                case "rhexitsharehh": return Instantiator.kRhExitShareHh;  // RhExitShare.cs (docs/686 §50): household and selected Sims too, OFF (teleport, docs/1024)
                 case "standwaitlog": return Instantiator.kStandWaitLog;  // StandWait.cs (docs/686): one line per wait with blocked cycles, off
                 case "reactoverlay": return Instantiator.kReactOverlay;  // ReactOverlay.cs (docs/686 §26): a busy NPC standing or seated reacts at once as EA's overlay, a stale queued reaction is dropped, off
                 case "reactoverlayhh": return Instantiator.kReactOverlayHh;  // ReactOverlay.cs (docs/686 §26): household and selected Sims too, off
@@ -3448,7 +3448,7 @@ namespace Ts3Fixes
                 case "facilityquickhh": return Instantiator.kFacilityQuickHh;  // FacilityPlan.cs: household and selected users too, off
                 case "facilitychain": return Instantiator.kFacilityChain;  // FacilityPlan.cs (docs/686 §36.4): toilet and shower or bath in one visit, NPCs, off
                 case "facilitychainhh": return Instantiator.kFacilityChainHh;  // FacilityPlan.cs: household and selected Sims too, off
-                case "showerpeeplan": return Instantiator.kShowerPeePlan;  // ShowerShare.cs (docs/686 §36.6): a shower fills the bladder of an NPC that has to pee soon, toilets or not, off
+                case "showerpeeplan": return Instantiator.kShowerPeePlan;  // ShowerShare.cs (docs/686 §36.6): a shower fills the bladder of an NPC that has to pee soon, toilets or not, ON (Rodney 2026-12-19)
                 case "showerpeeplanhh": return Instantiator.kShowerPeePlanHh;  // ShowerShare.cs: household and selected Sims too, ON (Rodney 2026-12-19)
                 case "showerdirty": return Instantiator.kShowerDirty;  // ShowerShare.cs (docs/686 §36.6): shower-pee and shared showers leave Hygiene at 88 % / 90 %, off  // LineSwitch.cs (docs/686 §25): one line per case, off
                 case "fridgeff": return Instantiator.kFridgeFf;  // FridgeFf.cs (docs/686 §36.11): an unseen NPC at a busy fridge takes its food at once, ON (#743)

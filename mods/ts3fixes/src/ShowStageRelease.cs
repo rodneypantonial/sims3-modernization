@@ -14,7 +14,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // showstagerelease / showstagereleasehh (docs/973 §2, EA bug fix, default off; Showtime). [verified, decompiled ShowStage.cs]
+    // showstagerelease / showstagereleasehh (docs/973 §2, EA bug fix; showstagerelease ON, showstagereleasehh OFF in v0.3.6 (Rodney 2026-12-19); Showtime). [verified, decompiled ShowStage.cs]
     // SetupStage.StartTheShow sets ShowStage.mPerformingSim = performer and queues PerformTheShow (or PerformTheShowAsDJ).
     // The stage is given back (CleanUpStage: props to the inventory, mPerformingSim = null) only by statements inside
     // Run: its end and its failed-route exit. PerformTheShow.Cleanup resets the career's stage and the sounds, not the

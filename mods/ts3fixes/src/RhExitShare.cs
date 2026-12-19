@@ -174,7 +174,7 @@ namespace Ts3Fixes
                             s = RxsTaskSim();
                             bool known = s != null && !s.HasBeenDestroyed;
                             d = RhExitShareCore.Exit(ShortcutOn("rhexitshare"), true, isMounted, known,
-                                known && ShlScope(s, ShortcutOn("rhexitsharehh")), known && OjsRhPlain(s));
+                                known && RhExitShareCore.Scope(ShortcutOn("rhexitsharehh"), IsPlayerSim(s)), known && OjsRhPlain(s));
                             if (d == RhExitShareCore.kWould) c[kRxsWould]++;
                             else if (d == RhExitShareCore.kExempt) c[kRxsExempt]++;
                             else if (d == RhExitShareCore.kKeep) c[kRxsKept]++;

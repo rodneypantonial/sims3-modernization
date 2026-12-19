@@ -993,7 +993,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kFacilityQuickHh = false;  // facilityquickhh: household and selected users too
         [Tunable] public static bool kFacilityChain = false;  // facilitychain (docs/686 §36.4): toilet then shower or bath (or the reverse) in one visit when the other need is due within 2 sim-hours, NPCs
         [Tunable] public static bool kFacilityChainHh = false;  // facilitychainhh: household and selected Sims too
-        [Tunable] public static bool kShowerPeePlan = false;  // showerpeeplan (docs/686 §36.6): a shower fills the bladder of an NPC that has to pee within 2 sim-hours whatever the toilets; the planner may send a toilet waiter to a shower
+        [Tunable] public static bool kShowerPeePlan = true;  // ON (Rodney 2026-12-19, v0.3.6; no game test yet); showerpeeplan (docs/686 §36.6): a shower fills the bladder of an NPC that has to pee within 2 sim-hours whatever the toilets; the planner may send a toilet waiter to a shower
         [Tunable] public static bool kShowerPeePlanHh = true;  // showerpeeplanhh: household and selected Sims too (ON, Rodney 2026-12-19, docs/1024)
         [Tunable] public static bool kShowerDirty = false;  // showerdirty (docs/686 §36.6): a shower that also filled the bladder ends at Hygiene 76, a shared one at 80 (user-approved cost)
         [Tunable] public static bool kFridgeFf = true;  // fridgeff (docs/686 §36.11): an NPC whose Fridge_Have / Fridge_EatLeftovers starts at a busy fridge and that nobody sees takes its food at once (EA's own steps, no walk, line or animation)
@@ -1110,7 +1110,7 @@ namespace Ts3Fixes
         [Tunable] public static int kCrowdPortMin = 3;  // crowdport: Sims waiting for or using the portal, this one included, that make a crowd (2 at least)
         [Tunable] public static float kCrowdPortWait = 1f;  // crowdport: sim-minutes a Sim waits behind another Sim before it skips without a crowd (0-15)
         [Tunable] public static bool kRhExitShare = true;   // rhexitshare (docs/686 §50): a Sim the player does not control that leaves a rabbit hole while every exit slot is held comes out by the held slot whose last Sim came out longest ago, kRhExitGap after it (Sims clip at the door). Mounted exits, horses, riders, carriers and toddlers keep the game's wait
-        [Tunable] public static bool kRhExitShareHh = true;  // ON since 2026-12-16, clip accepted (Rodney 12-16), household repro still wanted as proof (docs/handoff/household-on-1215.md); rhexitsharehh: rhexitshare for household and selected Sims too
+        [Tunable] public static bool kRhExitShareHh = false;  // OFF for v0.3.6 (2026-12-19): a held exit slot is taken by SetPosition, a teleport (docs/1024); rhexitsharehh: rhexitshare for household and selected Sims too
         [Tunable] public static float kRhExitGap = 1f;  // rhexitshare: sim-minutes between two Sims coming out of one exit slot (0-5)
         [Tunable] public static bool kDoorShare = false;  // doorshare (docs/674): tell ts3native which door answers do not depend on the Sim ([RouteSnap] DoorShare shares them between route jobs); needs doorgen; off until its in-game A/B
         [Tunable] public static bool kTrainBoost = true;    // trainboost (docs/569 §1): a trainer reset during Train Sim leaves the trainee's doubled Athletic / shape gain for good
@@ -1408,7 +1408,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPermaZombieMoon = true;    // permazombiemoon (docs/571 §8): a PermaZombie is never cured at the new moon after a save/load
         [Tunable] public static bool kSteadyGigMiss = true;    // steadygigmiss (docs/571 §9): any Sim's missed job counts against every performer's steady gig; not counted at all after a load
         [Tunable] public static bool kShowStageRelease = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); showstagerelease (docs/973 2): a show whose Run never ran or was cut short (performer reset, script error, queued show cancelled) gives the stage back (EA releases it only inside Run, so the stage stayed "show in progress" for good); a used kill-after-show reference is cleared; NPC performers. Hooks installed only when this or the hh switch is True here
-        [Tunable] public static bool kShowStageReleaseHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); showstagereleasehh (docs/973 2): the same for household / selected performers
+        [Tunable] public static bool kShowStageReleaseHh = false;  // OFF for v0.3.6 (Rodney 2026-12-19); showstagereleasehh (docs/973 2): the same for household / selected performers
         [Tunable] public static bool kNpcShowAutonomy = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); npcshowautonomy (docs/973 3): the NPC whose autonomy CreateNPCShow switched off gets it back when EA's ForceStartGig never released it (gig gone, Sim away at the start)
         [Tunable] public static bool kNpcShowAutonomyHh = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); npcshowautonomyhh (docs/973 3): the same when that Sim has since joined the household
         [Tunable] public static bool kNpcShowStuck = true;    // npcshowstuck (docs/571 §10): NPC shows stop for the rest of the save once an NPC gig is removed

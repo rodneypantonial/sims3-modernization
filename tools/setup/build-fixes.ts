@@ -264,7 +264,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFacilityQuickHh value="False" />
     <kFacilityChain value="False" />
     <kFacilityChainHh value="False" />
-    <kShowerPeePlan value="False" />
+    <kShowerPeePlan value="True" />
     <kShowerPeePlanHh value="True" />
     <kShowerDirty value="False" />
     <kFridgeFf value="True" />
@@ -1218,7 +1218,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPermaZombieMoon value="True" />
     <kSteadyGigMiss value="True" />
     <kShowStageRelease value="True" />
-    <kShowStageReleaseHh value="True" />
+    <kShowStageReleaseHh value="False" />
     <kNpcShowAutonomy value="True" />
     <kNpcShowAutonomyHh value="True" />
     <kNpcShowStuck value="True" />
@@ -1620,7 +1620,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCrowdPortMin value="3" />
     <kCrowdPortWait value="1" />
     <kRhExitShare value="True" />
-    <kRhExitShareHh value="True" />
+    <kRhExitShareHh value="False" />
     <kRhExitGap value="1" />
     <kTreasureSpawnInvDup value="True" />
     <kRouteFailProbe value="True" />
