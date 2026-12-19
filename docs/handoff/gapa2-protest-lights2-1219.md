@@ -51,3 +51,13 @@ Task 1 design (protest props out of the born compare):
   owned still differs; owned but in pre kept; owned but in mark kept) + `// mutant:` lines.
 - Log: append ` situation-props=<classes>` to the `cloudedborn: pagein ...` line (2423) and the differs line when non-empty.
 Task 2 (holidaylights) and 3 (build, queue rerun3, fix-ledger, docs/405, PLAN) not started. Handoff steps above still apply.
+## 12-20 night pass 3: task 1 done (code, selftest, EA 1.69 build)
+- CloudedBorn.cs: `CbSitOwned(lot)` (FindProtest -> SetupJig + private `mObjects` by FieldInfo; throws -> null = origin unknown),
+  `CbCheck.SitPre` filled at check start (CbPageIn; sliced: `sCbSitPreAt` at the CloudedSliced.cs origin record, cleared with
+  sCbWbdPreAt), `CbSitProps(lot, k, st)` in CbJudge after CbLeftDuringWait: ids from pure `CloudedCore.SitPropsOut` leave through
+  CbSpawnOut (count + worth only for an id in the lot's list, same as spawns; census recomputed; st.Spawn restored).
+  Log: ` situation-props=<classes>` on the `cloudedborn: pagein` and `differs` lines when non-empty. No switch: rides cloudedborn.
+- Selftest: tools/selftest/cloudedcensus (5 checks: owned+new out; same-class not owned stays; owned at start stays; owned in mark
+  stays; pre null none) + 4 `// mutant:` lines on SitPropsOut.
+- Build `ts3fixes.package.gapa2-protest-lights2-1219-ea169` (EA 1.69 refs), refs-resolve-check vs assemblies-ea169: 0/0/0/0.
+- Next: task 2 (holidaylights repro), then task 3 (queue rerun3 on this build, fix-ledger, docs/405, PLAN).
