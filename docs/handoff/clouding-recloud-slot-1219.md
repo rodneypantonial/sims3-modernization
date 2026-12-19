@@ -1,6 +1,33 @@
 # Re-cloud job slot: handoff (2026-12-19)
 
-Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written, not compiled as a package, not run in game.** The second agent stopped at its context limit.
+Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written and compiled for EA 1.69, not gated, not run in game.** The third agent stopped at its context ## Status after the third agent (read this first)
+
+Done:
+
+- Review of the diff: no code change needed. Every queue hands and reads the same op string; a job that answers null behaves as before; the yield of the second pass is bounded and is reset per lot. No refusal in `RcOut` / `RecloudDecide` is touched, so the household, selected and unknown-scope exemptions are as before. [read in code]
+- EA 1.69 build: compiled at the first try, no compile fixes. `ts3fixes.package.clouding-recloud-slot-1219-ea169`, sha256 `2c76daa4c4f6066842de0eaeeeac917c6e3ae596e93352c8ff1e10b53794b278`, source 3a1763cf7, row in builds.json, file in the main checkout's game-copy. Only managed code changed, so no native build was made.
+- Build command: `TS3_REF_DIR=<main checkout>/game-copy/assemblies-ea169 node tools/setup/build-fixes.ts --tag clouding-recloud-slot-1219-ea169`. Absolute path, and leave `TS3_BUILD_DIR` unset: a relative one fails with CS0006.
+- `registry.ts check`: no problem names 9580. It does list 5 problems in all; the one read is an overlap of reservations 6104 and 6060, the others were not read.
+- The worktree now has its `game-copy` junction: remove it only with the junction-safe tools.
+
+Not done, in this order:
+
+1. Focused selftests `recloud`, `householdexempt`, `keepkinds`, `cloudedhouseboats`, `frozenpageout`, `rhcloud`, `savebarrier`. `recloud` printed PASS for its 63 random and 294 normal checks, but its mutation part had not ended, and a 280 s limit around it was too short: give it more time. The others have no confirmed result. Any partial output is in `C:/ts3wt/_selftest-logs/rs-*.log`; rerun them.
+2. Core mutants of CloudedReentryCore.cs (five new) and the four new source mutants, through `cloudinggates` without `--quick`; then `gate-check.ts --record-mutation <file> --killed N`.
+3. repros.json: extend `clouded-epvenue-recloud-run-sv` or add a second-pass variant, and change the gap2-epvenue forbid (see "Left to do").
+4. `selftest-all`, then the candidate gate. The gate was not tried, so its blockers are unknown; do not waive it (Rodney decides).
+
+## Combine steps (one EA build, one rerun queue)
+
+`fa0acbd6a` (`bugfix/clouding-gap-rerun-1219`) is **not** in this branch. Merge base is bc42f52eb. `git merge-tree` of 3a1763cf7 with fa0acbd6a had no conflict. The keyed merge of repros.json refused (base not in its writer's format) and fell back to a text merge, so check that file after the merge. `test/clouding-gap-forced-1219` contains fa0acbd6a; it was still being worked on at 4bee5cd9d and its merge was not tried.
+
+1. Finish the list above and wait for the forced-repro branch to report done.
+2. In a new worktree, branch from this branch's head; `git merge dev/test/clouding-gap-forced-1219` (brings fa0acbd6a; check with `git merge-base --is-ancestor fa0acbd6a HEAD`).
+3. Check repros.json parses, holds the entries of both sides, and that builds.json and docs/registry.md keep both sides' rows. Counter 9580 must still be ours alone.
+4. Build ts3fixes again with the command above and a new tag; build the agent too if the forced branch changed it. Register the set with lineage and `--no-repin`.
+5. Run selftest-all and the gate on the merged head, pin the single rerun queue to the new set, dry-run it. Do not queue the lane build above: it lacks the harness fixes and forced repros.
+
+limit.
 
 ## Status after the second agent
 
