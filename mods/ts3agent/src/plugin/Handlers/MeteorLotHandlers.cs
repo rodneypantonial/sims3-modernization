@@ -9,6 +9,8 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects.Miscellaneous;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using GF = Sims3.Gameplay.Gameflow;
+using GameSpeed = Sims3.SimIFace.Gameflow.GameSpeed;
 
 namespace Ts3Agent
 {
@@ -31,10 +33,12 @@ namespace Ts3Agent
             public string State = "idle", Reason = "", Verdict = "", Evidence = "";
             public ulong Target; public List<ulong> Decoys = new List<ulong>(); public ulong Drawn;
             public bool Probe, SwitchOn = true, Destroyed;
-            public int CounterBefore, CounterAfter, HookCalls, Made; public float ElapsedMin; public Vector3 Pos;
+            public string RestoreFail = "", SpawnError = "";
+            public int CounterBefore, CounterAfter, HookCalls, Made, DestroyErrors, Left; public float ElapsedMin; public Vector3 Pos;
         }
         static MlState sMl = new MlState();
         static Dictionary<ulong, bool> sMlSet; static bool sMlArmed;   // the narrowed draw: set of allowed lots, armed only inside fire
+        static bool sMlSurvivor;   // a meteor survived our destroy: every later fire is refused as FAIL, the game is paused and must end unsaved
         static bool sMlSpawn; static int sMlHookCalls; static ulong sMlLastDrawn;   // draws made during the spawn call (the hook's own call site)
 
         // ts3fixes helpers, bound at run time: an unbound helper refuses the pick
@@ -101,7 +105,7 @@ namespace Ts3Agent
             if (op == "status") return MlStatus();
             RequireLive();
             if (op == "pick") return MlPick();
-            if (op == "abort") { MlDestroyAll(); return MlStatus(); }
+            if (op == "abort") { MlDestroyAllCmd(); return MlStatus(); }
             if (op == "fire") return MlFire(a);
             throw new McpException("op: pick, fire, status or abort");
         }
@@ -136,7 +140,8 @@ namespace Ts3Agent
             if (a.Str("lot", "") == "") throw new McpException("fire needs lot (from pick)");
             st.Target = Convert.ToUInt64(a.Str("lot").Replace("0x", ""), 16);
             int decoys = (int)Math.Min(a.Long("decoys", MeteorTargetCore.DecoysDefault), MeteorTargetCore.DecoysMax);
-            if (Sims3.Gameplay.Queries.GetObjects<MeteorShower>().Length > 0) return MlRefuse(st, "a MeteorShower already exists");
+            if (sMlSurvivor) return MlFail(st, "an earlier meteor survived destroy: end the game without saving");
+            if (MlCount() != 0) return MlRefuse(st, "a MeteorShower already exists");
             Lot target = LotManager.GetLot(st.Target);
             List<Lot> born; string why; List<Lot> ok = MlTargets(out born, out why);
             if (target == null || !ok.Contains(target)) return MlRefuse(st, "target not safe now: " + MlUnsafe(target, false));
@@ -150,6 +155,7 @@ namespace Ts3Agent
             bool skipWas = (bool)skip.GetValue(null);
             byte[] saved = SwapMethod(sel, mine);
             float t0 = 0f;
+            string restoreFail = ""; bool notLive = false;
             try
             {
                 sMlArmed = true;
@@ -159,32 +165,56 @@ namespace Ts3Agent
                     Lot p = LotManager.SelectRandomLot(null);
                     if (p != null && !sMlSet.ContainsKey(p.LotId)) st.Probe = false;
                 }
-                if (!st.Probe) return MlRefuse(st, "hollow: filter not live (a lot outside the set was drawn)");
+                if (!st.Probe) notLive = true;   // no return here: the restores below must be read before the answer is built
+                else {
                 skip.SetValue(null, st.SwitchOn);
                 st.CounterBefore = MlCounter();
                 sMlHookCalls = 0; sMlLastDrawn = 0; sMlSpawn = true;
                 t0 = SimClock.ElapsedTime(TimeUnit.Minutes);
                 try { MeteorShower.SpawnMeteorShowerOnRandomLot(); }
+                catch (Exception e) { st.SpawnError = e.GetType().Name; }
                 finally
                 {
                     sMlSpawn = false;
-                    // no sim tick has run since the call began: destroy every MeteorShower now, before any alarm can fire
-                    MeteorShower[] made = Sims3.Gameplay.Queries.GetObjects<MeteorShower>();
-                    st.Made = made.Length;
-                    foreach (MeteorShower m in made) { st.Pos = m.Position; MlDestroy(m); }
-                    st.ElapsedMin = SimClock.ElapsedTime(TimeUnit.Minutes) - t0;
+                    // no sim tick has run since the call began: destroy every MeteorShower now, before any alarm can fire. Destroy comes first and
+                    // each meteor is isolated, so nothing read here can skip a destroy (a throw in a finally would also hide the restore below)
+                    st.Made = MlCount();
+                    st.Left = MlDestroyAll(out st.DestroyErrors, out st.Pos);
+                    try { st.ElapsedMin = SimClock.ElapsedTime(TimeUnit.Minutes) - t0; } catch (Exception) { st.ElapsedMin = -1f; }
+                }
                 }
             }
-            finally { sMlArmed = false; sMlSpawn = false; RestoreMethod(sel, saved); skip.SetValue(null, skipWas); sMlSet = null; }
-            st.CounterAfter = MlCounter();
+            finally
+            {
+                sMlArmed = false; sMlSpawn = false; sMlSet = null;
+                // each restore on its own, one retry; a failed one is a FAIL
+                for (int k = 0; k < 2; k++)
+                {
+                    try { RestoreMethod(sel, saved); break; }
+                    catch (Exception) { if (k == 1) restoreFail += "method;"; }
+                }
+                for (int k = 0; k < 2; k++)
+                {
+                    try { skip.SetValue(null, skipWas); break; }
+                    catch (Exception) { if (k == 1) restoreFail += "switch field;"; }
+                }
+                st.RestoreFail = restoreFail;
+            }
+            if (notLive && st.RestoreFail == "") return MlRefuse(st, "hollow: filter not live (a lot outside the set was drawn)");
+            if (notLive) return MlFail(st, "restore failed: " + st.RestoreFail);
+            try { st.CounterAfter = MlCounter(); } catch (Exception) { st.CounterAfter = st.CounterBefore; }
             st.HookCalls = sMlHookCalls; st.Drawn = sMlLastDrawn;
-            int left = Sims3.Gameplay.Queries.GetObjects<MeteorShower>().Length;
+            int left = MlCount();
+            if (left != 0) { sMlSurvivor = true; MlPause(); }
             st.Destroyed = MeteorTargetCore.DestroyedEarly(left, st.ElapsedMin);
             string drawn = st.Drawn == st.Target ? "target" : (st.Decoys.Contains(st.Drawn) ? "decoy" : "none");
             st.Evidence = "counter " + st.CounterBefore + "->" + st.CounterAfter + " switch=" + (st.SwitchOn ? "on" : "off") + " hookdraws=" + st.HookCalls
                 + " made=" + st.Made + " left=" + left + " elapsed_min=" + st.ElapsedMin.ToString("0.000") + " landing not tested";
-            st.Verdict = MeteorTargetCore.Verdict(true, st.Probe, st.HookCalls, drawn, st.SwitchOn, st.CounterAfter - st.CounterBefore, st.Destroyed);
-            st.State = "done"; st.Reason = "draw only, meteor destroyed at once";
+            string fail = MeteorTargetCore.FailReason(left, st.RestoreFail);
+            if (fail != "") st.Evidence += " destroy_errors=" + st.DestroyErrors;
+            st.Verdict = MeteorTargetCore.Verdict(true, st.Probe, st.HookCalls, drawn, st.SwitchOn, st.CounterAfter - st.CounterBefore, st.Destroyed, fail);
+            if (st.SpawnError != "" && fail == "") st.Verdict = "HOLLOW spawn threw " + st.SpawnError;
+            st.State = fail != "" ? "failed" : "done"; st.Reason = fail != "" ? fail : "draw only, meteor destroyed at once";
             return MlStatus();
         }
 
@@ -194,15 +224,50 @@ namespace Ts3Agent
             return MlStatus();
         }
 
-        static void MlDestroy(MeteorShower m)
+        // -1 = unreadable (fail closed: counts as a survivor)
+        static int MlCount()
         {
-            try { m.RemoveFromWorld(); } catch (Exception) { }
-            try { m.Destroy(); } catch (Exception) { }
+            try { return Sims3.Gameplay.Queries.GetObjects<MeteorShower>().Length; } catch (Exception) { return -1; }
         }
 
-        static void MlDestroyAll()
+        // every meteor on its own, three passes; returns what is left (-1 unreadable). errors counts the swallowed throws, recorded in the answer
+        static int MlDestroyAll(out int errors, out Vector3 pos)
         {
-            foreach (MeteorShower m in Sims3.Gameplay.Queries.GetObjects<MeteorShower>()) MlDestroy(m);
+            errors = 0; pos = new Vector3();
+            for (int pass = 0; pass < 3; pass++)
+            {
+                MeteorShower[] all;
+                try { all = Sims3.Gameplay.Queries.GetObjects<MeteorShower>(); } catch (Exception) { errors++; continue; }
+                if (all.Length == 0) return 0;
+                foreach (MeteorShower m in all)
+                {
+                    if (m == null) continue;
+                    try { pos = m.Position; } catch (Exception) { errors++; }
+                    try { m.RemoveFromWorld(); } catch (Exception) { errors++; }
+                    try { m.Destroy(); } catch (Exception) { errors++; }
+                }
+            }
+            return MlCount();
+        }
+
+        // a survivor must not reach its first lightning (>= 3 sim min): pause at once; the autopilot target goes to none so it cannot undo it
+        static void MlPause()
+        {
+            try { ApCfg()["speed"] = "none"; } catch (Exception) { }
+            try { if (GF.CurrentGameSpeed != GameSpeed.Pause) GF.SetGameSpeed(GameSpeed.Pause, GF.SetGameSpeedContext.User); } catch (Exception) { }
+        }
+
+        static object MlFail(MlState st, string why)
+        {
+            st.State = "failed"; st.Reason = why; st.Verdict = "FAIL " + why;
+            return MlStatus();
+        }
+
+        static void MlDestroyAllCmd()
+        {
+            int e; Vector3 p; int left = MlDestroyAll(out e, out p);
+            MlState s = sMl; s.DestroyErrors += e; s.Left = left;
+            if (left != 0) { sMlSurvivor = true; MlPause(); s.State = "failed"; s.Reason = "meteor survived destroy (" + left + " left)"; s.Verdict = "FAIL " + s.Reason; }
         }
 
         static object MlStatus()
@@ -211,6 +276,7 @@ namespace Ts3Agent
             r["state"] = s.State; r["reason"] = s.Reason; r["verdict"] = s.Verdict; r["evidence"] = s.Evidence;
             r["target"] = s.Target == 0 ? "" : "0x" + s.Target.ToString("X16"); r["drawn"] = s.Drawn == 0 ? "" : "0x" + s.Drawn.ToString("X16");
             r["decoys"] = s.Decoys.Count; r["probe"] = s.Probe; r["hook_draws"] = s.HookCalls; r["destroyed_early"] = s.Destroyed;
+            r["failed"] = s.State == "failed"; r["survivor"] = sMlSurvivor; r["restore_fail"] = s.RestoreFail; r["spawn_error"] = s.SpawnError; r["destroy_errors"] = s.DestroyErrors; r["left"] = s.Left;
             r["counter_before"] = s.CounterBefore; r["counter_after"] = s.CounterAfter; r["switch_on"] = s.SwitchOn;
             return r;
         }

@@ -23,10 +23,20 @@ namespace Ts3Agent
         // impact is refused: the blast spread is unbounded
         public static string ImpactRefusal(bool impactAsked) { return impactAsked ? "blast spread unbounded" : ""; }
 
+        // a spawned meteor that survived our destroy (left != 0; -1 = unreadable counts as left) or a method / switch restore that failed
+        // is a FAIL: the game must end without saving. "" = clean. restoreFail: "" or what failed to restore
+        public static string FailReason(int left, string restoreFail)
+        {
+            string r = left > 0 ? "meteor survived destroy (" + left + " left)" : left < 0 ? "meteor count unreadable after destroy" : "";
+            if (restoreFail != null && restoreFail != "") r = (r == "" ? "" : r + "; ") + "restore failed: " + restoreFail;
+            return r;
+        }
+
         // PASS/HOLLOW/FAIL. drawn: lot returned by the narrowed draw at the hook's own call: "target", "decoy" or "none"; hookCalls: narrowed
         // draws seen during the spawn call (0 = the hook's call never reached our draw)
-        public static string Verdict(bool pickOk, bool probeLive, int hookCalls, string drawn, bool switchOn, int counterRise, bool destroyedEarly)
+        public static string Verdict(bool pickOk, bool probeLive, int hookCalls, string drawn, bool switchOn, int counterRise, bool destroyedEarly, string failReason)
         {
+            if (failReason != null && failReason != "") return "FAIL " + failReason;
             if (!pickOk) return "HOLLOW pick";
             if (!probeLive) return "HOLLOW filter not live";
             if (!destroyedEarly) return "FAIL meteor not destroyed early";

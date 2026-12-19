@@ -371650,12 +371650,31 @@
           ],
           "everyS": 3,
           "maxS": 60,
+          "failOn": "failed",
           "hollow": "no decoy drawn in 20 off-arm fires (8/9 each): the switch is not off or the set is wrong"
         },
         "note": "OFF arm (kCloudedMeteorSkip off for the call only): EA draws among target + decoys, a decoy should come up (8/9 per fire; the until re-fires every 3 s up to 60 s). Shows the test can fail. no-impact: the meteor is destroyed in the same call. Tests the random lot draw only, NOT the landing (blast spread unbounded)."
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "status"
+        },
+        "waitS": 1,
+        "mustMatch": "\"failed\":false,\"survivor\":false,\"restore_fail\":\"\"",
+        "note": "last check: no survivor, no failed restore (a survivor or failed restore is a FAIL; the agent pauses the game, the job ends without a save)"
       }
     ],
     "regexCases": {
+      "\"failed\":false,\"survivor\":false,\"restore_fail\":\"\"": {
+        "match": [
+          "{\"state\":\"done\",\"failed\":false,\"survivor\":false,\"restore_fail\":\"\",\"spawn_error\":\"\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"failed\",\"failed\":true,\"survivor\":true,\"restore_fail\":\"\"}",
+          "{\"state\":\"failed\",\"failed\":true,\"survivor\":false,\"restore_fail\":\"method;\"}"
+        ]
+      },
       "\"target\":\"0x[0-9A-F]{16}\"": {
         "match": [
           "{\"state\":\"x\",\"target\":\"0x0E0C00AB12345678\"}"
