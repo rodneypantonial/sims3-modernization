@@ -20,6 +20,30 @@ Branch `test/clouding-gaps-lenovo-1219`, worktree `C:/ts3wt/clouding-gaps-lenovo
 - `PLAN.md`: both entries kept.
 - No conflict in `mods/`. The diff against the base there only adds lines (0 removed); `native/` is unchanged. The occurrence counts of `RcHand`, `RcBegin`, `RcAnswer`, `GiveBack` and `kRcAnsKept` equal the base, and `situation_clear` is present. `docs/registry.md` and the reservations are unchanged, so the branches reserve no new slot.
 
+## Switch answer (2026-12-19, second agent, code read only)
+
+One package with the shipped defaults is enough; no `--on` variant is needed. Nothing is changed in the repros or queues yet, so as they stand six jobs would still depend on the baked packages.
+
+| Job | Runtime switch today | To do with the default package |
+|---|---|---|
+| `gapb-farwake` | Yes: step 12 `patches` sets `unloaddesimfarblock` and `unloaddesimfarwake` to true; steps 18 and 21 read back `at-home=True/[1-9]` and `wake-cld=True/[1-9]` | Drop only the logRequire `settings on: ... kUnloadDesimFarBlock`: that line lists the values at start, and `tuningPinMiss` in `queue.ts` refuses it when the package tuning is off. Steps 18 and 21 are the stronger read-back |
+| `gapb2-homeskeep` | Yes: `patches` sets `clouddesimkeep`; `state on=1 keep=1` is required twice | Nothing |
+| `gapb2-generic-producers`, `-decay`, `-processes` | No | Add the steps below (`kCloudedGenericProducers`, `kCloudedGenericDecay`, `kCloudedGenericProcesses`) |
+| `gapb2-recordskip` | No (the ini key `Clouded.RecordSkip` is set by the job) | Add the steps below (`kCloudedRecordSkip`) |
+| `gapb2-homesatload` | No | Add the steps below (`kCloudedHomesAtLoad`) |
+
+Steps for the last five repros: after step 2 and before the first `load_world`, `reflect_set` with path `Ts3Fixes.Instantiator.<switch>` and value true; then `reflect_get` of the same path with a `mustMatch` for true, directly after the set and again after the last world load (for `homes-at-load-china` also after the arrival in China, before `markforce`). Replace the logRequire `settings on: ... <switch>` with those read-backs; keep the proving lines as they are.
+
+Why this works [verified in source]: `GcFamilyOn` (GenericCatchUp.cs), `RsOn` (CloudedRecSkip.cs), `HlOn` and the `MarkGate` call (CloudedBorn.cs:748) read the static field at each call, and the HomesAtLoad hooks are applied whatever the switch says. `ReflectSet` writes any field, returns the new value and bumps the switch generation. Not proven: that the value survives a world load and a trip (the second read-back tests that), and the exact text `reflect_get` prints for a bool. Repro `far-gapb-liveness-sv` sets `kFarSimFloorCount` the same way, but after the load, and has not run.
+
+The repros `clouded-recskip-sv` and `homes-at-load-china` are also used by `clouded-recskip-1205.json` and `ea-homes-at-load-1211.json`. Check those two for an OFF arm before editing the shared repros.
+
+`native/` is identical to 0081c42a3 (`git diff --quiet`), so asi and ini stay `rc1219d-fold-1219-ea169`.
+
+`gapb-occult`: move it out of the runnable job list. B1 handoff: "Not run; needs Rodney OK (Dalexlol area, docs/2020)." and "docs/2020 says switch OFF only because NOT RUN; mask 0x80000605 already ON."
+
+The second agent stopped at its context cap after this reading: no build, repin, registry check, selftest or dry run was done. Continue at step 1 below; step 2 is answered.
+
 ## Next steps
 
 1. Build `ts3fixes` and `ts3agent` as `clouding-gaps-lenovo-1219-ea169`, with no game or queue running and no existing `game-copy` file overwritten. Register both without a repin and check the references against EA 1.69. asi and ini stay `rc1219d-fold-1219-ea169`.
