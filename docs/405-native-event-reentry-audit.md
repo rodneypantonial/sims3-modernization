@@ -314,3 +314,22 @@ Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 
 - Central Park can be refused by `RcOut` (a household Sim near it on a new game): "stays in", counted 6274; correct, not a defect.
 - A harness op that reuses the exact string `recloud:0x7D6F001A00D62480` while ours runs is read as ours (same op, same answer).
 - The festival page-in right after the re-cloud costs one page-out + page-in on a new game.
+
+## 11. Gap B rerun 1: gapb-sitkeep re-cloud step and gapb-liveness force ops (2026-12-19, `bugfix/gapb-sitkeep-liveness-1219` off 75a37317a, build `ts3fixes.package.gapb-rerun-1219-ea169`, NOT RUN)
+Queue clouding-gap-b-1219 (EA) gave two hollow jobs; detail in docs/handoff/gapb-sitkeep-liveness-1219.md.
+- gapb-sitkeep: the re-cloud step was a plain `recloud:` with a 60 s until; a HouseParty guest routing near the lot refuses it by design. The step is now `recloud_free` (maxS 180). No fix code changed.
+- gapb-liveness: 40 sim hours at fast speed ended with `held=0`, no community lot with EA demand near the viewers, so `short` grew and no wake or draw happened [verified: the hour lines, the far census]. Test-only `LivenessOp("floor-force")` (one G1 wake now: first idle T4 record LgT4 would wake, venue from LgVenue else the nearest community lot that is not out) and `LivenessOp("visit-force")` (the day's G2 draw made now, planned due now). No switch added or changed; both refuse unless `LivenessCore.ForceMay` holds (held, no Sim, not household, not selected, known scope; no active household = unknown scope = refused).
+- Repro far-gapb-liveness-sv now runs at normal speed: `FarSimT4Check demote-arm 8`, farcensus until `held=[1-9]` (60 s, HOLLOW), floor-force and visit-force each polled until the first `ok` (60 s, HOLLOW; the last reply names the refusal), LivenessStatus until `wakeT[34] [1-9]` and `vDraws [1-9]`, then 20 s at fast to cross one hour so the hour line carries the counters (they are cumulative). Queue clouding-gap-b-rerun1-1219: both jobs on the new package, other pins as clouding-gap-b-1219.
+
+### 11.1 Static review
+- `LgForcePick` takes only ids from `sFt4` that `LgT4` resolves, not pending (`sLg.IsPending`) and idle (`LgIdle`), so a forced wake never doubles an LgFloor wake of the same record.
+- Scope: `ForceMay` gets `IsPlayerDesc(d) || d.Household == act` as household and `c == PlumbBob.SelectedActor` as selected; `d.Household == null` or no active household counts as unknown scope and refuses. Selftest cases + 3 mutants in LivenessCore.cs (liveness selftest PASS).
+- floor-force goes through the same `LgWakeT4` as the hourly floor (go-live budget, errors counted); the venue fallback skips world lots, owned lots and lots that are out (`CbOut`).
+- visit-force only counts a draw when `DrawDue` allows the day's draw and plans inside `WakeNow`'s window; the wake itself stays LgVisits' (EA visitor limits apply).
+- The repro calls each force op only through its `until` poll, which stops at the first `ok`: one wake and one draw per run.
+
+### 11.2 Pre-mortem
+- No T4 record within 60 s of demote-arm (every far Sim seen or near the viewers): HOLLOW at the census step, not a FAIL.
+- The only T4 record is the one floor-force woke: visit-force refuses (`no T4 record to arm`), HOLLOW; demote-arm 8 is there to leave more than one.
+- 20 s at fast may not cross the hour on a slow load: the log_match step (60 s at normal) still waits for the 12:00 line.
+- The hour line before the force ops (11:00) also matches the reach regex; the wake and draw counters are checked by the logRequire lines, which only a line after the ops can satisfy.

@@ -377283,7 +377283,7 @@
     "bug": "clouding gap tests B 2026-12-19: kFarSimFloor and kFarSimVisitT4 (ON) are required by no job: only regexCases name the liveness hour line",
     "fix": "none (test): Liveness.cs hourly liveness hour line, floor (short, wakeT4/wakeT3) and visit (vWakes/vPush) counters",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19). far-away-sv prefix (far stack on, SV, Sunday 11:00) with farsimfloor and farsimvisitt4 ON, farsimaway off, kFarSimFloorCount raised to 60 so the floor is always short near the viewer; 4 sim hours across the venue hours. The hourly liveness hour line must show checks, short and a wake or push (floor) and a visit draw. HOLLOW (FAIL on the missing line) when a counter stays 0.",
+    "note": "NOT RUN (2026-12-19, rerun 1). far-away-sv prefix (far stack on, SV, Sunday 11:00) with farsimfloor and farsimvisitt4 ON, farsimaway off, kFarSimFloorCount 60. Run 1 was hollow: 40 sim hours at fast, held=0 at the end, no venue with demand, counters 0. Now at normal speed: demote-arm 8, wait for a held far Sim, then the test-only LivenessOp floor-force and visit-force (forced, labelled), counters read back, then the next hourly liveness hour line. HOLLOW when no T4 record exists or an op is refused.",
     "expect": "liveness hour: checks >= 1, short >= 1, wakeT4 or wakeT3 >= 1, vDraws >= 1; errors 0 player 0",
     "steps": [
       {
@@ -377494,43 +377494,143 @@
         "waitS": 30
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "fast"
+          "path": "Ts3Fixes.Fixes.FarSimT4Check",
+          "args": [
+            "demote-arm 8"
+          ]
         },
-        "waitS": 240,
-        "note": "sim hour 1 of 4: the hour line is written at each hour change"
+        "waitS": 5,
+        "note": "the next 8 demotes skip the 30 sim-min dwell (every other T4 rule applies): T4 records to arm (run 2026-12-19 ended with held=0)",
+        "mustMatch": "^armed: the next [1-9][0-9]* demotes skip the dwell"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcensus"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^clouded-desim: far census npc=[0-9]+ held=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "no held far Sim (T4 record) to arm in 60 s after demote-arm 8"
+        },
+        "note": "a held far Sim exists before the force ops"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "floor-force"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^floor-force: ok "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "floor-force refused (no T4 record LgT4 would wake, no community lot, no go-live budget, or switch off): the reply names the refusal"
+        },
+        "note": "[forced, test-only] one G1 floor wake now (wakeT4); the until calls floor-force until the first ok, so it wakes once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessOp",
+            "args": [
+              "visit-force"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^visit-force: ok armed "
+            }
+          ],
+          "everyS": 10,
+          "maxS": 60,
+          "hollow": "visit-force refused (no idle T4 record, no household home, or switch / far driver off): the reply names the refusal"
+        },
+        "note": "[forced, test-only] the day's G2 draw made now (vDraws), planned due now"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.LivenessStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.LivenessStatus",
+            "args": []
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wakeT[34] [1-9]"
+            },
+            {
+              "path": "",
+              "matches": " vDraws [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the force ops replied ok but the counters stayed 0"
+        },
+        "note": "counters read back: wake and draw counted"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "fast"
         },
-        "waitS": 240,
-        "note": "sim hour 2 of 4: the hour line is written at each hour change"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "waitS": 240,
-        "note": "sim hour 3 of 4: the hour line is written at each hour change"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "fast"
-        },
-        "waitS": 240,
-        "note": "sim hour 4 of 4: the hour line is written at each hour change"
+        "waitS": 20,
+        "note": "cross one sim hour after the force ops: the next liveness hour line carries the wake and draw counters (cumulative)"
       },
       {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
         },
-        "waitS": 5
+        "waitS": 2
       },
       {
         "cmd": "log_match",
@@ -377593,6 +377693,55 @@
         ],
         "noMatch": [
           "clouded-desim: far census npc=12 held=3 far=2 nobody=0 twice=1 x"
+        ]
+      },
+      "^armed: the next [1-9][0-9]* demotes skip the dwell": {
+        "match": [
+          "armed: the next 8 demotes skip the dwell; held 0, demotes 3, rebuilds 1, conflicts 0, errors 0, holds ended 0 (under 30 sim-min 0, mean - sim-min) (demote-arm 8)"
+        ],
+        "noMatch": [
+          "WRONG: farsimt4 needs farsim + farsimt3 + farhold on, farsimshadow off (demote-arm 8)"
+        ]
+      },
+      "^clouded-desim: far census npc=[0-9]+ held=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: far census npc=212 held=21 far=3 nobody=0 twice=0 household=4 why"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=212 held=0 far=0 nobody=0 twice=0 household=4 why"
+        ]
+      },
+      "^floor-force: ok ": {
+        "match": [
+          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0"
+        ],
+        "noMatch": [
+          "floor-force: REFUSED no T4 record to arm (t4 0, viewers 1)",
+          "floor-force: ERROR NullReferenceException: x"
+        ]
+      },
+      "^visit-force: ok armed ": {
+        "match": [
+          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1"
+        ],
+        "noMatch": [
+          "visit-force: REFUSED no household home"
+        ]
+      },
+      " wakeT[34] [1-9]": {
+        "match": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "liveness now: checks 40 short 3 wakeT4 0 wakeT3 0 push 0 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 0"
+        ]
+      },
+      " vDraws [1-9]": {
+        "match": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 1 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
+        ],
+        "noMatch": [
+          "liveness now: checks 40 short 3 wakeT4 1 wakeT3 0 push 1 pushNo 0 vDraws 0 vWakes 0 vPush 0 vPushNo 0 host 0 hostNo 0 clubIds 0 clubRefused 0 errors 0 player 0 pending 1"
         ]
       }
     }

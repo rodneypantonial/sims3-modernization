@@ -29,7 +29,10 @@ Queue clouding-gap-b-1219 (EA, chain clouding-gaps-lenovo-1219, worktree @75a373
 - Scope: `LivenessCore.ForceMay(held, hasSim, household, selected, scopeKnown)`; no household or no active household = unknown scope = refused. Selftest cases + 3 mutants in LivenessCore.cs, source pin in tools/selftest/liveness/run.ts. liveness selftest PASS. No ini switch changed; no new switch (test-only ops).
 - Build: `game-copy/ts3fixes.package.gapb-rerun-1219-ea169` (sha256 prefix eee6026fcd79), builds.json row added, lineage clouding-gaps-lenovo-1219.
 
-## Still to do (next agent)
+## Done 2026-12-19 night (second agent)
+- Repro far-gapb-liveness-sv: demote-arm 8, farcensus until held >= 1, floor-force and visit-force polled to the first ok, LivenessStatus read-back, 20 s fast for the hour line (all waits 60 s, HOLLOW with the refusal in the last reply). Queue clouding-gap-b-rerun1-1219: gapb-liveness back, both jobs on ts3fixes gapb-rerun-1219-ea169, dry run exit 0. docs/405 §11 (static review + pre-mortem), fix-ledger row, PLAN line.
+
+## Still to do (as first planned; items 1-3 done above)
 1. Repro far-gapb-liveness-sv (repros.json; never print it whole): after the kFarSimFloorCount step, at normal speed: `reflect_call Ts3Fixes.Fixes.LivenessOp ["floor-force"]` with `until` matches `^floor-force: ok ` (everyS 10, maxS 300, `hollow`: "no T4 record or no community lot to arm the floor wake"), same for `visit-force` (`^visit-force: ok armed `); then poll `LivenessStatus` until `wakeT4 [1-9]` and `vDraws [1-9]`; drop or shorten the 4 x 240 s fast waits (one hour change is enough for the hour line, normal speed). Check the agent's reflect_call path name format against another repro first.
 2. Queue clouding-gap-b-rerun1-1219.json: add `gapb-liveness` (copy from clouding-gap-b-1219.json), both jobs `fixesPackage` -> `game-copy/ts3fixes.package.gapb-rerun-1219-ea169`, other pins as before; regexCases for any new regex on real line format (see top of this file); update `note`; dry run exit 0.
 3. fix-ledger row; repros.json entries before the sweep-* block (if new ids).
