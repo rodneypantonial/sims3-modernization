@@ -248344,6 +248344,14 @@
         "note": "census right after the load"
       },
       {
+        "cmd": "sim_gone_load",
+        "args": {},
+        "optional": true,
+        "show": "sim_gone_load_f",
+        "max": 280,
+        "note": "diagnosis right after the load, read only (platter srm3 12-19: reset_household 1 in the fix arm at minutes_run 0): the types of the stacks the game failed at load"
+      },
+      {
         "cmd": "test_env",
         "setup": true,
         "args": {
@@ -248397,14 +248405,6 @@
         "waitS": 1
       },
       {
-        "cmd": "reflect_get",
-        "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
-        },
-        "mustMatch": "^false$",
-        "note": "the meal is still fresh after the load"
-      },
-      {
         "cmd": "add_platter",
         "args": {
           "census": true,
@@ -248420,7 +248420,15 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.ObjectId",
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal is still fresh after the load"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@obj:{{platter}}.ObjectId",
           "depth": 0
         },
         "note": "which meal the IsSpoiled reads look at, before the wait",
@@ -248456,7 +248464,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248494,7 +248502,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248532,7 +248540,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248570,7 +248578,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248608,7 +248616,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248646,7 +248654,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248684,7 +248692,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248722,7 +248730,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248760,7 +248768,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248798,7 +248806,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248836,7 +248844,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248874,7 +248882,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248912,7 +248920,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248950,7 +248958,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -248988,7 +248996,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249026,7 +249034,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249064,7 +249072,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249102,7 +249110,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249140,7 +249148,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249178,7 +249186,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249216,7 +249224,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249254,7 +249262,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249292,7 +249300,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249330,7 +249338,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "note": "bad yet?"
       },
@@ -249343,7 +249351,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+          "path": "@obj:{{platter}}.CookingProcess.IsSpoiled"
         },
         "mustMatch": "^true$",
         "note": "read back for the verdict"
@@ -249371,7 +249379,7 @@
       {
         "cmd": "reflect_get",
         "args": {
-          "path": "@type:ServingContainerGroup.ObjectId",
+          "path": "@obj:{{platter}}.ObjectId",
           "depth": 0
         },
         "note": "which meal the IsSpoiled reads look at, after the wait",
@@ -249594,7 +249602,8 @@
         "cmd": "sim_gone_load",
         "args": {},
         "optional": true,
-        "max": 6000,
+        "show": "sim_gone_load_f",
+        "max": 600,
         "note": "diagnosis, read only (no arm): the types and frames of the Sims the load reset (reset_household 1, reset_other 25 in the fix arm, rerun4 12-19)"
       }
     ],
