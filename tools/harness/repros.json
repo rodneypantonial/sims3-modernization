@@ -202572,39 +202572,15 @@
         "note": "born lots still empty at the save (else the manifest step is hollow)"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
+        "soft": true,
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud"
-          ]
+          "op": "recloud",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ",
+          "maxS": 120
         },
-        "soft": true,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 120,
-          "hollow": "no loaded lot re-clouded in 120 s (the answer names the refusal)",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        }
+        "note": "a lot out before the save; NPC visits and tied queues that refuse it are cleared first (recloud-free.ts, non-household Sims only), else hollow"
       },
       {
         "cmd": "reflect_call",
