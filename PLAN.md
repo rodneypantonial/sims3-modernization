@@ -5854,3 +5854,6 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 
 ## 2026-12-17 sweep coverage gate rows (bugfix/sweep-coverage-1217)
 Test-audit rule 30 judged one sweep queue alone (`--queues`); now `--with` joins it to the default set, baseline regenerated (3 known uncovered features). Handoff: docs/handoff/sweep-coverage-1217.md.
+
+## 2026-12-19 forced clouding repros: situation_clear (test/clouding-gap-forced-1219)
+Agent command that ends or polls the visits on an NPC lot is built and selftested, not run in game (docs/51 section 869). Next: the claims-tied and festival repros and the queue, steps in docs/handoff/clouding-gap-forced-1219.md.

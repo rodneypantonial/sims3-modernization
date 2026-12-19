@@ -100,3 +100,32 @@ With this, no household, selected or unknown-scope Sim is a participant. [inferr
 **Is `VisitSituation` a plausible source of "a role, situation or service refers to the lot"?** Yes. [verified: possible] `CldScriptRefs` marks the `Lot` of every entry of `sAllSituations`. A visit puts itself there when it is made, with the visited lot, and an NPC walking onto another household's home is enough. [verified: limit] `Create` refuses community lots, the Sim's own home and homes without household, so a visit can never be the source on the festival lot. That Erin's visit was the source in the failed run stays [inferred]: the refusal text does not name the entry. Roles and service requests give the same text and are not cleared by `Exit`.
 
 **Open:** one live call to confirm same-call removal and to see whether a cleanup throws; whether a load can leave the same situation in the list twice; the name of commodity 17774816; `OnExit` subscribers (only `Service.AddAssignment` and `Daycare.StartDaycareDay` found in this DLL, other DLLs not searched).
+
+## situation_clear is built (2026-12-19), repros and queue still to do
+
+`mods/ts3agent/src/plugin/Handlers/SituationClearHandlers.cs`, selftest `tools/selftest/situationclear/run.ts` (the real handler and the real `DtScope` against stand-in game types). Build `ts3agent.package.situationclear-1219-ea169` in builds.json, file `build/ea169/ts3agent.package` in this worktree (not staged in `game-copy`). Compiled and selftested, **never run in the game**. Claims: docs/51 section 869, static only. This section replaces item 1 of "Design of the three repros": there is no `festival` or `types` argument.
+
+`situation_clear {lot: "<id, 0x id or name>", sim?: "<name or id>", poll?: true}`
+- Clear: calls `Situation.Exit()` on every `VisitSituation` of the lot. All or nothing: one refusal ends none. The reply never throws for a refusal; check `refused`.
+- Refused: the active household's lot, a lot without household, any participant `DtScope` does not clear, a visit without guest, a participant list or situation lot that cannot be read, any `NpcParty` on the lot.
+- Reply: `found`, `exited`, `still_listed`, `refused` + `refused_why`, `errors` + `errors_what`, `listed` + `listed_types` (every situation type on the lot, exited ones too), `guests_on_lot` (the named Sim, else every Sim that does not live there).
+- `poll: true` reads only; its `refused` is what a clear would answer. Roles and service requests give the same re-cloud refusal text and are not in this list.
+
+**NpcParty is never ended**, because its cleanup refreshes the active household's map tags and closes the player's invitations. **The festival repro must therefore pick a Sim without a party.** A clear on the festival lot itself is always refused (no household); use it there as a poll only. The Sim's visit, if any, is on a home lot.
+
+**Steps for claims-tied** (`far-claims-tied-sv`; numbers are today's, `farnpc` = 17, `tied-arm` = 18):
+1. After 17, take the lot id from its answer `farnpc lot=0x... sim=...`. No step key that hands a value to the next step was confirmed: check the step runner first. Without one, add it there, or pass the lot by name from a fixed save.
+2. `situation_clear {lot, poll: true}`: log it. `listed_types` shows whether a visit is the cause at all; this was only inferred for the failed run.
+3. `situation_clear {lot}`: require `refused` 0, `errors` 0, `still_listed` 0, `exited` = `found`. `found` 0 is a valid answer (nothing to clear), not proof of the exit path. A refusal = HOLLOW.
+4. Poll at least three times some seconds apart: `listed` 0 each time. `guests_on_lot` 0 as well, with one conflict to solve: step 20 needs the tied Sim's body on the lot. So the tied Sim must live there (a resident is no guest and gets no visit). If `farnpc` placed a non-resident, its visit comes back: pick again.
+5. Then 18 to 20 unchanged. Proof is `romance:[1-9]` in step 20; a refusal with `a role, situation or service` = HOLLOW. Run the poll again before the control re-cloud (22), which must take the same Sim.
+
+**Steps for festival** (`clouded-festival-sv`; re-clouds at 14, 21, 26), before each of the three:
+1. `situation_clear {lot: <festival lot>, poll: true}`: log `listed_types` and `guests_on_lot`.
+2. An `Npc...Party` in `listed_types`: do not clear; wait for its own end, or pick a Sim without a party. Still there at the timeout = HOLLOW.
+3. A Sim routing there that has a visit on an NPC home: `situation_clear {lot: <that home>, sim: <Sim>}`, same checks as above.
+4. Poll `listed` 0 and `guests_on_lot` 0 several times in a row, then the re-cloud. Proof: `recloud out lot=` for that lot.
+
+Pin the fixes and asi as before; only the agent pin changes to the build above.
+
+**Not proven:** removal inside the same call, no exception from a live cleanup, household state unchanged, and that a visit caused the refusal. Desires removed by `Exit` and `OnExit` subscribers in other DLLs were not checked for Sims outside the participant list.
