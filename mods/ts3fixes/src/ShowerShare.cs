@@ -58,7 +58,7 @@ namespace Ts3Fixes
     // docs/686 §36.6 (facility planner): showerpeeplan / showerpeeplanhh fill the bladder in any shower a Sim starts that has
     // to pee or will within 2 sim-hours, toilets or not (a user-approved behaviour change); showerdirty leaves Hygiene at
     // ShowerShareCore.kPeeHygieneCap after such a shower and at kShareHygieneCap after a shared one (both partners).
-    // Counters 4760-4762, 4768-4769.
+    // Counters 4760-4762, 4768-4769 (ShowerShareCheck result: "showerpeeplan: filled with the plan N, would fill with it off N").
     public static partial class Fixes
     {
         const int kShsJoins = 4494, kShsWould = 4495, kShsExempt = 4496, kShsKeptRomance = 4497, kShsKeptAge = 4498, kShsKeptOther = 4499,
@@ -520,9 +520,12 @@ namespace Ts3Fixes
         static void ShpNote(Sim a, InteractionInstance ia, GameObject obj)
         {
             bool baseOn = ShortcutOn("showerpee"), planOn = ShortcutOn("showerpeeplan");
-            if (!baseOn && !planOn && !ShortcutOn("facilityplanlog")) return;
+            // Both off = compare mode, read-only: sShp is not touched and the toilets are not walked (PeeAtShower does not read
+            // them with the base off); only the plan's would (4761) is counted, the off arm's proof that a shower was decided.
+            // (before 2026-12-19: both off returned here unless facilityplanlog was on, so the off arm counted nothing.)
+            bool act = baseOn || planOn;
             ShpRun r;
-            if (sShp.TryGetValue(a.ObjectId.Value, out r))
+            if (act && sShp.TryGetValue(a.ObjectId.Value, out r))
             {
                 if (object.ReferenceEquals(r.Inst, ia)) return;
                 if (r.State == kShpFailed && OjsMinutes(r.Start) < kShpCoolMinutes) return;  // the cool-down of a shower that never began
@@ -535,10 +538,16 @@ namespace Ts3Fixes
             float soon = FacilityPlanCore.MinutesTo(m.Value, FacilityPlanCore.kBladderUrgent, m.Decay);
             if (!low && soon > ShowerShareCore.kPeeSoonMinutes) return;
             GameObject unused;
-            bool toilet = ShpToiletOnLot(a, out unused);
+            bool toilet = act && ShpToiletOnLot(a, out unused);
             bool plan;
             int d = ShowerShareCore.PeeAtShower(baseOn, ShowerShareCore.PeeScope(ShortcutOn("showerpeehh"), IsPlayerSim(a)), planOn, ShowerShareCore.PeeScope(ShortcutOn("showerpeeplanhh"), IsPlayerSim(a)), true, low, soon, toilet, out plan);
-            if (d == ShowerShareCore.kWould) { PatchCounters()[kShpPlanWould]++; return; }
+            if (d == ShowerShareCore.kWould)
+            {
+                PatchCounters()[kShpPlanWould]++;
+                ShsActLine("showerpeeplan", a.FullName + " " + ShlWho(a) + ", bladder " + m.Value.ToString("0") + (low ? " (has to pee)" : " (urgent in " + soon.ToString("0") + " sim-min)")
+                    + ": would fill the bladder in " + obj.GetType().Name + " (showerpeeplan off)");
+                return;
+            }
             if (d != ShowerShareCore.kGo) return;
             ShpAdd(a, ia, obj, false).Plan = plan;
             if (plan) ShsActLine("showerpeeplan", a.FullName + " " + ShlWho(a) + ", bladder " + m.Value.ToString("0") + (low ? " (has to pee)" : " (urgent in " + soon.ToString("0") + " sim-min)")
@@ -721,6 +730,8 @@ namespace Ts3Fixes
                 + "; showerpee: bladders filled in a shower " + c[kShpPeed] + ", showers queued at the last warning " + c[kShpPushed] + ", failures replaced by a shower " + c[kShpAvoided]
                 + ", given back to the game (the shower never began) " + c[kShpFellBack] + ", kept: no usable shower " + c[kShpNoShower] + ", would " + c[kShpWould] + ", exempt " + c[kShpExempt]
                 + ", open " + sShp.Count
+                + "; showerpeeplan: filled with the plan " + c[kShpPlanFills] + ", would fill with it off " + c[kShpPlanWould]
+                + "; showerdirty: capped after a shower-pee " + c[kShwDirtyPee] + ", after a shared shower " + c[kShwDirtyShare] + ", would cap with it off " + c[kShwDirtyWould]
                 + "; errors " + c[kShsErrors] + (sites.Length > 0 ? " (" + sites + "; last: " + sShsLastError + ")" : "") + "; " + GlMembers((sShsMissing + " " + sShpMissing).Trim())
                 + (sShsLast.Length > 0 ? "; last: " + sShsLast : "");
         }
