@@ -32,3 +32,23 @@ Base dev `bugfix/gapb2-recskip-homesat-1219` 17bfc6d90 (has FpIdle fix e271d3961
    fixesPackage repinned, regexCases for new regexes, `node tools/harness/queue.ts <file> --dry-run` exit 0.
 4. fix-ledger, docs/405 pre-mortem + static review section, PLAN.md resume line.
 5. selftest-all --base 75a37317a, gate same base, chain --after the newest chain (gapb2-rerun), autoshare, PR #3 verdict.
+
+## 12-19 night, agent 2 (stopped at its context cap; nothing built yet)
+- Step 0 done: merged dev `bugfix/gapb2-recskip-homesat-1219` f73429825 (deed fix, strict cloudeddeeds selftest, build gapb2-rerun3-1219-ea169 registered there). Build gap2-rerun2-1219-ea169 must come from this head or later.
+- gap2-destroy-gate fix plan [verified in source]: the refusal is the begin answer `recloud: REFUSED busy with recloud:0x7D6F001A00D62480`
+  (CloudedRecloud.cs RcHarnessOp), and recloud-free.ts returns `hollow: re-cloud not begun` at once. The ep-venue job (CloudedBorn.cs EvrStep)
+  frees `sRcJob` between retries (gap RecloudCore.RetryGapUs, min..max), so: in recloud-free.ts treat `^recloud: REFUSED busy with (\S+)` as
+  wait (sleep ~1 s, ask again until maxS), hollow `slot held by <holder>` at the end; self-check case with the real line above; raise the
+  destroy-gate step maxS to ~180. "Pick a different lot" does not apply (op is the chosen visitor's home): skip.
+- gap2-festival fix plan [verified in log]: EA's kick ran late (hour 1.49, after the 0:00 jump), so ChangeSeason re-armed the FestivalTNS alarm
+  and FlRefusal (CloudedFestivalLots.cs) answers `festival notice pending`. Insert after the first kick=0 `until` and before the first
+  recloud_free: `test_env {hour:0}` (next day, the 8:00 notice and window pass) + festival-state:any until `out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 `
+  with `hollow` text naming the notice; add regexCases from real line `festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=0 venue=SummerFestival window=0 snap=0 hour=1.49 name=Central Park Summer Festival`.
+- Audit (PR #3 7869347351): mustMatch in both repros are on string answers, no JSON-field adjacency. logRequire/logForbid literal grep vs
+  mods/native source, MISS (check each by hand: maybe built by concatenation or printed by the agent/harness, else dead forbid):
+  `clouded: born manifest-fail`, `clouded: born mark-fail`, `cloudedborn: mark replays world-builder data unknown`,
+  `clouded: saveload defer-match NO`, `clouded: saveload defer-list-fail`, `clouded: saveload source snapshot FAILED`,
+  `SKIP clouded: saveload source recorder`, `clouded: saveload reserve-refused no-ids=0 full=`, `^ts3fixes: desimreturn: make failed `,
+  `far gate closed \(first missing stood down\)`, and the 3 claims-tied `far repro check: as expected: ...` requires (likely harness-printed: grep tools/harness).
+- Still to do: steps 3-4 of the brief (build, builds.json, queue clouding-gap2-rerun2-1219.json + dry run, fix-ledger, docs/405, PLAN, push, PR #3 post).
+  gap2-far-away was still running in the chain at 23:xx: include it only if verdict says FAIL.
