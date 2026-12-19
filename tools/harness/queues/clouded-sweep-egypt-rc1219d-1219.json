@@ -6,16 +6,33 @@
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "regexCases": {
     "\\d\\d:\\d\\d:\\d\\d sweep 0x(A889003472394F50|A889003472394F70|A889003489AB2190|A889003489AB21A0): PASS census=equal": {
-      "match": ["12:00:00 sweep 0xA889003472394F50: PASS census=equal objects=3/3", "12:00:00 sweep 0xA889003489AB21A0: PASS census=equal objects=3/3"],
-      "noMatch": ["12:00:00 sweep 0xA889003472394F50: SKIP re-cloud refused (by design)", "12:00:00 sweep 0xA889003472394F60: PASS census=equal objects=3/3"]
+      "match": [
+        "12:00:00 sweep 0xA889003472394F50: PASS census=equal objects=3/3",
+        "12:00:00 sweep 0xA889003489AB21A0: PASS census=equal objects=3/3"
+      ],
+      "noMatch": [
+        "12:00:00 sweep 0xA889003472394F50: SKIP re-cloud refused (by design)",
+        "12:00:00 sweep 0xA889003472394F60: PASS census=equal objects=3/3"
+      ]
     },
     "\\d\\d:\\d\\d:\\d\\d sweep 0x28590052DEFC5750: PASS census=equal": {
-      "match": ["12:00:00 sweep 0x28590052DEFC5750: PASS census=equal objects=3/3"],
-      "noMatch": ["12:00:00 sweep 0x28590052DEFC5750: FAIL census=differs objects=3/2", "12:00:00 sweep 0x28590052DEFC5760: PASS census=equal objects=3/3"]
+      "match": [
+        "12:00:00 sweep 0x28590052DEFC5750: PASS census=equal objects=3/3"
+      ],
+      "noMatch": [
+        "12:00:00 sweep 0x28590052DEFC5750: FAIL census=differs objects=3/2",
+        "12:00:00 sweep 0x28590052DEFC5760: PASS census=equal objects=3/3"
+      ]
     },
     "\\d\\d:\\d\\d:\\d\\d sweep 0x(2859005318DBB3B0|28590052DEFC55C0|28590052DEFC57D0): PASS census=equal": {
-      "match": ["12:00:00 sweep 0x2859005318DBB3B0: PASS census=equal objects=3/3", "12:00:00 sweep 0x28590052DEFC57D0: PASS census=equal objects=3/3"],
-      "noMatch": ["12:00:00 sweep 0x2859005318DBB3B0: SKIP re-cloud refused (by design)", "12:00:00 sweep 0x28590052DEFC5750: PASS census=equal objects=3/3"]
+      "match": [
+        "12:00:00 sweep 0x2859005318DBB3B0: PASS census=equal objects=3/3",
+        "12:00:00 sweep 0x28590052DEFC57D0: PASS census=equal objects=3/3"
+      ],
+      "noMatch": [
+        "12:00:00 sweep 0x2859005318DBB3B0: SKIP re-cloud refused (by design)",
+        "12:00:00 sweep 0x28590052DEFC5750: PASS census=equal objects=3/3"
+      ]
     },
     "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=(.*\\+)?vehicle(\\+.*)? kept=[1-9][0-9]* clouded=[1-9]": {
       "match": [
@@ -588,6 +605,7 @@
         "ts3native 0.36.370-rc1219n loaded"
       ],
       "noMatch": [
+        "ts3native 0.36.366-cc1216 loaded",
         "ts3native 0.36.366-savemark1214b loaded",
         "ts3native 0.36.348-int1212c loaded",
         "ts3native 0.36.349-int1212d loaded"
@@ -774,22 +792,21 @@
         "ts3fixes: cloudedborn: pagein lot=0x08F30052956C2AB0 why=recloud-in rc=0 ms=9 objects=196 census=equal"
       ]
     },
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=named warp kept=[0-9]+ clouded=[0-9]+$": {
       "match": [
-        "ts3native 0.36.370-rc1219n loaded"
+        "ts3fixes: keepkind: lot=0x28590052DEFC5750 kind=named warp kept=1 clouded=2",
+        "ts3fixes: keepkind: lot=0xA889003472394F50 kind=named warp kept=0 clouded=1"
       ],
       "noMatch": [
-        "ts3native 0.36.366-cc1216 loaded",
-        "ts3native 0.36.366-savemark1214b loaded",
-        "ts3native 0.36.348-int1212c loaded",
-        "ts3native 0.36.349-int1212d loaded"
+        "ts3fixes: keepkind: lot=0xA889003472394F50 kind=vehicle kept=1 clouded=2",
+        "ts3fixes: keepkind: lot=0xA889 kind=named warp kept=1 clouded=2"
       ]
     }
   },
   "jobs": [
     {
       "id": "egypt-gap-sweep-rc1219d",
-      "note": "[est 50 min] world with no current sweep (the 12-18 archive of clouded-sweep-a / -allworlds-1208 dropped Egypt): full Egypt sweep on the rc1219d pin, all lots. HOLLOW if the summary shows lots 0.",
+      "note": "[est 50 min] world with no current sweep (the 12-18 archive of clouded-sweep-a / -allworlds-1208 dropped Egypt): full Egypt sweep on the rc1219d pin, all lots. HOLLOW if the summary shows lots 0. Named warp (docs/990 §3.6, docs/51 I-660-S03): keepkind named warp line required; the line exists only when the world holds a named link (no line = Egypt holds none, a census answer, not a code fault).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -869,7 +886,8 @@
         "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": 1,
         "^OK   clouded: sliced page-in SlicedPageIn=1 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
-        "^ts3native 0\\.36\\.370-rc1219n ": 1
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: keepkind: lot=0x[0-9A-F]{16} kind=named warp kept=[0-9]+ clouded=[0-9]+$": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
