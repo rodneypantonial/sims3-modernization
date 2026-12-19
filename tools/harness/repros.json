@@ -329300,8 +329300,7 @@
         "cmd": "page_files",
         "args": {
           "op": "mark",
-          "world": "SunsetValley",
-          "lot": "0x7D6F001A00D62480"
+          "world": "SunsetValley"
         },
         "note": "our page folder of this game, for the reload without it"
       },

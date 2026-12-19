@@ -63,3 +63,15 @@ gate, chain --after gap2-faraway-1219, autoshare, PR #3 verdict); push to dev bu
 
 ### bp-savematrix-recloud-slot: not checked yet (save-matrix.ts --recloud-first maxS; raise 120 -> 180).
 ### Not done: rerun2 queue, fix-ledger, docs/405, PLAN line, push.
+
+## Agent 3 (2026-12-20): rc-fail answered, fixes done, NOT RUN
+- rc-fail = safe, no save damage (docs/405 §17, verified in source + log): RcSaveFinish (CloudedRecloud.cs 2653) prints `rc-fail` when no born
+  check exists because CbPageIn deferred the page-in (`pagein-after-flush ... deferred cause=both handles=40`); each pass the lot stays out and is
+  saved as its page (`recloud save paged ... page=82 beside=0 saved=82`); then real page-in `objects 82 (vanilla 82)`, `census=equal 82/82`,
+  all inside the travel-hold barrier (log 6423-6474), before EA's travel write (6518+). Lot not household (`hh=0`, inferred).
+- Done: queue regex `flushed-by=(travel|save)\b` + `desimsave: held [1-9]\d* .* kind=travel hold ` with regexCases; page-files.ts lotless mark
+  (+ self-test), repro clouded-epvenue-save-pending-sv drops `lot`; save-matrix.ts --recloud-first maxS 180; queue
+  tools/harness/queues/save-matrix-recloud-slot-rerun2-1219.json (3 jobs, smallest first, ts3fixes gap2-rerun2-1219-ea169, gateBranch this
+  branch, dry run exit 0); fix-ledger 3 rows; PLAN line; builds.json note names the lane. page-files, save-matrix, reach-check self-checks ok.
+- Next (not done here): `node tools/selftest-all.ts --base 75a37317a`, gate, chain `--after gap2-faraway-1219`, autoshare, PR #3 verdict.
+- Optional later (build): log `deferred` instead of `rc-fail` for a deferred save page-in; label `travel` for the travel-hold flush.
