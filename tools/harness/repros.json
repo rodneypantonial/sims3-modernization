@@ -329378,14 +329378,6 @@
         "note": "the save-complete queue does not compete for the job slot"
       },
       {
-        "cmd": "page_files",
-        "args": {
-          "op": "mark",
-          "world": "SunsetValley"
-        },
-        "note": "our page folder of this game, for the reload without it"
-      },
-      {
         "cmd": "save_game",
         "args": {
           "name": "Repro-SaveVenue"
@@ -329606,6 +329598,14 @@
         "args": {},
         "waitS": 130,
         "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "mark",
+          "world": "SunsetValley"
+        },
+        "note": "our page folder of this game, for the reload without it; marked after the re-clouds of this run wrote pages (rerun3: marked while paused right after Play, no page yet = 0 folders)"
       },
       {
         "cmd": "main_menu",
