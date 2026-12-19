@@ -278,3 +278,6 @@ Pre-mortem (how this fails in game):
 - Old queues run against the rewritten repros: the 7 old queues are archived (docs/data/queue-archive-2026-12-19.md).
 
 Static review: done per lane by Duet (PR #3 hollow reviews, A2 @da1a58236a, B1 @787ce91bf) and Redemptor (B2); `TimePortal.TrySpawnTimePortal` is `public static void` with no parameters and `ImprovedProtestSituation.Create` reaches the hooked `StartImprovedProtest.Run` through EA's alarm [verified, read in the decompiled game scripts, see the A2 handoff]. Open, not fixed: producer cap one-shot alarm (CloudedCatchUpCoop.cs `CpPlace`), see the Lenovo handoff point 1.
+
+## gapa2-timestatue-1220 (2026-12-20, bugfix/gapa2-timestatue-1220, harness only, no code change)
+Rerun2 verdict for `clouded-gapa2-statue-ol`: hollow repro plus verify timing race (verify read raced the EA build), NOT our bug. Fix: all verify/build reads poll `verify` until `differs 0`; trip 2 forces a born statue lot (recloud lot 0x5DE50055482D9E50, test-only `reflect_set Ts3Fixes.Fixes.sCtsBorn = null`, forced `build`, log_match `pass served=[1-9]`, hollow if recloud refused or born-lots=0); 6 regexCases. Queue `tools/harness/queues/clouding-gap-a2-timestatue-1220.json`; handoff `docs/handoff/gapa2-timestatue-1220.md`.
