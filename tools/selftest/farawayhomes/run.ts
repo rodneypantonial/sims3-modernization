@@ -9,9 +9,12 @@ const all = JSON.parse(readFileSync(join(H, 'repros.json'), 'utf8'));
 const r = (Array.isArray(all) ? all : all.repros).find((x: any) => x.id === 'far-away-sv');
 // recloud_free steps (bc0ec238a) carry the op in args.op and their end regex in args.accept; the gate steps are reflect_call (args.args[0]).
 const arg = (s: any) => String(s.args?.op ?? s.args?.args?.[0] ?? '');
-const homes = r.steps.map((s: any, i: number) => ({ i, list: arg(s).startsWith('recloud:') ? arg(s).slice(8).split(',') : null })).filter((x: any) => x.list);
+const allHomes = r.steps.map((s: any, i: number) => ({ i, list: arg(s).startsWith('recloud:') ? arg(s).slice(8).split(',') : null })).filter((x: any) => x.list);
 const gateAt = r.steps.findIndex((s: any) => arg(s) === 'away-arm' && s.until?.hollow);
 const offAt = r.steps.findIndex((s: any) => arg(s) === 'away expect broken');
+// gap2 rerun4: a later recloud step re-asks the same homes right before the brings (after the off arm); only the forced set before the gate is rotated.
+const homes = allHomes.filter((x: any) => x.i < offAt);
+for (const x of allHomes.filter((x: any) => x.i > offAt)) assert.deepEqual([...x.list].sort(), [...homes[0].list].sort(), 'the re-ask lists the same homes');
 
 assert.ok(homes.length >= 3, 'three or more forced re-clouds');
 assert.equal(new Set(homes.map((x: any) => x.list[0])).size, homes.length, 'every step starts at another home');
