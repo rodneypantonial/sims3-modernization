@@ -39,7 +39,7 @@ function shape(): [string, boolean][] {
   return [
     [`AllProperties is read only in HouseholdDeeds.cs and, for X6, FarObj.cs (found: ${readers.join(", ")})`, readers.sort().join() === "FarObj.cs,HouseholdDeeds.cs"],
     ['census and re-cloud facts', /f\.HouseholdProperty = CldB\(HhDeedHolds\(hh, lot\.LotId\)\);/.test(body('CloudedCensus.cs', 'static void CldFacts('))],
-    ['first mark', /hhLot = [^;]*\|\| HhDeedHolds\(hh, lot\.LotId\)\);/.test(body('CloudedBorn.cs', 'static int CbHomeGate('))],
+    ['first mark', /hhLot = hh != null \? \([^;]*\|\| HhDeedHolds\(hh, lot\.LotId\)\) : AnyHhDeedHolds\(lot\.LotId\);/.test(body('CloudedBorn.cs', 'static int CbHomeGate('))],
     ['second mark', /hhLot = [^;]*\|\| HhDeedHolds\(hh, lot\.LotId\);/.test(body('CloudedSecondMark.cs', 'static int Cb2HomeGate('))],
     ['keep re-cloud', /if \([^\n]*HhDeedHolds\(hh, lot\.LotId\)\) return true;/.test(body('CloudedRecloudKeep.cs', 'static bool RkHouseholdLot('))],
     ['carry-save', /if \(HhDeedHolds\(hh, lot\.LotId\)\) return true;/.test(body('CloudedCarry.cs', 'static bool CarryExempt('))],
