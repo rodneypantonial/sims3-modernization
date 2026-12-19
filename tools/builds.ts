@@ -236,7 +236,7 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       const src = (f: string) => readFileSync(join(import.meta.dirname, 'harness', f), 'utf8'), cy = src('cycle.ts'), qu = src('queue.ts');
       assert.match(cy, /if \(!agentRebuild\(agentPin, [^\n]*\n[^\n]*\n  else execFileSync\([^\n]*build-agent\.ts/, 'cycle.ts: the rebuild asks agentRebuild');
       assert.match(cy, /agentRebuild\(agentPin, sha\(join\(pkgs, 'ts3agent\.package'\)\)/, 'cycle.ts: installed agent checked against the pin');
-      assert.match(qu, /process\.env\.TS3_AGENT_PIN = createHash/, 'queue.ts: installAgent passes the pin'); assert.match(qu, /process\.env\.TS3_AGENT_PIN = '';/, 'queue.ts: pin cleared per job'); }
+      assert.match(qu, /process\.env\.TS3_AGENT_PIN = j\.agentPackage \? createHash/, 'queue.ts: a pinned job passes the pin'); assert.match(qu, /process\.env\.TS3_AGENT_PIN = '';/, 'queue.ts: pin cleared per job'); }
     assert.equal(testedBuild([ab('ts3native.asi.mcname1-1119', '2026-11-19')]), undefined);
     assert.equal(t1.digest, sha256(Buffer.from(xml, 'utf8')), 'tuning digest = sha256 of the XML build-fixes.ts writes');
     assert.equal(t1.tuning.kInstantiator, true); assert.equal(typeof t1.tuning.kUnseenThrottleEvery, 'number');

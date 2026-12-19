@@ -417,7 +417,7 @@ import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
-import { pinJobs } from './agent-pin.ts';
+import { agentSlot, pinJobs } from './agent-pin.ts';
 import { agentDbProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
@@ -4182,24 +4182,11 @@ appendFileSync(md, `\n## ${new Date().toISOString().slice(0, 16)} UTC, build ${b
 // keep what Bin had, to restore the ini and fall back for the asi at the end
 const BEFORE = join(OUT, 'bin-before');
 // agentPackage (night run 11-24: the chain guessed the agent per queue): build/ts3agent.package is set from this file before the game
-// starts (cycle.ts installs build/ into Mods and keeps a package copied over its own build), sha read back; the file found at the
-// first install goes back at the queue end
+// starts (cycle.ts installs build/ into Mods and keeps a package copied over its own build), sha read back; the file found
+// before the pin goes back at the next job without agentPackage and at the queue end (agent-pin.ts agentSlot)
 const AGENT_PKG = join(ROOT, 'build', 'ts3agent.package'), AGENT_BAK = join(OUT, 'agent-before.package');
-let agentSaved = false;
 function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex'), isGateQueue(file, queueJson)); }  // a function: the dry run calls it above this line
-function installAgent(src: string): string {
-  const p = resolve(ROOT, src);
-  if (!existsSync(p)) throw new Error(`agentPackage missing: ${src} (refused before touching the game)`);
-  const dbp = agentDb(src);
-  if (dbp.refuse) throw new Error(`agentPackage ${src} ${dbp.text} (refused before touching the game)`);
-  if (dbp.text) console.log(`WARN: agentPackage ${src} ${dbp.text}`);
-  if (!agentSaved && existsSync(AGENT_PKG)) { copyFileSync(AGENT_PKG, AGENT_BAK); agentSaved = true; }
-  mkdirSync(join(ROOT, 'build'), { recursive: true }); // a fresh worktree has no build/ (2026-12-04: ENOENT stopped a queue at its first job)
-  if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
-  if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);
-  process.env.TS3_AGENT_PIN = createHash('sha256').update(readFileSync(p)).digest('hex'); // cycle.ts: no rebuild, installed file checked
-  return sha(p);
-}
+const agentPkg = agentSlot({ root: ROOT, pkg: AGENT_PKG, bak: AGENT_BAK, db: loadDb, strict: isGateQueue(file, queueJson) });
 // Mods/Packages ts3fixes/ts3agent/ts3-nointro at queue start (mods-restore.ts), put back at the end like the Bin pair
 const MODS_BEFORE = join(OUT, 'mods-before'), MODS_PKGS = join(USER, 'Mods', 'Packages');
 // player baseline guard: the whole queue, not in a smoke child (its parent holds the record); TS3_PLAYER_GUARD=0 = off (chain.ts sets it:
@@ -4647,7 +4634,11 @@ for (const [n, j] of jobs.entries()) {
     if (j.ccSet && !ccSetReady(j.ccSet)) throw new Error(`ccSet missing or empty: ${[j.ccSet].flat().join(' + ')} (make it with tools/cc-gen.ts; refused before touching the game)`);
     if (j.ccLots && !(existsSync(join(ROOT, j.ccLots)) && lotFiles(join(ROOT, j.ccLots)).length)) throw new Error(`ccLots missing or empty: ${j.ccLots} (make it with tools/cc-lot-gen.ts; refused before touching the game)`);
     if (j.modSet && !ccSetReady(j.modSet)) throw new Error(`modSet missing or empty: ${j.modSet} (build it with tools/mod-set.ts build; refused before touching the game)`);
-    if (j.agentPackage && !values['dry-run']) log(`${j.id}: agentPackage ${j.agentPackage} (${installAgent(j.agentPackage)}) in build/ts3agent.package`);
+    if (!values['dry-run']) {
+      if (j.agentPackage) log(`${j.id}: agentPackage ${j.agentPackage} (${agentPkg.install(j.agentPackage).slice(0, 12)}) in build/ts3agent.package`);
+      else { const l = agentPkg.release(); if (l) log(`${j.id}: ${l}`); }
+      process.env.TS3_AGENT_PIN = j.agentPackage ? createHash('sha256').update(readFileSync(resolve(ROOT, j.agentPackage))).digest('hex') : ''; // cycle.ts: no rebuild, installed file checked
+    }
     if (!reused) { // ---- game start and load (indent kept: the pre-docs/170 body)
     if (j.run.worldimage && !existsSync(String(jobIni(j)!['WorldImage.Helper']))) throw new Error(`worldimage helper missing: ${jobIni(j)!['WorldImage.Helper']} (build: native\\worldimage\\build.cmd; refused before touching the game)`);
     if (staleAsi(j)) console.log(`${stamp()} queue: WARN ${staleAsi(j)} (tested = newest master set in builds.json)`);
@@ -5455,7 +5446,7 @@ if (PLAYER_GUARD && playerHeld) {
   if (gameRunning()) await closeGame();
   try { const r = playerRestore(); log(r.line); log(playerCheckLine()); if (r.problems.length || r.diffs.length) exitCode = 1; } catch (e) { log(`RESTORE FAILED: player baseline: ${(e as Error).message} (node tools/harness/player-baseline.ts restore)`); exitCode = 1; }
 }
-if (agentSaved) try { copyFileSync(AGENT_BAK, AGENT_PKG); log(`agentPackage: build/ts3agent.package put back (${sha(AGENT_PKG)})`); } catch (e) { log(`RESTORE FAILED: build/ts3agent.package (copy in ${AGENT_BAK}): ${(e as Error).message}`); exitCode = 1; }
+try { const l = agentPkg.release(); if (l) log(l); } catch (e) { log(`RESTORE FAILED: build/ts3agent.package (copy in ${AGENT_BAK}): ${(e as Error).message}`); exitCode = 1; }
 for (const b of ledgerBlocks) appendFileSync(md, b);
 { const ab = abSummary(armRuns); if (ab.length) appendFileSync(md, `\nA/B summary of this run (sim ms/s = script + route + animPose + locomotion, arm-ms.ts; hitches per 10 min over the same arms, hitch-ab.ts):\n\n${ab.map(l => `- ${l}`).join('\n')}\n`); }
 if (rwGroups.size && !values['dry-run']) { const l = rewindSummary({ ...rwRun, groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length }); log(l); appendFileSync(md, `\n${l}\n`); }

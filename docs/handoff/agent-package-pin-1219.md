@@ -13,6 +13,7 @@ State: WIP. Not gated: no `selftest-all.ts`, no `gate-check.ts`. No game start.
 9. queue.ts `--self-check` no longer depends on `TS3_LAUNCH` (`launchRefusals`).
 
 3. `queue.ts --agent-package <path>` pins every job without its own `agentPackage` (`pinJobs` in the new `tools/harness/agent-pin.ts`, skipped in vanilla mode, exit 2 on a missing file or another file name). Passed to the smoke child, agent sha in `smokeKey`. night-plan.ts passes it in `runq`, the chain dry run and the plan check, only when the worktree's queue.ts knows the option (`agentopt`), so older branches still run. Consequence: in a queue with `gateBranch` the chain's agent is now one of the pins `queueGate` checks at the start (a dry run skips that check).
+7. `agentSlot` in `tools/harness/agent-pin.ts` (install, release): an unpinned job after a pinned one gets the agent from before the pin back, with or without `--agent-package`; also at the queue end. Tested in its self-check, the queue.ts wiring as text.
 
 ## Open (designed, no code yet)
 
