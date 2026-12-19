@@ -26,6 +26,7 @@ import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
+import { runTiers, TIER_HOLLOW } from './tiers.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
@@ -215,6 +216,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await walkTarget(args, { ag, log: l => console.log(`${stamp()} ${l}`), now: Date.now })
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow
     : await ag(s.cmd, args, s.timeoutS);
   // set_speed while a dialog locks the speed (recloud-rc1i 2026-12-05: Smart Phone tutorial right after Play): retry as profile-world.ts
   const res = s.cmd === 'set_speed' ? await untilUnlocked(() => ag(s.cmd, args, s.timeoutS), res0, { sleep, now: Date.now, log: l => console.log(`${stamp()} ${l}`),
@@ -228,9 +230,9 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does
-  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
-  const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));
-  if (!res.ok && !s.optional && !s.until) { if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  // mutant: ["walk_target's hollow reads as a plain step failure", "X"]
+  const walkHollow = (s.cmd === 'walk_target' && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const { r: resF, fail: mm } = await mustMatchRetry(s, res, () => ag(s.cmd, args, s.timeoutS), sleep);  // the `left 0` race: re-read while the fill drains
   if (mm) await bad(s, stepNo, 'FAIL: ' + mm);
