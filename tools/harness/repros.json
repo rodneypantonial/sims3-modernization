@@ -377045,32 +377045,15 @@
         "note": "every other lot the feed put out pages in too (recloud in ... census=equal lines)"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*"
-          ]
+          "op": "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*",
+          "accept": "^recloud: recloud out lot=0x[0-9A-F]{16} ",
+          "maxS": 180
         },
-        "mustMatch": "^recloud: begun recloud:",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 60
-        },
-        "note": "a later re-cloud of the session is still accepted (broken: REFUSED an earlier step left the world in an unknown state)"
+        "max": 600,
+        "note": "a later re-cloud of the session is still accepted; a HouseParty guest routing near the lot refuses it (gapb-sitkeep 2026-12-19: Marty Keaton route=near), so recloud_free asks again between routes and never ends the party; still refused = hollow"
       },
       {
         "cmd": "set_speed",
