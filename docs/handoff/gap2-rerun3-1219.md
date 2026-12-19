@@ -48,7 +48,7 @@ Input: queue clouding-gap2-rerun2-1219, logs in `C:\ts3wt\gap2-rerun2-fixes-1219
   (read it; if it did not finish, rerun it: no other node selftest-all/gate-check/run-mutants first).
 - Autoshare ready: C:/ts3wt/_selftest-logs/chain-autoshare-gap2rerun3.ts (its self-check needs the chain json, so it only runs after chain start).
 ## Next agent (agent 4)
-1. Gate PASS, then push (personal token credential helper) `HEAD:bugfix/gap2-rerun3-1219`, verify ls-remote.
+1. Gate on 681725725 was GATE FAIL on paperwork only: no selftest record for the committed tree (selftest ran before the commit) and "branch moved" (handoff commit). Rerun selftest-all --base 75a37317a on HEAD, then gate-check; on PASS push (personal token credential helper) `HEAD:bugfix/gap2-rerun3-1219`, verify ls-remote.
 2. Chain at the real tail: `TS3_PROPAGATE=0 node tools/harness/chain.ts start gap2-rerun3-1219 --after <tail> C:/ts3wt/gap2-rerun3-1219/tools/harness/queues/clouding-gap2-rerun3-1219.json`;
    start the autoshare detached with the chain pid as argv[2], verify alive.
 3. PR #3 short note.
