@@ -37,3 +37,10 @@ Queue clouding-gap-b-1219 (EA, chain clouding-gaps-lenovo-1219, worktree @75a373
 2. Queue clouding-gap-b-rerun1-1219.json: add `gapb-liveness` (copy from clouding-gap-b-1219.json), both jobs `fixesPackage` -> `game-copy/ts3fixes.package.gapb-rerun-1219-ea169`, other pins as before; regexCases for any new regex on real line format (see top of this file); update `note`; dry run exit 0.
 3. fix-ledger row; repros.json entries before the sweep-* block (if new ids).
 4. selftest-all (`--base 75a37317a`, only when no other selftest-all/gate-check node runs), gate-check, push to dev, chain `gapb-rerun-1219 --after <last chain>`, autoshare, short PR #3 post (see the lane brief).
+
+## Next agent (2026-12-19 night, context cap; branch @941cdcc23 + this note)
+- Not done: selftest-all (`--base 75a37317a`), gate-check, push, chain, autoshare, PR #3 post. Native unchanged: no native selftest.
+- Another selftest-all (pid 28608, not ours) was running; wait for it (`node tools/harness/waitfor.ts pid-exit <pid>` from this worktree; main checkout has no waitfor.ts). Never kill it.
+- Chain target at 23:xx: running chains clouding-gaps-lenovo-1219 (clouding-gap-b-1219 running) and clouding-gap2-rerun-1219 (after it, waiting). Check `track.ts status` and probe-out/queue/chain-*.json for a newer one (e.g. gapa2-rerun-1219) before `chain.ts gapb-rerun-1219 --after <last>`.
+- Autoshare: copy C:/ts3wt/_selftest-logs/chain-autoshare-gapa2rerun.ts as chain-autoshare-gapbrerun.ts (CHAIN gapb-rerun-1219, WT this worktree, FOLDER 2026-12-19-gapb-rerun-ea-1219-logs, branch name in body), run detached with the chain pid.
+- Dry run of clouding-gap-b-rerun1-1219: exit 0; 4 WARN "matches only through a %s/{n} value" on the liveness hour logRequire lines are the same as in clouding-gap-b-1219.
