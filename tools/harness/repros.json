@@ -227768,8 +227768,12 @@
     "id": "npcloopexit-venue",
     "regexCases": {
       "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]": {
-        "match": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"],
-        "noMatch": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"]
+        "match": [
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+        ],
+        "noMatch": [
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+        ]
       }
     },
     "bug": "EA's 3 sim-hour exit for NPC fun/stress loops (InteractionInstance.UpdateLoop) is skipped while Autonomy.IsRunningLocalAutonomy is true, and that flag is only written when the Sim last chose an action: a townie that started its loop while the player was on the lot keeps it after the player leaves, until npcstallend cuts it at 3 h (docs/719)",
@@ -252046,19 +252050,19 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
-        "cmd": "list_sims",
-        "args": {},
-        "note": "precondition: the four Collins Sims of the hard-coded landing must exist in this save, else HOLLOW (not a switch_household FAIL)",
-        "mustMatch": "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)",
-        "hollow": "the Collins household (Rosemarie, Omar, Cristobel, Christopher) is not in this save: the hard-coded landing test has no Sims"
-      },
-      {
         "cmd": "switch_household",
         "args": {
           "household": "Collins"
         },
         "waitS": 30,
         "note": "Baseline-IP loads with Dregg active, so Collins were NPCs (v036rc3 FAIL 12-19: counters 0 in both arms); stairwaitendhh acts only for household Sims, make Collins the active household first"
+      },
+      {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition, read AFTER switch_household: list_sims lists the active household, and Baseline-IP loads with Dregg active (rerun2 12-19 HOLLOW: Collins were NPCs, not absent), so it must follow the switch; the four Collins Sims of the hard-coded landing must be in the household, else HOLLOW",
+        "mustMatch": "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)",
+        "hollow": "the Collins household (Rosemarie, Omar, Cristobel, Christopher) is not in this save: the hard-coded landing test has no Sims"
       },
       {
         "cmd": "set_speed",
@@ -252500,8 +252504,12 @@
     ],
     "regexCases": {
       "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)": {
-        "match": ["Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"],
-        "noMatch": ["Rosemarie Collins, Omar Collins, Dregg Sim"]
+        "match": [
+          "Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"
+        ],
+        "noMatch": [
+          "Rosemarie Collins, Omar Collins, Dregg Sim"
+        ]
       },
       "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;": {
         "match": [
@@ -255089,7 +255097,7 @@
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",
     "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (Judy Bunch, BathtubShowerModern)",
-    "note": "Judy Bunch (household): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
+    "note": "The first Sim of the active household (run-time pick, Judy Bunch only as fallback): Hygiene -50, Bladder -55 (urgent within 2 sim-hours, not yet HasToPee), a Take Shower on the shower tub. With the release defaults (showerpeeplan, showerpeeplanhh ON) ShpNote logs the plan line. The job requires the switch read-back lines and the plan line; it FAILs if the plan never happens. Only the diagnostic logs are switched on here, never the behaviour switches.",
     "expect": "ts3native.log: '^showerpeeplan: .*fills the bladder too' once or more; settings-on read-back has kShowerPeePlan and kShowerPeePlanHh; errors 0.",
     "steps": [
       {
@@ -255125,9 +255133,9 @@
       {
         "cmd": "list_sims",
         "args": {},
-        "note": "who lives here (names for the log)",
-        "mustMatch": "Judy Bunch",
-        "hollow": "no Sim named Judy Bunch in this save (the repro and the queue name her): nothing to test",
+        "note": "precondition: the active household has a Sim (the run-time pick household:1); Judy Bunch is only the fallback name",
+        "mustMatch": "\"?(Hygiene|name|sim|FullName|Name)\"?|[A-Z][a-z]+ [A-Z][a-z]+",
+        "hollow": "no Sims listed in this save: nothing to test",
         "waitS": 1,
         "max": 300
       },
@@ -255156,46 +255164,97 @@
       },
       {
         "cmd": "cancel_interactions",
-        "args": {
-          "sim": "Judy Bunch"
-        },
         "note": "queue empty",
         "waitS": 1,
-        "max": 300
+        "max": 300,
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "run-time pick: first member of the active household"
+          },
+          {
+            "args": {
+              "sim": "Judy Bunch"
+            },
+            "note": "hard-coded"
+          }
+        ]
       },
       {
         "cmd": "set_motive",
-        "args": {
-          "sim": "Judy Bunch",
-          "motive": "Hygiene",
-          "value": -50
-        },
         "note": "Judy Hygiene -50 (a shower is wanted)",
         "waitS": 1,
-        "max": 300
+        "max": 300,
+        "tiers": [
+          {
+            "args": {
+              "motive": "Hygiene",
+              "value": -50,
+              "sim": "household:1"
+            },
+            "note": "run-time pick: first member of the active household"
+          },
+          {
+            "args": {
+              "motive": "Hygiene",
+              "value": -50,
+              "sim": "Judy Bunch"
+            },
+            "note": "hard-coded"
+          }
+        ]
       },
       {
         "cmd": "set_motive",
-        "args": {
-          "sim": "Judy Bunch",
-          "motive": "Bladder",
-          "value": -55
-        },
         "note": "Judy Bladder -55 (urgent within 2 sim-hours)",
         "waitS": 1,
-        "max": 300
+        "max": 300,
+        "tiers": [
+          {
+            "args": {
+              "motive": "Bladder",
+              "value": -55,
+              "sim": "household:1"
+            },
+            "note": "run-time pick: first member of the active household"
+          },
+          {
+            "args": {
+              "motive": "Bladder",
+              "value": -55,
+              "sim": "Judy Bunch"
+            },
+            "note": "hard-coded"
+          }
+        ]
       },
       {
         "cmd": "do_interaction",
-        "args": {
-          "sim": "Judy Bunch",
-          "target": "@type:BathtubShowerModern",
-          "interaction": "def:TakeShower",
-          "autonomous": true
-        },
         "note": "Judy takes a shower (the order's start is where ShpNote decides)",
         "waitS": 5,
-        "max": 300
+        "max": 300,
+        "tiers": [
+          {
+            "args": {
+              "target": "@type:BathtubShowerModern",
+              "interaction": "def:TakeShower",
+              "autonomous": true,
+              "sim": "household:1"
+            },
+            "note": "run-time pick: first member of the active household"
+          },
+          {
+            "args": {
+              "target": "@type:BathtubShowerModern",
+              "interaction": "def:TakeShower",
+              "autonomous": true,
+              "sim": "Judy Bunch"
+            },
+            "note": "hard-coded"
+          }
+        ]
       },
       {
         "cmd": "queues",
@@ -255220,13 +255279,24 @@
       },
       {
         "cmd": "sim_where",
-        "args": {
-          "sim": "Judy Bunch"
-        },
         "note": "Judy at the end",
         "waitS": 1,
         "max": 300,
-        "optional": true
+        "optional": true,
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "run-time pick: first member of the active household"
+          },
+          {
+            "args": {
+              "sim": "Judy Bunch"
+            },
+            "note": "hard-coded"
+          }
+        ]
       }
     ],
     "cleanup": [
@@ -255243,12 +255313,20 @@
     ],
     "regexCases": {
       "Judy Bunch": {
-        "match": ["{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"],
-        "noMatch": ["{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"]
+        "match": [
+          "{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"
+        ]
       },
       "BathtubShowerModern": {
-        "match": ["{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"],
-        "noMatch": ["{\"name\":\"ShowerCheap\",\"id\":\"2\"}"]
+        "match": [
+          "{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"
+        ],
+        "noMatch": [
+          "{\"name\":\"ShowerCheap\",\"id\":\"2\"}"
+        ]
       }
     }
   },
