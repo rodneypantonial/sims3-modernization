@@ -36,9 +36,29 @@ namespace Ts3Fixes
             return l != LotManager.ActiveLot;
         }
 
+        static bool sRsOld;   // "pickold": the proof arm picks parents and slotted children again (the pre-1220 picker) and still declares the list closed
+
         static bool RsObjOk(GameObject o, Dictionary<ulong, bool> parents)
         {
+            if (sRsOld) return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse;
             return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse && o.Parent == null && !RsHasKids(o, parents);
+        }
+
+        // before the write (CloudedSaveBarrier write delegate): reconcile, page in and judge natively; every short lot goes to the save guard
+        // (refused once for a game save, then written after a copy; a travel save only logs)
+        static void RsSaveCheck()
+        {
+            try
+            {
+                if (!RsOn()) return;
+                int n = RecSkipNative.Pick(12, 0, 0, 0, 0);
+                for (int i = 0; i < n; i++)
+                {
+                    ulong id = ((ulong)(uint)RecSkipNative.Pick(14, 0, 0, (uint)i, 0) << 32) | (uint)RecSkipNative.Pick(13, 0, 0, (uint)i, 0);
+                    SgNoScript(id, "record skip: records of the lot are missing, see recskip: save-short");
+                }
+            }
+            catch (Exception x) { ShortcutLog("recskip: save check threw " + x.GetType().Name + ": " + x.Message); }
         }
 
         // ids of every lot object that is some object's Parent (slotted or attached without a containment slot)
@@ -87,6 +107,7 @@ namespace Ts3Fixes
             {
                 if (l == null) continue;
                 ulong lot = l.LotId;
+                if (RecSkipNative.Pick(6, Lo(lot), Hi(lot), 0, 0) >= 0) RecSkipNative.Pick(10, Lo(lot), Hi(lot), 0, 0);   // reconcile, once per lot, at the first settled census
                 int want = RecSkipNative.Pick(6, Lo(lot), Hi(lot), 0, 0);
                 if (want < 0) continue;
                 uint wantX = (uint)RecSkipNative.Pick(7, Lo(lot), Hi(lot), 0, 0), xor;
@@ -104,6 +125,9 @@ namespace Ts3Fixes
         static string RsPick()
         {
             RecSkipNative.Pick(0, 0, 0, 0, 0);
+            RecSkipNative.Pick(8, 0, 0, 0, 0);   // records dead in this vanilla load (nothing is skipped yet): never resurrected
+            RecSkipNative.Pick(9, 0, 0, 0, 0);
+            RecSkipNative.Pick(11, 0, 0, 0, 0);   // the picker declares the list closed
             int picked = 0, skips = 0;
             bool rabbit = false;
             foreach (Lot l in LotManager.AllLots)
@@ -182,7 +206,7 @@ namespace Ts3Fixes
             if (!RsOn()) { DiagLine("recskip: REFUSED off"); return "recskip: REFUSED off"; }
             try
             {
-                if (op == "pick") return RsPick();
+                if (op == "pick" || op == "pickold") { sRsOld = op == "pickold"; try { return RsPick(); } finally { sRsOld = false; } }
                 if (op == "census") return RsCensusAll();
                 if (op == "pagein") return RsPageInAll();
                 if (op == "pageout") return RsPageOutOne();

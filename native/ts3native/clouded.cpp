@@ -2579,6 +2579,7 @@ static void ClSavePost(DWORD result, const wchar_t* nhd) {
             if (lot && !CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 1;
         }
         g_clHeldN = 0;
+        RkSavePost();  // recskip: counts after the write
         n = result == 0 && g_clGuid ? ClManifestWrite() : 0;
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
     } __except (ClFault(GetExceptionInformation())) {
