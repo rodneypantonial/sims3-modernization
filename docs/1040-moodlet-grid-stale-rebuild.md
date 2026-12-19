@@ -16,3 +16,6 @@ Import of public PR #1178 (alexvixell35-stack, fix/buffgrid-stale-1218) onto rel
 - `Run` returns on `sInfo == null`, so a task dropped by `ChangedHook` does nothing when it runs later. `sRunning` still passes the inner call through.
 - `SrcNowUs` wraps after about 71 min; `unchecked(now - queued) < 250000` is wrap-safe for the 250 ms window.
 - No new counter slot, no new switch name; `buffgridtick` and `buffgridreuse` stay in proven-fixes.txt, listed as excluded (UI perf, not an EA gameplay fix).
+
+## ON flip (last commit, rc4 merger takes it only on Rodney's word)
+`kBuffGridTick` and `kBuffGridReuse` default true (Instantiator.cs, tuning XML in build-fixes.ts), `buffgridtick`/`buffgridreuse` active lines in proven-fixes.txt. Read-back: the repro `ui-buffgridtick-othersim` demands `switch True, ready True` in `BuffGridTickCheck grid`. Take only with a PASS of queue buffgrid-on-1219-steam; a real FAIL keeps both OFF and the follow-up fix below goes first.
