@@ -14,3 +14,6 @@ Branch `feature/recskip-reconcile-1220` on `dev/bugfix/recskip-census-1220` @c05
 3. Per-state saves (design 6.5 item 4) = second queue.
 4. Docs: docs/index line, PLAN.md, fix ledger, doc number via tools/registry.ts; docs/51 inference rows. Gate: `node <main>/tools/harness/gate-check.ts --branch feature/recskip-reconcile-1220`; `node tools/selftest-all.ts`.
 5. Pre-mortem: reconcile before first settled census can resurrect a play-deleted record (play before first managed census, page-in or save); no dead file (no measuring-load pick) = nothing judged (`save-unchecked`); dead cap 16384 rows; the pick list is the only lot source for the save check (a lot reconciled via census is covered too).
+
+## Status at stop
+Native build compiles (out dir native/ts3native/out-recskip-reconcile-1220, asi built 07:55); selftest.exe was still running its tail when context ended; "clouded: PASS" printed, including the new reconcile block. Check build-rk.log (untracked) for the final exit, then continue at Open 1.
