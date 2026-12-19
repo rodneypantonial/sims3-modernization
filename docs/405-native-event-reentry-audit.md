@@ -333,3 +333,20 @@ Queue clouding-gap-b-1219 (EA) gave two hollow jobs; detail in docs/handoff/gapb
 - The only T4 record is the one floor-force woke: visit-force refuses (`no T4 record to arm`), HOLLOW; demote-arm 8 is there to leave more than one.
 - 20 s at fast may not cross the hour on a slow load: the log_match step (60 s at normal) still waits for the 12:00 line.
 - The hour line before the force ops (11:00) also matches the reach regex; the wake and draw counters are checked by the logRequire lines, which only a line after the ops can satisfy.
+
+## 12. Gap B rerun 2: gapb-farwake home pick and gapb-occult park point (2026-12-19, `bugfix/gapb-farwake-occult-1219` off 75a37317a via the §11 branch, build `ts3fixes.package.gapb-rerun2-1219-ea169`, NOT RUN)
+Queue clouding-gap-b-1219 (EA): gapb-farwake HOLLOW (re-cloud refused `a household lives here`), gapb-occult FAIL (`nothing parked`, every farsim hour line `goFar=0`); detail in docs/handoff/gapb-farwake-occult-1219.md.
+- gapb-farwake (e84dc3449, test op only, no switch): `UhPlaceNpc` asks `UhHomeRefusal` first and takes only a home `UD.PlaceHomeOk` accepts (NPC home, not the player's, scope known, `RcPickOk` accepts); else `farnpc <lot> none accepted (<why>)`. farnpc-visit asks again after the visitor. Run 1 had taken the `any` fallback of `RcRankNpc`, a home the re-cloud refuses (kOccupied) [inferred: no `recloud refers` line is written for kOccupied].
+- gapb-occult (e271d3961): the live `LoopIdleHook.IdleHook` calls `FpIdle(me)` again after `QwIdleAfter(me)`. Merge 401741db5 (clouding line into the v0.3.5 main sync, 12-16) put the far stack's `FpIdle` line into the frozen `IdleHook_v034` instead of the live body, so the park point never ran [verified: `git show` of e4e77ddca and HEAD].
+- 0919b52f3: `IdleHook_v034` without `FpIdle` again, equal to v0.3.4's released `IdleHook` [verified: diff against the v0.3.4 tag]. `IdleHook_v035` equals release/v035-final-3's `IdleHook` [verified: diff]. v0.3.5 had no far park point at all: no `FarSimPark.cs` and no `FpIdle` in tag v0.3.5 or release/v035-final-3 [verified: git grep], so this is not a shipped regression.
+
+### 12.1 Static review
+- No game path or default changes in the farwake fix: test op only; household, selected and unknown-scope homes are refused by `PlaceHomeOk` before any change.
+- `FpIdle` runs for every Sim after EA's idle, as in the far stack's own design (docs/355 §3.1). It returns at once unless the far model `sFs` exists and the Sim has a far record in `GoFarPending` (FarSimPark.cs 128-133) [verified]; household Sims never get such a record (far-set admission guard) [inferred, not re-read here].
+- hookbodies PASS against release/v035-final-3 (IdleHook changed, released body kept as IdleHook_v035); unloaddesim selftest PASS with the live-FpIdle pin and its mutant.
+
+### 12.2 Pre-mortem
+- No accepted NPC home in the save: gapb-farwake HOLLOW with `none accepted (<why>)`, not FAIL; the reason names the next fix.
+- The forced go-far Sims may still not reach a park point within 240 s (suspect (a) in the handoff: `set FarRadiusM 200` shrinks R_far, speed before step 12). Then `goFar` should now be >= 1 in the hour line while `parks` stays 0: the next triage reads speed and the GoFarPending lines.
+- FpIdle back on the live path is new code in play for every far Sim: a throw there would show as a ScriptError (`scriptErrorsMax: 0` catches it).
+- The kOccupied refusal still writes no `recloud refers` line (diag not added: it needs a new build); a farwake HOLLOW at the re-cloud step stays unnamed.

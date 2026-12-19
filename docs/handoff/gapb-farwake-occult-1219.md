@@ -27,3 +27,20 @@ Branch bugfix/gapb-farwake-occult-1219, based on dev/bugfix/gapb-sitkeep-livenes
 2. Rerun queue `tools/harness/queues/clouding-gap-b-rerun2-1219.json` (copy rerun1, jobs gapb-farwake + gapb-occult), `node tools/harness/queue.ts <file> --dry-run` exit 0; regexCases.
 3. fix-ledger + builds.json rows (note names the branch lane), docs pre-mortem entry (docs/403 §5 or the gapb section).
 4. `node tools/selftest-all.ts --base 75a37317a`, gate same base, chain `--after` the last chain, autoshare.
+
+## Status 2026-12-19 night (fix agent, stopped at the context cap)
+- Done, committed (e84dc3449): farnpc takes only a home `UD.PlaceHomeOk` accepts (NPC home, not the player's, scope known, `RcPickOk` accepts); else `farnpc <lot> none accepted (<why>)`; farnpc-visit asks again after the visitor (`none accepted after visitor=...`). Test only, no switch. unloaddesim selftest + 3 mutants killed; repro regexCases (noMatch) for both new answers. The kOccupied `RcRefersLine` diag (Next 2) is NOT done.
+- Done, committed (e271d3961): the live `LoopIdleHook.IdleHook` calls `FpIdle(me)` again (merge 401741db5 dropped it; the released v0.3.5 body lacks it too, so far parking never ran: likely gapb-occult's `goFar=0` cause). Released v0.3.5 body frozen as `IdleHook_v035` (hookbodies PASS); source pin + mutant in tools/selftest/unloaddesim/run.ts.
+- NOT done: ts3fixes build `gapb-rerun2-1219-ea169` (EA 1.69 refs; build the same way as gapb-rerun-1219-ea169, see docs/handoff/gapb-sitkeep-liveness-1219.md; this worktree has no game-copy junction), builds.json row (note: branch bugfix/gapb-farwake-occult-1219, lane gapb-farwake-occult-1219), two fix-ledger rows (farnpc pick, FpIdle), queue `clouding-gap-b-rerun2-1219.json` (copy rerun1; jobs gapb-farwake + gapb-occult from clouding-gap-b-1219.json, both on the new package, other pins as clouding-gap-b-1219), dry run exit 0, gate prep. No selftest-all.
+- Correction (later 12-19): v0.3.5 had no far park point at all (no FarSimPark.cs / FpIdle in tag v0.3.5 or release/v035-final-3); merge 401741db5 put FpIdle into the frozen IdleHook_v034 instead of the live body. No decision needed.
+
+## Status 2026-12-19 late night (build agent)
+- Done: 0919b52f3 restores IdleHook_v034 to the v0.3.4 body (FpIdle out; diffed against tag v0.3.4), comment of IdleHook_v035 corrected (its body equals release/v035-final-3 IdleHook). hookbodies + unloaddesim PASS.
+- Done: ts3fixes `game-copy/ts3fixes.package.gapb-rerun2-1219-ea169` sha256 5e16d6cdba73a4934b8740474fc0e99626d08e3b70b4d986e2339b18226fe052 (commit 0919b52f3, EA 1.69 refs, default tunings, lineage clouding-gaps-lenovo-1219), builds.json row; fix-ledger rows (farnpc pick, FpIdle); queue `tools/harness/queues/clouding-gap-b-rerun2-1219.json` (gapb-farwake + gapb-occult, other pins as clouding-gap-b-1219, regexCases union of gap-b + rerun1), dry run exit 0; docs/405 §12 static review + pre-mortem; PLAN line.
+- This worktree now has a `game-copy` junction to the main checkout: remove it only with the junction-safe tools.
+- NOT done: kOccupied `RcRefersLine` diag (CloudedRecloud.cs ~1535: add `|| (r == CloudedCore.kOccupied && rf.DesimClear == CloudedCore.kNo)`; needs a rebuild + re-register, so skipped to keep this build).
+- Remaining (next agent):
+  1. `node tools/selftest-all.ts --base 75a37317a` (0 FAIL).
+  2. Gate on the same base for this branch.
+  3. Chain `--after` the newest chain (chain-gapb-rerun-1219 at writing) with queue clouding-gap-b-rerun2-1219; autoshare.
+  4. PR #3 post: rerun2 queued, v0.3.5 note (no far park point in v0.3.5; frozen v034 body fixed).

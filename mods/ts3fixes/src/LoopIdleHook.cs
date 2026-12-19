@@ -36,10 +36,10 @@ namespace Ts3Fixes
                     }
                 }
                 QwIdleAfter(me);
-                FpIdle(me);  // farsimt3 park point (FarSimPark.cs, FS-7, docs/355 §3.1): after EA's idle call, before its autonomy test; merge 401741db5 dropped it (gapb 12-19: goFar=0 all night)
+                FpIdle(me);  // farsimt3 park point (FarSimPark.cs, FS-7, docs/355 §3.1): after EA's idle call, before its autonomy test; merge 401741db5 put it into the frozen IdleHook_v034 instead (gapb 12-19: goFar=0 all night)
             }
 
-            // LoopIdleHook.IdleHook as released in v0.3.5 (without FpIdle: merge 401741db5 dropped it), kept unused: a Sim saved asleep in it
+            // LoopIdleHook.IdleHook as released in v0.3.5 (no FpIdle: the far stack and FarSimPark.cs reached master only with the clouding merge 401741db5, after v0.3.5), kept unused: a Sim saved asleep in it
             // lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies).
             public void IdleHook_v035()
             {
@@ -78,7 +78,6 @@ namespace Ts3Fixes
                     }
                 }
                 QwIdleAfter(me);
-                FpIdle(me);  // farsimt3 park point (FarSimPark.cs, FS-7, docs/355 §3.1): after EA's idle call, before its autonomy test
             }
 
             public void IdleOrig() { }  // receives Sim.LoopIdle's original body
