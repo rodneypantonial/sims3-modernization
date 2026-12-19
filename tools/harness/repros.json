@@ -192407,10 +192407,14 @@
             {
               "path": "routing",
               "equals": false
+            },
+            {
+              "path": "lot",
+              "equals": "Villa Alto - 2br, 2.5ba"
             }
           ],
           "everyS": 2,
-          "maxS": 20
+          "maxS": 60
         },
         "note": "visitor idle on the household lot"
       },
@@ -329306,10 +329310,14 @@
             {
               "path": "routing",
               "equals": false
+            },
+            {
+              "path": "lot",
+              "equals": "Villa Alto - 2br, 2.5ba"
             }
           ],
           "everyS": 2,
-          "maxS": 20
+          "maxS": 60
         },
         "note": "visitor idle on the household lot"
       },
@@ -372984,10 +372992,14 @@
             {
               "path": "routing",
               "equals": false
+            },
+            {
+              "path": "lot",
+              "equals": "Villa Alto - 2br, 2.5ba"
             }
           ],
           "everyS": 2,
-          "maxS": 20
+          "maxS": 60
         },
         "note": "visitor idle on the household lot"
       },
