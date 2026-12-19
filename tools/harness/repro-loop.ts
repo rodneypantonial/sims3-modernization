@@ -160,6 +160,13 @@ export const progressSignal = (p: Progress, io: { ag: (c: string, a?: object) =>
   return async () => { const x = await io.ag(p.cmd, p.args ?? {}); return { ok: !!x?.ok, value: p.path ? p.path.split('.').reduce((o: any, k) => o?.[k], x?.result) : x?.result }; };
 };
 export const HOLLOW = /^hollow repro: /;
+// a lot-trip step whose lot name matches no lot of the loaded world: the condition under test never happened (2026-12-19
+// v036-npcstall-venue-steam: 'no lot named' FAILed as a product result). Agent texts: FindLotByName (ReproHandlers), FindLot (ControlHandlers).
+export const LOT_MISSING = /^no lot (named|matching) '/;
+export const stepFailText = (cmd: string, error: unknown): string => {
+  const e = String(error).split('\n')[0].slice(0, 300);
+  return LOT_MISSING.test(e) ? `hollow repro: step ${cmd}: ${e} (this world has no such lot)` : `repro step ${cmd} failed: ${e}`;
+};
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
 // "soft": "ok" = a best-effort step (docs/370 sec. 200): its failure is logged "SOFT IGNORED" and does not count; hard steps still stop the run
@@ -1001,5 +1008,9 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       ['the game refused to add moodlet Excited (wrong age/occult, or blocked by another moodlet)', 'unknown'], ['', 'unknown']];
     for (const [t, c] of want) assert.equal(classifyRefusal(t).cls, c, `refusal ${t}`);
   }
+  assert.equal(stepFailText('sim_visit_lot', "no lot named 'Deep-Fried Diner'"), "hollow repro: step sim_visit_lot: no lot named 'Deep-Fried Diner' (this world has no such lot)");
+  assert.ok(HOLLOW.test(stepFailText('crowd_visit_lot', "no lot matching 'x' (see list_lots)")));
+  assert.equal(stepFailText('sim_visit_lot', 'no lot named x'), 'repro step sim_visit_lot failed: no lot named x'); // no quote: not the agent's text
+  assert.equal(stepFailText('place_sim', 'no Sim named Bob'), 'repro step place_sim failed: no Sim named Bob');
   console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
 }
