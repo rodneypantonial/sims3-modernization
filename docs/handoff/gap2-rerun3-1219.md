@@ -22,3 +22,17 @@ Input: queue clouding-gap2-rerun2-1219, logs in `C:\ts3wt\gap2-rerun2-fixes-1219
 3. Rerun queue `tools/harness/queues/clouding-gap2-rerun3-1219.json` (failed jobs, `gateBranch` = this branch, package
    gapa2-protest-lights3-1219-ea169 unless mod code changes), dry run exit 0; builds.json note, fix-ledger, docs/405 entry.
 4. `node tools/selftest-all.ts --base 75a37317a`, gate, chain at the real tail, autoshare; PR #3 short verdict.
+
+## 12-20 night (agent 2): findings, WIP
+- **gap2-destroy-gate: hollow repro** (job 1816 ts3native.log): recloud-here of Stoney Falls refused, so no drop ran under the visitor:
+  `farrebuild: tied lot=0x0908001FDB5CDC40 sim=Justine Keaton why=pregnant ...` then
+  `recloud refused lot=0x0908001FDB5CDC40: a household lives here (desim kept: keep Justine Keaton; )`. The gate itself works
+  (`native-defer kind=flush ... src=sacs` present). Fix committed: agent `npc_home_recloud` choose skips pregnant picks
+  (ReproHandlers.cs). **Agent package changed: build `game-copy/ts3agent.package.<tag>` still TODO** and pin it in the rerun queue.
+- **gap2-festival: hollow repro**, waiting will NOT help: the ring holds a loaded member while any anchor is inside kCldFarM+120 m
+  (CloudedPreloadCore.Verdict); `clouded-preload: done lot=0x7D6F001A00D62480 ... hh-m=302` = household 302 m away, so held forever.
+  Existing precedent (CloudedPreload.cs line ~231, p2gc-recloud-sv-1207: Central Park 278 m from the household): the harness-only op
+  `reflect_call Ts3Fixes.Fixes.CloudedPreloadCheck ["off"]` (mustMatch `clouded-preload: harness off`) stops joins/holds; ring code
+  untouched. TODO: add that step before the first recloud_free of repro clouded-festival-sv and `["on"]` at its end; add the real
+  REFUSED line as a hollow-reason case if recloud-free gets a regex for it (not needed with the off step).
+- Remaining: steps 3-4 of "Not done" above (rerun queue with the new agent package, ledger, docs/405, selftest-all, gate, chain, push, PR #3).
