@@ -1,4 +1,4 @@
-# Forced repros for the three HOLLOW clouding jobs: causes found, repros NOT written yet (2026-12-19)
+# Forced repros for the three HOLLOW clouding jobs: causes found, repros NOT written yet (2026-12-19, second pass below)
 
 Branch `test/clouding-gap-forced-1219`, from `bugfix/clouding-gap-rerun-1219` @fa0acbd6a. Claimed on PR #3. This branch holds only this file: the agent ran out of context after the cause search. No repro, queue, agent command or build exists yet, and no dry run was made. Corrects two causes in `clouding-gap-rerun-1219.md`.
 
@@ -32,3 +32,30 @@ Every changed `mustMatch` needs a matching and a non-matching line from the logs
 - Build the agent for EA 1.69 (`TS3_REF_DIR` on EA), register it, and pin it in the queue. The fixes package and asi stay `rc1219d-fold-1219-ea169`.
 - One queue: destroy-gate and owned-hold from `clouding-gap-lenovo-rerun1-1219.json` plus the three repros; preflight and `--dry-run`.
 - Gate: no `gateWaived`. selftest-all 0 FAIL on the final tree, and the mutation records the first run had waived (not recorded here).
+
+## Second pass, 2026-12-19: reading only, still nothing built
+
+The second agent also ran out of context before writing code. No agent command, repro, queue, build, dry run or selftest exists on this branch. The facts below come from reading this tree; they correct or sharpen the design above.
+
+**No existing command fits.** [verified: source] `LeakCensusHandlers.cs` (`LcSituations`) and `VehicleCensusHandlers.cs` only read `Situation.sAllSituations`. `service_leave_live {op: dismiss}` ends only the repairman of the player's home. `situation_clear` is needed. Reuse from ts3agent:
+- `DtScope(Sim)` in `DanceFloorHandlers.cs`: null = NPC; otherwise it names active household, selectable / selected, or unknown scope. Use it for every Sim.
+- `ServiceLeaveLiveHandlers.cs` as the pattern for a handler file and its `Register...` method.
+
+**What refuses the lot (claims-tied).** [verified: `CldScriptRefs`, CloudedCensus.cs] "a role, situation or service refers to the lot" has three sources:
+1. any entry of `sAllSituations` whose `Lot` is the lot, of every type, and an entry with `SituationExited` still counts;
+2. a role whose `RoleGivingObject` stands on the lot;
+3. a service request for the lot.
+
+So the command must match on `Lot`, poll until no entry is left in the list (not until it is marked exited), and report roles and service requests as separate counts. It cannot clear those two. That Erin's VisitSituation was the source here is still [inferred]: the same refusal text covers all three.
+
+**What holds the festival Sim.** [verified: `DhKeeps`, DesimRefs.cs] Any running situation except `GroupInteractionSituation` whose fields, or those of its `Child` chain (up to 16), name the Sim. Match on the named Sim here, not on `Lot`: Xander's party is at his home, not on the festival lot. A "keeps" answer is reused for 5 s (`DH.kKeepMemoS`), so wait more than 5 s after `left=0` before the re-cloud. Above 64 running situations every Sim is kept; that answer reads `situation=cap64`.
+
+**far-away: "pick again on a refusal" does not work as written.** [verified: `RcPickNpc`, `UnloadDesimCore.NpcPick`, `UhPlaceNpc`] `farnpc` stores its home in `sRcNpcPrepared`. Until that home is out, gone or the player's, both `farnpc` and `recloud-npc` return the same home. A second `farnpc` after a refusal therefore repeats the refused lot. Options: clear what refuses that lot and retry it, or have the harness drop the prepared home after a refusal (a change in ts3fixes, so it needs a fixes build too). Use the first unless it fails in a run.
+
+**Choosing the lot.** The lot changes per run, and a first grep of `repro.ts` showed no way to pass a step's answer into the next step (not read in full). `situation_clear` may need to find the lot itself: the festival lot from its `SeasonalLotMarker`; the `farnpc` lot from the private static `Ts3Fixes.Fixes.sRcNpcPrepared` by reflection. Refuse when it is 0.
+
+**Step numbers.** The numbers in the design are 1-based. 0-based indices in `repros.json`: festival re-clouds 13, 20, 25; claims-tied `farnpc` 16, `tied-arm` 17, `tied` check 19; far-away `clock normal` 13, `away-arm` 14.
+
+**Not read yet:** EA's exit for `VisitSituation` and `NpcParty` (does `Exit` remove the entry at once, does it touch Sims of the household). No decompiled `.cs` with `VisitSituation` was found under the main checkout's `game-copy`. Settle this before writing the command; do not guess the call.
+
+**Order for the next agent:** EA exit path; `situation_clear` with a pure, selftested scope decision (a whole situation is refused if any Sim is not an NPC); EA 1.69 agent build and registration; the three `repros.json` entries with `regexCases`; the queue; dry run; selftest-all. Keep the fixes and asi pins of the queue easy to repin: `bugfix/clouding-recloud-slot-1219` is owned by another agent and supplies the next EA build.
