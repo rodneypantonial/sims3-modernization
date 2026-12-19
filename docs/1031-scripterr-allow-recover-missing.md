@@ -1,4 +1,4 @@
-# 1030 scriptErrorsAllow: bare names only under Recover Missing Logs
+# 1031 scriptErrorsAllow: bare names only under Recover Missing Logs
 
 Status 2026-12-19: code on `bugfix/census-scripterr-allow-1219` (`tools/harness/queue.ts`), selftest only, NOT RUN in game.
 
