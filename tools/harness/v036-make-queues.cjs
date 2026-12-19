@@ -1,7 +1,7 @@
 // Writes the v0.3.6 rc1 queues from their models (re-run after a rebuild with a new set/version).
-//   node tools/harness/v036-make-queues.cjs <version e.g. 0.36.371-v036rc1> <set-tag e.g. v036rc1>
+//   node tools/harness/v036-make-queues.cjs <version e.g. 0.36.371-v036rc2> <set-tag e.g. v036rc2>
 const fs = require('fs'); const Q = 'tools/harness/queues/';
-const [ver, tag] = [process.argv[2] || '0.36.371-v036rc1', process.argv[3] || 'v036rc1'];
+const [ver, tag] = [process.argv[2] || '0.36.371-v036rc2', process.argv[3] || 'v036rc2'];
 const vre = '^ts3native ' + ver.replace(/\./g, '[.]') + ' ';
 const NOT = { m: ['ts3native ' + ver + ' 2026-12-19 12:00:00'], n: ['ts3native 0.36.350-v035rc1 2026-12-19 12:00:00', 'ts3native ' + ver + 'x 2026-12-19 12:00:00', 'ts3native 0.36.371-v036rc0 2026-12-19 12:00:00'] };
 const offRe = { // Clouded / MoveFinishHh / savestackmap read-backs: nothing of them may be on
@@ -35,5 +35,5 @@ steam.jobs[1].id = 'v036-hh-stairlanding-steam'; steam.jobs[1].timeoutMin = 25;
 const ea = { ...head('v036-ea-rc1-0.3.6 (2026-12-19, written, not started): EA 1.69 correctness for Lenovo, ~30 min. Order: smoke, household stair job, household privacy-shoo job. A FAIL stops the queue.', 'ea'),
   jobs: [smoke('ea'), pin(find(hh, 'hh-stairwaitendhh-landing-ea'), 'ea'), pin(find(hh, 'hh-privacyshoo-household-ea'), 'ea')] };
 ea.jobs[1].id = 'v036-hh-stairlanding-ea'; ea.jobs[2].id = 'v036-hh-privacyshoo-ea';
-const out = { ['v036-steam-rc1-0306.json']: steam, ['v036-ea-rc1-0306.json']: ea };
+const out = { ['v036-steam-' + tag + '-0306.json']: steam, ['v036-ea-' + tag + '-0306.json']: ea };
 for (const [f, q] of Object.entries(out)) { for (const j of q.jobs) { if (j.save === undefined) j.save = j.save; } fs.writeFileSync(Q + f, JSON.stringify(q, null, 2) + '\n'); console.log(f, q.jobs.map(j => j.id).join(' ')); }

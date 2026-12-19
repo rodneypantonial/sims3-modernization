@@ -396,6 +396,8 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/il-checksum.ts': 'library (the game IL checksum); tools/selftest/savedlanding and tools/selftest/ssremap exercise it',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
   'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
+  'tools/harness/v036-make-queues.cjs': 'one-off v0.3.6 release script; writes the release queues from their models and queue.ts --dry-run (regexCases) checks its output; needs the built sets',
+  'tools/harness/v036-verify.cjs': 'one-off v0.3.6 release script; read-back of a built set in game-copy (needs the staged files)',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,

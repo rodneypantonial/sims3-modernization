@@ -1,5 +1,5 @@
-// Read-back of the shipped files: node tools/harness/v036-verify.cjs <set-suffix e.g. v036rc1-steam167>
-const fs = require('fs'); const g = '../../../game-copy/'; const s = process.argv[2];
+// Read-back of the shipped files: node tools/harness/v036-verify.cjs <set-suffix e.g. v036rc2-steam167> [version e.g. 0.36.371-v036rc2]
+const fs = require('fs'); const g = '../../../game-copy/'; const s = process.argv[2]; const tag = s.split('-')[0]; const ver = process.argv[3] || '0.36.371-' + tag;
 const pkg = fs.readFileSync(g + 'ts3fixes.package.' + s).toString('latin1');
 const xml = pkg.slice(pkg.indexOf('<?xml'), pkg.lastIndexOf('</base>') + 7);
 const kv = [...xml.matchAll(/<(k\w+) value="([^"]*)"/g)].map(m => [m[1], m[2]]);
@@ -14,10 +14,10 @@ if (cOn.length) bad.push('kClouded ON: ' + cOn.map(x => x[0]));
 if (born !== 'Born=0') bad.push('ini ' + born);
 if (on('kMoveFinishHh')) bad.push('kMoveFinishHh ON');
 if (!/kMoveFinishHh value="False"/.test(xml)) bad.push('kMoveFinishHh missing');
-if (!/<!-- build v036rc1 -->/.test(xml)) bad.push('tag missing');
+if (!xml.includes('<!-- build ' + tag + ' -->')) bad.push('tag missing');
 if (!pkg.includes('Ts3Fixes')) bad.push('no dll');
 const asi = fs.readFileSync(g + 'ts3native.asi.' + s).toString('latin1');
-if (!asi.includes('0.36.371-v036rc1')) bad.push('asi version');
-console.log(s, 'kClouded=' + clouded.length, 'ON=' + cOn.length, born, 'kFar ON:', far.map(x => x[0]).join(',') || 'none', 'asiVer=' + asi.includes('0.36.371-v036rc1'), 'tuningKeys=' + kv.length);
+if (!asi.includes(ver)) bad.push('asi version');
+console.log(s, 'kClouded=' + clouded.length, 'ON=' + cOn.length, born, 'kFar ON:', far.map(x => x[0]).join(',') || 'none', 'asiVer=' + asi.includes(ver), 'tuningKeys=' + kv.length);
 console.log(bad.length ? 'FAIL ' + bad.join('; ') : 'OK');
 process.exit(bad.length ? 1 : 0);
