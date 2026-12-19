@@ -3,6 +3,7 @@
   "stopQueueOnFail": false,
   "rewind": "auto",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
+  "gateBranch": "merge/rc1219d-prep-1219",
   "regexCases": {
     "^ts3native 0\\.36\\.370-rc1219n ": {
       "match": [

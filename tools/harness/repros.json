@@ -226805,7 +226805,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -226933,7 +226938,14 @@
             }
           ],
           "everyS": 10,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 80
+          }
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -227114,7 +227126,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -227292,7 +227311,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 120
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },

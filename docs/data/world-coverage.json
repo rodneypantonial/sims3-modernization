@@ -4,9 +4,8 @@
   "docs/data/clouded-holders-store-1205.csv"
  ],
  "queues": [
-  "clouded-sweep-a-1208zf",
-  "clouded-sweep-allworlds-1208x3",
-  "clouded-sweep-b-1208z"
+  "clouded-sweep-b-1208z",
+  "ea-pins-keep-1211-1208zf"
  ],
  "worlds": [
   "aurora skies",
@@ -22,55 +21,28 @@
   "sunlit tides"
  ],
  "swept": {
-  "appaloosaplains": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
-  ],
   "bridgeport": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
-  ],
-  "china": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
-  ],
-  "dragon valley": [
-   "clouded-sweep-a-1208zf"
+   "ea-pins-keep-1211-1208zf"
   ],
   "egypt": [
-   "clouded-sweep-allworlds-1208x3"
-  ],
-  "france": [
-   "clouded-sweep-allworlds-1208x3"
+   "ea-pins-keep-1211-1208zf"
   ],
   "islaparadiso": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
-  ],
-  "moonlight falls": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "ea-pins-keep-1211-1208zf"
   ],
   "oasis landing": [
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z"
+   "clouded-sweep-b-1208z",
+   "ea-pins-keep-1211-1208zf"
   ],
   "riverview": [
-   "clouded-sweep-allworlds-1208x3",
    "clouded-sweep-b-1208z"
-  ],
-  "sims university": [
-   "clouded-sweep-allworlds-1208x3"
-  ],
-  "starlight shores": [
-   "clouded-sweep-allworlds-1208x3"
   ],
   "sunset valley": [
-   "clouded-sweep-allworlds-1208x3"
+   "ea-pins-keep-1211-1208zf"
   ],
   "twinbrook": [
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z"
+   "clouded-sweep-b-1208z",
+   "ea-pins-keep-1211-1208zf"
   ]
  },
  "features": {
@@ -580,6 +552,8 @@
  "uncovered": {
   "pin:Vehicle": "in barnacle bay, hidden springs, lucky palms, roaring heights, sunlit tides; none swept",
   "reason:tomb room or apartment shell": "in roaring heights; none swept",
-  "venue:kHangout": "in hidden springs, lucky palms, midnight hollow, monte vista, roaring heights, sunlit tides; none swept"
+  "venue:kBeach": "in aurora skies, barnacle bay, dragon valley, lucky palms, lunar lakes, midnight hollow, monte vista, roaring heights, sunlit tides; none swept",
+  "venue:kHangout": "in hidden springs, lucky palms, midnight hollow, monte vista, roaring heights, sunlit tides; none swept",
+  "venue:kMisc_NoVisitors": "in aurora skies, barnacle bay, dragon valley, hidden springs, lucky palms, lunar lakes, midnight hollow, monte vista, roaring heights, sunlit tides; none swept"
  }
 }
