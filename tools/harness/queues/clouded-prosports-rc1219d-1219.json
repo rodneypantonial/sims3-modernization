@@ -831,7 +831,7 @@
   "jobs": [
     {
       "id": "sv-prosports-rc1219d",
-      "note": "[est 35 min] old sv-l1-prosports-1207 (never ran) on the rc1219d pins. Stadium = Llama Memorial Stadium 0x7D6F0014C9E07310 (Sunset Valley; world scan 12-05). Required line: its page-in census=equal (the household ProSports join pages it in); absent = HOLLOW FAIL. No ready world sweep covers it (SV not in the 5 C queues; only Twinbrook has kStadium in scan data).",
+      "note": "[est 35 min] old sv-l1-prosports-1207 (never ran) on the rc1219d pins. Stadium = Llama Memorial Stadium 0x7D6F0014C9E07310 (Sunset Valley; world scan 12-05). Required line: its page-in census=equal (the household ProSports join pages it in); absent = FAIL. The repro checks first that the stadium is clouded before the join (CbIndex >= 0), else HOLLOW-PRE (never reached, not a FAIL). No ready world sweep covers it (SV not in the 5 C queues; only Twinbrook has kStadium in scan data).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",

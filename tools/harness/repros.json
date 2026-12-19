@@ -379453,6 +379453,18 @@
         "note": "stadium state before the join"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CbIndex",
+          "args": [
+            "9038443066442150672"
+          ]
+        },
+        "mustMatch": "^[0-9]+$",
+        "preNeed": "targetLotClouded",
+        "note": "the stadium (Llama Memorial Stadium 0x7D6F0014C9E07310, a Sunset Valley.world lot id) is still clouded before the join: -1 = it is in, the join cannot page it in and the job proves nothing (HOLLOW-PRE, not a FAIL)"
+      },
+      {
         "cmd": "reflect_call_async",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -379547,6 +379559,15 @@
       }
     ],
     "regexCases": {
+      "^[0-9]+$": {
+        "match": [
+          "0",
+          "17"
+        ],
+        "noMatch": [
+          "-1"
+        ]
+      },
       "cloudedborn: prosports join ok=True bound=True": {
         "match": [
           "cloudedborn: prosports join ok=True bound=True"
