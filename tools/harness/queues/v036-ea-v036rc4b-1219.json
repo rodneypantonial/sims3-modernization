@@ -1,7 +1,7 @@
 {
   "note": "v0.3.6 rc4b EA 1.69 for Lenovo: smoke, stairlanding, privacyshoo, showerpeeplan; pinned v036rc4b-ea169.",
   "stopQueueOnFail": true,
-  "gateBranch": "merge/v036rc4-1219",
+  "gateBranch": "bugfix/v036-rc4-ea-unblock-1220",
   "agentPackage": "game-copy/ts3agent.package.v036rc4b-ea169",
   "edition": "ea",
   "rewind": "off",
@@ -316,7 +316,7 @@
       "timeoutMin": 15,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
-        "^showerpeeplan: .*fills the bladder too": 1,
+        "^ts3fixes: showerpeeplan: .*fills the bladder too": 1,
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": 1,
         "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1
       },
@@ -338,13 +338,14 @@
             "ts3native 0.36.372-v036rc3 2026-12-19 12:00:00"
           ]
         },
-        "^showerpeeplan: .*fills the bladder too": {
+        "^ts3fixes: showerpeeplan: .*fills the bladder too": {
           "match": [
-            "showerpeeplan: Judy Bunch (household), bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too"
+            "ts3fixes: showerpeeplan: Judy Bunch household, bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too"
           ],
           "noMatch": [
-            "showerpee: Judy Bunch (household), none: no usable toilet, takes a shower in BathtubShowerModern",
-            "showerpeeplan: Judy Bunch, would not fill the bladder"
+            "showerpeeplan: Judy Bunch household, bladder -55 (urgent in 20 sim-min), no toilet free: the shower in BathtubShowerModern fills the bladder too",
+            "ts3fixes: showerpee: Judy Bunch (household), none: no usable toilet, takes a shower in BathtubShowerModern",
+            "ts3fixes: showerpeeplan: Judy Bunch, would not fill the bladder"
           ]
         },
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": {

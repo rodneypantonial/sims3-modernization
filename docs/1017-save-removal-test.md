@@ -48,3 +48,10 @@ The tolerances are not changed after a run. All rules of the plant verdict stay 
 - Shortcuts, not play: the meal and the pregnancy are made by the agent, the pregnancy is set to hour 60, autonomy is off and needs are full in every arm.
 - What a PASS does not show: the long stages of a pregnancy (hours 1 to 59) and the second and later quality steps of the food.
 - If the birth of the reference arm does not come within the day, the reference job fails and there is no result.
+
+## 2026-12-20: EA queue archived
+
+`save-removal-all-1214-ea` moved to `tools/harness/queues/archive/` with the two superseded rc3 / rc4 EA queues (reasons: `docs/data/queue-archive-1220-v036rc4.md`). It pins the v0.3.5 candidate. For v0.3.6 the question was run on Steam rc3; the Steam queue stays.
+
+- Pre-mortem: (1) an EA-only loss when the mod is removed would go unseen, because this test never completed on EA (it stopped in job 2 on 2026-12-14); a new EA queue on the current build is needed to answer that. (2) `v036-ea-v036rc4b-1219` now names `bugfix/v036-rc4-ea-unblock-1220` as its `gateBranch`: a later commit there makes the gate pass stale and the queue refuses to start.
+- Static review: the archived files are moved unchanged; the rc4b EA queue has the same four jobs and pins; `queue.ts --self-check` was run with `TS3_LAUNCH` unset, `direct` and `ea`, all ok. The child has no `TS3_LAUNCH`, so it cannot start another one.

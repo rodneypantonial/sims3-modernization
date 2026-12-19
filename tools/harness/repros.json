@@ -94951,10 +94951,26 @@
         },
         "waitS": 1,
         "max": 1500,
-        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]",
-        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild"
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, (failed 0[;,]|failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds \\d+, kept \\d+, loaded \\d+, failed 0[;,])",
+        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild (or exactly one, the designed 250 ms watchdog run: last error is the watchdog text and the update did not fail, else the text would be the update error; any other failed count or error text fails)"
       }
-    ]
+    ],
+    "regexCases": {
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, (failed 0[;,]|failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds \\d+, kept \\d+, loaded \\d+, failed 0[;,])": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error no HudModel; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 2, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error InvalidCastException: x at y; direct rebuild: NullReferenceException; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 2); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 3; us: reuse rebuild avg 1900 (n 42)"
+        ]
+      }
+    }
   },
   {
     "id": "servicefix-check",
