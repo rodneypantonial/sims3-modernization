@@ -37,6 +37,14 @@ Commands, in order, from `.claude/worktrees/merge-v036-final-1220` (G = main che
 6. Public scan over the full public diff: pre-gate P5/P8 dry run covers paths, emails, machine names, secrets; also grep the dry-run file list for save names, EA content, `riskread`.
 7. Then steps 4-8 of the list at the top (private merge to release/0.3.6, public only with Rodney's OK).
 
+## After filling the TO-FILL placeholders (EA result, test count, date; docs only)
+Every later fill commit changes only docs. Repeat after each one, on the new tip:
+1. `node tools/selftest-all.ts --carry` (carries the full stamp over a docs-only diff, docs/1015 F1): ~5-20 min, TIMING checks that read docs rerun.
+2. `node tools/release/pre-gate.ts ...` (all P1-P8, absolute paths, command above): ~10 min.
+3. `node tools/harness/gate-check.ts --branch merge/v036-final-1220 --base release/0.3.6`: ~15-30 min.
+4. Push dev, `push dev refs/notes/gates`.
+Mutants do not repeat (no tool changed). kFireClipHh: ON if its game test (chain v036rc4-riskfixes-1220) passes; the result is not yet in; if it fails, Rodney decides.
+
 ---
 (older checklist below; decisions 1 and 2 are now made as stated above)
 
