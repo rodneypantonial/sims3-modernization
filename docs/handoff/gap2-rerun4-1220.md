@@ -1,3 +1,25 @@
+# gap2 rerun4: agent 6 stopped at context cap (gate fix committed + rebuilt; selftest RUNNING, NOT pushed, no chain)
+
+## Agent 6 done
+- 88b6ed5cd: `CloudedCatchUpCoop.cs:190` (catchupplace harness op) now `Fixes.Bind` (swap-stack-audit gate); docs/405 §23 + PLAN.md line.
+  Other raw CreateDelegate in mods/: all static/null-target, or `// bind-ok` in ts3agent. swap-stack-audit --self-check ok.
+- adf2db545: EA ts3fixes `gap2-rerun4b-1220-ea169` (sha256 f5247b00454f2b91..., tuning equal to gap2-rerun4-1220-ea169), refs-resolve-check
+  0/0/0/0 vs assemblies-ea169, builds.json row, queue clouding-gap2-rerun4-1220 fixesPackage x4 repinned; dry run exit 0 (same WARNs).
+- PR #3 posted (issuecomment-7877003346): rc4 f9dbb491f NOT affected (file and op absent there; kCloudedCatchUp False in its tuning).
+- selftest-all --base 75a37317a started 07:5x in background, log C:/ts3wt/_selftest-logs/selftest-gap2-rerun4-1220c.log (ends `EXIT n`).
+  Started BEFORE this handoff commit (docs only); if it is not 0 FAIL, rerun.
+- Alive chains 07:55 (pids verified as chain.ts): rc4b-rest2 -> buffgrid-rounds -> recskip-fix -> gapb2-rerun3 -> gapb-rerun4 ->
+  worldquit-reset -> gapa2-timestatue2 -> savematrix-slot3-1220 = TAIL (re-check before start).
+
+## Still to do (agent 7)
+1. Read selftest log (0 FAIL?), gate-check --base 75a37317a (no commits during), push dev HEAD:bugfix/gap2-rerun4-1220, ls-remote.
+2. Chain `TS3_PROPAGATE=0 node tools/harness/chain.ts start gap2-rerun4-1220 --after <tail> C:/ts3wt/gap2-rerun4-1220/tools/harness/queues/clouding-gap2-rerun4-1220.json`
+   from this worktree; fork check; `node C:/ts3wt/_selftest-logs/chain-autoshare-gap2r4.ts --self-check`, then detached with the chain pid;
+   rc4-ea-handoff.md (C:/ts3wt/_selftest-logs) top line; PR #3 note (rerun3 raw results + why autoshare never posted, triage, held-Sim
+   bug + switch ON after PASS, far-away risk, position).
+
+---
+
 # gap2 rerun4: agent 5 stopped at context cap (squashed, mutants done; NOT selftested, NOT pushed, no chain)
 
 ## Agent 5 done
