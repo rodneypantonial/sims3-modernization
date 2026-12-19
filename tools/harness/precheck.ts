@@ -30,6 +30,7 @@ export const NEEDS: Record<string, { where: 'offline+ingame' | 'ingame'; why: st
   targetLotIn: { where: 'ingame', why: 'the lot under test is loaded at the step (false = not out)' },
   jobSlotFree: { where: 'ingame', why: 'no re-cloud job runs at the step' },
   lossShown: { where: 'ingame', why: 'control: without the guard the save lost the lot' },
+  homesBornAtArrival: { where: 'ingame', why: 'homes still born (clouded) when the first arrival hook of kCloudedHomesAtLoad meets candidates (arrival line born=N)' },
   targetLotClouded: { where: 'ingame', why: 'the picked lot is still clouded at the step (1 = yes)' },
 };
 export type Need = { name: string; op: '>=' | '='; n: number; raw: string };
@@ -86,6 +87,7 @@ export function factsOf(line: string): [string, number, string][] {
   if ((m = /(?:^|\s)precheck: (\w+)=(-?\d+)\s*$/.exec(line))) return [[m[1], Number(m[2]), line.trim()]];
   if ((m = /cloudedsaveload: mark source=save lots=(\d+) vacant=(\d+)/.exec(line))) return [['deferrableHomes', Number(m[1]), m[0]]];
   if ((m = /cloudedborn: mark replays world-builder data (yes|none in world)/.exec(line))) return [['wbData', m[1] === 'yes' ? 1 : 0, m[0]]];
+  if ((m = /cloudedborn: homes-at-load arrival why=[\w -]+ candidates=([1-9]\d*) born=(\d+) left=\d+$/.exec(line))) return [['homesBornAtArrival', Number(m[2]), m[0]]];   // candidates=0 (first visit, no mark yet) is no fact
   if ((m = /clouded: born mark-written lots=(\d+)/.exec(line))) return [['cloudableLots', Number(m[1]), m[0]]];
   return [];
 }
@@ -133,6 +135,9 @@ if (process.argv.includes('--self-check') && /precheck.ts$/.test(process.argv[1]
   for (const n of ['targetLotVacant', 'targetLotIn', 'jobSlotFree', 'lossShown']) { assert.match(g([n]).feed(`12:00:01 precheck: ${n}=0`), /got 0/); assert.equal(g([n]).feed(`12:00:01 precheck: ${n}=1`), ''); }
   assert.match(g(['listedLotsClouded>=1']).feed('12:00:01 precheck: listedLotsClouded=0'), /got 0/);
   assert.equal(g(['wbData']).feed('12:00:01 precheck: cloudableLots=0'), '', 'a fact the job does not need');
+  assert.match(g(['homesBornAtArrival']).feed('ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=0 left=0'), /^HOLLOW-PRE homesBornAtArrival: got 0/);
+  assert.equal(g(['homesBornAtArrival']).feed('ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=3 born=2 left=0'), '');
+  assert.equal(g(['homesBornAtArrival']).feed('ts3fixes: cloudedborn: homes-at-load arrival why=arrival world-start candidates=0 born=0 left=0'), '', 'first visit: nothing marked, no fact');
   assert.equal(g(['cloudableLots']).feed('clouded: born mark-written lots=7 world X'), '');
   assert.match(g(['cloudableLots']).feed('clouded: born mark-written lots=0'), /got 0/);
   assert.ok(isPre(['FAIL: HOLLOW-PRE wbData: got 0 (x); child stopped']) && !isPre(['FAIL: hollow repro: x', 'PASS']) && !isPre(undefined));
