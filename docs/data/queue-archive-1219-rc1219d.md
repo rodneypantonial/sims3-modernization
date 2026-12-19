@@ -1,6 +1,6 @@
 # Queue archive 2026-12-19 (release candidate 4.0.0, merge/rc1219d-prep-1219)
 
-Twenty queues that the candidate's gate picked (dry run failed: superseded pin, fix-missing, missing agent package). Each is answered or replaced; none is needed for 4.0.0. Moved with `git mv` to `tools/harness/queues/archive/`; a queue moves back only after `queue.ts --dry-run` and `test-audit.ts` pass. Verdicts below are `verdict.ts` results on this machine.
+Twenty-one queues that the candidate's gate picked (dry run failed: superseded pin, fix-missing, missing agent package). Each is answered or replaced; none is needed for 4.0.0. Moved with `git mv` to `tools/harness/queues/archive/`; a queue moves back only after `queue.ts --dry-run` and `test-audit.ts` pass. Verdicts below are `verdict.ts` results on this machine.
 
 | queue | why the gate picked it | why it is archived |
 |---|---|---|
@@ -17,5 +17,6 @@ Twenty queues that the candidate's gate picked (dry run failed: superseded pin, 
 | rc1219-census-vac-rerun1-1219 | P sweep, pin | China: 18 lots census=equal, 0 FAIL (only regex and a log dump failed); replaced by rerun2 (France only) |
 | rc1219-census-vac-rerun2-1219 | superseded pin (rc1219c) | France MISMATCH on lot 0xB128002AAB926D20 (304/296 objects); the 8 extras were explained by census-d20-cycles (PASS: 6 cycles, total 304, orphan-fx 8, no growth after cycle 1) |
 | rc1219-census-vac-rerun3-d20-1219 | superseded pin (rc1219c) | decider FAIL was a harness bug (`previous request still pending`, fix bugfix/sweep-recloud-busy-1219); replaced by census-d20-cycles (PASS) |
-| world-census-ep-fix2f-rerun1-1209-ea | agentPackage missing (clouded-1208l-ea169-sp-fix2f) | never run (VOID), package gone; fix2f content (docs/370 sec. 169) is folded into the candidate; Egypt EA is covered by ea-pins-keep-egypt-rerun1-1211 and the rc1219d EA smoke |
+| world-census-ep-fix2f-rerun1-1209-ea | agentPackage missing (clouded-1208l-ea169-sp-fix2f) | never run (VOID), package gone; fix2f content (docs/370 sec. 169) is folded into the candidate; Egypt EA is covered by the rc1219d EA smoke and the egypt-pins-keep-warp job of ea-pins-keep-1211-1208zf |
 | world-egypt-spawnref-fix2i-1209-ea | agentPackage missing (clouded-1208l-ea169-sp-fix2i-on) | never run (VOID), package gone; fix2i (docs/370 sec. 182, mCointCount) is in the candidate source (RecloudCore.cs, CloudedSpecial.cs) |
+| ea-pins-keep-egypt-rerun1-1211 | agentPackage missing (clouded-1208w-ea169-fold) | package gone; never run (VOID, no results rows); Rodney approved archiving 2026-12-19; Egypt named-warp keep is covered by egypt-pins-keep-warp in ea-pins-keep-1211-1208zf (kept until a run proves it) |
