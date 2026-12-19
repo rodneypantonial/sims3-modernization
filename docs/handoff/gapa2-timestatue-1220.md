@@ -1,21 +1,18 @@
-# Handoff: gapa2-timestatue triage (2026-12-20)
+# Handoff: gapa2-timestatue (2026-12-20, part 2)
 
-Source: queue clouding-gap-a2-rerun2-1219, job gapa2-timestatue, build gapa2-timeportal-1219-ea169 @24563313b.
-Logs: C:\ts3wt\gapa2-timeportal-1219\probe-out\queue\clouding-gap-a2-rerun2-1219-2026-12-19-gapa2-timestatue*.
+Verdict (part 1): hollow repro + verify timing race, NOT our bug. Source logs: C:\ts3wt\gapa2-timeportal-1219\probe-out\queue\clouding-gap-a2-rerun2-1219-2026-12-19-gapa2-timestatue*.
 
-## Verdict: hollow repro + repro timing bug, NOT our bug (no fix code needed in CloudedTimeStatue.cs)
+## Done (committed on bugfix/gapa2-timestatue-1220)
+- repros.json `clouded-gapa2-statue-ol`: all 5 verify/build reads got `until` polling `verify` until `differs 0` (everyS 5, maxS 120; build steps poll verify, not build, so no extra passes).
+- Trip 2 (steps 25-31): hold, `CloudedPreloadCheck off`, `recloud:0x5DE50055482D9E50` (until recloud-poll `recloud out lot=` or `idle`, retryOn refused/REFUSED/FAIL 240 s, hollow), `reflect_set Ts3Fixes.Fixes.sCtsBorn = null` (test only: private cache, agent reflect_set takes NonPublic Static, null passes ConvertTo), `build` (forced pass), log_match `pass served=[1-9]` (hard, hollow), `CloudedPreloadCheck on`.
+- 6 regexCases added and self-checked; repro-wiring-selftest ok.
+- No code change: no build. Pins as rerun2 (preload harness off op a8e6a877d is in the pinned 24563313b build).
+- Queue tools/harness/queues/clouding-gap-a2-timestatue-1220.json (gateBranch this lane), dry run exit 0 with a `V wait-progress` note (until steps > 60 s without progress/sameMaxS: #13, #27, #29 +3); check whether a V line blocks the gate; if so add `sameMaxS` 150 to those untils.
+- fix-ledger line added. docs/405 entry NOT added (docs/405 is native-event-reentry-audit; find the right results doc for gap-a2 first).
 
-### Step 12 SOFT FAIL (trip 1, mark game): verify races EA's async statue build
-- Answer: `cloudedtimestatue: verify statues 5 equal 2 differs 3 held 0 served 0 replayed 0 passes 1 paged 0 refused 0 [type=3 ... shown=0 want=... sculpture=1 proxies=0] [type=5 ...] [type=2 ...]`
-- Trip 1 has no born lots (`born list Oasis_Landing.world.txt lots=0 (no list file)`, `pass served=0 born-lots=0`): every statue is vanilla, nothing of ours acted (held/served/replayed/paged 0).
-- ts3native.log ~4188-4192: EA's BuildTimeStatues queued 5 `OneShotFunctionTask ... < TimeStatue.BuildStatue < CauseEffectService.BuildOrig < CtsHook.BuildTimeStatues`; only 2 were disposed (`ui tasks 5 -> 4 -> 3`) before the verify (0 s after arrival). 2 equal + 3 differs = 2 done + 3 pending: EA's create still in flight.
-- Regex is fine. Repro fix: give step 12 (and the later verify/build reads, steps 27/30/31/35) an `until` polling the same reflect_call until `differs 0` (everyS 5, maxS 120), so a never-finishing build still fails.
+## Not done (next agent)
+1. docs entry (gap-a2 lane doc), then `node tools/selftest-all.ts --base 75a37317a` (only when no selftest-all/gate-check/run-mutants node runs; check twice 10 s apart), gate-check, push (brief's credential-helper command), ls-remote.
+2. Chain: wait for "REORDER DONE" at top of C:\ts3wt\_selftest-logs\rc4-ea-handoff.md; then `TS3_PROPAGATE=0 node tools/harness/chain.ts start gapa2-timestatue-1220 --after <real tail> tools/harness/queues/clouding-gap-a2-timestatue-1220.json` from this worktree; line at that handoff top; autoshare from chain-autoshare-gap2rerun3.ts. PR #3 short verdict.
 
-### Step 25 HOLLOW (trip 2): statue lot paged in before the arrival pass
-- ts3native.log 6104 `clouded: born pagein-native lot=0x5DE50055482D9E50 rc=-21 ... left=25` comes before 6107 `cloudedtimestatue: pass served=0 born-lots=0`; 6635 names the cause `why=venue queue VisitCommunityLotLabLecture` (CloudedVenues.cs:86 InsertInteraction hook; the interaction comes from a third-party mod on the EA laptop, `LynMods.StudentUnionLibrary.VisitCommunityLotLabLecture`, log 1301). Correct page-in (an NPC queued to the lot); the forced condition (statue lot clouded at the pass) never happened.
-- sCtsBorn (CloudedTimeStatue.cs:94-107) is computed once per world at its first call, which was the pass, after the page-in: born-lots=0.
-- Repro fix still to design (not started): force the statue lot clouded at a pass, e.g. after arrival re-cloud it (CloudedBornCheck `recloud:0x5DE50055482D9E50`, RcHarness, CloudedBorn.cs:2877; check it refuses nothing here) plus a test-only CloudedTimeStatueCheck op that resets sCtsBorn, then `build` (forced pass) and require `pass served=[1-9]`. Test-only op change = ts3fixes package rebuild (EA, TS3_REF_DIR=game-copy/assemblies-ea169).
-
-## Not done
-- No repros.json edit, no build, no queue clouding-gap-a2-timestatue-1220.json, no fix-ledger/docs/405 entry, no selftest/gate-check/push/chain/PR #3 post. Next agent: start from the two repro fixes above.
-- Worktree C:\ts3wt\gapa2-timestatue-1220 on bugfix/gapa2-timestatue-1220 @834bfa153; game-copy junction NOT created yet.
+## Unproven
+- Recloud of the statue lot may be refused (venue/lecture Sims on it); CwtRowOf of a re-clouded lot must carry the statue type bits (row written at re-cloud mark) or the pass gives born-lots=0 again: both show as HOLLOW with clear lines. Lot id taken from the rerun2 log (world lot ids are stable per world).

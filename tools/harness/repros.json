@@ -374360,7 +374360,7 @@
     "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
     "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or no time portal exists before a trip (both gapa2-portal steps are hard). 2026-12-20 rerun2: gapa2-portal replaced by kPortalIntroStartTime=0 + EA ClearIntroAlarm/SetupIntroAlarm (task-run spawn); the TimePortalExists wait stays the hard check.",
+    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or no time portal exists before a trip (both gapa2-portal steps are hard). 2026-12-20 rerun2: gapa2-portal replaced by kPortalIntroStartTime=0 + EA ClearIntroAlarm/SetupIntroAlarm (task-run spawn); the TimePortalExists wait stays the hard check. 2026-12-20 timestatue-1220: verify/build reads poll verify until differs 0 (max 120 s); trip 2 re-clouds the statue lot after the arrival, resets the cached born statue list (reflect_set, test only) and forces the pass with build before the pass-line read.",
     "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
     "steps": [
       {
@@ -374564,7 +374564,24 @@
           ]
         },
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
-        "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads"
+        "note": "game 1 (mark, every lot live): EA built the statues at the arrival pass; the hold logic only reads (2026-12-20: polls verify until differs 0, max 120 s: EA builds the statues on OneShotFunctionTasks, a read at arrival saw 3 of 5 still pending)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
       },
       {
         "cmd": "travel_home",
@@ -374810,6 +374827,89 @@
         "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off members=[0-9]+$",
+        "note": "harness only: the preload ring may hold the statue lot near the arrival Sim (gap2-festival: recloud REFUSED, held by the preload ring); off for the re-cloud and the forced pass, ring code unchanged"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x5DE50055482D9E50"
+          ]
+        },
+        "mustMatch": "^recloud: (begun recloud:0x5DE50055482D9E50$|REFUSED lot 0x5DE50055482D9E50 is clouded already)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud out lot=0x5DE50055482D9E50|idle)"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: (recloud refused lot=|REFUSED|FAIL)",
+            "maxS": 240
+          },
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the time statue lot 0x5DE50055482D9E50 could not be re-clouded after the trip-2 arrival"
+        },
+        "hollow": "the time statue lot could not be re-clouded",
+        "note": "force (2026-12-20): the trip-2 arrival paged the statue lot in before the pass (venue queue VisitCommunityLotLabLecture, a third-party mod interaction), so the pass saw born-lots=0; re-cloud it (Oasis Landing time statue lot, rerun2 log) so the forced pass below finds it born"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCtsBorn",
+          "value": null
+        },
+        "note": "force (test only, no fix code): drop the per-world born statue list cached at the arrival pass (born-lots=0), as a world quit does; the next pass rebuilds it from the born list with the re-clouded lot"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+          "args": [
+            "build"
+          ]
+        },
+        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
+        "note": "BuildTimeStatues while the statue lot is clouded: no duplicate, no reset on live statues; held lots buffed from the row (2026-12-20: polls verify until differs 0, max 120 s: EA builds the statues on OneShotFunctionTasks, a read at arrival saw 3 of 5 still pending)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
+      },
+      {
         "cmd": "log_match",
         "args": {
           "match": "cloudedtimestatue: pass served=[1-9][0-9]* born-lots=[1-9][0-9]*"
@@ -374831,7 +374931,18 @@
         },
         "mustMatch": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]",
         "hollow": "the arrival pass of trip 2 served nothing: the statue lot was not born at the pass",
-        "note": "reach: the arrival pass served a born statue lot, read before the build step below (which runs BuildTimeStatues itself and would also write a pass line)"
+        "note": "reach: the forced pass (build step above, statue lot re-clouded) served the born statue lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness on members=[0-9]+$",
+        "note": "ring back on after the pass-line read"
       },
       {
         "soft": true,
@@ -374844,18 +374955,6 @@
         },
         "mustMatch": "cloudedtimestatue: state statues",
         "note": "arrival done: live statues (lot not born), held lots, served count"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
-          "args": [
-            "build"
-          ]
-        },
-        "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
-        "note": "BuildTimeStatues while the statue lot is clouded: no duplicate, no reset on live statues; held lots buffed from the row"
       },
       {
         "soft": true,
@@ -374887,7 +374986,24 @@
           ]
         },
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
-        "note": "page-in: active statues built with the pass holder, one proxy per pass; the inactive one unbuilt"
+        "note": "page-in: active statues built with the pass holder, one proxy per pass; the inactive one unbuilt (2026-12-20: polls verify until differs 0, max 120 s: EA builds the statues on OneShotFunctionTasks, a read at arrival saw 3 of 5 still pending)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
       },
       {
         "soft": true,
@@ -374899,7 +375015,24 @@
           ]
         },
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
-        "note": "BuildTimeStatues again on the live statues: same as vanilla (re-add branch), no second sculpture"
+        "note": "BuildTimeStatues again on the live statues: same as vanilla (re-add branch), no second sculpture (2026-12-20: polls verify until differs 0, max 120 s: EA builds the statues on OneShotFunctionTasks, a read at arrival saw 3 of 5 still pending)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
       },
       {
         "cmd": "save_game",
@@ -374960,7 +375093,24 @@
           ]
         },
         "mustMatch": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ",
-        "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla"
+        "note": "reload: statues as saved (no pass this world: no proxy), equal to vanilla (2026-12-20: polls verify until differs 0, max 120 s: EA builds the statues on OneShotFunctionTasks, a read at arrival saw 3 of 5 still pending)",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedTimeStatueCheck",
+            "args": [
+              "verify"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        }
       }
     ],
     "regexCases": {
@@ -375007,6 +375157,66 @@
         ],
         "noMatch": [
           "false"
+        ]
+      },
+      "cloudedtimestatue: verify statues [1-9][0-9]* equal [1-9][0-9]* differs 0 ": {
+        "match": [
+          "ts3fixes: cloudedtimestatue: verify statues 5 equal 5 differs 0 held 0 served 0 replayed 0 passes 1 paged 0 refused 0"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedtimestatue: verify statues 5 equal 2 differs 3 held 0 served 0 replayed 0 passes 1 paged 0 refused 0 [type=3 lot=0x5DE50055482D9E50 shown=0 want=1 sculpture=1 proxies=0]",
+          "ts3fixes: cloudedtimestatue: verify statues 0 equal 0 differs 0 held 0 served 0 replayed 0 passes 0 paged 0 refused 0"
+        ]
+      },
+      "^recloud: (begun recloud:0x5DE50055482D9E50$|REFUSED lot 0x5DE50055482D9E50 is clouded already)": {
+        "match": [
+          "recloud: begun recloud:0x5DE50055482D9E50",
+          "recloud: REFUSED lot 0x5DE50055482D9E50 is clouded already"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: REFUSED clouded native not live",
+          "recloud: begun recloud:0x0908001F397A8970"
+        ]
+      },
+      "^recloud: (recloud out lot=0x5DE50055482D9E50|idle)": {
+        "match": [
+          "recloud: recloud out lot=0x5DE50055482D9E50 objects=12 census=0x1A2B3C4D same=1 ",
+          "recloud: idle"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x5DE50055482D9E50",
+          "recloud: recloud refused lot=0x5DE50055482D9E50 why=in use",
+          "recloud: recloud out lot=0x0908001F397A8970 objects=12 census=0x1A2B3C4D same=1 "
+        ]
+      },
+      "^recloud: (recloud refused lot=|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x5DE50055482D9E50 why=in use",
+          "recloud: REFUSED busy with recloud"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x5DE50055482D9E50 objects=12 census=0x1A2B3C4D same=1 ",
+          "recloud: running recloud:0x5DE50055482D9E50"
+        ]
+      },
+      "^clouded-preload: harness off members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness off members=0",
+          "clouded-preload: harness off members=3"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op off",
+          "clouded-preload: harness on members=0"
+        ]
+      },
+      "^clouded-preload: harness on members=[0-9]+$": {
+        "match": [
+          "clouded-preload: harness on members=1"
+        ],
+        "noMatch": [
+          "clouded-preload: unknown op on",
+          "clouded-preload: harness off members=1"
         ]
       }
     }
