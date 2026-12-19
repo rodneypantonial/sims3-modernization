@@ -267,7 +267,7 @@ namespace Ts3Fixes
             try
             {
                 ScRun run;
-                if (sScRuns.TryGetValue(s.ObjectId.Value, out run) && run.Approach && run.Chair == seat.ObjectId.Value) ScExit(seat, s, run, ok);
+                if (sScRuns.TryGetValue(s.ObjectId.Value, out run) && run.Chair == seat.ObjectId.Value) ScExit(seat, s, run, ok);
                 else if (!ok) HhDrop(seat.ObjectId.Value, s);  // the chair is free for the next pick
             }
             catch (ResetException) { throw; }
