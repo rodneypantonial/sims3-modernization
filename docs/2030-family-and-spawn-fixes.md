@@ -121,7 +121,7 @@ Shipped tuning (base game XML): `kMaxMoneyTransferredNormal` 5000, `kMaxMoneyTra
   baby, Friend)` (:627): raised when the state is below Friend (no relationship, Stranger, Acquaintance, Disliked,
   Distant Friend), never lowered. The liking is rolled in Friend's CAS default range, as EA's home birth does; the home
   birth's own mother line then runs as before.
-- Scope: mother, father or baby. Household births are the main case, so `newbornparentltrhh` (on) does most of the work.
+- Scope: mother, father or baby. Household births are the main case, so `newbornparentltrhh` (off in the v036rc1 Steam build; no code change here) would do most of the work if it were on.
 - Not changed: `CreateNewbornsBeforePacking` (:2332, a birth while the family is away), the hospital's `MakeBaby`
   (`Hospital.cs:461`), the alien male pregnancy (`AlienUtils.cs:783`, its own `GetNewBorns`), adoption.
   `PetPregnancy` overrides `CreateNewborns` and is not touched.

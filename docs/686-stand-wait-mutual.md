@@ -1272,6 +1272,7 @@ shower: no new interaction. Source `ShowerShare.cs`, rules `ShowerShareCore.cs`,
   bladder delta when the shower becomes an actor of its state machine (`StateMachineClient.SetActor`, `SmcSetActor.cs`
   (actdelay's hook on the combo branch); 5 sim-minutes to full), and the bladder is set full when the Sim steps out. Hygiene is the shower's own.
 - An all-in-one bathroom is a toilet for this rule: when it is free the game uses it.
+- Scope fix 2026-12-19 (`bugfix/showerpee-household-1219`, v0.3.6): the bladder fill is a faked result, so household, selected and unknown-scope Sims (`Fixes.IsPlayerSim`, errors and null count as player) are in scope only with `showerpeehh` / `showerpeeplanhh` (both off). `ShowerShare.cs` ShpNote and ShpPush had used `ShlScope`, which has returned true since 2026-12-17 (docs/1024), so a household Sim got the queued shower and a full bladder; they now use `ShowerShareCore.PeeScope(hhSwitch, IsPlayerSim)`. `ShlScope` is unchanged (lane sharing relies on it). [verified, read] No other site in ShowerShare.cs queues Take Shower or sets Bladder (ShpAdd is called only from these two; ShpFull only from a ShpRun). `rhexitshare` (`RxsShare`) was read too: it only picks a held exit slot and sleeps; the SetPosition on the slot is the game's own exit code, so it is a waiting/routing relaxation for every Sim and `rhexitsharehh` stays as is. Selftest: `tools/selftest/showershare` (PeeScope cases and a source check of the call sites).
 
 `showersharelog`: one `showertogether:` / `showerpee:` line per act.
 

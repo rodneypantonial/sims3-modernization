@@ -85,6 +85,19 @@ static class ShowerShareTest
         Check(ShowerShareCore.kPeeHygieneCap > 70f && ShowerShareCore.kPeeHygieneCap < 81f && ShowerShareCore.kShareHygieneCap >= ShowerShareCore.kPeeHygieneCap && ShowerShareCore.kShareHygieneCap < 100f,
             "caps: 85-90 % of the bar, above EA's neutral band, below SqueakyClean for shower-pee");
 
+        // showerpee scope (docs/1024): household, selected and unknown-scope Sims (IsPlayerSim true) only with the hh switch; NPCs always
+        Check(!ShowerShareCore.PeeScope(false, true), "scope: household or selected Sim, hh off: out of scope");
+        Check(!ShowerShareCore.PeeScope(false, true) && ShowerShareCore.Pee(true, true, false, true, ShowerShareCore.PeeScope(false, true)) == Ex, "scope: unknown-scope Sim (counts as player), hh off: exempt, no shower pushed");
+        Check(ShowerShareCore.PeeScope(false, false), "scope: NPC, hh off: in scope");
+        Check(ShowerShareCore.PeeScope(true, true) && ShowerShareCore.PeeScope(true, false), "scope: hh switch on: everyone");
+        { bool pl; Check(ShowerShareCore.PeeAtShower(true, ShowerShareCore.PeeScope(false, true), true, ShowerShareCore.PeeScope(false, true), true, true, 0f, false, out pl) == Ex && !pl, "scope: household at a player-ordered shower, both hh off: no fill"); }
+        // the glue must use PeeScope, not ShlScope (always true), at the showerpee sites
+        {
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "mods", "ts3fixes", "src", "ShowerShare.cs"));
+            Check(src.Contains("PeeScope(ShortcutOn(\"showerpeehh\"), IsPlayerSim(") && src.Contains("PeeScope(ShortcutOn(\"showerpeeplanhh\"), IsPlayerSim(")
+                && !src.Contains("ShlScope(a, ShortcutOn(\"showerpee") && !src.Contains("ShlScope(s, ShortcutOn(\"showerpee"), "scope: ShowerShare.cs uses PeeScope + IsPlayerSim at the showerpee sites");
+        }
+
         Console.WriteLine(sFail == 0 ? "showershare selftest: " + sRun + " checks ok" : "showershare selftest: " + sFail + " of " + sRun + " FAILED");
         return sFail == 0 ? 0 : 1;
     }
