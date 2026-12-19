@@ -23,6 +23,13 @@ The branch changes 12 existing repros in `repros.json`, so the gate dry-runs eve
 | night-fold-next-1213-ea | far-claims-tied and far-away repros; smoke job without stopQueueOnFail | never run; its copy night-savemark-1214-ea has the same 11 jobs and rules (only the version line differs) and stays active |
 | recloud-trigger-c2-1211 | repro recloud-auto-hh-sv got progress guards (needed by night-savemark-1214-ea); agentPackage of 1211 | replaced by sv-rcauto-hh in night-savemark-1214-ea (same repro). Its missing rules were added there first (Born and Recloud read-backs, sliced walk, slice and path forbids) and `start lot=` raised from 1 to 3; only the old version line is dropped |
 | recloud-trigger-c3-1211 | same, repro recloud-auto-stale-sv | replaced by sv-rcauto-stale in night-savemark-1214-ea. Its missing rules were added there first, including the required `walk stale` line; only the old version line is dropped |
+| cfo-1214a | repro farsim-occult-roundtrip changed (gaps B1 hollow fix); agentPackage game-copy/cfo-1214a/ts3agent.package missing | replaced by clouding-gap-b-1219 (same repro, gapb-occult job, current pins) |
+| cfo-1214b | same, game-copy/cfo-1214b/ts3agent.package missing | replaced by clouding-gap-b-1219 |
+| clouded-catchup-timed-1210 | repro clouded-timed-lights rewritten by the gaps A2 hollow fix; agentPackage ts3agent.package.clouded-cost-1208v missing | replaced by clouding-gap-a2-1219 (same repro); Duet: do not run the old timed queues on the new repros |
+| clouded-catchup-timed-1210-1208w | same, ts3agent.package.clouded-cost-1208w missing | replaced by clouding-gap-a2-1219 |
+| clouded-catchup-timed-1210-1208x | same, ts3agent.package.clouded-cost-1208x missing | replaced by clouding-gap-a2-1219 |
+| clouded-recskip-1205 | repro clouded-recskip-sv changed (gaps B2); fixesPackage ts3fixes.package.clouded-recskip-1205 missing | replaced by clouding-gap-b2-1219 (its job sv-clouded-recskip ported on rc1219d pins) |
+| ea-homes-at-load-1211 | repro homes-at-load-china changed (gaps B2); agentPackage ts3agent.package.clouded-1208w-ea169-fold missing | replaced by clouding-gap-b2-1219 (same repro) |
 
 Not archived: `clouded-savecomplete-1205`. Job by job:
 
