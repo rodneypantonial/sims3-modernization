@@ -463,3 +463,17 @@ Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recl
 - Props were placed before the check start: in SitPre, kept (differs honestly, not hidden).
 - All 5 candidate homes cancel for household: HOLLOW with the lot list, not FAIL.
 - Re-cloud job answer text differs from the regex: mustMatch fails loud; regexCases built from real lines.
+
+## 20. Gap B liveness + farwake rerun 3 (2026-12-20, `bugfix/gapb-liveness-farwake3-1219`, package `ts3fixes.package.gapb-liveness-farwake3-1219-ea169` sha f68aec24, NOT RUN)
+- Source runs: clouding-gap-b-rerun1-1219 gapb-liveness, clouding-gap-b-rerun2-1219 gapb-farwake (EA 1.69). Both HOLLOW.
+- gapb-liveness: `floor-force: REFUSED no T4 record to arm (t4 18, viewers 5)`, `farsim: hour far=0 held=18 goFar=0`. Its build (9cb96c492) lacks e271d3961 (live IdleHook FpIdle), so no far record reached FarHome/FarVenue and LgIdle refused every T4 record. No code change: rerun on a package with e271d3961.
+- gapb-farwake: `clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after visitor=Lenny Shutter (a household lives here)`. The household reference walk (complete=True) reaches the moved visitor, so DesimClear is no and Occupied (14) refuses. Fix (FarTake.cs UhPlaceNpcVisit, test-only op, no switch): put the refused visitor back at its old position, try the next unseen eligible NPC, max 8; all refused answers `none accepted after N visitors, last visitor=...` (HOLLOW, not FAIL).
+- Queue clouding-gap-b-rerun3-1219 (gapb-liveness + gapb-farwake), other pins as rerun1/rerun2; dry run exit 0. refs-resolve-check vs assemblies-ea169: 0/0/0/0.
+
+### 20.1 Static review
+- Household: visitor candidates still pass UhEligible + TownieUnseen (never household, selected or unknown scope); the re-cloud facts and ClearArea are unchanged, so a household-reached visitor still refuses the lot in play.
+- Moving a refused visitor back uses its own earlier position; it was unseen there and its queue was already cancelled.
+
+### 20.2 Pre-mortem
+- Every visitor within 8 is reached by the household walk (small town, related NPCs): HOLLOW with the last reason, not a fix result.
+- Liveness still refuses with FpIdle in: goFar in the farsim hour line tells if parking ran; if goFar>0 and still REFUSED, LgForcePick (pending/idle) is next.
