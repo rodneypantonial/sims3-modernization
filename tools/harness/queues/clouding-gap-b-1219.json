@@ -1,9 +1,11 @@
 {
-  "preflightGone": ["^ts3fixes: liveness hour: .* (errors|player) [1-9]"],
-  "note": "Clouding gap tests B (2026-12-19), rc1219d pins, correctness only, rewind off. Jobs: kDesimSitKeep; kFarSimFloor + kFarSimVisitT4; kUnloadDesimFarWake + kUnloadDesimFarBlock (ts3fixes.package.gapsb-1219: rc1219d source + two test ops, same tuning). kFarSimOccult: job gapb-occult is out until Rodney's OK; its definition is in docs/handoff/clouding-gaps-lenovo-1219.md. Each job is HOLLOW (repro step \"hollow\", not a log count) when the path was not reached. Needs a quiet machine for none (no timing).",
-  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
-  "gateBranch": "test/clouding-gaps-b-1219",
-  "edition": "steam",
+  "preflightGone": [
+    "^ts3fixes: liveness hour: .* (errors|player) [1-9]"
+  ],
+  "note": "Clouding gap tests B (2026-12-19), EA 1.69 pins clouding-gaps-lenovo-1219-ea169 (asi and ini rc1219d-fold-1219-ea169), correctness only, rewind off. Jobs: kDesimSitKeep; kFarSimFloor + kFarSimVisitT4; kUnloadDesimFarWake + kUnloadDesimFarBlock (switched on at run time by the repro). kFarSimOccult: job gapb-occult is out until Rodney's OK; its definition is in docs/handoff/clouding-gaps-lenovo-1219.md. Each job is HOLLOW (repro step \"hollow\", not a log count) when the path was not reached. Needs a quiet machine for none (no timing).",
+  "agentPackage": "game-copy/ts3agent.package.clouding-gaps-lenovo-1219-ea169",
+  "gateBranch": "test/clouding-gaps-lenovo-1219",
+  "edition": "ea",
   "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.370-rc1219n ": {
@@ -1385,11 +1387,11 @@
     {
       "id": "gapb-sitkeep",
       "note": "[forced repro] kDesimSitKeep ON, running HouseParty named NPCs removed by the feed. Proof (repro step, HOLLOW on a miss): desimrefs: kept sim=... situation=HouseParty (kept-bodies >= 1 in the desimrefs census).",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
-      "agentPackage": "game-copy/ts3agent.package.pickers-1219-steam167",
-      "pinReason": "rc1219d release candidate, untouched builds",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "agentPackage": "game-copy/ts3agent.package.clouding-gaps-lenovo-1219-ea169",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1442,10 +1444,10 @@
     {
       "id": "gapb-liveness",
       "note": "[forced repro] kFarSimFloor + kFarSimVisitT4 ON, floor count 60, 4 sim hours. Proof: liveness hour line with checks/short >= 1, wakeT4 >= 1 and vDraws >= 1; errors/player 0.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
-      "pinReason": "rc1219d release candidate, untouched builds",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1502,10 +1504,10 @@
     {
       "id": "gapb-farwake",
       "note": "[forced repro] kUnloadDesimFarWake ON + kUnloadDesimFarBlock ON (patch), a resident and a visitor on one clouded NPC lot. Proof (repro mustMatch): at-home=True/[1-9] and wake-cld=True/[1-9] in the farstate line.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.gapsb-1219-block",
-      "pinReason": "rc1219d release candidate, untouched builds",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

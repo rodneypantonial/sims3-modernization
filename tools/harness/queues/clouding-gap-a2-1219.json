@@ -1,8 +1,8 @@
 {
-  "note": "Clouding gap tests A2 (TimeStatue, HolidayLights, ProtestPage), build clouding-gaps-a2-1219 with rc1219d asi/ini/agent. Correctness only, test ops gapa2-* of CloudedGapsA2.cs. Estimate ~85-100 min of game time (statue ~35, lights ~30, protest ~25).",
-  "gateBranch": "test/clouding-gaps-a2-1219",
-  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
-  "edition": "steam",
+  "note": "Clouding gap tests A2 (TimeStatue, HolidayLights, ProtestPage), EA 1.69 build clouding-gaps-lenovo-1219-ea169 with rc1219d-fold-1219-ea169 asi/ini. Correctness only, test ops gapa2-* of CloudedGapsA2.cs. Estimate ~85-100 min of game time (statue ~35, lights ~30, protest ~25).",
+  "gateBranch": "test/clouding-gaps-lenovo-1219",
+  "agentPackage": "game-copy/ts3agent.package.clouding-gaps-lenovo-1219-ea169",
+  "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
   "regexCases": {
@@ -1338,10 +1338,10 @@
     {
       "id": "gapa2-timestatue",
       "note": "[forced repro] kCloudedTimeStatue: EA's TrySpawnTimePortal now (gapa2-portal), trip to Oasis Landing, statue lot born, pass serves buffs. HOLLOW if no 'cloudedtimestatue: pass served=[1-9]'.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-a2-1219",
-      "pinReason": "clouding gaps A2 build (rc1219d-prep + gapa2 test ops), asi/ini/agent = rc1219d",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1408,10 +1408,10 @@
     {
       "id": "gapa2-holidaylights",
       "note": "[forced repro] kCloudedHolidayLights: light a loaded NPC home, force its re-cloud, page in, lights kept. HOLLOW if no holidaylights out and in lines (clouded-timed-lights fixed 2026-12-19: it never re-clouded).",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-a2-1219",
-      "pinReason": "clouding gaps A2 build (rc1219d-prep + gapa2 test ops), asi/ini/agent = rc1219d",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1479,10 +1479,10 @@
     {
       "id": "gapa2-protestpage",
       "note": "[forced repro] kCloudedProtestPage: EA protest on a born park or City Hall lot, EA alarm runs StartImprovedProtest.Run, hook pages the lot in. HOLLOW if 6163delta=0 or no 'protest lot ... paged=1' line.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-a2-1219",
-      "pinReason": "clouding gaps A2 build (rc1219d-prep + gapa2 test ops), asi/ini/agent = rc1219d",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-gaps-lenovo-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the gaps branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
