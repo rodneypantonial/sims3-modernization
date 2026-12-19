@@ -18,6 +18,8 @@ static class BuffGridTickTest
         public int Panel;             // buff count the grid shows
         public bool RunQueued, RunLost, LoseNext, WatchQueued, ThrowUpdate, ThrowRebuild;
         public int Updates;           // game rebuilds started by the core's Update
+        public int Failed;            // Count(2): failures the smoke rule reads
+        public int WatchGen;          // the rebuild number the (single) queued watchdog watches
         public BuffGridTickCore C = new BuffGridTickCore();
 
         public Env(int rule)
@@ -27,8 +29,8 @@ static class BuffGridTickTest
             C.TaskAlive = delegate { return RunQueued; };
             C.ClearTask = delegate { RunQueued = false; };
             C.QueueRun = delegate { RunQueued = true; RunLost = LoseNext; LoseNext = false; };
-            C.QueueWatch = delegate { WatchQueued = true; };
-            C.Count = delegate { };
+            C.QueueWatch = delegate { WatchQueued = true; WatchGen = C.Gen; };
+            C.Count = delegate(int k) { if (k == 2) Failed++; };
             C.Current = delegate { return Cur; };
             C.RebuildNow = delegate(object i) { if (ThrowRebuild) throw new InvalidOperationException("rebuild"); Ea((Sim)i); };
             C.Update = delegate(object i)
@@ -47,8 +49,16 @@ static class BuffGridTickTest
         {
             Clock = unchecked(Clock + (uint)ms * 1000);
             if (RunQueued && !RunLost) C.Run();
-            if (WatchQueued && !C.WatchStep()) WatchQueued = false;
+            if (WatchQueued && !C.WatchStep(WatchGen)) WatchQueued = false;
         }
+        // one task-loop round in EA's order (hash buckets, docs/341 H11): the watchdog may be visited before the rebuild
+        public void WatchFirst(int ms)
+        {
+            Clock = unchecked(Clock + (uint)ms * 1000);
+            if (WatchQueued && !C.WatchStep(WatchGen)) WatchQueued = false;
+            if (RunQueued && !RunLost) C.Run();
+        }
+        public void WatchOnly() { if (WatchQueued && !C.WatchStep(WatchGen)) WatchQueued = false; }   // a round in which Run was not reached
         public void Frames(int n, int ms) { for (int i = 0; i < n; i++) Frame(ms); }
         public bool Ok { get { return Panel == Cur.Real; } }
     }
@@ -176,12 +186,42 @@ static class BuffGridTickTest
             e = New(0, 1000, out a, out b); e.ThrowUpdate = true; e.Change(a, 1); e.Frames(3, 16);
             Check(e.Ok && e.C.LastError != null && e.C.LastError.Contains("update"), "failed update: panel rebuilt directly, the update error is kept");
         }
-        // the watchdog is rule 0 only, and waits for StaleUs
+        // the watchdog is rule 0 only, and waits for StaleSteps task rounds
         {
             e = New(1, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.Clock += 400000;
-            Check(!e.C.WatchStep() && e.C.Pending, "rule 1: the watchdog does not run the lost rebuild");
+            Check(!e.C.WatchStep(e.C.Gen) && e.C.Pending, "rule 1: the watchdog does not run the lost rebuild");
             e = New(0, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.Clock += 100000;
-            Check(e.C.WatchStep() && e.C.Pending, "rule 0: the watchdog waits until the rebuild is StaleUs old");
+            Check(e.C.WatchStep(e.C.Gen) && e.C.Pending, "rule 0: the watchdog waits until the rebuild missed StaleSteps rounds");
+        }
+        // task rounds, not real time (1220, docs/1040): EA's walk resumes in hash order under a real-time budget
+        {
+            // (a) Run late after 2 rounds and 2 s of real time (a save block, a long rotation): no failure, one rebuild
+            e = New(0, 1000, out a, out b); e.Change(a, 1); e.Clock += 2000000; e.WatchOnly(); e.WatchOnly(); e.Clock += 10000000;
+            e.Change(a, 1); e.Frames(2, 16);
+            Check(e.Ok && e.Failed == 0 && e.Updates == 1 && e.C.LastError == null, "late Run within 2 rounds and 12 s: folds, runs once, failed 0");
+            // (b) Run held: the watchdog runs it on the 3rd round, one real failure
+            e = New(0, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.Frames(2, 16);
+            Check(!e.Ok && e.C.Pending && e.Failed == 0, "held Run, 2 rounds: still waiting, failed 0");
+            e.Frame(16);
+            Check(e.Ok && !e.C.Pending && e.Failed == 1 && e.C.LastError.Contains("3 task rounds; run by the watchdog"), "held Run, 3rd round: watchdog rebuilds, failed 1");
+            // (c) Run held 3 rounds with the watchdog not yet stepping again: a change after 3 steps is not joined, rebuilt at once
+            e = New(0, 1000, out a, out b); e.LoseNext = true; e.Change(a, 1); e.C.WatchSteps = BuffGridTickCore.StaleSteps; e.Change(a, 1);
+            Check(e.Ok && !e.C.Pending && e.Failed == 1 && e.C.LastError.Contains("3 task rounds; rebuilt at once"), "change after 3 rounds refused the join: rebuilt at once, failed 1");
+            // (d) watchdog visited before Run in each round (hash order): no failure
+            e = New(0, 1000, out a, out b); e.Change(a, 1); e.WatchFirst(16); e.Change(a, 1); e.WatchFirst(16); e.WatchFirst(16);
+            Check(e.Ok && e.Failed == 0 && e.Updates == 2, "watchdog before Run in the round: no failure");
+            // (e) a second change before Run joins the queued rebuild even after 2 rounds
+            e = New(0, 1000, out a, out b); e.Change(a, 1); e.WatchOnly(); e.WatchOnly(); e.Change(a, 1); e.Frame(16);
+            Check(e.Ok && e.Failed == 0 && e.Updates == 1 && !e.C.Pending, "second change before Run: joins, one rebuild");
+            // (f) late Run after the watchdog ran it: skipped, no second rebuild, nothing pending
+            e = New(0, 1000, out a, out b); e.Change(a, 1); e.WatchOnly(); e.WatchOnly(); e.WatchOnly(); int u = e.Updates; e.C.Run();
+            Check(e.Ok && e.Failed == 1 && u == 1 && e.Updates == 1 && !e.C.Pending, "late Run after the watchdog: skipped, rebuilt once");
+            // (g) an old watchdog (earlier rebuild) does not count rounds of a newer one
+            e = New(0, 1000, out a, out b); e.Change(a, 1); int g1 = e.C.Gen; e.Frame(16); e.Change(a, 1);
+            Check(!e.C.WatchStep(g1) && e.C.WatchSteps == 0 && e.C.Pending, "old watchdog stops without counting a round of the new rebuild");
+            // (h) the round count restarts for every new rebuild
+            e = New(0, 1000, out a, out b); e.Change(a, 1); e.WatchOnly(); e.WatchOnly(); e.C.Run(); e.Change(a, 1);
+            Check(e.C.WatchSteps == 0 && e.C.Pending && e.Failed == 0, "new rebuild starts at 0 rounds");
         }
         Console.WriteLine("buffgridtick: " + sRun + " checks, " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;

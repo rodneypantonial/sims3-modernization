@@ -2164,6 +2164,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 12-20 buffgrid-rounds-1220 (bugfix/buffgrid-rounds-1220, built, NOT RUN): buffgridtick stale bound = 3 task-loop rounds instead of 250 ms real time (docs/1040 "Rounds rule", docs/51 §872 inferred); offline 68/0, mutants 8/0, EA ts3fixes `buffgrid-rounds-1220-ea169-late` 4bf2a81c built against assemblies-ea169 (adds the test-only late mode); smoke rule back to `failed 0`; queue `tools/harness/queues/v036-ea-buffgrid-rounds-1220.json` (smoke + repro ui-buffgridtick-late) chained on the EA laptop. Option for the v0.3.6 rc decision (Alienware decides), not in the rc4 kit.
 
 - 2026-12-19 showerpeeplan VOID twice (bugfix/v036-shower-regex-1219): harness fault, logRequire wanted "(household)" but the line says "selected"/"household"; FAIL early stopped the game so /native did not answer (UNKNOWN void hid the FAIL). Regex fixed, queue.ts keeps the early FAIL; rerun8sh-shower. Not run in game.
 - 2026-12-19 rerun4 (bugfix/rerun4-hollow-pickers-1219, docs/719 §11): add_platter census home:true, control job srm3-day-van-steam; not run in game.

@@ -17,7 +17,11 @@ namespace Ts3Fixes
     // Rule and Trace are test-only: reached by reflect_call (BuffGridTickCheck "rule0".."rule2" / "trace"), OFF in every shipped ini.
     public sealed class BuffGridTickCore
     {
-        public const uint StaleUs = 250000;  // a queued rebuild older than this (real time) is not folded onto
+        public const uint StaleUs = 250000;  // rule 1: a queued rebuild older than this (real time) is not folded onto
+        // rule 0: a queued rebuild still unrun after this many watchdog steps (task-loop rounds) is stale. EA's task walk resumes
+        // in hash-bucket order under a real-time budget, so a busy or slow sim thread can leave a ready task unrun for many
+        // frames (docs/1040, 1220); a round count does not trip on that, and a save that blocks the sim adds no rounds.
+        public const int StaleSteps = 3;
 
         public BgtNow Now;                // free-running microseconds, wraps (unchecked differences)
         public BgtBool TaskAlive;          // the queued rebuild task still exists
@@ -28,9 +32,10 @@ namespace Ts3Fixes
         public BgtInt Count;             // 0 queued, 1 folded, 2 failed
 
         // mutant: ["other Sim touches the queued rebuild","if (cur == null || !ReferenceEquals(cur, info))","if (cur == null)"]
-        // mutant: ["fold onto a stale task","if (Rule == 2 || unchecked(Now() - QueuedUs) < StaleUs) { Info = info;","if (true) { Info = info;"]
-        // mutant: ["watchdog runs for every rule","if (!Pending || Rule != 0) return false;","if (!Pending) return false;"]
-        // mutant: ["watchdog runs before the stale time","if (unchecked(Now() - QueuedUs) < StaleUs) return true;","if (false) return true;"]
+        // mutant: ["fold onto a stale task","if (Rule == 2 || (Rule == 0 ? WatchSteps < StaleSteps : unchecked(Now() - QueuedUs) < StaleUs)) { Info = info;","if (true) { Info = info;"]
+        // mutant: ["watchdog runs for every rule","if (!Pending || Rule != 0 || gen != Gen) return false;","if (!Pending || gen != Gen) return false;"]
+        // mutant: ["watchdog runs before the stale rounds","if (++WatchSteps < StaleSteps) return true;","if (false) return true;"]
+        // mutant: ["an old watchdog counts rounds of a newer rebuild","if (!Pending || Rule != 0 || gen != Gen) return false;","if (!Pending || Rule != 0) return false;"]
         // mutant: ["update runs on the old Sim","if (Rule == 0) i = Current() ?? i;","if (false) i = Current() ?? i;"]
         // mutant: ["failed update error not kept","LastError = err;","LastError = null;"]
         // mutant: ["direct rebuild for every rule","if (Rule != 0) return;","if (false) return;"]
@@ -39,6 +44,8 @@ namespace Ts3Fixes
         public object Info;                   // rule 1 and 2: the SimInfo the queued rebuild updates; rule 0: only non-null while a rebuild is pending
         public bool Pending;                  // a rebuild is queued and has not run
         public uint QueuedUs;
+        public int WatchSteps;                // rule 0: watchdog steps since the pending rebuild was queued
+        public int Gen;                       // rule 0: number of the pending rebuild; a watchdog of an earlier one stops
         public string LastError;
         readonly string[] ring = new string[24];
         int ringN;
@@ -70,17 +77,17 @@ namespace Ts3Fixes
             }
             if (Pending && TaskAlive())
             {
-                // Fold only onto a task queued less than StaleUs ago. A task that has not run by then (held, skipped or stuck) is
-                // dropped and the grid is rebuilt now, so the panel never waits for it (stale moodlets, 1218).
-                if (Rule == 2 || unchecked(Now() - QueuedUs) < StaleUs) { Info = info; Count(1); Note("fold"); return; }
+                // Fold only onto a task that has not missed StaleSteps task-loop rounds (rule 1: StaleUs of real time). A task that
+                // has not run by then (held, skipped or stuck) is dropped and the grid is rebuilt now, so the panel never waits for it (stale moodlets, 1218).
+                if (Rule == 2 || (Rule == 0 ? WatchSteps < StaleSteps : unchecked(Now() - QueuedUs) < StaleUs)) { Info = info; Count(1); Note("fold"); return; }
                 Note("drop stale");
                 Pending = false; Info = null;
                 Count(2);
-                LastError = "queued rebuild did not run within " + (StaleUs / 1000) + " ms; rebuilt at once";
+                LastError = (Rule == 0 ? "queued rebuild did not run in " + StaleSteps + " task rounds" : "queued rebuild did not run within " + (StaleUs / 1000) + " ms") + "; rebuilt at once";
                 RebuildNow(info);
                 return;
             }
-            Info = info; Pending = true; QueuedUs = Now();
+            Info = info; Pending = true; QueuedUs = Now(); WatchSteps = 0; Gen++;
             Count(0);
             QueueRun();
             if (Rule == 0) QueueWatch();
@@ -95,16 +102,16 @@ namespace Ts3Fixes
             Finish(i);
         }
 
-        // One step of the watchdog task (BuffGridTick.cs loops it once a frame): true = keep going. A rebuild nobody ran
-        // within StaleUs is run here, so a lost rebuild with no later buff change does not leave the panel stale.
-        public bool WatchStep()
+        // One step of the watchdog task of rebuild number gen (BuffGridTick.cs: one step per task-loop round, Sleep(0)): true = keep going.
+        // A rebuild nobody ran within StaleSteps rounds is run here, so a lost rebuild with no later buff change does not leave the panel stale.
+        public bool WatchStep(int gen)
         {
-            if (!Pending || Rule != 0) return false;
-            if (unchecked(Now() - QueuedUs) < StaleUs) return true;
+            if (!Pending || Rule != 0 || gen != Gen) return false;
+            if (++WatchSteps < StaleSteps) return true;
             object i = Info;
             Note("watchdog");
             Count(2);
-            LastError = "queued rebuild did not run within " + (StaleUs / 1000) + " ms; run by the watchdog";
+            LastError = "queued rebuild did not run in " + StaleSteps + " task rounds; run by the watchdog";
             Finish(i);
             return false;
         }

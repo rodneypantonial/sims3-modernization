@@ -16,8 +16,8 @@ namespace Ts3Fixes
     // visitor and EA's handler ignores all but the selected one, so a call for another Sim passes straight through: it must not overwrite
     // or drop the selected Sim's queued rebuild (docs/1040). The rule lives in BuffGridTickCore.cs (offline test buffgridtick). (Calling the private OnBuffsChanged by reflection fails in game: TargetException, bgt-1212b.) Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
     // while the game is paused too (a simulator task, not an alarm). Counters [kBgtQueued] rebuilds queued, [kBgtFolded]
-    // calls folded into a queued one, [kBgtFailed] queued rebuilds that threw, found no HudModel, or had not run 250 ms
-    // after they were queued (the grid is then rebuilt at once on the next change).
+    // calls folded into a queued one, [kBgtFailed] queued rebuilds that threw, found no HudModel, or had not run after 3
+    // task-loop rounds (BuffGridTickCore.StaleSteps; was 250 ms of real time until 1220, docs/1040) (the grid is then rebuilt).
     public static partial class Fixes
     {
         const int kBgtQueued = 9283, kBgtFolded = 9284, kBgtFailed = 9285;  // contributor block 9200-9999 (registry, #1054)
@@ -30,7 +30,7 @@ namespace Ts3Fixes
         }
 
         // Test-only (reflect_call BuffGridTickCheck "hold" / "release"): the queued rebuild task stays alive without running, the stuck
-        // case the 250 ms rule and the watchdog exist for. Never set in play.
+        // case the stale-round rule and the watchdog exist for. Never set in play.
         static volatile bool sBgtHold;
 
         public class BuffGridTickHook
@@ -56,7 +56,7 @@ namespace Ts3Fixes
                 c.TaskAlive = delegate { return TaskAlive(sTask); };
                 c.ClearTask = delegate { sTask = ObjectGuid.InvalidObjectGuid; };
                 c.QueueRun = delegate { sTask = Simulator.AddObject(new LoopTask(Run)); };
-                c.QueueWatch = delegate { Simulator.AddObject(new LoopTask(Watch)); };
+                c.QueueWatch = delegate { int g = c.Gen; Simulator.AddObject(new LoopTask(delegate { Watch(g); })); };
                 c.Count = delegate(int k) { PatchCounters()[kBgtQueued + k]++; };
                 c.Current = delegate { IHudModel hm = Model(); return hm == null ? null : hm.GetCurrentSimInfo(); };
                 c.RebuildNow = delegate(object i) { BuffGridTickHook self = sSelf; sOrigCalled = true; if (self != null && (sBgtInstance == null || ReferenceEquals(sBgtInstance.GetValue(null), self))) self.ChangedOrig((SimInfo)i); };  // no event seen yet: nothing to call, the rebuild is skipped
@@ -92,10 +92,10 @@ namespace Ts3Fixes
                 Core().Run();
             }
 
-            static void Watch()  // one per queued rebuild; ends as soon as the rebuild has run (normally the next frame)
+            static void Watch(int gen)  // one per queued rebuild; ends as soon as that rebuild has run (normally the next frame) or a newer one is queued
             {
                 BuffGridTickCore c = Core();
-                while (c.WatchStep()) Simulator.Sleep(0); // selftest-pure-ok: game sleep, read as text by buffgridtick/run.ts
+                while (c.WatchStep(gen)) Simulator.Sleep(0); // selftest-pure-ok: game sleep, read as text by buffgridtick/run.ts
             }
 
             // ChangedHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies). sInfo only lets it compile; the queued Run is the current one.
@@ -138,6 +138,18 @@ namespace Ts3Fixes
             if (mode == "release") { sBgtHold = false; return "buffgridtick: held rebuilds released" + ctr; }
             if (mode == "rule0" || mode == "rule1" || mode == "rule2") { core.Rule = mode[4] - '0'; return "buffgridtick: rule " + core.Rule + " (0 ours, 1 PR 1178, 2 v0.3.5)" + ctr; }
             if (mode == "trace") { core.Trace = true; return "buffgridtick: trace on" + ctr; }
+            if (mode == "late")
+            {
+                // test-only: a live rebuild made late in real time, not in task rounds: change, block this frame 400 ms, change again.
+                // Rounds rule (docs/1040): the second change folds, failed stays; the old 250 ms rule rebuilt at once (failed + 1).
+                Sims3.Gameplay.ActorSystems.BuffNames lb = Sims3.Gameplay.ActorSystems.BuffNames.Inspired;
+                int f0 = c[kBgtFailed];
+                BgtToggle(sim, lb, Sims3.Gameplay.ActorSystems.Origin.None, false);
+                uint ls = SrcNowUs();
+                while (unchecked(SrcNowUs() - ls) < 400000) { }
+                BgtToggle(sim, lb, Sims3.Gameplay.ActorSystems.Origin.None, false);
+                return "buffgridtick late: two changes 400 ms apart in one frame, failed +" + (c[kBgtFailed] - f0) + ctr;
+            }
             if (mode == "log") return "buffgridtick log (rule " + core.Rule + "): " + core.Log() + ctr;
             if (mode == "prep" || mode == "ab" || mode == "ba" || mode == "cleanup")
             {
