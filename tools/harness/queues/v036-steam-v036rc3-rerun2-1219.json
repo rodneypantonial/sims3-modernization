@@ -1,6 +1,6 @@
 {
   "note": "v036-steam-0.3.6 rerun2 (2026-12-19, written, not started): only the jobs rerun1 did not reach after v036-npcstall-venue-steam FAILed hollow (no lot named Deep-Fried Diner; repro now lot visitable, bugfix/npcstall-venue-lot-1219). Same pins as rerun1; stairlanding runs last.",
-  "stopQueueOnFail": true,
+  "independentJobs": true,
   "gateBranch": "release/0.3.6",
   "gateWaived": "Rodney 2026-12-19, v0.3.6 rc3/rc4 only: incremental selftest (145 PASS, 0 FAIL, selftest-v036rc3-c.log) accepted in place of the full stamp, no mutation records; row build+queues waived only for the 7 old queues with missing packages (ntt-1213b, offload-a2-kinds-correct-1118, offload-a2-route-diag-1118, offload-a2-kinds-time-1118, offload-a2-kinds4-correct-1118, offload-a2-kinds4-time-1118, routableasync-ab-1119; still needed, not archived). Cites gate run gate-v036rc3-b.out at abbe7e8826: only FAIL rows selftest, mutation, build+queues. Nothing else waived.",
   "agentPackage": "game-copy/ts3agent.package.v036rc3-steam167",

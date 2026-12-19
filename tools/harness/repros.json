@@ -227828,6 +227828,13 @@
         "cmd": "leak_census",
         "args": {},
         "note": "fix_counters: npcloopexit_* and npcstallend_why_*"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]",
+        "hollow": "no NPC fun loop reached the stall exit (npcloopexit_let_through, _still_local, _exempt and npcstallend_why_stale_flag all 0): the venue was quiet or the lot not busy",
+        "note": "hollow guard (2026-12-19, lot visitable may be quiet): counters must show a loop met the exit, else HOLLOW, not PASS"
       }
     ],
     "cleanup": [
