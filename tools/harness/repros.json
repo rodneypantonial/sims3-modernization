@@ -374278,7 +374278,7 @@
     "bug": "docs/370 §61: the Oasis Landing time statues pin their lot (BuildTimeStatues buffs the record holder, who may be a played Sim)",
     "fix": "ts3fixes CloudedTimeStatue.cs (kCloudedTimeStatue, default off): statue types in the row, buffs served at the pass, statue built at page-in with the pass holder",
     "save": "menu",
-    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or no time portal exists before a trip (both gapa2-portal steps are hard).",
+    "note": "NOT RUN (2026-12-19 A2). clouded-timestatue-ol with EA's own TrySpawnTimePortal run now (gapa2-portal; static, no parameters [verified]) before the TimePortalExists wait, so the intro does not hinge on 12:00-14:00. Proof (queue logRequire): 'cloudedtimestatue: pass served=[1-9]'. HOLLOW: served=0 or no pass line (statue lot not born at the arrival pass), or no time portal exists before a trip (both gapa2-portal steps are hard). 2026-12-20 rerun2: gapa2-portal replaced by kPortalIntroStartTime=0 + EA ClearIntroAlarm/SetupIntroAlarm (task-run spawn); the TimePortalExists wait stays the hard check.",
     "expect": "game 1 verify differs 0; game 2 pass served>0 (statue lot born), verify differs 0 at every read",
     "steps": [
       {
@@ -374364,38 +374364,30 @@
         "note": "EA spawns the time portal (TimePortal intro) from 12:00 of day 1, once CanRunIntroSpawn holds (14:00 at the latest)"
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.kPortalIntroStartTime",
+          "value": 0
+        },
+        "mustMatch": "^0$",
+        "waitS": 1,
+        "note": "force: EA intro start hour 0, so CanRunIntroSpawn holds now (day 1 after 02:00) instead of 12:00-14:00 (test tuning, not fix behaviour)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "gapa2-portal"
-          ]
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.ClearIntroAlarm"
         },
-        "mustMatch": "^gapa2: portal exists before=(1 spawned=0|0 spawned=1)",
-        "note": "EA's TrySpawnTimePortal now, asked again every 15 s while CanRunIntroSpawn is false; no portal in the end = HOLLOW",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "gapa2-portal"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^gapa2: portal exists before=(1 spawned=0|0 spawned=1)"
-            }
-          ],
-          "everyS": 15,
-          "maxS": 1500,
-          "progress": {
-            "cmd": "time",
-            "path": "minutes_total",
-            "maxS": 300
-          },
-          "hollow": "no time portal exists (gapa2-portal: before=0 spawned=0)"
-        }
+        "waitS": 1,
+        "note": "drop the pending RepeatSpawnPortalAlarm so only one spawn task is queued"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Objects.Miscellaneous.TimePortal.SetupIntroAlarm"
+        },
+        "waitS": 5,
+        "note": "EA's own path: CanRunIntroSpawn true -> OneShotFunction(TrySpawnTimePortal) on a sim task (it Sleeps, so never call it inline: gapa2-portal threw and cleared EA's alarm, rerun1 HOLLOW)"
       },
       {
         "cmd": "reflect_call",
