@@ -3,7 +3,8 @@
 //   Blockers: "a role, situation or service refers to the lot" (visits on that lot) and "a Sim a running situation names routes to
 //   the lot: sim=X" (X's visit, on the lot of its last "desimrefs: kept" line). Both go through the agent command situation_clear,
 //   which ends VisitSituation only and refuses household, selected and unknown-scope Sims and every NpcParty.
-//   A party is never ended: the step asks again until maxS (default 60 s), then hollow.
+//   A party is never ended. Its Sim refuses the lot only while it routes there or near it, so the step asks again every second or
+//   two, to hit a moment between two routes, until maxS (default 60 s), then hollow with the number of asks.
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
@@ -11,6 +12,7 @@ export interface FreeIO { ag(cmd: string, args?: object): Promise<any>; sleep(ms
 const ON_LOT = /^recloud: recloud refused lot=(0x[0-9A-F]{16}): a role, situation or service refers to the lot/;
 const ROUTES = /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim a running situation names routes to the lot: sim=(.+?) route=/;
 const POLL = { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['recloud-poll'] };
+const PARTY_MS = 1000; // a party names its Sim the whole time: only the end of the route helps, so ask often
 const KEEP_MEMO_MS = 6000; // DH.kKeepMemoS is 5 s: an earlier "keeps" answer is reused that long
 
 export function keptAt(log: string, sim: string): { type: string; lot: string } | null {
@@ -21,10 +23,11 @@ export function keptAt(log: string, sim: string): { type: string; lot: string } 
 
 export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
   const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
-  let last = 'no answer', why = '';
+  let last = 'no answer', why = '', asks = 0;
   while (io.now() < end) {
     const b = await io.ag('reflect_call', { path: a.path, args: [a.op] });
     if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
+    asks++;
     do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); }
     while (!/^recloud: (recloud (out|refused) |REFUSED|FAIL)/.test(last) && io.now() < end);
     const onLot = ON_LOT.exec(last), routes = ROUTES.exec(last);
@@ -47,10 +50,11 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
       if (!c?.ok || x.refused !== 0 || x.errors !== 0 || x.still_listed !== 0 || x.exited !== x.found) return hollow(`visit not ended: ${JSON.stringify(x ?? c?.error).slice(0, 600)}`);
       io.out(`recloud_free cleared: lot=${at.lot} found=${x.found} exited=${x.exited} listed=${x.listed} guests=${x.guests_on_lot}`);
     }
-    // mutant: ["asks again inside the 5 s keep memo", "if (routes) await io.sleep(KEEP_MEMO_MS)", "if (false) await io.sleep(KEEP_MEMO_MS)"]
-    if (routes) await io.sleep(KEEP_MEMO_MS);
+    // mutant: ["asks again inside the 5 s keep memo", "party ? PARTY_MS : KEEP_MEMO_MS", "PARTY_MS"]
+    // mutant: ["a party is asked as rarely as a visit", "party ? PARTY_MS : KEEP_MEMO_MS", "KEEP_MEMO_MS"]
+    if (routes) await io.sleep(party ? PARTY_MS : KEEP_MEMO_MS);
   }
-  return hollow(`still blocked after ${a.maxS ?? 60} s: ${last}; ${why}`);
+  return hollow(`still blocked after ${a.maxS ?? 60} s, ${asks} asks: ${last}; ${why}`);
 }
 
 async function selfCheck() {
@@ -77,6 +81,7 @@ async function selfCheck() {
   x = await run([ref, out], { clear: { still_listed: 1 } }); assert.match(x.r.error!, /^hollow: visit not ended/);
   x = await run([near, out], { log: kept('VisitSituation') }); assert.equal(x.r.result, out); assert.deepEqual(x.calls[1], { lot: H, sim: 'Xander Clavell' }); assert.ok(x.asked[1] - x.asked[0] > 5000, 'past the keep memo');
   x = await run([near], { log: kept('NpcParty') }); assert.match(x.r.error!, /^hollow: still blocked.*NpcParty/); assert.ok(x.calls.every(c => c.poll), 'a party is never cleared');
+  x = await run([near, near, near, out], { log: kept('NpcParty') }); assert.equal(x.r.result, out, 'the party Sim stopped routing: the lot goes out'); assert.ok(x.calls.every(c => c.poll)); assert.ok(x.asked[1] - x.asked[0] < 5000, 'a party is asked often');
   x = await run([near]); assert.match(x.r.error!, /no "desimrefs: kept" line/);
   x = await run([`recloud: recloud refused lot=${L}: household`]); assert.match(x.r.error!, /^hollow: .*household/);
   console.log('recloud-free self-check OK');
