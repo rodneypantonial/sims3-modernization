@@ -722,7 +722,6 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMermaidTimerHh value="True" />
     <kZombieGoHomeHh value="True" />
     <kBrainFreezeChance value="False" />
-<<<<<<< HEAD
     <kMarryMoveFunds value="True" />
     <kMarryMoveFundsHh value="True" />
     <kMoveShareGiver value="True" />
@@ -742,27 +741,6 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutoMoveLotPick value="True" />
     <kPrivateLotCarpool value="True" />
     <kPrivateLotCarpoolHh value="True" />
-=======
-    <kMarryMoveFunds value="False" />
-    <kMarryMoveFundsHh value="False" />
-    <kMoveShareGiver value="False" />
-    <kMoveShareGiverHh value="False" />
-    <kInLawMarriedOnly value="False" />
-    <kInLawMarriedOnlyHh value="False" />
-    <kNewbornParentLtr value="True" />
-    <kNewbornParentLtrHh value="True" />
-    <kPaparazziZeroWeight value="False" />
-    <kPaparazziZeroWeightHh value="False" />
-    <kMarryMoveHomeValue value="False" />
-    <kMarryMoveHomeValueHh value="False" />
-    <kMarryMoveInventory value="False" />
-    <kMarryMoveInventoryHh value="False" />
-    <kBoardingMoveIn value="False" />
-    <kBoardingMoveInHh value="False" />
-    <kAutoMoveLotPick value="False" />
-    <kPrivateLotCarpool value="False" />
-    <kPrivateLotCarpoolHh value="False" />
->>>>>>> bugfix/newborn-mother-only-1219
     <kAutoMoveLotPickHh value="False" />
     <kAutoMoveInventory value="True" />
     <kAutoMoveInventoryHh value="True" />
