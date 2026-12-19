@@ -1148,6 +1148,29 @@ export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 export function logFails(text: string, req: Record<string, number>): string[] {
   return Object.entries(req).flatMap(([re, min]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n >= min ? [] : [`log /${re}/ ${n} lines (want >= ${min})`]; });
 }
+// A hollow run (verdict.ts HOLLOW: nothing proven) reports its own non-event before the log rules are read: a repro step's or an
+// until's "hollow repro: <why>" (repro.ts, profile-world.ts, repro-loop.ts hollowTag), a child's HOLLOW verdict word, or an "N/A: "
+// precondition line (verdicts(): a repro step that reports N/A). A logRequire / nativeRequire miss in such a run is that same
+// non-event, not a missing or wrong result, so the "events not fired" line reads HOLLOW (rerun), never FAIL (night-plan.ts then
+// triages no "regex miss"). hollowWhy returns the marker line, or '' when the run is not hollow. Narrow on purpose:
+//   - profile.repros windows: every window must be hollow; one that ran may own the missing line, so the miss stays FAIL
+//   - only the events line changes: every other FAIL line stays (a forbidden line is its own FAIL line, hollow or not; so is an
+//     "FAIL early" stop at an expectLog step, where the event's checkpoint was reached and its line was not there)
+//   - the row stays not passed (row.pass false), and an expectFail job never turns a HOLLOW-only row into "failed as expected"
+// mutant: ["hollow marker ignored", "(ls ?? []).find(l => HOLLOW_MARK.test(l)) ?? ''", "''"]
+// mutant: ["one hollow window is enough", "return m.every(Boolean) ? m[0] : ''", "return m.find(Boolean) ?? ''"]
+// mutant: ["a hollow miss reads FAIL", ": hollow ? `HOLLOW: ${who}events not fired", ": false ? `HOLLOW: ${who}events not fired"]
+// mutant: ["N/A precondition not hollow", "|^N\\/A: (?!retry:)/", "|^N\\/A:x (?!retry:)/"]
+// mutant: ["a retried row reads hollow", "|^N\\/A: (?!retry:)/", "|^N\\/A: /"]
+export const HOLLOW_MARK = /\bhollow repro: |\bHOLLOW\b|^N\/A: (?!retry:)/; // N/A: retry: is neutralizeRetried's, no precondition
+export function hollowWhy(lines: string[], windows?: { verdict?: string[] }[]): string {
+  const mark = (ls?: string[]) => (ls ?? []).find(l => HOLLOW_MARK.test(l)) ?? '';
+  if (windows?.length) { const m = windows.map(w => mark(w.verdict)); return m.every(Boolean) ? m[0] : ''; }
+  return mark(lines);
+}
+// the repro event line of a job (who '') or of one profile.repros window (who '<id>: '): PASS, HOLLOW (hollowWhy) or FAIL
+export const eventsLine = (fails: string[], hollow: string, who = ''): string => !fails.length ? `PASS: ${who}repro events fired`
+  : hollow ? `HOLLOW: ${who}events not fired: ${fails.join('; ')} (hollow run: ${hollow.slice(0, 160)})` : `FAIL: ${who}events not fired: ${fails.join('; ')}`;
 // early logRequire (Rodney 2026-11-24: bp-lanea-travel-reload sat ~20 min in the profile window after its required line was already
 // missing at the travel step). profile-world.ts prints CHECKPOINT_RE lines: "repro checkpoint [..regexes]" after a step with an
 // expectLog key (its regexes, or "*" for every early rule) and "repro checkpoint *end" when the repro's last step is done.
@@ -1172,6 +1195,8 @@ export function expectedFail(j: { expectFail?: boolean }, row: { pass?: boolean;
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
   const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
+  // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
+  if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
   row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
@@ -2984,6 +3009,37 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const r2: any = { pass: true, verdict: ['PASS: y'] }; expectedFail({ expectFail: true }, r2); assert.ok(!r2.pass && r2.verdict.some(isFail), 'an expectFail PASS is a FAIL');
     const r3 = { ...f(), crashed: true }; expectedFail({ expectFail: true }, r3); assert.ok(!r3.pass, 'a crash stays a crash');
     const r4 = f(); expectedFail({}, r4); assert.ok(!r4.pass, 'no key: untouched');
+    // hollow run (hollowWhy / eventsLine): a logRequire miss of a run that reported its own non-event reads HOLLOW, a real miss FAIL
+    const miss = ['log /^ts3fixes: x done/ 0 lines (want >= 1)'], hr = 'FAIL: hollow repro: no Sim left the lot; go_here until [] not met in 60 s';
+    assert.equal(hollowWhy(['PASS: profile 10 min', hr]), hr);
+    assert.equal(eventsLine(miss, hollowWhy(['PASS: profile 10 min', hr])), `HOLLOW: events not fired: ${miss[0]} (hollow run: ${hr})`, 'hollow condition + missing line => HOLLOW');
+    assert.ok(!isFail(eventsLine(miss, hr)), 'a HOLLOW line is no FAIL line (no regex-miss triage, no queue exit 1 from it)');
+    const sm = '12:00:00 FAIL: hollow repro: h; reflect_call until [] : answer 3 unchanged for 90 s (sameMaxS 60)'; // repro.ts sameMaxS stop (hollowTag)
+    assert.equal(hollowWhy(verdicts(sm)), verdicts(sm)[0], 'the sameMaxS hollow stop survives verdicts() and marks the run');
+    const na = 'N/A: repro step ilp_scavenger_check: none of 4 scavenger opportunities spawned anything';
+    assert.equal(hollowWhy([na]), na, 'an N/A precondition line is hollow');
+    assert.ok(naRow({ pass: false, verdict: [na, eventsLine(miss, na)] }), 'N/A precheck + miss stays an N/A row, not a FAIL row');
+    assert.ok(!naRow({ pass: false, verdict: [na, `FAIL: events not fired: ${miss[0]}`] }), 'the old FAIL line turned the N/A row into a FAIL');
+    assert.equal(hollowWhy(['N/A: retry: EA package-lock deadlock, rerun queued as x-retry']), '', 'a retry line is no precondition');
+    assert.equal(hollowWhy(['fartrace: HOLLOW no hour compared (PASS 0)']), 'fartrace: HOLLOW no hour compared (PASS 0)', "a child's HOLLOW verdict word");
+    const real = ['PASS: profile 10 min', 'FAIL: repro step x answer does not match /ok/: bad'];
+    assert.equal(hollowWhy(real), '', 'a run that did not report hollow');
+    assert.equal(eventsLine(miss, hollowWhy(real)), `FAIL: events not fired: ${miss[0]}`, 'real failure (event happened, line missing or wrong) => FAIL');
+    assert.equal(eventsLine([], hr), 'PASS: repro events fired', 'no miss: PASS whatever the marker');
+    assert.equal(eventsLine(miss, hr, 'w1: ').slice(0, 33), 'HOLLOW: w1: events not fired: log', 'window line keeps its id');
+    assert.equal(eventsLine(miss, '', 'w1: '), `FAIL: w1: events not fired: ${miss[0]}`);
+    const wh = { verdict: [hr] }, wr = { verdict: ['PASS: w2: profile 10 min'] };
+    assert.equal(hollowWhy([hr], [wh, wr]), '', 'one window ran: the miss may be its own, stays FAIL');
+    assert.equal(hollowWhy([hr], [wh, { verdict: [na] }]), hr, 'every window hollow: HOLLOW');
+    // a forbidden line in a hollow run: its own FAIL line, so the row stays FAIL (the events line alone turns HOLLOW)
+    const fl = `FAIL: forbidden log lines: ${logForbidFails('ts3fixes: HOUSEHOLD CHECK MISSED', { '^ts3fixes: HOUSEHOLD CHECK MISSED': 0 }).join('; ')}`;
+    const hrow = [hr, eventsLine(miss, hollowWhy([hr])), fl];
+    assert.deepEqual(hrow.map(isFail), [true, false, true], 'forbidden line => FAIL even if hollow');
+    // expectFail: a HOLLOW-only row is never "failed as expected"; a row with a real FAIL line keeps the old rewrite
+    const h1: any = { pass: false, exitCode: 0, verdict: ['PASS: profile 10 min', 'fartrace: HOLLOW no hour compared (PASS 0)', eventsLine(miss, 'x')] };
+    expectedFail({ expectFail: true }, h1); assert.ok(!h1.pass && h1.verdict.every((v: string) => !/failed as expected/.test(v)), 'HOLLOW-only expectFail row stays not passed');
+    const h2: any = { pass: false, exitCode: 1, verdict: [hr, eventsLine(miss, hr)] };
+    expectedFail({ expectFail: true }, h2); assert.ok(h2.pass && h2.verdict[0] === `PASS: failed as expected (expectFail): ${hr}`, 'a hollow repro FAIL line keeps the old expectFail rewrite');
     const d = mkdtempSync(join(tmpdir(), 'q-modset-'));
     assert.match(modSetProblem(d), /no .*set\.json/);
     writeFileSync(join(d, 'set.json'), JSON.stringify({ set: 's', note: 'split' })); assert.match(modSetProblem(d), /no "files" list/);
@@ -2999,6 +3055,12 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.match(code, /\n\s*if \(rp\) \{ log\(`REPIN: [^\n]*break; \}/, 'job loop stops at the repin boundary');
     assert.match(code, /\nif \(hookNeeded\(jobs\)\) \{ const wc = spawnSync\(process\.execPath, \[join\(ROOT, 'tools', 'harness', 'world-coverage\.ts'\), '--quiet'\][^\n]*if \(wc\.stdout\?\.trim\(\)\) log\(wc\.stdout\.trim\(\)\); \}/, 'sweep queues run world-coverage --quiet and log its diff');
     assert.ok(code.indexOf('hookNeeded(jobs)') < code.indexOf('for (const j of jobs) {', code.indexOf('hookNeeded(jobs)')), 'coverage hook runs before the first job');
+    // the job's and each window's events line go through eventsLine with hollowWhy; logForbid keeps its own FAIL line
+    assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
+    assert.match(code, /rr\.verdict\.push\(eventsLine\(f, f\.length \? hollowWhy\(rr\.verdict\) : '', `\$\{it\.id\}: `\)\);\s*if \(f\.length\) rr\.exitCode \|\|= 1;/, 'window events line: eventsLine + hollowWhy');
+    assert.match(code, /if \(!logGone\) row\.verdict\.push\(bad\.length \? `FAIL: forbidden log lines: /, 'a forbidden line stays FAIL');
+    const outside = code.slice(0, code.indexOf("if (values['self-check']) {")) + code.slice(code.indexOf("console.log('self-check ok');"));
+    assert.ok(!/`FAIL: (\$\{it\.id\}: )?events not fired/.test(outside), 'no events line outside eventsLine');
   }
   console.log('self-check ok');
   process.exit(0);
@@ -4472,7 +4534,7 @@ for (const [n, j] of jobs.entries()) {
         if (fo) { rr.verdict.push(`FAIL: ${it.id}: ${fo}`); rr.exitCode = 1; }
         if (it.nativeRequire) {
           const f = checkRequire(it.nativeRequire, flatDelta(n0, await get('native')));
-          rr.verdict.push(f.length ? `FAIL: ${it.id}: events not fired: ${f.join('; ')}` : `PASS: ${it.id}: repro events fired`);
+          rr.verdict.push(eventsLine(f, f.length ? hollowWhy(rr.verdict) : '', `${it.id}: `));
           if (f.length) rr.exitCode ||= 1;
         }
         if (existsSync(LOG)) try { writeFileSync(rr.nativeLog = join(OUT, `${tag}-${new Date().toISOString().slice(11, 16).replace(':', '')}-ts3native.log`), sessLog(readFileSync(LOG), from)); } catch (e) { log(`${j.id}: ${it.id}: ts3native.log slice: ${e}`); }
@@ -4804,7 +4866,7 @@ for (const [n, j] of jobs.entries()) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
       ...(j.nativeRequire && row.nativeSegLost ? ['nativeRequire: /native not read before a mid-job reload, that game\'s counts are missing'] : []),
       ...(j.logRequire ? logFails(ruleLog, j.logRequire) : [])];
-    row.verdict.push(fails.length ? `FAIL: events not fired: ${fails.join('; ')}` : 'PASS: repro events fired');
+    row.verdict.push(eventsLine(fails, fails.length ? hollowWhy(row.verdict, row.repros) : '')); // a hollow run's miss reads HOLLOW (hollowWhy)
     if (fails.length) row.pass = false;
   }
   if (j.logForbid) {  // correctness lines that must not appear (a replay audit MISMATCH, a clone-run fault)

@@ -87,11 +87,18 @@ export const softVerdict = (verdict: string, fails: string[]): string =>
 // mutant: ["an unchanged answer never fails", "now - seen.since > maxS * 1000 ?", "false ?"]
 // mutant: ["untilMet ignores sameMaxS", "if (same) throw", "if (false) throw"]
 // mutant: ["untilMet runs on through silence", "if (!(last as any)?.ok) seen.since = undefined;", ""]
+// mutant: ["untilMet's sameMaxS stop drops the hollow text", "if (same) throw new Error(`${hollowTag(u)}", "if (same) throw new Error(`"]
+// mutant: ["untilMet's maxS stop drops the hollow text", "if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${hollowTag(u)}", "if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`"]
 export function sameStuck(seen: { v?: string; since?: number }, v: unknown, now: number, maxS: number): string {
   const t = JSON.stringify(v) ?? 'undefined';
   if (t !== seen.v || seen.since === undefined) { seen.v = t; seen.since = now; return ''; }
   return now - seen.since > maxS * 1000 ? `answer ${t.slice(0, 120)} unchanged for ${Math.round((now - seen.since) / 1000)} s (sameMaxS ${maxS})` : '';
 }
+// an until's "hollow" text leads both stops that say its condition never came (repro.ts and untilMet): the maxS stop and the sameMaxS
+// stop (the polled value stood still, so the event under test never moved toward happening; with sameMaxS < maxS it fires first and
+// used to drop the text, so a hollow wait read as a plain FAIL). failOn (a wrong answer seen) and the stall guard (a silent game) keep theirs.
+// mutant: ["hollow text never written", "u.hollow ? `hollow repro: ${u.hollow}; ` : ''", "''"]
+export const hollowTag = (u: { hollow?: string }): string => u.hollow ? `hollow repro: ${u.hollow}; ` : '';
 // one `until` (see top): resolves with the last answer once met, null when the window ended first; throws when not met in maxS
 export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now' | 'halted'>): Promise<any> {
   const t0 = io.now(), get = (o: any, path: string) => path ? path.split('.').reduce((x, k) => x?.[k], o) : o;  // path "": the whole answer (a bare reflect_call value)
@@ -103,9 +110,9 @@ export async function untilMet(u: Until1, io: Pick<StepIO, 'ag' | 'sleep' | 'now
     if (io.halted()) return null;
     if (!(last as any)?.ok) seen.since = undefined;
     const same = u.sameMaxS && (last as any)?.ok ? sameStuck(seen, get((last as any).result, u.all[0]?.path ?? ''), io.now(), u.sameMaxS) : '';
-    if (same) throw new Error(`${u.cmd} until ${JSON.stringify(u.all)}: ${same}`);
+    if (same) throw new Error(`${hollowTag(u)}${u.cmd} until ${JSON.stringify(u.all)}: ${same}`);
     if (u.failOn && get((last as any)?.result, u.failOn)) throw new Error(`${u.cmd} ${u.failOn}: ${JSON.stringify((last as any).result).slice(0, 400)}`);
-    if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify((u.show && last?.result ? Object.fromEntries(Object.entries(last.result).filter(([k]) => k.startsWith(u.show))) : null) ?? last?.result ?? last?.error).slice(0, u.show ? 1200 : 200)}`); // show: key prefix, as repro.ts
+    if (io.now() - t0 > (u.maxS ?? 300) * 1000) throw new Error(`${hollowTag(u)}${u.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s: ${JSON.stringify((u.show && last?.result ? Object.fromEntries(Object.entries(last.result).filter(([k]) => k.startsWith(u.show))) : null) ?? last?.result ?? last?.error).slice(0, u.show ? 1200 : 200)}`); // show: key prefix, as repro.ts
     await io.sleep((u.everyS ?? 5) * 1000);
   }
 }
@@ -768,6 +775,29 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     await assert.rejects(poll([3]), /answer 3 unchanged for 90 s/);
     assert.equal((await poll([3, 3, 3, 4, 4, 4, 5, 5, 5, 7])).result.hour, 7);
     assert.equal((await poll([3, 3, null, 3, 3, null, 3, 7])).result.hour, 7, 'silence restarts the clock');
+  }
+  { // a hollow until stays hollow on every stop that says its condition never came: sameMaxS (fires first when sameMaxS < maxS) and maxS
+    assert.equal(hollowTag({ hollow: 'no Sim left the lot' }), 'hollow repro: no Sim left the lot; '); assert.equal(hollowTag({}), '');
+    const run = (answers: number[], x: Partial<Until1>) => { let t = 0, i = 0;
+      return untilMet({ cmd: 'x', all: [{ path: 'hour', atLeast: 7 }], everyS: 30, maxS: 600, ...x }, { now: () => t, halted: () => false, sleep: async (ms: number) => { t += ms; },
+        ag: async () => ({ ok: true, result: { hour: answers[Math.min(i++, answers.length - 1)] } }) } as any).then(() => 'met', (e: Error) => e.message); };
+    const hs = await run([3], { sameMaxS: 60, hollow: 'no Sim left the lot' });
+    assert.match(hs, /^hollow repro: no Sim left the lot; x until .*answer 3 unchanged for 90 s \(sameMaxS 60\)$/, 'hollow step on sameMaxS: HOLLOW with its text');
+    assert.ok(HOLLOW.test(hs));
+    const ns = await run([3], { sameMaxS: 60 });
+    assert.match(ns, /^x until .*answer 3 unchanged for 90 s/, 'non-hollow step on sameMaxS: a plain FAIL');
+    assert.ok(!HOLLOW.test(ns));
+    const hm = await run([3, 4, 5, 6], { hollow: 'no Sim left the lot', maxS: 60 });
+    assert.match(hm, /^hollow repro: no Sim left the lot; x until .* not met in 60 s/, 'maxS stop keeps the hollow text');
+    assert.ok(!HOLLOW.test(await run([3, 4, 5, 6], { maxS: 60 })), 'non-hollow maxS stop: a plain FAIL');
+    assert.equal(await run([3, 4, 7], { sameMaxS: 60, hollow: 'h' }), 'met', 'a met wait never reads hollow');
+    let tt = 0; // runStep keeps the hollow text first (queue / verdict read "hollow repro: "), naming the step after it
+    await assert.rejects(runStep({ cmd: 'go', until: { cmd: 'x', all: [{ path: 'hour', atLeast: 7 }], everyS: 30, maxS: 600, sameMaxS: 60, hollow: 'h' } } as any,
+      { now: () => tt, halted: () => false, sleep: async (ms: number) => { tt += ms; }, step: async () => null, ag: async () => ({ ok: true, result: { hour: 3 } }) } as any), /^Error: hollow repro: h; x until .* \(step go\)$/);
+    const src = readFileSync(new URL('./repro.ts', import.meta.url), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''); // repro.ts's own until loop: both stops carry hollowTag
+    assert.ok(src.includes('if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}`))'), 'repro.ts sameMaxS stop carries hollowTag');
+    assert.ok(src.includes('* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in'), 'repro.ts maxS stop carries hollowTag');
+    assert.ok(src.includes('return `${hollowTag(u)}${s.cmd} until not met in'), 'repro.ts reload until carries hollowTag');
   }
   assert.equal(stepFailText('sim_visit_lot', "no lot named 'Deep-Fried Diner'"), "hollow repro: step sim_visit_lot: no lot named 'Deep-Fried Diner' (this world has no such lot)");
 assert.ok(HOLLOW.test(stepFailText('crowd_visit_lot', "no lot matching 'x' (see list_lots)")));
