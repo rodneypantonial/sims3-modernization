@@ -344063,6 +344063,17 @@
         "waitS": 30
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "run 2026-12-19 rerun1: forced home 0x6C11001B93EA37D0 went out, then paged back in at once (frozen cancel why=pagein preload, sliced-pagein: preload dist=0): the preload ring keeps homes near the household in; off for the forced re-clouds (harness op, the ring has its own repros)"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
