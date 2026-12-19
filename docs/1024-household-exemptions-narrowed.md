@@ -114,3 +114,21 @@ order; novels and invention were not read separately and rely on the shared rule
 
 Log lines end with `; household|NPC, priority <level>[ autonomous][ userflag], limit <n> h`. Counter 4101 now counts ordered household
 interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and the start time is kept.
+
+## v0.3.6 scope pass (bugfix/hh-scope-partner-stage-1219, 12-19)
+
+Changed (compiles; no game run):
+- `showstagereleasehh` no longer lifts the owed show death: ShowStageRelease.cs `allowed = !markedHousehold && on`. The death is a save change, so a household, selected or unknown-scope performer is never killed by this path. [verified in code: the 1-minute alarm fired `s.Kill` for a marked household Sim when the switch was on]. The stage release itself stays for every Sim (EA bug fix).
+- `CpScope` (CrowdPort.cs:91) is `!IsPlayerSim(s)`: `crowdporthh` was the only thing keeping elevator, rabbit-hole-in and rabbit-hole-out teleports (`SetPosition` in CpRhTeleport) off household Sims, now an in-code exemption. [verified]
+- SinkFree.cs:310 scope = `!IsPlayerSim(a) && !IsPlayerSim(to)`: handed-in or merged dishes are destroyed and credited (`kWashedOneDish`, `kCleanedObject`) to a washer who did not wash, a faked result, so neither the hander nor the washer may be a household, selected or unknown-scope Sim. `ShlScope` is always true since 12-17, so `sinkfreehh` was dead. Sink choice (SinkFree.cs:160) stays for every Sim (routing).
+
+Left as is (decided from code):
+- PartnerPull.cs:166 literal `true` is the 12-17 change (commit 6dd5dd46f5, "a deadline for every Sim"); ending a partner's autonomous action is a deadline, not a teleport, fake or save change. `partnerpullhh` is dead on purpose. Rodney's 11-29 decision is overridden by the 12-17 rule; say if it should return.
+- ReachAssist (`reachprophh`): `RaScope` passed player=false, so the faded snap (HhSnap, SetPosition) hit household Sims with only `reachprop` on. Fixed on bugfix/reach-snap-household-1219 (b55a9583de), not here.
+- FoodFix.cs:508 (`ingrpickfirst`): no double removal. FoodDataCore.Assign marks each item `used`; `UseHook` returns the picked path directly and only calls `UseOrig` when no pick was made; the cost-failure (`int.MinValue`) return happens before any `RemoveByForce`. [verified]
+- PetFix.cs:417-429 (LazyDoubled load repair): rewrites a saved modifier only when it equals exactly -2 x the Lazy share on a Lazy horse with Racing. A correct value of -2 x share needs a second genuine modifier of exactly -share: cannot be told apart in code [inferred, unlikely]. It is idempotent (after the repair the value is -share). It does change a saved value for household horses (`lazyracinghh` ON), an EA bug repair; decision for Rodney.
+
+Dead `*hh` switches (ShlScope always true) whose path fakes or teleports, not fixed here:
+- `rhexitsharehh`: RhExitShare.cs:177 scope; the exit is `SetPosition` on the slot (RhExitShare.cs:22), a teleport for household Sims.
+- `showerpeehh`: ShowerShare.cs:540 and :563; the shower refills the bladder motive in place of a toilet visit, a faked result for household Sims.
+Other ShlScope callers (ClipWait, FacilityPlan*, FridgeShare, LadderKeep, LaneWaitSpot, LineStale, ObjShare:171/319, ReactOverlay, ShareLanes, ShowerShare:208, Stair*, UnseenSkip:189) plan, wait or route only [read, not every body to the last line].

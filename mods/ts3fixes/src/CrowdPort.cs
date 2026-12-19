@@ -88,7 +88,7 @@ namespace Ts3Fixes
         }
 
         // Teleports: the household exemption is the plain player-Sim test, not the HouseholdToo-aware one.
-        static bool CpScope(Sim s) { return ShortcutOn("crowdporthh") || !IsPlayerSim(s); }
+        static bool CpScope(Sim s) { return !IsPlayerSim(s); }  // docs/1024: every site here teleports; household, selected and unknown-scope Sims are exempt in code (crowdporthh no longer lifts it)
 
         static bool CpStation(RabbitHole rh) { return rh is Subway || rh is HoverTrainStation; }
 
