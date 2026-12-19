@@ -220148,11 +220148,7 @@
           ],
           "everyS": 2,
           "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
+          "progress": {"cmd": "game_state", "path": "sub_state", "maxS": 150}
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -220351,13 +220347,7 @@
           ],
           "everyS": 2,
           "maxS": 90,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 85
-          }
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 85}
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -220489,13 +220479,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 100
-          }
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 100}
         },
         "soft": true
       },
@@ -348467,25 +348451,8 @@
       }
     ],
     "regexCases": {
-      "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ": {
-        "match": [
-          "clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=3 refused=0"
-        ],
-        "noMatch": [
-          "clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=0 refused=2",
-          "clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)"
-        ]
-      },
-      " left=0 pending=0 held=[1-9][0-9]* .*lift=True": {
-        "match": [
-          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=0 hhnear=0 lift=True"
-        ],
-        "noMatch": [
-          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=1 pending=0 held=2 simson=1 refers=0 hhnear=0 lift=False",
-          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=0 simson=0 refers=0 hhnear=0 lift=True",
-          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=1 hhnear=0 lift=False"
-        ]
-      },
+      "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ": {"match":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=3 refused=0"],"noMatch":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=0 refused=2","clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)"]},
+      " left=0 pending=0 held=[1-9][0-9]* .*lift=True": {"match":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=0 hhnear=0 lift=True"],"noMatch":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=1 pending=0 held=2 simson=1 refers=0 hhnear=0 lift=False","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=0 simson=0 refers=0 hhnear=0 lift=True","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=1 hhnear=0 lift=False"]},
       "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
@@ -375047,11 +375014,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -375542,11 +375511,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -376035,11 +376006,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -376528,11 +376501,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -377019,11 +376994,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -377512,11 +377489,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -378005,11 +377984,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -378498,11 +378479,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
@@ -379155,11 +379138,13 @@
           "cloudedborn: REFUSED native born not live"
         ]
       },
-      "FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
         "match": [
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
         ],
         "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
           "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
           "clouded-sweep: REFUSED list_lots failed: x"
