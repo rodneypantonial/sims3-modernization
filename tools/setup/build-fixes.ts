@@ -1207,7 +1207,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireNre value="True" />
     <kFireCount value="True" />
     <kFireClip value="True" />
-    <kFireClipHh value="False" />
+    <kFireClipHh value="True" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />
     <kPromCarpool value="True" />
@@ -1525,7 +1525,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLaneWaitSpotHousehold value="True" />
     <kLaneWaitLog value="False" />
     <kBlockedUse value="True" />
-    <kBlockedUseHousehold value="False" />
+    <kBlockedUseHousehold value="True" />
     <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
@@ -1558,10 +1558,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetRelaxPortalClear value="1.25" />
     <kPetRelaxLog value="False" />
     <kReachUse value="True" />
-    <kReachUseHousehold value="False" />
+    <kReachUseHousehold value="True" />
     <kReachUseLog value="False" />
     <kReachUse2 value="True" />
-    <kReachUse2Household value="False" />
+    <kReachUse2Household value="True" />
     <kReachUse2Log value="False" />
     <kReachMore value="True" />
     <kReachMoreHousehold value="True" />

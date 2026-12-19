@@ -222,7 +222,7 @@ namespace Ts3Fixes
             // fire policy for the reach steps (FireReach.cs: one adapter, to be pointed at the shared ReachAssist)
             FireReachPolicy pol = new FireReachPolicy();
             pol.Lot = lot; pol.Fire = fire; pol.Min = min; pol.Max = max; pol.NearMax = kFcpNearMax; pol.SnapMaxM = kFcpSnapMaxM;
-            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = true; pol.SnapUnseenOnly = IsPlayerSim(actor); pol.RoomLocked = roomLocked;
+            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = true; pol.SnapUnseenOnly = false; pol.RoomLocked = roomLocked;  // a seen snap is faded (HhSnap); the snap follows a failed EA put-out, so household may too (Rodney 2026-12-19, docs/1024)
             pol.FailedAtMs = System.Environment.TickCount;
             int step;
             Route got = FireReachResolve(actor, pol, out step);
