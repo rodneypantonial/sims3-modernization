@@ -228,3 +228,18 @@ Static review (this section was written by an independent reviewer of `git diff 
   objects but gives no landing). Follow-up: a `pick_landing` agent command plus a fallback step key.
 - The dry-run prints `Baseline-IP.sims3 missing` and `Baseline-SV-Spring.sims3 missing` in the save guard: those two saves are
   not in the Saves folder now. If they are not restored before the chain reaches them, both jobs end at the load, not at the repro.
+
+## 11. Rerun4: day-census home lot and the srm3 control (2026-12-19, branch `bugfix/rerun4-hollow-pickers-1219`, test agent and harness only)
+
+Why: `srm3-day-fix-removed-steam` (rerun2) read `add_platter {census}` = platters [] after the wait, while `IsSpoiled` read true in the same second.
+The census scanned `Util.ActiveSim().LotCurrent`, not the home lot its note names, so a Sim away from home reads as no meal. Which of
+"Sim off the lot", "meal gone after spoiling" or "state of the fixed save" is the cause is undecided: no earlier run ever passed this step
+(the 12-14 day jobs stopped earlier, docs/handoff/save-removal-1214.md), and the mods are off in that arm, so the save was written with our mods on.
+
+Fix: `add_platter {census:true, home:true}` scans `Household.ActiveHousehold.LotHome` and answers `on_home_lot`; the day repro reads it before and after the wait
+(assertion `"platters":[{` unchanged). The step `sim_where Gale SaveRm` before the census stays. New control job `srm3-day-van-steam` (SaveRm3-van, made without our
+mods) in the rerun4 queue: same repro, same census. Control FAIL too = repro/expectation (not the fixed save); control PASS and fix FAIL = state of the fixed save, release-relevant.
+
+Pre-mortem: the home lot may be unloaded when the Sim is away (census empty again: then `on_home_lot` and sim_where tell it); the control save may hold no platter (its make job PASSed 12-14 with the meal);
+the spoiled meal may be replaced by another object type (reflect_get @type lookup would then read a different object).
+Static review: the census is read only; no switch, no household exemption site touched; selftest 143 PASS 0 FAIL (incremental), realism CSV row for pick_lot, reprostep regex for the tiers line. Not run in game.
