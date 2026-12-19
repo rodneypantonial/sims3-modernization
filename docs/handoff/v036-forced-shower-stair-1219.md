@@ -19,4 +19,4 @@ Findings [verified, read in code]:
 2. showerpeeplan-fill: add off arm (patches showerpeeplan:false, showerpeeplanhh:false, shower, expect NO "showerpeeplan:" line via a logForbid-free step, then on arm). Needs a second Take Shower after the first ends (cancel_interactions between).
 3. Queue tools/harness/queues/v036-steam-v036rc3-rerun5shs-1219.json: copy rerun4 jobs v036-showerpeeplan-steam and the stair job (repro stairwaitendhh-hold), agentPackage game-copy/ts3agent.package.v036rc3sh-steam167, regexCases, gateBranch; dry-run via queue.ts (not repro.ts run).
 4. selftest-all incremental, gate-check --base release/0.3.6 (background, low priority), commit (WIP committed so far: agent command + build entry).
-Chain not started; no push.
+Update (agent 3): repros stairwaitendhh-hold + showerpeeplan-off done, queues rerun5sh-shower/-stair written and dry-run green, docs/612 §5, PLAN. Remaining: selftest + gate-check + push (see git log).

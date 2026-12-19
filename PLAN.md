@@ -2162,6 +2162,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 ## Where things stand
 
 - 2026-12-19 rerun4 (bugfix/rerun4-hollow-pickers-1219, docs/719 §11): add_platter census home:true, control job srm3-day-van-steam; not run in game.
+- 2026-12-19 forced shower + stair (bugfix/v036-forced-shower-stair-1219, docs/612 §5): repro stairwaitendhh-hold + hold_stair_wait agent (v036rc3sh), showerpeeplan-off arm, queues v036-steam-v036rc3-rerun5sh-shower-1219 / -stair-1219; not run in game.
 **Hook bodies for v0.3.6 saves (2026-12-19, branch bugfix/hookbodies-v035-1219, docs/1032, compiled, NOT RUN):** 12 changed hooks keep the v0.3.5 body as `_v035` (IL checksums match the published v0.3.5 DLL, ssremap `--tag v035`); MountHook allowed (checksum shared, kept body refused), decision for Rodney in the doc; hookbodies default base now the v0.3.5 tag. Open: game test with a v0.3.5 save asleep in UpdateMotives.
 
 
