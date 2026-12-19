@@ -694,6 +694,7 @@ tools/saved-hook-names.ts PURE
 tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/harness/save-stackmap-verdict.ts PURE
+tools/harness/tiers.ts PURE
 tools/harness/walk-target.ts PURE
 tools/selftest/savedlanding/run.ts PURE
 tools/selftest/ssremap/run.ts PURE

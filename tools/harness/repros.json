@@ -350555,7 +350555,8 @@
             }
           ],
           "everyS": 15,
-          "maxS": 420
+          "maxS": 420,
+          "sameMaxS": 420
         },
         "note": "forced go-far (the real path, as force-arm) of the lowest-id far-eligible occult or alien NPC; records its digest while it has a Sim (docs/2020 §4). \"arm Vampire\" (any OccultTypes name, or Alien) asks for one type. Hollow when there is none"
       },
@@ -350581,7 +350582,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "forced go-far through the real path, polled until at least one NPC is armed (cal-1213l, 2026-12-13: 0 of 90 eligible at the first try: timed buffs, no home, not far)"
       },
@@ -350607,7 +350609,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 240
+          "maxS": 240,
+          "sameMaxS": 240
         },
         "note": "on: polled until at least one forced Sim parked (the check throws until then)"
       },
@@ -350647,7 +350650,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "on: throws unless at least one placeholder is held and each is whole: no Sim object, EA SimPlaceholder on the home lot carrying the description, no far record, no park, no ownership row; errors 0, off home lot 0"
       },
@@ -350668,7 +350672,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "throws unless the armed occult Sim is a T4 placeholder with no Sim object (N/A when nothing was armed); polled up to 240 s (cal-1213c: the single check 5 s after demote-arm found the fairy not yet parked)"
       },
@@ -378261,5 +378266,1283 @@
         ]
       }
     }
+  },
+  {
+    "id": "clouded-gapb-sitkeep-sv",
+    "bug": "clouding gap tests B 2026-12-19: kDesimSitKeep (desimsitkeep, ON) has no run with a running situation naming the removed NPCs",
+    "fix": "none (test): DesimRefs.cs DhKept keeps the body of a Sim a RUNNING situation names; log desimrefs: kept sim=",
+    "save": "menu",
+    "area": "clouded",
+    "note": "NOT RUN (2026-12-19). clouded-desim-refs-sv with desimsitkeep ON and a running HouseParty (agent throw_party, 40 guests) made before the second-pass feed, so the feed clouds lots whose NPCs the party names. HOLLOW (FAIL on the missing line) when no desimrefs: kept sim= line with situation=HouseParty appears: the path was not reached.",
+    "expect": "census keep=1 and dead=0 household-left=0 before and after the reload; kept-bodies >= 1; log has desimrefs: kept sim=.* situation=HouseParty",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-GapbSitKeep-sv"
+          ]
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "desimrefs": true,
+          "desimsitkeep": true
+        },
+        "waitS": 1,
+        "note": "the arm, before the world loads"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "run-time pick: household member 1"
+          },
+          {
+            "args": {
+              "sim": "Nick Alto"
+            },
+            "note": "name"
+          }
+        ],
+        "optional": true,
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:2"
+            },
+            "note": "run-time pick: household member 2"
+          },
+          {
+            "args": {
+              "sim": "Vita Alto"
+            },
+            "note": "name"
+          },
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "household has fewer members: member 1 again"
+          }
+        ],
+        "optional": true,
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "tiers": [
+          {
+            "args": {
+              "sim": "household:3"
+            },
+            "note": "run-time pick: household member 3"
+          },
+          {
+            "args": {
+              "sim": "Holly Alto"
+            },
+            "note": "name"
+          },
+          {
+            "args": {
+              "sim": "household:1"
+            },
+            "note": "household has fewer members: member 1 again"
+          }
+        ],
+        "optional": true,
+        "note": "drop what was queued at Play (tiers: run-time pick, then the name, else HOLLOW)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "the pass and its feed run on unpaused frames only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census .* on=1 keep=1$",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "throw_party",
+        "args": {
+          "count": 40,
+          "hours": 0
+        },
+        "waitS": 3,
+        "note": "a running HouseParty naming townies on other lots (never the household); the feed that follows clouds their lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "read-back: where the household stood during the feed (names the Sim if the seed lot was refused as near)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "note": "read-back"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 60
+        },
+        "note": "every other lot the feed put out pages in too (recloud in ... census=equal lines)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710,0x6C11001AF257C5D0,0x6C11001AE960E9E0,0x6C11001BA7277F90,*"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud out lot=0x[0-9A-F]{16} "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60
+        },
+        "note": "a later re-cloud of the session is still accepted (broken: REFUSED an earlier step left the world in an unknown state)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 90,
+        "note": "the fades end and EA disposes the bodies (a fade takes about one sim minute)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=[1-9][0-9]* .* errors=0 pending=0 on=1 keep=1$",
+        "note": "THE CHECK before the save: at least one body removed, nothing dead, nothing of the household counted",
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "desimrefs"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^desimrefs: census .* pending=0 on=1 keep=1$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "sameMaxS": 120
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-GapbSitKeep-sv"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 180
+        },
+        "note": "paused save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "leave the old world first: load_save from inside a world let the wait below be met by the old one"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-GapbSitKeep-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "a real reload from the menu"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=1$",
+        "note": "THE CHECK after the reload, still paused (before any other mod looks)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "one sim minute and more: a mod that reports destroyed objects after a load has run by now (scriptErrorsMax 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=1$",
+        "note": "still nothing dead"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimrefs"
+          ]
+        },
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* errors=0 pending=0 on=1 keep=1$",
+        "note": "nothing dead after a minute (product check: a FAIL)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": ["desimrefs"]
+        },
+        "mustMatch": " kept-bodies=[1-9][0-9]* ",
+        "hollow": "no running situation named a body the feed removed (throw_party guests are SimDescriptions until the party invites them onto the host lot, which the feed may not cloud): the keep path was not reached",
+        "note": "THE PROOF counter: kept-bodies >= 1 (kDhKept). A miss is HOLLOW (setup not reached), not a keep failure"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "no lot left out after the reload"
+      }
+    ],
+    "regexCases": {
+      "^desimrefs: census .* on=1 keep=1$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=1"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=1"
+        ]
+      },
+      "^desimrefs: census .* pending=0 on=1 keep=1$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=6 gone=0 load=3 kept-bodies=0 errors=0 pending=0 on=1 keep=1"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=1",
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=1"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* [|] sims=[1-9][0-9]* .* errors=0 pending=0 on=1 keep=1$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=1",
+          "desimrefs: census dead=0 household-left=1 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=HouseParty.Guests:1 | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=34 stored=0 roster=no where=- | sims=6 fade=0 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=0 load=0 kept-bodies=0 errors=0 pending=2 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* roster=ok .* errors=0 pending=0 on=1 keep=1$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=9 household-left=0 stored-refs=3 running-refs=0 timers=6 situations=41 stored=7 roster=ok where=WelcomeWagonSituation.Wagon:2,HouseParty.Host:1,ActiveTimerNode.mOwner(no alarm owner):6 | sims=0 fade=0 timer-ends=0 gone=0 load=0 kept-bodies=0 errors=0 pending=0 on=0 keep=1",
+          "desimrefs: census dead=0 household-left=1 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=HouseParty.Guests:1 | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=34 stored=0 roster=no where=- | sims=6 fade=0 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=1"
+        ]
+      },
+      "^desimrefs: census dead=0 household-left=0 .* kept-bodies=[1-9][0-9]* errors=0 pending=0 on=1 keep=1$": {
+        "match": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=2 errors=0 pending=0 on=1 keep=1"
+        ],
+        "noMatch": [
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=2 errors=0 pending=0 on=1 keep=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "far-gapb-liveness-sv",
+    "bug": "clouding gap tests B 2026-12-19: kFarSimFloor and kFarSimVisitT4 (ON) are required by no job: only regexCases name the liveness hour line",
+    "fix": "none (test): Liveness.cs hourly liveness hour line, floor (short, wakeT4/wakeT3) and visit (vWakes/vPush) counters",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-19). far-away-sv prefix (far stack on, SV, Sunday 11:00) with farsimfloor and farsimvisitt4 ON, farsimaway off, kFarSimFloorCount raised to 60 so the floor is always short near the viewer; 4 sim hours across the venue hours. The hourly liveness hour line must show checks, short and a wake or push (floor) and a visit draw. HOLLOW (FAIL on the missing line) when a counter stays 0.",
+    "expect": "liveness hour: checks >= 1, short >= 1, wakeT4 or wakeT3 >= 1, vDraws >= 1; errors 0 player 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-away"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": false
+        },
+        "waitS": 1,
+        "note": "far stack on; floor and visit ON (the pair under test), away off, npcpartyhost on"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kFarSimFloorCount",
+          "value": 60
+        },
+        "waitS": 1,
+        "note": "floor target 60 (default 8): the count near the viewer is always short"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Sunday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "Sunday 11:00: no work or school shift, venues open, EA allows visits"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 240,
+        "note": "sim hour 1 of 4: the hour line is written at each hour change"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 240,
+        "note": "sim hour 2 of 4: the hour line is written at each hour change"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 240,
+        "note": "sim hour 3 of 4: the hour line is written at each hour change"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 240,
+        "note": "sim hour 4 of 4: the hour line is written at each hour change"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice after the floor wakes"
+      }
+    ],
+    "regexCases": {
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=12 held=3 far=2 nobody=0 twice=0 x"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=12 held=3 far=2 nobody=0 twice=1 x"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-gapb-farwake-bp",
+    "bug": "clouding gap tests B 2026-12-19: kUnloadDesimFarWake (ON) wake-cld and kUnloadDesimFarBlock (OFF) at-home are only matched as /\\d+ (a 0 passes)",
+    "fix": "none (test): FarSimT4.cs Ft4Frame wake-cld counter 6275; FarTake.cs UhState at-home counter 6276. New harness ops cloudedborn farnpc-visit and farview (FarTake.cs, test only, no switch)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-19). clouded-desimfar-bp with unloaddesimfarblock ON (patch) and farnpc-visit (farnpc plus one visitor moved onto the same lot): recloud-npc takes both. The visitor is held at its home (at-home >= 1). farview points the camera at the clouded lot: the resident take wakes on the 250 m radius (wake-cld >= 1). HOLLOW (FAIL on [1-9]) when the lot had no resident take or no visitor was found.",
+    "expect": "farstate wake-cld=True/N with N>=1 and at-home=True/N with N>=1; order-bad 0 errors=0",
+    "regexCases": {
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=0 pending=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=0 pending=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False offered=0"
+        ]
+      },
+      "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0( farfirst=(?:True|False) wake-cld=(?:True|False)/[0-9]+ at-home=(?:True|False)/[0-9]+ npc-homes=(?:True|False) listed=[0-9]+ load-held=[0-9]+)?$": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=False kept=4 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=0 order-bad=1",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=0 held=0 refused scope=1 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=0 must0=0 errors=0 inflight=0 ordered=0 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=1 pending=1 held=1 refused scope=0 excl=0 age-career=0 seen=0 timeouts=0 cancels=0 confirms=1 must0=1 errors=0 inflight=0 ordered=1 order-bad=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=1 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=01 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
+          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
+          "clouded-desim: farnpc none (no NPC home)"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: begun recloud",
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "^clouded-desim: state fades=[0-9]+ ": {
+        "match": [
+          "clouded-desim: state fades=0 stashed=0 restored=0 beds=0 walks=0 kinds=-"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "wake-cld=True/[1-9][0-9]*": {
+        "match": [
+          "x wake-cld=True/2 at-home=True/1 npc"
+        ],
+        "noMatch": [
+          "x wake-cld=True/0 at-home=True/1 npc",
+          "x wake-cld=False/3 at-home=False/0 npc"
+        ]
+      },
+      "at-home=True/[1-9][0-9]*": {
+        "match": [
+          "x wake-cld=True/0 at-home=True/1 npc"
+        ],
+        "noMatch": [
+          "x wake-cld=True/2 at-home=True/0 npc",
+          "x at-home=False/0 npc"
+        ]
+      },
+      "^clouded-desim: farview lot=0x[0-9A-F]{16}$": {
+        "match": [
+          "clouded-desim: farview lot=0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "clouded-desim: farview none (farnpc-visit first)"
+        ]
+      },
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
+        "match": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
+        ],
+        "noMatch": [
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "unloaddesimfarblock": true,
+          "unloaddesimfarwake": true
+        },
+        "waitS": 2,
+        "note": "docs/410 S1: farsimoneinst + farsimnraas are far-first gate inputs; docs/385 gate: far stack on (farsim, farsimt3, farhold, farsimt4; shadow off); unloaddesimfar + unloaddesim are on in the package"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "switch read-back: the hand-off gate is open (unloaddesimfar, unloaddesim, cloudedborn, farsimt4 chain, [Far] Surface=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc-visit"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$",
+        "hollow": "no resident take on the lot: placed=moved or visitor=none (a moved NPC is a visitor, held at home, wake-cld stays 0)",
+        "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "the NPC home re-clouds: ClearArea offers the NPC to far-Sim first (far-take), the lot answers \"far in flight\" until far-confirm, then the page-out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^clouded-desim: far state on=True gate=open save-keep=(?:True|False) kept=[0-9]+ offered=[1-9][0-9]* pending=[1-9][0-9]* held=[1-9][0-9]* refused scope=[0-9]+ excl=[0-9]+ age-career=[0-9]+ seen=[0-9]+ timeouts=0 cancels=[0-9]+ confirms=[1-9][0-9]* must0=0 errors=0 inflight=0 ordered=[1-9][0-9]* order-bad=0( farfirst=(?:True|False) wake-cld=(?:True|False)/[0-9]+ at-home=(?:True|False)/[0-9]+ npc-homes=(?:True|False) listed=[0-9]+ load-held=[0-9]+)?$",
+        "note": "order rule: far took >= 1 Sim, every take confirmed while its lot was still loaded (ordered >= 1, order-bad 0), no timeout to the stub, household never offered (scope 0, must0 0), errors 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "at-home=True/[1-9][0-9]*",
+        "hollow": "no visitor was held at its home (the take path was not reached)",
+        "note": "kUnloadDesimFarBlock proof: the visitor was held at its home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farview"
+          ]
+        },
+        "mustMatch": "^clouded-desim: farview lot=0x[0-9A-F]{16}$",
+        "note": "the camera on the clouded lot: a viewer within 250 m of the held take"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "wake-cld=True/[1-9][0-9]*",
+        "hollow": "no clouding take woke on the 250 m radius (no resident take was held, or the viewer never came within it)",
+        "waitS": 3,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "wake-cld=True/[1-9][0-9]*"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "no clouding take woke on the 250 m radius", "sameMaxS": 60
+        },
+        "note": "kUnloadDesimFarWake proof: a clouding take woke on the clouding radius"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimstate"
+          ]
+        },
+        "soft": true,
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: state fades=[0-9]+ ",
+        "note": "stub coverage (Sims far refused); informational"
+      }
+    ]
   }
 ]

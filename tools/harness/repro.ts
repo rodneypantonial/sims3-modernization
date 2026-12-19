@@ -23,6 +23,7 @@ import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry, verdictFail } from './fixes-require.ts';
 import { armWait, classifyRefusal, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
 import { npcLedger } from './npc-ledger.ts';
@@ -262,6 +263,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow
     : await ag(s.cmd, args, s.timeoutS);
   let resL = res0;
   for (let i = 0; loadNotSent(s.cmd, resL) && i < 24; i++) {
@@ -294,9 +296,9 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does
-  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = (s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
-  const walkHollow = (s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error));
-  if (!res.ok && !s.optional && !s.until) { if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));", "const walkHollow = false;"]
+  const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free') && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
   // otherwise the `left 0` race: re-read while the fill drains (mustMatchRetry, master 5d1037613)

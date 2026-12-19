@@ -287,6 +287,33 @@ namespace Ts3Fixes
             sRcNpcPrepared = 0;
             return "clouded-desim: farnpc " + at + " none eligible";
         }
+        // harness "cloudedborn farnpc-visit" / "farview" (repro clouded-gapb-farwake-bp; test only, no switch, never a game path): farnpc, then one more
+        // eligible unseen NPC whose home is another lot is moved onto the same lot (a visitor: unloaddesimfarblock holds it at its home); farview points the
+        // camera at that lot (the approach that wakes a held clouding take on the 250 m radius, unloaddesimfarwake).
+        static ulong sUhViewLot;
+        static string UhPlaceNpcVisit()
+        {
+            string r = UhPlaceNpc();
+            Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
+            if (lot == null) return r;
+            sUhViewLot = lot.LotId;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                Lot home = null;
+                try { home = s.SimDescription.LotHome; } catch (Exception) { }
+                if (!UhEligible(s) || s.LotCurrent == lot || home == null || home == lot || !TownieUnseen(s, null)) continue;
+                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                s.SetPosition(lot.EntryPoint());
+                return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+            }
+            return r + " visitor=none";
+        }
+        static string UhWakeView()
+        {
+            if (sUhViewLot == 0) return "clouded-desim: farview none (farnpc-visit first)";
+            CameraController.FocusOnLot(sUhViewLot, 20f, 45f, 0f);
+            return "clouded-desim: farview lot=0x" + sUhViewLot.ToString("X16");
+        }
         // harness "cloudedborn npchome-fartake[-poll]" (repro save-mbx-npchome-sv; test only, no switch, never a game path): far-takes
         // every NPC Sim that lives on or stands on ONE NPC home, so the first save finds the home with no Sim on it and none
         // referring to it (UD.NpcHomeLift). The home: occupied by a non-household, past R_far + gap of every viewer, not near any
