@@ -52,3 +52,15 @@ Base dev `bugfix/gapb2-recskip-homesat-1219` 17bfc6d90 (has FpIdle fix e271d3961
   `far gate closed \(first missing stood down\)`, and the 3 claims-tied `far repro check: as expected: ...` requires (likely harness-printed: grep tools/harness).
 - Still to do: steps 3-4 of the brief (build, builds.json, queue clouding-gap2-rerun2-1219.json + dry run, fix-ledger, docs/405, PLAN, push, PR #3 post).
   gap2-far-away was still running in the chain at 23:xx: include it only if verdict says FAIL.
+
+## 12-19 night, agent 3
+- Done: recloud-free.ts busy-slot wait (cd370dddf), destroy-gate step maxS 180; festival second 0:00 jump + bounded
+  kick=0/window=0 wait (31d4d2adb).
+- Log-pattern audit [verified by source grep]: all live, built by format/concat: `born manifest-%s` / `born mark-%s` /
+  `saveload defer-list-%s` ("fail"), `saveload source snapshot %s` ("FAILED"), `%s clouded: saveload source recorder` ("SKIP"),
+  `saveload defer-match %s` (clouded.cpp); `reserve-refused no-ids=%ld full=%ld`; `"cloudedborn: mark replays world-builder data " + ...`
+  (CloudedBorn.cs:592); DrLog `"desimreturn: " + "make failed sim="` (DesimReturn.cs:181, DiagLine adds `ts3fixes: `);
+  `"far repro check: " + "as expected: " + st` (FarReproChecks.cs:51/195). Dead, left unchanged: queue logForbid
+  `far gate closed \(first missing stood down\)` on gap2-claims-tied (no source prints it any more; the current text is
+  `(far gate closed)` in CloudedSaveLoad.cs:613; liveness-ratio.ts reads it as the old gate line). Harmless (a forbid that never
+  matches); not in the two fixed repros, so not touched.
