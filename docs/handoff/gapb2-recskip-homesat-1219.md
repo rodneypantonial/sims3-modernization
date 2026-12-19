@@ -33,3 +33,17 @@ Queue dry run: `node tools/harness/queue.ts tools/harness/queues/clouding-gap-b2
 - Build `ts3fixes.package.gapb2-rerun2-1219-ea169`; queue clouding-gap-b2-rerun2-1219 repinned, homesatload proof now candidates=0 born=0 left=0 + no base camp mark. Dry run exit 0.
 - Left: selftest-all --base 75a37317a, gate, chain --after gapb2-rerun-1219.
 
+
+## Update 12-19 late: unknown-household deed lots (WIP, NOT BUILT)
+- Check 1 [verified, code]: with the active household unknown, the mark gate (both switch paths) still marked community lots and
+  (switch ON) empty homes even when a household holds a deed on them: `hhLot` was computed only with hh known. Fix: CbHomeGate asks
+  `AnyHhDeedHolds` (HouseholdDeeds.cs, any household's deed; no list or throw = yes) while unknown; MarkHomeGate / MarkGate return
+  kHomeUnknownHh for such a lot (kHome when known). Plain community lots and deed-free empty homes still mark (§216 design; held gate after).
+  Mutants `mark/homes: deed lot born while household unknown` killed; householdexempt 137/137, exit 0.
+- Check 2: 11 scope-site FAILs. 6 pre-existing on 75a37317a (CloudedGapsA2.cs 4, CloudedCatchUpCoop.cs 2; base selftest exit 1, so the
+  incremental selftest-all/gate WOULD fail); 5 introduced on this line (Liveness.cs LgForce/LgForcePick, gapb branch). All reviewed
+  (TlHousehold / UdPlayer / ForceMay exemptions present) and registered in sites.json.
+- Left (next agent): build `ts3fixes.package.gapb2-rerun3-1219-ea169` (EA 1.69 refs, as 17bfc6d90), builds.json row naming the lane,
+  repin tools/harness/queues/clouding-gap-b2-rerun2-1219.json, dry run exit 0; then steps 3-4 of the brief (selftest-all --base 75a37317a,
+  gate, push, chain --after gapb2-rerun-1219, autoshare, PR #3 note). Risk: an unplaceable deed object (HhDeedLot known=false) makes
+  every lot count as the household's while unknown -> fewer lots born at world-file loads (safe direction; watch the mark line counts).
