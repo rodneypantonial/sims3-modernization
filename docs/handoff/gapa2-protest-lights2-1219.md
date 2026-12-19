@@ -34,3 +34,20 @@ No code changed yet. Triage done, fixes below are not written.
 Rerun queue tools/harness/queues/clouding-gap-a2-rerun3-1219.json (2 jobs). Package gapa2-timeportal-1219-ea169 only if
 the protest fix is not in; with it: new EA 1.69 build (TS3_REF_DIR=game-copy/assemblies-ea169, builds.ts add). fix-ledger,
 docs/405 pre-mortem, regexCases, dry run, selftest-all --base 75a37317a, gate, chain --after gapa2-timeportal-1219.
+
+## 12-20 night pass 2 (stopped at the context cap; no code written, design ready)
+Task 1 design (protest props out of the born compare):
+- [verified, IL ea169 Sims3GameplaySystems] `ImprovedProtestSituation.StoreSetupObjects(Jig fromSetup, List<IGameObject> objects)`
+  sets private `mSetupJig`, private `mObjects`, `mPodium = mObjects[0] as IPodium`; public getters `SetupJig`, `Podium`;
+  `DestroySetupObjects()` removes them. Called by `StartImprovedProtest` (slots kPodiumSlot, kBannerSlot, kBarrelSlot1/2).
+  Lot lookup: public static `ImprovedProtestSituation.FindProtest(Lot)` (already used in CloudedGapsA2.cs:125, Batch590Logic.cs:73).
+- Hook point: CbJudge (CloudedBorn.cs ~2369, after `CbLeftDuringWait(id, st)`): new `CbSitProps(lot, k, st)` drops from
+  st.Ids/Classes/Lv (index-aligned, as CbLeftDuringWait adds them), st.Count--, then `st.Census = CloudedCore.ClassCensus(st.Classes)`;
+  worth: subtract the object's worth the way CbStateMk adds it (check CbStateMk before writing). Returns "Podium,ProtestBanner" or "".
+- "After the page-in": add `public Dictionary<ulong,bool> SitPre` to CbCheck (CloudedBorn.cs:1638), filled where `k.WbdPre` is
+  (~1700) with the protest's owned ids (mObjects via reflection FieldInfo + SetupJig) at check start. Exclude only ids owned at judge,
+  NOT in SitPre and NOT in the mark ids (sCiMark[id]). Pure helper in CloudedCore: `SitPropsOut(List<ulong> now, owned, pre, mark)`
+  -> indexes to drop; selftest cases in tools/selftest/cloudedcensus/CloudedCensusTest.cs (owned+new excluded; same class not
+  owned still differs; owned but in pre kept; owned but in mark kept) + `// mutant:` lines.
+- Log: append ` situation-props=<classes>` to the `cloudedborn: pagein ...` line (2423) and the differs line when non-empty.
+Task 2 (holidaylights) and 3 (build, queue rerun3, fix-ledger, docs/405, PLAN) not started. Handoff steps above still apply.
