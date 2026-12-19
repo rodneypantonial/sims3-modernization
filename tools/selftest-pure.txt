@@ -265,6 +265,7 @@ tools/default-branch.ts SLOW
 tools/exe-addr-map.ts SLOW
 tools/exe-port-diff.ts SLOW
 tools/harness/age-report.ts SLOW
+tools/harness/agent-pin.ts SLOW
 tools/harness/arm-ms.ts SLOW
 tools/harness/atlas-set.ts SLOW
 tools/harness/backup-docs.ts SLOW

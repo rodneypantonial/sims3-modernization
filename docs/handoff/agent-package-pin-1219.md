@@ -19,5 +19,7 @@ Known limit: a queue.ts that is killed leaves the pinned package in build/, and 
 
 ## For the agent after that
 
-Item 5 is done. Left: `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --base merge/rc1219d-prep-1219`.
+selftest-all on 2b31186b3 (2026-12-19) ran no check: `UNCLASSIFIED tools/harness/agent-pin.ts`. Fixed: the file is listed SLOW in `tools/selftest-pure.txt`. PURE does not fit (a 60 s cap on the child cycle.ts). The tool suggested TIMING only because of `Date.now()` in the hot plugin name of build-agent.ts, which the check replaces with a stub; that line now carries a `selftest-slow-ok` mark. A lane run defers TIMING checks, so SLOW keeps this check in lane runs.
+
+Item 5 is done. Left: `node tools/selftest-all.ts` and `node tools/harness/gate-check.ts --branch bugfix/agent-package-pin-1219 --base dev/merge/rc1219d-prep-1219`.
 `bugfix/clouding-gap-rerun-1219` and `test/clouding-gap-forced-1219` contain f255df74c and need this follow-up. Repeat `git merge-tree --write-tree <branch> HEAD` on the final head.
