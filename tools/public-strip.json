@@ -53,7 +53,7 @@
       ],
       [
         "agent scratch folder",
-        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news)\\.ts$)"
+        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news|selftest-scope-guard)\\.ts$)"
       ]
     ]
   },
@@ -281,23 +281,6 @@
         ],
         [
           "^for \\(const cmd of \\['gif_begin'.*\\r?\\n",
-          ""
-        ]
-      ]
-    },
-    {
-      "file": "tools/selftest-pure.txt",
-      "replace": [
-        [
-          "^tools/harness/repro-gif\\.ts TIMING\\r?\\n",
-          ""
-        ],
-        [
-          "^tools/mts-helper/.*\\r?\\n",
-          ""
-        ],
-        [
-          "^[.]claude/hooks/night-ask-guard[.]ts SLOW\\r?\\n",
           ""
         ]
       ]
