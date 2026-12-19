@@ -257298,6 +257298,6728 @@
     }
   },
   {
+    "id": "srm3-savefail-nm",
+    "bug": "a script task the game marks failed at save (TaskStateCollection.WriteTask Failed) resets a household Sim at every load (docs/handoff/srm3-savefail-1220.md)",
+    "fix": "none here: no mods of ours; makes 30 saves SvFail-nm-NN in one game load, read offline with tools/harness/srm3-scan.ts",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Same setup as save-removal-timers-make-van (household, four plants, platter, pregnancy, Tend Garden) plus a bed, then 30 saves under new names at different moments. Setup shortcut, not play. Every step after the census is optional; only a save that cannot be made fails the job. presave_dump logs per Sim what it does at each save.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "near": "home"
+        },
+        "optional": true,
+        "waitS": 3,
+        "max": 300,
+        "note": "a bed on the home lot so one save can be taken while a Sim sleeps"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 01 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-01"
+        },
+        "waitS": 3,
+        "note": "save 01 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 02 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-02"
+        },
+        "waitS": 3,
+        "note": "save 02 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 03 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-03"
+        },
+        "waitS": 3,
+        "note": "save 03 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 04 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-04"
+        },
+        "waitS": 3,
+        "note": "save 04 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 05 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-05"
+        },
+        "waitS": 3,
+        "note": "save 05 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 06 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-06"
+        },
+        "waitS": 3,
+        "note": "save 06 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 07 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-07"
+        },
+        "waitS": 3,
+        "note": "save 07 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 08 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-08"
+        },
+        "waitS": 3,
+        "note": "save 08 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 09 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-09"
+        },
+        "waitS": 3,
+        "note": "save 09 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 10 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-10"
+        },
+        "waitS": 3,
+        "note": "save 10 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 11 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-11"
+        },
+        "waitS": 3,
+        "note": "save 11 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 12 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-12"
+        },
+        "waitS": 3,
+        "note": "save 12 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 13 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-13"
+        },
+        "waitS": 3,
+        "note": "save 13 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 14 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-14"
+        },
+        "waitS": 3,
+        "note": "save 14 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 15 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-15"
+        },
+        "waitS": 3,
+        "note": "save 15 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 16 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-16"
+        },
+        "waitS": 3,
+        "note": "save 16 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 17 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-17"
+        },
+        "waitS": 3,
+        "note": "save 17 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 18 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-18"
+        },
+        "waitS": 3,
+        "note": "save 18 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 19 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-19"
+        },
+        "waitS": 3,
+        "note": "save 19 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 20 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-20"
+        },
+        "waitS": 3,
+        "note": "save 20 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 21 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-21"
+        },
+        "waitS": 3,
+        "note": "save 21 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 22 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-22"
+        },
+        "waitS": 3,
+        "note": "save 22 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 23 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-23"
+        },
+        "waitS": 3,
+        "note": "save 23 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 24 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-24"
+        },
+        "waitS": 3,
+        "note": "save 24 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 25 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-25"
+        },
+        "waitS": 3,
+        "note": "save 25 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 26 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-26"
+        },
+        "waitS": 3,
+        "note": "save 26 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 27 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-27"
+        },
+        "waitS": 3,
+        "note": "save 27 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 28 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-28"
+        },
+        "waitS": 3,
+        "note": "save 28 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 29 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-29"
+        },
+        "waitS": 3,
+        "note": "save 29 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 30 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-nm-30"
+        },
+        "waitS": 3,
+        "note": "save 30 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "30 saves SvFail-nm-01...30 written; srm3-scan.ts counts failed tasks in them"
+  },
+  {
+    "id": "srm3-savefail-v35",
+    "bug": "a script task the game marks failed at save (TaskStateCollection.WriteTask Failed) resets a household Sim at every load (docs/handoff/srm3-savefail-1220.md)",
+    "fix": "none here: released v0.3.5; makes 30 saves SvFail-v35-NN in one game load, read offline with tools/harness/srm3-scan.ts",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Same setup as save-removal-timers-make-van (household, four plants, platter, pregnancy, Tend Garden) plus a bed, then 30 saves under new names at different moments. Setup shortcut, not play. Every step after the census is optional; only a save that cannot be made fails the job. presave_dump logs per Sim what it does at each save.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "near": "home"
+        },
+        "optional": true,
+        "waitS": 3,
+        "max": 300,
+        "note": "a bed on the home lot so one save can be taken while a Sim sleeps"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "note": "a household Sim is busy while the game saves"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 01 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-01"
+        },
+        "waitS": 3,
+        "note": "save 01 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 02 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-02"
+        },
+        "waitS": 3,
+        "note": "save 02 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 03 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-03"
+        },
+        "waitS": 3,
+        "note": "save 03 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 04 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-04"
+        },
+        "waitS": 3,
+        "note": "save 04 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 05 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-05"
+        },
+        "waitS": 3,
+        "note": "save 05 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 06 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-06"
+        },
+        "waitS": 3,
+        "note": "save 06 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 07 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-07"
+        },
+        "waitS": 3,
+        "note": "save 07 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 08 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-08"
+        },
+        "waitS": 3,
+        "note": "save 08 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 09 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-09"
+        },
+        "waitS": 3,
+        "note": "save 09 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 10 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-10"
+        },
+        "waitS": 3,
+        "note": "save 10 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 11 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-11"
+        },
+        "waitS": 3,
+        "note": "save 11 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 12 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-12"
+        },
+        "waitS": 3,
+        "note": "save 12 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 13 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-13"
+        },
+        "waitS": 3,
+        "note": "save 13 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 14 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-14"
+        },
+        "waitS": 3,
+        "note": "save 14 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 15 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-15"
+        },
+        "waitS": 3,
+        "note": "save 15 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 16 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-16"
+        },
+        "waitS": 3,
+        "note": "save 16 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 17 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-17"
+        },
+        "waitS": 3,
+        "note": "save 17 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 18 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-18"
+        },
+        "waitS": 3,
+        "note": "save 18 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 19 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-19"
+        },
+        "waitS": 3,
+        "note": "save 19 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 20 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-20"
+        },
+        "waitS": 3,
+        "note": "save 20 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 21 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-21"
+        },
+        "waitS": 3,
+        "note": "save 21 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 22 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-22"
+        },
+        "waitS": 3,
+        "note": "save 22 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 23 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-23"
+        },
+        "waitS": 3,
+        "note": "save 23 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 24 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-24"
+        },
+        "waitS": 3,
+        "note": "save 24 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 25 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-25"
+        },
+        "waitS": 3,
+        "note": "save 25 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 26 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-26"
+        },
+        "waitS": 3,
+        "note": "save 26 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 27 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-27"
+        },
+        "waitS": 3,
+        "note": "save 27 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 28 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-28"
+        },
+        "waitS": 3,
+        "note": "save 28 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 29 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-29"
+        },
+        "waitS": 3,
+        "note": "save 29 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 30 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-v35-30"
+        },
+        "waitS": 3,
+        "note": "save 30 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "30 saves SvFail-v35-01...30 written; srm3-scan.ts counts failed tasks in them"
+  },
+  {
+    "id": "srm3-savefail-rc4",
+    "bug": "a script task the game marks failed at save (TaskStateCollection.WriteTask Failed) resets a household Sim at every load (docs/handoff/srm3-savefail-1220.md)",
+    "fix": "none here: v0.3.6 rc4b; makes 30 saves SvFail-rc4-NN in one game load, read offline with tools/harness/srm3-scan.ts",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Same setup as save-removal-timers-make-van (household, four plants, platter, pregnancy, Tend Garden) plus a bed, then 30 saves under new names at different moments. Setup shortcut, not play. Every step after the census is optional; only a save that cannot be made fails the job. presave_dump logs per Sim what it does at each save.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "near": "home"
+        },
+        "optional": true,
+        "waitS": 3,
+        "max": 300,
+        "note": "a bed on the home lot so one save can be taken while a Sim sleeps"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "a household Sim is busy while the game saves; optional: rc4b 12-20 met a dormant plant here (EA refuses Tend Garden), which stopped the whole job; scan shows if a tend task ever ran"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 01 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-01"
+        },
+        "waitS": 3,
+        "note": "save 01 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 02 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-02"
+        },
+        "waitS": 3,
+        "note": "save 02 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 03 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-03"
+        },
+        "waitS": 3,
+        "note": "save 03 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 04 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-04"
+        },
+        "waitS": 3,
+        "note": "save 04 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 05 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-05"
+        },
+        "waitS": 3,
+        "note": "save 05 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 06 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-06"
+        },
+        "waitS": 3,
+        "note": "save 06 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 07 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-07"
+        },
+        "waitS": 3,
+        "note": "save 07 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 08 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-08"
+        },
+        "waitS": 3,
+        "note": "save 08 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 09 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-09"
+        },
+        "waitS": 3,
+        "note": "save 09 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 10 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-10"
+        },
+        "waitS": 3,
+        "note": "save 10 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 11 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-11"
+        },
+        "waitS": 3,
+        "note": "save 11 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 12 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-12"
+        },
+        "waitS": 3,
+        "note": "save 12 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 13 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-13"
+        },
+        "waitS": 3,
+        "note": "save 13 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 14 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-14"
+        },
+        "waitS": 3,
+        "note": "save 14 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 15 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-15"
+        },
+        "waitS": 3,
+        "note": "save 15 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 16 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-16"
+        },
+        "waitS": 3,
+        "note": "save 16 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 17 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-17"
+        },
+        "waitS": 3,
+        "note": "save 17 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 18 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-18"
+        },
+        "waitS": 3,
+        "note": "save 18 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 19 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-19"
+        },
+        "waitS": 3,
+        "note": "save 19 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 20 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-20"
+        },
+        "waitS": 3,
+        "note": "save 20 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 21 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-21"
+        },
+        "waitS": 3,
+        "note": "save 21 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 22 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-22"
+        },
+        "waitS": 3,
+        "note": "save 22 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 23 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-23"
+        },
+        "waitS": 3,
+        "note": "save 23 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 24 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-24"
+        },
+        "waitS": 3,
+        "note": "save 24 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 25 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-25"
+        },
+        "waitS": 3,
+        "note": "save 25 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 26 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-26"
+        },
+        "waitS": 3,
+        "note": "save 26 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 27 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-27"
+        },
+        "waitS": 3,
+        "note": "save 27 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 28 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-28"
+        },
+        "waitS": 3,
+        "note": "save 28 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 29 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-29"
+        },
+        "waitS": 3,
+        "note": "save 29 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 30 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-rc4-30"
+        },
+        "waitS": 3,
+        "note": "save 30 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "30 saves SvFail-rc4-01...30 written; srm3-scan.ts counts failed tasks in them"
+  },
+  {
+    "id": "srm3-savefail-fix",
+    "bug": "a script task the game marks failed at save (TaskStateCollection.WriteTask Failed) resets a household Sim at every load (docs/handoff/srm3-savefail-1220.md)",
+    "fix": "none here: v0.3.6 rc4b plus the unsavable-frames fix (bugfix/unsavable-frames-rc4-1220); makes 30 saves SvFail-fix-NN in one game load, read offline with tools/harness/srm3-scan.ts",
+    "save": "Baseline-BP",
+    "memory": false,
+    "note": "Same setup as save-removal-timers-make-van (household, four plants, platter, pregnancy, Tend Garden) plus a bed, then 30 saves under new names at different moments. Setup shortcut, not play. Every step after the census is optional; only a save that cannot be made fails the job. presave_dump logs per Sim what it does at each save.",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "note": "popups cleared as they open; no forced speed (repro.ts starts at ultra)"
+      },
+      {
+        "cmd": "test_env",
+        "setup": true,
+        "args": {
+          "mode": "fixed",
+          "season": "summer",
+          "moon_phase": 4,
+          "weather_hours": 72
+        },
+        "waitS": 5,
+        "note": "Baseline-BP is in winter: frost makes plants dormant, so nothing would grow in any arm (Baseline-BP-Spring holds our hook names, so it cannot be the base)"
+      },
+      {
+        "cmd": "set_speed",
+        "setup": true,
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "test_env",
+          "args": {
+            "mode": "read"
+          },
+          "all": [
+            {
+              "path": "temperature",
+              "atLeast": 35
+            },
+            {
+              "path": "snow_level",
+              "equals": "None"
+            },
+            {
+              "path": "weather",
+              "equals": "Sunny"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "warm up as make-spring-bp does"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 3,
+        "note": "normal speed while the census is read"
+      },
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "SaveRm",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Gale",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": []
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "SaveRm",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": []
+            }
+          ]
+        },
+        "timeoutS": 60,
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "SaveRm"
+        },
+        "timeoutS": 60,
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "same clock in every arm, daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "nobody harvests, eats or cleans up what is counted"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs, else EA refuses Tend Garden"
+      },
+      {
+        "cmd": "setup_sims",
+        "setup": true,
+        "args": {
+          "sims": [
+            "Gale SaveRm",
+            "Bo SaveRm"
+          ],
+          "near": "@household.LotHome",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "waitS": 10,
+        "note": "EA teleport to the middle of the home lot: after switch_household both stand on the street (removal1-1214, 2026-12-14: garden_plant refused, the selected Sim is on no lot)"
+      },
+      {
+        "cmd": "garden_plant",
+        "setup": true,
+        "args": {
+          "tiles": [
+            [
+              5,
+              5
+            ],
+            [
+              7,
+              5
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              7,
+              7
+            ]
+          ],
+          "seed": "Tomato",
+          "weeds": true,
+          "skill": 3
+        },
+        "max": 1500,
+        "waitS": 2,
+        "note": "four plants on the home lot; weeds so that Tend Garden has work"
+      },
+      {
+        "cmd": "add_platter",
+        "setup": true,
+        "args": {
+          "near": "@sim",
+          "forward": 1.2,
+          "right": 0,
+          "recipe": "MacAndCheese"
+        },
+        "max": 300,
+        "waitS": 1,
+        "note": "a group meal; EA sets its spoil alarm 10 Sim hours ahead"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "food made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@type:ServingContainerGroup.CookingProcess.IsSpoiled"
+        },
+        "mustMatch": "^false$",
+        "note": "the meal nearest to the selected Sim is fresh"
+      },
+      {
+        "cmd": "pregnancy_advance",
+        "setup": true,
+        "args": {
+          "sim": "Gale SaveRm",
+          "partner": "Bo SaveRm",
+          "to": "pregnant"
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "starts the pregnancy with its hourly alarm"
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "max": 400,
+        "note": "pregnancy made"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "@household.AllActors[0].FullName"
+        },
+        "mustMatch": "Gale SaveRm",
+        "note": "the next steps act on the mother"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            23
+          ]
+        },
+        "waitS": 2,
+        "note": "the stage changes at hour 24 and 32 in the normal order"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 24"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            31
+          ]
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.HourlyCallback",
+          "args": []
+        },
+        "waitS": 2,
+        "note": "hour 32"
+      },
+      {
+        "cmd": "reflect_call",
+        "setup": true,
+        "args": {
+          "path": "@household.AllActors[0].SimDescription.Pregnancy.SetHourOfPregnancy",
+          "args": [
+            60
+          ]
+        },
+        "waitS": 2,
+        "note": "contractions about 10 h and the birth about 12 h later, after the food has gone bad"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "near": "home"
+        },
+        "optional": true,
+        "waitS": 3,
+        "max": 300,
+        "note": "a bed on the home lot so one save can be taken while a Sim sleeps"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant0",
+          "interaction": "tend garden"
+        },
+        "waitS": 4,
+        "optional": true,
+        "note": "a household Sim is busy while the game saves; optional: rc4b 12-20 met a dormant plant here (EA refuses Tend Garden), which stopped the whole job; scan shows if a tend task ever ran"
+      },
+      {
+        "cmd": "save_census",
+        "args": {},
+        "max": 200000,
+        "waitS": 1,
+        "until": {
+          "cmd": "save_census",
+          "args": {},
+          "all": [
+            {
+              "path": "household_plants",
+              "equals": 4
+            },
+            {
+              "path": "household_plants_no_alarm",
+              "equals": 0
+            },
+            {
+              "path": "plants_double",
+              "equals": 0
+            },
+            {
+              "path": "household_food_spoil_alarms",
+              "atLeast": 1
+            },
+            {
+              "path": "pregnant",
+              "matches": "\\{(?=[^{}]*\"sim\":\"Gale SaveRm\")(?=[^{}]*\"household\":true)(?=[^{}]*HourlyCallback)[^{}]*\"hours_left\":1[12][,}]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "census before the save: all four plants, the meal and the pregnancy have their alarm"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 01 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-01"
+        },
+        "waitS": 3,
+        "note": "save 01 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 02 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-02"
+        },
+        "waitS": 3,
+        "note": "save 02 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 03 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-03"
+        },
+        "waitS": 3,
+        "note": "save 03 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 04 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-04"
+        },
+        "waitS": 3,
+        "note": "save 04 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 05 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-05"
+        },
+        "waitS": 3,
+        "note": "save 05 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 06 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-06"
+        },
+        "waitS": 3,
+        "note": "save 06 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 07 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-07"
+        },
+        "waitS": 3,
+        "note": "save 07 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 08 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-08"
+        },
+        "waitS": 3,
+        "note": "save 08 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 09 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-09"
+        },
+        "waitS": 3,
+        "note": "save 09 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 10 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-10"
+        },
+        "waitS": 3,
+        "note": "save 10 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 11 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-11"
+        },
+        "waitS": 3,
+        "note": "save 11 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 12 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-12"
+        },
+        "waitS": 3,
+        "note": "save 12 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 13 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-13"
+        },
+        "waitS": 3,
+        "note": "save 13 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 14 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-14"
+        },
+        "waitS": 3,
+        "note": "save 14 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 15 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-15"
+        },
+        "waitS": 3,
+        "note": "save 15 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 16 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-16"
+        },
+        "waitS": 3,
+        "note": "save 16 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 17 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-17"
+        },
+        "waitS": 3,
+        "note": "save 17 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 18 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-18"
+        },
+        "waitS": 3,
+        "note": "save 18 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:ServingContainerGroup",
+          "interaction": "eat"
+        },
+        "optional": true,
+        "waitS": 8
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 19 (eating at the platter): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-19"
+        },
+        "waitS": 3,
+        "note": "save 19 (eating at the platter) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant1",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 5
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 20 (tend garden again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-20"
+        },
+        "waitS": 3,
+        "note": "save 20 (tend garden again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "optional": true,
+        "waitS": 20
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 21 (fast speed, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-21"
+        },
+        "waitS": 3,
+        "note": "save 21 (fast speed, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Bo SaveRm",
+          "target": "Gale SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 22 (social again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-22"
+        },
+        "waitS": 3,
+        "note": "save 22 (social again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant2",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 23 (walking to a far plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-23"
+        },
+        "waitS": 3,
+        "note": "save 23 (walking to a far plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 24 (idle again): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-24"
+        },
+        "waitS": 3,
+        "note": "save 24 (idle again) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 25 (tend garden (already running)): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-25"
+        },
+        "waitS": 3,
+        "note": "save 25 (tend garden (already running)) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 26 (idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-26"
+        },
+        "waitS": 3,
+        "note": "save 26 (idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@plant3",
+          "interaction": "tend garden"
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 27 (walking to a plant): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-27"
+        },
+        "waitS": 3,
+        "note": "save 27 (walking to a plant) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "social",
+        "args": {
+          "sim": "Gale SaveRm",
+          "target": "Bo SaveRm",
+          "name": "Chat"
+        },
+        "optional": true,
+        "waitS": 6
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 28 (social): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-28"
+        },
+        "waitS": 3,
+        "note": "save 28 (social) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 2
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "household",
+          "motive": "energy",
+          "value": 10
+        },
+        "optional": true,
+        "waitS": 1
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        },
+        "optional": true,
+        "waitS": 12
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 29 (sleeping): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-29"
+        },
+        "waitS": 3,
+        "note": "save 29 (sleeping) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "optional": true,
+        "waitS": 10
+      },
+      {
+        "cmd": "presave_dump",
+        "args": {},
+        "optional": true,
+        "waitS": 1,
+        "note": "save 30 (woken, idle): per household Sim: interaction, posture, sleep and yield state, frames of the task the game writes"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvFail-fix-30"
+        },
+        "waitS": 3,
+        "note": "save 30 (woken, idle) under a new name"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 1,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "note": "the save is finished"
+      }
+    ],
+    "expect": "30 saves SvFail-fix-01...30 written; srm3-scan.ts counts failed tasks in them"
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
