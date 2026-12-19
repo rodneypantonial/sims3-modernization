@@ -40,3 +40,17 @@ expects on=1.
 Repro fix to do (next agent): in recloud_free for far-away-sv, retry a home on "desim in flight" / "native begin -7" within the
 same step (now retries=1, waited 3 s) instead of moving on, and prefer homes with no resident live outside (ClearArea answers
 true). Then the queue/ledger/doc/selftest/gate/push/chain list of "Open" item 3 above.
+
+## 12-20 night, agent 3: repro fix written (WIP commit, context cap)
+- Merged local `bugfix/gap2-rerun3-1219` @834bfa153 (pregnant skip, festival preload off, agent gap2-rerun3-1219-ea169 queue). dev fetch
+  needs the PERSONAL_GITHUB_TOKEN credential helper (plain fetch: "Repository not found").
+- tools/harness/recloud-free.ts: `TRANSIENT` (`native begin -7 ` / `desim kept: desim in flight N`) asks the same home again after 3 s,
+  3 tries, then rotates; new arg `settleS`: after `recloud out lot=X`, wait, and a new `recloud in-why lot=X` line rotates to the next
+  home (each home once; all tried = last answer to accept, as before). Shared `rotate()` also serves the refused-clear skip.
+  Self-check cases on real lines (job log 37, ts3native 3404/5262) + non-matching (far in flight, route cancel in flight, -3). PASS.
+- repros.json far-away-sv: 6 recloud_free steps `settleS: 15`, `maxS: 240` (step max 600).
+- Resident-location pick NOT done statically: no agent op maps the hex lot ObjectId to residents' current lot (list_sims has lot
+  name only, no home); the settle check is the empirical stand-in. No agent C# change -> reuse agent gap2-rerun3-1219-ea169.
+Next: game-copy junction; queue clouding-gap2-faraway-rerun2-1219.json (copy clouding-gap2-rerun3-1219.json pins: package
+gapa2-protest-lights3-1219-ea169, agent gap2-rerun3-1219-ea169; gateBranch bugfix/gap2-faraway2-1219; job gap2-far-away), fix-ledger,
+docs/405 line, dry run; then selftest-all --base 75a37317a, gate-check, push, chain, autoshare, PR #3 note (Open item 3).

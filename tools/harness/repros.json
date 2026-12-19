@@ -344120,7 +344120,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 1 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
@@ -344131,7 +344132,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 2 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
@@ -344142,7 +344144,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 3 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
@@ -344153,7 +344156,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 4 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
@@ -344164,7 +344168,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 5 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
@@ -344175,7 +344180,8 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 6 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
