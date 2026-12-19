@@ -447,3 +447,19 @@ Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recl
 - CanRunIntroSpawn still false at the first poll (HoursUntil(day 1 00:00) < -2 needs 02:00 of day 1; new games start 08:00): SetupIntroAlarm then re-arms EA's 10-min alarm and the op queues again after a sim hour. HOLLOW, not FAIL, if no portal within 1500 s.
 - Game 2 first poll inside [game-1 queue hour, +1 h): waits up to one sim hour; ultra speed covers it.
 - reflect_set mustMatch `^0$` on game 1 fails loud if Describe output differs.
+
+## 19. Gap A2 protest page-in compare and holiday lights re-cloud (2026-12-20, `bugfix/gapa2-protest-lights2-1219`, package `ts3fixes.package.gapa2-protest-lights3-1219-ea169` sha 16ea902a, NOT RUN)
+- Source run: clouding-gap-a2-rerun1-1219. protestpage MISMATCH: EA ImprovedProtestSituation places Podium + ProtestBanner after our protest-start page-in; the born compare counted them as extras. holidaylights HOLLOW: a legit `frozen cancel why=household`, answer lost by the repro.
+- Fix 1 (CloudedBorn.cs, CloudedCore.SitPropsOut): ids owned by the lot's protest situation (FindProtest: SetupJig + `mObjects`), absent at check start and not in the mark, leave the compare via CbSpawnOut; log ` situation-props=`. Rides `cloudedborn`, no new switch.
+- Fix 2 (CloudedGapsA2.cs): lights-out = normal re-cloud job, poll op, next candidate on a household cancel (max 5, then HOLLOW). Repro steps 15-16 changed.
+- Queue clouding-gap-a2-rerun3-1219 (gapa2-holidaylights + gapa2-protestpage), pins as rerun2 except this package; dry run exit 0. refs-resolve-check vs assemblies-ea169: 0/0/0/0. repro-loop and fix-repro-check self-checks pass.
+
+### 19.1 Static review
+- Household: SitPropsOut only removes objects the protest situation itself owns and that were created after check start; same-class objects not owned still differ. Lights retry never skips the household guard (FpoFCancel / FarLotExempt unchanged); candidates exclude TlHousehold, FarLotExempt and HhLinkedNpc lots, unknown scope counts as household.
+- CbSitOwned throws are caught: null = origin unknown, nothing dropped (fails toward reporting a difference).
+
+### 19.2 Pre-mortem
+- FindProtest returns null at judge time (situation ended): props stay in the diff, FAIL as before; the queue shows it.
+- Props were placed before the check start: in SitPre, kept (differs honestly, not hidden).
+- All 5 candidate homes cancel for household: HOLLOW with the lot list, not FAIL.
+- Re-cloud job answer text differs from the regex: mustMatch fails loud; regexCases built from real lines.
