@@ -1,6 +1,6 @@
 {
   "note": "Egypt sweep 12-19 (rc1219d, Steam): Egypt lost its only sweep queues when clouded-sweep-a-1208zf and clouded-sweep-allworlds-1208x3 were archived (b42f3efb92); world-coverage.ts found no current queue for it. Realistic play only, no cheats. Not started: a real gap, run after the gap tests.",
-  "gateBranch": "merge/rc1219d-prep-1219",
+  "gateBranch": "bugfix/clouding-gap-tests-1219",
   "stopQueueOnFail": false,
   "rewind": "off",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",

@@ -4,9 +4,67 @@
   "docs/data/clouded-holders-store-1205.csv"
  ],
  "queues": [
-  "clouded-sweep-a-1208zf",
-  "clouded-sweep-allworlds-1208x3",
-  "clouded-sweep-b-1208z"
+  "clouded-sweep-b-1208z",
+  "clouded-sweep-egypt-rc1219d-1219",
+  "clouding-gap-tests-rc1219d-1219",
+  "rc1219-A-france-fold-ea",
+  "rc1219-A-france-rcfold",
+  "rc1219-A-france-rcfold-fold2",
+  "rc1219-A-ip-fold-ea",
+  "rc1219-A-ip-rcfold",
+  "rc1219-A-ip-rcfold-fold2",
+  "rc1219-A-ipref-fold-ea",
+  "rc1219-A-ipref-rcfold",
+  "rc1219-A-ipref-rcfold-fold2",
+  "rc1219-A-mf-rcfold",
+  "rc1219-A-mf-rcfold-fold2",
+  "rc1219-A-ol-fold-ea",
+  "rc1219-A-ol-rcfold",
+  "rc1219-A-ol-rcfold-fold2",
+  "rc1219-A-su-rcfold",
+  "rc1219-A-su-rcfold-fold2",
+  "rc1219-B-bp-rcfold",
+  "rc1219-B-bp-rcfold-fold2",
+  "rc1219-B-bpfar-rcfold",
+  "rc1219-B-bpfar-rcfold-fold2",
+  "rc1219-B-ss-rcfold",
+  "rc1219-B-ss-rcfold-fold2",
+  "rc1219-C-bpvacsave-fold-ea",
+  "rc1219-C-bpvacsave-rcfold",
+  "rc1219-C-china-rcfold",
+  "rc1219-C-china-rcfold-fold2",
+  "rc1219-C-mbxguid-fold-ea",
+  "rc1219-C-mbxguid-rcfold",
+  "rc1219-C-mbxguid-rcfold-fold2",
+  "rc1219-C-travelhome-rcfold",
+  "rc1219-C-travelpageout-rcfold",
+  "rc1219-C-travelpageout-rcfold-fold2",
+  "rc1219-C-workday-fold-ea",
+  "rc1219-C-workday-rcfold",
+  "rc1219-census-ap",
+  "rc1219-census-ap-fold2",
+  "rc1219-census-ap-rb",
+  "rc1219-census-bp",
+  "rc1219-census-bp-fold2",
+  "rc1219-census-bp-rb",
+  "rc1219-census-china",
+  "rc1219-census-china-fold2",
+  "rc1219-census-china-rb",
+  "rc1219-census-france",
+  "rc1219-census-france-fold2",
+  "rc1219-census-france-rb",
+  "rc1219-census-mf",
+  "rc1219-census-mf-fold2",
+  "rc1219-census-mf-rb",
+  "rc1219-census-rv",
+  "rc1219-census-rv-rb",
+  "rc1219-census-su",
+  "rc1219-census-su-rb",
+  "rc1219-census-sv",
+  "rc1219-census-sv-fold2",
+  "rc1219-census-sv-rb",
+  "rc1219-census-tb",
+  "rc1219-census-tb-rb"
  ],
  "worlds": [
   "aurora skies",
@@ -23,54 +81,87 @@
  ],
  "swept": {
   "appaloosaplains": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-census-ap",
+   "rc1219-census-ap-fold2",
+   "rc1219-census-ap-rb"
+  ],
+  "barnacle bay": [
+   "clouding-gap-tests-rc1219d-1219"
   ],
   "bridgeport": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-census-bp",
+   "rc1219-census-bp-fold2",
+   "rc1219-census-bp-rb"
   ],
   "china": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-C-china-rcfold",
+   "rc1219-C-china-rcfold-fold2",
+   "rc1219-census-china",
+   "rc1219-census-china-fold2",
+   "rc1219-census-china-rb"
   ],
   "dragon valley": [
-   "clouded-sweep-a-1208zf"
+   "clouding-gap-tests-rc1219d-1219"
   ],
   "egypt": [
-   "clouded-sweep-allworlds-1208x3"
+   "clouded-sweep-egypt-rc1219d-1219"
   ],
   "france": [
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-A-france-fold-ea",
+   "rc1219-A-france-rcfold",
+   "rc1219-A-france-rcfold-fold2",
+   "rc1219-census-france",
+   "rc1219-census-france-fold2",
+   "rc1219-census-france-rb"
   ],
   "islaparadiso": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "clouding-gap-tests-rc1219d-1219",
+   "rc1219-A-ip-fold-ea",
+   "rc1219-A-ip-rcfold",
+   "rc1219-A-ip-rcfold-fold2",
+   "rc1219-A-ipref-fold-ea",
+   "rc1219-A-ipref-rcfold",
+   "rc1219-A-ipref-rcfold-fold2"
   ],
   "moonlight falls": [
-   "clouded-sweep-a-1208zf",
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-A-mf-rcfold",
+   "rc1219-A-mf-rcfold-fold2",
+   "rc1219-census-mf",
+   "rc1219-census-mf-fold2",
+   "rc1219-census-mf-rb"
   ],
   "oasis landing": [
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z"
+   "clouded-sweep-b-1208z",
+   "clouding-gap-tests-rc1219d-1219",
+   "rc1219-A-ol-fold-ea",
+   "rc1219-A-ol-rcfold",
+   "rc1219-A-ol-rcfold-fold2"
   ],
   "riverview": [
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z"
+   "clouded-sweep-b-1208z",
+   "rc1219-census-rv",
+   "rc1219-census-rv-rb"
   ],
   "sims university": [
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-A-su-rcfold",
+   "rc1219-A-su-rcfold-fold2",
+   "rc1219-census-su",
+   "rc1219-census-su-rb"
   ],
   "starlight shores": [
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-B-ss-rcfold",
+   "rc1219-B-ss-rcfold-fold2"
   ],
   "sunset valley": [
-   "clouded-sweep-allworlds-1208x3"
+   "rc1219-census-sv",
+   "rc1219-census-sv-fold2",
+   "rc1219-census-sv-rb"
   ],
   "twinbrook": [
-   "clouded-sweep-allworlds-1208x3",
-   "clouded-sweep-b-1208z"
+   "clouded-sweep-b-1208z",
+   "clouding-gap-tests-rc1219d-1219",
+   "rc1219-census-tb",
+   "rc1219-census-tb-rb"
   ]
  },
  "features": {
@@ -578,7 +669,6 @@
   "roaring heights"
  ],
  "uncovered": {
-  "pin:Vehicle": "in barnacle bay, hidden springs, lucky palms, roaring heights, sunlit tides; none swept",
   "reason:tomb room or apartment shell": "in roaring heights; none swept",
   "venue:kHangout": "in hidden springs, lucky palms, midnight hollow, monte vista, roaring heights, sunlit tides; none swept"
  }
