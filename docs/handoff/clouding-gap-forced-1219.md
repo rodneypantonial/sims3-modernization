@@ -129,3 +129,7 @@ With this, no household, selected or unknown-scope Sim is a participant. [inferr
 Pin the fixes and asi as before; only the agent pin changes to the build above.
 
 **Not proven:** removal inside the same call, no exception from a live cleanup, household state unchanged, and that a visit caused the refusal. Desires removed by `Exit` and `OnExit` subscribers in other DLLs were not checked for Sims outside the participant list.
+
+## selftest-all failures of 12-19, 16:03 to 16:11
+
+Two selftest-all runs overlapped in this worktree. `realism.ts --self-check` was a real failure: the `situation_clear` row in `gameplay-preconditions.csv` had gate `none`, while the handler calls `RequireLive()` first (for `poll` too). The row now says `live`. The nine compile tests failed on a csc call that exited 1 [verified] and all pass alone. Likely cause: both runs write the same `build/selftest/*.exe` [inferred: csc's message was not logged; two parallel `cloudedidentity` runs reproduce a failure, at the first csc call rather than the mutant one]. Run only one selftest-all per worktree. No full clean run exists for this branch yet.
