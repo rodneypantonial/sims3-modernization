@@ -1,0 +1,3 @@
+# rc1219d queues (bugfix/rc1219d-queues-1219, from bc42f52eb7)
+Done: tools/harness/queues/rc1219d-smoke-steam-waived-1219.json = copy of rc1219d-smoke-steam-1219 + gateWaived (Rodney 2026-12-19 ~11:15 PHT, mutation records + full-selftest stamp; gateWaived skips the whole queue gate, queue.ts cannot limit it). Dry-run OK.
+Not done: repin/retire of ~18 rc1219-* queues (repin.ts rc1219d-fold-1219-steam167; retire = git mv to queues/archive + docs/data/queue-archive-<date>.md), P sweep rows, missing agentPackages, bp-publicroom-lastlots-rerun1-1206 gateBranch, NPC-stall test queue gate (test branch needs a builds.json row naming its lane, or its stall-hold3 agent commit b720c608b3 on this branch).
