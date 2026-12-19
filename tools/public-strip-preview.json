@@ -95,6 +95,15 @@
           "internal note"
         ]
       ]
+    },
+    {
+      "file": ".claude/hooks/orchestrator-guard.ts",
+      "replace": [
+        [
+          "--repo postnord-group/x",
+          "--repo other-group/x"
+        ]
+      ]
     }
   ]
 }
