@@ -122,7 +122,7 @@ the check that `meteor_lot` is in no release path (ts3fixes, ts3native, release/
 
 Built: `MeteorTargetCore.cs`, `Handlers/MeteorLotHandlers.cs` (registered in `HarnessHandlers.cs`, precondition row), repro
 `meteor-lot-sv`, queue `tools/harness/queues/meteor-lot-1219.json` (dry-run green, gateBranch the lane), agent package
-`ts3agent.package.meteor-lot-1219` registered in builds.json (no repin). Run it after the release chains free the slot (about 21:30 PHT);
+`ts3agent.package.meteor-lot-1219b` registered in builds.json (no repin; 1219 is superseded, never overwritten). Run it after the release chains free the slot (about 21:30 PHT);
 about 25 game minutes (one load twice). Open: the SelectRandomLot swap may not reach callers compiled before it; the recorded draw
 count turns that into HOLLOW, not a false PASS. EA 1.69 is unchecked. Static review and pre-mortem: section 10.
 
@@ -144,3 +144,14 @@ spawn call; swap, switch field and set are restored in the outer `finally`. Pre-
 compiled call: no recorded draw, HOLLOW. (b) `Destroy` leaves the meteor: `left` > 0, FAIL. (c) the hook's call is inlined and bypasses the
 swap while EA's body is hit: hook draw count 0 on the on arm = HOLLOW. (d) `Sim.LotCurrent` unreadable: unsafe, HOLLOW pick. (e) a shadow
 VFX outlives `Destroy`: cosmetic only, no alarm. (f) no EP11: `made` 0, destroy trivially true, counter still moves; the log line stays the proof.
+
+## 11. Survivor and restore safety (review fix, 2026-12-19)
+
+- Destroy runs first in the spawn call's finally; each meteor is isolated (position read, `RemoveFromWorld`, `Destroy` each in their own try),
+  3 passes, errors counted (`destroy_errors`), count unreadable = survivor (fail closed).
+- A survivor sets `survivor`/`failed`, pauses the game (autopilot speed none), refuses every later fire as FAIL: the job ends on FAIL without a
+  save (repro step mustMatch, until `failOn: failed`, final `status` step `"failed":false,"survivor":false,"restore_fail":""`). `abort` does the same.
+- The method swap and the switch field are restored independently, one retry each; a failed restore is FAIL (`restore_fail`). A spawn throw is
+  caught and read as HOLLOW unless a survivor or restore failure makes it FAIL.
+- Core: `MeteorTargetCore.FailReason`, `Verdict(..., failReason)` (FAIL first). Static review: no other path leaves a meteor (the only creator is the one spawn call).
+- Pre-mortem: the pause is not a quit; Rodney or the harness must still close the game unsaved (the queue kills it on FAIL, never saves).
