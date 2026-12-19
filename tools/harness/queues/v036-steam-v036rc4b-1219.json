@@ -25,14 +25,16 @@
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]372-v036rc4 ": 1
+        "^ts3native 0[.]36[.]372-v036rc4 ": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
         "^ts3fixes: settings on: .*kClouded": 0,
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
         "^ts3fixes: settings on: .*kSaveStackMap": 0,
-        "^ts3fixes: settings on: .*kBuffGrid(Tick|Reuse)(, |$)": 0
+        "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0
       },
       "regexCases": {
         "^ts3native 0[.]36[.]372-v036rc4 ": {
@@ -82,14 +84,34 @@
             "SKIP uaf check: x"
           ]
         },
-        "^ts3fixes: settings on: .*kBuffGrid(Tick|Reuse)(, |$)": {
+        "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": {
           "match": [
             "ts3fixes: settings on: kA, kBuffGridTick, kZ",
+            "ts3fixes: settings on: kBuffGridTick"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kBuffGridTickX",
+            "ts3fixes: settings off: kBuffGridTick"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kBuffGridReuse, kZ",
             "ts3fixes: settings on: kBuffGridReuse"
           ],
           "noMatch": [
-            "ts3fixes: settings on: kA, kBuffGridInPlace, kZ",
-            "ts3fixes: settings off: kBuffGridTick, kBuffGridReuse"
+            "ts3fixes: settings on: kBuffGridReuseX",
+            "ts3fixes: settings off: kBuffGridReuse"
+          ]
+        },
+        "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kMoveFlagKeep, kZ",
+            "ts3fixes: settings on: kMoveFlagKeep"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kBuffGridTick, kZ",
+            "ts3fixes: settings off: kMoveFlagKeep"
           ]
         }
       }

@@ -1,7 +1,7 @@
 {
   "note": "v0.3.6 rc4b EA 1.69 for Lenovo: smoke, stairlanding, privacyshoo, showerpeeplan; pinned v036rc4b-ea169.",
   "stopQueueOnFail": true,
-  "gateBranch": "merge/v036rc4-1219",
+  "gateBranch": "bugfix/v036-rc4-ea-unblock-1220",
   "agentPackage": "game-copy/ts3agent.package.v036rc4b-ea169",
   "edition": "ea",
   "rewind": "off",
