@@ -1,6 +1,6 @@
 {
   "gateBranch": "test/clouding-gaps-c-1219",
-  "note": "Missing rc1219d world sweeps (ll), test/clouding-gaps-c-1219. Pins and ini as clouded-sweep-venues-rc1219d-1219 (rc1219d-fold-1219-steam167). Correctness, no timing. Low new information (no venue type another world lacks).",
+  "note": "Missing rc1219d world sweeps (ll), test/clouding-gaps-c-1219. Pins and ini as clouded-sweep-venues-rc1219d-1219 (rc1219d-fold-1219-steam167). Correctness, no timing. Low new information (no venue type another world lacks). | rc1219d lacks the re-cloud slot fix (bugfix/clouding-recloud-slot-1219, not built or gated): a FAIL on the logForbid \"ep-venue recloud ... stays in: answer lost to\" IS that known bug, do not triage again. Graveyards: args.refusedOk kGraveyard (a pin refusal is its own \"sweep venue-refused\" line, not swept).",
   "rewind": "off",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
@@ -732,6 +732,15 @@
         "ts3fixes: cloudedborn: pagein lot=0xADE5002A5306D280 why=must-load: near the camera rc=0 ms=0.3 passes=3 objects=91 vanilla=91 random=45 census=equal",
         "clouded-sweep China.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0"
       ]
+    },
+    "^ts3fixes: cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: answer lost to recloud:0x6C11001C82372890"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: (retry) route in flight"
+      ]
     }
   },
   "jobs": [
@@ -791,7 +800,8 @@
         "sliced-pagein: requeued lot=0x[0-9A-F]{16} ": 0,
         "recloud: in lot=0x[0-9A-F]{16} not queued: ": 0,
         "cloudedborn: pagein-retry-refused lot=0x[0-9A-F]{16} ": 0,
-        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=\\S+ rc=-7 .*census=none": 0
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=\\S+ rc=-7 .*census=none": 0,
+        "^ts3fixes: cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": 0
       },
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"

@@ -338,7 +338,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (!ans) return mk('FAIL', `re-cloud stalled: still running after ${recloudMs / 1000} s`);
       if (/^recloud: REFUSED/.test(ans)) return mk('SKIP', `re-cloud refused (RecloudDecide): ${one(ans.slice(17))}`);
       if (festivalRefused(ans)) return mk('SKIP', `re-cloud refused (festival lot, docs/370 §161 M4): ${one(ans.slice(9))}`);
-      if (refusedSkip(ans)) return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
+      if (refusedSkip(ans)) {
+        // a refusal comes before any drop: a "recloud out" line of this lot after the ask means the lot left despite it
+        if (d.logSince(fromB).includes(`recloud out lot=0x${hex}`)) return mk('FAIL', `re-cloud refused but the lot was dropped: ${one(ans.slice(9))}`);
+        return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
+      }
       if (refusedTransient(ans)) {
         refNote = refusalReason(ans);
         if (!isRetry) return 'retry';
