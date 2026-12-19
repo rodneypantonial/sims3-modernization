@@ -89,6 +89,7 @@ import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeN
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
+import { missingSave, startSave } from './save-written.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { captureHang, clockStep, devicePauseStep, hangDir, stuckRunning, watchGame } from './game-alive.ts';
@@ -550,6 +551,9 @@ const reproStep = async (s: any) => {
     : s.cmd === 'value_mark' || s.cmd === 'value_check' ? valueWindowStep(s, { log: () => readFileSync(NLOG, 'latin1'), ag }, valueMarks)
     // spawn_sims builds N Sims in one sim-thread call: 3-6 s at count 10, 8.1 s under load (bp-hhtoo-off 2026-11-16), past the 8 s default
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
+  const gone = s.cmd === 'load_save' ? missingSave(s.args?.file) : '';
+  if (gone) await reproFail(`repro step load_save: ${gone}`);
+  const save = s.cmd === 'save_game' ? startSave({ ag, sleep }) : null;
   if (s.pausesClock !== undefined) pauseDeclared = !!s.pausesClock; // the step pauses the clock on purpose until a later step says false
   if (s.cmd === 'set_speed') pauseBySpeed = s.args?.speed === 'pause';
   let r = await call();
@@ -560,6 +564,13 @@ const reproStep = async (s: any) => {
   console.log(`${stamp()} repro ${values.repro} step ${s.cmd}${s.note ? ` [${s.note}]` : ''}${isSetup(s) ? ' (setup)' : ''}: ${JSON.stringify(s.show ? { ...r, result: showKeys(r.result, s.show) } : r).slice(0, s.cmd === 'async_log' ? 4000 : (s as any).max ?? (s.show ? 1200 : 200))}`);
   appendFileSync(`${pre}-repro.jsonl`, JSON.stringify({ t: stamp(), seq, cmd: s.cmd, args: s.args, note: s.note, r }) + '\n'); // full result: the log line is cut
   stepAnswers.push({ cmd: s.tally ?? s.cmd, r }); // "tally": count this step under its own name in stepsRequire (per-arm visits)
+  if (save) { // the disk decides on a save, also with "until" or "optional" (as repro.ts); runStep takes saveCheckMs off the step's wait
+    const v = await save.finish(r, { name: s.args?.name, expectRefused: s.expectRefused });
+    console.log(`${stamp()} ${v.line}`);
+    // mutant: ["failed save does not fail the step", "if (v.error) await reproFail(", "if (false) await reproFail("]
+    if (v.error) await reproFail(`save not written: ${v.error}`);
+    r = { ...r, ok: true, saveCheckMs: v.spentMs };
+  }
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
   // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
   if (!r.ok && !s.optional) await reproFail(`repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);

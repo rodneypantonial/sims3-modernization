@@ -16,13 +16,13 @@ On 2026-12-05 a whole chain failed again on bugs that were already fixed: its la
 
 ## Run
 
-`node tools/harness/propagate.ts run [--dry-run] [--line <spec|name>] [--no-agent] [--session <url>]`
+`node tools/harness/propagate.ts run [--dry-run] [--line <spec|name>] [--no-agent]`
 
 1. **Lines:** the tool reads `probe-out/queue/chain-*.json`. Each queue with status `wait` in a live chain is a line. It skips:
    - a queue whose worktree has a running queue,
    - a queue in the main checkout (propagate those by hand),
    - a worktree with a merge in progress or uncommitted tracked changes.
-2. **Merges:** for each in-scope fix that is not yet an ancestor (`git merge-base --is-ancestor`), the tool runs `git merge --no-edit` with a gitmoji message. The message ends with `Assisted with AI` and, from `--session` or `PROPAGATE_SESSION`, the `Session:` line.
+2. **Merges:** for each in-scope fix that is not yet an ancestor (`git merge-base --is-ancestor`), the tool runs `git merge --no-edit` with a gitmoji message. The message ends with `Assisted with AI` (no tool trailers).
 3. **Known conflicts:** first `tools/agent-merge.cjs` (counters, registry, docs/51, PLAN rows, the tuning XML). Then:
    - `docs/data/builds.json`: union of the entries by name,
    - `docs/index.md` and `*.jsonl`: keep both sides,

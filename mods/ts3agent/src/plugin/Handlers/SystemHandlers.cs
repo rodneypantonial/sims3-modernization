@@ -7,6 +7,7 @@ namespace Ts3Agent
     {
         public static void RegisterAll()
         {
+            RegisterStackGuardRepro(); // StackGuardReproHandlers.cs, TEST-ONLY [Interp] StackGuardKB repro (docs/873 §9)
             Dispatcher.Register("ping", Ping);
             Dispatcher.Register("commands", ListCommands);
             Dispatcher.Register("notify", Notify); // kit benchmark start / end notice (docs/315)
@@ -25,6 +26,9 @@ namespace Ts3Agent
             RegisterAlarmAudit(); // AlarmAuditHandlers.cs, docs/546 row 5
             RegisterDoors(); // DoorHandlers.cs, docs/546 §8
             RegisterHoldSims(); // HoldSimsHandlers.cs
+            RegisterNpcRecords(); // NpcRecordsHandlers.cs
+            RegisterBelongings(); // BelongingsHandlers.cs
+            RegisterDesimSave(); // DesimSaveHandlers.cs
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterOutfitStress(); // OutfitStressHandlers.cs
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
@@ -42,6 +46,7 @@ namespace Ts3Agent
             RegisterHouseboatLegRepro(); // HouseboatLegReproHandlers.cs, docs/853 §2-§3
             RegisterBoatRoamRepro(); // BoatRoamReproHandlers.cs, docs/853 §4
             RegisterDishCensus(); // DishCensusHandlers.cs, docs/652
+            RegisterBuskEgg(); // BuskEggHandlers.cs, docs/375 section 6 (TEST-ONLY busker + egg diag)
             RegisterPetRepro(); // PetReproHandlers.cs, docs/656 §6
             RegisterTriggerBattery(); // TriggerBatteryHandlers.cs, docs/653
             RegisterHangStack(); // HangStackHandlers.cs, TEST-ONLY [HangStack] freeze triggers (docs/885)

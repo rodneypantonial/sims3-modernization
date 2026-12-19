@@ -1,7 +1,7 @@
 // Fix propagation (docs/377): every queued test line gets every triage fix, by script; an agent only for a merge conflict.
 //   node tools/harness/propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]
 //        one row in docs/data/fix-ledger.jsonl (main checkout); triage agents call this instead of hand-propagating
-//   node tools/harness/propagate.ts run [--dry-run] [--line <queue-spec|name>] [--no-agent] [--session <url>]
+//   node tools/harness/propagate.ts run [--dry-run] [--line <queue-spec|name>] [--no-agent]
 //        every waiting queue of a live chain (never a running one, never the main checkout): merge each in-scope ledger fix that
 //        is not an ancestor yet, rebuild what the merges touched (native / ts3fixes / ts3agent), register set <line>-p<n> in that
 //        worktree's builds.json, repin.ts <set> --queues <line>, queue.ts --dry-run, commit, push to remote dev
@@ -41,7 +41,7 @@ export type Line = { key: string; name: string; cwd: string; queue: string; spec
 export type LineState = { lastGood?: string; set?: string; building?: boolean; fails: Record<string, number>; blocked: Record<string, string>; last?: string };
 export type PState = { lines: Record<string, LineState> };
 export type Needs = { native: boolean; ini: boolean; fixes: boolean; agent: boolean };
-export type Opts = { pdir: string; dryRun?: boolean; noAgent?: boolean; session?: string; log: (m: string) => void;
+export type Opts = { pdir: string; dryRun?: boolean; noAgent?: boolean; log: (m: string) => void;
   build?: (l: Line, needs: Needs, pins: Record<string, string[]>) => { set: string; built: string[] } | undefined; repin?: (l: Line, set: string) => void; push?: (l: Line, branch: string) => string };
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', windowsHide: true, timeout: 300000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -53,7 +53,7 @@ const abortOp = (cwd: string) => { if (existsSync(join(gitDir(cwd), 'CHERRY_PICK
 const conflicted = (cwd: string) => git(cwd, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 const short = (c: string) => c.slice(0, 9);
-const trailers = (session?: string) => ['Assisted with AI', ...(session ? [/^Session:/.test(session) ? session : `Session: ${session}`] : [])].join('\n');
+const trailers = () => 'Assisted with AI';   // no tool trailers in commit messages (Rodney 2026-12-16)
 
 export const readLedger = (f = LEDGER): Fix[] => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l)) : [];
 // mutant: ["a release line takes every fix", "branch.startsWith('release/') ? s === branch : ", ""]
@@ -305,7 +305,7 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
     if (plan.mode === 'pick' && !plan.commits.length) continue;
     if (o.dryRun) { notes.push(`would ${plan.mode === 'pick' ? `cherry-pick ${plan.commits.length} commit(s) of` : 'merge'} ${id} (${fix.branch})`); continue; }
     const pre = git(l.cwd, 'rev-parse', 'HEAD');
-    const msg = [`🔀 propagate ${fix.branch} (${id}) into ${l.name}`, `fix-ledger: ${fix.kind}, scope ${fix.scope}${fix.note ? `: ${fix.note}` : ''}. Merged by tools/harness/propagate.ts.`, trailers(o.session)];
+    const msg = [`🔀 propagate ${fix.branch} (${id}) into ${l.name}`, `fix-ledger: ${fix.kind}, scope ${fix.scope}${fix.note ? `: ${fix.note}` : ''}. Merged by tools/harness/propagate.ts.`, trailers()];
     let ok: boolean;
     if (plan.mode === 'pick') ok = pickAll(l.cwd, plan.commits, o.log);
     else { ok = tryGit(l.cwd, 'merge', '--no-edit', ...msg.flatMap(m => ['-m', m]), fix.commit).ok;
@@ -335,7 +335,7 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
     if (b) {
       (o.repin ?? repinLine)(l, b.set);
       git(l.cwd, 'add', '--', ...OWN_EDITS(l).filter(f => existsSync(join(l.cwd, f))));
-      git(l.cwd, 'commit', '-m', `🔧 propagate: ${l.name} set ${b.set} (${b.built.join(', ') || 'repin'})`, '-m', `Rebuilt after merging ${merged.join(', ') || 'earlier merges'}; registered in builds.json, repinned by repin.ts, queue.ts --dry-run OK.`, '-m', trailers(o.session));
+      git(l.cwd, 'commit', '-m', `🔧 propagate: ${l.name} set ${b.set} (${b.built.join(', ') || 'repin'})`, '-m', `Rebuilt after merging ${merged.join(', ') || 'earlier merges'}; registered in builds.json, repinned by repin.ts, queue.ts --dry-run OK.`, '-m', trailers());
       st.set = b.set; built = `; set ${b.set} (${b.built.join(', ') || 'asi alias'})`;
     }
     st.building = false; st.lastGood = git(l.cwd, 'rev-parse', 'HEAD');
@@ -389,7 +389,7 @@ function main(argv: string[]) {
     for (const r of [head, ...rows]) console.log(r.map((c, i) => c.padEnd(w[i])).join('  '));
     fixes.forEach(f => console.log(`${short(f.commit)} ${f.branch} (${f.kind}, ${f.scope})`)); skipped.forEach(x => console.log(`skipped: ${x}`)); return;
   }
-  if (cmd !== 'run') { console.error('usage: propagate.ts add | run [--dry-run] [--line <spec|name>] [--no-agent] [--session <url>] | status | unblock <line> <commit> | --self-test'); process.exit(2); }
+  if (cmd !== 'run') { console.error('usage: propagate.ts add | run [--dry-run] [--line <spec|name>] [--no-agent] | status | unblock <line> <commit> | --self-test'); process.exit(2); }
   const want = arg(a, '--line'), dryRun = a.includes('--dry-run');
   const pick = lines.filter(l => !want || l.spec === want || l.name === want || l.name === basename(want).replace(/\.json$/i, ''));
   const alone = want && !pick.length ? standaloneLine(want, MAIN_ROOT, running) : null; // a stopped / not armed chain's line
@@ -400,7 +400,7 @@ function main(argv: string[]) {
     const s = loadState(PDIR);
     for (const l of pick) {
       let r: string;
-      try { r = propagateLine(l, fixes, lineState(s, l.key), { pdir: PDIR, dryRun, noAgent: a.includes('--no-agent'), session: arg(a, '--session') ?? process.env.PROPAGATE_SESSION, log }); }
+      try { r = propagateLine(l, fixes, lineState(s, l.key), { pdir: PDIR, dryRun, noAgent: a.includes('--no-agent'), log }); }
       catch (e) { r = `${l.name}: WARNING propagate error, queue runs on its existing pin: ${(e as Error).message}`; if (merging(l.cwd)) tryGit(l.cwd, 'merge', '--abort'); }
       lineState(s, l.key).last = `${stamp()} ${r}`; if (!dryRun) saveState(PDIR, s);
       console.log(`RESULT ${r}`);
@@ -452,7 +452,7 @@ function selfTest() {
     lineDryRun(l, [['--only', 'a'], ['--only', 'b']], a => { asked.push(a.slice(2).join(' ')); return { status: 0, stdout: '', stderr: '' }; });
     assert.deepEqual(asked, ['--dry-run --only a', '--dry-run --only b']);
     assert.throws(() => lineDryRun(l, [['--only', 'a']], () => ({ status: 1, stdout: 'plan\n', stderr: 'Error: bad key\n  at f\n  at g\n  at h\n  at i\n' })), /^Error: queue\.ts --dry-run --only a: exit 1 \| Error: bad key \| at f \| at g \| at h \| at i$/);
-    const o: Opts = { pdir, log: m => logs.push(m), session: 'https://example.invalid/s', build: (_l, n) => { builds.push(n); return n.native ? { set: `line-p${builds.length}`, built: ['asi'] } : undefined; },
+    const o: Opts = { pdir, log: m => logs.push(m), build: (_l, n) => { builds.push(n); return n.native ? { set: `line-p${builds.length}`, built: ['asi'] } : undefined; },
       repin: (x, set) => w(x.cwd, x.queue, JSON.stringify({ jobs: [{ asi: `game-copy/ts3native.asi.${set}` }] })), push: () => 'pushed (stub)' };
     const st: LineState = { fails: {}, blocked: {} };
     // clean merge -> build of what it touched -> repin commit
@@ -460,7 +460,7 @@ function selfTest() {
     assert.match(r, /merged \w{9}; set line-p1 \(asi\); pushed/, r); assert.equal(builds[0].native, true);
     assert.ok(isAncestor(wt, f1.commit) && !isAncestor(wt, fOut.commit), 'out-of-scope fix not merged');
     assert.match(readFileSync(join(wt, 'q/line.json'), 'utf8'), /line-p1/); assert.equal(st.lastGood, g(wt, 'rev-parse', 'HEAD'));
-    assert.match(g(wt, 'log', '-1', '--format=%B'), /Assisted with AI\nSession: https:\/\/example\.invalid\/s\s*$/, 'trailers last');
+    assert.match(g(wt, 'log', '-1', '--format=%B'), /Assisted with AI\s*$/, 'trailers last');
     // ancestor skip: nothing merged, no build
     r = propagateLine(l, [f1], st, o); assert.match(r, /up to date/); assert.equal(builds.length, 1);
     // known conflicts: builds.json union by name, index.md keep both

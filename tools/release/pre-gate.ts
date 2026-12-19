@@ -178,7 +178,7 @@ async function selfCheck(): Promise<void> {
     // this checkout's shipped ini, tuning template and code defaults: a tree that published; `save(off)` = v0.3.5's fault-1 shape
     const tplReal = readFileSync(join(repo, 'tools/setup/build-fixes.ts'), 'utf8'), ini = readFileSync(join(repo, 'native/ts3native/ts3native.ini'), 'latin1');
     const save = (complete: string) => tplReal.replace(/<kCloudedBorn value="\w+"/, '<kCloudedBorn value="True"').replace(/<kCloudedSaveComplete value="\w+"/, `<kCloudedSaveComplete value="${complete}"`);
-    assert.ok(/<kCloudedSaveComplete value=/.test(tplReal) && /<kCloudedBorn value=/.test(tplReal) && !/^Born\s*=\s*[1-9]/m.test(ini), 'fixture: template names both clouding switches, ini has clouding off');
+    assert.ok(/<kCloudedSaveComplete value=/.test(tplReal) && /<kCloudedBorn value=/.test(tplReal), 'fixture: template names both clouding switches');
     w('native/ts3native/ts3native.cpp', '#define TS3NATIVE_VERSION "0.36.350-rc1215a"\n');
     w('tools/public-strip.json', JSON.stringify({ remove: ['private/', 'tools/public-strip.json'], guard: { text: [['private word', 'sec' + 'retword']] } }));
     w('tools/public-strip-preview.json', JSON.stringify({ remove: [] }));

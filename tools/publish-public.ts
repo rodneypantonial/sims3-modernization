@@ -7,6 +7,8 @@
 //        share a tree for review: same checks, then push the one branch; no PR, no merge, no sync marker, never the default branch or an
 //        existing branch. --strip-extra: a second strip list for this publish only (same format as tools/public-strip.json);
 //        --readme-notice: text put as a quote at the top of README.md in the published tree only
+//        --append <tip sha>: add the new tree as a child commit of an existing branch whose public tip is exactly <tip sha> (history
+//        kept, plain fast-forward push, never a force push); a missing branch or another tip refuses
 //   node tools/publish-public.ts release v0.1.6 --native-version 0.36.40 --prev-ini <prev ts3native.ini> --prev-package <prev ts3fixes.package> --message-file <f> [--yes]
 //        sync, then (with --yes) tag the merge commit, watch the tag's build.yml run, download the draft's ts3native zip and
 //        verify it (asi version string, ini sha256 = the tested ini, enabled sections), check and attach the ts3fixes
@@ -47,7 +49,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 // mutant: ["kept name matches as a prefix", "Public|Default|someone)(?:[^\\w~.-]|$))", "Public|Default|someone))"]
 // mutant: ["branch-only opens a PR", "if (o.branchOnly) { log(", "if (false) { log("]
 // mutant: ["branch-only takes the default branch", "if (o.branchOnly) refuseBranch(", "if (false) refuseBranch("]
-// mutant: ["branch-only takes an existing branch", "if (taken) throw", "if (false) throw"]
+// mutant: ["branch-only takes an existing branch", "else if (taken) throw", "else if (false) throw"]
+// mutant: ["append to a moved tip", "if (!taken.startsWith(o.appendTip)) throw", "if (false) throw"]
+// mutant: ["append starts a new history", "o.appendTip ? ['FETCH_HEAD'] : []", "[]"]
 // mutant: ["removeNew deletes public files too", "rx.test(f) && !pub.has(f)", "rx.test(f)"]
 // mutant: ["extra strip list ignored", "for (const l of [base, ...(extra ? [extra] : [])])", "for (const l of [base])"]
 // mutant: ["stale match rule accepted", "if (!changed.length) throw", "if (false) throw"]
@@ -262,13 +266,15 @@ export function ciJobScripts(yml: string, job: string): string[] {
 // no built ts3native.asi here), ts3native/ts3native.ini is the ini build.cmd puts in the `ts3native` artifact. The native jobs are not run.
 // shortcut: steps with `shell: bash` run with -o pipefail on GitHub, not here; add it when the release job gets such a step.
 export const RELEASE_STUBS = 'gh() { echo "[stub] gh $*"; }\nzip() { :; }\nsha256sum() { echo "stub  $1"; }\n';
+// not System32 bash.exe (WSL, picked first from PowerShell): it drops the env (TAG) and holds the temp dir (EBUSY)
+const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe', BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
 export function releaseJobDry(clone: string, tag: string): number {
   const scripts = ciJobScripts(readFileSync(join(clone, '.github/workflows/build.yml'), 'utf8'), 'release');
   mkdirSync(join(clone, 'ts3native'), { recursive: true });
   copyFileSync(join(clone, 'native/ts3native/ts3native.ini'), join(clone, 'ts3native/ts3native.ini'));
   for (const s of scripts) {
     try {
-      execFileSync('bash', ['--noprofile', '--norc', '-e', '-c', RELEASE_STUBS + s], { cwd: clone, windowsHide: true, timeout: 600_000, // ~850 grep spawns: ~100 s on Windows
+      execFileSync(BASH, ['--noprofile', '--norc', '-e', '-c', RELEASE_STUBS + s], { cwd: clone, windowsHide: true, timeout: 600_000, // ~850 grep spawns: ~100 s on Windows
         env: { ...process.env, TAG: tag, GH_TOKEN: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e: any) {
       const out = [e?.stdout, e?.stderr].map(x => String(x ?? '').trim()).filter(Boolean).join('\n').split('\n').slice(-10).join('\n');
@@ -354,7 +360,7 @@ export function pickTagRun(runs: TagRun[], sha: string, pushedAtMs: number): num
 
 type Opts = { yes: boolean; repo: string; remote: string; src: string; ref: string; branch: string; message: string;
   authorName: string; authorEmail: string; tag?: string; nativeVersion?: string; ini: string; pkg: string; prevIni?: string; prevPkg?: string; quiet?: boolean; noMerge?: boolean; tmpRoot?: string;
-  branchOnly?: boolean; stripExtra?: Strip; stripMarker?: string; acceptLowStrip?: boolean; readmeNotice?: string; gh?: (args: string[]) => string };  // gh: self-check stub
+  branchOnly?: boolean; stripExtra?: Strip; stripMarker?: string; acceptLowStrip?: boolean; readmeNotice?: string; appendTip?: string; gh?: (args: string[]) => string };  // gh: self-check stub
 
 // Every child gets a timeout and no prompts (a credential helper waiting for input hung the queue-end sync 3x on 2026-11-09).
 // Network git/gh: 120 s, local git/tar: 30 s, node check scripts: 600 s. Auth for git over https comes from the env token as an
@@ -388,7 +394,9 @@ function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string,
       const what = `${cmd === 'git' ? 'git ' + (args.find(x => /^[a-z]+$/.test(x) && !['core', 'credential'].includes(x)) ?? '') : cmd}`.trim();
       throw new Error(`${what} timed out after ${timeout / 1000} s; public sync skipped, run it by hand: node tools/publish-public.ts sync --yes --message-file <file> (check gh auth status / GH_TOKEN)`);
     }
-    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error/.test(l)).slice(-15).join('\n')}`; // names the failed check
+    // the child's own output says why (stderr is printed by the CLI) (a bare "Command failed" hid a stripped-tree selftest FAIL, 2026-12-16)
+    const tail = `${e?.stdout ?? ''}`.trim().split(/\r?\n/).filter(Boolean).slice(-15).join('\n');
+    if (tail && e instanceof Error) e.message += `\n--- last output lines ---\n${tail}`;
     throw e;
   }
 }
@@ -446,10 +454,18 @@ function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
   step(`clone ${o.remote} -> ${clone}`);
   run('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--no-checkout', '-c', 'core.autocrlf=false', ...(token() ? [] : ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']), o.remote, clone]);
   if (o.branchOnly) refuseBranch(o.branch, git(clone, 'rev-parse', '--abbrev-ref', 'origin/HEAD').replace(/^origin\//, ''));
-  if (o.branchOnly) { const taken = git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${o.branch}`); if (taken) throw new Error(`--branch-only: ${o.branch} already exists on the remote`); }
+  if (o.appendTip && !o.branchOnly) throw new Error('--append is for --branch-only');
+  if (o.branchOnly) {
+    const taken = git(clone, 'ls-remote', '--heads', 'origin', `refs/heads/${o.branch}`);
+    if (o.appendTip) {
+      if (!taken) throw new Error(`--append: ${o.branch} is not on the remote`);
+      if (!taken.startsWith(o.appendTip)) throw new Error(`--append: ${o.branch} is at ${taken.slice(0, 10)}, not ${o.appendTip}`);
+      git(clone, 'fetch', '-q', '--depth', '1', 'origin', `refs/heads/${o.branch}`);
+    } else if (taken) throw new Error(`--branch-only: ${o.branch} already exists on the remote`);
+  }
   step(`branch ${o.branch}`);
   const publicPaths = git(clone, '-c', 'core.quotePath=false', 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
-  git(clone, 'switch', '-q', '-c', o.branch);
+  git(clone, 'switch', '-q', '-c', o.branch, ...(o.appendTip ? ['FETCH_HEAD'] : []));  // --append: child of the public tip
   step('empty the tree (git rm -rq . + clean)');
   if (git(clone, 'ls-files')) git(clone, 'rm', '-rq', '.');
   git(clone, 'clean', '-fdxq');
@@ -862,6 +878,14 @@ function selfCheck(): void {
     assert.equal(run('git', ['--git-dir', bare, 'show', 'preview/t:README.md']), '> PREVIEW\n> second\n\n# T', 'notice on top of README.md');
     assert.equal(head(), before, '--branch-only leaves main alone'); assert.deepEqual(ghCalls, ['api'], '--branch-only opens no PR');
     assert.throws(() => publish(bo), /already exists on the remote/, '--branch-only never updates a branch');
+    { // --append: a child commit of the exact public tip, plain push; a wrong tip or a missing branch refuses
+      assert.throws(() => publish({ ...bo, appendTip: 'deadbeef' }), /is at .*, not deadbeef/, '--append refuses another tip');
+      assert.throws(() => publish({ ...bo, branch: 'preview/none', appendTip: br.commit }), /not on the remote/, '--append refuses a missing branch');
+      const ap = publish({ ...bo, appendTip: br.commit, readmeNotice: 'PREVIEW 2' });
+      assert.equal(run('git', ['--git-dir', bare, 'rev-parse', 'preview/t']), ap.commit, '--append moved the branch');
+      assert.equal(run('git', ['--git-dir', bare, 'rev-parse', 'preview/t^']), br.commit, '--append commit is a child of the old tip');
+      assert.equal(head(), before, '--append leaves main alone');
+    }
     assert.throws(() => publish({ ...bo, branch: 'main' }), /not the default branch/, '--branch-only refuses main');
     assert.throws(() => refuseBranch('release/main', 'release/main'), /not the default branch/); refuseBranch('preview/x-1', 'main');
     // strip guards (2026-12-13)
@@ -928,7 +952,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'self-check': { type: 'boolean' },
     repo: { type: 'string', default: 'rodneypantonial/sims3-modernization' }, remote: { type: 'string' }, ref: { type: 'string', default: 'master' },
     branch: { type: 'string' }, message: { type: 'string' }, 'message-file': { type: 'string' },
-    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'branch-only': { type: 'boolean' }, 'strip-extra': { type: 'string' }, 'accept-low-strip': { type: 'boolean' }, 'readme-notice': { type: 'string' }, 'min-gap-min': { type: 'string', default: '60' },
+    'if-behind': { type: 'boolean' }, 'no-merge': { type: 'boolean' }, 'branch-only': { type: 'boolean' }, 'strip-extra': { type: 'string' }, 'accept-low-strip': { type: 'boolean' }, 'readme-notice': { type: 'string' }, append: { type: 'string' }, 'min-gap-min': { type: 'string', default: '60' },
     'author-name': { type: 'string' }, 'author-email': { type: 'string' }, 'native-version': { type: 'string' },
     'prev-ini': { type: 'string' }, 'prev-package': { type: 'string' },
     ini: { type: 'string', default: join(ROOT, 'native/ts3native/out/ts3native.ini') }, package: { type: 'string', default: join(ROOT, 'build/ts3fixes.package') },
@@ -939,6 +963,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       if (a.yes && a['dry-run']) throw new Error('--yes and --dry-run together');
       if (a['if-behind'] && p[0] !== 'sync') throw new Error('--if-behind is for sync only');
       if (a['no-merge'] && (p[0] !== 'sync' || a['if-behind'])) throw new Error('--no-merge is for a manual sync only');
+      if (a.append && !a['branch-only']) throw new Error('--append needs --branch-only');
       if (a['branch-only'] && (p[0] !== 'sync' || a['if-behind'] || a['no-merge'] || !a.branch)) throw new Error('--branch-only is for a manual sync and needs --branch <name>');
       const synced = a['if-behind'] || a.yes ? run('git', ['rev-parse', (a.ref ?? defaultBranch(ROOT))], ROOT) : ''; // read before the sync starts: a later commit is not marked synced
       if (a['if-behind']) {
@@ -959,7 +984,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       const r = publish({ yes: !!a.yes, repo: a.repo!, remote: a.remote ?? `https://github.com/${a.repo}.git`, src: ROOT, ref: (a.ref ?? defaultBranch(ROOT)),
         branch: a.branch ?? (tag ? `release/${tag}` : `sync/${new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')}`), message, authorName, authorEmail,
         tag, nativeVersion: a['native-version'], ini: a.ini!, pkg: a.package!, prevIni: a['prev-ini'], prevPkg: a['prev-package'], noMerge: !!a['no-merge'],
-        branchOnly: !!a['branch-only'], stripExtra, acceptLowStrip: !!a['accept-low-strip'], readmeNotice: a['readme-notice'] ? readFileSync(a['readme-notice'], 'utf8') : undefined });
+        branchOnly: !!a['branch-only'], stripExtra, acceptLowStrip: !!a['accept-low-strip'], readmeNotice: a['readme-notice'] ? readFileSync(a['readme-notice'], 'utf8') : undefined, appendTip: a.append });
       console.log(a.yes ? 'done' : `dry run done; the clone stays for review: ${r.clone}`);
       if (a.yes) {
         rmSync(resolve(r.clone, '..'), { recursive: true, force: true });

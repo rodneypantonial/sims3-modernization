@@ -894,7 +894,8 @@ namespace Ts3Fixes
             Vector3 e = lot.EntryPoint();
             e.y = World.GetTerrainHeight(e.x, e.z);
             if (!sim.CreateRoute().IsPointRoutable(e)) return true;
-            PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
+            if (TgRefuse(sim, e, "unseenroute repair")) return true;   // docs/370 136 gate
+                    PlaceSim(sim, e, sim.ForwardVector, "unseenroute repair");
             c[656]++;
             UrEv("placement", sim.ObjectId.Value);
             ShortcutLog(sim.FullName + " => repair (unseenroute, unreachable spot on " + lot.Name + ")");
@@ -985,7 +986,7 @@ namespace Ts3Fixes
         {
             if (idx <= g.LastStep) return false;
             Vector3 p = g.P[idx], f = p - sim.Position;
-            if (!UfOutdoorGround(p) || !g.Routable(p)) return false;
+            if (!UfOutdoorGround(p) || !g.Routable(p) || TgRefuse(sim, p, "unseenfbghost step")) return false;
             f.y = 0f;
             PlaceSim(sim, p, f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost step");
             g.LastStep = idx;
@@ -1000,6 +1001,7 @@ namespace Ts3Fixes
             {
                 Vector3 f = g.P[si] - sim.Position;
                 f.y = 0f;
+                if (TgRefuse(sim, g.P[si], "unseenfbghost snap")) return;
                 PlaceSim(sim, g.P[si], f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost snap");
                 g.LastStep = si;
             }
@@ -1466,6 +1468,133 @@ namespace Ts3Fixes
                 Vector3 fwd = dest - start;
                 fwd.y = 0f;
                 fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                if (TgRefuse(sim, place, "unseenfbpre route goal")) { c[316]++; return 0; }
+                PlaceSim(sim, place, fwd, "unseenfbpre route goal");
+                if (relaxed)
+                {
+                    UfMoveGroup(sim, place, fwd);
+                    if (sUrPlaced.Count >= 256) sUrPlaced.Clear();
+                    sUrPlaced[sim.ObjectId.Value] = true;  // §3.9.7 (D): checked when it is seen and plans again
+                    UrEv("placement", sim.ObjectId.Value);
+                }
+                c[313]++;
+                if (relaxed) UrEv("act", sim.ObjectId.Value);
+                ShortcutLog(sim.FullName + " => route goal (unseenfbpre, " + (int)dist + " m, held " + (int)minutes + " sim-min)");
+                r = PlanBackoff();  // the last metres (slot facing, radial range) from the goal: a short plan the caller follows
+                if (gl != null) UfGhostDone(sim, r, false);
+                return 1;
+            }
+            // v0.3.5 body of UfPre, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            int UfPre_v035(Sim sim, Vector3 dest, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                // reject gates count 328-339 (UfRj) so a run shows which rule keeps D from acting
+                // §3.9 unseenroute: the exactness proofs (verdict, known colour, lot kind, walk-only) are dropped; safety rules stay
+                bool relaxed = ShortcutOn("unseenroute");
+                // §3.9.6: another task's plan (a situation, alarm or another Sim's interaction routing this Sim through a follow
+                // helper) acts when relaxed: the hold sleeps that task as the real DoRoute would; never inside another plan
+                bool other = Simulator.CurrentTask != sim.ObjectId;
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || (other && !relaxed)) return UfRj(328);
+                if (sUfPlanDepth.Depth(Simulator.CurrentTask.Value) > 1) { c[648]++; return UfRj(328); }
+                Vector3 start = sim.Position;
+                float dist = (dest - start).Length();
+                if (dist < UfPreCore.kMinDistM) return UfRj(329);
+                if (!UfPreSim(sim, relaxed)) return relaxed ? UrRj(330, UfPreSimWhy(sim, true)) : UfRj(330);
+                if (!TownieUnseen(sim, null)) return UfRj(331);
+                if (UfCarOrBoat(relaxed)) return UfRj(332);
+                // goal in view: D-arrive skips only the hidden leg (§3.6)
+                if (!UfGoalUnseen(dest)) return ShortcutOn("unseenfbarrive") ? UfArrive(sim, start, dest, dist, out r) : 0;
+                if (!relaxed && !ShortcutOn("unseenfbpre")) return 0;
+                Lot goalLot = LotManager.GetLotAtPoint(dest);
+                bool startOut = UfOutdoorGround(start);
+                if (goalLot == sim.LotCurrent && !(relaxed && startOut)) return relaxed ? UrRj(333, "start indoors") : UfRj(333);
+                if (relaxed)
+                {
+                    string lw = UfRelaxedLotWhy(goalLot, "goal", true) ?? UfRelaxedLotWhy(sim.LotCurrent, "start", UrCore.StartLotCounts(startOut));
+                    if (lw != null) return UrRj(334, lw);
+                }
+                else if (!UfPreLot(sim, goalLot)) return UfRj(334);
+                if (!UfOutdoorGround(dest)) return relaxed ? UrRj(335, "goal indoors or raised") : UfRj(335);
+                if (!UfFollows()) return UfRj(336);
+                if (!MayYield()) return relaxed ? UrRj(337, "no yield") : UfRj(337);
+                int same = UfSameComponent(sim, start, dest, goalLot);
+                if (same < 0 && !GetOption(RouteOption.EnableWaterPlanning) && !GetOption2(RouteOption2.EnablePlanningAsBoat))
+                {
+                    c[315]++;
+                    UfNotAFailure(sim.ObjectId.Value, dest);
+                    r = FailFast(RoutePlanResultType.FailedBecauseNoPathToDestination);
+                    return 2;
+                }
+                RouteProfile prof = ProfileOf(sim);
+                Lot startLot = sim.LotCurrent;
+                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; return UfRj(338); }
+                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
+                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
+                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
+                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
+                Vector3 place = dest;
+                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
+                {
+                    c[314]++;
+                    return relaxed ? UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile") : UfRj(339);
+                }
+                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
+                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
+                if (gv == false || sv == false) { c[314]++; return 0; }
+                if (relaxed && !UrReachable(sim, goalLot, startLot, dest, same, gv)) return 0;  // §3.9.7 B / C
+                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
+                {
+                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
+                    c[326]++;
+                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
+                    return 0;
+                }
+                // §3.10 unseenfbghost: seen = the game plans (unknown scope included); medium = the hold is a ghost walk to H, 8-15 m before the goal,
+                // and the real plan runs from H; far = this hold, placed at the goal (as before)
+                UfGhostLine gl = null;
+                if (ShortcutOn("unseenfbghost"))
+                {
+                    int tier = UfTierOf(sim, dest, "pre");
+                    if (tier == UfGhostCore.kSeen) return 0;
+                    Vector3 hh;
+                    if (tier == UfGhostCore.kMedium && !sUfGhostGuard.Blocked(sim.ObjectId.Value, System.Environment.TickCount)
+                        && UfGhostHandOff(start, place, out hh) && (gl = UfGhostLineTo(start, hh)) != null) place = hh;
+                }
+                float toEnd = gl != null ? (place - start).Length() : dist;
+                float minutes = relaxed ? UfPreCore.TravelMinutes(toEnd, UfFastLegs()) : UfPreCore.HoldMinutes(toEnd);
+                if (relaxed)
+                {
+                    if (minutes < UfPreCore.HoldMinutes(dist)) c[644]++;
+                    // agent camera_to_tagged (snap-back repro): the held Sim, and the goal as a point
+                    AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.tagged", sim.ObjectId.Value);
+                    AppDomain.CurrentDomain.SetData("ts3fixes.unseenroute.goal", new float[] { dest.x, dest.y, dest.z });
+                }
+                long held0 = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+                bool ghost = relaxed && UrGhostStart(sim), held;  // §3.9.5: no +0x918 while it travels unseen (ts3native [UnseenGhost])
+                try { held = UfHold(sim, dest, minutes, gl); }
+                finally { if (ghost) UrGhostEnd(sim); }  // every exit: off the native set first, then the footprint back once
+                // after the hold, right before the move: the Sim and the goal still unseen (same tick), the goal still free ground
+                if (!held || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(gl != null ? place : dest) || !IsPointRoutable(place))
+                {
+                    c[316]++;
+                    if (relaxed && sUfHoldWhy == "time up" && !UfGoalUnseen(dest)) sUfHoldWhy = "seen or moved";  // the goal turned seen at the last check
+                    if (relaxed)
+                        return UfSnap(sim, start, dest, dist, UfPreCore.TripShare(Sims3.Gameplay.Utilities.SimClock.CurrentTicks - held0,
+                            Sims3.Gameplay.Utilities.SimClock.ConvertToTicks(minutes, Sims3.Gameplay.Utilities.TimeUnit.Minutes)), out r);
+                    return 0;  // plans normally from where it stands: it lost only the hold, which the walk would have used too
+                }
+                if (relaxed)
+                {
+                    c[641]++;
+                    if (!gv.HasValue || !sv.HasValue) c[642]++;
+                    if (same == 0) c[643]++;
+                    if (other) c[647]++;
+                    if (!sim.SimDescription.TeenOrAbove) c[651]++;
+                }
+                Vector3 fwd = dest - start;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
                 PlaceSim(sim, place, fwd, "unseenfbpre route goal");
                 if (relaxed)
                 {
@@ -1640,6 +1769,50 @@ namespace Ts3Fixes
                 Vector3 fwd = dest - h;
                 fwd.y = 0f;
                 fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                if (TgRefuse(sim, h, "unseenfbarrive hand-off")) { c[316]++; return 0; }
+                PlaceSim(sim, h, fwd, "unseenfbarrive hand-off");
+                c[319]++;
+                ShortcutLog(sim.FullName + " => hand-off (unseenfbarrive, " + (int)(h - start).Length() + " m skipped, held " + (int)minutes + " sim-min)");
+                r = PlanBackoff();  // the visible last leg H -> goal, planned and walked as usual
+                if (gl != null) UfGhostDone(sim, r, false);
+                return 1;
+            }
+            // v0.3.5 body of UfArrive, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            int UfArrive_v035(Sim sim, Vector3 start, Vector3 dest, float dist, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (dist < UfPreCore.kSplitMinDistM) return UfRj(329);
+                if (!UfFollows()) return UfRj(336);
+                if (!MayYield()) return UfRj(337);
+                RouteProfile prof = ProfileOf(sim);
+                Lot sl = sim.LotCurrent;
+                if (!prof.Ok) return UfRj(339);
+                if (sl != null && !sl.IsWorldLot)
+                {
+                    bool? sv = UfVerdict(sim, sl, prof, start);
+                    if (sv == false) { c[320]++; return 0; }
+                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return 0; }
+                }
+                Vector3 h;
+                if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1) { c[320]++; return UfRj(338); }
+                if (!UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
+                UfGhostLine gl = null;
+                if (ShortcutOn("unseenfbghost"))
+                {
+                    int tier = UfTierOf(sim, dest, "arrive");
+                    if (tier == UfGhostCore.kSeen) return 0;
+                    if (tier == UfGhostCore.kMedium && !sUfGhostGuard.Blocked(sim.ObjectId.Value, System.Environment.TickCount)) gl = UfGhostLineTo(start, h);
+                }
+                float minutes = UfPreCore.HoldMinutes((h - start).Length());
+                if (!UfHold(sim, h, minutes, gl) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(h) || !IsPointRoutable(h))
+                {
+                    c[316]++;
+                    return 0;
+                }
+                Vector3 fwd = dest - h;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
                 PlaceSim(sim, h, fwd, "unseenfbarrive hand-off");
                 c[319]++;
                 ShortcutLog(sim.FullName + " => hand-off (unseenfbarrive, " + (int)(h - start).Length() + " m skipped, held " + (int)minutes + " sim-min)");
@@ -1654,6 +1827,59 @@ namespace Ts3Fixes
             // still unseen at H, is held for the rest of the walk and placed at the goal; the real plan from the goal is returned.
             // false = plan normally from where the Sim stands (at the start, or at H after the visible leg: nothing visible lost).
             bool UfLeave(Sim sim, Vector3 dest, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || Simulator.CurrentTask != sim.ObjectId) return UfNo(328);
+                if (sim.Posture != sim.Standing) return UfNo(331);
+                if (!UfPreSim(sim, false)) return UfNo(330);
+                if (UfCarOrBoat(false)) return UfNo(332);
+                Vector3 start = sim.Position;
+                float dist = (dest - start).Length();
+                Lot goalLot = LotManager.GetLotAtPoint(dest);
+                if (dist < UfPreCore.kSplitMinDistM) return UfNo(329);
+                if (goalLot == sim.LotCurrent) return UfNo(333);
+                if (!UfPreLot(sim, goalLot)) return UfNo(334);
+                if (!UfGoalUnseen(dest)) return UfNo(340);
+                if (!UfOutdoorGround(dest)) return UfNo(335);
+                if (!UfFollows()) return UfNo(336);
+                if (!MayYield()) return UfNo(337);
+                RouteProfile prof = ProfileOf(sim);
+                if (!IsPointRoutable(dest) || !prof.Ok) return UfNo(339);
+                bool? gv = UfVerdict(sim, goalLot, prof, dest);
+                if (gv == false) { c[322]++; return false; }
+                if (!gv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, GoalLot = goalLot, Goal = dest, Prof = prof }; return false; }
+                Vector3 h;
+                if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1) { c[322]++; return UfNo(338); }
+                if (!UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
+                bool walked = false;
+                sUfInLeg = true;
+                try
+                {
+                    Route leg = sim.CreateRoute();
+                    leg.PlanToPoint(h);
+                    walked = leg.PlanResult.Succeeded() && sim.DoRoute(leg) && (sim.Position - h).Length() < 2f;
+                }
+                finally { sUfInLeg = false; }
+                if (!walked || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest)) { c[316]++; return false; }
+                float minutes = UfPreCore.HoldMinutes((dest - sim.Position).Length());
+                if (!UfHold(sim, dest, minutes) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))
+                {
+                    c[316]++;
+                    return false;
+                }
+                Vector3 fwd = dest - h;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                if (TgRefuse(sim, dest, "unseenfbleave route goal")) { c[316]++; return false; }
+                PlaceSim(sim, dest, fwd, "unseenfbleave route goal");
+                c[321]++;
+                ShortcutLog(sim.FullName + " => route goal (unseenfbleave, " + (int)(dest - h).Length() + " m skipped, held " + (int)minutes + " sim-min)");
+                r = PlanBackoff();
+                return true;
+            }
+            // v0.3.5 body of UfLeave, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            bool UfLeave_v035(Sim sim, Vector3 dest, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();
@@ -1838,6 +2064,36 @@ namespace Ts3Fixes
                 Vector3 fwd = dest - h;
                 fwd.y = 0f;
                 fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
+                if (TgRefuse(sim, h, "unseenfbghost hand-off")) { c[316]++; return false; }
+                PlaceSim(sim, h, fwd, "unseenfbghost hand-off");
+                ShortcutLog(sim.FullName + " => hand-off (unseenfbghost, cut plan, " + (int)(h - start).Length() + " m, held " + (int)minutes + " sim-min)");
+                bool marked = UfSend(1), cut = false;
+                try { r = PlanBackoff(marked); }
+                finally { if (marked) cut = UfSend(2); }
+                UfGhostDone(sim, r, cut);
+                UfGuardNote(sim.ObjectId.Value, "ghost, next plan " + r.mType);
+                return true;
+            }
+            // v0.3.5 body of UfGhostCut, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            bool UfGhostCut_v035(Sim sim, Vector3 dest, out RoutePlanResult r, bool ghost)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                Vector3 start = sim.Position, h;
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || (start - dest).Length() < kBackoffMinDistance) { c[308]++; return false; }
+                UfGhostLine gl = null;  // far tier: no line, D's stand-still hold to H
+                if (!UfGhostHandOff(start, dest, out h) || (ghost && (gl = UfGhostLineTo(start, h)) == null)) return false;
+                float minutes = UfPreCore.HoldMinutes((h - start).Length());
+                if (!UfHold(sim, h, minutes, gl) || sim.HasBeenDestroyed || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(h) || !IsPointRoutable(h))
+                {
+                    c[316]++;
+                    if (sUfHoldWhy != "seen or moved" || sim.HasBeenDestroyed) return false;
+                    r = PlanBackoff();  // the camera turned to it: snapped onto its line, it plans for real from there as a seen Sim
+                    return true;
+                }
+                Vector3 fwd = dest - h;
+                fwd.y = 0f;
+                fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;
                 PlaceSim(sim, h, fwd, "unseenfbghost hand-off");
                 ShortcutLog(sim.FullName + " => hand-off (unseenfbghost, cut plan, " + (int)(h - start).Length() + " m, held " + (int)minutes + " sim-min)");
                 bool marked = UfSend(1), cut = false;
@@ -1851,6 +2107,44 @@ namespace Ts3Fixes
             bool UfTeleport(Sim sim, Vector3 dest, out RoutePlanResult r) { return UfTeleport(sim, dest, out r, false); }
             // hold = §3.10 G3 far tier: D's stand-still hold for the walk time first, the same checks again before the move
             bool UfTeleport(Sim sim, Vector3 dest, out RoutePlanResult r, bool hold)
+            {
+                r = default(RoutePlanResult);
+                int[] c = PatchCounters();
+                if (dest == Vector3.Origin || dest == Vector3.Invalid || (sim.Position - dest).Length() < kBackoffMinDistance
+                    || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest))  // checked again here, right before the move
+                {
+                    c[308]++;
+                    return false;
+                }
+                bool aptRoom;
+                int why = UfTpGoalWhy(sim, dest, out aptRoom);  // docs/267 F1: never into a tomb, hidden, locked or doorless room (UnseenTeleportGoal.cs)
+                if (aptRoom) c[kUfTpAptSlot + (why == UfPreCore.kTpOk ? 0 : why == UfPreCore.kTpTombOrHidden ? 1 : 2)]++;  // tpaptgoal, docs/584 §8
+                if (why != UfPreCore.kTpOk)
+                {
+                    c[308]++;
+                    c[kUfTpSlot + why - 1]++;
+                    ShortcutLog(sim.FullName + " -> unseenfb teleport refused (goal: " + UfTpWhyName(why) + ")");
+                    return false;
+                }
+                if (hold && (!UfHold(sim, dest, UfPreCore.HoldMinutes((dest - sim.Position).Length())) || sim.HasBeenDestroyed || UfWhy(sim) != 0
+                    || !TownieUnseen(sim, null) || !UfGoalUnseen(dest) || !IsPointRoutable(dest)))
+                {
+                    c[316]++;
+                    return false;
+                }
+                if (TgRefuse(sim, dest, "unseenfb route goal")) { c[316]++; return false; }
+                PlaceSim(sim, dest, sim.ForwardVector, "unseenfb route goal");
+                UfTpNote(sim, dest);
+                c[307]++;
+                ShortcutLog(sim.FullName + " => route goal (unseenfb, cut plan)");
+                bool marked = UfSend(1);
+                try { r = PlanBackoff(marked); }
+                finally { if (marked) UfSend(2); }
+                UfGuardNote(sim.ObjectId.Value, "teleport, next plan " + r.mType);  // §5.7: the post-teleport plan result
+                return true;
+            }
+            // v0.3.5 body of UfTeleport, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            bool UfTeleport_v035(Sim sim, Vector3 dest, out RoutePlanResult r, bool hold)
             {
                 r = default(RoutePlanResult);
                 int[] c = PatchCounters();

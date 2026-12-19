@@ -88,3 +88,29 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
   never fakes a result for a controlled Sim [verified in the c1/c3/c4 diffs]; selftest `unseenfb` + 6/6 `HouseholdLine` mutants killed.
 - A stale ini sets a dead switch and expects an effect: listed above for retirement; harmless until retired.
 - Counter slots left unused read 0 in dumps; registry cleanup at the fold.
+
+## 3. `npcstallend`: 12 sim-hours for household Sims (Rodney, 2026-12-19)
+
+Branch `bugfix/npcstallend-household-12h-1219`. EA 1.69 test PASS 2026-12-19 (test branch `test/npcstallend-stall-hold-1219` @379cb0b76, result commit 7beafb061, PR #3 comment 7857681528): holds forced; NPC ended at 3.2 sim-h (limit 3); household autonomous ended at 12.2 (limit 12); household player-ordered kept, last seen held at 12.79 sim-h. Not tested: Steam in game, natural stalls, ordered holds beyond 12.79 h. The queue gate was waived for `mutant-left` only. The deadline still applies to all Sims. NPC: 3 sim-hours as before.
+Household, selected or unknown-scope Sim (`IsPlayerSim`; `HouseholdExempt` is never wider): 12 sim-hours for an autonomous head
+interaction, never for a player-ordered one; an unreadable priority counts as ordered. Reason: 8 household cuts in the rc1219
+logs, all ordinary autonomous activity (work from home 7, painting 1), none a hang.
+
+Ordered = priority level UserDirected or above, or EA's `InteractionFlags.UserDirected` flag. Evidence [verified, decompiled EA 1.69
+`Sims3GameplaySystems`, a local `Sims3GameplayObjects` whose edition was not checked]:
+- `PieMenu` creates every order with level UserDirected and the UserDirected flag. `InteractionInstance.UpdateLoop` (fun exit) sets only
+  `mPriority.Value` to the minimum; the level stays UserDirected. The flag is never removed from a running instance.
+- `InteractionUtil.CreateInstance(trigger, ...)` (used by `TryPushAsContinuation`) copies priority and flags. `PushAsContinuation` with a
+  definition takes the head's priority or the caller's, and `SetAsContinuation` copies the UserDirected flag from the trigger or the head.
+- Work from home is one instance for all three stages (indefinite, 2 h, 4 h); a 2 h or 4 h stage ends it. Computer posture retries push the
+  same instance again. Painting continues with `GetPriority()`. WorkOut and training use `InheritedPriority()`.
+- The Autonomous flag is not usable: `PlayCatchObject` pushes its social with `isAutonomous: false` even when autonomy started it, and
+  `SocialInteraction.CreateSocialB` raises the partner of an autonomous social to NonCriticalNPCBehavior. The first version of this branch
+  read both as ordered and would never have ended them; the level limit is now UserDirected and the flag is UserDirected.
+- The `Nick Alto` cuts (7 in the rc1219 EA logs) all read `prio Autonomous autonomous`: autonomy started them, not an order.
+
+[inferred] A child pushed outside the continuation path with a hard-coded Autonomous level (32 call sites create such instances) loses the
+order; novels and invention were not read separately and rely on the shared rules above. A script push at UserDirected or above is kept.
+
+Log lines end with `; household|NPC, priority <level>[ autonomous][ userflag], limit <n> h`. Counter 4101 now counts ordered household
+interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and the start time is kept.

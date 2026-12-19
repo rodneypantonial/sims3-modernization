@@ -25,6 +25,7 @@
 //  7 also-changed  WARN (docs/1015 F7, gap 15): other unmerged dev branches, committed in the last 3 days, that change the same tools/ files
 //  8 side       WARN (docs/1015 F5, gap 4): a merge commit in base..branch whose result for a file both parents changed equals one
 //               parent exactly (the other side's change dropped); a body line 'Side: <file>: <reason>' silences that file
+//  9 lenovo     WARN, print only: count and names of queues/lenovo/ (their packages are not on this machine, no dry-run here); never PASS
 //  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
@@ -355,6 +356,15 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
   };
 }
 
+// queues/lenovo/ is outside the dry-run selection: say so in every gate. No queue there = no row (never a PASS).
+// mutant: ["lenovo row passes", "check: 'lenovo', status: 'WARN'", "check: 'lenovo', status: 'PASS'"]
+// mutant: ["lenovo row dropped", "return q.length ? [{ check: 'lenovo'", "return q.length < 0 ? [{ check: 'lenovo'"]
+// mutant: ["lenovo row without queues", "return q.length ? [{ check: 'lenovo'", "return q.length >= 0 ? [{ check: 'lenovo'"]
+export function checkLenovo(paths: string[]): Row[] {
+  const q = paths.filter(p => p.endsWith('.json')).map(p => p.replace(/^.*\/|\.json$/g, ''));
+  return q.length ? [{ check: 'lenovo', status: 'WARN', detail: [`${q.length} queue(s) in queues/lenovo/ not checked on this machine: ${q.join(', ')}`] }] : [];
+}
+
 // the dev remote's tip of a branch: ls-remote with the token (never printed: the shell helper reads $PERSONAL_GITHUB_TOKEN), else the fetched ref
 export function devTip(root: string, branch: string): { tip?: string; how: string } {
   if (!git(root, 'remote').split(/\s+/).includes('dev')) return { how: 'no dev remote' };
@@ -365,7 +375,7 @@ export function devTip(root: string, branch: string): { tip?: string; how: strin
   try { return { tip: git(root, 'rev-parse', '--verify', '-q', `refs/remotes/dev/${branch}`).trim(), how: 'fetched ref, may be stale' }; } catch { return { how: 'fetched refs' }; }
 }
 
-// rows 6-8 (git only): pushed, also-changed, side
+// rows 6-9 (git only): pushed, also-changed, side, lenovo
 function pipelineRows(root: string, branch: string, base: string, head: string, fullTiming: boolean, changes: Change[]): Row[] {
   let driver: string | undefined; try { driver = git(root, 'config', '--get', 'merge.keyed-json.driver').trim() || undefined; } catch { /* unset */ }
   const t = devTip(root, branch), rows = [checkPushed(branch, head, t.tip, t.how, fullTiming, driver)];
@@ -394,7 +404,7 @@ function pipelineRows(root: string, branch: string, base: string, head: string, 
     } catch { /* no merge base */ }
     return { sha, body: git(root, 'log', '-1', '--format=%B', sha), files };
   });
-  rows.push(checkSide(merges));
+  rows.push(checkSide(merges), ...checkLenovo(git(root, 'ls-tree', '--name-only', branch, 'tools/harness/queues/lenovo/').split('\n')));
   return rows;
 }
 
@@ -553,6 +563,10 @@ async function selfCheck() {
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'M' }).status === 'PASS', 'a real 3-way result passes');
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'B', result: 'O' }).status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'O', result: 'O' }).status === 'PASS', 'one-sided change or equal sides pass');
   ok(sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'merge\n\nSide: x.cs: theirs reverted upstream\n').status === 'PASS' && sd({ path: 'x.cs', base: 'B', p1: 'O', p2: 'T', result: 'O' }, 'Side: x.cs:\n').status === 'WARN', 'Side: line with a reason silences, without one it does not');
+  // queues/lenovo/: one WARN with count and names, no row without queues
+  { const r = checkLenovo(['tools/harness/queues/lenovo/a-1.json', 'tools/harness/queues/lenovo/README.md', 'tools/harness/queues/lenovo/b.json', '']);
+    ok(r.length === 1 && r[0].status === 'WARN' && r[0].detail[0] === '2 queue(s) in queues/lenovo/ not checked on this machine: a-1, b', `lenovo row: ${JSON.stringify(r)}`);
+    ok(checkLenovo(['tools/harness/queues/lenovo/README.md', '']).length === 0, 'no lenovo queue: no row'); }
   // test-audit --at gate row (docs/1014 #5): pure mapping, then the real script on a temp repo
   ok(checkAudit(mk({ audit: () => ({ status: 2, out: 'V save-matrix -: x\nP flake -: y\n' }) })).detail.join() === 'V save-matrix -: x', 'violation FAILs with its V line');
   ok(checkAudit(mk({ audit: () => ({ status: 0, out: 'P flake -: y\n' }) })).status === 'PASS', 'proposals pass');
