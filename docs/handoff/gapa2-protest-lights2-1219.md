@@ -61,3 +61,21 @@ Task 2 (holidaylights) and 3 (build, queue rerun3, fix-ledger, docs/405, PLAN) n
   stays; pre null none) + 4 `// mutant:` lines on SitPropsOut.
 - Build `ts3fixes.package.gapa2-protest-lights2-1219-ea169` (EA 1.69 refs), refs-resolve-check vs assemblies-ea169: 0/0/0/0.
 - Next: task 2 (holidaylights repro), then task 3 (queue rerun3 on this build, fix-ledger, docs/405, PLAN).
+## 12-20 night pass 4: task 2 code + repro done (WIP, not built; stopped at the context cap)
+- CloudedGapsA2.cs: `gapa2-lights-out` now begins a normal re-cloud job `recloud:0x<lot>` through `RcHarness` (RcBegin), answer
+  `gapa2: lights-out lot=.. begun try=N` (else `answer=<refusal>`). New `gapa2-lights-poll`: `RcAnswerOf(job)`; `running` until the
+  drop ends, then `lot=.. answer=<recloud answer>`. On `recloud: REFUSED frozen lot cancelled (household)` it records the lot, picks the
+  next candidate (`Ga2LightsPick`: loaded NPC home, not TlHousehold, not FarLotExempt, no actor/resident HhLinkedNpc, empty lot first,
+  tried lots skipped), DiagLines a new `lights-set ok` line and begins again; max `kGa2LightsTries`=5, then
+  `lights-poll HOLLOW N homes refused: 0x.. (household cancel); ...`. Household guard (FpoFCancel / FarLotExempt) unchanged.
+  lights-set answer text unchanged (regexes end at `recorded=1$`).
+- repros.json clouded-timed-lights: step 15 mustMatch `begun try=`, step 16 (was 60 s wait) = poll until answer/HOLLOW/FAIL
+  (everyS 3, maxS 900, sameMaxS 300), mustMatch `answer=recloud: recloud out lot=`; 3 regexCases from real lines; old step 17
+  (recloud out log_match) kept.
+- Not done (task 3): `node tools/setup/build-fixes.ts` with `TS3_REF_DIR=<main>/game-copy/assemblies-ea169` (worktree has no game-copy;
+  pass-3 package was never copied to game-copy either), copy build/ts3fixes.package to
+  main game-copy/ts3fixes.package.gapa2-protest-lights3-1219-ea169, `builds.ts add` (note lane gapa2-protest-lights2-1219),
+  refs-resolve-check, queue clouding-gap-a2-rerun3-1219.json (jobs gapa2-holidaylights + gapa2-protestpage from
+  clouding-gap-a2-1219.json, pins as rerun2: asi/ini rc1219d-fold-1219-ea169, agentPackage clouding-gaps-lenovo-1219-ea169, regexCases
+  copied), dry run, fix-ledger rows, docs/405 pre-mortem + static review, PLAN line, selftest-all --base 75a37317a, gate,
+  chain --after sweep3-ll-1219, autoshare. Also run the repros.json self-check (regexCases) before committing task 3.

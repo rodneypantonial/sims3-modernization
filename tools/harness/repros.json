@@ -296089,7 +296089,7 @@
     "bug": "docs/404 rank 2: holiday house lights of an NPC home across page-out and page-in (Bridgeport, winter)",
     "fix": "ts3fixes CatchupTimed.cs",
     "save": "menu",
-    "note": "2026-12-19 A2: the old steps never re-clouded the lit lot (recloud-in came after lights-read, 'recloud: in asked 0' matched), so 'holidaylights in' was never printed = HOLLOW. Now: fill the born lots, light a loaded NPC home (gapa2-lights-set), re-cloud it (gapa2-lights-out), recloud-in, lights-read. Proof (queue logRequire): holidaylights out + holidaylights in lot=.. engine=1 recorded=1 or reapplied=1. HOLLOW: lights-set FAIL no loaded NPC home, lights-out REFUSED, recloud-in asked 0, or no holidaylights in line. NOT RUN.",
+    "note": "2026-12-19 A2: the old steps never re-clouded the lit lot (recloud-in came after lights-read, 'recloud: in asked 0' matched), so 'holidaylights in' was never printed = HOLLOW. Now: fill the born lots, light a loaded NPC home (gapa2-lights-set), re-cloud it (gapa2-lights-out), recloud-in, lights-read. Proof (queue logRequire): holidaylights out + holidaylights in lot=.. engine=1 recorded=1 or reapplied=1. HOLLOW: lights-set FAIL no loaded NPC home, lights-out REFUSED, recloud-in asked 0, or no holidaylights in line. 2026-12-20 rerun3: lights-out begins a re-cloud job; lights-poll reads its kept answer; a household cancel (frozen page-out, real log 'recloud: frozen cancel lot=0xF59000345CBEAE40 step=pre-write ms=7401.0 ... why=household') moves to the next home without household link, max 5, then HOLLOW naming each. NOT RUN.",
     "expect": "holidaylights in line with engine=1 or reapplied=1, after a holidaylights out line of the same lot",
     "steps": [
       {
@@ -296378,17 +296378,39 @@
             "gapa2-lights-out"
           ]
         },
-        "mustMatch": "^gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$",
-        "hollow": "the lit home was not re-clouded (REFUSED: a Sim at home, a route, household or gone; or no lot lit)",
-        "note": "force the re-cloud of that lot through the normal path (RcOutList); a REFUSED answer is HOLLOW"
+        "mustMatch": "^gapa2: lights-out lot=0x[0-9A-F]{16} begun try=[0-9]+$",
+        "hollow": "the re-cloud job of the lit home did not begin (answer= names why: busy, not live, household or gone; or no lot lit)",
+        "note": "2026-12-20: begins the normal re-cloud job recloud:<lot> (RcBegin), so its answer is kept; was RcOutList inline, which lost the frozen-cancel answer"
       },
       {
-        "cmd": "set_speed",
+        "cmd": "reflect_call",
         "args": {
-          "speed": "normal"
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "gapa2-lights-poll"
+          ]
         },
-        "waitS": 60,
-        "note": "the out is dropped in slices on unpaused frames; the holidaylights out line is a logRequire"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "gapa2-lights-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^gapa2: lights-poll (lot=0x[0-9A-F]{16} answer=|HOLLOW|FAIL)"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "mustMatch": "^gapa2: lights-poll lot=0x[0-9A-F]{16} answer=recloud: recloud out lot=0x[0-9A-F]{16} ",
+        "hollow": "no candidate home went out: the poll answer names each refusal (household cancel per home, up to 5 homes, or the first other refusal)",
+        "note": "the kept job answer; a household cancel (frozen page-out guard, correct) lights the next candidate home and begins again inside the mod; 'running' until the drop ends"
       },
       {
         "cmd": "log_match",
@@ -296550,15 +296572,6 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$": {
-        "match": [
-          "gapa2: lights-out lot=0x0908001F397A8970 answer=",
-          "gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: recloud out lot=0x0908001F397A8970"
-        ],
-        "noMatch": [
-          "gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: REFUSED near a household Sim"
-        ]
-      },
       "^recloud: in asked [1-9][0-9]* started [0-9]+ ": {
         "match": [
           "recloud: in asked 1 started 1 "
@@ -296581,6 +296594,33 @@
         ],
         "noMatch": [
           "cloudedborn: status left 0 marks 0 ok 0 failed 0 refills 0"
+        ]
+      },
+      "^gapa2: lights-out lot=0x[0-9A-F]{16} begun try=[0-9]+$": {
+        "match": [
+          "gapa2: lights-out lot=0xF59000345CBEAE40 begun try=1"
+        ],
+        "noMatch": [
+          "gapa2: lights-out lot=0xF59000345CBEAE40 answer=recloud: REFUSED busy with recloud:0x1"
+        ]
+      },
+      "^gapa2: lights-poll lot=0x[0-9A-F]{16} answer=recloud: recloud out lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "gapa2: lights-poll lot=0xF59000345CBEAE40 answer=recloud: recloud out lot=0xF59000345CBEAE40 objects=12"
+        ],
+        "noMatch": [
+          "gapa2: lights-poll lot=0xF59000345CBEAE40 answer=recloud: REFUSED frozen lot cancelled (household)",
+          "gapa2: lights-poll HOLLOW 5 homes refused: 0xF59000345CBEAE40 (household cancel)"
+        ]
+      },
+      "^gapa2: lights-poll (lot=0x[0-9A-F]{16} answer=|HOLLOW|FAIL)": {
+        "match": [
+          "gapa2: lights-poll HOLLOW 5 homes refused: 0xF59000345CBEAE40 (household cancel)",
+          "gapa2: lights-poll lot=0xF59000345CBEAE40 answer=recloud: REFUSED frozen lot cancelled (npc arrives (retry))"
+        ],
+        "noMatch": [
+          "gapa2: lights-poll lot=0xF59000345CBEAE40 running",
+          "gapa2: lights-poll lot=0xF59000345CBEAE40 household cancel, next lights-out lot=0xF59000345CBEAF00 begun try=2"
         ]
       }
     }

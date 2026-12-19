@@ -41,6 +41,7 @@ namespace Ts3Fixes
             if (op == "gapa2-portal") return Ga2Portal();
             if (op == "gapa2-lights-set") return Ga2LightsSet();
             if (op == "gapa2-lights-out") return Ga2LightsOut();
+            if (op == "gapa2-lights-poll") return Ga2LightsPoll();
             if (op == "gapa2-protest") return Ga2Protest(false);
             if (op == "gapa2-protest-poll") return Ga2Protest(true);
             return "gapa2: REFUSED unknown op " + op;
@@ -72,20 +73,44 @@ namespace Ts3Fixes
         }
 
         // HolidayLights: light one loaded NPC home (EA's own SetHolidayHouseLightsColor, our hook records it), then force its re-cloud
-        // with the normal re-cloud path; "recloud-in" then pages it in (the hook's out/in lines), "lights-read" reads the engine.
+        // as a normal re-cloud job ("recloud:<lot>", RcBegin) so its answer is kept; "lights-poll" reads it. The household guard of the
+        // frozen page-out may cancel the job (a household reader of the lot: "REFUSED frozen lot cancelled (household)"); the poll then
+        // lights the next candidate and begins again, at most kGa2LightsTries homes, then HOLLOW naming every refusal.
+        // "recloud-in" then pages the lot in (the hook's out/in lines), "lights-read" reads the engine.
+        const int kGa2LightsTries = 5;
+        static readonly Dictionary<ulong, bool> sGa2LightsTried = new Dictionary<ulong, bool>();
+        static string sGa2LightsJob, sGa2LightsRefused = "";
+
         static string Ga2LightsSet()
         {
+            sGa2LightsTried.Clear(); sGa2LightsRefused = ""; sGa2LightsJob = null;
+            return Ga2LightsPick();
+        }
+
+        // a loaded NPC home with no household link: not the active household's, no household / selected / unknown-scope Sim on it
+        // (FarLotExempt), no Sim on it in a situation with the household or linked to a household interaction (HhLinkedNpc);
+        // an empty lot first (a Sim at home can refuse the take-out). Lots tried in this repro are skipped.
+        static string Ga2LightsPick()
+        {
             sGa2LightsLot = 0;
+            Lot pick = null;
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l.IsWorldLot || !l.IsResidentialLot || l.Household == null || TlHousehold(l) || CbIndex(l.LotId) >= 0) continue;
-                sGa2LightsLot = l.LotId;
-                l.SetHolidayHouseLightsColor(true, false, 1, 1f, 1f, 1f);
-                break;
+                if (sGa2LightsTried.ContainsKey(l.LotId) || FarLotExempt(l)) continue;
+                bool linked = false, empty = true;
+                foreach (Sim s in l.GetAllActors()) { empty = false; if (HhLinkedNpc(s, null)) { linked = true; break; } }
+                foreach (Sims3.Gameplay.CAS.SimDescription d in l.Household.AllSimDescriptions) if (d.CreatedSim != null && HhLinkedNpc(d.CreatedSim, null)) { linked = true; break; }
+                if (linked) continue;
+                if (pick == null || empty) pick = l;
+                if (empty) break;
             }
-            if (sGa2LightsLot == 0) return "gapa2: lights-set FAIL no loaded NPC home";
+            if (pick == null) return "gapa2: lights-set FAIL no loaded NPC home" + (sGa2LightsRefused.Length > 0 ? " left; refused " + sGa2LightsRefused : "");
+            sGa2LightsLot = pick.LotId;
+            sGa2LightsTried[pick.LotId] = true;
+            pick.SetHolidayHouseLightsColor(true, false, 1, 1f, 1f, 1f);
             sTlCheckLot = sGa2LightsLot;   // lights-read of CloudedSpawnerCheck reads the same lot
-            return "gapa2: lights-set ok lot=0x" + sGa2LightsLot.ToString("X16") + " recorded=" + (sTlLights.ContainsKey(sGa2LightsLot) ? 1 : 0);
+            return "gapa2: lights-set ok lot=0x" + sGa2LightsLot.ToString("X16") + " recorded=" + (sTlLights.ContainsKey(sGa2LightsLot) ? 1 : 0);   // no suffix: repro and queue regexes end at recorded=1$
         }
 
         static string Ga2LightsOut()
@@ -93,8 +118,30 @@ namespace Ts3Fixes
             if (sGa2LightsLot == 0) return "gapa2: lights-out FAIL no lot lit";
             Lot l = LotManager.GetLot(sGa2LightsLot);
             if (l == null || TlHousehold(l)) return "gapa2: lights-out REFUSED household or gone";
-            string a = RcOutList(new List<ulong> { sGa2LightsLot });
-            return "gapa2: lights-out lot=0x" + sGa2LightsLot.ToString("X16") + " answer=" + a;
+            string op = "recloud:0x" + sGa2LightsLot.ToString("X16");
+            string a = RcHarness(op);
+            if (a != "recloud: begun " + op) return "gapa2: lights-out lot=0x" + sGa2LightsLot.ToString("X16") + " answer=" + a;
+            sGa2LightsJob = op;
+            return "gapa2: lights-out lot=0x" + sGa2LightsLot.ToString("X16") + " begun try=" + sGa2LightsTried.Count;
+        }
+
+        // the kept answer of the lights job: running, out, or a refusal; a household cancel moves to the next candidate
+        static string Ga2LightsPoll()
+        {
+            if (sGa2LightsJob == null) return "gapa2: lights-poll FAIL no job begun";
+            string id = "lot=0x" + sGa2LightsLot.ToString("X16");
+            string a = RcAnswerOf(sGa2LightsJob);
+            if (a == null) return "gapa2: lights-poll " + id + " running" + (sRcJob == sGa2LightsJob ? "" : " (slot " + (sRcJob ?? "none") + ")");
+            if (!a.StartsWith("recloud: REFUSED frozen lot cancelled (household)")) return "gapa2: lights-poll " + id + " answer=" + a;
+            sGa2LightsRefused += (sGa2LightsRefused.Length > 0 ? "; " : "") + "0x" + sGa2LightsLot.ToString("X16") + " (household cancel)";
+            sGa2LightsJob = null;
+            if (sGa2LightsTried.Count >= kGa2LightsTries) return "gapa2: lights-poll HOLLOW " + sGa2LightsTried.Count + " homes refused: " + sGa2LightsRefused;
+            string set = Ga2LightsPick();
+            DiagLine("cloudedborn: " + set);   // the next lights-set line: the repro's out/in log_match pairs on it
+            if (!set.StartsWith("gapa2: lights-set ok")) return "gapa2: lights-poll HOLLOW " + set.Substring(7) + "; refused " + sGa2LightsRefused;
+            string o = Ga2LightsOut();
+            if (sGa2LightsJob == null) return "gapa2: lights-poll HOLLOW next " + o.Substring(7) + "; refused " + sGa2LightsRefused;
+            return "gapa2: lights-poll " + id + " household cancel, next " + o.Substring(7);
         }
 
         // ProtestPage: EA's ImprovedProtestSituation.Create on a born community lot for an NPC organizer, starting in one sim hour. EA's own
