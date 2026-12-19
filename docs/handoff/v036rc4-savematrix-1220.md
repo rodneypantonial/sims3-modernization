@@ -37,3 +37,9 @@ Households and members, a failed load and a dead game already FAIL. To add, in t
 
 ## Found on the way
 `srm3-savefail-1220.json` at bcb28f1573 (queue of buffgrid-forced-1219) still forbids kBuffGridTick/Reuse in its rc4b job. Those switches are ON in rc4b, so that job is expected to FAIL on the rule, as the smoke job did. Not changed here.
+
+## Done 2026-12-20 night
+- Reload census built in save-matrix.ts (censusChecks, takeCensus; self-check: good, lost lot, missing object, lost household Sim, unarmed, no answer). save_census has no lot or object count, so list_lots, list_objects (selected Sim lot, moving types left out) and sims_activity carry them. No agent change.
+- Baseline-IP-Spring.sims3 sits in game-copy/harness-saves; queue.ts stages it at its start (player-baseline.ts), the dry-run line says missing before that.
+- Pre-mortem: list_objects ids may change across a load (false FAIL on missing objects) or the selected Sim may stand on another lot; read the first result before trusting a FAIL. Moving-type regex may miss a type.
+- Static review: pure functions only, no game call added to the load path except save_census, list_lots, list_objects, sims_activity (read-only agent ops).
