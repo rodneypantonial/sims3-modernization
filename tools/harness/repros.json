@@ -255167,14 +255167,28 @@
         "max": 300
       },
       {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Shower",
+          "name": "shower",
+          "near": "@type:Mailbox",
+          "free": true,
+          "must_place": true,
+          "label": "forcedshower"
+        },
+        "note": "forced precondition (rerun4 HOLLOW: Baseline-SV-Spring active lot has no BathtubShowerModern): buy one shower free on the active lot; if a catalogue shower cannot be placed the step errors and the job reads HOLLOW",
+        "waitS": 2,
+        "max": 300
+      },
+      {
         "cmd": "list_objects",
         "args": {
-          "query": "BathtubShowerModern",
+          "query": "Shower",
           "include_sims": false,
           "limit": 3
         },
-        "note": "precondition: the shower tub the Take Shower targets (by type) must stand on the active Sim's lot",
-        "mustMatch": "BathtubShowerModern",
+        "note": "precondition: a shower (the bought one) stands on the active Sim's lot",
+        "mustMatch": "Shower",
         "hollow": "no BathtubShowerModern on the active Sim's lot in this save: the shower never starts, nothing to test",
         "waitS": 1,
         "max": 300
@@ -255226,7 +255240,7 @@
         "waitS": 5,
         "max": 300,
         "args": {
-          "target": "@type:BathtubShowerModern",
+          "target": "@label:forcedshower",
           "interaction": "def:TakeShower",
           "autonomous": true,
           "sim": "household:1"
