@@ -10,19 +10,18 @@ namespace Ts3Fixes
     // PopulateBuffGrid, at once and inside the caller: one HUDMoodletGridCell layout load per moodlet, 4-7 ms a change on
     // Baseline-BP-Spring (AlcoholDrinkCost, 2026-12-12). Code that swaps one moodlet for another (remove + add) rebuilds twice
     // in the same frame, and the buffgrid switch (UiCaches.cs) cannot help: the moodlet set changed. With this switch on,
-    // SimDisplay.OnBuffsChanged queues one task for the next simulator frame and later calls in the same frame only update the
-    // SimInfo it will show; the task runs the game's own buffs update for that SimInfo once (HudModel.UpdateSimInfo with
-    // BuffsChange, which reads the Sim's buffs again and calls SimDisplay.OnBuffsChanged), so the game's "is this still the
-    // selected Sim" test decides. (Calling the private OnBuffsChanged by reflection fails in game: TargetException, bgt-1212b.) Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
+    // SimDisplay.OnBuffsChanged for the selected Sim queues one task for the next simulator frame and later calls in the same frame fold
+    // into it; the task runs the game's own buffs update for the Sim selected then (HudModel.UpdateSimInfo with BuffsChange, which reads
+    // the Sim's buffs again and calls SimDisplay.OnBuffsChanged). HudModel.UpdateSimInfo raises the buff event for every household Sim and
+    // visitor and EA's handler ignores all but the selected one, so a call for another Sim passes straight through: it must not overwrite
+    // or drop the selected Sim's queued rebuild (docs/1040). The rule lives in BuffGridTickCore.cs (offline test buffgridtick). (Calling the private OnBuffsChanged by reflection fails in game: TargetException, bgt-1212b.) Other PopulateBuffGrid callers (a Sim switch, a panel opening) stay immediate. The task runs
     // while the game is paused too (a simulator task, not an alarm). Counters [kBgtQueued] rebuilds queued, [kBgtFolded]
     // calls folded into a queued one, [kBgtFailed] queued rebuilds that threw, found no HudModel, or had not run 250 ms
     // after they were queued (the grid is then rebuilt at once on the next change).
     public static partial class Fixes
     {
         const int kBgtQueued = 9283, kBgtFolded = 9284, kBgtFailed = 9285;  // contributor block 9200-9999 (registry, #1054)
-        const uint kBgtStaleUs = 250000;  // a queued rebuild older than this (real time) is not folded onto (ChangedHook)
         static bool sBuffGridTickReady;
-        static string sBgtLastError;  // the last queued rebuild's exception, for BuffGridTickCheck
 
         static void ApplyBuffGridTick()
         {
@@ -30,53 +29,68 @@ namespace Ts3Fixes
             if (!sBuffGridTickReady) AppliedLog().Add("BuffGridTick: off");
         }
 
+        // Test-only (reflect_call BuffGridTickCheck "hold" / "release"): the queued rebuild task stays alive without running, the stuck
+        // case the 250 ms rule and the watchdog exist for. Never set in play.
+        static volatile bool sBgtHold;
+
         public class BuffGridTickHook
         {
-            static SimInfo sInfo;         // the SimInfo the queued task updates (the last one this frame)
             static ObjectGuid sTask;      // the queued task: a world quit kills it unrun, so a plain "queued" flag would stay set and the panel would never rebuild again
             static bool sRunning;
-            static uint sQueuedUs;        // real time the queued task was added
+            static BuffGridTickCore sCore;
+
+            // the model SimInfo.OnBuffsChanged itself calls (the PR compiled Responder.Instance.HudModel; the static read names HudController.Instance.Model, which does not compile here: unverified which one the live game uses, same object per the PR), through the interface (a cast to the gameplay HudModel would
+            // drop the rebuild silently if the model is another IHudModel)
+            static IHudModel Model()
+            {
+                return Sims3.Gameplay.UI.Responder.Instance == null ? null : Sims3.Gameplay.UI.Responder.Instance.HudModel;
+            }
+
+            internal static BuffGridTickCore Core()
+            {
+                if (sCore != null) return sCore;
+                BuffGridTickCore c = new BuffGridTickCore();
+                c.Now = SrcNowUs;
+                c.TaskAlive = delegate { return TaskAlive(sTask); };
+                c.ClearTask = delegate { sTask = ObjectGuid.InvalidObjectGuid; };
+                c.QueueRun = delegate { sTask = Simulator.AddObject(new LoopTask(Run)); };
+                c.QueueWatch = delegate { Simulator.AddObject(new LoopTask(Watch)); };
+                c.Count = delegate(int k) { PatchCounters()[kBgtQueued + k]++; };
+                c.Current = delegate { IHudModel hm = Model(); return hm == null ? null : hm.GetCurrentSimInfo(); };
+                c.RebuildNow = delegate(object i) { new BuffGridTickHook().ChangedOrig((SimInfo)i); };
+                c.Update = delegate(object i)
+                {
+                    IHudModel hm = Model();
+                    if (hm == null) return "no HudModel";
+                    sRunning = true;
+                    try { hm.UpdateSimInfo((SimInfo)i, SimUpdateContext.BuffsChange); return null; }  // -> SimDisplay.OnBuffsChanged -> ChangedHook, which passes it on while sRunning
+                    catch (Exception e)
+                    {
+                        Exception x = e.InnerException ?? e;
+                        return x.GetType().Name + ": " + x.Message + " at " + (x.StackTrace ?? "").Replace('\n', ' ');
+                    }
+                    finally { sRunning = false; }
+                };
+                sCore = c;
+                return c;
+            }
 
             public void ChangedHook(SimInfo info)
             {
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
-                int[] c = PatchCounters();
-                if (TaskAlive(sTask))
-                {
-                    // Fold only onto a task queued less than kBgtStaleUs ago. A task that has not run by then (held, skipped or
-                    // stuck) is dropped and the grid is rebuilt now, so the panel never waits for it (stale moodlets, 1218).
-                    if (unchecked(SrcNowUs() - sQueuedUs) < kBgtStaleUs) { sInfo = info; c[kBgtFolded]++; return; }
-                    sTask = ObjectGuid.InvalidObjectGuid;
-                    sInfo = null;
-                    c[kBgtFailed]++;
-                    sBgtLastError = "queued rebuild did not run within " + (kBgtStaleUs / 1000) + " ms; rebuilt at once";
-                    ChangedOrig(info);
-                    return;
-                }
-                sInfo = info;
-                c[kBgtQueued]++;
-                sQueuedUs = SrcNowUs();
-                sTask = Simulator.AddObject(new LoopTask(Run));
+                Core().Changed(info);
             }
 
             static void Run()
             {
-                SimInfo i = sInfo;
-                if (i == null) return;  // dropped by ChangedHook (it rebuilt at once) or already run
-                sInfo = null; sTask = ObjectGuid.InvalidObjectGuid;
-                // the model SimInfo.OnBuffsChanged itself calls, through the interface (a cast to the gameplay HudModel would
-                // drop the rebuild silently if the model is another IHudModel)
-                IHudModel hm = Sims3.Gameplay.UI.Responder.Instance == null ? null : Sims3.Gameplay.UI.Responder.Instance.HudModel;
-                if (hm == null) { PatchCounters()[kBgtFailed]++; sBgtLastError = "no HudModel"; return; }
-                sRunning = true;
-                try { hm.UpdateSimInfo(i, SimUpdateContext.BuffsChange); }  // -> SimDisplay.OnBuffsChanged -> ChangedHook, which passes it on while sRunning
-                catch (Exception e)
-                {
-                    PatchCounters()[kBgtFailed]++;
-                    Exception x = e.InnerException ?? e;
-                    sBgtLastError = x.GetType().Name + ": " + x.Message + " at " + (x.StackTrace ?? "").Replace('\n', ' ');
-                }
-                finally { sRunning = false; }
+                while (sBgtHold) Simulator.Sleep(0);
+                Core().Run();
+            }
+
+            static void Watch()  // one per queued rebuild; ends as soon as the rebuild has run (normally the next frame)
+            {
+                BuffGridTickCore c = Core();
+                while (c.WatchStep()) Simulator.Sleep(0);
             }
 
             public void ChangedOrig(SimInfo info) { } // receives SimDisplay.OnBuffsChanged's original header
@@ -92,9 +106,16 @@ namespace Ts3Fixes
         public static string BuffGridTickCheck(string mode)
         {
             int[] c = PatchCounters();
-            string ctr = "; switch " + ShortcutOn("buffgridtick") + ", ready " + sBuffGridTickReady + ", queued " + c[kBgtQueued] + ", folded " + c[kBgtFolded] + ", failed " + c[kBgtFailed] + (sBgtLastError == null ? "" : ", last error " + (sBgtLastError.Length > 600 ? sBgtLastError.Substring(0, 600) : sBgtLastError));
+            string ctr = "; switch " + ShortcutOn("buffgridtick") + ", ready " + sBuffGridTickReady + ", queued " + c[kBgtQueued] + ", folded " + c[kBgtFolded] + ", failed " + c[kBgtFailed] + (BuffGridTickHook.Core().LastError == null ? "" : ", last error " + (BuffGridTickHook.Core().LastError.Length > 600 ? BuffGridTickHook.Core().LastError.Substring(0, 600) : BuffGridTickHook.Core().LastError));
             Sims3.Gameplay.Actors.Sim sim = Sims3.Gameplay.Actors.Sim.ActiveActor;
             if (sim == null || sim.BuffManager == null) return "buffgridtick: no selected Sim" + ctr;
+            BuffGridTickCore core = BuffGridTickHook.Core();
+            // test-only modes (queues bgt-*): none of them runs in play
+            if (mode == "hold") { sBgtHold = true; return "buffgridtick: queued rebuilds are held (task alive, never runs)" + ctr; }
+            if (mode == "release") { sBgtHold = false; return "buffgridtick: held rebuilds released" + ctr; }
+            if (mode == "rule0" || mode == "rule1" || mode == "rule2") { core.Rule = mode[4] - '0'; return "buffgridtick: rule " + core.Rule + " (0 ours, 1 PR 1178, 2 v0.3.5)" + ctr; }
+            if (mode == "trace") { core.Trace = true; return "buffgridtick: trace on" + ctr; }
+            if (mode == "log") return "buffgridtick log (rule " + core.Rule + "): " + core.Log() + ctr;
             if (mode == "time")
             {
                 System.Text.StringBuilder b = new System.Text.StringBuilder("buffgridtick time: " + sim.FullName + ", add/remove Inspired us:");
