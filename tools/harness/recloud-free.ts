@@ -9,7 +9,8 @@
 //   agent command cancel_interactions, then the step asks again. A name in household_where is never cancelled: hollow.
 //   "recloud: REFUSED busy with X" (another re-cloud holds the single slot): wait 1 s and ask again until maxS, then hollow naming X.
 //   A clear situation_clear refuses (the blocker's lot or Sim is household or unknown scope) on a "recloud:a,b,.." list: that home goes
-//   last and the next one is asked, each home once; a single lot, or every home refused, is hollow naming each refusal.
+//   last and the next one is asked, each home once; every home refused is hollow naming each refusal. A single lot is hollow at once,
+//   except a refused "routes to the lot ... (retry)" blocker: nothing is ended, it is asked again each second until maxS.
 //   clearKept (a control step, after the tie under test is cleared): "a household lives here (desim kept: keep X; ...)" where X's
 //   last "desimrefs: kept" line names a situation is cleared as a route blocker (X's visit, situation_clear refuses household);
 //   without clearKept that refusal is the answer under test (gap2-claims-tied 12-19: Erin's visit kept host Jamie Jolina).
@@ -100,7 +101,12 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
         const r = `situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`;
         const ids = op.startsWith('recloud:') ? op.slice(8).split(',') : [], lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
         // mutant: ["a refused blocker skips without bound", "skipped.length + 1 >= ids.length", "false"]
-        if (!lot || !ids.includes(lot) || skipped.length + 1 >= ids.length) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
+        // a "route=... (retry)" blocker on a single lot (savematrix-slot rerun3 12-19: Agnes Crumplebottom's GoHereWithSituation on no lot,
+        // refused as unknown scope): nothing is ended, the step asks again like for a party until maxS (the route ends on its own)
+        // mutant: ["a refused route blocker ends the step", "if (ids.length <= 1 && ROUTES.test(last) && RETRY.test(last))", "if (false)"]
+        const skippable = !!lot && ids.includes(lot) && skipped.length + 1 < ids.length;
+        if (ids.length <= 1 && ROUTES.test(last) && RETRY.test(last)) { why = `route blocker refused, asked again: ${r}`; await io.sleep(PARTY_MS); continue; } // selftest-pure-ok: injected clock
+        if (!skippable) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
         skipped.push(`${lot} ${r}`); op = `recloud:${[...ids.filter(i => i !== lot), lot].join(',')}`;
         io.out(`recloud_free skip: ${lot} (${r}), next home ${op.slice(8, 26)}`);
         continue;
@@ -193,7 +199,14 @@ async function selfCheck() {
   assert.equal(x.r.result, out2, 'the next home goes out'); assert.deepEqual(x.ops, [`recloud:${L},${L2}`, `recloud:${L2},${L}`]); assert.ok(x.calls.every(c => c.poll), 'nothing ended');
   x = await run([goHere], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
   assert.match(x.r.error!, /^hollow: every home blocked: 0x6C11001CBF267060 situation_clear refused: \["lot: unknown scope \(no household\)"\]/); assert.equal(x.ops.length, 2, 'each home once');
-  x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'one lot: no other home');
+  x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: still blocked.*route blocker refused/, 'one lot: asked again until maxS'); assert.ok(x.calls.every(c => c.poll), 'nothing ended');
+  // real lines, save-matrix-recloud-slot-rerun3 2026-12-19: Agnes Crumplebottom's route=near ends, the drop begins (single lot, held)
+  const goA = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Agnes Crumplebottom route=near (retry)`;
+  const keptA = 'ts3fixes: desimrefs: kept sim=Agnes Crumplebottom situation=GoHereWithSituation lot=0xFFFFFFFFFFFFFFFF home=0\n', qA = `recloud: quitstate lot=${L} at=4 hold=1`;
+  x = await run([goA, goA, run1], { op: `recloud:${L}`, log: keptA, clear: comm, held: true, clearKept: true, quit: [qA], accept: acceptQ });
+  assert.equal(x.r.result, qA, 'the route ended: the held drop begins'); assert.ok(x.calls.every(c => c.poll), 'unknown scope: nothing ended');
+  const hh = `recloud: recloud refused lot=${L}: a role, situation or service refers to the lot`;
+  x = await run([hh], { op: `recloud:${L}`, clear: { refused: 1, refused_why: ['household'] } }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'not a route blocker: hollow at once');
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }
