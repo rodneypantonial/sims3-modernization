@@ -342375,6 +342375,222 @@
       {
         "cmd": "reflect_call",
         "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001BCDB06290,0xB128002ADF784A80,0x6C11001B58EF05C0,0x6C11001CBF267060"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 1 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AE960E9F0,0x6C11001BCDB06290,0xB128002ADF784A80,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 2 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001BCDB06290,0xB128002ADF784A80,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 3 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0xB128002ADF784A80,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001BCDB06290"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 4 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001BCDB06290,0xB128002ADF784A80"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 5 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001BCDB06290,0xB128002ADF784A80,0x6C11001B58EF05C0"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^recloud: begun recloud:0x",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
+        },
+        "note": "FORCED (test op, labelled): NPC home re-cloud 6 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
           "path": "Ts3Fixes.Fixes.FarReproCheck",
           "args": [
             "away-arm"
@@ -342383,6 +342599,35 @@
         "waitS": 1,
         "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$",
         "note": "the camera looks at a community lot EA wants more Sims on, away from the household; read-back away-on=0; none of the Sims away with their home is placeholder-pickable (the cause)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "away-arm"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "away (takes=([3-9]|[1-9][0-9]+) claims=[0-9]+|takes=[0-9]+ claims=([3-9]|[1-9][0-9]+)|takes=2 claims=[12]|takes=1 claims=2) placeholder-pickable="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "fewer than 3 NPCs are away with a home that is out (the forced re-clouds were refused): farsimaway has nobody to bring"
+        },
+        "note": "GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS"
       },
       {
         "cmd": "reflect_call",

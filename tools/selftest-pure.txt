@@ -738,3 +738,4 @@ tools/ci/pr3-watch.ts PURE
 tools/ci/pr3-watch.ts TIMING
 .claude/hooks/agent-procs.ts TIMING
 tools/selftest/icguard/run.ts PURE
+tools/selftest/farawayhomes/run.ts PURE

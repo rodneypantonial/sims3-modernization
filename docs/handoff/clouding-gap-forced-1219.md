@@ -59,3 +59,12 @@ So the command must match on `Lot`, poll until no entry is left in the list (not
 **Not read yet:** EA's exit for `VisitSituation` and `NpcParty` (does `Exit` remove the entry at once, does it touch Sims of the household). No decompiled `.cs` with `VisitSituation` was found under the main checkout's `game-copy`. Settle this before writing the command; do not guess the call.
 
 **Order for the next agent:** EA exit path; `situation_clear` with a pure, selftested scope decision (a whole situation is refused if any Sim is not an NPC); EA 1.69 agent build and registration; the three `repros.json` entries with `regexCases`; the queue; dry run; selftest-all. Keep the fixes and asi pins of the queue easy to repin: `bugfix/clouding-recloud-slot-1219` is owned by another agent and supplies the next EA build.
+
+## far-away: repro written, NOT RUN (branch `test/clouding-gap-faraway-1219`)
+
+- **No ts3fixes change and no `situation_clear` needed.** The existing op `recloud:<A>,<B>,...` tries the next home after a refusal [verified: `RcOutList`, `RecloudCore.NextCandidate`], so `farnpc` is not used.
+- `far-away-sv` now has six `recloud:` steps over six Sunset Valley homes after the clock step. Each step starts at another home: an "in flight" answer ends a step without trying the next home.
+- Gate: after `away-arm` moves the camera, `takes + claims` must reach 3 within 60 s, else `FAIL: hollow repro`. `FnrAwayCount` leaves out player Sims.
+- Queue: `tools/harness/queues/clouding-gap-faraway-1219.json` (rc1219d fold builds, no `gateWaived`). Selftest: `tools/selftest/farawayhomes/run.ts`.
+- [inferred] The six lot ids come from the 2026-12-19 run log and from docs. That each one is an occupied home in this world, and that clouding three of them leaves three NPCs away, is not proven until a run. A wrong id is refused and the next one tried.
+- If the run is HOLLOW: read the `recloud candidate` lines for the refusal reasons, then replace the refused homes.
