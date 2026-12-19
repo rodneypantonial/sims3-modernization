@@ -248407,7 +248407,8 @@
       {
         "cmd": "add_platter",
         "args": {
-          "census": true
+          "census": true,
+          "home": true
         },
         "max": 600,
         "mustMatch": "\"platters\":\\[\\{",
@@ -249354,7 +249355,8 @@
       {
         "cmd": "add_platter",
         "args": {
-          "census": true
+          "census": true,
+          "home": true
         },
         "max": 600,
         "mustMatch": "\"platters\":\\[\\{",
