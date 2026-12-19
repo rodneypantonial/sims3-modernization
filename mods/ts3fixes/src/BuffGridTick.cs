@@ -149,6 +149,7 @@ namespace Ts3Fixes
                 Sims3.Gameplay.ActorSystems.Origin og = Sims3.Gameplay.ActorSystems.Origin.None;
                 // every mode changes both Sims for sure (toggle: a buff already there is removed, else added), so the repro never
                 // depends on what the Sim had before; the order is the point (A = selected, B = other)
+                if (mode == "ab" || mode == "ba") core.ClearLog();   // the log after this call holds only this step events
                 if (mode == "prep" || mode == "ab") { BgtToggle(sim, bn, og, false); BgtToggle(other, bn, og, false); }
                 else if (mode == "ba") { BgtToggle(other, bn, og, false); BgtToggle(sim, bn, og, false); }
                 else { BgtToggle(sim, bn, og, true); BgtToggle(other, bn, og, true); }

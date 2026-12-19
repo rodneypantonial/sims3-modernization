@@ -1,6 +1,7 @@
 # buffgrid-forced-1219 handoff (stopped at context cap)
 
 Branch bugfix/buffgrid-forced-1219 from a03ec157ba. Not built, not gated, no game run.
+UPDATE: finished by a later agent, see docs/1040 "Forced rerun" and queue buffgrid-forced-1219-steam.
 
 ## Triage of bp-bgt-other (verdict HOLLOW, text is the hollow label of arm 1 only)
 - The job stopped at the first failed mustMatch (rule 2, v0.3.5 A then B). Rule 1, rule 0, B-then-A and lost arms never ran: our rule 0 was neither passed nor failed.
@@ -20,3 +21,6 @@ Branch bugfix/buffgrid-forced-1219 from a03ec157ba. Not built, not gated, no gam
 2. node tools/selftest-all.ts (incremental), then gate with --base release/0.3.6 in background.
 3. Run: from the worktree, TS3_PROPAGATE=0 node tools/harness/chain.ts <queue> (check chain.ts usage); only bp-bgt-other needs to run first (~8 min).
 4. Open: if after the toggle fix "event other" still never appears, B events do not reach SimDisplay (B SimInfo not subscribed): then drop the A/B theory and look at stale-grid after Sim switch (selected-Sim change path) with the BuffManager compare.
+
+## Finish (second agent)
+- Repro split into 4 windows, queue buffgrid-forced-1219-steam.json (reuseSession onFail restart), build buffgridon-1219e (default-ON ts3fixes, tag buffgridforced-1219e, flat copies in game-copy + game-copy/buffgrid-forced-1219-on). OFF package not built (queue uses the ON one). Chain not started.

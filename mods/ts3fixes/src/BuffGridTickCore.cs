@@ -42,6 +42,8 @@ namespace Ts3Fixes
             ring[ringN++ % ring.Length] = what + " age=" + (Pending ? (unchecked(Now() - QueuedUs) / 1000).ToString() : "-") + "ms";
         }
 
+        public void ClearLog() { ringN = 0; }   // test-only: the event log of one repro step, not the whole run
+
         public string Log()
         {
             StringBuilder b = new StringBuilder();
