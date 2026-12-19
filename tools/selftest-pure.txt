@@ -193,6 +193,7 @@ tools/selftest/savecleanup/run.ts
 tools/selftest/saveguard/run.ts TIMING
 tools/selftest/travelhold/run.ts SLOW
 tools/selftest/savercount/run.ts
+tools/selftest/situationclear/run.ts
 tools/selftest/screenfit/run.ts
 tools/selftest/seasonimposter/run.ts
 tools/selftest/seatclash/run.ts

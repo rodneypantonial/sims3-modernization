@@ -114,7 +114,7 @@ With this, no household, selected or unknown-scope Sim is a participant. [inferr
 **NpcParty is never ended**, because its cleanup refreshes the active household's map tags and closes the player's invitations. **The festival repro must therefore pick a Sim without a party.** A clear on the festival lot itself is always refused (no household); use it there as a poll only. The Sim's visit, if any, is on a home lot.
 
 **Steps for claims-tied** (`far-claims-tied-sv`; numbers are today's, `farnpc` = 17, `tied-arm` = 18):
-1. After 17, take the lot id from its answer `farnpc lot=0x... sim=...`. No step key that hands a value to the next step was confirmed: check the step runner first. Without one, add it there, or pass the lot by name from a fixed save.
+1. After 17, take the lot id from its answer `farnpc lot=0x... sim=...`. The step runner cannot hand it on today: its only such key, `keysFromPrev` (`tools/harness/repro.ts`), copies item keys. Add a small step key for it, or pass the lot by name from a fixed save.
 2. `situation_clear {lot, poll: true}`: log it. `listed_types` shows whether a visit is the cause at all; this was only inferred for the failed run.
 3. `situation_clear {lot}`: require `refused` 0, `errors` 0, `still_listed` 0, `exited` = `found`. `found` 0 is a valid answer (nothing to clear), not proof of the exit path. A refusal = HOLLOW.
 4. Poll at least three times some seconds apart: `listed` 0 each time. `guests_on_lot` 0 as well, with one conflict to solve: step 20 needs the tied Sim's body on the lot. So the tied Sim must live there (a resident is no guest and gets no visit). If `farnpc` placed a non-resident, its visit comes back: pick again.
