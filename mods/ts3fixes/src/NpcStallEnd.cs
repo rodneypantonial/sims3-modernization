@@ -113,17 +113,24 @@ namespace Ts3Fixes
             if (!t.HelmEndDone && ShortcutOn("houseboathelmend") && HbeTry(s, head, hours, ref t.HelmEndDone)) return;  // ended: the instance is gone
             if (!on || hours <= limit) return;
             bool household = IsPlayerSim(s);  // household, selected, unknown scope; covers HouseholdExempt, which is never wider
-            bool ordered = false;
-            string prio = "?";
+            bool ordered;
+            string prio = NseOrdered(head, out ordered);
+            bool linkOrdered = false;
+            int link = NpcStallEndCore.kLinkNone;
             try
             {
-                InteractionPriorityLevel level = head.GetPriority().Level;
-                bool userFlag = head.GetInteractionParameters().UserDirected;
-                prio = level + (head.Autonomous ? " autonomous" : "") + (userFlag ? " userflag" : "");
-                ordered = NpcStallEndCore.Ordered(true, (int)level, (int)InteractionPriorityLevel.UserDirected, userFlag);
+                InteractionInstance li = head.LinkedInteractionInstance;
+                if (li != null)
+                {
+                    Sim ps = li.InstanceActor;
+                    if (ps == null) link = NpcStallEndCore.kLinkUnreadable;
+                    else if (IsPlayerSim(ps)) { link = NpcStallEndCore.kLinkPlayer; NseOrdered(li, out linkOrdered); }
+                    else link = NpcStallEndCore.kLinkNpc;
+                }
             }
             catch (ResetException) { throw; }
-            catch (Exception) { prio = "?"; ordered = NpcStallEndCore.Ordered(false, 0, 0, false); }
+            catch (Exception) { link = NpcStallEndCore.kLinkUnreadable; }  // EA's cancel ends the partner's half too: unreadable counts as ordered
+            NpcStallEndCore.WithLink(link, linkOrdered, ref household, ref ordered);
             string def = NseDefName(head);
             SimDescription d = s.SimDescription;
             bool busy = s.IsRouting || s.SimInRabbitHolePosture || s.Parent != null || d.AssignedRole != null || d.ToddlerOrBelow;
@@ -159,6 +166,20 @@ namespace Ts3Fixes
                     NseLog(s.FullName + " " + def + " stuck " + hours.ToString("0.0") + " sim-h, cancel did not take (left to the watchdog)" + who);
                     break;
             }
+        }
+
+        // Player-ordered read of one interaction (NpcStallEndCore.Ordered); the priority text is for the log.
+        static string NseOrdered(InteractionInstance ii, out bool ordered)
+        {
+            try
+            {
+                InteractionPriorityLevel level = ii.GetPriority().Level;
+                bool userFlag = ii.GetInteractionParameters().UserDirected;
+                ordered = NpcStallEndCore.Ordered(true, (int)level, (int)InteractionPriorityLevel.UserDirected, userFlag);
+                return level + (ii.Autonomous ? " autonomous" : "") + (userFlag ? " userflag" : "");
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { ordered = NpcStallEndCore.Ordered(false, 0, 0, false); return "?"; }
         }
 
         static string NseDefName(InteractionInstance head)
