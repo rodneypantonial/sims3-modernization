@@ -227984,7 +227984,8 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "hollow": "the active Sim never stood still on another lot than the one it started on after the queued visit (precondition: the loops start while the player is there)"
+          "hollow": "the active Sim never stood still on another lot than the one it started on after the queued visit (precondition: the loops start while the player is there)",
+          "sameMaxS": 45
         },
         "note": "precondition: arrived on a lot other than its start lot, standing; polled every 5 s so the Sim cannot have gone home before the check"
       },

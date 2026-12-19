@@ -243,3 +243,14 @@ mods) in the rerun4 queue: same repro, same census. Control FAIL too = repro/exp
 Pre-mortem: the home lot may be unloaded when the Sim is away (census empty again: then `on_home_lot` and sim_where tell it); the control save may hold no platter (its make job PASSed 12-14 with the meal);
 the spoiled meal may be replaced by another object type (reflect_get @type lookup would then read a different object).
 Static review: the census is read only; no switch, no household exemption site touched; selftest 143 PASS 0 FAIL (incremental), realism CSV row for pick_lot, reprostep regex for the tiers line. Not run in game.
+
+## 12. npcloopexit-venue rerun9 (2026-12-19)
+
+rerun7sh (branch bugfix/v036-sound-pass-1219) failed with "no community lot whose visit test passes for <active Sim>": that branch did not
+contain the visit fix (player-directed `autonomous:false`, hour 13), so the autonomous visit test refused every lot [verified: the same text
+in the rerun2 FAIL; the fix commits are not ancestors of the sound-pass tip]. rerun3 with the fix queued the visit, then went HOLLOW: 240 s
+at 3x is 32 sim-h, the Sim had visited, worked and slept before the arrival check. Now: travel at 3x with a 5 s arrival poll
+(`sameMaxS` 45), 40 s on the venue, `sim_go_home`, 150 s at 3x. The guard needs `npcloopexit_let_through` >= 1 and `npcloopexit_errors` 0
+(lookaheads, key order does not matter): a run where no stale-flag loop outlived 3 sim-h after the Sim left is HOLLOW. Open: the agent's
+`visitable` pick does not list why each lot was refused (only the first Sim and the nearest passing lot); a run-time candidate report
+needs an agent change.
