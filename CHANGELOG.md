@@ -6,7 +6,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 Draft section: only the entries decided so far; the rest is filled in at the release wrap-up.
 
-- **Moodlet panel off again (PR #1178, by alexvixell35-stack).** A player reported the moodlet panel getting stuck on v0.3.5, where the two moodlet-panel switches were on (see the v0.3.5 entry below, which is left as it was). In v0.3.6 `kBuffGridTick` and `kBuffGridReuse` are off by default, so the panel is rebuilt the game's own way. The panel also no longer folds a change onto a rebuild that has been waiting too long. No game run of the stuck panel exists; the fix is checked offline only.
+- **Moodlet panel fixed (PR #1178, by alexvixell35-stack).** A player reported the moodlet panel getting stuck on v0.3.5, where the two moodlet-panel switches were on (see the v0.3.5 entry below, which is left as it was). In v0.3.6 `kBuffGridTick` and `kBuffGridReuse` are on by default again: a change of another Sim's moodlets no longer overwrites the selected Sim's rebuild, and a rebuild that has been waiting too long is not folded onto. Checked in the game with a forced test (a change and a read in one call, with a control that shows the old panel) on the build that carries the fix.
 
 ## v0.3.5 (2026-12-15, contributor release)
 
