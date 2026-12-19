@@ -20,3 +20,7 @@ Findings [verified, read in code]:
 3. Queue tools/harness/queues/v036-steam-v036rc3-rerun5shs-1219.json: copy rerun4 jobs v036-showerpeeplan-steam and the stair job (repro stairwaitendhh-hold), agentPackage game-copy/ts3agent.package.v036rc3sh-steam167, regexCases, gateBranch; dry-run via queue.ts (not repro.ts run).
 4. selftest-all incremental, gate-check --base release/0.3.6 (background, low priority), commit (WIP committed so far: agent command + build entry).
 Update (agent 3): repros stairwaitendhh-hold + showerpeeplan-off done, queues rerun5sh-shower/-stair written and dry-run green, docs/612 §5, PLAN. Remaining: selftest + gate-check + push (see git log).
+
+## Update (agent 3, stopped at ~120k context, head 243e7df70b pushed to dev)
+Done: repros stairwaitendhh-hold + showerpeeplan-off (tools/harness/repros.json), queues tools/harness/queues/v036-steam-v036rc3-rerun5sh-shower-1219.json (2 jobs) and -stair-1219.json (1 job), both dry-run green, docs/612 §5, PLAN. Agent package hash verified (63c84fe5).
+Open: (1) `node tools/selftest-all.ts --max-hours 1` was started in the worktree, log in the agent scratchpad (may still run or be killed); rerun it, then `--failed` if needed. (2) `node <main>/tools/harness/gate-check.ts --branch bugfix/v036-forced-shower-stair-1219 --base release/0.3.6` not run. (3) Game: not started.
