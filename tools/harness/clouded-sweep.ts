@@ -30,6 +30,7 @@ import { switchDiff } from './queue-rewind.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { venueMap, VENUE_CSV } from './sweep-venues.ts';
 import { readFileSync } from 'node:fs';
+import { planGroups, farEnough, centreOf, membersOf, needCheck, HH_MIN_M, NEED_RE } from './sweep-hhaway.ts';
 
 export type AgRes = { ok: boolean; result?: any; error?: string };
 export type Deps = {
@@ -50,7 +51,7 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; forceVenues?: string[]; venueCsv?: string; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; forceVenues?: string[]; venueCsv?: string; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number; hhAway?: boolean; hhAwayM?: number; minEqual?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
@@ -156,7 +157,7 @@ export function stuckSims(before: SimRow[], after: SimRow[], lotName: string): {
   }
   return { na: false, stuck };
 }
-export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean; result: string; rows: LotResult[] }> {
+export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean; result: string; rows: LotResult[]; error?: string }> {
   const world = a.world ?? '?', pageInMs = (a.pageInS ?? 120) * 1000, recloudMs = (a.recloudS ?? 120) * 1000, budgetMs = (a.budgetS ?? 2700) * 1000;
   const poll = (a.pollS ?? 2) * 1000, t0 = d.now(), call = (op: string) => d.ag('reflect_call', { path: CHECK, args: [op] });
   const pg = d.progress, prev = a.resume && pg ? sweepState(pg.read()) : null;
@@ -251,11 +252,43 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   await ring('off');
   const scriptErrs = () => d.scriptErrors?.() ?? 0;
   let i = 0;
-  const work = [...todo], retried = new Set<string>();   // a transient refusal re-queues its lot once at the end
+  // hhAway (sweep-hhaway.ts): the household stands > hhAwayM from the lots it is asked to leave alone (RecloudDecide refuses a lot within 250 m of a household Sim)
+  const work = [...todo], retried = new Set<string>();
+  const groupOf = new Map<string, number>(); let hhSpots: { spot: { id: string; x: number; z: number }; ids: string[] }[] = [], hhAt = -1;
+  const hhM = a.hhAwayM ?? HH_MIN_M, cent = new Map<string, { x: number; z: number }>();
+  const hhMove = async (g: number): Promise<string> => {
+    const sp = hhSpots[g].spot, hw = await d.ag('household_where');
+    const mem = hw.ok ? membersOf(hw.result) : [];
+    if (!mem.length) return 'no household member in the world (household_where)';
+    const r = await d.ag('setup_sims', { sims: mem.map(m => m.id), x: sp.x, z: sp.z, autonomy: false });
+    if (!r.ok) return `setup_sims refused: ${one(text(r), 120)}`;
+    const lotsG = hhSpots[g].ids.map(id => cent.get(id)!);
+    for (let i = 0; i < 12; i++) {
+      const h2 = await d.ag('household_where'), ms = h2.ok ? membersOf(h2.result) : [];
+      if (ms.length && ms.every(m => m.pos) && farEnough(ms.map(m => m.pos!), lotsG, hhM)) { d.out(`sweep hhAway: household moved to lot ${sp.id} (group ${g + 1}/${hhSpots.length}, ${lotsG.length} lots), ${ms.length} member(s) > ${hhM} m from each`); return ''; }
+      await d.sleep(5000);
+    }
+    return `household not > ${hhM} m from the group's lots 60 s after setup_sims`;
+  };
+  if (a.hhAway && todo.length) {
+    const cands: { id: string; x: number; z: number }[] = [];
+    for (const l of lots.result) { const c = centreOf((await d.ag('lot_info', { lot: String(l.id) })).result); if (!c) continue; cands.push({ id: String(l.id), ...c }); if (todo.some(t => t.id === String(l.id))) cent.set(String(l.id), c); }
+    const pl = planGroups(todo.filter(t => cent.has(t.id)).map(t => ({ id: t.id, ...cent.get(t.id)! })), cands, hhM);
+    hhSpots = pl.spots;
+    hhSpots.forEach((s, g) => s.ids.forEach(id => groupOf.set(id, g)));
+    d.out(`sweep hhAway: ${todo.length} lots, ${hhSpots.length} group(s) ${hhSpots.map(s => s.ids.length).join('+')}, no spot for ${pl.left.length + todo.filter(t => !cent.has(t.id)).length} (m=${hhM})`);
+    if (!hhSpots.length) return { ok: false, result: 'clouded-sweep: hhAway: no spot in the world is far enough from any target lot', error: 'hollow: hhAway found no spot more than ' + hhM + ' m from the target lots', rows: [] };
+    work.sort((x, y) => (groupOf.get(x.id) ?? 99) - (groupOf.get(y.id) ?? 99));
+  }   // a transient refusal re-queues its lot once at the end
   for (let k = 0; k < work.length; k++) {
     const lot = work[k], isRetry = retried.has(lot.id);
     if (!isRetry) i++;
     if (d.now() - t0 > budgetMs) break;
+    if (a.hhAway && groupOf.has(lot.id) && groupOf.get(lot.id) !== hhAt) {
+      const why = await hhMove(groupOf.get(lot.id)!);
+      if (why) { d.out(`sweep hhAway: FAILED: ${why}`); return { ok: false, result: `clouded-sweep: hhAway failed: ${why}`, error: `hollow: hhAway household move failed: ${why}`, rows }; }
+      hhAt = groupOf.get(lot.id)!;
+    }
     const hex = hexOf(lot.id), from = d.logEnd(), fails: string[] = [], se0 = scriptErrs();
     let na = 0;
     d.out(isRetry ? `sweep lot 0x${hex} retry (re-cloud refused earlier)` : `sweep lot ${i}/${todo.length} 0x${hex} start`);
@@ -400,6 +433,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   const s = summary(world, rows, Math.max(0, notReached), { budgetHit: !stopped && notReached > 0, rewound, rwFails, tainted, rewind: rwNote || 'off', stopped });
   if (!stopped) pg?.append({ t: 'end' });
   d.out(s);
+  if (a.minEqual !== undefined) {   // sweep-hhaway.ts needCheck: too few census=equal for what the world offers = HOLLOW (error "hollow: "), never FAIL or PASS
+    const n = needCheck(rows.filter(r => !r.flags.includes('crash')), todo.length, a.minEqual);
+    d.out(n.line);
+    if (n.hollow && !stopped) return { ok: false, result: `clouded-sweep: ${s.slice(9)}`, error: n.hollow, rows };
+  }
   return { ok: true, result: `clouded-sweep: ${s.slice(9)}`, rows };
 }
 
@@ -737,6 +775,22 @@ async function selfTest() {
   reset();
   const rS2 = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agL, out: () => {} });
   assert.equal(rS2.rows.find(x => x.id === '1')!.kind, 'PASS');   // off by default
+  // hhAway (sweep-hhaway.ts): lot_info centres 1000 m apart, the household at 0; it is moved (setup_sims) and read back before a lot runs; minEqual too high = hollow
+  reset();
+  const hh = { x: 0, z: 0 }, moves: any[] = [], outH: string[] = [];
+  const agH = async (cmd: string, args?: any): Promise<AgRes> => {
+    if (cmd === 'lot_info') return { ok: true, result: { lot: { id: args.lot, centre: { z: 0, y: 0, x: Number(args.lot) * 1000 } } } };   // key order does not matter
+    if (cmd === 'household_where') return { ok: true, result: { members: [{ in_world: true, position: { x: hh.x, y: 0, z: hh.z }, id: '77' }], household: 'H' } };
+    if (cmd === 'setup_sims') { moves.push(args); hh.x = args.x; hh.z = args.z; return { ok: true, result: { sims: ['moved'] } }; }
+    return agL(cmd, args);
+  };
+  const rH = await cloudedSweep({ world: 'Fake', pageInS: 10, hhAway: true, minEqual: 99, maxLots: 1 }, { ...deps, ag: agH, out: l => outH.push(l) });
+  assert.ok(moves.length >= 1 && moves.every(m => m.autonomy === false && m.sims[0] === '77'), JSON.stringify(moves));
+  assert.ok(outH.some(l => /^sweep hhAway: household moved to lot \d+ \(group 1\/\d+, \d+ lots\), 1 member\(s\) > 334 m from each$/.test(l)), outH.join(' | '));
+  assert.ok(outH.some(l => NEED_RE.test(l)), outH.join(' | '));
+  assert.ok(!rH.ok && /^hollow: \d+ lot\(s\) re-cloud census=equal, 99 required/.test(rH.error!), String(rH.error));
+  reset();
+  const rH2 = await cloudedSweep({ world: 'Fake', pageInS: 10, hhAway: true, minEqual: 1 }, { ...deps, ag: agH, out: () => {} }); assert.ok(rH2.ok, String(rH2.error) + rH2.result);   // floor met: PASS
   console.log('clouded-sweep selftest: PASS');
 }
 
