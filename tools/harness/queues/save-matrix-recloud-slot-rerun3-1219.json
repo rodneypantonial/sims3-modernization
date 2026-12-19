@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-recloud-slot-rerun3-1219 (lane savematrix-slot2-1219): rerun of the 2 HOLLOW jobs of save-matrix-recloud-slot-rerun2-1219. Pins as rerun2 (no mod change); agent gap2-rerun3-1219-ea169 (sim_go_home, household_where). Repro fixes: travel begins the held drop with recloud_free {clearKept, held} (retry refusals asked again, kept non-household guest sent home; rerun2: 8x desim kept Cora Francisco, farrebuild tie) and proves it with recloud-quitstate; ep-venue pauses straight after Play so the hand happens while paused and the job is held (rerun2: unpaused hand + whole job ended before the pause, festival refusal).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.gap2-rerun3-1219-ea169",
+  "agentPackage": "game-copy/ts3agent.package.savematrix-slot2-1219-ea169",
   "gateBranch": "bugfix/savematrix-slot2-1219",
   "edition": "ea",
   "rewind": "off",
