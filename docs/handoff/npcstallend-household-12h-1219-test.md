@@ -4,7 +4,7 @@ Covers item 4 of `npcstallend-household-12h-1219.md`. Status: superseded. Repro,
 
 ## Found (read in the source on 9368a3754)
 - Log lines (`NpcStallEnd.cs`): end = `npcstallend: <name> <def> stuck H sim-h, ended...; household|NPC, priority <level>[ autonomous], limit 12|3 h`; kept = `npcstallend: <name> <def> still H sim-h, kept (ordered); household, ...`.
-- `leak_census` fix_counters: 4100 `npcstallend_ended`, 4101 `npcstallend_exempt`, 4102 `npcstallend_skipped`, 4103 `npcstallend_errors`, 4104 `npcstallend_not_taken`.
+- `leak_census` fix_counters: 4100 `npcstallend_ended`, 4101 `npcstallend_exempt` (the agent's key name is unchanged; since 5d672d420 it counts ordered household interactions kept past 12 h, not exempt Sims), 4102 `npcstallend_skipped`, 4103 `npcstallend_errors`, 4104 `npcstallend_not_taken`.
 - The kept line and 4101 only come after 12 h. A household Sim between 3 h and 12 h writes nothing, so that check needs proof from the agent.
 - The pass runs every 10 sim-minutes over the head instance; a new instance or a move over 1 m restarts the clock. Allowed kinds are matched by substring of the definition's full type name (Sleep, Read, Watch, Fish, Stage, Service...): a test definition name must hold none of them.
 - `do_interaction` takes `autonomous: true`. `contemplate` queues either kind, but whether it lasts 12 h is not checked. `set_motive` and `autonomy` exist.

@@ -25,7 +25,5 @@ Files: `C:\ts3wt\npcstallend-12h-1219\build\<name>` (not in git).
 
 ## Open
 
-1. `node tools/selftest-all.ts`, 0 FAIL: started 2026-12-19, log `C:\ts3wt\npcstall12h-selftest.log` (last line `EXIT n`). Result not read yet.
-2. EA correctness queue pinned to the EA set plus the package above. Jobs: household autonomous painting past 3 sim-h, no cut; ordered
-   activity past 12 sim-h, no cut, 4101 counts; forced household stall ends after 12; NPC stall ends after 3. Then audit, preflight, dry run.
-3. PR #3 result comment asking the next fold to take it after the EA pass.
+1. Fold merge. The EA correctness run is done (PASS, PR #3 comment 7857681528).
+2. Not tested: Steam in game, natural stalls, ordered holds beyond 12.79 sim-h.
