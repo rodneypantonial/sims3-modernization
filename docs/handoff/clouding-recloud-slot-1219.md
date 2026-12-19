@@ -1,8 +1,41 @@
 # Re-cloud job slot: handoff (2026-12-19)
 
-Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **fix written and compiled for EA 1.69, not gated, not run in game.** 
+Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @1990709c5. State: **selftests pass, gate waits for the save matrix run, not run in game.**
 
-## Status after the fifth agent (read this first)
+## Status after the sixth agent (read this first)
+
+- On 0aad4a43f: focused selftests all exit 0; cloudinggates mutants 173/173 and 24/24; selftest-all 155 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP (incremental, 62 timing checks deferred).
+- Gate on 0aad4a43f: exit 2, two FAILs. The fix-ledger row is now added. **Remaining blocker: save matrix.** The gate was not rerun.
+- New queue `tools/harness/queues/save-matrix-recloud-slot-1219-ea.json`, 6 jobs, about 3 to 3.5 h (estimate): full matrix on SV and BP, save-complete re-cloud, save in a drop, travel in a drop, save while the EP venue lot waits.
+
+**Pins to fill:** every `FILL-COMBINED-ea169` (asi, ini, ts3fixes, ts3agent) is the combined EA build of `test/clouding-combined-1219`, which did not exist when this was written. Add its `^ts3native ...` version line to logRequire with a regexCases entry. The gate rule wants a build registered by the branch being gated.
+
+Dry run (seventh agent): a scratch copy with the rc1219d-fold-1219-ea169 pins exits 0, all 6 jobs OK. The `wait-progress` violations were 4 waits in `clouded-savecomplete-sv` (steps 1, 12, 16, 23) and 4 in `clouded-save-during-pageout-sv` (steps 1, 7, 15, 17); each now has `until.progress` or `sameMaxS`, the audit is unchanged. rc1219d does not contain this fix: those pins are for the dry run only.
+
+**Save while the EP venue lot waits:** new repro `clouded-epvenue-save-pending-sv`, job `sv-save-epvenue-pending-slot` (about 20 min, estimate, NOT RUN). It pauses once 6272 rises, and is HOLLOW unless 6273 and 6274 are unchanged before and after the paused save, no drop is open and the lot is loaded. It then needs objects of the lot in the saved file, 6273 >= 1 after the save, and after a reload without our page files a live count per object name not lower than before. Limits:
+
+- HOLLOW is possible if the venue lot goes out faster than the 1 s poll can pause the game.
+- Not proven: that the answer counters are read while paused. If the job ended right before the pause and the queue step does not run while paused, only the loaded-lot check catches it (an "out" is caught, a refusal is not).
+- Objects EA removes on the lot between the count and the reload would show as a loss: compare the names before blaming the fix.
+- The slot-loss case itself stays with `clouded-epvenue-recloud-slot-sv` on `test/clouding-combined-1219`.
+
+### Save path review (read in code, not run)
+
+No way found for this change to alter, drop, duplicate or skip lot data in a save. SbPass, RecloudSavePageIn, ScPageInAll and SgRetry decide from the state of the lots and never read an answer; ScStep only runs the re-cloud queue after the write. A held, lost or late answer leaves the lot loaded or makes it wait. Both queues still hand nothing during a save.
+
+Side effects, none on saved data:
+
+1. A save that cancels a frozen drop answers `REFUSED frozen lot cancelled`, which has no `(retry)`: that queue gives the lot up, so it stays loaded. The venue lot can stay in for this reason. Same rule as before.
+2. Found by reading code, older than this branch, not fixed here: a second save clears `sScQueue` but not `sScRunning`. Lots still waiting from the first save and not paged in by the second can stay loaded; the running lot can be counted or queued twice.
+3. World quit leaves no answer; the save-complete line then ends in an empty reason.
+
+### Merge with dev/redemptor/clouding-1217-tests (@6ac7d0666, git merge-tree)
+
+- The selftests cloudinggates, cloudedalarmcarry and recloudtrigger merge without conflict and equal ours: nothing to add, no duplicate checks.
+- Real conflicts in the code these tests anchor on: CloudedBorn, CloudedRecloud, CloudedRecloudTrigger, CloudedSaveAll (also CheckLiveMap, CloudedSliced, Fixes, NpcStallEnd, RecloudCore, UnseenFallback, ts3native.cpp, repros.json, docs and others).
+- Its 39e73993b (R10, bound on a queued job that never starts) sets `sRcJob` / `sRcJobAnswer` directly. Keep our `RcHand` / `RcBegin` and put `sRcQueuedOp = null` inside both. Its end answer `sRcJobAnswer = r` must become `RcAnswer(op, r)`; otherwise the owner sees no answer: save-complete refuses the lot and the venue queue counts it as lost. Rerun recloud, recloudtrigger and the cloudinggates mutants after it.
+
+## Status after the fifth agent
 
 - `cloudinggates/run.ts`: the three stale `ep after` rows now match the new code (same intent), and the five new CloudedReentryCore mutants are rows in the table. `--quick` passed; the normal run's result is in the summary file below.
 - Background chain, results in `C:/ts3wt/_selftest-logs/`: `rs2-summary.txt` (exit code per focused test and cloudinggates), `rs2-<name>.log`. Only if all are 0: `rs2-selftest-all.log`, then `rs2-gate.log`; `rs2-chain.txt` says how far it got. An entry that is missing there has no result.
