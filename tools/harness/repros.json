@@ -256227,6 +256227,19 @@
         "note": "both Sims get Inspired"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "panel fresh before the change: the grid equals SimInfo and BuffManager, so the A then B change below is the only thing that can make it differ",
+        "mustMatch": "matches True \\([\\s\\S]*; BuffManager True"
+      },
+      {
         "cmd": "bgt_forced",
         "args": {
           "mode": "ab"
@@ -256234,8 +256247,8 @@
         "waitS": 1,
         "max": 4000,
         "note": "A then B in one call, rebuild run at once, panel read in the same call: both events must be logged and the rebuild must have run",
-        "mustMatch": "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other)(?=[\\s\\S]*events after run: [^;]*\\| run age=)",
-        "hollow": "the other Sim event or the rebuild did not happen in this call: the arm tests nothing"
+        "mustMatch": "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| other sim)(?=[\\s\\S]*events after run: [^;]*\\| run age=)",
+        "hollow": "the other Sim event was not handled as another Sim (note other sim) or the rebuild did not happen in this call: the arm tests nothing"
       },
       {
         "cmd": "bgt_forced",
@@ -256291,12 +256304,22 @@
       }
     ],
     "regexCases": {
-      "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other)(?=[\\s\\S]*events after run: [^;]*\\| run age=)": {
+      "matches True \\([\\s\\S]*; BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True; events x"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False"
+        ]
+      },
+      "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| other sim)(?=[\\s\\S]*events after run: [^;]*\\| run age=)": {
         "match": [
           "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | other sim age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | other sim age=0ms | run age=0ms | | read: buffgridtick grid"
         ],
         "noMatch": [
-          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | events after run: event selected age=-ms | queue age=0ms | run age=0ms | | read: "
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | events after run: event selected age=-ms | queue age=0ms | run age=0ms | | read: ",
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | run age=0ms | | read: "
         ]
       },
       "read: buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\)[\\s\\S]*; BuffManager True": {
@@ -256363,12 +256386,12 @@
         "args": {
           "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
           "args": [
-            "rule2"
+            "rule0"
           ]
         },
         "waitS": 1,
         "max": 1500,
-        "note": "arm the rule under test"
+        "note": "working rule while prep builds the fresh panel"
       },
       {
         "cmd": "reflect_call",
@@ -256381,6 +256404,32 @@
         "waitS": 1,
         "max": 1500,
         "note": "both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "arm the rule under test (after prep: prep must reach the panel under the working rule)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "panel fresh before the change: the grid equals SimInfo and BuffManager, so the A then B change below is the only thing that can make it differ",
+        "mustMatch": "matches True \\([\\s\\S]*; BuffManager True",
+        "hollow": "panel not fresh before the change"
       },
       {
         "cmd": "bgt_forced",
@@ -256447,6 +256496,15 @@
       }
     ],
     "regexCases": {
+      "matches True \\([\\s\\S]*; BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True; events x"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False"
+        ]
+      },
       "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| fold)(?=[\\s\\S]*events after run: [^;]*\\| run age=)": {
         "match": [
           "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | run age=0ms | | read: buffgridtick grid"
