@@ -23,8 +23,9 @@ namespace Ts3Fixes
     // recskip (docs/370 §57): harness half of the per-record skip. reflect_call Ts3Fixes.Fixes.CloudedRecSkip with
     // "pick" (game 1, after the measuring load: 3 community lots, one with a rabbit hole; every other record object, never a
     // rabbit hole, Sim, object in use, or anything on a household / active lot), "census" (each picked lot: live record objects
-    // vs vanilla minus the records not live now), "pagein" (page every picked lot's records back in, then census), "pageout"
-    // (one object destroyed and paged back in, census after each), "status". Needs kCloudedRecordSkip and native RecordSkip.
+    // vs vanilla minus the records not live now), "pagein" (page every picked lot's records back in), "pageout"
+    // (one object destroyed, census, paged back in), "status"; census after a page-in is a later call (objects join a tick later).
+    // Never picks a record with slotted children. Needs kCloudedRecordSkip and native RecordSkip.
     public static partial class Fixes
     {
         static bool RsOn() { try { return Instantiator.kCloudedRecordSkip && CbLive() && RecSkipNative.Stat(5) == 1; } catch (Exception) { return false; } }
@@ -37,7 +38,14 @@ namespace Ts3Fixes
 
         static bool RsObjOk(GameObject o)
         {
-            return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse && o.Parent == null;
+            return o != null && !(o is Sim) && !(o is RabbitHole) && !o.InUse && o.Parent == null && !RsHasKids(o);
+        }
+
+        // A record with slotted children (candles on a bistro table, fruit on an auto-plant) is never skipped: the children's
+        // records are created at load without their parent and dropped, and no page-in brings them back (recskip census 1220).
+        static bool RsHasKids(GameObject o)
+        {
+            try { return o.Children != null && o.Children.Count > 0; } catch (Exception) { return true; }   // unknown: keep it
         }
 
         // live record objects of the lot: count and the u32 fold of their ids
@@ -122,8 +130,9 @@ namespace Ts3Fixes
                 if (rc < 0) fail++; else created += rc;
                 DiagLine("recskip: pagein lot=0x" + l.LotId.ToString("X16") + " rc=" + rc);
             }
-            DiagLine("recskip: pagein lots=" + lots + " created=" + created + " fail=" + fail);
-            return RsCensusAll();
+            string r = "recskip: pagein lots=" + lots + " created=" + created + " fail=" + fail;
+            DiagLine(r);
+            return r;   // no census here: the created objects join the lot's object list a tick later (the repro censuses after a wait)
         }
 
         static string RsPageOutOne()
