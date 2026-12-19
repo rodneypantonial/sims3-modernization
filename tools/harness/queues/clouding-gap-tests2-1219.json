@@ -1890,7 +1890,7 @@
   },
   {
    "id": "gap2-epvenue",
-   "note": "[forced repro] kCloudedEpVenueRecloud: first game run of repro clouded-epvenue-recloud-sv. Own log lines required as in clouded-epvenue-recloud-1211. HOLLOW if they never appear.",
+   "note": "[forced repro] kCloudedEpVenueRecloud: first game run of repro clouded-epvenue-recloud-run-sv. Own log lines required as in clouded-epvenue-recloud-1211. HOLLOW if they never appear.",
    "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
    "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -1909,7 +1909,7 @@
     "UserDiag.LinesPerPrefix": 8000
    },
    "run": {
-    "repro": "clouded-epvenue-recloud-sv"
+    "repro": "clouded-epvenue-recloud-run-sv"
    },
    "timeoutMin": 75,
    "scriptErrorsMax": 0,

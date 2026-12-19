@@ -374852,5 +374852,109 @@
         "note": "the deferred page-in drained at the next CbStep"
       }
     ]
+  },
+  {
+    "id": "clouded-epvenue-recloud-run-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues",
+    "fix": "ts3fixes CloudedBorn.cs EvrQueue / EvrStep (kCloudedEpVenueRecloud, ts3fixes.package.clouded-reentry-cpark-1211)",
+    "save": "menu",
+    "note": "New game on Sunset Valley (steps 0-3 = clouded-native-defer-sv steps 0-3: first-visit mark + Play on the family picker, EA places its required EP venues inside Play). Then 90 s at normal speed: the kept target is handed to the re-cloud job once the game is live. No household Sim is named; RcOut keeps every household / selected / unknown-scope refusal.",
+    "expect": "ep-venue recloud queued=1; ep-venue recloud lot=0x7D6F001A00D62480 out exactly once (a festival-due page-in afterwards is accepted, docs/405 §10); no crash, scriptErrorsMax 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 90,
+        "note": "EvrStep hands the kept target once live; expectLog = early FAIL when no answer line after 90 s"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
   }
 ]
