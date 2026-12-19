@@ -608,6 +608,7 @@ tools/selftest/stalelevel/run.ts
 tools/selftest/straycap/run.ts
 tools/selftest/tendskip/run.ts
 tools/selftest/travelfix1214/run.ts
+tools/selftest/buffgridtick/run.ts
 tools/selftest/bunkmakebed/run.ts PURE
 tools/selftest/frontroomonce/run.ts PURE
 tools/selftest/invbuffsweep/run.ts PURE

@@ -255573,6 +255573,1344 @@
     }
   },
   {
+    "id": "ui-buffgridtick-othersim",
+    "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
+    "fix": "BuffGridTickCore.cs rule 0 (ours): other Sims pass through; arms A then B, B then A, lost rebuild (watchdog); each arm needs both Sim events in the log (else HOLLOW) and the panel equal to the SimInfo and the Sim's BuffManager. The old-rule arms are separate repros of the same load (they run after this one, a HOLLOW there does not hide this result); docs/1040",
+    "save": "Baseline-BP-Spring",
+    "expect": "rule 0: A then B and B then A match True and BuffManager True; lost rebuild: True (watchdog); a missing other-Sim event = HOLLOW; first step reads the default back: switch True, ready True (the ON build)",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "ours A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "ours A then B: event log, selected then other",
+        "mustMatch": "event selected[\\s\\S]{0,120}event other",
+        "hollow": "the other Sim event never reached the hook in the frame of the selected Sim event: B raised no change, so the arm tests nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: panel vs model",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "ours B then A control: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ba"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: ba in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "ours B then A: event log, other then selected",
+        "mustMatch": "event other[\\s\\S]{0,120}event selected",
+        "hollow": "the other Sim event never reached the hook in the frame of the selected Sim event: B raised no change, so the arm tests nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: panel vs model",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: ours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: queued rebuild stays alive, never runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "lost: change (held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: ours, watchdog",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "release"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 6 buffs, cells bad 0); switch True, ready True, queued 4; reuse true; BuffManager True"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 6 buffs, cells bad 0); switch True, ready True, queued 4; BuffManager False",
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 6 buffs, cells bad 0); switch True, ready True; BuffManager True"
+        ]
+      },
+      "event selected[\\s\\S]{0,120}event other": {
+        "match": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | event other age=1ms | fold age=1ms | "
+        ],
+        "noMatch": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | "
+        ]
+      },
+      "event other[\\s\\S]{0,120}event selected": {
+        "match": [
+          "buffgridtick log (rule 0): event other age=-ms | other sim age=-ms | event selected age=-ms | queue age=0ms | "
+        ],
+        "noMatch": [
+          "buffgridtick log (rule 0): event selected age=-ms | queue age=0ms | "
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-othersim-v035",
+    "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
+    "fix": "arm rule 2 (v0.3.5): the mutant of rule 0 (docs/1040)",
+    "save": "Baseline-BP-Spring",
+    "expect": "A then B: both Sim events logged, panel leaves matches False (the old rule loses A); True = HOLLOW (SimInfo refreshed lazily or the Sims never shared a frame)",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: rule 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "v0.3.5 A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "v0.3.5 A then B: the event log must show the selected Sim event then the other Sim event",
+        "mustMatch": "event selected[\\s\\S]{0,120}event other",
+        "hollow": "the other Sim event never reached the hook in the frame of the selected Sim event: B raised no change, so the arm tests nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: panel vs model",
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "event selected[\\s\\S]{0,120}event other": {
+        "match": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | event other age=1ms | fold age=1ms | "
+        ],
+        "noMatch": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | "
+        ]
+      },
+      "matches False": {
+        "match": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 6"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-othersim-pr1178",
+    "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
+    "fix": "arm rule 1 (PR 1178): the mutant of rule 0 (docs/1040)",
+    "save": "Baseline-BP-Spring",
+    "expect": "A then B: both Sim events logged, panel leaves matches False; True = HOLLOW",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule1"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: rule 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "PR 1178 A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 1,
+        "max": 3000,
+        "note": "PR 1178 A then B: the event log must show the selected Sim event then the other Sim event",
+        "mustMatch": "event selected[\\s\\S]{0,120}event other",
+        "hollow": "the other Sim event never reached the hook in the frame of the selected Sim event: B raised no change, so the arm tests nothing"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: panel vs model",
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "event selected[\\s\\S]{0,120}event other": {
+        "match": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | event other age=1ms | fold age=1ms | "
+        ],
+        "noMatch": [
+          "buffgridtick log (rule 2): event selected age=-ms | queue age=0ms | "
+        ]
+      },
+      "matches False": {
+        "match": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 6"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-othersim-lost-v035",
+    "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
+    "fix": "arm lost rebuild on rule 2 (v0.3.5): a queued rebuild that never runs stays stale (docs/1040)",
+    "save": "Baseline-BP-Spring",
+    "expect": "v0.3.5: stays matches False (True = HOLLOW: the loss did not happen)",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: v0.3.5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "hold"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "lost: change (held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: v0.3.5 stays stale (HOLLOW if True: the loss did not happen)",
+        "mustMatch": "matches False",
+        "hollow": "the old rule did not lose the update (SimInfo refreshed lazily, or the two Sims never shared a frame): the bug did not happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "release"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "back to rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "matches False": {
+        "match": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 6"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-forced-smoke",
+    "bug": "smoke of the forced moodlet panel test",
+    "fix": "docs/1040",
+    "save": "Baseline-BP-Spring",
+    "expect": "agent command bgt_forced found, ts3fixes switch on, two household Sims, panel grid exists",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back: buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "bgt_forced",
+        "args": {
+          "mode": "probe"
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "the forced test can run here: second Sim and grid exist",
+        "mustMatch": "^bgt_forced probe: buffgridtick prep: A [^|]*\\| buffgridtick cleanup: A [^|]*\\| buffgridtick grid: matches (True|False) \\(grid \\d+,",
+        "hollow": "no second household Sim or no panel grid or no ts3fixes: the forced test cannot run"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "^bgt_forced probe: buffgridtick prep: A [^|]*\\| buffgridtick cleanup: A [^|]*\\| buffgridtick grid: matches (True|False) \\(grid \\d+,": {
+        "match": [
+          "bgt_forced probe: buffgridtick prep: A Tiara (6 buffs), B Lala (4 buffs); switch True | buffgridtick cleanup: A Tiara (4 buffs), B Lala (3 buffs); switch True | buffgridtick grid: matches True (grid 4, SimInfo 4"
+        ],
+        "noMatch": [
+          "bgt_forced probe: buffgridtick prep: no second Sim in the household; switch True | buffgridtick cleanup: no second Sim | buffgridtick grid: no grid"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-forced-new",
+    "bug": "Moodlet panel loses the selected Sim update when another household Sim changes in the same frame (HudModel.UpdateSimInfo raises the event for every Sim, EA ignores all but the selected one)",
+    "fix": "docs/1040 forced test: the change of both Sims and the rebuild happen in one call (agent bgt_forced), the panel is read in the same call",
+    "save": "Baseline-BP-Spring",
+    "expect": "new rule (rule 0): after A then B in one frame the panel cells equal the selected Sim SimInfo and its BuffManager",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "arm the rule under test"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "panel fresh before the change: the grid equals SimInfo and BuffManager, so the A then B change below is the only thing that can make it differ",
+        "mustMatch": "matches True \\([\\s\\S]*; BuffManager True"
+      },
+      {
+        "cmd": "bgt_forced",
+        "args": {
+          "mode": "ab"
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "A then B in one call, rebuild run at once, panel read in the same call: both events must be logged and the rebuild must have run",
+        "mustMatch": "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| other sim)(?=[\\s\\S]*events after run: [^;]*\\| run age=)",
+        "hollow": "the other Sim event was not handled as another Sim (note other sim) or the rebuild did not happen in this call: the arm tests nothing"
+      },
+      {
+        "cmd": "bgt_forced",
+        "args": {
+          "mode": "last"
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "the panel the player sees",
+        "mustMatch": "read: buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\)[\\s\\S]*; BuffManager True",
+        "hollow": ""
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "matches True \\([\\s\\S]*; BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True; events x"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False"
+        ]
+      },
+      "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| other sim)(?=[\\s\\S]*events after run: [^;]*\\| run age=)": {
+        "match": [
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | other sim age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | other sim age=0ms | run age=0ms | | read: buffgridtick grid"
+        ],
+        "noMatch": [
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | events after run: event selected age=-ms | queue age=0ms | run age=0ms | | read: ",
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | run age=0ms | | read: "
+        ]
+      },
+      "read: buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\)[\\s\\S]*; BuffManager True": {
+        "match": [
+          "bgt_forced ab | read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True; events x"
+        ],
+        "noMatch": [
+          "bgt_forced ab | read: buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); BuffManager False",
+          "bgt_forced ab | read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); BuffManager False"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-forced-old",
+    "bug": "Same, old v0.3.5 rule (control): A then B in one frame loses A: the panel keeps the cells from before",
+    "fix": "docs/1040 forced test: the change of both Sims and the rebuild happen in one call (agent bgt_forced), the panel is read in the same call",
+    "save": "Baseline-BP-Spring",
+    "expect": "old rule (rule 2): after A then B in one frame the panel cells differ from SimInfo and from the BuffManager (the bug the player sees: a moodlet cell the Sim no longer has); True = HOLLOW",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back before any switch is set: the build under test has buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "working rule while prep builds the fresh panel"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "arm the rule under test (after prep: prep must reach the panel under the working rule)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "panel fresh before the change: the grid equals SimInfo and BuffManager, so the A then B change below is the only thing that can make it differ",
+        "mustMatch": "matches True \\([\\s\\S]*; BuffManager True",
+        "hollow": "panel not fresh before the change"
+      },
+      {
+        "cmd": "bgt_forced",
+        "args": {
+          "mode": "ab"
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "A then B in one call, rebuild run at once, panel read in the same call: both events must be logged and the rebuild must have run",
+        "mustMatch": "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| fold)(?=[\\s\\S]*events after run: [^;]*\\| run age=)",
+        "hollow": "the other Sim event did not fold onto the selected Sim rebuild in this call, or it did not run: the control tests nothing"
+      },
+      {
+        "cmd": "bgt_forced",
+        "args": {
+          "mode": "last"
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "the panel the player sees",
+        "mustMatch": "read: buffgridtick grid: matches False[\\s\\S]*; BuffManager False",
+        "hollow": "the old rule did not lose the update although both events were folded and the rebuild ran: the root cause is wrong or the read is wrong, not a fix result"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "matches True \\([\\s\\S]*; BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True; events x"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False"
+        ]
+      },
+      "^(?=[\\s\\S]*events before run: event selected[^|]*\\| (queue|fold)[^|]*\\| event other[^|]*\\| fold)(?=[\\s\\S]*events after run: [^;]*\\| run age=)": {
+        "match": [
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | events after run: event selected age=-ms | queue age=0ms | event other age=0ms | fold age=0ms | run age=0ms | | read: buffgridtick grid"
+        ],
+        "noMatch": [
+          "bgt_forced ab | changed: x | events before run: event selected age=-ms | queue age=0ms | event other age=0ms | other sim age=0ms | events after run: x | run age=0ms | | read: "
+        ]
+      },
+      "read: buffgridtick grid: matches False[\\s\\S]*; BuffManager False": {
+        "match": [
+          "bgt_forced ab | read: buffgridtick grid: matches False (grid 6, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager False; events x"
+        ],
+        "noMatch": [
+          "bgt_forced ab | read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True"
+        ]
+      }
+    }
+  },
+  {
     "id": "showerpeeplan-off",
     "bug": "A household Sim whose bladder is near urgent takes a long shower and comes out still needing the toilet (docs/686 §36.6) (switch-off arm: the fix off, so the plan line must not appear)",
     "fix": "ts3fixes ShowerShare.cs: showerpeeplan + showerpeeplanhh (ON in v0.3.6, docs/1024 exception); ShpNote logs \"showerpeeplan: <Sim> (household), bladder N ...: the shower in <Obj> fills the bladder too\"",

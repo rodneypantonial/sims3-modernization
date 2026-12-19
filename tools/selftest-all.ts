@@ -156,6 +156,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/petfix/run.ts': CSC,
   'tools/selftest/seasonfix1214/run.ts': CSC,
   'tools/selftest/travelfix1214/run.ts': CSC,
+  'tools/selftest/buffgridtick/run.ts': CSC,
   'tools/selftest/traitscan/run.ts': CSC,
   'tools/selftest/foodfix/run.ts': CSC,
   'tools/selftest/fooddata/run.ts': CSC,
