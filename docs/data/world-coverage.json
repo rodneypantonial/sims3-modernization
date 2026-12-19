@@ -7,6 +7,7 @@
   "clouded-sweep-b-1208z",
   "clouded-sweep-egypt-rc1219d-1219",
   "clouding-gap-tests-rc1219d-1219",
+  "ea-pins-keep-1211-1208zf",
   "rc1219-A-france-fold-ea",
   "rc1219-A-france-rcfold",
   "rc1219-A-france-rcfold-fold2",
@@ -89,22 +90,17 @@
    "clouding-gap-tests-rc1219d-1219"
   ],
   "bridgeport": [
+   "ea-pins-keep-1211-1208zf",
    "rc1219-census-bp",
    "rc1219-census-bp-fold2",
    "rc1219-census-bp-rb"
-  ],
-  "china": [
-   "rc1219-C-china-rcfold",
-   "rc1219-C-china-rcfold-fold2",
-   "rc1219-census-china",
-   "rc1219-census-china-fold2",
-   "rc1219-census-china-rb"
   ],
   "dragon valley": [
    "clouding-gap-tests-rc1219d-1219"
   ],
   "egypt": [
-   "clouded-sweep-egypt-rc1219d-1219"
+   "clouded-sweep-egypt-rc1219d-1219",
+   "ea-pins-keep-1211-1208zf"
   ],
   "france": [
    "rc1219-A-france-fold-ea",
@@ -116,6 +112,7 @@
   ],
   "islaparadiso": [
    "clouding-gap-tests-rc1219d-1219",
+   "ea-pins-keep-1211-1208zf",
    "rc1219-A-ip-fold-ea",
    "rc1219-A-ip-rcfold",
    "rc1219-A-ip-rcfold-fold2",
@@ -133,6 +130,7 @@
   "oasis landing": [
    "clouded-sweep-b-1208z",
    "clouding-gap-tests-rc1219d-1219",
+   "ea-pins-keep-1211-1208zf",
    "rc1219-A-ol-fold-ea",
    "rc1219-A-ol-rcfold",
    "rc1219-A-ol-rcfold-fold2"
@@ -153,6 +151,7 @@
    "rc1219-B-ss-rcfold-fold2"
   ],
   "sunset valley": [
+   "ea-pins-keep-1211-1208zf",
    "rc1219-census-sv",
    "rc1219-census-sv-fold2",
    "rc1219-census-sv-rb"
@@ -160,8 +159,16 @@
   "twinbrook": [
    "clouded-sweep-b-1208z",
    "clouding-gap-tests-rc1219d-1219",
+   "ea-pins-keep-1211-1208zf",
    "rc1219-census-tb",
    "rc1219-census-tb-rb"
+  ],
+  "china": [
+   "rc1219-C-china-rcfold",
+   "rc1219-C-china-rcfold-fold2",
+   "rc1219-census-china",
+   "rc1219-census-china-fold2",
+   "rc1219-census-china-rb"
   ]
  },
  "features": {

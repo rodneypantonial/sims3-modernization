@@ -3,7 +3,7 @@
   "note": "RC 12-19 census coverage (survey U2): full clouded sweep of Moonlight Falls, one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json.",
   "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.rc1219b-fold-1218-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -727,9 +727,9 @@
     {
       "id": "mf-clouded-sweep-rc1219",
       "note": "RC 12-19 census coverage (survey U2): full clouded sweep of Moonlight Falls, one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json.",
-      "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219b-fold-1218-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

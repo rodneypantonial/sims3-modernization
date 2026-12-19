@@ -3,7 +3,7 @@
   "note": "Rerun1 12-19 of china-rb + france-rb: 0 lots swept (arrival fill pages every lot in); repro now sweeps allLots (paged-in lots join, re-cloud, page in). Pins repinned to rc1219c-fold-1219-steam167. China first (54 lots, cheaper), France (60 lots) only if China is not FAIL (stopQueueOnFail). A 0-lot sweep is HOLLOW in verdict.ts and fails the why=recloud-in logRequire. | 12-19 triage (china run 23:03Z): regex fixed against the real line (recloud in lot=... census=equal; the recloud-in path returns before CbFinish, so no cloudedborn pagein why=recloud-in line exists); the 1 new ScriptError was NRaas ErrorTrap Recover Missing Logs: Lee Yao (no exception; scriptErrorsAllow bare-name precedent clouded-l1-rerun1-1209, docs/386 G2).",
   "rewind": "off",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.rc1219c-fold-1219-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -738,9 +738,9 @@
     {
       "id": "china-clouded-sweep-rc1219",
       "note": "RC 12-19 census coverage (survey U2): full clouded sweep of China (travel_vacation, needs the C1 travel fix), one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json. Depends on the C1 travel fix (rc1219-travel-saves task 1): travel_vacation never arrives on the 12-15 build.",
-      "asi": "game-copy/ts3native.asi.rc1219c-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219c-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219c-fold-1219-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -855,9 +855,9 @@
     {
       "id": "france-clouded-sweep-rc1219",
       "note": "RC 12-19 census coverage (survey U2): full clouded sweep of France (travel_vacation, needs the C1 travel fix), one job. Census compare on every recloud; FAIL on census differs, unresolved refs, a page-in that does not land (docs/370 sec. 77). Pin is a PLACEHOLDER (clouding-1216-steam167): repinned to the RC integration build by lineage when it registers (docs/1010); run only after the rc1219 fix lanes merged. Machine: main per docs/data/world-coverage-config.json. Depends on the C1 travel fix (rc1219-travel-saves task 1): travel_vacation never arrives on the 12-15 build.",
-      "asi": "game-copy/ts3native.asi.rc1219c-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219c-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.rc1219c-fold-1219-steam167",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

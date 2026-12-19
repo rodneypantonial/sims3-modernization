@@ -226977,7 +226977,14 @@
           ],
           "everyS": 10,
           "maxS": 90,
-          "sameMaxS": 75
+          "sameMaxS": 75,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 80
+          }
         },
         "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
       },
@@ -227347,7 +227354,7 @@
           "progress": {
             "cmd": "native_log",
             "args": {
-              "match": "^ts3fixes: recloud"
+              "match": "^ts3fixes: "
             },
             "maxS": 100
           }
