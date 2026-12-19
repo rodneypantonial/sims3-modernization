@@ -2944,3 +2944,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-15 | 06:14 | 5h 9%, 7d 84% | G | ssw-on-removed-a-ea | |
 | 2026-12-15 | 06:16 | 5h 9%, 7d 84% | G | ssw-on-removed-b-ea | |
 | 2026-12-15 | 06:19 | 5h 9%, 7d 84% | G | ssw-van-ea | |
+| 2026-12-19 | 19:58 | 5h -, 7d 41% | G | srm3-day-fix-removed-steam | |
+| 2026-12-19 | 20:07 | 5h -, 7d 41% | G | srm3-day-van-steam | |
