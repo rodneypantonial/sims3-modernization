@@ -7,6 +7,7 @@
 //   two, to hit a moment between two routes, until maxS (default 60 s), then hollow with the number of asks.
 //   "a tied Sim routes to the lot: sim=X" or "a tied Sim uses T: X (retry)" (clouddesimtied: a pregnant NPC, or one tied to the household): its queue is cancelled with the
 //   agent command cancel_interactions, then the step asks again. A name in household_where is never cancelled: hollow.
+//   "recloud: REFUSED busy with X" (another re-cloud holds the single slot): wait 1 s and ask again until maxS, then hollow naming X.
 //   Answers "recloud: ..." when it matches accept. node tools/harness/recloud-free.ts --self-check
 import { strict as assert } from 'node:assert';
 
@@ -27,9 +28,14 @@ export function keptAt(log: string, sim: string): { type: string; lot: string } 
 
 export async function recloudFree(a: { path: string; op: string; accept: string; maxS?: number }, io: FreeIO): Promise<{ ok: boolean; result?: string; error?: string }> {
   const end = io.now() + (a.maxS ?? 60) * 1000, hollow = (why: string) => ({ ok: false, error: `hollow: ${why}` });
-  let last = 'no answer', why = '', asks = 0;
+  let last = 'no answer', why = '', asks = 0, holder = '';
   while (io.now() < end) {
     const b = await io.ag('reflect_call', { path: a.path, args: [a.op] });
+    // another re-cloud holds the single slot (the release ep-venue job retries and frees it between tries): wait, then ask again
+    // mutant: ["a busy slot ends the step at once", "if (busy) {", "if (false) {"]
+    const busy = /^recloud: REFUSED busy with (\S+)/.exec(String(b?.result))?.[1];
+    if (busy) { holder = busy; await io.sleep(1000); continue; } // selftest-pure-ok: injected clock, the self-check passes a fake one
+    holder = '';
     if (!b?.ok || !/recloud: begun /.test(String(b.result))) return hollow(`re-cloud not begun: ${b?.result ?? b?.error}`);
     asks++;
     do { await io.sleep(1000); last = String((await io.ag('reflect_call', POLL))?.result ?? 'no answer'); } // selftest-pure-ok: injected clock, the self-check passes a fake one
@@ -69,6 +75,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
     // mutant: ["a party is asked as rarely as a visit", "party ? PARTY_MS : KEEP_MEMO_MS", "KEEP_MEMO_MS"]
     if (routes) await io.sleep(party ? PARTY_MS : KEEP_MEMO_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
   }
+  if (holder) return hollow(`slot held by ${holder} for ${a.maxS ?? 60} s`);
   return hollow(`still blocked after ${a.maxS ?? 60} s, ${asks} asks: ${last}; ${why}`);
 }
 
@@ -78,7 +85,7 @@ async function selfCheck() {
   const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
   const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
   const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
-  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string; members?: object[] } = {}) => {
+  const run = async (answers: string[], o: { clear?: object; log?: string; accept?: string; members?: object[]; begins?: string[] } = {}) => {
     let t = 0, i = -1; const calls: any[] = [], asked: number[] = [];
     const r = await recloudFree({ path: 'P', op: 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30 }, { now: () => t, out: () => {}, log: () => o.log ?? '', sleep: async ms => { t += ms; },
       ag: async (cmd, args: any) => {
@@ -86,6 +93,7 @@ async function selfCheck() {
         if (cmd === 'household_where') return { ok: true, result: { members: o.members ?? [{ name: 'Nick Alto' }] } };
         if (cmd === 'cancel_interactions') { calls.push(args); return { ok: true }; }
         if (args.args[0] === 'recloud-poll') return { ok: true, result: answers[Math.min(i, answers.length - 1)] };
+        if (o.begins?.length) return { ok: true, result: o.begins.shift() };
         i++; asked.push(t); return { ok: true, result: 'recloud: begun op' };
       } });
     return { r, calls, asked };
@@ -111,6 +119,9 @@ async function selfCheck() {
   x = await run([usesT, out], { members: [{ name: 'Justine Keaton' }] }); assert.match(x.r.error!, /^hollow: .*not cancelled/); assert.equal(x.calls.length, 0);
   const kept2 = `recloud: recloud refused lot=${L}: a household lives here (desim kept: keep Jamie Jolina; )`;
   x = await run([kept2], { accept: any }); assert.equal(x.r.result, kept2, 'the tie refusal is the answer under test'); assert.equal(x.calls.length, 0);
+  const busy = 'recloud: REFUSED busy with recloud:0x7D6F001A00D62480'; // real line, gap2-destroy-gate 2026-12-19
+  x = await run([out], { begins: [busy, busy, busy] }); assert.equal(x.r.result, out, 'a busy slot is waited out'); assert.equal(x.asked.length, 1);
+  x = await run([out], { begins: Array(100).fill(busy) }); assert.match(x.r.error!, /^hollow: slot held by recloud:0x7D6F001A00D62480 /);
   console.log('recloud-free self-check OK');
 }
 if (import.meta.main) { if (process.argv.includes('--self-check')) await selfCheck(); else { console.error('usage: recloud-free.ts --self-check'); process.exit(2); } }

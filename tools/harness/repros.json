@@ -373405,10 +373405,10 @@
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "op": "recloud:{{homeLot}}",
           "accept": "^recloud: recloud out lot=0x[0-9A-F]{16}",
-          "maxS": 60
+          "maxS": 180
         },
-        "max": 120,
-        "note": "the visitor home is clouded while it is away; a tied NPC's queue is cancelled and the ask repeated (recloud-free.ts), a household Sim is never cancelled: hollow"
+        "max": 240,
+        "note": "the visitor home is clouded while it is away; a tied NPC's queue is cancelled and the ask repeated (recloud-free.ts), a household Sim is never cancelled: hollow; a busy slot (the release ep-venue re-cloud retrying Central Park) is waited out, else hollow naming the holder"
       },
       {
         "cmd": "set_speed",
