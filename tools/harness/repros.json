@@ -295561,8 +295561,31 @@
             "gapa2-lights-set"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+        "mustMatch": "^gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=",
+        "hollow": "no loaded non-household NPC home to light (lights-set FAIL no loaded NPC home)",
         "note": "light one LOADED NPC home (born game 2 after the fill, so NPC homes are loaded); HOLLOW if 'lights-set FAIL no loaded NPC home' or recorded=0"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "mustMatch": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+        "note": "kCloudedHolidayLights recorded the lights (its own hook): recorded=0 is a FAIL here, before any later hollow step can hide it"
       },
       {
         "cmd": "reflect_call",
@@ -295572,7 +295595,8 @@
             "gapa2-lights-out"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$",
+        "mustMatch": "^gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$",
+        "hollow": "the lit home was not re-clouded (REFUSED: a Sim at home, a route, household or gone; or no lot lit)",
         "note": "force the re-cloud of that lot through the normal path (RcOutList); a REFUSED answer is HOLLOW"
       },
       {
@@ -295584,6 +295608,30 @@
         "note": "the out is dropped in slices on unpaused frames; the holidaylights out line is a logRequire"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects="
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects="
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects="
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the re-cloud of the lit home did not finish (no recloud out line for that lot)"
+        },
+        "mustMatch": "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=",
+        "hollow": "the re-cloud of the lit home did not finish",
+        "note": "the drop of the lit lot finished (recloud out line of that lot), so recloud-in has a lot to page in; replaces trusting the fixed 60 s wait"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -295592,6 +295640,7 @@
           ]
         },
         "mustMatch": "^recloud: in asked [1-9][0-9]* started [0-9]+ ",
+        "hollow": "recloud-in found no re-clouded lot to page in (asked 0): the lit home never went out, holidaylights in cannot be logged",
         "note": "page the re-clouded lot in: holidaylights in (engine=1 or reapplied=1) is the proof; asked 0 = nothing was re-clouded = HOLLOW",
         "waitS": 20
       },
@@ -295615,6 +295664,28 @@
         "note": "lights on after the out/in cycle"
       },
       {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "mustMatch": "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)",
+        "note": "the holidaylights out (engine=1 recorded=1) and in lines are for the lit lot, in that order (the queue logRequire lines alone also match another lot)"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -295627,6 +295698,66 @@
       }
     ],
     "regexCases": {
+      "^log_match: ts3fixes: cloudedborn: holidaylights in lot=0x[0-9A-F]{16} (engine=1 |engine=0 recorded=1 reapplied=1)": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=1 recorded=1 reapplied=0"
+        ],
+        "noMatch": [
+          "log_match: none",
+          "log_match: ts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+        ]
+      },
+      "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*cloudedborn: holidaylights out lot=\\1 engine=1 recorded=1$[^]*cloudedborn: holidaylights in lot=\\1 (?:engine=1 |engine=0 recorded=1 reapplied=1)": {
+        "match": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: x\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=1"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001D21C2C960 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001D21C2C960 engine=1 recorded=1 reapplied=0",
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: holidaylights out lot=0x0908001F397A8970 engine=1 recorded=1\nts3fixes: cloudedborn: holidaylights in lot=0x0908001F397A8970 engine=0 recorded=1 reapplied=0"
+        ]
+      },
+      "^log_match: ts3fixes: recloud out lot=0x[0-9A-F]{16} objects=": {
+        "match": [
+          "log_match: ts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1 kept=0"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "cloudedborn: gapa2: lights-set ok lot=(0x[0-9A-F]{16}) [^]*recloud out lot=\\1 objects=": {
+        "match": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=\nts3fixes: recloud out lot=0x0908001F397A8970 objects=40 census=0x1A2B3C4D same=1 kept=0"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: recloud out lot=0x0908001D21C2C960 objects=40 census=0x1A2B3C4D same=1 kept=0"
+        ]
+      },
+      "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+        "match": [
+          "log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+        "match": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
+        ]
+      },
+      "^gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=": {
+        "match": [
+          "gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1",
+          "gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
+        ],
+        "noMatch": [
+          "gapa2: lights-set FAIL no loaded NPC home",
+          "gapa2: gapa2-lights-set threw NullReferenceException: x"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -295636,22 +295767,13 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+      "^gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$": {
         "match": [
-          "cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+          "gapa2: lights-out lot=0x0908001F397A8970 answer=",
+          "gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: recloud out lot=0x0908001F397A8970"
         ],
         "noMatch": [
-          "cloudedborn: gapa2: lights-set FAIL no loaded NPC home",
-          "cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=0"
-        ]
-      },
-      "^cloudedborn: gapa2: lights-out lot=0x[0-9A-F]{16} answer=(recloud: recloud out.*)?$": {
-        "match": [
-          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=",
-          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: recloud out lot=0x0908001F397A8970"
-        ],
-        "noMatch": [
-          "cloudedborn: gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: REFUSED near a household Sim"
+          "gapa2: lights-out lot=0x0908001F397A8970 answer=recloud: REFUSED near a household Sim"
         ]
       },
       "^recloud: in asked [1-9][0-9]* started [0-9]+ ": {
@@ -374789,7 +374911,8 @@
             "gapa2-protest"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: protest created=1 lot=0x[0-9A-F]{16} ",
+        "mustMatch": "^gapa2: protest created=1 lot=0x[0-9A-F]{16} ",
+        "hollow": "no protest was planned on a born community lot (no born community lot, no NPC organizer, one already planned, or created=0)",
         "note": "EA ImprovedProtestSituation.Create on a BORN park / City Hall lot (hold keeps it born), NPC organizer, +1 sim hour; HOLLOW on 'protest FAIL no born community lot' or created=0"
       },
       {
@@ -374846,8 +374969,54 @@
             "gapa2-protest-poll"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]",
+        "mustMatch": "^gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]",
+        "hollow": "the protest lot was paged in by something else before EA started the protest (born=0, 6163delta=0): nothing left for the hook",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "gapa2-protest-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "6163delta=[1-9]| born=0 "
+            }
+          ],
+          "everyS": 15,
+          "maxS": 300,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 120
+          },
+          "hollow": "no 6163 move in 5 more min of play: EA never ran StartImprovedProtest on the born lot ([guess] a hook that misses Run reads the same; the poll cannot tell them apart)"
+        },
         "note": "counter 6163 moved: the hook paged the born protest lot in. 6163delta=0 after ~20 sim hours = HOLLOW (the organizer never ran StartImprovedProtest)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: gapa2: protest created=1 lot=(0x[0-9A-F]{16}) [^]*cloudedborn: protest lot lot=\\1 paged=1 "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: gapa2: protest created=1 lot=(0x[0-9A-F]{16}) [^]*cloudedborn: protest lot lot=\\1 paged=1 "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedborn: protest lot lot=0x[0-9A-F]{16} paged=1 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "mustMatch": "^log_match: ts3fixes: cloudedborn: protest lot lot=0x[0-9A-F]{16} paged=1 ",
+        "note": "the protest lot page-in (paged=1) is for the lot gapa2-protest used (6163 and the queue logRequire line are world-wide)"
       },
       {
         "cmd": "set_speed",
@@ -374859,21 +375028,47 @@
       }
     ],
     "regexCases": {
-      "^cloudedborn: gapa2: protest created=1 lot=0x[0-9A-F]{16} ": {
+      "^log_match: ts3fixes: cloudedborn: protest lot lot=0x[0-9A-F]{16} paged=1 ": {
         "match": [
-          "cloudedborn: gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell"
+          "log_match: ts3fixes: cloudedborn: protest lot lot=0x0908001F397A8970 paged=1 n=1"
         ],
         "noMatch": [
-          "cloudedborn: gapa2: protest created=0 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell",
-          "cloudedborn: gapa2: protest FAIL no born community lot"
+          "log_match: none"
         ]
       },
-      "^cloudedborn: gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]": {
+      "cloudedborn: gapa2: protest created=1 lot=(0x[0-9A-F]{16}) [^]*cloudedborn: protest lot lot=\\1 paged=1 ": {
         "match": [
-          "cloudedborn: gapa2: protest-poll lot=0x0908001F397A8970 6163delta=1 born=0 loaded=1"
+          "ts3fixes: cloudedborn: gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell\nts3fixes: cloudedborn: protest lot lot=0x0908001F397A8970 paged=1 n=1"
         ],
         "noMatch": [
-          "cloudedborn: gapa2: protest-poll lot=0x0908001F397A8970 6163delta=0 born=1 loaded=0"
+          "ts3fixes: cloudedborn: gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell\nts3fixes: cloudedborn: protest lot lot=0x0908001D21C2C960 paged=1 n=1",
+          "ts3fixes: cloudedborn: gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell\nts3fixes: cloudedborn: protest lot lot=0x0908001F397A8970 paged=0 n=1"
+        ]
+      },
+      "6163delta=[1-9]| born=0 ": {
+        "match": [
+          "gapa2: protest-poll lot=0x0908001F397A8970 6163delta=1 born=0 loaded=1",
+          "gapa2: protest-poll lot=0x0908001F397A8970 6163delta=0 born=0 loaded=1"
+        ],
+        "noMatch": [
+          "gapa2: protest-poll lot=0x0908001F397A8970 6163delta=0 born=1 loaded=1"
+        ]
+      },
+      "^gapa2: protest created=1 lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "gapa2: protest created=1 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell"
+        ],
+        "noMatch": [
+          "gapa2: protest created=0 lot=0x0908001F397A8970 sub=kBigPark organizer=Ann Bell",
+          "gapa2: protest FAIL no born community lot"
+        ]
+      },
+      "^gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]": {
+        "match": [
+          "gapa2: protest-poll lot=0x0908001F397A8970 6163delta=1 born=0 loaded=1"
+        ],
+        "noMatch": [
+          "gapa2: protest-poll lot=0x0908001F397A8970 6163delta=0 born=1 loaded=0"
         ]
       }
     }
@@ -374973,7 +375168,7 @@
             "gapa2-portal"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
+        "mustMatch": "^gapa2: portal exists before=[01] spawned=[01]",
         "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
         "soft": true
       },
@@ -374994,7 +375189,11 @@
             }
           ],
           "everyS": 15,
-          "maxS": 1500,"sameMaxS": 900,
+          "maxS": 1500,"progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -375181,7 +375380,7 @@
             "gapa2-portal"
           ]
         },
-        "mustMatch": "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]",
+        "mustMatch": "^gapa2: portal exists before=[01] spawned=[01]",
         "note": "EA's TrySpawnTimePortal now; spawned=0 before=0 = CanRunIntroSpawn false yet, the natural wait below covers it",
         "soft": true
       },
@@ -375202,7 +375401,11 @@
             }
           ],
           "everyS": 15,
-          "maxS": 1500,"sameMaxS": 900,
+          "maxS": 1500,"progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
           "hollow": "EA placed no time portal in 25 min (intro alarm)"
         },
         "note": "wait for EA's own portal intro (no harness placement)"
@@ -375271,6 +375474,30 @@
           ]
         },
         "note": "stop the fill so the statue lot stays clouded for the reads below (it may already be in: the pass line is the hard proof)"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedtimestatue: pass served=[1-9][0-9]* born-lots=[1-9][0-9]*"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedtimestatue: pass served=[1-9][0-9]* born-lots=[1-9][0-9]*"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the arrival pass of trip 2 served nothing (pass served=0 or no pass line): the statue lot was not born at the pass, so kCloudedTimeStatue had nothing to serve"
+        },
+        "mustMatch": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]",
+        "hollow": "the arrival pass of trip 2 served nothing: the statue lot was not born at the pass",
+        "note": "reach: the arrival pass served a born statue lot, read before the build step below (which runs BuildTimeStatues itself and would also write a pass line)"
       },
       {
         "soft": true,
@@ -375401,6 +375628,23 @@
       }
     ],
     "regexCases": {
+      "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]": {
+        "match": [
+          "log_match: ts3fixes: cloudedtimestatue: pass served=4 born-lots=1"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      },
+      "cloudedtimestatue: pass served=[1-9][0-9]* born-lots=[1-9][0-9]*": {
+        "match": [
+          "ts3fixes: cloudedtimestatue: pass served=0 born-lots=0\nts3fixes: cloudedtimestatue: pass served=4 born-lots=1"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedtimestatue: pass served=0 born-lots=0",
+          "ts3fixes: cloudedtimestatue: pass served=0 born-lots=1"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -375410,12 +375654,12 @@
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
         ]
       },
-      "^cloudedborn: gapa2: portal exists before=[01] spawned=[01]": {
+      "^gapa2: portal exists before=[01] spawned=[01]": {
         "match": [
-          "cloudedborn: gapa2: portal exists before=0 spawned=1 ret="
+          "gapa2: portal exists before=0 spawned=1 ret="
         ],
         "noMatch": [
-          "cloudedborn: gapa2: portal FAIL TrySpawnTimePortal not found"
+          "gapa2: portal FAIL TrySpawnTimePortal not found"
         ]
       }
     }

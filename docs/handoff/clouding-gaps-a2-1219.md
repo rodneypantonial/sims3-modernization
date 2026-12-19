@@ -20,3 +20,10 @@ Repro clouded-timed-lights never re-clouds the lit lot (its note says "natural r
 ## Done in this lane
 Repros: clouded-timed-lights (fixed), clouded-gapa2-protest-bp, clouded-gapa2-statue-ol. Queue tools/harness/queues/clouding-gap-a2-1219.json (3 jobs). Build row ts3fixes.package.clouding-gaps-a2-1219 (staged in game-copy). Not run in game; clouding gates run one at a time later.
 Merge conflicts to expect: docs/data/builds.json (append-only tail), tools/harness/repros.json (tail insert + the rewritten clouded-timed-lights block, which A1/C may also touch), CloudedBorn.cs (one dispatcher line).
+
+## Hollow review (2026-12-19, branch duet/clouding-gaps-hollow-a2-1219)
+- Every gapa2 mustMatch expected `^cloudedborn: gapa2: ...`, but GapsA2Check returns `gapa2: ...` (only its DiagLine adds `cloudedborn: `): lights-set and protest failed at their first op, the statue portal steps soft-failed. Repro mustMatch / regexCases now read `^gapa2: ...`; queue logRequire lines (log form) unchanged.
+- Notes said HOLLOW, steps had no `hollow` key: added on lights-set (no NPC home), lights-out (refused), recloud-in (asked 0), protest create, protest poll. recorded=0 is a FAIL step of its own right after lights-set.
+- The fixed 60 s wait for the lights re-cloud is now a log_match wait on that lot's `recloud out` line (hollow). The out / in lines and the protest `paged=1` line are tied to the lot the op used (log_match back references).
+- Statue: the portal waits had sameMaxS 900 < maxS 1500, and repro.ts's same-value stop drops the `hollow` text, so a missing portal read FAIL at 15 min: replaced by a sim-clock progress guard. The trip-2 arrival pass must serve (log_match served>=1, hollow) before the build step, which writes its own pass line. logRequire `replay lot=` also matched `replay ... threw`: now `type=N built=1 n=N`, plus a `cloudedtimestatue: .*threw` forbid.
+- Protest poll: fixed sleeps then one read; now an until poll (progress = sim clock). 6163delta=0 with the lot still born cannot tell "EA never ran StartImprovedProtest" from "the hook missed Run" [guess]: a poll field for "Run reached" (C#) would split them.
