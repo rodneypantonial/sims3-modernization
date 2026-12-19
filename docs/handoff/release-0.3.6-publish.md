@@ -21,6 +21,22 @@ Exact remaining order (publish steps only after Rodney's explicit OK, after both
 7. PRIVATE: `node tools/builds.ts add <dir>/ts3native.asi --name ts3native.asi.rel036 --commit <tag commit> --note "v0.3.6 release asi"`; merge release/0.3.6 into master (dev only).
 8. PUBLIC by Rodney: announcement, ModTheSims (release/mts/CHECKLIST.md), answers on imported PRs.
 
+## HANDOFF 2026-12-20 (agent stopped at ~125k context; branch tip = see git log)
+Done: P5 root cause = pre-gate got no public paths; orchestrator-guard.ts is ALREADY public (pub/main holds it, public settings.json registers it, RELEASE.md line 118), its text passes the guard. Fixed in tools/release/pre-gate.ts (default = fetched refs/remotes/pub/main, `git fetch pub main` first). publish-public --self-check ok, pre-gate --self-check ok. With public paths P1-P7 PASS on bed54ba5ac (P7 = PLAYERS.md ON-switch check ok).
+Red/open:
+- P8 (publish dry run) FAILED once because I ran `--from P6` (native version came out empty) and used relative game-copy paths. Rerun the whole pre-gate with ABSOLUTE paths and no --from (pg3 run below may have finished: log in the agent scratchpad pg3.log; it ran on the first commit, rerun on the tip anyway).
+- Full selftest `probe-out/selftest-final-1220.log` is VOID (tree changed mid-run by my commits; also dogfood.ts --self-check FAIL = libuv assertion at exit after "dogfood self-check ok", flake, rerun once). Not usable. gate-check on merge/ and release/* needs a fresh full stamp with TIMING at the final tip: run it ONCE, after the last commit.
+- CHANGELOG "634 passed": replace with the final count from that run.
+- Still TO-FILL: EA result, date. kFireClipHh game test result (chain v036rc4-riskfixes-1220).
+Commands, in order, from `.claude/worktrees/merge-v036-final-1220` (G = main checkout game-copy, absolute):
+1. `git fetch pub main` then `GH_TOKEN="$PERSONAL_GITHUB_TOKEN" node tools/release/pre-gate.ts --ref HEAD --tag v0.3.6 --prev-ini G/ts3native.ini.v035-public-steam167 --prev-package G/ts3fixes.package.v035-public-steam167 --package G/ts3fixes.package.v036rc4b-steam167 --publish-dry-run --json pre-gate.json` (all P1-P8 PASS needed).
+2. After EA result, fire test and date are in: fill TO-FILL, commit, push dev (`git -c credential.helper= -c 'credential.helper=!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' push dev merge/v036-final-1220`, then `push dev refs/notes/gates`).
+3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` in this worktree, do not edit files meanwhile (log probe-out/selftest-final-1220b.log); rerun failures once with `--failed`.
+4. Mutants: `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts` and the same for `tools/release/pre-gate.ts`.
+5. `node tools/harness/gate-check.ts --branch merge/v036-final-1220 --base release/0.3.6` (exit 4 = a gate runs: wait, do not restart; low priority, laptop may run a game).
+6. Public scan over the full public diff: pre-gate P5/P8 dry run covers paths, emails, machine names, secrets; also grep the dry-run file list for save names, EA content, `riskread`.
+7. Then steps 4-8 of the list at the top (private merge to release/0.3.6, public only with Rodney's OK).
+
 ---
 (older checklist below; decisions 1 and 2 are now made as stated above)
 
