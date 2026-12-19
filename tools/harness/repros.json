@@ -283887,6 +283887,47 @@
         "note": "clock to 0:00 next day (notice and open hours past)"
       },
       {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96,
+          "hollow": "festival notice still pending after the second 0:00 jump (kick or window open)"
+        },
+        "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -283948,6 +283989,47 @@
         },
         "waitS": 3,
         "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96,
+          "hollow": "festival notice still pending after the second 0:00 jump (kick or window open)"
+        },
+        "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
       },
       {
         "cmd": "reflect_call",
@@ -342153,10 +342235,11 @@
           "livecensus": true,
           "farrebuildunseen": true,
           "clouddesimwake": true,
-          "clouddesimtied": true
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true
         },
         "waitS": 1,
-        "note": "switches of this repro on (all default off): farrebuildunseen, clouddesimwake, clouddesimtied"
+        "note": "switches of this repro on (all default off): farrebuildunseen, clouddesimwake, clouddesimtied; gap2-rerun4: unloaddesimhomewake (a held clouding take wakes when its home is in)"
       },
       {
         "cmd": "load_world",
@@ -342278,8 +342361,8 @@
             "farstate"
           ]
         },
-        "mustMatch": "^clouded-desim: far state on=True ",
-        "note": "the hand-off gate is open"
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "note": "the hand-off gate is open; read-back unloaddesimhomewake on (wake-home=True)"
       },
       {
         "cmd": "clock_hour",
@@ -342499,6 +342582,36 @@
           "speed": "normal"
         },
         "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wake-home=True/[1-9][0-9]*"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 60
+        },
+        "soft": "ok",
+        "note": "gap2-rerun4: bounded wait (120 s, play on) for unloaddesimhomewake to wake the held clouding take whose home paged in (rerun3: Gobias Koffi held, home in, never woke); best effort: the ledger check below decides, the job log shows far-wake-home"
       },
       {
         "cmd": "set_speed",
@@ -344208,7 +344321,7 @@
             "away-arm"
           ]
         },
-        "waitS": 20,
+        "waitS": 0,
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -344227,7 +344340,7 @@
           "maxS": 60,
           "hollow": "fewer than 3 NPCs are away with a home that is out (the forced re-clouds were refused): farsimaway has nobody to bring"
         },
-        "note": "GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS"
+        "note": "GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS. gap2-rerun4: waitS 20 -> 0, rerun2 read takes=1 claims=3 at step 21 and 0/0 after the 20 s (homes paged back in)"
       },
       {
         "cmd": "reflect_call",
@@ -344248,6 +344361,19 @@
         },
         "waitS": 2,
         "note": "on: farsimaway"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2-rerun4: the six homes asked again right before the brings, so homes that paged back in after the gate (guard-E3 after flush, residential must-load) are out when farsimaway looks; refusals are logged, best effort",
+        "soft": "ok"
       },
       {
         "cmd": "reflect_call",
@@ -373494,18 +373620,18 @@
         "cmd": "pick_sims",
         "args": {
           "age": "adult,youngadult",
-          "count": 8,
+          "count": 16,
           "townies": true
         },
         "waitS": 1,
-        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot"
+        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot (gap2-rerun4: 16 picks, choose skips homes recloud-would refuses)"
       },
       {
         "cmd": "npc_home_recloud",
         "args": {
           "phase": "choose"
         },
-        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced); keeps its home lot id",
+        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced); keeps its home lot id. gap2-rerun4: choose asks the mod recloud-would:<home> per candidate and skips refusals (a pregnant or kept housemate ties the home); none accepted = first candidate, reply names the reason (\"would\")",
         "keep": {
           "homeLot": "homeId"
         }
