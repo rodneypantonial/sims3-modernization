@@ -282308,7 +282308,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282529,7 +282530,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 100
         },
         "note": "waits until the page-in check has judged the lot (CbFinish); a page-in that never finishes fails here"
       },
@@ -282744,7 +282746,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -282941,6 +282944,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
         },
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
@@ -282971,6 +282975,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -282999,6 +283004,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
         },
         "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
@@ -283039,6 +283045,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
         },
         "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
@@ -283079,6 +283086,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "new set after the 3:00 kick, as a lot that never left"
         },
         "note": "new set after the 3:00 kick, as a lot that never left"
@@ -283120,6 +283128,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -283159,6 +283168,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "mid-festival: loaded, window open"
         },
         "note": "mid-festival: loaded, window open"
@@ -283211,6 +283221,7 @@
           ],
           "everyS": 2,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
         }
       },
@@ -283262,6 +283273,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "new set after the (replayed) kick"
         },
         "note": "new set after the (replayed) kick"
@@ -336460,7 +336472,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240,
+          "sameMaxS": 200
         }
       },
       {
@@ -348982,7 +348995,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -371375,7 +371389,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -371688,7 +371703,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
