@@ -1,26 +1,24 @@
 # Handoff: bugfix/lotlimit-takeout-1220 (2026-12-20 night, EA 1.69)
 
-Fix 6ef3c2339 (EvrReset at world quit) is pushed. This session: step 1 (audit) done, UNCOMMITTED in the worktree
-(a selftest-all/gate-check node process was running, so no commit was made).
+Done: 6ef3c2339 (EvrReset at world quit, pushed); 2012733a0 audit fixes + selftest worldquitreset + docs/405 §10.1
+entry, docs/index, PLAN (committed, not pushed); EA build `ts3fixes.package.lotlimit-takeout-1220-ea169`
+(sha256 fdde67d0..., in game-copy/ and builds.json; refs-resolve-check vs assemblies-ea169 0 unresolved).
+Worktree has a game-copy junction (unlink before removing the worktree).
 
-## Audit result (per-world job/queue state reset only at a new game's mark or not at all)
-- CloudedSecondMark.cs:33 Cb2Reset (sCb2Defer/Feed lot ids, sCb2DueAt/YieldAt): reset only in CbMark (CloudedBorn.cs:568);
-  epoch-guarded in its steps, but CloudedHouseboatsLive.cs:112 read sCb2Pending/sCb2Feed unguarded. Added to CbWorldQuit.
-- CloudedTwinSlot.cs:28 sTsHeld (lot -> object slot baselines) and CloudedBorn.cs:2095 sCbMsPar (lot -> movie-set parents):
-  reset only in CbMark. Added to CbWorldQuit (sCbMsPar needs sCbKept, already cleared at quit).
-- CloudedRecloud.cs:2986 sRcHeldSince (take-out wait hold start): never reset at quit; a stale hold gave time back to the
-  next world's first job (RcStep 2759). Added `sRcHeldSince = 0` to RcWorldQuit.
-- FarSimT4.cs:55/193/194 sFt4Due/sFt4DueCb/sFt4Wakes (SimDescriptions of the quit world): not cleared at quit
-  (sFt4.Reset only). Added to the far-shadow quit delegate (FarSimShadow.cs:137).
-- Kept as is (by design or covered): mark diag data sCbMarkClasses/Ids/Lv/Out/NoScript, sCbKeepLive, CiMarkClear, FpClear,
-  CbSnapClear (reload checks, save/reload snap compare); RtReset/RcWorldLoaded state (reset at load before any step);
-  sRtFirst (read only with sRtPending); sVgForceUntil (sVgForceKind reset); sGa2LightsJob, sFscDue (harness probes).
-- Selftest: new tools/selftest/worldquitreset/run.ts (7 source checks, ok). tools/selftest/saveguard/run.ts regex fixed:
-  6ef3c2339 put EvrReset between ScReset and SgShortReset, which FAILED "the refusals are cleared at world quit" (now ok).
-
-## Not done (next agent)
-- docs/405 §10.1 entry + docs/index line + PLAN.md line (code comments already cite docs/405 §10.1).
-- Commit (when no selftest-all/gate-check/run-mutants node runs), steps 2-4 of the brief: EA build, builds.ts add
-  `ts3fixes.package.lotlimit-takeout-1220-ea169`, refs-resolve-check, repro + queue clouding-worldquit-reset-1220.json,
-  fix-ledger, selftest-all, gate-check, push, chain, autoshare, rc4-ea-handoff line, PR #3 note
-  (bug not in rc4; check dev/merge/rc1219d-prep-1219 for EvrStep).
+## Next (steps 3-5 of the brief)
+- Repro `clouding-worldquit-reset-sv` (append at end of repros.json): copy steps of `clouded-epvenue-save-pending-sv`
+  up to `save_game` (new game SV, Play, normal speed, value_check 6272 handed >= 1 untilS 60, pause, 6273/6274 atMost 0
+  = re-cloud in flight), `save_game` Repro-WqReset, then `main_menu` (in_world false), `load_save` Repro-WqReset.sims3
+  (LiveModeState), `patches {cloudedrecloudauto:false}`, value_mark handed2 = 6272, normal speed, game_state waitS 150
+  (> 60 s limit + 60 s give-back), value_check handed2 atMost (mark) = no session-2 hand, main_menu, delete_scratch.
+- Queue `tools/harness/queues/clouding-worldquit-reset-1220.json`: template job = clouding-gap2-rerun3-1219.json
+  (asi/ini rc1219d-fold-1219-ea169, agent gap2-rerun3-1219-ea169, fixesPackage the new package, gateBranch
+  bugfix/lotlimit-takeout-1220, edition ea, clearUserDirs ts3native/lw/clouded/skip, copy logForbid + regexCases).
+  logRequire `cloudedborn: ep-venue recloud queued=[1-9]` 1, `cloudedborn: mark skipped world` 1 (session-2 marker,
+  save load). logForbid (session 2, (?s) after marker): `mark skipped world[^]*?(recloud route-cancel|lot-limit:
+  queued-take-out|cloudedborn: ep-venue recloud lot=)` 0 (check queue.ts supports multiline regex; else use counters
+  only). Lines: EvrStep answer `cloudedborn: ep-venue recloud lot=0x.. out|stays in`, LimitHit `lot-limit:
+  queued-take-out lot=0x.. ms=..`, `recloud route-cancel ... scope=npc`. regexCases per new regex, until.progress on
+  polls, fix-ledger entry, dry run exit 0. Commit.
+- Then brief step 4 (selftest-all base 75a37317a when no other selftest-all/gate-check/run-mutants node runs; gate-check;
+  push) and step 5 (chain at tail, autoshare, rc4-ea-handoff line, PR #3 note).
