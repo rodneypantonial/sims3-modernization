@@ -37,3 +37,7 @@ All jobs start a new Sunset Valley game (save `menu`) and carry the full cloudin
 - Rewind is off on purpose: no run shows it working with clouding ON (recent chains logged `rewind off (Bin state is not apex-rewind)`), every job reloads (game 1, menu, born game 2), the plan saves ~8 min per half at most (docs/270 sec 61, snapshot-worlds.ts). Turn it on only after a proof job.
 - The Steam half runs on the other machine: `clouding-gap-steam-1219.json`.
 - gap2-festival has no vanilla arm on EA. The reference (same steps, `Clouded.Born=0`, loaded lot) is `sv-festival-vanilla` in the Steam queue `clouded-festival-followups-1209.json`, not run yet; compare the festival-state sequences by hand.
+
+## Update 2026-12-19: waiver in, not started
+
+The queue carries a one-run `gateWaived` (Rodney, missing mutation records only). It skips the whole queue gate, so a selftest with 0 FAIL on this branch is still needed first. Selftest plan, start commands and autoshare: the "fourth agent" section of `docs/handoff/rc1219d-lenovo-queues-1219.md` on `test/rc1219d-lenovo-queues-1219`. Preflight gave WARNs only as far as read; the dry run after the waiver commit was not read to the end.
