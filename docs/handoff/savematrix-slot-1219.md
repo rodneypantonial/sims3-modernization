@@ -38,3 +38,28 @@ Fix on this branch, rerun queue tools/harness/queues/save-matrix-recloud-slot-re
 gap2-rerun2-1219-ea169 unless mod code changes (then a new EA 1.69 build, builds.json row naming this lane), fix-ledger rows,
 docs/405 pre-mortem + static review, regexCases, dry run exit 0; no selftest-all here (handoff: selftest-all --base 75a37317a,
 gate, chain --after gap2-faraway-1219, autoshare, PR #3 verdict); push to dev bugfix/savematrix-slot-1219.
+
+## Agent 2 findings (2026-12-20, static only, no code changed; stopped at the context cap)
+### sv-travel-in-recloud-slot: harness bug (wrong regex), NOT our bug; the hold works
+- Agent 1 read the wrong drop: native log 3423-3433 (`sliced ... ticks=3 total-ms=132.6`, no flushed-by) is the born-second-pass
+  re-cloud of the same lot BEFORE the ref save (save #1 starts at log line 5935). The repro's own drop is after line 6306.
+- Repro's drop (log ~6357-6417): `recloud: slicing lot=0x6C11001CBF267060 objects=89`, held (quitstate at=40 hold=1, 16:04:43),
+  then `travel-hold: hold travel left=1`, `desimsave: ... kind=travel hold`, then
+  `recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=5363.6 ... flushed-by=save`, `frozen cancel ... step=drop why=save`.
+- Cause of the label: the travel hold runs the save barrier with travel=false, kind "travel hold" (CloudedSaveBarrier.cs SbRunOnce /
+  SbPass line 264 `RcSliceFlushAny(travel ? "travel" : "save")`). The drop is flushed BEFORE EA's travel write (`save-barrier:
+  passes=1 ... kind=travel save` comes later). Behaviour right; save_lot same=yes objects=82 of 82.
+- Fix (harness only, no build): queue logRequire `recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=(travel|save)$` plus require
+  `desimsave: held .* kind=travel hold` 1; regexCases: real match = the flushed-by=save line above, non-match = the ticks=3
+  total-ms=132.6 line without flushed-by. Optional later (needs a build): label "travel" when kind == kHold.
+- Unproven: 8x `recloud save page-in lot=0x6C11001CBF267060 objects=0 ms=.. rc-fail` during the travel save (not forbidden; file was whole).
+
+### sv-save-epvenue-pending-slot: hollow repro by design (repro bug)
+- page_files mark (tools/harness/page-files.ts ~85-95) needs a page of the NAMED lot newer than the run start. The repro marks with the
+  venue lot 0x7D6F001A00D62480 whose re-cloud by construction has not written its page yet (`recloud: running ... (waits: paused)`,
+  native 2503 `recloud refused ... route cancel in flight 1 (retry)`). No refusal of the job itself, no slot contention.
+- Fix: let `mark` take no lot (or any lot) = the single game folder under the world holding any page.*.pkg newer than `since`
+  (other lots are re-clouded in the first minutes); repro step drops `lot`. Self-check case for no-lot mark. If no folder: hollow.
+
+### bp-savematrix-recloud-slot: not checked yet (save-matrix.ts --recloud-first maxS; raise 120 -> 180).
+### Not done: rerun2 queue, fix-ledger, docs/405, PLAN line, push.
