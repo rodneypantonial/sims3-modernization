@@ -129,3 +129,12 @@ With this, no household, selected or unknown-scope Sim is a participant. [inferr
 Pin the fixes and asi as before; only the agent pin changes to the build above.
 
 **Not proven:** removal inside the same call, no exception from a live cleanup, household state unchanged, and that a visit caused the refusal. Desires removed by `Exit` and `OnExit` subscribers in other DLLs were not checked for Sims outside the participant list.
+
+## far-away: repro written, NOT RUN (branch `test/clouding-gap-faraway-1219`)
+
+- **No ts3fixes change and no `situation_clear` needed.** The existing op `recloud:<A>,<B>,...` tries the next home after a refusal [verified: `RcOutList`, `RecloudCore.NextCandidate`], so `farnpc` is not used.
+- `far-away-sv` now has six `recloud:` steps over six Sunset Valley homes after the clock step. Each step starts at another home: an "in flight" answer ends a step without trying the next home.
+- Gate: after `away-arm` moves the camera, `takes + claims` must reach 3 within 60 s, else `FAIL: hollow repro`. `FnrAwayCount` leaves out player Sims.
+- Queue: `tools/harness/queues/clouding-gap-faraway-1219.json` (rc1219d fold builds, no `gateWaived`). Selftest: `tools/selftest/farawayhomes/run.ts`.
+- [inferred] The six lot ids come from the 2026-12-19 run log and from docs. That each one is an occupied home in this world, and that clouding three of them leaves three NPCs away, is not proven until a run. A wrong id is refused and the next one tried.
+- If the run is HOLLOW: read the `recloud candidate` lines for the refusal reasons, then replace the refused homes.
