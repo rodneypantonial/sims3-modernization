@@ -1,4 +1,29 @@
-# v0.3.6 publish checklist (morning 2026-12-20)
+# v0.3.6 publish checklist (2026-12-20, updated after decisions)
+
+**Status 2026-12-20 (merge/v036-final-1220 @ see git log, private dev only):** decided: save issue = option A (ship rc4 as v0.3.6, fix in v0.3.7); `kHeckleFailScaleHh` stays ON (13%, named in notes and changelog). Open: the other new switches (two audits running: recount with proof clouding is OFF, evidence per switch; no switch count in public text until then). PUBLISHING WAITS FOR BOTH AUDITS. Nothing is public.
+
+Done on the branch: 4 test/notes branches folded (3-way; same-named `v036-steam-v036rc4b-rerun1-1220.json` keeps both jobs; PLAN.md keeps both entries), CHANGELOG known-issue text final, Tested filled (Steam), docs/release-notes/v0.3.6.md written, packages untouched (hashes below match game-copy).
+
+Red or open:
+- P5 of pre-gate FAILS: `private pattern in the public tree: .claude/hooks/orchestrator-guard.ts: agent scratch folder (+2 more)`. The strip rule for that file (tools/public-strip.json ~line 325) only renames the repo name; the hook gained text in 8acb72f16b that the public scan rejects. Needs a strip rule or hook text fix on a tools branch (not done here), then rerun pre-gate (P6-P8 not reached).
+- EA result for `rc4b-rest-1220` and `rc4b-smoke-1220`: not on PR #3 (last comment 2026-12-19 22:32Z). CHANGELOG and docs/release-notes/v0.3.6.md carry a TO-FILL marker.
+- CHANGELOG date is still `TO-FILL date`: set it at publish. "Automatic tests: 634 passed" must be replaced by the final selftest count (log probe-out/selftest-final-1220.log, started by this agent, may still run).
+- gate-check, mutants (`TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants tools/harness/queue.ts`), PLAYERS.md check by pre-gate P7: not reached/run.
+- Not run: `agent-merge.cjs finish` for the 4 folded branches (their worktrees hold the rc4 result files used above and may be in use).
+
+Exact remaining order (publish steps only after Rodney's explicit OK, after both audits):
+1. Fix P5, commit, push dev; rerun `node tools/release/pre-gate.ts --ref merge/v036-final-1220 --tag v0.3.6 --prev-ini game-copy/ts3native.ini.v035-public-steam167 --prev-package game-copy/ts3fixes.package.v035-public-steam167 --package game-copy/ts3fixes.package.v036rc4b-steam167 --publish-dry-run --json pre-gate.json` (reads the public repo, makes nothing public).
+2. `node tools/harness/gate-check.ts --branch merge/v036-final-1220 --base master` (background waiter if the lock is held), mutants for queue.ts.
+3. Fill EA result, date, test count; commit, push dev.
+4. PRIVATE: `git switch release/0.3.6 && git merge --no-ff merge/v036-final-1220`, push to dev only.
+5. PUBLIC (needs Rodney's OK): `GH_TOKEN="$PERSONAL_GITHUB_TOKEN" node tools/publish-public.ts release v0.3.6 --ref <RC> --strip-extra tools/public-strip-preview.json --native-version 0.36.372-v036rc4 --message-file <msg> --ini game-copy/ts3native.ini.v036rc4b-steam167 --package game-copy/ts3fixes.package.v036rc4b-steam167 --yes` -> public PR, merge, tag v0.3.6, CI, GitHub release.
+6. PUBLIC: build EA zip (see below), `gh release upload v0.3.6 ts3native-ea169-v0.3.6.zip -R rodneypantonial/sims3-modernization`; download assets, compare hashes.
+7. PRIVATE: `node tools/builds.ts add <dir>/ts3native.asi --name ts3native.asi.rel036 --commit <tag commit> --note "v0.3.6 release asi"`; merge release/0.3.6 into master (dev only).
+8. PUBLIC by Rodney: announcement, ModTheSims (release/mts/CHECKLIST.md), answers on imported PRs.
+
+---
+(older checklist below; decisions 1 and 2 are now made as stated above)
+
 
 Prepared on `release-notes/v0.3.6-1220` from rc4 d928468ec0. Nothing is public. Times are estimates. RC = the final sha on release/0.3.6.
 
