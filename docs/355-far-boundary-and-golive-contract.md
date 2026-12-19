@@ -605,3 +605,16 @@ Open for the owner:
   that is far below the noise.
 - FS-12: the venue and prebuild walks cover the parked set once per near scan (shortcut in `FarSimVisit.cs`); venue places in
   the place grid would make them follow the nearby lots.
+
+## FpIdle restore (rc1219d, 2026-12-19): static review and pre-mortem
+
+Static review [verified, source at 52f2eff161 and 6d84d8ee06; IL checksum diff of the built package]: merge 401741db5 moved the
+`FpIdle(me)` call (park point, §3.1) into the frozen `IdleHook_v034`; the live `LoopIdleHook.IdleHook` calls it again after
+`QwIdleAfter`, `IdleHook_v034` is back to the v0.3.4 body and `IdleHook_v035` is the frozen released body. Only these three methods
+differ in the IL; selftest `unloaddesim` pins both call sites with mutants. Queue `rc1219d2-fpidle-1219` job 1 (repro
+`farsim-fs10-force`) fails unless a forced NPC parked, so a missing park point cannot pass.
+
+Pre-mortem: (1) the repro picks no eligible NPC at run time, so the job is HOLLOW, not a fix proof: rerun with another save before
+blaming the fix. (2) FpIdle now runs on every Sim idle; with farsim/farsimt3 off it must return at once (switch default off,
+read-back by the repro's off arm). (3) Household and selected Sims stay refused by the park (forced go-far check, docs/1024).
+(4) A later merge can again move the call into a frozen body: the selftest pin catches it.
