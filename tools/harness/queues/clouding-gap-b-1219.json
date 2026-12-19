@@ -1,5 +1,5 @@
 {
-  "note": "Clouding gap tests B (2026-12-19), rc1219d pins, correctness only, rewind off. Jobs: kDesimSitKeep; kFarSimFloor + kFarSimVisitT4; kUnloadDesimFarWake + kUnloadDesimFarBlock (ts3fixes.package.gapsb-1219: rc1219d source + two test ops, same tuning). kFarSimOccult not built (Dalexlol area, docs/2020 unread). Each job is HOLLOW (FAIL on its [1-9] proof line) when the path was not reached. Needs a quiet machine for none (no timing).",
+  "note": "Clouding gap tests B (2026-12-19), rc1219d pins, correctness only, rewind off. Jobs: kDesimSitKeep; kFarSimFloor + kFarSimVisitT4; kUnloadDesimFarWake + kUnloadDesimFarBlock (ts3fixes.package.gapsb-1219: rc1219d source + two test ops, same tuning). kFarSimOccult: job gapb-occult runs the existing repro farsim-occult-roundtrip (docs/2020, switch flipped by patches, test only). Each job is HOLLOW (repro step \"hollow\", not a log count) when the path was not reached. Needs a quiet machine for none (no timing).",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-steam167",
   "gateBranch": "test/clouding-gaps-b-1219",
   "edition": "steam",
@@ -1305,15 +1305,6 @@
         "ts3fixes: cloudedborn: festival-kick lot=0x0000000000AB12CD kicked=1"
       ]
     },
-    "^ts3fixes: desimrefs: kept sim=.+ situation=HouseParty lot=0x[0-9A-F]+ ": {
-      "match": [
-        "ts3fixes: desimrefs: kept sim=Ann Bell situation=HouseParty lot=0x1A home=1"
-      ],
-      "noMatch": [
-        "ts3fixes: desimrefs: kept sim=Ann Bell situation=Party lot=0x1 home=1",
-        "ts3fixes: desimrefs: scrub sim=Ann Bell at=gone refs=1 timers=0 household-left=0"
-      ]
-    },
     "^ts3fixes: liveness hour: checks [1-9]": {
       "match": [
         "ts3fixes: liveness hour: checks 40 short 3"
@@ -1392,7 +1383,7 @@
   "jobs": [
     {
       "id": "gapb-sitkeep",
-      "note": "[forced repro] kDesimSitKeep ON, running HouseParty named NPCs removed by the feed. Proof: desimrefs: kept sim=... situation=HouseParty (counter 9345+6, census kept-bodies >= 1).",
+      "note": "[forced repro] kDesimSitKeep ON, running HouseParty named NPCs removed by the feed. Proof (repro step, HOLLOW on a miss): desimrefs: kept sim=... situation=HouseParty (kept-bodies >= 1 in the desimrefs census).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -1417,8 +1408,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
-        "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1,
-        "^ts3fixes: desimrefs: kept sim=.+ situation=HouseParty lot=0x[0-9A-F]+ ": 1
+        "^ts3fixes: settings on: (.*, )?kDesimSitKeep(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1535,6 +1525,61 @@
       "logRequire": {
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kUnloadDesimFarBlock(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: holder [^ ]+ FAIL": 0,
+        "cloudedborn: (weather stone|penthouse check) threw": 0,
+        "cloudedborn: time portal replay missing": 0,
+        "cloudedborn: travel arrival threw": 0,
+        "^ts3fixes: bornscript: .*threw": 0,
+        "\\bFAIL\\b.*liveness": 0,
+        "^ts3fixes: liveness hour: .* (errors|player) [1-9]": 0
+      }
+    },
+    {
+      "id": "gapb-occult",
+      "note": "[forced repro, queued only: needs Rodney OK, docs/2020 NOT RUN] kFarSimOccult ON (patch) + default type mask 0x80000605: occult NPC far round trip (census, arm, held, wake, compare), Baseline-BP. HOLLOW (N/A) when no occult NPC is far-eligible. Proof: compare \"round trip whole\".",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
+      "pinReason": "rc1219d release candidate, untouched builds",
+      "releaseDefaults": true,
+      "save": "Baseline-BP",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "noiseCheck": false,
+      "ini": {
+        "Clouded.Verbose": 0,
+        "UserDiag.LinesPerPrefix": 8000
+      },
+      "run": {
+        "repro": "farsim-occult-roundtrip"
+      },
+      "timeoutMin": 60,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,

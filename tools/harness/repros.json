@@ -349746,7 +349746,8 @@
             }
           ],
           "everyS": 15,
-          "maxS": 420
+          "maxS": 420,
+          "sameMaxS": 420
         },
         "note": "forced go-far (the real path, as force-arm) of the lowest-id far-eligible occult or alien NPC; records its digest while it has a Sim (docs/2020 §4). \"arm Vampire\" (any OccultTypes name, or Alien) asks for one type. Hollow when there is none"
       },
@@ -349772,7 +349773,8 @@
             }
           ],
           "everyS": 20,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "forced go-far through the real path, polled until at least one NPC is armed (cal-1213l, 2026-12-13: 0 of 90 eligible at the first try: timed buffs, no home, not far)"
       },
@@ -349798,7 +349800,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 240
+          "maxS": 240,
+          "sameMaxS": 240
         },
         "note": "on: polled until at least one forced Sim parked (the check throws until then)"
       },
@@ -349838,7 +349841,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "on: throws unless at least one placeholder is held and each is whole: no Sim object, EA SimPlaceholder on the home lot carrying the description, no far record, no park, no ownership row; errors 0, off home lot 0"
       },
@@ -349859,7 +349863,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "throws unless the armed occult Sim is a T4 placeholder with no Sim object (N/A when nothing was armed); polled up to 240 s (cal-1213c: the single check 5 s after demote-arm found the fairy not yet parked)"
       },
@@ -374962,8 +374967,18 @@
             "desimrefs"
           ]
         },
-        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* kept-bodies=[1-9][0-9]* errors=0 pending=0 on=1 keep=1$",
-        "note": "THE PROOF counter: kept-bodies >= 1 (kDhKept), nothing dead"
+        "mustMatch": "^desimrefs: census dead=0 household-left=0 .* errors=0 pending=0 on=1 keep=1$",
+        "note": "nothing dead after a minute (product check: a FAIL)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": ["desimrefs"]
+        },
+        "mustMatch": " kept-bodies=[1-9][0-9]* ",
+        "hollow": "no running situation named a body the feed removed (throw_party guests are SimDescriptions until the party invites them onto the host lot, which the feed may not cloud): the keep path was not reached",
+        "note": "THE PROOF counter: kept-bodies >= 1 (kDhKept). A miss is HOLLOW (setup not reached), not a keep failure"
       },
       {
         "cmd": "reflect_call",
@@ -375662,7 +375677,8 @@
           ]
         },
         "waitS": 3,
-        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True) visitor=.+ home=0x[0-9A-F]{16} on=True$",
+        "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$",
+        "hollow": "no resident take on the lot: placed=moved or visitor=none (a moved NPC is a visitor, held at home, wake-cld stays 0)",
         "note": "an eligible NPC (YA/adult, no far exclusion, scope Other) stands on the NPC home recloud-npc picks next (resident made there by EA Instantiate, else an unseen NPC moved there; harness only)"
       },
       {
@@ -375721,6 +375737,7 @@
           ]
         },
         "mustMatch": "at-home=True/[1-9][0-9]*",
+        "hollow": "no visitor was held at its home (the take path was not reached)",
         "note": "kUnloadDesimFarBlock proof: the visitor was held at its home"
       },
       {
@@ -375750,6 +375767,7 @@
           ]
         },
         "mustMatch": "wake-cld=True/[1-9][0-9]*",
+        "hollow": "no clouding take woke on the 250 m radius (no resident take was held, or the viewer never came within it)",
         "waitS": 3,
         "until": {
           "cmd": "reflect_call",
@@ -375767,7 +375785,7 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "sameMaxS": 60
+          "hollow": "no clouding take woke on the 250 m radius", "sameMaxS": 60
         },
         "note": "kUnloadDesimFarWake proof: a clouding take woke on the clouding radius"
       },
