@@ -138,3 +138,7 @@ Pin the fixes and asi as before; only the agent pin changes to the build above.
 - Queue: `tools/harness/queues/clouding-gap-faraway-1219.json` (rc1219d fold builds, no `gateWaived`). Selftest: `tools/selftest/farawayhomes/run.ts`.
 - [inferred] The six lot ids come from the 2026-12-19 run log and from docs. That each one is an occupied home in this world, and that clouding three of them leaves three NPCs away, is not proven until a run. A wrong id is refused and the next one tried.
 - If the run is HOLLOW: read the `recloud candidate` lines for the refusal reasons, then replace the refused homes.
+
+## selftest-all failures of 12-19, 16:03 to 16:11
+
+Two selftest-all runs overlapped in this worktree. `realism.ts --self-check` was a real failure: the `situation_clear` row in `gameplay-preconditions.csv` had gate `none`, while the handler calls `RequireLive()` first (for `poll` too). The row now says `live`. The nine compile tests failed on a csc call that exited 1 [verified] and all pass alone. Likely cause: both runs write the same `build/selftest/*.exe` [inferred: csc's message was not logged; two parallel `cloudedidentity` runs reproduce a failure, at the first csc call rather than the mutant one]. Run only one selftest-all per worktree. No full clean run exists for this branch yet.
