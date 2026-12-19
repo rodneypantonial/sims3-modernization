@@ -227767,12 +227767,13 @@
   {
     "id": "npcloopexit-venue",
     "regexCases": {
-      "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]": {
+      "^(?=[^]*\"npcloopexit_let_through\":[1-9])(?=[^]*\"npcloopexit_errors\":0[,}])": {
         "match": [
-          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+          "{\"npcloopexit_let_through\":2,\"npcloopexit_still_local\":0,\"npcloopexit_errors\":0,\"npcstallend_why_stale_flag\":1}"
         ],
         "noMatch": [
-          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"
+          "{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":3,\"npcloopexit_errors\":0,\"npcstallend_why_stale_flag\":4}",
+          "{\"npcloopexit_let_through\":1,\"npcloopexit_still_local\":0,\"npcloopexit_errors\":2}"
         ]
       }
     },
@@ -227842,8 +227843,8 @@
       {
         "cmd": "patches",
         "args": {},
-        "mustMatch": "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]",
-        "hollow": "no NPC fun loop reached the stall exit (npcloopexit_let_through, _still_local, _exempt and npcstallend_why_stale_flag all 0): the venue was quiet or the lot not busy",
+        "mustMatch": "^(?=[^]*\"npcloopexit_let_through\":[1-9])(?=[^]*\"npcloopexit_errors\":0[,}])",
+        "hollow": "npcloopexit_let_through is 0 or npcloopexit_errors > 0: no NPC loop was let through to EA exit, so the fix did not act (still_local, exempt and stale-flag counters do not prove it): the venue was quiet or the lot not busy",
         "note": "hollow guard (2026-12-19, lot visitable may be quiet): counters must show a loop met the exit, else HOLLOW, not PASS"
       }
     ],
@@ -252102,7 +252103,7 @@
       {
         "cmd": "patches",
         "args": {
-          "stairwaitend": true,
+          "stairwaitend": false,
           "stairwaitendhh": false,
           "standwaitfix": true,
           "standwaitfixhh": false,
@@ -252113,7 +252114,7 @@
           "simpasshh": false,
           "clipwaithh": false
         },
-        "note": "arm off: stairwaitendhh off; the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
+        "note": "arm off: stairwaitend off (stairwaitendhh gates nothing since 6dd5dd46f, StairDup82.cs SweArmHh/SweHhFire test only stairwaitend); the household lane, stop and stand-wait twins off in both arms so the stair wait itself is what differs",
         "waitS": 1
       },
       {
@@ -252283,8 +252284,7 @@
         },
         "note": "off: counters after the arm (9549 walk-throughs on, 9550 would off)",
         "waitS": 2,
-        "mustMatch": "would \\(stairwaitendhh off\\) 9550=[1-9]\\d*,",
-        "hollow": "off arm 9550=0: no household stair wait passed 5 sim-min, the jam did not form (Collins not active, or Sims left the landing)"
+        "mustMatch": "household walk-throughs \\d+=0, would \\(stairwaitendhh off\\) \\d+=0, errors \\d+=0;"
       },
       {
         "cmd": "reflect_call",
@@ -252432,6 +252432,7 @@
           ]
         },
         "note": "on Rosemarie after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252444,6 +252445,7 @@
           ]
         },
         "note": "on Omar after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252456,6 +252458,7 @@
           ]
         },
         "note": "on Cristobel after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252468,6 +252471,7 @@
           ]
         },
         "note": "on Christopher after (level 0 = down)",
+        "mustMatch": "level 0 hidden",
         "waitS": 0,
         "max": 900
       },
@@ -252491,6 +252495,7 @@
           ]
         },
         "note": "on: stairwaitend counters (3448 household waits past 30 sim-min kept, never 3446 for them)",
+        "mustMatch": "errors 3449=0;",
         "waitS": 2
       },
       {
@@ -252530,6 +252535,18 @@
       }
     ],
     "regexCases": {
+      "household walk-throughs \\d+=0, would \\(stairwaitendhh off\\) \\d+=0, errors \\d+=0;": {
+        "match": ["stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"],
+        "noMatch": ["stairwaitendhh: household walk-throughs 9549=2, would (stairwaitendhh off) 9550=0, errors 9551=0; hooks ok"]
+      },
+      "level 0 hidden": {
+        "match": ["room 3 level 0 hidden no exit=ok pos 1,2,3"],
+        "noMatch": ["room 3 level 1 hidden no exit=ok pos 1,2,3"]
+      },
+      "errors 3449=0;": {
+        "match": ["stairwaitend: x 3446=0, errors 3449=0; hooks"],
+        "noMatch": ["stairwaitend: x 3446=0, errors 3449=2; hooks"]
+      },
       "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)": {
         "match": [
           "Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"

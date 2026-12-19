@@ -196,7 +196,8 @@
       "timeoutMin": 35,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc3 ": 1,
-        "^ts3fixes: settings on: (.*, )?kNpcStallEnd(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kNpcStallEnd(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kNpcLoopExit(, |$)": 1
       },
       "regexCases": {
         "^ts3native 0[.]36[.]372-v036rc3 ": {
@@ -253,6 +254,16 @@
           "noMatch": [
             "FAILED to open x",
             "SKIP uaf check: x"
+          ]
+        },
+        "^ts3fixes: settings on: (.*, )?kNpcLoopExit(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kA, kNpcLoopExit, kZ",
+            "ts3fixes: settings on: kNpcLoopExit"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kNpcLoopExitX",
+            "ts3fixes: settings off: kNpcLoopExit"
           ]
         }
       },
