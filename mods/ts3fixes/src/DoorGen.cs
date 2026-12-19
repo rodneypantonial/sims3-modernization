@@ -413,7 +413,7 @@ namespace Ts3Fixes
             }
             public bool RemOrig(OccultTypes t) { return false; }
 
-            // RemHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1025). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            // RemHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
             public bool RemHook_v035(OccultTypes t)
             {
                 OccultTypes b = sDoorGenOn && sNpDedupWork ? NpOccultMask(this) : OccultTypes.None;

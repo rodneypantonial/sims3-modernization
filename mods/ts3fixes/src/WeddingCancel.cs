@@ -92,7 +92,7 @@ namespace Ts3Fixes
                 catch (Exception) { PatchCounters()[2507]++; }
             }
 
-            // InitHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1025). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            // InitHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
             public void InitHook_v035(WeddingCeremony parent)
             {
                 InitOrig(parent);

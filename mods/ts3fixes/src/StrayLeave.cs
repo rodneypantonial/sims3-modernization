@@ -97,7 +97,7 @@ namespace Ts3Fixes
                 HelperOrig();
             }
 
-            // HelperHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1025). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
+            // HelperHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
             public static void HelperHook_v035()
             {
                 if (ShortcutOn("strayleave")) SlScan();

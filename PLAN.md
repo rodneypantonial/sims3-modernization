@@ -2156,6 +2156,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+**Hook bodies for v0.3.6 saves (2026-12-19, branch bugfix/hookbodies-v035-1219, docs/1032, compiled, NOT RUN):** 12 changed hooks keep the v0.3.5 body as `_v035` (IL checksums match the published v0.3.5 DLL, ssremap `--tag v035`); MountHook allowed (checksum shared, kept body refused), decision for Rodney in the doc; hookbodies default base now the v0.3.5 tag. Open: game test with a v0.3.5 save asleep in UpdateMotives.
+
 
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
 
