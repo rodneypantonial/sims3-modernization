@@ -282977,34 +282977,15 @@
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-kind:festival"
-          ]
+          "op": "recloud-kind:festival",
+          "accept": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ",
+          "maxS": 120
         },
-        "mustMatch": "^recloud: begun recloud-kind:festival$",
-        "note": "case 1 (census round trip + a festival that starts while clouded): re-cloud the festival lot outside its window",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 96,
-          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
-        }
+        "max": 600,
+        "note": "case 1 (census round trip + a festival that starts while clouded): re-cloud the festival lot outside its window; NPC visits that refuse it are ended first, an NPC party is waited out; still refused = hollow"
       },
       {
         "cmd": "reflect_call",
@@ -283130,34 +283111,15 @@
         "note": "clock to 0:00 next day (notice and open hours past)"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-kind:festival"
-          ]
+          "op": "recloud-kind:festival",
+          "accept": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ",
+          "maxS": 120
         },
-        "mustMatch": "^recloud: begun recloud-kind:festival$",
-        "note": "case 2 (window, mid-festival page-in): re-cloud at 0:00",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 96,
-          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
-        }
+        "max": 600,
+        "note": "case 2 (window, mid-festival page-in): re-cloud at 0:00; NPC visits that refuse it are ended first, an NPC party is waited out; still refused = hollow"
       },
       {
         "cmd": "test_env",
@@ -283223,34 +283185,15 @@
         "note": "STRESS (labelled): keep the lot out over the next season change and 3:00, the late page-in path"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-kind:festival"
-          ]
+          "op": "recloud-kind:festival",
+          "accept": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] ",
+          "maxS": 120
         },
-        "mustMatch": "^recloud: begun recloud-kind:festival$",
-        "note": "case 3 (season change + 3:00 while clouded, late page-in): re-cloud at 0:00",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* census=0x[0-9A-F]{8} same=[01] "
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "sameMaxS": 96,
-          "hollow": "no festival lot re-clouded (the last answer names the refusal: window / kick / notice / Sims)"
-        }
+        "max": 600,
+        "note": "case 3 (season change + 3:00 while clouded, late page-in): re-cloud at 0:00; NPC visits that refuse it are ended first, an NPC party is waited out; still refused = hollow"
       },
       {
         "cmd": "test_env",
@@ -340583,39 +340526,15 @@
         "note": "the NPC on that lot is now a romantic interest of the selected Sim; UdTieWhy must answer romance"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.FarReproCheck",
-          "args": [
-            "tied-recloud-arm"
-          ]
+          "op": "tied-recloud-arm",
+          "accept": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
+          "maxS": 60
         },
-        "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "the lot is asked to cloud: ClearArea must keep it for the tied Sim"
+        "max": 600,
+        "note": "the lot is asked to cloud: ClearArea must keep it for the tied Sim; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only"
       },
       {
         "cmd": "reflect_call",
@@ -340642,39 +340561,15 @@
         "note": "CONTROL: the relationship goes back"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.FarReproCheck",
-          "args": [
-            "tied-recloud-arm"
-          ]
+          "op": "tied-recloud-arm",
+          "accept": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
+          "maxS": 60
         },
-        "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "control: the same lot is asked again"
+        "max": 600,
+        "note": "control: the same lot is asked again; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only"
       },
       {
         "cmd": "reflect_call",
