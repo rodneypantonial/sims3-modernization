@@ -14,3 +14,7 @@ Cause [verified]: RecloudDecide refuses any lot within kCldFarM (250 m, rect dis
 ## Risks
 - The camera (kCameraNear, LOD distance) is not moved by hhAway: a refusal "near the camera" would show as `refused other` in the need line and end HOLLOW.
 - autonomy is left off for the household after the sweep (job ends the game).
+
+## Done 2026-12-20 night (follow-up)
+- repros -hh x7 + as-venues2-hh-proof (maxLots 4, minEqual 2) added; clouded-sweep.ts moves the camera to the household spot after each move (soft, logged `sweep hhAway: camera to lot`; self-test asserts it).
+- queue tools/harness/queues/clouded-sweep-venues-hhaway-1220.json (8 jobs, dry-run clean); armed after rc1219d2-fpidle-1219 by the finishing agent.

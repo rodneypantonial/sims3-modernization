@@ -376573,6 +376573,3995 @@
     }
   },
   {
+    "id": "clouded-sweep-as-venues2-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Aurora Skies paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "v2: summary needs lots>=1 PASS>=1 (test/clouding-gaps-c-1219); clouded-sweep-as plus args.requireVenues kBeach + kMisc_NoVisitors (tools/harness/sweep-venues.ts): the step is HOLLOW when no lot of a required venue was swept (PASS row; SKIP/FAIL do not count). Venue per lot from docs/data/clouded-holders-store-1205.csv. mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep <world>: FAIL 0, not-reached 0, budget ok; \"sweep venues\" line: kBeach and kMisc_NoVisitors swept >= 1 each; idsrefs differs 0; maptagpos differs 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Aurora Skies.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Aurora Skies.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Aurora Skies.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Aurora Skies.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kBeach",
+            "kMisc_NoVisitors"
+          ],
+          "forceVenues": [
+            "kBeach",
+            "kMisc_NoVisitors"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-hs-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Hidden Springs paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard,kHangout,kBigPark (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Hidden Springs: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard, kHangout, kBigPark swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Hidden Springs.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Hidden Springs.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Hidden Springs.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Hidden Springs.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kHangout",
+            "kBigPark"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kHangout",
+            "kBigPark"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-mh-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Midnight Hollow paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard,kHangout (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Midnight Hollow: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard, kHangout swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Midnight Hollow.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Midnight Hollow.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Midnight Hollow.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Midnight Hollow.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kHangout"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kHangout"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-rh-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Roaring Heights paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard,kCommercialUndefined,kHangout (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Roaring Heights: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard, kCommercialUndefined, kHangout swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Roaring Heights.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Roaring Heights.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Roaring Heights.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Roaring Heights.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kHangout"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kHangout"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-st-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Sunlit Tides paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard,kFishingSpot (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Sunlit Tides: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard, kFishingSpot swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunlit Tides.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunlit Tides.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Sunlit Tides.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Sunlit Tides.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kFishingSpot"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kFishingSpot"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-mv-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Monte Vista paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard,kLibrary (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Monte Vista: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard, kLibrary swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Monte Vista.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Monte Vista.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Monte Vista.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Monte Vista.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kLibrary"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kLibrary"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-lp-gap-hh",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Lucky Palms paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "rc1219d gap sweep (test/clouding-gaps-c-1219): mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). | tightened: lots>=1 PASS>=1 in the summary; args.requireVenues kGraveyard (HOLLOW at 0 swept of a venue, tools/harness/sweep-venues.ts) forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Lucky Palms: lots N>=1 PASS p>=1 FAIL 0 not-reached 0 budget ok; sweep venues line: kGraveyard swept >= 1 each",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Lucky Palms.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Lucky Palms.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Lucky Palms.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Lucky Palms.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "requireVenues": [
+            "kGraveyard",
+            "kBeach"
+          ],
+          "forceVenues": [
+            "kGraveyard",
+            "kBeach"
+          ],
+          "refusedOk": [
+            "kGraveyard"
+          ],
+          "hhAway": true,
+          "minEqual": 3
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-sweep-as-venues2-hh-proof",
+    "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Aurora Skies paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
+    "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",
+    "save": "menu",
+    "note": "PROOF of the household move (cl-venues-hhaway-1220): Aurora Skies, first 4 lots (maxLots 4), no venue requirement, hhAway + minEqual 2; prints `sweep hhAway: household moved` and the camera line. v2: summary needs lots>=1 PASS>=1 (test/clouding-gaps-c-1219); clouded-sweep-as plus args.requireVenues kBeach + kMisc_NoVisitors (tools/harness/sweep-venues.ts): the step is HOLLOW when no lot of a required venue was swept (PASS row; SKIP/FAIL do not count). Venue per lot from docs/data/clouded-holders-store-1205.csv. mark game then born game (steps from clouded-born-sv); then clouded_sweep (repro.ts local step, tools/harness/clouded-sweep.ts) and world checks idsrefs / maptagpos. Rewind-groupable: same start as every clouded-sweep job (menu save, same pins). forceVenues = requireVenues: lots of those venues not clouded at start (kGraveyard never born) join paged in (clouded-sweep.ts). -hh: hhAway true + minEqual 3 (docs/handoff/cl-venues-hhaway-1220.md): household moved >334 m from target lots so lots are not refused as near a household Sim; original unchanged (Lenovo ll job).",
+    "expect": "summary: clouded-sweep Aurora Skies: FAIL 0; 'sweep hhAway: household moved to lot' line; >=2 census=equal",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Aurora Skies.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Aurora Skies.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "clouded task steps and re-cloud need an unpaused game"
+      },
+      {
+        "cmd": "clouded_sweep",
+        "args": {
+          "world": "Aurora Skies.world",
+          "pageInS": 120,
+          "recloudS": 120,
+          "budgetS": 2700,
+          "laneSteps": [],
+          "reload": [
+            {
+              "cmd": "main_menu",
+              "waitS": 5,
+              "until": {
+                "cmd": "game_state",
+                "all": [
+                  {
+                    "path": "in_world",
+                    "equals": false
+                  }
+                ],
+                "everyS": 3,
+                "maxS": 600
+              }
+            },
+            {
+              "cmd": "load_world",
+              "timeoutS": 900,
+              "args": {
+                "file": "Aurora Skies.world",
+                "state": "PlayFlow"
+              },
+              "waitS": 10,
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "controller",
+                    "equals": true
+                  },
+                  {
+                    "path": "model_ready",
+                    "equals": true
+                  }
+                ],
+                "everyS": 10,
+                "maxS": 900
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "hold"
+                ]
+              },
+              "mustMatch": "cloudedborn: hold left [1-9]"
+            },
+            {
+              "cmd": "picker_play",
+              "args": {},
+              "until": {
+                "cmd": "picker_state",
+                "all": [
+                  {
+                    "path": "live",
+                    "equals": true
+                  },
+                  {
+                    "path": "target_active",
+                    "equals": true
+                  }
+                ],
+                "everyS": 5,
+                "maxS": 300
+              }
+            },
+            {
+              "cmd": "reflect_call",
+              "args": {
+                "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+                "args": [
+                  "status"
+                ]
+              },
+              "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+              "soft": true
+            },
+            {
+              "cmd": "set_speed",
+              "args": {
+                "speed": "normal"
+              }
+            }
+          ],
+          "simCheck": true,
+          "simSettleS": 5,
+          "hhAway": true,
+          "minEqual": 2,
+          "maxLots": 4
+        },
+        "mustMatch": "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok",
+        "soft": true,
+        "note": "repro.ts local step (clouded-sweep.ts): every clouded lot in id order: page in (census), re-cloud, page in (recloud in census/pose), one result line per lot; laneSteps = lane hooks (gate off = N/A) Rewind isolation (docs/370 sec. 81.2): with Bin state player-rewind a dirty lot is rewound to the snapshot after the load; reload = the born-game steps above for an in-session fresh load after a failed rewind."
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "settle before the ids check: the last lot the sweep paged in has its born check queued (pending 1 in sweep-quit-2, 12-10); left counts those checks too",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: "
+            },
+            "maxS": 100
+          }
+        },
+        "soft": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "idsrefs"
+          ]
+        },
+        "mustMatch": "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$",
+        "soft": true,
+        "note": "stable ids after every page-in of the sweep (docs/370 sec. 65)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ",
+        "soft": true,
+        "note": "map tag positions against the mark game (docs/370 sec. 62)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "soft": true,
+        "note": "born lots left after the sweep (diag)"
+      }
+    ],
+    "regexCases": {
+      "clouded-ids: check lots [1-9][0-9]* equal [0-9]+ differs 0 pending 0 .* dangling 0 .* career-unresolved 0 vehicle-unresolved [0-9]+ vehicle-new 0$": {
+        "match": [
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 1 out 0 urns 3/3/0 held 0 career-unresolved 0 vehicle-unresolved 2 vehicle-new 0"
+        ],
+        "noMatch": [
+          "clouded-ids: check lots 40 equal 39 differs 1 pending 0 marked 40 pageins 40/39/1 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 1 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 1 vehicle-unresolved 0 vehicle-new 0",
+          "clouded-ids: check lots 40 equal 40 differs 0 pending 0 marked 40 pageins 40/40/0 attached 2 dangling 0 refused 0 out 0 urns 0/0/0 held 0 career-unresolved 0 vehicle-unresolved 3 vehicle-new 1"
+        ]
+      },
+      "cloudedborn: maptagpos equal \\d+ differs 0 unknown 0 ": {
+        "match": [
+          "cloudedborn: maptagpos equal 9 differs 0 unknown 0 worst 0.00"
+        ],
+        "noMatch": [
+          "cloudedborn: maptagpos equal 3 differs 6 unknown 0 worst 4.10"
+        ]
+      },
+      "cloudedborn: maptagpos-base stored \\d+": {
+        "match": [
+          "cloudedborn: maptagpos-base stored 0 shells 0",
+          "cloudedborn: maptagpos-base stored 12 shells 3"
+        ],
+        "noMatch": [
+          "cloudedborn: REFUSED native born not live"
+        ]
+      },
+      "lots [1-9][0-9]* PASS [1-9][0-9]* FAIL 0 SKIP \\d+ N/A \\d+ not-reached 0 budget ok": {
+        "match": [
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 55 FAIL 0 SKIP 6 N/A 0 not-reached 0 budget ok"
+        ],
+        "noMatch": [
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 0 PASS 0 FAIL 0 SKIP 0 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Roaring Heights.world: lots 9 PASS 0 FAIL 0 SKIP 9 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Sunset Valley.world: lots 61 PASS 54 FAIL 1 SKIP 6 N/A 0 not-reached 0 budget ok",
+          "clouded-sweep: clouded-sweep Bridgeport.world: lots 70 PASS 30 FAIL 0 SKIP 2 N/A 0 not-reached 38 budget hit",
+          "clouded-sweep: REFUSED list_lots failed: x"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)": {
+        "match": [
+          "recloud: recloud refused lot=0x6C1100337D1DB570: near a household Sim",
+          "recloud: REFUSED no lot RecloudDecide accepts"
+        ],
+        "noMatch": [
+          "recloud: running recloud"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
