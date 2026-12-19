@@ -255748,6 +255748,20 @@
         "max": 300
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.StairWaitEndHhCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "note": "off arm baseline: no household walk-through yet (9549=0), so the on arm's count comes from the hold",
+        "mustMatch": "household walk-throughs\\s+9549=0,.*errors\\s+9551=0;",
+        "hollow": "9549 is not 0 before the on arm armed anything: a walk-through counted from somewhere else, the on arm proves nothing",
+        "waitS": 1,
+        "max": 300
+      },
+      {
         "cmd": "patches",
         "args": {
           "stairwaitend": true,
@@ -255828,6 +255842,15 @@
         ],
         "noMatch": [
           "{\"armed\":false,\"why\":\"x\"}"
+        ]
+      },
+      "household walk-throughs\\s+9549=0,.*errors\\s+9551=0;": {
+        "match": [
+          "stairwaitendhh: household walk-throughs 9549=0, would (stairwaitendhh off) 9550=0, errors 9551=0;"
+        ],
+        "noMatch": [
+          "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0;",
+          "stairwaitendhh: household walk-throughs 9549=10, would (stairwaitendhh off) 9550=0, errors 9551=0;"
         ]
       },
       "household walk-throughs\\s+9549=[1-9]\\d*,.*errors\\s+9551=0;": {

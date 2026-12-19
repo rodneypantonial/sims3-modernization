@@ -106,3 +106,9 @@ Both v036rc3-rerun4 jobs were HOLLOW (no shower on the lot; no 5 sim-min stair w
   needs a real line wait, free shower may skip it, on job FAIL (then add a second Sim); (4) buy_object cannot place a Shower, HOLLOW/FAIL.
 - Static review: SweArmHh refuses non-household and stairwaitend off (household exemption is the arming condition); the command moves no Sim and
   touches no save data; test-only, not registered anywhere in shipped inis.
+
+## 5.9 showerpeeplan regex VOID (2026-12-19, bugfix/v036-shower-regex-1219)
+
+Static review: `ShlWho` (ShareLanes.cs:157) prints `selected` or `household` or `npc`, never `(household)`; ShowerShare.cs:545 and :648 build the lines with it. The queue regexes wanted `\(household\)`, so the early log rule stopped the child, the game died, `asyncIdle` found no /native answer and voided the job as UNKNOWN. queue.ts `earlyStopKeepsFail` keeps the real FAIL; the regexes are now `(selected|household)` with cases from the real lines of rerun7sh.
+
+Pre-mortem: (1) the new regex accepts an npc line: no, `npc` is not in the group and has a noMatch case; (2) a real hang after an early stop is hidden: only `FAIL early:` rows with no /native answer skip the async check, every other no-answer still voids; (3) the OFF arm of rerun7sh forbade the same wrong regex, so it never proved zero lines: rerun8sh runs the ON arm only, the OFF arm needs its own rerun with the fixed regex.
