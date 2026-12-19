@@ -380,7 +380,6 @@ gapb2-homesatload FAIL: Shang Simla Base Camp (0xADE5002963814510), where the tr
 - A born list written by an older build (before this gate) still bears the base camp; the job clears `lw/clouded/skip` only, so stale `lw/clouded` China lists could replay it: then `unfinished scope=household` fails the job (forbid), not silent.
 - The arrival line may not print at visit 2 if HlArrivalWorldStart skips on an empty born list: then logRequire misses = FAIL with no household harm; fix the require, not the gate.
 
-||||||| 2b1feb34c
 
 ## 11. Gap2 rerun set: tied-Sim re-cloud, save-matrix --recloud-first, save-guard plant fruit (2026-12-19, `test/clouding-gap2-rerun-1219`, built, NOT RUN)
 
