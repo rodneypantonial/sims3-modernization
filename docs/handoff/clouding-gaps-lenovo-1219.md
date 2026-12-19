@@ -147,7 +147,7 @@ Waits for Rodney's OK. To put it back, add this to `jobs`:
 
 ## Redemptor review merged (2026-12-19, fourth agent): repin NOT done
 
-Newest section, start here. Nothing has run in game. The three queues still carry their Steam lane pins.
+Nothing has run in game. Continued in the last section. The three queues still carry their Steam lane pins.
 
 Done:
 
@@ -162,3 +162,27 @@ Open, in this order:
 3. Repin A2, B1 and B2 (Next steps 3; `pinReason` jobs by hand; asi and ini `rc1219d-fold-1219-ea169`; version read-back plus `regexCases`), then focused selftests, preflight and `queue.ts --dry-run`, one queue at a time.
 4. Redemptor's other B2 findings, not changed: `gapb2-recordskip` steps 4, 5 and 9-13 have no `mustMatch`; `needs: homesBornAtArrival>=1` of `gapb2-homesatload` cannot fire, so `candidates=0` at the arrival reads as a plain FAIL.
 5. `gapb-occult` stays out. A PR #3 comment of 2026-12-19 09:01 UTC, posted by the Alienware agent, says it is approved for the test only. That is an agent's statement, so Rodney has to confirm it.
+
+## Producer cap: design settled, code NOT changed (2026-12-19, fifth agent)
+
+Newest section, start here. This agent stopped at its context limit after the static read. Only this file changed: no C#, repro, queue or package edit, no selftest run. The package shas in the Build section are still the old ones.
+
+What EA arms, read in the IL of `game-copy/assemblies-ea169` [verified]:
+
+| Object | Where | Alarm |
+|---|---|---|
+| `PvZSunFlower` (Sims3StoreObjects) | `OnCreation`, and `AddToWorld` when `mSpawnSunAlarm` is invalid | `AddAlarmRepeating(kHoursBetweenSunSpawning, TimeUnit 2, SpawnSun, ToString(), AlarmType 0)`, one time argument, so the overload without a separate repeat time |
+| `JunkPile` (Sims3GameplayObjects) | `OnCreation` | `AddAlarmDay(0.0, DaysOfTheWeek -1, RollForFillUp, "Junk Pile Scrap Alarm", AlarmType 0)`, so every day at 00:00; it also calls `RollForFillUp` once directly |
+| `Tiberium` (Sims3GameplayObjects) | `ScheduleNextGrowthAttempt` | one-shot `AddAlarm`, random time from `kRegularToLargeGrowthTime` |
+
+The created object therefore already has EA's own alarm before `CpPlace` adds one by hand.
+
+Why `:[2-9]` (step 1 of the section above) is not enough: the `mechanisms=` count is summed per callback name over all alarms (`CloudedCatchUp.cs`, `fired[a.Name]`). EA's own alarm plus the hand-armed one, each fired once, also reads `:2`. The cap is per owner (`prodCalls`), so the exact cap is the proof: two alarms that fire once each reach neither 3 nor 4.
+
+Open, in this order:
+
+1. `CpPlace`: arm `sunflower` with EA's `AddAlarmRepeating` overload and the value of `kHoursBetweenSunSpawning`, `junkpile` with `AddAlarmDay(0f, all days)`, both `AlwaysPersisted`. Keep the household / active-lot / selected-Sim guard. Check first: the value of `kHoursBetweenSunSpawning` (docs/403 says 5 h), what `AlarmType` 0 and `TimeUnit` 2 are, and which alarm manager `GameObject.AddAlarm*` uses for an object that is out of the world. If EA's own alarm is already on the lot's manager after `AddToWorld`, arm nothing by hand and read that one.
+2. Repro `clouded-catchup-generic-producers-sv`: the four `test_env` jumps (4, 12, 4, 12) pass only two midnights, so `junkpile` gets at most 2 calls and cannot reach its cap of 4. Add jumps until more than 4 midnights have passed, and check that no limit on `dt` cuts them.
+3. Queue `logRequire` of `gapb2-generic-producers`: accept only the exact caps, `PvZSunFlower.SpawnSun:3` or `JunkPile.RollForFillUp:4`, each followed by a comma or a space. `noMatch` cases: `:1`, `:2`, `once:`, and Tiberium alone. Take Tiberium out of the repro's place step and hollow gates. A second junk pile already on the lot would add to the count and read FAIL, not a false PASS.
+4. `gapb2-recordskip` steps 4, 5 and 9-13 and `gapb2-homesatload`: not assessed beyond Redemptor's text in 5e93daf46. By that text `homesatload` with `candidates=0` is a false FAIL, not a false PASS. For `recordskip`, check whether the job's `logRequire` (census `equal=3 differs=0`, `skips=[1-9]`, `index-written rows=[1-9]`) already covers the steps without `mustMatch`. Both repros are shared with older queues, see above.
+5. Then steps 2, 3 and 5 of the section above: rebuild, shas, focused selftests; repin and dry runs; `gapb-occult` stays out.
