@@ -336066,6 +336066,7 @@
         "cmd": "npc_ledger",
         "args": {
           "action": "check",
+          "placeholder": true,
           "name": "desim-return-1212",
           "skip": [
             "age_days",
@@ -336074,7 +336075,7 @@
           ]
         },
         "max": 3000,
-        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+        "note": "every held NPC has a Sim, one body per resident, nobody lost; placeholder: an NPC whose own Sim.Placeholder stands on its home lot (far-Sim T4 hold, gapb2-homeskeep 2026-12-19) passes, noted. The save below rebuilds T4 holds (Ft4Flush) and the checks after it give no such allowance"
       },
       {
         "cmd": "patches",
@@ -336285,6 +336286,25 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-DesimReturn1212"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "paused save: its flush rebuilds every far-Sim T4 hold (Ft4Flush, left at save 0) and the game stays paused, so the check below sees them live with no placeholder allowance"
       },
       {
         "cmd": "npc_ledger",

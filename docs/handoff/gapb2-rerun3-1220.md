@@ -1,5 +1,11 @@
 # Handoff: gapb2 rerun1 triage (2026-12-20), branch bugfix/gapb2-rerun3-1220
 
+## 2026-12-20 night, agent 2 (stopped at the context cap)
+- DONE item 1 (homeskeep), committed, NOT built: agent npc_records sends `sim_placeholder` (an EA Sim.Placeholder for this exact SimDescriptionId on its home lot; mods/ts3agent/src/plugin/Handlers/NpcRecordsHandlers.cs). npc-ledger check `placeholder: true` accepts only that row flag (noted), never a blanket pass; self-check cases on the real line `Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0` + 2 mutants; `node tools/harness/npc-ledger.ts --self-check` PASS. Repro clouded-desim-return-homeskeep-sv: step 32 `placeholder: true`; new step 48 = paused save_game (Ft4Flush rebuilds T4 holds, game stays paused) before the no-allowance check (now step 49).
+- Agent package changed: an EA ts3agent build is needed (TS3_REF_DIR absolute, builds.ts add, refs-resolve-check) before the rerun; an old agent sends no sim_placeholder, so step 32 FAILs (not a hollow pass).
+- Inferred, not verified: Queries.GetObjects<Sim.Placeholder>() finds T4 placeholders (Sim.Placeholder is a GameObject: Ft4 reads p.LotCurrent). The build proves it compiles; only the rerun proves the query sees them.
+- TODO: item 2 generic-decay step 18 (`place item=chocolatespoil ... tried=0`) untriaged; item 3 (build, queue clouding-gap-b2-rerun3-1220.json, fix-ledger, docs, selftest-all, gate-check, push, chain, autoshare, PR #3 note) not started.
+
 Stopped at the context cap. Worktree C:\ts3wt\gapb2-rerun3-1220 = dev/bugfix/gapa2-timestatue-1220 @432e3fe13 + merge of bugfix/gapb2-homeskeep-decay-1219. No game-copy junction yet, no build, no queue yet.
 
 Logs: C:\ts3wt\gapb2-homeskeep-decay-1219\probe-out\queue\clouding-gap-b2-rerun1-1219-2026-12-19-gapb2-*.
