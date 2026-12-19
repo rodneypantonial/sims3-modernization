@@ -25,6 +25,15 @@ A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests
 - **Heckled magicians fail and die more often.** A magician who is heckled while doing the Box of Danger trick on their own box now fails the trick more often and dies more often (`kHeckleFailScale`, `kHeckleFailScaleHh`, both on). The total chance of dying per heckled trick is about 7 to 8% at low magic skill (was about 1.5%) and about 3% at skill 10 (was about 0.5%). Without heckling nothing changes. It applies to Sims you do not control too. We do not know what the game's designers intended, and we decided to keep it on.
 - **Stuck on their own idea.** One of your Sims who is stuck in something they chose to do themselves is let go after 12 Sim hours. Something you ordered is never ended.
 
+### Money, ageing, traits and moving
+
+Many of these new fixes have not had a game test of their own (see Tested). They change results you may notice.
+
+- **Money.** Marrying into another home brings the family's full funds, without the game's cap, and the value of the old home is paid out once. Unpaid restaurant and bar bills from trips are owed at home. Six recipes cost more at bars and at the food synthesizer. Your Sim is paid at the kissing booth. Consignment items sell more often at higher skill.
+- **Life stages.** Super Vampire elders no longer die of old age, your own Sims too. Pet life stages follow the lengths set in the options, so with custom lengths a pet past its time may age up after loading. The 24-hour dry-land countdown of mermaids no longer restarts when you reload.
+- **Traits and wishes.** Sims who turn into mermaids and are not yours lose Hydrophobic. The random trait picks for newborns changed, your own Sims too. A "reach level 10" lifetime wish can complete for a Sim who already meets it.
+- **Moving.** A family that is not yours may stay without a home until a normal lot is free, instead of getting a reserved, apartment or dormitory lot.
+
 ### Fixes for the game's own bugs (by Dalexlol)
 
 Most of these also cover your household. The setting names are in the developer part of the player guide.
