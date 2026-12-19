@@ -258370,5 +258370,503 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "ui-buffgridtick-othersim",
+    "bug": "Moodlet panel stuck on v0.3.5: HudModel.UpdateSimInfo raises the buff event for every household Sim, EA ignores all but the selected one, the old hook let the last caller overwrite the queued SimInfo (A then B in one frame loses A); also a queued rebuild that never runs",
+    "fix": "BuffGridTickCore.cs rule 0: other Sims pass through, Run updates the current SimInfo, watchdog + fallback; arms rule2 (v0.3.5) and rule1 (PR 1178) are the mutants; docs/1040",
+    "save": "Baseline-BP-Spring",
+    "expect": "rule 2 and 1: A then B leaves matches False; rule 0: A then B and B then A match True; lost rebuild: rule 0 True (watchdog), rule 2 False; a True in a rule 1/2 arm = HOLLOW (SimInfo may be refreshed lazily or the Sims never shared a frame)",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buffgridtick": true,
+          "buffgridreuse": true
+        },
+        "waitS": 1,
+        "note": "both switches on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "trace on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: rule 2"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "v0.3.5 A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: panel vs model",
+        "mustMatch": "matches False"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "v0.3.5 A then B: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule1"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: rule 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "PR 1178 A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: panel vs model",
+        "mustMatch": "matches False"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "PR 1178 A then B: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "ours A then B: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ab"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: ab in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: panel vs model",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours A then B: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "ours B then A control: both Sims get Inspired"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "ba"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: ba in one call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: panel vs model",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "ours B then A control: clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: ours"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: queued rebuild stays alive, never runs"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "lost: change (held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: ours, watchdog",
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "release"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule2"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: v0.3.5"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "hold"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "prep"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "lost: change (held)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "lost: v0.3.5 stays stale (HOLLOW if True: the loss did not happen)",
+        "mustMatch": "matches False"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "release"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "back to rule 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "clean up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "log"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "event log, no assert"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True, queued 4"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs, cells bad 0); switch True, ready True"
+        ]
+      },
+      "matches False": {
+        "match": [
+          "buffgridtick grid: matches False (grid 6, SimInfo 6, Sim 9 buffs"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 6"
+        ]
+      }
+    }
   }
 ]

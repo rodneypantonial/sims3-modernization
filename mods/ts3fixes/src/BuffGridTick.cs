@@ -116,6 +116,20 @@ namespace Ts3Fixes
             if (mode == "rule0" || mode == "rule1" || mode == "rule2") { core.Rule = mode[4] - '0'; return "buffgridtick: rule " + core.Rule + " (0 ours, 1 PR 1178, 2 v0.3.5)" + ctr; }
             if (mode == "trace") { core.Trace = true; return "buffgridtick: trace on" + ctr; }
             if (mode == "log") return "buffgridtick log (rule " + core.Rule + "): " + core.Log() + ctr;
+            if (mode == "prep" || mode == "ab" || mode == "ba" || mode == "cleanup")
+            {
+                // test-only: the selected Sim A and another Sim B of the household; HudModel raises the buff event for both (docs/1040)
+                Sims3.Gameplay.Actors.Sim other = null;
+                if (sim.Household != null) foreach (Sims3.Gameplay.Actors.Sim s in sim.Household.Sims) if (s != sim && s.BuffManager != null) { other = s; break; }
+                if (other == null) return "buffgridtick " + mode + ": no second Sim in the household" + ctr;
+                Sims3.Gameplay.ActorSystems.BuffNames bn = Sims3.Gameplay.ActorSystems.BuffNames.Inspired;
+                Sims3.Gameplay.ActorSystems.Origin og = Sims3.Gameplay.ActorSystems.Origin.None;
+                if (mode == "prep") { sim.BuffManager.AddElement(bn, og); other.BuffManager.AddElement(bn, og); }
+                else if (mode == "ab") { sim.BuffManager.RemoveElement(bn); other.BuffManager.AddElement(bn, og); }   // selected Sim first, then the other
+                else if (mode == "ba") { other.BuffManager.RemoveElement(bn); sim.BuffManager.AddElement(bn, og); }   // control: other Sim first
+                else { sim.BuffManager.RemoveElement(bn); other.BuffManager.RemoveElement(bn); }
+                return "buffgridtick " + mode + ": A " + sim.FullName + " (" + sim.BuffManager.Count + " buffs), B " + other.FullName + " (" + other.BuffManager.Count + " buffs)" + ctr;
+            }
             if (mode == "time")
             {
                 System.Text.StringBuilder b = new System.Text.StringBuilder("buffgridtick time: " + sim.FullName + ", add/remove Inspired us:");
