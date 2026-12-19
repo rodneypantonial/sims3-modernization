@@ -1,7 +1,7 @@
 // Writes the v0.3.6 release-candidate queues from their models (re-run after a rebuild with a new set/version).
-//   node tools/harness/v036-make-queues.cjs <version e.g. 0.36.371-v036rc2> <set-tag e.g. v036rc2>
+//   node tools/harness/v036-make-queues.cjs <version e.g. 0.36.372-v036rc3> <set-tag e.g. v036rc3>
 const fs = require('fs'); const Q = 'tools/harness/queues/';
-const [ver, tag] = [process.argv[2] || '0.36.371-v036rc2', process.argv[3] || 'v036rc2'];
+const [ver, tag] = [process.argv[2] || '0.36.372-v036rc3', process.argv[3] || 'v036rc3'];
 const vre = '^ts3native ' + ver.replace(/\./g, '[.]') + ' ';
 const NOT = { m: ['ts3native ' + ver + ' 2026-12-19 12:00:00'], n: ['ts3native 0.36.350-v035rc1 2026-12-19 12:00:00', 'ts3native ' + ver + 'x 2026-12-19 12:00:00', 'ts3native 0.36.371-v036rc0 2026-12-19 12:00:00'] };
 const offRe = { // Clouded / MoveFinishHh / savestackmap read-backs: nothing of them may be on
