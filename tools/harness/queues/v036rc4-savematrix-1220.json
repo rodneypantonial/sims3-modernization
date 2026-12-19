@@ -1,5 +1,5 @@
 {
-  "note": "v0.3.6 rc4b save matrix, Steam, three worlds (2026-12-20, NOT RUN, not gated: the reload check does not report resets, lots and objects yet, see docs/handoff/v036rc4-savematrix-1220.md). Saves get new Matrix-* names.",
+  "note": "v0.3.6 rc4b save matrix, Steam, three worlds (2026-12-20, NOT RUN yet; the reload check reports Sims reset at load (info), lost household Sims, lost lots and missing objects (FAIL); Baseline-IP-Spring is staged from game-copy/harness-saves by queue.ts at its start, so its guard line says missing in a dry run; see docs/handoff/v036rc4-savematrix-1220.md). Saves get new Matrix-* names.",
   "stopQueueOnFail": false,
   "independentJobs": true,
   "gateBranch": "test/v036rc4-savematrix-1220",
