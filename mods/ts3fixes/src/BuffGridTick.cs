@@ -88,14 +88,14 @@ namespace Ts3Fixes
 
             static void Run()
             {
-                while (sBgtHold) Simulator.Sleep(0);
+                while (sBgtHold) Simulator.Sleep(0); // selftest-pure-ok: game sleep, read as text by buffgridtick/run.ts
                 Core().Run();
             }
 
             static void Watch()  // one per queued rebuild; ends as soon as the rebuild has run (normally the next frame)
             {
                 BuffGridTickCore c = Core();
-                while (c.WatchStep()) Simulator.Sleep(0);
+                while (c.WatchStep()) Simulator.Sleep(0); // selftest-pure-ok: game sleep, read as text by buffgridtick/run.ts
             }
 
             // ChangedHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies). sInfo only lets it compile; the queued Run is the current one.
