@@ -144,3 +144,21 @@ Waits for Rodney's OK. To put it back, add this to `jobs`:
  }
 }
 ```
+
+## Redemptor review merged (2026-12-19, fourth agent): repin NOT done
+
+Newest section, start here. Nothing has run in game. The three queues still carry their Steam lane pins.
+
+Done:
+
+- Merged `redemptor/clouding-hollow-review-b2-1219` @5e93daf46e (8e409d186). Repros and queue only, no `mods/` change, so the packages of the Build section stay valid for now. The three generic family repros read HOLLOW when nothing was placed and armed, when the re-cloud was refused, or when the alarm never reached the catch-up. `gapb2-homeskeep` also requires `homes-kept=[1-9]`, the keep switch's own counter (`DesimReturn.cs`, counted only where the keep applies).
+- `fixes-require.ts --self-check` failed on three stale `regexCases` in `clouded-gapb-sitkeep-sv` and `clouded-gapb-farwake-bp`. They came with the B1 merge: the steps' `mustMatch` had changed, the cases had not. The check passes with the files of 0081c42a3. The cases now follow the current regexes; no `mustMatch` changed.
+- `fix-repro-check.ts`: the exemptions of `desimsitkeep` and `unloaddesimfarwake` are gone, the two B1 repros cover them.
+
+Open, in this order:
+
+1. Producer cap, NOT fixed (Redemptor only reported it). `gapb2-generic-producers` still passes on `SpawnSun:1`: `CpPlace` (`mods/ts3fixes/src/CloudedCatchUpCoop.cs`, lines 191-192) arms a one-shot alarm for every item except `terrariumdirt`, and a one-shot fires once. Arm `sunflower` (5 h in EA) and `junkpile` (daily) as repeating alarms. The caps in `CloudedCore.kProducerItems` are sunflower 3, junkpile 4, tiberium 1 (EA one-shot, stays 1). Then let the job's logRequire accept only `PvZSunFlower.SpawnSun:[2-9]` or `JunkPile.RollForFillUp:[2-9]`, with `:1` as a `noMatch` case. Take Tiberium out of that line and out of the repro's hollow gates, or a run where only tiberium was placed reads FAIL instead of HOLLOW. Two days away gives junkpile at most 2 calls: check the interval.
+2. That changes C#: rebuild `clouding-gaps-lenovo-1219-ea169` with `TS3_REF_DIR` on `game-copy/assemblies-ea169`, update both shas in `docs/data/builds.json` and the Build section. Register with `--no-repin`.
+3. Repin A2, B1 and B2 (Next steps 3; `pinReason` jobs by hand; asi and ini `rc1219d-fold-1219-ea169`; version read-back plus `regexCases`), then focused selftests, preflight and `queue.ts --dry-run`, one queue at a time.
+4. Redemptor's other B2 findings, not changed: `gapb2-recordskip` steps 4, 5 and 9-13 have no `mustMatch`; `needs: homesBornAtArrival>=1` of `gapb2-homesatload` cannot fire, so `candidates=0` at the arrival reads as a plain FAIL.
+5. `gapb-occult` stays out. A PR #3 comment of 2026-12-19 09:01 UTC, posted by the Alienware agent, says it is approved for the test only. That is an agent's statement, so Rodney has to confirm it.

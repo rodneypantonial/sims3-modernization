@@ -379284,13 +379284,12 @@
           "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=1 pending=0 on=1 keep=1"
         ]
       },
-      "^desimrefs: census dead=0 household-left=0 .* kept-bodies=[1-9][0-9]* errors=0 pending=0 on=1 keep=1$": {
+      " kept-bodies=[1-9][0-9]* ": {
         "match": [
           "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=2 errors=0 pending=0 on=1 keep=1"
         ],
         "noMatch": [
-          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1",
-          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=2 errors=0 pending=0 on=1 keep=0"
+          "desimrefs: census dead=0 household-left=0 stored-refs=0 running-refs=0 timers=0 situations=41 stored=7 roster=ok where=- | sims=6 fade=3 timer-ends=6 gone=1 load=0 kept-bodies=0 errors=0 pending=0 on=1 keep=1"
         ]
       }
     }
@@ -379622,18 +379621,6 @@
           "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=1 held=1 refused scope=0 excl=1 age-career=1 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=1 order-bad=01 farfirst=False wake-cld=True/0 at-home=False/0 npc-homes=True listed=0 load-held=0"
         ]
       },
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
-        "match": [
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on True"
-        ],
-        "noMatch": [
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=moved on False",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 near (no NPC home past R_far + gap, or no far driver)",
-          "clouded-desim: farnpc none (no NPC home)"
-        ]
-      },
       "^recloud: begun recloud-npc$": {
         "match": [
           "recloud: begun recloud-npc"
@@ -379686,12 +379673,13 @@
           "clouded-desim: farview none (farnpc-visit first)"
         ]
       },
-      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
+      "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated) visitor=.+ home=0x[0-9A-F]{16} on=True$": {
         "match": [
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
         ],
         "noMatch": [
-          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none"
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=none",
+          "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=moved on True visitor=Bob Cee home=0x6C11001AFEEEF711 on=True"
         ]
       }
     },
