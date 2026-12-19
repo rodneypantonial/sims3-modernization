@@ -2416,6 +2416,12 @@ Scope is the user's (household users need `facilityquickhh`). Logged with the wa
   the bladder whatever the toilets (base `showerpee` needs no usable toilet). The planner may send a long toilet line's
   Sim to a free shower (36.3). User-approved behaviour change ("if they really need to piss").
   v0.3.6 rc3 (Rodney 2026-12-19): `showerpeeplan` ON, `showerpeeplanhh` ON (household bladder fill is a faked result, explicit exception, docs/1024); no game test of the plan yet, repro `showerpeeplan-defer` queued.
+  Off-arm proof (2026-12-19, `duet/shp-plan-would-1219`, NOT RUN): with `showerpeeplan` off, every shower start the plan would
+  fill (has to pee or urgent within 2 sim-hours, any toilets, the base did not fill; any scope) counts `kShpPlanWould` 4761,
+  also with `showerpee` off (both off: read-only, no toilet walk, `sShp` untouched; before, both off returned early unless
+  `facilityplanlog` was on, and the would counted only a Sim that had to pee with a usable toilet). `ShowerShareCheck result`
+  shows `showerpeeplan: filled with the plan N, would fill with it off N`; with `showersharelog` or `facilityplanlog` on, the
+  line `showerpeeplan: <Sim> <who>, bladder N ...: would fill the bladder in <Obj> (showerpeeplan off)`.
 - `showerdirty`: a shower that filled the bladder ends at Hygiene 76 (`kPeeHygieneCap`, 88 %), a shared shower at 80
   (`kShareHygieneCap`, 90 %) for both partners: `Motives.SetValue` as the Sim steps out (EA's commodity updates are over
   by then). One switch for both; base `showerpee` and `showertogether` keep their old result with it off.
