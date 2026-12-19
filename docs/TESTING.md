@@ -270,7 +270,7 @@ A job with `agentPackage` (job, queue level, or `queue.ts --agent-package <path>
 
 **Not proven:** the wiring inside queue.ts (install, release, `restartCycle`) is only checked as source text by `agent-pin.ts --self-check`. It has never run in a live queue. The self-check does run the real cycle.ts, with stub builds in a temp root.
 
-**Static review** (2026-12-19, diff bc42f52eb..f860c4142 read in full, no defect found):
+**Static review** (2026-12-19, diff bc42f52eb..f860c4142 read in full; no defect found in the code logic. The review did not cover the selftest registration, and that had a defect: `agent-pin.ts` had no class in `tools/selftest-pure.txt`, so `selftest-all.ts` refused to start and ran no check. It is now SLOW: the clock only feeds timeouts):
 - All three `cycle.ts --restart` calls of queue.ts (start, reload, save-matrix reload) go through `restartCycle`, which sets or clears the pin each time, so a pin cannot leak into the next unpinned job.
 - The session reuse key contains the agent sha, so a running game is not reused for a job with another pin.
 - `ourMods: false` jobs keep the agent and do not set `TS3_VANILLA`, so a pin works there; vanilla queues skip `--agent-package` and refuse a job pin.

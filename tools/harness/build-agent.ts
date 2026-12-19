@@ -50,7 +50,7 @@ const loaderDll = join(outDir, `${ASSEMBLY}.dll`);
 const hot = process.argv.includes('--hot');
 if (!hot) csc(loaderDll, sources(join(src, 'loader')));
 // A hot plugin needs a new assembly name each time, or the runtime may hand back the copy it already loaded.
-const pluginName = hot ? `${ASSEMBLY}Plugin_${Date.now().toString(36)}` : `${ASSEMBLY}Plugin`;
+const pluginName = hot ? `${ASSEMBLY}Plugin_${Date.now().toString(36)}` : `${ASSEMBLY}Plugin`; // selftest-slow-ok: a unique name, no measured time
 const pluginDll = join(outDir, `${pluginName}.dll`);
 csc(pluginDll, sources(join(src, 'plugin')), [`/reference:${loaderDll}`]);
 if (hot) {
