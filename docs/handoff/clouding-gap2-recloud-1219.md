@@ -1,5 +1,15 @@
 # Clouding gap rerun, three FAILs (2026-12-19, EA 1.69)
 
+## Forced collision (read this first; NOT RUN in game)
+
+- Old code, the loss: the ep-venue job ends in `RcStep`, `Cb2FeedStep` begins the next job in the same step and clears the one shared answer; `EvrStep` finds a foreign job in the next step. The second loss gives the lot up with `stays in: answer lost to`.
+- Fixed code: `RcAnswerOf(op)` returns the answer of the owner's own op. **Proof counter: 9580**, +1 when the owner reads its answer after another job had the slot. 6272 (handed) and 6273 (out) also rise without a collision and prove nothing alone.
+- Repro `clouded-epvenue-recloud-slot-sv`: after EA's venue lot has ended, two rounds. Paused, `reflect_call ... .Add` puts one lot into `sEvrQueue` and two into `sCb2Feed`, then unpause. The order follows from the step order in code. This is an injected queue entry (stress), not a natural event; all refusals stay active. `cloudedrecloudauto` is off so that only the ep-venue queue can raise 9580.
+- Round 1: 0x6C11001ADE9027C0, vacant, went out in gap2-claims-tied. Round 2: 0x6C11001AEE894380, refused there with `a household lives here`. The venue lot (Central Park) need not go out; it must log its own answer.
+- PASS: 9580 rises in both rounds, each lot logs out or its own refusal, and a second-pass lot logs its own answer. HOLLOW: 9580 does not rise. FAIL: `answer lost to`, or an answer that names another lot. If both show, read `answer lost to` first: it is the real cause of a flat 9580.
+- Save job: `clouded-epvenue-save-pending-sv` keeps its save steps. The old check "6273 >= 1 after the save" is replaced by the venue lot's own answer line plus the two rounds. Rerun queue `save-matrix-recloud-slot-rerun1-1219.json` (that job only).
+- Not proven: `List.Add` through `reflect_call` on this Mono (read in ReflectHandlers.cs, no earlier repro uses it); an error there stops the job at that step. Not proven that round 1 still goes out: the natural second pass can take that lot first, and then `out` only means that it was out already.
+
 Queue `clouding-gap-combined-1219`, branch `test/clouding-combined-1219` @2b1feb34c, package `clouding-combined-1219-ea169`. Logs: that worktree's `probe-out/queue`.
 
 | job | verdict | evidence |

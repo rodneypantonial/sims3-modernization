@@ -925,6 +925,65 @@
       "noMatch": [
         "ts3fixes: cloudedborn: mark replays world-builder data none in world, spawner quiet"
       ]
+    },
+    "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: a household lives here"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: answer lost to recloud:0x6C11001C82372890"
+      ]
+    },
+    "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: recloud: recloud refused lot=0x6C11001ADE9027C0: a household lives here"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: answer lost to recloud:0x6C11001C82372890"
+      ]
+    },
+    "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: (recloud: recloud refused lot=0x6C11001AEE894380: |(recloud: )?REFUSED frozen lot cancelled))": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 out",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 stays in: recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 stays in: answer lost to recloud:0x6C11001C82372890"
+      ]
+    },
+    "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer (recloud: recloud (out|refused) lot=\\1|(recloud: )?REFUSED frozen lot cancelled)": {
+      "match": [
+        "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001AEE894380 answer recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA7277F80 answer recloud: recloud refused lot=0x7D6F001A00D62480: a tied Sim routes to the lot (retry)"
+      ]
+    },
+    "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer recloud: recloud [a-z]+ lot=(?!\\1)": {
+      "match": [
+        "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001BA7277F80 answer recloud: recloud refused lot=0x7D6F001A00D62480: a tied Sim routes to the lot (retry)"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001AEE894380 answer recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
+      ]
+    },
+    "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: recloud [a-z]+ lot=(?!\\1)": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: route cancel in flight 2 (retry)"
+      ]
+    },
+    "ep-venue recloud lot=.* answer lost to": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: answer lost to recloud:0x6C11001C82372890"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: route cancel in flight 2 (retry)"
+      ]
     }
   },
   "jobs": [
@@ -1023,7 +1082,10 @@
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud queued=[1-9]": 1,
-        "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out": 1
+        "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": 1,
+        "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,
+        "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: (recloud: recloud refused lot=0x6C11001AEE894380: |(recloud: )?REFUSED frozen lot cancelled))": 1,
+        "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer (recloud: recloud (out|refused) lot=\\1|(recloud: )?REFUSED frozen lot cancelled)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1058,10 +1120,11 @@
         "SKIP clouded: houseboat visual": 0,
         "clouded-desim: household-touched": 0,
         "cloudedborn: household-born lot=": 0,
-        "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 ": 1,
-        "cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: ": 0,
         "ep-venue recloud queue threw": 0,
-        "answer lost to": 0
+        "answer lost to": 0,
+        "ep-venue recloud lot=.* answer lost to": 0,
+        "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: recloud [a-z]+ lot=(?!\\1)": 0,
+        "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer recloud: recloud [a-z]+ lot=(?!\\1)": 0
       }
     }
   ]

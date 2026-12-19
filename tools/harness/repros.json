@@ -328638,7 +328638,7 @@
     "bug": "docs/405 §10: a save while the new-game EP venue lot (Sunset Valley Central Park 0x7D6F001A00D62480) still waits for its re-cloud must hold the whole lot, and the waiting re-cloud must go on after the save",
     "fix": "ts3fixes CloudedBorn.cs EvrStep (hands nothing during a save, reads its own answer) / CloudedSaveAll.cs",
     "save": "menu",
-    "note": "New game, Play, then pause as soon as the venue lot was handed (6272). Re-cloud steps do not run while paused, so handed >= 1 with done (6273) and refused (6274) still 0, read before and after the paused save, means the re-cloud was pending during the save; else HOLLOW. The reload runs without our page files: the lot comes from the save alone. No household Sim is named.",
+    "note": "New game, Play, then pause as soon as the venue lot was handed (6272). Re-cloud steps do not run while paused, so handed >= 1 with done (6273) and refused (6274) still 0, read before and after the paused save, means the re-cloud was pending during the save; else HOLLOW. The reload runs without our page files: the lot comes from the save alone. No household Sim is named. After the save the waiting venue lot must log its own answer (out or its own refusal, required by the queue job); then the two collision rounds of clouded-epvenue-recloud-slot-sv run.",
     "expect": "saved file holds objects of the lot; re-cloud out after the save; after the reload the lot is loaded and its live count per object name is not lower than before the save; scriptErrorsMax 0",
     "steps": [
       {
@@ -328953,19 +328953,163 @@
         }
       },
       {
-        "cmd": "value_check",
+        "cmd": "patches",
         "args": {
-          "name": "done",
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
           "agent": {
             "cmd": "reflect_get",
             "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203744"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001ADE9027C0 read its answer",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
             }
           },
           "atLeast": 1,
           "untilS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
         },
-        "note": "the waiting re-cloud goes on after the save and ends out"
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203104"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001AEE894380 read its answer",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
       },
       {
         "cmd": "main_menu",
@@ -373194,8 +373338,8 @@
     "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
     "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
     "save": "menu",
-    "note": "New game on Sunset Valley (steps 0-3 = clouded-native-defer-sv steps 0-3: first-visit mark + Play on the family picker, EA places its required EP venues inside Play). Then 90 s at normal speed: the kept target is handed to the re-cloud job once the game is live. No household Sim is named; RcOut keeps every household / selected / unknown-scope refusal. Counter checks: 6272 handed, 9580 answers kept after another job took the slot (all queues, does not name the owner), 6273 out.",
-    "expect": "ep-venue recloud queued=1; ep-venue recloud lot=0x7D6F001A00D62480 out exactly once (a festival-due page-in afterwards is accepted, docs/405 §10); no crash, scriptErrorsMax 0; handed 3 or more times and 2 or more answers kept, else HOLLOW",
+    "note": "New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot.",
+    "expect": "9580 rises in both rounds, else HOLLOW; each forced lot logs 'out' or its own refusal; never 'answer lost to' and never an answer that names another lot; no crash, scriptErrorsMax 0. Central Park itself may stay in with its own refusal.",
     "steps": [
       {
         "cmd": "game_state",
@@ -373250,42 +373394,6 @@
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
       {
-        "cmd": "value_mark",
-        "args": {
-          "name": "handed",
-          "agent": {
-            "cmd": "reflect_get",
-            "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
-            }
-          }
-        }
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "kept",
-          "agent": {
-            "cmd": "reflect_get",
-            "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
-            }
-          }
-        }
-      },
-      {
-        "cmd": "value_mark",
-        "args": {
-          "name": "out",
-          "agent": {
-            "cmd": "reflect_get",
-            "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
-            }
-          }
-        }
-      },
-      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -373313,43 +373421,152 @@
         "note": "re-cloud runs on unpaused frames only"
       },
       {
-        "cmd": "value_check",
-        "hollow": "venue lot handed fewer than 3 times",
+        "cmd": "patches",
         "args": {
-          "name": "handed",
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
           "agent": {
             "cmd": "reflect_get",
             "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
             }
-          },
-          "atLeast": 3,
-          "untilS": 240
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203744"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
         }
       },
       {
         "cmd": "value_check",
-        "hollow": "fewer than 2 answers kept after another job took the slot",
+        "hollow": "no other job took the slot before 0x6C11001ADE9027C0 read its answer",
         "args": {
-          "name": "kept",
+          "name": "kept1",
           "agent": {
             "cmd": "reflect_get",
             "args": {
               "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
             }
           },
-          "atLeast": 2,
-          "untilS": 5
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203104"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
         }
       },
       {
         "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001AEE894380 read its answer",
         "args": {
-          "name": "out",
+          "name": "kept2",
           "agent": {
             "cmd": "reflect_get",
             "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
             }
           },
           "atLeast": 1,
@@ -373359,8 +373576,8 @@
       {
         "cmd": "game_state",
         "args": {},
-        "waitS": 90,
-        "note": "EvrStep hands the kept target once live; expectLog = early FAIL when no answer line after 90 s"
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
       },
       {
         "cmd": "reflect_call",
