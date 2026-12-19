@@ -227766,6 +227766,12 @@
   },
   {
     "id": "npcloopexit-venue",
+    "regexCases": {
+      "\"(npcloopexit_(let_through|still_local|exempt)|npcstallend_why_stale_flag)\":[1-9]": {
+        "match": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":2,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"],
+        "noMatch": ["{\"npcloopexit_let_through\":0,\"npcloopexit_still_local\":0,\"npcloopexit_exempt\":0,\"npcstallend_why_stale_flag\":0}"]
+      }
+    },
     "bug": "EA's 3 sim-hour exit for NPC fun/stress loops (InteractionInstance.UpdateLoop) is skipped while Autonomy.IsRunningLocalAutonomy is true, and that flag is only written when the Sim last chose an action: a townie that started its loop while the player was on the lot keeps it after the player leaves, until npcstallend cuts it at 3 h (docs/719)",
     "fix": "ts3fixes NpcLoopExit.cs: npcloopexit (default off), docs/719; the npcstallend cut line gets the why (ea3h: ...) in both arms",
     "save": "Baseline-BP",
@@ -252040,6 +252046,13 @@
     "expect": "off arm: 9550 >= 1 when a household stair wait passed 5 sim-min, 9549 = 0, Sims may still be upstairs. on arm: 9549 >= 1, every Sim at level 0 by the end of the arm, errors 0, 3446 (NPC resets) unchanged, no Sim reset.",
     "steps": [
       {
+        "cmd": "list_sims",
+        "args": {},
+        "note": "precondition: the four Collins Sims of the hard-coded landing must exist in this save, else HOLLOW (not a switch_household FAIL)",
+        "mustMatch": "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)",
+        "hollow": "the Collins household (Rosemarie, Omar, Cristobel, Christopher) is not in this save: the hard-coded landing test has no Sims"
+      },
+      {
         "cmd": "switch_household",
         "args": {
           "household": "Collins"
@@ -252486,6 +252499,10 @@
       }
     ],
     "regexCases": {
+      "(?=[^]*Rosemarie Collins)(?=[^]*Omar Collins)(?=[^]*Cristobel Collins)(?=[^]*Christopher Collins)": {
+        "match": ["Rosemarie Collins, Omar Collins, Cristobel Collins, Christopher Collins, Dregg Sim"],
+        "noMatch": ["Rosemarie Collins, Omar Collins, Dregg Sim"]
+      },
       "household walk-throughs \\d+=[1-9]\\d*, .*errors \\d+=0;": {
         "match": [
           "stairwaitendhh: household walk-throughs 9549=3, would (stairwaitendhh off) 9550=2, errors 9551=0; members found=True"
@@ -255109,6 +255126,21 @@
         "cmd": "list_sims",
         "args": {},
         "note": "who lives here (names for the log)",
+        "mustMatch": "Judy Bunch",
+        "hollow": "no Sim named Judy Bunch in this save (the repro and the queue name her): nothing to test",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "list_objects",
+        "args": {
+          "query": "BathtubShowerModern",
+          "include_sims": false,
+          "limit": 3
+        },
+        "note": "precondition: the shower tub the Take Shower targets (by type) must stand on the active Sim's lot",
+        "mustMatch": "BathtubShowerModern",
+        "hollow": "no BathtubShowerModern on the active Sim's lot in this save: the shower never starts, nothing to test",
         "waitS": 1,
         "max": 300
       },
@@ -255208,7 +255240,17 @@
         "waitS": 1,
         "max": 300
       }
-    ]
+    ],
+    "regexCases": {
+      "Judy Bunch": {
+        "match": ["{\"name\":\"Judy Bunch\",\"age\":\"Adult\"}"],
+        "noMatch": ["{\"name\":\"Lisa Bunch\",\"age\":\"Adult\"}"]
+      },
+      "BathtubShowerModern": {
+        "match": ["{\"name\":\"BathtubShowerModern\",\"id\":\"1\"}"],
+        "noMatch": ["{\"name\":\"ShowerCheap\",\"id\":\"2\"}"]
+      }
+    }
   },
   {
     "id": "sweep-ep1",
