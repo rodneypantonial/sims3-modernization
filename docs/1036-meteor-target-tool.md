@@ -125,3 +125,23 @@ If only the switch matters, the run may stop after the draw and abort: `op fire`
 Self-checks without the game: candidate filter (on, off, broken predicate), distance rule at 39.9 and 40.1 m, guard timing, and each verdict
 row. Keep the handler out of `ts3fixes` and add a package check that `meteor_lot` is in no release file. PR #3 was read up to
 7865615052 (2026-12-19 10:45 UTC): nobody had claimed or built this tool; Duet listed it as a TODO.
+
+## 8. Build status and handoff (2026-12-19, WIP, nothing run in game)
+
+Built: `mods/ts3agent/src/plugin/MeteorTargetCore.cs` (all constants and pure rules: margin 40 m, guard from minute 29, impact 33, deadline 36,
+decoys 8, probe 50 draws, verdict table) and `Handlers/MeteorLotHandlers.cs` (`meteor_lot` pick|fire|status|abort, registered in
+`HarnessHandlers.cs`, precondition row in `docs/data/gameplay-preconditions.csv`). The agent package compiles
+(`TS3_REF_DIR=<main>/game-copy/assemblies TS3_BUILD_DIR=<scratch> node tools/harness/build-agent.ts`). The draw is narrowed by a swap of
+`LotManager.SelectRandomLot` made only inside `fire` and restored in `finally` (with the switch field), the probe proves it is live.
+Extra over the design: `fire {switch: "off"}` sets `Ts3Fixes.Instantiator.kCloudedMeteorSkip` false for that call only (off arm).
+Bound at run time through reflection on `Ts3Fixes.Fixes`: `CbIndex`, `HpClouded`, `PatchCounters` (a missing one refuses).
+
+Still to do (fresh agent): (1) repro `meteor-lot-sv` in `tools/harness/repros.json` before the `sweep-*` block, keep line endings: steps 0-9 of
+`laned-meteor-sv` (commit 637d2d6325), then `meteor_lot pick` (HOLLOW if hollow), `fire` switch on (log_match `meteor draw loaded-only lot=`
+= target, counter +1), guard wait via `status` until state done (<= 40 sim min at normal speed), `fire` off arm up to 5 times with
+`impact:false` (decoy drawn = PASS). (2) queue `meteor-lot-1219` (copy the `laned-svb-1219` job, `gateBranch`), dry-run, `regexCases`.
+(3) selftest for `MeteorTargetCore` (model: `tools/selftest/stoverepeat/StoveRepeatTest.cs` + `tools/harness/stove-repeat-core.ts`;
+cases: margin 39.9/40.1, filter on/off, guard cadence, each verdict row) and a check that `meteor_lot` is in no release file.
+(4) register `agent.meteor-lot-1219` in `docs/data/builds.json` (no repin), test-audit, `node tools/selftest-all.ts`, gate-check
+(base: the Duet clouding set `rc1219d-fold-1219-steam167`), PLAN.md and ledger lines. (5) Re-check against the REA read.
+Open risk: the SelectRandomLot swap may not reach callers already compiled; the probe turns that into HOLLOW, not a false pass.

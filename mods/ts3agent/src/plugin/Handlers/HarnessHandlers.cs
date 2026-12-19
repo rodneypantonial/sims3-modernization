@@ -45,6 +45,7 @@ namespace Ts3Agent
             RegisterTravel();
             RegisterLotsSpecial();   // LotsSpecialHandlers.cs (docs/370 sec. 59 repros)
             RegisterRouteFreeze();
+            RegisterMeteorLot();      // MeteorLotHandlers.cs: meteor_lot (docs/1036, test only)
             RegisterDesignedRepros(); // DesignedReproHandlers.cs (lane L10 2026-11-15)
             RegisterStoveWall();
             RegisterLayout();

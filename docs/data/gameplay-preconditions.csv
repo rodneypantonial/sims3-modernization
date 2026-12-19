@@ -354,3 +354,4 @@ belong_home,BelongingsHandlers,Live,none: the household's Sims are placed on the
 belong_opp,BelongingsHandlers,Live,none: an opportunity of the active household is started for an NPC the test picks,cheat,in a world; live mode,handler,live
 belong_opp_state,BelongingsHandlers,Any,none (read),harness,,handler,none
 save_result,ControlHandlers,Any,none (read: state of the last save request),harness,,handler,none
+meteor_lot,MeteorLotHandlers,Live,"none: EA random meteor draw narrowed to one safe loaded lot plus born decoys (docs/1036; refuses household, active, owned lots and any household/selected/unknown Sim within 40 m)",stress,"EP11 installed, one safe loaded non-household lot and a born decoy lot",handler,live
