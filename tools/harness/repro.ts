@@ -16,6 +16,7 @@ import { mayBeStuck } from './stuck-rule.ts';
 import { logTail, stallGuard, watchGame } from './game-alive.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
+import { venueGated } from './sweep-venues.ts';
 import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
@@ -238,8 +239,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     sleep: async ms => { const why = await guardW?.(); if (why) await fail(`${stamp()} FAIL: ${why}`); await sleep(ms); } }, [], true)
     .catch(async (e: Error) => { await fail(`${stamp()} FAIL: ${e.message}`); throw e; });
   const res0 = s.cmd === 'clouded_sweep'
-    ? await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
-      logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } })
+    ? venueGated(args, await cloudedSweep({ ...(args ?? {}), resume: process.argv.includes('--sweep-resume') || args?.resume }, { ...sweepDeps(args ?? {}), ag, out: l => console.log(`${stamp()} ${l}`), sleep, now: Date.now, logSince: from => logTail(1 << 22, from),
+      logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } }), l => console.log(`${stamp()} ${l}`))   // args.requireVenues: sweep-venues.ts
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'walk_target' // a routable Go Here target on the made lot, route-tested first (walk-target.ts)
@@ -290,9 +291,12 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // compaction's direct route after a save or an answered offer, 2026-11-02 20:23 / 20:36); the poll tolerates a silent agent
   // "expectError": "<text>": the step must fail with that text (negative check: the arm without the mod proves the action can fail)
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
-  // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does
-  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
-  const walkHollow = s.cmd === 'walk_target' && /^hollow: /.test(String(res.error));
+  // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does; so does
+  // clouded_sweep's (sweep-venues.ts: a required venue with 0 swept lots), unless a lot FAILed: verdict.ts puts a hollow line before every FAIL
+  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = (s.cmd === 'walk_target' || sweepHollow) && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
+  // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
+  const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
+  const walkHollow = (s.cmd === 'walk_target' || sweepHollow) && /^hollow: /.test(String(res.error));
   if (!res.ok && !s.optional && !s.until) { if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
