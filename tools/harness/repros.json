@@ -283312,7 +283312,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 264
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -283426,6 +283427,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
         },
         "note": "loaded, no kick pending, outside the window (needs a Seasons festival lot: EA places it on the first Seasons load)"
@@ -283466,6 +283468,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
         },
         "note": "fix arm: the kick pending pages the lot in before 3:00 (festival-due ... kick, replay=alarms); both arms: old set shown, kick pending"
@@ -283506,6 +283509,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "new set after the 3:00 kick, as a lot that never left"
         },
         "note": "new set after the 3:00 kick, as a lot that never left"
@@ -283557,6 +283561,7 @@
           ],
           "everyS": 3,
           "maxS": 120,
+          "sameMaxS": 96,
           "hollow": "mid-festival: loaded, window open"
         },
         "note": "mid-festival: loaded, window open"
@@ -283609,6 +283614,7 @@
           ],
           "everyS": 3,
           "maxS": 180,
+          "sameMaxS": 144,
           "hollow": "new set after the (replayed) kick"
         },
         "note": "new set after the (replayed) kick"

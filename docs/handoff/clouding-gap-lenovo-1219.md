@@ -2,8 +2,8 @@
 
 For the Lenovo agent. Release name: 0.4.0-experimental (may go out 12-20).
 
-Branch `bugfix/clouding-gap-tests2-1219`, base `merge/rc1219d-prep-1219` @bc42f52eb7. Head: see `git log -1` of the branch (the final report names it).
-Build set `rc1219d-fold-1219-ea169` (registered, lineage integration-ea): agent package 0d3dd597e5da, ts3fixes package 382a51f56654, asi cca7e04dbe08 (prefixes of sha256; the dry-run prints the full build check). Native version line `ts3native 0.36.370-rc1219n`.
+Branch `bugfix/clouding-gap-tests2-1219`, base `merge/rc1219d-prep-1219` @bc42f52eb7. Queues and repros come from 4bfe02bef5; the branch head is the archive commit on top of it (a commit cannot name its own hash: the PR #3 comment gives it, `git log -1` must match).
+Build set `rc1219d-fold-1219-ea169` (registered, lineage integration-ea): agent package 0d3dd597e5da, ts3fixes package 382a51f56654, asi cca7e04dbe08, ini 968a723aa8c9 (prefixes of sha256; the dry-run prints the full build check). Native version line `ts3native 0.36.370-rc1219n`.
 
 ## Queue and start
 
@@ -36,3 +36,4 @@ All jobs start a new Sunset Valley game (save `menu`) and carry the full cloudin
 - The queue is the Steam queue with `steam167` replaced by `ea169`; pins, save `menu` start and repro keys were not run on EA. EP venue lot id 0x7D6F001A00D62480 is from a Steam world: if the EP is not installed on EA the job goes HOLLOW (own line missing), not FAIL.
 - Rewind is off on purpose: no run shows it working with clouding ON (recent chains logged `rewind off (Bin state is not apex-rewind)`), every job reloads (game 1, menu, born game 2), the plan saves ~8 min per half at most (docs/270 sec 61, snapshot-worlds.ts). Turn it on only after a proof job.
 - The Steam half runs on the other machine: `clouding-gap-steam-1219.json`.
+- gap2-festival has no vanilla arm on EA. The reference (same steps, `Clouded.Born=0`, loaded lot) is `sv-festival-vanilla` in the Steam queue `clouded-festival-followups-1209.json`, not run yet; compare the festival-state sequences by hand.
