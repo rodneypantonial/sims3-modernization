@@ -3042,6 +3042,8 @@ all live. Load ms: the `recskip open ... layer-ms=` line of game 1 vs game 2; th
 - Save loads still never skip (script state, §51.4). Next for streaming: re-cloud capture for changed objects, page-out of
   objects with state, a pick policy (distance / view) instead of the harness pick.
 
+**Fix 2026-12-20 (branch `bugfix/recskip-census-1220`, NOT RUN):** the pick never skips a record that is the Parent of another lot object (slotted via `GetContainedObjectList(GetContainmentSlots())` or attached without a containment slot): a skipped parent left its children's records created at load without it and dropped (`clouded: create-fail lot=`, bistro candles, plant fruit) and no page-in brought them back [verified: 4 create-fail ids on the gapb2-recordskip-r2 log]. Census after a page-in is a later repro step (5 s settle): the created objects join the lot list a tick later [inferred]. Queue `clouding-recskip-fix-1220.json` (create-fail forbidden, census differs 0 x4).
+
 ## 58. First page-in at Play refused rc=-7 on every vacant lot; a lag now settles uncounted (2026-12-05, static, built, NOT RUN)
 
 Logs: `recloud-rc1i-1204-...-sv-recloud-rc1i-2330-ts3native.log` (re-cloud line) and `clouded-p2-rerun19-1205-...-sv-clouded-p2-2113`

@@ -196620,7 +196620,18 @@
             "pagein"
           ]
         },
-        "note": "page the skipped subset in: census equal"
+        "waitS": 5,
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the page-in settled: differs 0"
       },
       {
         "cmd": "reflect_call",
@@ -196630,7 +196641,18 @@
             "pageout"
           ]
         },
-        "note": "one object destroyed + recorded, census = vanilla minus 1, paged back in: census equal"
+        "waitS": 5,
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0"
       },
       {
         "cmd": "reflect_call",
