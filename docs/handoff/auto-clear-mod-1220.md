@@ -169,3 +169,33 @@ holds `"off": false`, which is the same as on. An installed copy may use another
 
 Loading a mod writes about 1 MB of type files to its `.claude-plugin/types`, which git does not ignore here: add an ignore rule before installing.
 Tool notes: `bash` loops with sleep are refused by a guard, and so are deletes in an agent; use a new run folder each time.
+
+## State 5: Esc fault fixed, not yet proven live (fifth agent, stopped at the context limit)
+**NOT ready to install.** Where this section and the tables above differ, this one is right. All runs: 2.1.353, Haiku, mode `default`, 10 s window unless noted.
+
+Cause of the case 8 fault, confirmed: `session.stop` is raised only while a turn or a command runs. The type file says so, and the probe logged it on the unfixed mod:
+Esc in the idle countdown raised `ui.key` (`escape`, component `Prompt`) and no `session.stop`, and the clear went ahead. Esc with our clear pending raised both, 3 ms apart;
+the mod showed "cancelled" and did not clear. So that older pass was a real cancel through `session.stop`, because the pending `/clear` counts as running.
+
+Fix: the mod also hooks `ui.key` for Escape at the prompt while no main turn runs (in a turn, `session.stop` still does it). Toast and status line now say "Esc at the prompt".
+`ui.key` is not raised under an engine dialog, menu or search, or in an agent's view [docs]; there only `/auto-clear cancel` is left. Not tested.
+Also fixed, found by reading, not seen in a run: a cancel that came while a tick awaited its checks could be overwritten (countdown started anyway, or "on hold" left in the status line).
+
+| # | Scenario | Result on the fixed mod |
+| --- | --- | --- |
+| 1 | `auto` | pass, one clear, handoff turn ran. 2 runs in `default` mode in all, the first on the older code |
+| 3 | `autopermlate`, 30 s window | pass 1/1: the prompt opened inside the window and stayed open about 13 s past the planned clear; no clear, new handoff and clear after the answer |
+| 7 | `autotyped` | pass, all three parts. 2 runs in all, the first on the older code |
+| 8 | `autocancel` | see below |
+| 11 | `autolost`, `autolate`, `autostop` | pass, one run each. 2 runs each in all, the first on the older code |
+| 12 | `tsc`, unit test, `claude plugin validate` | clean for mod and probe, 1 pass, valid |
+
+Case 8 on the fixed mod, one run:
+- Esc in the idle countdown: **VOID, so the fix has no valid live run.** The run started while the old-mod run had `off` in the shared store, so no countdown came. The "clears 0" it printed proves nothing.
+- `cancel` in the window: pass 1/1.
+- Esc while our clear is pending: pass 1/1. `ui.key`, then `session.stop` 6 ms later, "cancelled" shown, no clear.
+- `off` in the window: pass 1/1. The store was left at `"off": false`.
+
+The driver now aborts with `VOID: no countdown` in such a case, and counts clears per step. Never start a scenario while an `autocancel` run is near its end (`off` step).
+
+Next, in this order: `autocancel` twice (about 4 min each), reading in `probe.log` that `ui.key` comes before the "cancelled" notice; then `autocross`; then case 10 once the v2 hook is final.
