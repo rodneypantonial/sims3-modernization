@@ -70,3 +70,30 @@ unloaddesimhomewake stays OFF (no job reached its check).
 - NOT fixed: repros.json cannot allow a NEVER_LOG line. The only exemption is the queue job's neverLogControl, which also demands the
   line in logRequire (a control). Needs a harness decision (e.g. a job-level allow with reason and no logRequire, in queue.ts, with
   regexCases), or the rerun FAILs again whenever the ep-venue re-cloud meets a tied NPC route for 60 s.
+
+## 2026-12-20 night: claims-tied + far-away repro fixes (WIP commit, context cap; not built, not game-run)
+- claims-tied: FarReproChecks.cs `tied-clear-arm` now also CancelAllInteractions + SetPosition(lot.EntryPoint()) and answers
+  `... why=none on lot <bool>` (armed only when LotCurrent == the lot). New mode `tied-where` (sim_where cannot name a runtime-picked
+  NPC: Util.FindSim takes a name, picked:N, household:N or an id only) inserted as a step after the household_where before the control
+  re-cloud, mustMatch `^where: .+ on lot True lot=`. regexCases updated. fix-repro-check failure on far-claims-tied-sv (stale key
+  `^clouded-desim: far state on=True `, also failed on parent 057729b37 [verified]) fixed: key renamed to the step-12 regex
+  `... wake-home=True/[0-9]+`, plus a case for the until regex ` wake-home=True/[1-9][0-9]*`. fix-repro-check ok.
+- far-away: copy of `away-arm` inserted before the nine re-clouds (new step 16); two extra re-clouds with the home list rotated
+  (start 4 of 9 before the visit bring, start 7 of 9 before the host bring); old step 29 stays before the venue bring.
+  Risk: away-arm picks by hour; the venue at step 16 may differ from the one re-armed at step 26 (both move the camera away from home).
+
+## Remaining steps (next agent)
+1. festival lot-limit allow (queue.ts, harness change on this branch, merge only between game runs). Plan: job key `neverLogAllow:
+   { "<NEVER_LOG key>": { "line": "<regex, group 1 = lot>", "cause": "<regex, $1 = escaped lot>", "why": "<reason>" } }` in JOB_KEYS
+   (queue.ts 548) + validation next to neverLogControlBad (1719; key must be a NEVER_LOG key, why >= 10 chars, both regexes compile,
+   line has a group) + neverLogVerdict (1728, caller 5256) drops, for that key only, lines matching `line` whose `cause` (lot filled in)
+   appears earlier in the log. Festival job value: key `lot-limit: (?!needed-load )\S+ lot=0x\w+ `, line
+   `lot-limit: queued-take-out lot=(0x[0-9A-F]{16}) ms=\d+ limit-ms=60000 end=refused$`, cause
+   `recloud refused lot=$1: a tied Sim routes to the lot: sim=.+ route=\S+ \(retry\)`. Real lines: rerun5 festival ts3native.log 3207
+   and 3748 (C:\ts3wt\gap2-rerun5-1220\probe-out\queue\...gap2-festival-0808-ts3native.log). regexCases on the job + a queue.ts
+   self-check case (allowed with cause; FAIL without cause, FAIL for end=finished, FAIL for another job without the key) + mutant lines.
+2. Build ts3fixes test package for EA (FarReproChecks changed), builds.json `ts3fixes.gap2-rerun6-1220` + sha256; queue
+   clouding-gap2-rerun6-1220.json from rerun5 (gateBranch bugfix/gap2-rerun6-1220, "Rerun 6" note, repin fixesPackage), dry run.
+3. selftest-all + gate-check --base 057729b37 as detached waiter on C:\ts3wt\_selftest-logs\heavy-turn.lock; GATE PASS: push dev
+   (PERSONAL_GITHUB_TOKEN helper), TS3_PROPAGATE=0 chain.ts start gap2-rerun6-1220 --after <live tail per track.ts>, autoshare, one PR #3
+   line "From lenovo:". unloaddesimhomewake stays OFF by default.

@@ -342410,13 +342410,25 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$",
-        "note": "CONTROL: the relationship goes back"
+        "mustMatch": "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$",
+        "note": "CONTROL: the relationship goes back; gap2 rerun6: the arm also cancels the NPC's interactions and sets it on the lot entry point (rerun5 control: lot out, Sim not taken = it had walked off), answer requires LotCurrent == the lot"
       },
       {
         "cmd": "household_where",
         "args": {},
         "note": "gap2 rerun5: read-back right before the control: where the household stands when the control lot is asked (rerun4 control refused near a household Sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-where"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^where: .+ on lot True lot=",
+        "note": "gap2 rerun6: sim_where for the tied NPC (runtime-picked, sim_where needs a name): still on its lot right before the control re-cloud, else the control is hollow and fails here readably"
       },
       {
         "cmd": "recloud_free",
@@ -342649,12 +342661,22 @@
           "farsim: shadow already running"
         ]
       },
-      "^clouded-desim: far state on=True ": {
+      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/0",
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0"
+        ]
+      },
+      " wake-home=True/[1-9][0-9]*": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/2"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/3"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -342695,12 +342717,22 @@
           "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
         ]
       },
-      "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$": {
+      "^where: .+ on lot True lot=": {
         "match": [
-          "armed: tie cleared on Ann Bee why=none (tied-clear-arm)"
+          "where: Ann Bee on lot True lot=Bee Home routing False interaction none (tied-where)"
         ],
         "noMatch": [
-          "WRONG: tie cleared on Ann Bee why=romance (tied-clear-arm)",
+          "WRONG: Ann Bee on lot False lot=Central Park routing True interaction Go Here (tied-where)",
+          "WRONG: the tied Sim is gone (tied-where)"
+        ]
+      },
+      "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$": {
+        "match": [
+          "armed: tie cleared on Ann Bee why=none on lot True (tied-clear-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tie cleared on Ann Bee why=romance on lot True (tied-clear-arm)",
+          "WRONG: tie cleared on Ann Bee why=none on lot False (tied-clear-arm)",
           "WRONG: the tied Sim is gone (tied-clear-arm)"
         ]
       },
@@ -344194,6 +344226,18 @@
         "note": "run 2026-12-19 rerun1: forced home 0x6C11001B93EA37D0 went out, then paged back in at once (frozen cancel why=pagein preload, sliced-pagein: preload dist=0): the preload ring keeps homes near the household in; off for the forced re-clouds (harness op, the ring has its own repros)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$",
+        "note": "gap2 rerun6: the camera moves to the venue BEFORE the re-clouds (rerun5: homes asked with the camera at home paged back in, must-load: near the camera), so the homes stay out; step after the re-clouds re-arms the same venue"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -344462,6 +344506,19 @@
         "note": "NEGATIVE household check inside: player 0, household held 0; one body, paged 0, failed 0"
       },
       {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2 rerun6: re-cloud with the home list rotated (start 4 of 9, visit), right before that bring, so a home that paged back in is out for it (rerun5 hollow: liveaway no candidate whose home is out); refusals logged, best effort",
+        "soft": "ok"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.LivenessOp",
@@ -344534,6 +344591,19 @@
         "waitS": 1,
         "mustMatch": "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$",
         "note": "NEGATIVE household check inside: player 0, household held 0"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2 rerun6: re-cloud with the home list rotated (start 7 of 9, host), right before that bring, so a home that paged back in is out for it (rerun5 hollow: liveaway no candidate whose home is out); refusals logged, best effort",
+        "soft": "ok"
       },
       {
         "cmd": "reflect_call",

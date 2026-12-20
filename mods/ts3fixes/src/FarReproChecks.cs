@@ -253,8 +253,21 @@ namespace Ts3Fixes
             {
                 if (sFnrSim == null || sFnrSim.HasBeenDestroyed) return "WRONG: the tied Sim is gone";
                 FnrRelBack(sFnrSim.SimDescription);
+                // gap2 rerun6: the NPC walked off the lot in rerun5 (control saw lot out, Sim not taken); stop its plans and put it back on the lot
+                sFnrSim.InteractionQueue.CancelAllInteractions();
+                Lot tl = LotManager.GetLot(sFnrLot);
+                if (tl != null) sFnrSim.SetPosition(tl.EntryPoint());
                 int why = UdTieWhy(sFnrSim);
-                return (why == 0 ? "armed: " : "WRONG: ") + "tie cleared on " + sFnrSim.FullName + " why=" + UD.TieName(why);
+                bool on = tl != null && sFnrSim.LotCurrent == tl;
+                return (why == 0 && on ? "armed: " : "WRONG: ") + "tie cleared on " + sFnrSim.FullName + " why=" + UD.TieName(why) + " on lot " + on;
+            }
+            if (mode == "tied-where")
+            {   // sim_where for the runtime-picked tied NPC (sim_where needs a name): still on its lot right before the control re-cloud
+                if (sFnrSim == null || sFnrSim.HasBeenDestroyed) return "WRONG: the tied Sim is gone";
+                Lot tl = LotManager.GetLot(sFnrLot);
+                var cur = sFnrSim.CurrentInteraction;
+                bool on = tl != null && sFnrSim.LotCurrent == tl, routing = sFnrSim.SimRoutingComponent != null && sFnrSim.SimRoutingComponent.IsRouting;
+                return (on ? "where: " : "WRONG: ") + sFnrSim.FullName + " on lot " + on + " lot=" + (sFnrSim.LotCurrent != null ? sFnrSim.LotCurrent.Name : "none") + " routing " + routing + " interaction " + (cur != null ? cur.GetInteractionName() : "none");
             }
             if (mode == "tied-recloud-arm")
             {
