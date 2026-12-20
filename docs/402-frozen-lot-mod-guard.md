@@ -294,3 +294,15 @@ Selftest: 4 cases + 3 core mutants + 3 wiring pins (recloud run.ts 187/187, 41 w
 as by-ref); a lot that really references a unit object keeps a dead reference until that unit pages in [inferred, pre-existing design]; the maps
 stay until idle (`TokensIdle`). Queues `rc1219-A-ol`, `-france`, `-ipref`: one clouded sweep job each (page in, re-cloud, page in per lot; no
 repro does two reclouds per lot, the 1215 failure needed one), FAIL on census differs, `unresolved-kinds` in the log (logForbid) or unresolved>0.
+
+## 11. gapb2-rerun4 (2026-12-20, branch `bugfix/gapb2-rerun4-1220`): own Dispose cascade on E3/E6/E10/E11
+
+**gapb2-generic-decay HOLLOW** (EA 1.69, Crystal Springs `0x0908001D21C2C960`, job clouding-gap-b2-rerun3-1220) [verified in the log]: 9 of 9
+re-clouds ended `recloud: frozen cancel ... step=drop ... why=guard-E3` after `recloud: guard act=flush entry=E3 by=ea phase=D`; every flush comes
+in the tick after the first `SoilAutoPlantApple` destroy of the drop (fruit=13, stages Mature:4,Harvest:4). `step=drop ms=1462-2197` is the
+wall time from re-cloud start to the cancel (4 ticks, `max-slice-ms` 5.4-7.2), not a hitch. Cause [inferred, deterministic order]: the same
+own-cascade as sec. 10, on the parenting entries: the harvest plant's Dispose (queued by our drop, runs after `sMgOwn`) unparents its noted
+kids, E3 sees own=false and D-flushes, the lot pages back in. Fix: `MgObjects` skips the guard when either object is a noted kid (`sFpoOwn`)
+with an owner's Dispose on the stack (`ModGuardCore.OwnCascade`, counter 9579). Same switch (G1, ON). A remaining E3/E6 hit now logs
+`recloud: guard obj entry=E<n> a=<type> b=<type> noted=<ab> caller=<frame>` (max 64 lines) so the next run names the caller; if noted=00 the
+cascade guess is wrong and the line says who it is.
