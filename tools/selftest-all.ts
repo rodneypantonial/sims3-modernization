@@ -73,6 +73,7 @@ const ARGS: Record<string, string[]> = {
   'tools/dbpf.ts': [],
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
+  'tools/harness/fire-round-report.ts': [],    // no args = offline self-check of the result rule
   'tools/harness/hitch-tasks.ts': [],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json

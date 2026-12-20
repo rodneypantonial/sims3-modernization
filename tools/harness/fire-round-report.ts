@@ -1,6 +1,6 @@
 // fire-round-report.ts (docs/1055): reads the <pre>-repro.jsonl of the fire-clip-rounds jobs (one file per job), applies the result rule
 // written before any run (docs/1055 "Result rule") and prints per-arm numbers plus one verdict line. Reads only.
-//   node tools/harness/fire-round-report.ts <jobA-repro.jsonl> [<jobB-repro.jsonl>] [--log ts3native.log]   (no args: selftest)
+//   node tools/harness/fire-round-report.ts <jobA-repro.jsonl> [<jobB-repro.jsonl>] [--log ts3native.log]   (no args: self-check, offline cases + mutants)
 // Stuck = standing in Fire!!! within NEAR_M of a fire (Fire!!! standing farther away also occurs in the off arm: reported, not stuck). HOLLOW = no stuck Sim and no react_would in any clean round (the case never arose); FAIL = it arose but flee + ring counters (stuck-fix build) rose in < 3 clean on rounds.
 // Verdict order: INSUFFICIENT, HOLLOW, FAIL, WORSE, HELPS, else NOT WORSE (no benefit seen). "RemoveFire UNTESTED" is a separate flag.
 // No significance claim: humans judge. Per-Sim repairs are not counted by the fix; a counter delta goes to a Sim only when exactly one
