@@ -1,6 +1,6 @@
 # Handoff: auto-clear mod (safe "/clear then /handoff"), 2026-12-20
 
-Branch `feature/auto-clear-mod-1220`, from master ae1e025c60. **Nothing is built or tested yet.** The first agent spent its
+Branch `feature/auto-clear-mod-1220`, from master ae1e025c60. **Built, partly tested: see "State 2" at the end.** The first agent spent its
 context on reading (the skill list and API types are large) and stopped at the 120k line. This file holds what it learned and a design.
 The task brief (parts 1 to 3, tests 1 to 10) is in the main session's launch prompt; pass it on again with this file.
 
@@ -82,3 +82,39 @@ Labels: [read] = read in our code or on disk. [docs] = stated by the Claude Code
 Split over fresh agents: (1) part 1 with its self-check; (2) the pseudo-console plus a minimal probe mod for the two open questions
 (does `clear` run while an agent runs, does the veto hold), since they decide the design; (3) the full mod and tests 1 to 10.
 Tell each one to read this file first and to grep the type file, not page through it.
+
+## State 2: mod built, partly tested (second agent, stopped at the context limit)
+Mod: `.claude/mods/auto-clear/`. Driver: `tools/claude-clear-probe/driver/drive.ts`, scenarios `auto` and `autoveto`. NOT ready to install.
+
+**The list of tests 1 to 10 is not in this file or the second launch prompt**; only fragments of tests 3 and 7 are above. The next agent needs the list.
+
+Measured, Claude Code 2.1.353, Haiku, scratch folder, permission mode `default`, scratch copy of the auto-handoff hook from b0b215f002:
+| Case | Result |
+| --- | --- |
+| Full cycle: cron made, 1 agent running, handoff saved and checked, window, clear, /handoff turn (stub skill) | 2/2 pass, both before the last `prompt.edit` fix |
+| New session over the limit: no second clear in 45 s | 2/2 pass, same runs |
+| Half-typed draft for 15 s (window 10 s): no clear | 3/3 pass |
+| Prompt typed and sent after the last check, while the clear is pending (probe op `slow` holds it 4 s) | FAIL 1/1, then fixed, 2/2 pass: `Not cleared` |
+| Validator of the handoff file, unit test | pass |
+
+Found on the way:
+- `/clear` reaches `session.load` with `messages: []`, not without `messages`. The veto first tested `!e.messages` and never ran.
+- Enter while a clear is pending raises no `prompt.submit` until after the clear; the prompt then runs in the new conversation, before `/handoff`.
+  The mod counts `prompt.edit` while its clear is pending. Input that raises no `prompt.edit` (a client, another session) in that gap is not covered.
+- The mod's own calls skip its own `prompt.submit` and `command.run` hooks, so the own-prompt branch in `prompt.submit` is dead code, and during
+  `resuming` it can take a user's prompt for the handoff turn. Remove it, and match the handoff turn by its text.
+
+Not run: open question (AskUserQuestion and HOLD), background agent's permission prompt, several agents, a background shell across a clear (does it survive?),
+bypass-permissions, this repo's full hooks and real handoff skill, typed `/clear`, `/resume` during a pending clear, Esc and `/auto-clear cancel|off|on|status`,
+handoff not saved or hook state missing, message typed into the handoff turn, crossing the limit again after dropping below it, mod reload in the window, real 140k and 60 s values, `tsc`.
+Check first: the hooks auto-handoff, log-read-guard and orchestrator-guard name paths or the memory folder; replace them in the scratch copy so nothing reaches the real one.
+
+Needs from the auto-handoff hook (branch `feature/auto-handoff-fix-1220`, must be merged first; without it the mod only says it cannot clear safely):
+- `memory/auto-handoff-state.json` next to the transcript, with `owner.session` = the running session id and `at` = an ISO time from the turn just ended.
+- Written on every main Stop within 30 s, and ownership moved to the new id after a clear. Keep the names `owner.session` and `at`.
+
+Rerun: copy `tools` and `.claude/mods` to a scratch folder outside the repo, `npm i` in the driver folder, then
+`AUTO_HANDOFF_HOOK=<copy of auto-handoff.ts> node drive.ts auto|autoveto <new-run-folder>` (70 to 100 s each).
+
+Install, only after the missing tests pass: copy `.claude/mods/auto-clear` to the project's `.claude/skills/auto-clear`, then `/reload-plugins` (load path measured with the probe mod, not with this one).
+Off: `/auto-clear off`, or start with `AUTO_CLEAR=0`, or take that folder away and `/reload-plugins`. One clear: Esc or `/auto-clear cancel`. None of these is tested yet.

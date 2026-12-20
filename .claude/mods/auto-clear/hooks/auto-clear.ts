@@ -276,7 +276,7 @@ export const register: Register = on => {
 
   on('session.load', async ($, e, next) => {
     // Only our own pending clear: not the user's /clear, /resume or rewind.
-    if (phase === 'clearing' && !isTypedClear && !e.id && !e.messages) {
+    if (phase === 'clearing' && !isTypedClear && !e.id && !e.messages?.length) { // a clear comes with messages: []
       const why = await unsafe($)
       if (why) return { skip: `auto-clear: ${why}` }
     }
@@ -298,6 +298,8 @@ export const register: Register = on => {
   })
   on('prompt.edit', ($, e, next) => {
     if (phase === 'countdown') deadline = Date.now() + limits.windowMs
+    // Enter while a clear is pending raises no prompt.submit until after it, so the typing has to count.
+    if (phase === 'clearing') seq++
     return next(e)
   })
   on('session.stop', ($, e, next) => {

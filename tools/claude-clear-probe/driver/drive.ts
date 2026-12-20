@@ -3,6 +3,7 @@
 import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
+import { homedir } from 'node:os'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const pty = require('@lydell/node-pty')
@@ -17,13 +18,27 @@ writeFileSync(join(cwd, '.claude/skills/handoff/SKILL.md'), '---\nname: handoff\
 writeFileSync(join(cwd, 'wait.cjs'), "const s=+process.argv[2];setTimeout(()=>console.log('waited',s),s*1000)\n")
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC_MODEL)/.test(k)))
+// auto*: the real auto-clear mod next to the probe, with a scratch copy of the hook (AUTO_HANDOFF_HOOK=<path to auto-handoff.ts>)
+const isAuto = scenario.startsWith('auto')
+const memory = join(homedir(), '.claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'memory')
+if (isAuto) {
+  const hook = readFileSync(process.env.AUTO_HANDOFF_HOOK!, 'utf8').replace(/MAIN_SLUG = '[^']*'/, `MAIN_SLUG = '${cwd.replace(/[^a-zA-Z0-9]/g, '-')}'`)
+  mkdirSync(join(cwd, '.claude/hooks'), { recursive: true })
+  writeFileSync(join(cwd, '.claude/hooks/auto-handoff.ts'), hook)
+  const run = [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/auto-handoff.ts"', timeout: 20 }] }]
+  writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify({ hooks: { Stop: run, SessionEnd: run, SessionStart: run } }))
+  execFileSync('git', ['init', '-q'], { cwd })
+  mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, 'MEMORY.md'), '- [Old](old.md) fact\n')
+  // 1000 tokens: every session is over the limit, the new one after the clear too
+  Object.assign(env, { AUTO_CLEAR_TOKENS: '1000', AUTO_CLEAR_WINDOW_MS: '10000', AUTO_CLEAR_RETRY_MS: '20000' })
+}
 const term = new Terminal({ cols: 140, rows: 45, allowProposedApi: true })
 const t0 = Date.now()
 const say = (s: string) => console.log(`[${new Date().toISOString().slice(11, 23)}] ${s}`)
 const start = (extra: string[]) => {
   const p = pty.spawn(execFileSync('where', ['claude'], { encoding: 'utf8' }).split(/\r?\n/)[0],
     ['--model', 'haiku', '--strict-mcp-config', '--permission-mode', 'default', '--debug-file', join(cwd, 'debug.log'),
-      '--allowedTools', 'Bash(node wait.cjs:*)', 'Agent', 'CronCreate', 'CronList', ...extra],
+      '--allowedTools', 'Bash(node wait.cjs:*)', 'Agent', 'CronCreate', 'CronList', ...(isAuto ? ['--plugin-dir', resolve(import.meta.dirname, '../../../.claude/mods/auto-clear')] : []), ...extra],
     { cwd, env, cols: 140, rows: 45, name: 'xterm-256color' })
   p.onData((d: string) => term.write(d))
   term.onData((d: string) => p.write(d)) // answers to terminal queries
@@ -74,6 +89,30 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await cmd('veto', false); await cmd('clear')
     await until('unvetoed clear ran', () => count('session.end') > 1, 20); await sleep(2000)
     await turn('Which word did I ask you to remember? One word, or NONE.')
+  },
+  // The whole cycle, with a loop and a running agent; then no second clear although the new session is over the limit
+  async auto() {
+    await type('Use CronCreate (load it with ToolSearch if needed) once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Then: ' + agentPrompt(90))
+    await until('cleared', () => count('session.end', d => d.reason === 'clear') > 0, 200)
+    await until('handoff turn done', () => count('turn.complete', d => /HANDOFF-RAN/.test(d.answer)) > 0, 60)
+    await sleep(45000)
+    say(`clears: ${count('session.end', d => d.reason === 'clear')} (want 1)`)
+    say(`screen:\n${screen()}`)
+    const live = join(memory, 'handoff-live.md')
+    say(`handoff-live.md:\n${existsSync(live) ? readFileSync(live, 'utf8') : 'MISSING'}\nMEMORY.md:\n${readFileSync(join(memory, 'MEMORY.md'), 'utf8')}`)
+  },
+  // A draft holds the countdown; a prompt after the last check is caught by the veto
+  async autoveto() {
+    const clears = () => count('session.end', d => d.reason === 'clear')
+    await turn('Remember the word KIWI. Reply OK.')
+    await until('handoff saved', () => count('turn.complete', d => /READY/.test(d.answer)) > 0, 90); await sleep(3000)
+    await type('Reply with the word PONG.', false); await sleep(15000)
+    say(`draft: clears ${clears()} (want 0)`)
+    for (let i = 0; i < 30; i++) p.write('\x7f')
+    await cmd('slow', true)
+    await until('clear called', () => count('command.run', d => d.command === 'clear') > 0, 40)
+    await type('Reply with the word PONG.'); await sleep(12000)
+    say(`prompt while the clear is pending: clears ${clears()} (want 0)\nscreen:\n${screen()}`)
   },
   // Is the cleared conversation resumable?
   async resume() {
