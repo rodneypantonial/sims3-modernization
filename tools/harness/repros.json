@@ -329052,7 +329052,7 @@
             "7787005350115304416",
             "7787005354150203104"
           ],
-          "seconds": 240
+          "seconds": 100
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
@@ -329087,8 +329087,101 @@
             }
           },
           "atLeast": 1,
-          "untilS": 240
+          "untilS": 100
+        },
+        "soft": "ok",
+        "note": "try 1 of 2 for the second collision; the hard check below needs one of the two"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
         }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2b",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "try 2: the same first owner 0x6C11001AEE894380 again"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203104"
+          ],
+          "seconds": 100
+        },
+        "note": "test-only agent step: retry of the second round; the window between the venue job's end and its answer read is one CbStep wide, so a try can miss it (pending-slot 12-20: took 0 of 69)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held2b",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "soft": "ok",
+        "args": {
+          "name": "kept2b",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 100
+        },
+        "note": "try 2 of 2"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot in 2 tries before 0x6C11001AEE894380 read its answer",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 1
+        },
+        "note": "hard: the counter rose in try 1 or try 2 of the second round"
       },
       {
         "cmd": "game_state",
