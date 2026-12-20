@@ -20,3 +20,10 @@ If the user adds text after `/handoff`, treat it as the priority or as a correct
 ## Writing a handoff
 
 Record every active loop (cron, exact prompt, job id, end condition) at the top of the handoff.
+
+## Keeping STATUS.md short
+
+Every new session reads all of `STATUS.md`. Layout (`docs/STATUS-template.md`): `## Standing`, `## Now` with short `### YYYY-MM-DD HH:MM UTC, topic` blocks, newest on top, then `## After v...`.
+- A new fact replaces the old one in place: one block per topic, never a second block that "wins over" an older one. Give an updated block the new time and move it to the top.
+- Keep a block to a few lines and link to the doc, log or PR for the rest. Delete a block when its topic is done.
+- Over 20 KB, the auto-clear mod moves the last blocks of `## Now` to `.claude/status-archive-<time>.md` just before it clears. What must stay goes under `## Standing`.
