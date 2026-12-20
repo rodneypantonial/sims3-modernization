@@ -5039,10 +5039,20 @@ namespace Ts3Fixes
                     if (ShortcutOn("visitarrive")) return Arrive();
                 }
                 Sims3.Gameplay.Actors.Sim actor = Actor;
-                VwfTrip trip = VisitTripBegin(actor, Target, Autonomous);  // visitcar / visitwalkfinish (UnseenVisitTrip.cs); null when both are off
+                // The trip record stays in SaveHold (SaveStackHooks, docs/873): a record of our class in this sleeping frame fails the Sim's save.
+                long hold = SaveHold.Put(VisitTripBegin(actor, Target, Autonomous));  // visitcar / visitwalkfinish (UnseenVisitTrip.cs); 0 when both are off
+                bool r;
+                bool ran = false;
+                try { r = RunOrig(); ran = true; }
+                finally { if (!ran) VisitTripDone(actor, hold); }
+                return VisitTail(actor, hold, r);
+            }
+            // After RunOrig, never sleeps. A record lost to a load (Get answers null) leaves the game's own answer.
+            bool VisitTail(Sims3.Gameplay.Actors.Sim actor, long hold, bool r)
+            {
+                VwfTrip trip = SaveHold.Get<VwfTrip>(hold);
                 try
                 {
-                    bool r = RunOrig();
                     if (r || trip == null || !trip.Finished || actor.HasBeenDestroyed || actor.LotCurrent != Target) return r;
                     // visitwalkfinish ended the walk on the lot and Run took it as a failed route: Run's own arrival step
                     actor.RemoveExitReason(Sims3.Gameplay.Actors.ExitReason.RouteFailed);
@@ -5051,7 +5061,11 @@ namespace Ts3Fixes
                         Sims3.Gameplay.Situations.GroupingSituation.StartGroupingSitatuationWithFollowers(actor, mFollowers ?? new List<Sims3.Gameplay.Actors.Sim>());
                     return true;
                 }
-                finally { VisitTripEnd(actor, trip); }
+                finally { VisitTripEnd(actor, trip); SaveHold.Drop(hold); }
+            }
+            static void VisitTripDone(Sims3.Gameplay.Actors.Sim actor, long hold)
+            {
+                try { VisitTripEnd(actor, SaveHold.Get<VwfTrip>(hold)); } finally { SaveHold.Drop(hold); }
             }
             static bool VisitOnLotOk(Sims3.Gameplay.Actors.Sim sim, Lot lot)
             {
