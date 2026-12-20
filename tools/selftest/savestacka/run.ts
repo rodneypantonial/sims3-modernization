@@ -51,14 +51,20 @@ for (const [rule, helpers] of Object.entries(rules)) {
 // every Put of a route rule sits in a Start helper (or JigStart)
 const puts = [...bu.matchAll(/SaveHold\.Put\(/g)].length;
 let putsInStart = 0;
-for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrStart', 'UnStart']) {
-  const b = body(bu, h, new RegExp(`\\n\\s+int ${h}\\(`));
+for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrStart', 'UnStart', 'RaPointHold']) {
+  const b = body(bu, h, new RegExp(`\\n\\s+(int|long) ${h}\\(`));
   if (!b) { check(false, `${h}: body found`); continue; }
   putsInStart += [...b.matchAll(/SaveHold\.Put\(/g)].length;
 }
 // the frozen-copy overload BuApproach(Sim, Route, BuCase) wraps the case in a token for the live helper (group F2); only frozen v035/v034 copies call it
 putsInStart += [...(body(bu, 'BuApproach', /\n\s+static int BuApproach\(Sim sim, Route r, BuCase k\)/) ?? '').matchAll(/SaveHold\.Put\(/g)].length;
 check(puts === putsInStart && puts >= 7, `BlockedUse.cs: ${puts} Put calls, ${putsInStart} in Start helpers`);
+// group F2: the sleeping frames of reachuse2 hold tokens, not our classes (the old TryResolve overload is frozen-copy only)
+for (const h of ['RaStart'])
+  check(!own.test(body(bu, h, new RegExp(`\\n\\s+(int|long) ${h}\\(`)) ?? 'ReachResult'), `${h}: no class of ours in the frame`);
+const ra = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'ReachAssist.cs'), 'utf8');
+for (const h of ['RaResolveHeld'])
+  check(!own.test(body(ra, h, new RegExp(`\\n\\s+(internal |public )?static (void|long) ${h}\\(`)) ?? 'ReachResult'), `${h}: no class of ours in the frame`);
 // each End helper drops
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);

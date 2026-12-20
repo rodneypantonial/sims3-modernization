@@ -870,19 +870,36 @@ namespace Ts3Fixes
                 }
                 return RaEnd(sim, r, h, walked);
             }
+            // The sleeping frames (the grace) hold tokens only: the policy goes in as one, the result comes back as one (docs/873).
             int RaStart(Sim sim, Route r, out long h, out Route walk)
             {
                 h = 0;
                 walk = null;
+                long pt = RaPointHold(sim, r);
+                if (pt == 0) return kStNext;
+                long rt = 0;
+                try { rt = ReachAssist.TryResolveHeld(sim, r, sim.CurrentInteraction, sim.CurrentInteraction != null ? sim.CurrentInteraction.Target : null, Vector3.Invalid, pt); }
+                finally { SaveHold.Drop(pt); }
+                int s = RaStartTail(rt, out walk);
+                if (s == kStWalk) h = rt; else SaveHold.Drop(rt);
+                return s;
+            }
+            long RaPointHold(Sim sim, Route r)
+            {
                 ReachPolicy p = null;
                 try { p = RaPointCase(sim, r); }
                 catch (ResetException) { throw; }
                 catch (Exception e) { RaError(4, e); }
-                if (p == null) return kStNext;
-                ReachResult res = ReachAssist.TryResolve(sim, r, sim.CurrentInteraction, sim.CurrentInteraction != null ? sim.CurrentInteraction.Target : null, Vector3.Invalid, p);
+                return SaveHold.Put(p);
+            }
+            // After the grace, never sleeps. A result lost to a load (Get answers null) leaves the game's own answer.
+            int RaStartTail(long rt, out Route walk)
+            {
+                walk = null;
+                ReachResult res = SaveHold.Get<ReachResult>(rt);
+                if (res == null) return kStEa;
                 if (res.Step == ReachAssistCore.kKeep) return res.Tried ? kStStuck : kStNext;  // kept: unstuck's look, then the game; not tried: the next rule
                 walk = res.Walk;
-                h = SaveHold.Put(res);
                 return kStWalk;
             }
             void RaRestoreHeld(Route r, long h)
