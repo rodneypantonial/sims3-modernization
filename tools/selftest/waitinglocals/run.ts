@@ -5,7 +5,7 @@
 //  2. Real Ts3Fixes.dll: discovery over every *Orig caller; a method NOT in known-offenders.txt with a finding fails (ratchet).
 //   node tools/selftest/waitinglocals/run.ts
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadStandalone } from '../../managed-callgraph.ts';
 import { check, stableType } from '../../waiting-hook-locals.ts';
@@ -57,6 +57,22 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   const sl = analyze(pa, fx, true, (d) => (d === 2 ? [3] : [])).results;
   const cls = (n: string) => sl.find((r) => r.id.includes('PlantedSleep::' + n + '('))?.cls;
   for (const [n, want] of [['SleepDirect', 'yes'], ['SleepViaOverride', 'yes'], ['NoSleep', 'no'], ['Unresolved', 'unknown']] as const) if (cls(n) !== want) fail(`sleep triage ${n}: want ${want}, got ${cls(n)}`);
+}
+
+
+// Why our plain Tasks (StuckWatchdog, every LoopTask, ...) need no allow line (docs/1043 G5) [verified in the decompiled scripts]:
+// Simulator.AddObject(ITask) hands a plain Task to native code with no ScriptProxy; the only way a task state is written is
+// LoadSaveManager.SaveObjectStack, which returns -1 unless Simulator.GetProxy (= GetTask as IScriptProxy) finds a ScriptProxy, and
+// TaskStateCollection.AddTaskState has no other caller (TestTaskSave is a test entry). So a frame of a plain Task is never saved.
+// That fails the day we start an object the game DOES save: an IScriptLogic / ScriptObject / OneShotFunction of ours (a ScriptProxy
+// the lot's group walks, ScriptObjectGroup.PreSave -> ISaveScriptObjectStack). Only the listed test logic is allowed.
+// mutant: add 'class ZzMut : IScriptLogic {}' to any ts3fixes source other than ErrorTrapLoop.cs -> the check above must fail (killed 2026-12-20)
+{
+  const SAVED_KIND = /:\s*(?:[\w.]+\s*,\s*)*(?:IScriptLogic|ISaveScriptObjectStack|ScriptObject)\b|new\s+(?:Sims3\.Gameplay\.)?OneShotFunction\s*\(/;
+  const OK = new Set(['ErrorTrapLoop.cs']); // ErrLoopTestLogic: test-only (errortraploop), never attached to a lot group
+  const src = join(ROOT, 'mods', 'ts3fixes', 'src');
+  const bad = readdirSync(src).filter((f) => f.endsWith('.cs') && !OK.has(f) && readFileSync(join(src, f), 'utf8').split(/\r?\n/).some((l) => !/^\s*\/\//.test(l) && SAVED_KIND.test(l)));
+  if (bad.length) fail('a class of ours the game can SAVE (IScriptLogic / ScriptObject / OneShotFunction) in ' + bad.join(', ') + ': its sleeping frames are written, so every value in them must be saveable (plain Tasks are never saved, docs/1043 G5); fix like the SaveHold hooks or extend this check with the reason');
 }
 
 const dir = join(out, 'real');
