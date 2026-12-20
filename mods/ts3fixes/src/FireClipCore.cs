@@ -123,5 +123,16 @@ namespace Ts3Fixes
             }
             return false;
         }
+        // mutant: ["flee min ceiling","Math.Min(kFleeMinCeil, broadcastRadius + 1f)","Math.Min(kFleeMinCeil, broadcastRadius)"]
+        // mutant: ["flee onto a burning tile","return !onFireTile && destFlat + kFleeSlack >= min","return destFlat + kFleeSlack >= min"]
+        // mutant: ["flee place closer than the Sim stands","&& destFlat + 0.01f >= fromFlat;","&& true;"]
+        // mutant: ["emergency: any active firefighter","if (emergency) return activeFf && selectable;","if (emergency) return activeFf;"]
+        // mutant: ["noPutOut ignored","if (noPutOut) return false;",""]
+        // mutant: ["burning Sim helped though nobody needs it","(brave || activeFf || protector) && burningSim;","(brave || activeFf || protector);"]
+        // mutant: ["ice blast ignored","|| power || iceBlast;","|| power;"]
+        // mutant: ["failed ea replan not restored","(ea ? kReplanRestore : kReplanKeep)","kReplanKeep"]
+        // mutant: ["needs-flee slack dropped","eaDestFlat + kFleeSlack < min","eaDestFlat < min"]
+        // mutant: ["fire beside the start counts","if (px * px + pz * pz < r * r) continue;",""]
+        // mutant: ["path projection not clamped","u = u < 0f ? 0f : (u > 1f ? 1f : u);",""]
     }
 }

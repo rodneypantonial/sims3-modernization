@@ -33,5 +33,11 @@ namespace Ts3Fixes
         }
 
         public static bool PingPongWaiter(bool hasMaster, bool masterIsSelf) { return hasMaster && !masterIsSelf; }
+        // mutant: ["watcher starts twice","if (Running) return false;",""]
+        // mutant: ["old task still live","return gen == Gen;","return true;"]
+        // mutant: ["old task clears the new flag","if (gen == Gen) Running = false;","Running = false;"]
+        // mutant: ["quit keeps the flag","Gen++; Running = false; }","Gen++; }"]
+        // mutant: ["quit keeps the generation","Gen++; Running = false; }","Running = false; }"]
+        // mutant: ["ping-pong waiter is the master","hasMaster && !masterIsSelf","hasMaster"]
     }
 }
