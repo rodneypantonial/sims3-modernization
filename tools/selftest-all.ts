@@ -362,6 +362,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/claude-handoff-lab/live.ts': 'live handoff lab: needs a real claude session',
   'tools/claude-handoff-lab/lab.ts': 'library of the live handoff lab (live.ts): needs a real claude session',
   'tools/claude-handoff-lab/pid.ts': 'one-off live experiment of the handoff lab: needs a real claude session',
+  'tools/claude-handoff-lab/smoke.ts': 'smoke of the live handoff lab: needs a real claude session',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
