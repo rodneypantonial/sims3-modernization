@@ -885,8 +885,12 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             Lot lot = sim.LotCurrent;
             if (lot == null || lot.IsWorldLot || sim.HasBeenDestroyed) { c[655]++; return true; }  // street placements passed B's colour test
-            RouteProfile prof = ProfileOf(sim);
-            int act = prof.Ok ? UrCore.PlacedVerdict(SpotVerdict(sim, lot, Verdicts(lot), prof, sim.Position, true, false, false)) : UrCore.kPlacedDrop;
+            // review 2026-12-20 (G3 #2): the check can sleep on its job, so this frame holds only the SaveHold number
+            bool cached;
+            long sh = SpvHoldFor(sim, lot, out cached);
+            int act;
+            try { act = SsProfOk(sh) ? UrCore.PlacedVerdict(SpotVerdictH(sim, lot, sh, sim.Position, true, false, false)) : UrCore.kPlacedDrop; }  // record gone after a load: no verdict, kept
+            finally { SaveHold.Drop(sh); }
             if (act == UrCore.kPlacedKeep) return false;
             c[655]++;
             UrEv("sweep-check", sim.ObjectId.Value);

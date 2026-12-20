@@ -4290,6 +4290,7 @@ namespace Ts3Fixes
         }
         sealed class SpotHold { public readonly SpotVerdicts V; public readonly RouteProfile P; public SpotHold(SpotVerdicts v, RouteProfile p) { V = v; P = p; } }
         static bool SsAlive(long h) { return SaveHold.Get<SpotHold>(h) != null; }
+        static bool SsProfOk(long h) { SpotHold k = SaveHold.Get<SpotHold>(h); return k != null && k.P.Ok; }
         static int SsGoodCount(long h) { SpotHold k = SaveHold.Get<SpotHold>(h); return k == null ? 0 : k.V.Good.Count; }
         static Sims3.SimIFace.Vector3 SsPickGood(long h, bool spread)
         {

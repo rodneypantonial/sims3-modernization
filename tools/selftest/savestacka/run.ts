@@ -81,6 +81,10 @@ check(/HhSnap\(/.test(body(bu, 'BuApproachRest', /\n\s+static int BuApproachRest
 check(/HhSnap\(/.test(body(fr, 'FrSteps', /\n\s+static Route FrSteps\(/) ?? 'HhSnap(') === false && /HhSnap\(/.test(body(fr, 'FrSnapPrep', /\n\s+static bool FrSnapPrep\(/) ?? 'HhSnap(') === false, 'FrSteps / FrSnapPrep: no snap with the policy');
 check(/HhSnap\(/.test(body(ra, 'RaFinishPre', /\n\s+static int RaFinishPre\(/) ?? 'HhSnap(') === false, 'RaFinishPre: no snap with the record');
 check(/if \(j == null\) return kStEa;/.test(body(bu, 'JigAnswer', /\n\s+int JigAnswer\(/) ?? ''), 'JigAnswer: a lost record answers the game');
+// review 2026-12-20 G3 #2: UrRepairSim's check sleeps on its job: token only (SpotVerdictH + SpvHoldFor), no SpotVerdicts / RouteProfile local, Drop in finally
+const uf = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'UnseenFallback.cs'), 'utf8');
+const urb = body(uf, 'UrRepairSim', /\n\s+static bool UrRepairSim\(/) ?? '';
+check(urb !== '' && !/\b(SpotVerdicts|RouteProfile)\b|Verdicts\(lot\)|\bSpotVerdict\(/.test(urb) && /SpvHoldFor\(/.test(urb) && /SpotVerdictH\(/.test(urb) && /finally\s*\{\s*SaveHold\.Drop\(/.test(urb), 'UrRepairSim: sleeping check holds only the SaveHold number');
 // each End helper drops
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);
