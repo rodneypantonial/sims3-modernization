@@ -6,20 +6,9 @@
 // Elsewhere: a plain detached spawn. node tools/harness/detach.ts --self-check
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawn } from 'node:child_process';
+import { childEnv } from './gh-dev.ts';
 import { closeSync, openSync } from 'node:fs';
 import { resolve } from 'node:path';
-
-/** Env for a detached child: GH_TOKEN = PERSONAL_GITHUB_TOKEN (process env, else the Windows user registry); GITHUB_TOKEN (PostNord) dropped. Value never logged. */
-export function childEnv(base: NodeJS.ProcessEnv, regRead: () => string | undefined = readUserToken): NodeJS.ProcessEnv {
-  const env = { ...base }, t = env.PERSONAL_GITHUB_TOKEN || regRead();
-  delete env.GITHUB_TOKEN;
-  if (t) { env.PERSONAL_GITHUB_TOKEN = t; env.GH_TOKEN = t; } else delete env.GH_TOKEN;
-  return env;
-}
-function readUserToken(): string | undefined {
-  if (process.platform !== 'win32') return undefined;
-  try { return /PERSONAL_GITHUB_TOKEN\s+REG_\w+\s+(\S+)/.exec(execFileSync('reg', ['query', 'HKCU\\Environment', '/v', 'PERSONAL_GITHUB_TOKEN'], { encoding: 'utf8', windowsHide: true, timeout: 10000 }))?.[1]; } catch { return undefined; } // selftest-pure-ok: spawn timeout option, not a clock read
-}
 
 /** CommandLineToArgvW-safe quoting. */
 export const quote = (a: string) => (a !== '' && !/[\s"]/.test(a) ? a : `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`);

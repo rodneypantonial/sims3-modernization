@@ -26,6 +26,7 @@
 // here: game-copy/turbo-3.4 (engine rar only, sha256 pinned below). Apex: the latest GitHub release's Manual-install zip (asi + RTX Remix bridge), fetched at snapshot into game-copy/apex-<ver>.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { childEnv } from './harness/gh-dev.ts';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -228,14 +229,13 @@ function buildFork() {
 function ciAsi(): string | null {
   const d = join(REWIND, `asi-${FORK.sha.slice(0, 8)}`), f = join(d, `ApexRadiance-public-${FORK.sha}`, 'Public', 'ApexRadiance.asi');
   if (existsSync(f)) return f;
-  const env = { ...process.env, ...(process.env.PERSONAL_GITHUB_TOKEN ? { GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN } : {}) };
   for (const r of [APEX_REPO, 'rodneypantonial/Sims3-ApexRadiance']) {
     let id = '';
     // a repo without the workflow on its default branch (the fork: HTTP 404) has no CI build: next repo, then the local build
-    try { id = execFileSync('gh', ['run', 'list', '-R', r, '--commit', FORK.sha, '--workflow', 'build.yml', '--status', 'success', '-L', '1', '--json', 'databaseId', '--jq', '.[0].databaseId // ""'], { windowsHide: true, encoding: 'utf8', env, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
+    try { id = execFileSync('gh', ['run', 'list', '-R', r, '--commit', FORK.sha, '--workflow', 'build.yml', '--status', 'success', '-L', '1', '--json', 'databaseId', '--jq', '.[0].databaseId // ""'], { windowsHide: true, encoding: 'utf8', env: childEnv(process.env), timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
     catch (e: any) { say(`asi: no CI build list for ${r} (${String(e.stderr ?? e).split('\n')[0].slice(0, 120)})`); }
     if (!id) continue;
-    execFileSync('gh', ['run', 'download', id, '-R', r, '-n', `ApexRadiance-public-${FORK.sha}`, '-D', join(d, `ApexRadiance-public-${FORK.sha}`)], { windowsHide: true, env, timeout: 300000 });
+    execFileSync('gh', ['run', 'download', id, '-R', r, '-n', `ApexRadiance-public-${FORK.sha}`, '-D', join(d, `ApexRadiance-public-${FORK.sha}`)], { windowsHide: true, env: childEnv(process.env), timeout: 300000 });
     if (existsSync(f)) return f;
   }
   return null;

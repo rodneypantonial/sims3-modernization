@@ -11,6 +11,7 @@
 // --pr <n> fetches the PR head (gh) from the base's remote; checks then run in a temporary worktree. --no-prs skips the
 // open-PR doc numbers (gh). Read-only on the repo: nothing is committed, and the temporary worktree is removed.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { ghDev } from './harness/gh-dev.ts';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -186,12 +187,12 @@ export function gather(cwd: string, baseRef: string, headRef: string, claims: Ma
 // New doc numbers other open PRs add (gh): number -> PR numbers. null when gh is not there.
 // --author, else the PR's author (--pr), else the gh user; undefined without gh (shared contributor blocks then)
 function author(cwd: string, repo: string | undefined, pr: number | undefined): string | undefined {
-  try { return run('gh', pr ? ['pr', 'view', String(pr), '--json', 'author', '-q', '.author.login', ...(repo ? ['-R', repo] : [])] : ['api', 'user', '-q', '.login'], cwd).trim() || undefined; } catch { return undefined; }
+  try { return ghDev(pr ? ['pr', 'view', String(pr), '--json', 'author', '-q', '.author.login', ...(repo ? ['-R', repo] : [])] : ['api', 'user', '-q', '.login'], { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).trim() || undefined; } catch { return undefined; }
 }
 
 function openClaims(cwd: string, repo: string | undefined, self: number | undefined, baseDocs: string[]) {
   try {
-    const prs = JSON.parse(run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,files', ...(repo ? ['-R', repo] : [])], cwd));
+    const prs = JSON.parse(ghDev(['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,files', ...(repo ? ['-R', repo] : [])], { cwd, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'pipe'] }));
     const m = new Map<number, number[]>();
     for (const p of prs) if (p.number !== self) for (const f of p.files ?? []) {
       const n = docNum(f.path);

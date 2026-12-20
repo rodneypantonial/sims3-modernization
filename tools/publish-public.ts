@@ -29,6 +29,7 @@
 // network write (push, PR, merge, tag, upload, publish). --yes performs them. gh reads GH_TOKEN from the environment
 // (personal account: GH_TOKEN="$PERSONAL_GITHUB_TOKEN"); the script never prints it.
 import { execFileSync } from 'node:child_process';
+import { childEnv as ghChildEnv } from './harness/gh-dev.ts';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, copyFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -359,9 +360,9 @@ type Opts = { yes: boolean; repo: string; remote: string; src: string; ref: stri
 // Every child gets a timeout and no prompts (a credential helper waiting for input hung the queue-end sync 3x on 2026-11-09).
 // Network git/gh: 120 s, local git/tar: 30 s, node check scripts: 600 s. Auth for git over https comes from the env token as an
 // http extraheader passed through GIT_CONFIG_* (never on a command line, never logged); without a token the gh credential helper stays.
-const token = () => process.env.GH_TOKEN || process.env.PERSONAL_GITHUB_TOKEN || '';
+const token = () => ghChildEnv(process.env).GH_TOKEN || ''; // personal token only (never the PostNord GITHUB_TOKEN)
 export function childEnv(base: NodeJS.ProcessEnv, tok: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...base, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GH_PROMPT_DISABLED: '1' };
+  const env: NodeJS.ProcessEnv = { ...ghChildEnv(base), GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GH_PROMPT_DISABLED: '1' };
   if (tok) {
     env.GH_TOKEN = tok;
     Object.assign(env, { GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '',

@@ -132,7 +132,8 @@ function issueUrl(r: Report, repo = REPO): string {
 }
 
 function gh(args: string[]): string {
-  return execFileSync('gh', args, { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
+  return execFileSync('gh', args, // gh-token-ok: contributor-facing, uses the player's own gh login
+    { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }).trim();
 }
 
 function ghReady(): boolean {

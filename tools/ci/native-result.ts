@@ -127,10 +127,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   } else if (positionals[0]) {
     const repo = values.repo ?? process.env.TS3_DEV_REPO ?? (/github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?\s*$/.exec(execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', windowsHide: true }))?.[1] ?? '');
     const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-    const hasGh = (() => { try { execFileSync('gh', ['--version'], { stdio: 'ignore', windowsHide: true }); return true; } catch { return false; } })();
+    const hasGh = (() => { try { execFileSync('gh', ['--version'], { stdio: 'ignore', windowsHide: true }); return true; } catch { return false; } })(); // gh-token-ok: CI and read-only checks, auth comes from the caller's GH_TOKEN or gh login
     const get: Get = !hasGh && token
       ? async p => { const res = await fetch(`https://api.github.com${p}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'ts3-native-result' } }); if (!res.ok) throw new Error(`GET ${p}: HTTP ${res.status}`); return res.json(); }
-      : async p => { try { return JSON.parse(execFileSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'pipe'] })); } catch (x: any) { throw new Error(`gh api ${p}: ${x.stderr ?? x.message}`); } };
+      : async p => { try { return JSON.parse(execFileSync('gh', ['api', p], { encoding: 'utf8', windowsHide: true, maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'pipe'] })); } catch (x: any) { throw new Error(`gh api ${p}: ${x.stderr ?? x.message}`); } }; // gh-token-ok: CI and read-only checks, auth comes from the caller's GH_TOKEN or gh login
     for (const l of await report(get, repo, positionals[0], values.workflow)) console.log(l);
   } else console.log('usage: node tools/ci/native-result.ts <sha> [--repo o/r] | --write ... | --self-check');
 }

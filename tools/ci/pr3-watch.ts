@@ -12,6 +12,7 @@
 // mutant: ["alias list ignored", "...(HOST_ALIASES[h] ?? [])", "...[]"]
 // mutant: ["text not cut to 160", ".slice(0, 160)", ".slice(0, 1600)"]
 import { execFileSync } from "node:child_process";
+import { ghDev } from "../harness/gh-dev.ts";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -155,10 +156,8 @@ function selfCheck(): void {
 type Comment = { id: number; created_at: string; user?: { login?: string }; html_url: string; body: string };
 
 function fetchComments(): Comment[] {
-  const env = { ...process.env };
-  if (process.env.PERSONAL_GITHUB_TOKEN) env.GH_TOKEN = process.env.PERSONAL_GITHUB_TOKEN;
-  const out = execFileSync("gh", ["api", `repos/${REPO}/issues/${PR}/comments`, "--paginate", "--slurp"], {
-    env, encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
+  const out = ghDev(["api", `repos/${REPO}/issues/${PR}/comments`, "--paginate", "--slurp"], {
+    timeout: 60000, maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"],
   });
   return (JSON.parse(out) as Comment[][]).flat();
 }

@@ -39,6 +39,7 @@
 // --min-free-gb N (not gate): do nothing while free >= N GB. Env: TS3_CLEANUP_AUTO_GB, TS3_CLEANUP_MIN_GB, TS3_USER.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { childEnv } from './gh-dev.ts';
 import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -98,8 +99,7 @@ export function notSelf(all: Proc[], pid: number): Proc[] {
   return all.filter(p => !self.has(p.pid) && !CLEANER.test(p.cmd));
 }
 function ghState(repo: string, branch: string): string {
-  const env = { ...process.env, ...(process.env.PERSONAL_GITHUB_TOKEN ? { GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN } : {}) };
-  const r = spawnSync('gh', ['pr', 'list', '--repo', repo, '--head', branch, '--state', 'all', '--limit', '1', '--json', 'state', '--jq', '.[0].state // ""'], { windowsHide: true, env, encoding: 'utf8', timeout: 60e3 });
+  const r = spawnSync('gh', ['pr', 'list', '--repo', repo, '--head', branch, '--state', 'all', '--limit', '1', '--json', 'state', '--jq', '.[0].state // ""'], { windowsHide: true, env: childEnv(process.env), encoding: 'utf8', timeout: 60e3 });
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
