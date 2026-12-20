@@ -168,7 +168,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     say(`clears ${clears()} (want 3)`); shot()
   },
   async autocancel() {
-    const none = async (what: string) => { await sleep(26000); say(`${what}: clears ${clears()} (want 0)`); shot(); await ask('/auto-clear status', false) }
+    const none = async (what: string) => { const n = clears(); await sleep(26000); say(`${what}: clears ${clears() - n} (want 0)`); shot(); await ask('/auto-clear status', false) }
     await turn('Reply OK.'); await window(); p.write('\x1b'); await none('Esc')
     await ask('/auto-clear on', false); await window(); await ask('/auto-clear cancel', false); await none('cancel')
     await cmd('slow', 'clear'); await ask('/auto-clear on', false); const n = calls()
@@ -267,7 +267,8 @@ const calls = () => count('command.run', d => d.command === 'clear' && d.origin.
 const asks = () => count('turn.start', d => /context is nearly full/.test(d.text))
 const readies = () => count('turn.complete', d => !d.agentId && /READY/.test(d.answer))
 const holds = () => count('turn.complete', d => !d.agentId && /HOLD/.test(d.answer))
-const window = () => until('window', () => /auto-clear in \d+ s/.test(screen()), 120)
+/** Throws without one: what follows would prove nothing. */
+const window = async () => { if (!(await until('window', () => /auto-clear in \d+ s/.test(screen()), 120))) throw new Error('VOID: no countdown') }
 /** Notifications with this text since the last clear. */
 const notes = (text: string) => { const all = rows(); return all.slice(all.findLastIndex(r => r.what === 'session.end') + 1).filter(r => r.what === 'turn.start' && !r.data.agentId && r.data.text.includes(text)).length }
 const shot = () => say(`screen:\n${screen().split('\n').slice(-22).join('\n')}`)
@@ -303,7 +304,7 @@ const isLate = scenario === 'reload'
 let p = start(isLate ? [] : ['--plugin-dir', mod])
 let isTrusted = false
 const stop = () => { if (!(p.pid > 0)) return p.kill(); try { execFileSync('taskkill', ['/T', '/F', '/PID', String(p.pid)], { stdio: 'ignore' }) } catch {} }
-setTimeout(() => { say('hard stop after 10 min'); stop(); process.exit(1) }, 480_000)
+setTimeout(() => { say('hard stop after 8 min'); stop(); process.exit(1) }, 480_000)
 try {
   for (let i = 0; i < 40 && !(p.pid > 0); i++) await sleep(250) // ConPTY gives the pid late
   say(`pid ${p.pid}`)

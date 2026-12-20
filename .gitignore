@@ -84,3 +84,6 @@ native/exitdiag/out/
 # orchestrator guard override (only the user creates it)
 .claude/orchestrator-off
 .claude/log-guard-off
+
+# type files Claude Code writes when it loads a mod (about 1 MB)
+.claude-plugin/types/

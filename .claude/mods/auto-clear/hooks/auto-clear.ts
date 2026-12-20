@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
-// Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc or "/auto-clear cancel".
+// Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel".
 const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
 const TICK_MS = 1000
 const QUIET_MS = 5000 // after a main turn, so a queued prompt or notification goes first
@@ -203,20 +203,22 @@ async function tick($: any) {
       if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
     } else if (phase === 'verify') {
       const why = await unsafe($)
-      if (!why || (await held($))) {
+      const hold = why && (await held($))
+      if (phase !== 'verify') return // cancelled meanwhile
+      if (!why || hold) {
         phase = 'countdown'
         deadline = now + limits.windowMs
-        if (!why) tell($, `handoff saved. Clearing in ${Math.round(limits.windowMs / 1000)} s. Esc or /auto-clear cancel stops it.`)
+        if (!why) tell($, `handoff saved. Clearing in ${Math.round(limits.windowMs / 1000)} s. Esc at the prompt or /auto-clear cancel stops it.`)
       } else if (now > deadline) fail($, why)
     } else if (phase === 'countdown') {
       const hold = await held($)
+      if (phase !== 'countdown') return // cancelled meanwhile
       if (hold) { // the full window starts again once it is gone
         deadline = now + limits.windowMs
         status($, `auto-clear: on hold, ${hold}`)
         return
       }
-      if (phase !== 'countdown') return
-      if (now < deadline) return status($, `auto-clear in ${Math.ceil((deadline - now) / 1000)} s · Esc cancels`)
+      if (now < deadline) return status($, `auto-clear in ${Math.ceil((deadline - now) / 1000)} s · Esc at the prompt cancels`)
       const why = await unsafe($)
       if (phase !== 'countdown') return
       if (why) fail($, why)
@@ -314,6 +316,11 @@ export const register: Register = on => {
     if (phase === 'countdown') deadline = Date.now() + limits.windowMs
     // Enter while a clear is pending raises no prompt.submit until after it, so the typing has to count.
     if (phase === 'clearing') seq++
+    return next(e)
+  })
+  // session.stop is not raised by an Esc with no turn running, which is the normal case in the countdown.
+  on('ui.key', { component: 'Prompt', key: 'escape' }, ($, e, next) => {
+    if (!isMainTurn) cancel($)
     return next(e)
   })
   on('session.stop', ($, e, next) => {

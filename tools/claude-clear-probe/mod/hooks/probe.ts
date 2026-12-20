@@ -70,6 +70,8 @@ export const register: Register = on => {
     if (slow === e.command && e.origin.kind === 'plugin') await $.clock.sleep(4000)
     return next(e)
   })
+  on('session.stop', ($, e, next) => { void log($, 'session.stop', e); return next(e) })
+  on('ui.key', { component: 'Prompt', key: 'escape' }, ($, e, next) => { void log($, 'ui.key', e); return next(e) })
   on('prompt.submit', ($, e, next) => { void log($, 'prompt.submit', { origin: e.origin, text: String(e.text).slice(0, 300) }); return next(e) })
   on('turn.start', ($, e, next) => { void log($, 'turn.start', { agentId: e.agentId, text: String(e.text).slice(0, 300) }); return next(e) })
   on('turn.complete', ($, e, next) => { void log($, 'turn.complete', { agentId: e.agentId, reason: (e as any).reason, answer: String((e as any).answer).slice(0, 200) }); return next(e) })
