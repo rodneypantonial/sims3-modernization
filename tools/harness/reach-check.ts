@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WALK_OPS } from './walk-target.ts';
+import { FW_OPS } from './fire-watch.ts';
 
 // Ops the harness (repro.ts) or ts3native answer itself, so no ts3agent Register("...") exists for them (counted 2026-12-11).
 // mutant: ["value steps not local", "'value_mark', 'value_check', ", ""]
 // mutant: ["missing save passes", "&& !ctx.saveOk(save)", "&& false"]
-export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'value_mark', 'value_check', 'power_cells', 'screenshot', 'delete_scratch', 'clouded_sweep', 'walk_target']);
+export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'value_mark', 'value_check', 'power_cells', 'screenshot', 'delete_scratch', 'clouded_sweep', 'fire_watch', 'walk_target']);
 // steps whose answer is a check of in-world state; right after picker_play the world may still be settling
 export const CHECK_OPS = new Set(['reflect_call', 'reflect_get', 'native_check', 'list_sims', 'list_objects', 'lot_info', 'sim_where', 'clock_state', 'household_where']);
 
@@ -42,6 +43,7 @@ export function reachProblems(save: string | undefined, steps: any[] | undefined
   for (const c of bad) out.push({ level: 'ERROR', msg: `agent op ${c} not registered in ts3agent` });
   // walk_target (repro.ts, walk-target.ts) is local but sends these agent commands itself
   // mutant: ["walk_target's own commands not checked", "if (steps.some(s => s?.cmd === 'walk_target'))", "if (false)"]
+  if (steps.some(s => s?.cmd === 'fire_watch')) for (const c of FW_OPS) if (!ctx.agentOps.has(c)) out.push({ level: 'ERROR', msg: `fire_watch needs agent op ${c}, not registered in ts3agent` });
   if (steps.some(s => s?.cmd === 'walk_target')) for (const c of WALK_OPS) if (!ctx.agentOps.has(c)) out.push({ level: 'ERROR', msg: `walk_target needs agent op ${c}, not registered in ts3agent` });
   // an agent answer lists its keys in hash order (2026-12-19: three tests failed on it): a mustMatch that names two JSON keys without a lookahead only fits one order
   // mutant: ["key order not warned", "k.size >= 2 && !/\\(\\?=/.test(m)", "false"]
