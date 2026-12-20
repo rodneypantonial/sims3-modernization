@@ -4279,10 +4279,48 @@ namespace Ts3Fixes
             }
             catch (Exception) { return 0u; }
         }
+        // Save stack (docs/handoff/save-stack-g3-1220.md): the body sleeps (safespotyield, safespotplanyield, spotasync), so its frame
+        // holds only a SaveHold number for the lot's SpotVerdicts and the Sim's RouteProfile (SpotHold); every use goes through the Ss* /
+        // Spv* helpers below. After a load the record is gone: the call ends false and the caller runs the game's own trip.
         static bool SafeSpotBody(Sims3.Gameplay.Actors.Sim sim, Lot lot, Sims3.SimIFace.Vector3 near, out Sims3.SimIFace.Vector3 pos, out Sims3.SimIFace.Vector3 fwd)
         {
-            SpotVerdicts v = Verdicts(lot);
-            RouteProfile prof = ProfileOf(sim);
+            long h = SaveHold.Put(new SpotHold(Verdicts(lot), ProfileOf(sim)));
+            try { return SafeSpotLoop(sim, lot, near, h, out pos, out fwd); }
+            finally { SaveHold.Drop(h); }
+        }
+        sealed class SpotHold { public readonly SpotVerdicts V; public readonly RouteProfile P; public SpotHold(SpotVerdicts v, RouteProfile p) { V = v; P = p; } }
+        static bool SsAlive(long h) { return SaveHold.Get<SpotHold>(h) != null; }
+        static int SsGoodCount(long h) { SpotHold k = SaveHold.Get<SpotHold>(h); return k == null ? 0 : k.V.Good.Count; }
+        static Sims3.SimIFace.Vector3 SsPickGood(long h, bool spread)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            if (k == null || k.V.Good.Count == 0) return Sims3.SimIFace.Vector3.Invalid;
+            return k.V.Good[spread ? k.V.Next++ % k.V.Good.Count : k.V.Good.Count - 1];
+        }
+        static bool SsFwd(long h, Sims3.SimIFace.Vector3 start, out Sims3.SimIFace.Vector3 sf)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            sf = Sims3.SimIFace.Vector3.Invalid;
+            return k != null && k.P.Ok && k.V.Fwds.TryGetValue(KeyOf(k.P, start), out sf);
+        }
+        static void SsStoreFwd(long h, Sims3.SimIFace.Vector3 pos, Sims3.SimIFace.Vector3 fwd)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            if (k != null && k.P.Ok && k.V.Fwds.Count < 64) k.V.Fwds[KeyOf(k.P, pos)] = fwd;
+        }
+        static bool SsNoSpotHit(long h, uint kind, long nowNs, Sims3.SimIFace.Vector3 near)
+        {
+            SpotVerdicts v = SaveHold.Get<SpotHold>(h) == null ? null : SaveHold.Get<SpotHold>(h).V;
+            return v != null && v.NoSpotSet && v.NoSpotWho == kind && nowNs >= v.NoSpotAt && nowNs - v.NoSpotAt < kNoSpotTicks && (near - v.NoSpotNear).Length() < 0.5f;
+        }
+        static void SsNoSpotSet(long h, long nowNs, Sims3.SimIFace.Vector3 near, uint kind)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            if (k == null) return;
+            k.V.NoSpotSet = true; k.V.NoSpotAt = nowNs; k.V.NoSpotNear = near; k.V.NoSpotWho = kind;
+        }
+        static bool SafeSpotLoop(Sims3.Gameplay.Actors.Sim sim, Lot lot, Sims3.SimIFace.Vector3 near, long h, out Sims3.SimIFace.Vector3 pos, out Sims3.SimIFace.Vector3 fwd)
+        {
             // "spotspread" off = the earlier build: always start from the lot's last verified spot (A/B for the Bridgeport slowdown)
             bool spread = ShortcutOn("spotspread");
             bool reuse = ShortcutOn("safespotreuse");
@@ -4308,10 +4346,11 @@ namespace Ts3Fixes
             bool lastFound = false;
             for (int i = 0; i < 2 + 3; i++)
             {
+                if (!SsAlive(h)) break;  // a load cleared the record: the game's own trip
                 bool fresh = i >= 2;
-                if (!fresh && v.Good.Count == 0) continue;
-                if (dedupe && i == 1 && (v.Good.Count == 1 || !spread)) { c[1481]++; continue; }
-                Sims3.SimIFace.Vector3 start = fresh ? near : v.Good[spread ? v.Next++ % v.Good.Count : v.Good.Count - 1];
+                if (!fresh && SsGoodCount(h) == 0) continue;
+                if (dedupe && i == 1 && (SsGoodCount(h) == 1 || !spread)) { c[1481]++; continue; }
+                Sims3.SimIFace.Vector3 start = fresh ? near : SsPickGood(h, spread);
                 if (noPool && !fresh && BelowGroundOutdoors(start)) { c[2701]++; continue; }
                 // A verified spot is itself an earlier FindGoodLocation result (a native placement search, hundreds of ms
                 // in Isla Paradiso at the school run): answer with it and the facing stored then, while its cached verdict
@@ -4319,8 +4358,8 @@ namespace Ts3Fixes
                 // routable. A Sim already standing on the spot is not checked: placed Sims walk on at once.
                 bool verify = false;
                 Sims3.SimIFace.Vector3 sf;
-                if (reuse && !fresh && prof.Ok && v.Fwds.TryGetValue(KeyOf(prof, start), out sf)
-                    && LotManager.GetLotAtPoint(start) == lot && SpotVerdict(sim, lot, v, prof, start, false, false, false) == true)
+                if (reuse && !fresh && SsFwd(h, start, out sf)
+                    && LotManager.GetLotAtPoint(start) == lot && SpotVerdictH(sim, lot, h, start, false, false, false) == true)
                 {
                     if (!VerifyNow("safespotreuseverify"))
                     {
@@ -4332,15 +4371,14 @@ namespace Ts3Fixes
                     verify = true; // 1 in 8: also search, return the game's answer, count a different spot
                 }
                 long nowNs = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
-                if (noSpot && fresh && v.NoSpotSet && v.NoSpotWho == nsKind && nowNs >= v.NoSpotAt && nowNs - v.NoSpotAt < kNoSpotTicks
-                    && (near - v.NoSpotNear).Length() < 0.5f) { c[1950]++; break; }
+                if (noSpot && fresh && SsNoSpotHit(h, nsKind, nowNs, near)) { c[1950]++; break; }
                 c[91]++;
                 bool radius = SafeSpotRadiusOn(sim);
                 bool found = GlobalFunctions.FindGoodLocation(sim, SafeSpotParams(start, radius), out pos, out fwd);
                 SafeSpotRadiusCount(found, start, pos, radius);
                 if (noSpot && fresh && !found)
                 {
-                    v.NoSpotSet = true; v.NoSpotAt = nowNs; v.NoSpotNear = near; v.NoSpotWho = nsKind;
+                    SsNoSpotSet(h, nowNs, near, nsKind);
                     c[1951]++;
                     break;
                 }
@@ -4363,21 +4401,23 @@ namespace Ts3Fixes
                     }
                 }
                 if (ShortcutOn("safespotyield") && !SafeSpotYield(sim, near)) break;
+                if (!SsAlive(h)) break;
                 if (!found) continue;
                 if (noPool && BelowGroundOutdoors(pos)) { c[2700]++; continue; }
                 if (verify && (pos - start).Length() > 0.5f) c[92]++;
                 int plans0 = c[39];
                 long tk = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
-                bool good = LotManager.GetLotAtPoint(pos) == lot && SpotVerdict(sim, lot, v, prof, pos, fresh, false, true) == true;
+                bool good = LotManager.GetLotAtPoint(pos) == lot && SpotVerdictH(sim, lot, h, pos, fresh, false, true) == true;
                 // safespotplanyield: the verdict's IsPointInLotSafelyRoutable plan and the next FindGoodLocation (or the caller's
                 // placement) no longer share one sim slice; after the yield the Sim must still be there and unseen
                 if (c[39] != plans0 && ShortcutOn("safespotplanyield") && !SafeSpotYield(sim, near, 4088, 4089, -1)) break;
+                if (!SsAlive(h)) break;
                 if (!good) continue;
                 // spotasync (docs/616): the check may have slept on its job; place only if the caller's unseen gate still holds
                 bool yielded = Sims3.Gameplay.Utilities.SimClock.CurrentTicks != tk && ShortcutOn("spotasync");  // other yields keep today's rule
                 if (!H4Core.SpotPlaceAfter(yielded, !sim.HasBeenDestroyed && sim.InWorld, yielded && TownieUnseen(sim, null), yielded && FarFromViewers(near)))
                 { c[3488]++; break; }
-                if (reuse && prof.Ok && v.Fwds.Count < 64) v.Fwds[KeyOf(prof, pos)] = fwd;
+                if (reuse) SsStoreFwd(h, pos, fwd);
                 if (lot.IsHouseboatLot()) PatchCounters()[21]++;
                 return true;
             }
@@ -4726,22 +4766,62 @@ namespace Ts3Fixes
                 "today sync (" + eaSync + "), household / other task / no yield / refused / watchdog stay sync, placement re-gated after a wait; " + live, controls, "", counters);
         }
 
-        static bool? SpotVerdict(Sims3.Gameplay.Actors.Sim sim, Lot lot, SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
+        // SpotVerdict = SpvPre (cache, per-tick budget: no sleep) + SpvRun (the check, which can sleep on its job). SpvRun keeps no SpotVerdicts or
+        // RouteProfile in its frame (SaveHold number h; gone after a load = the verdict is not cached); SafeSpotLoop calls SpotVerdictH with its number.
+        // The (v, p) overload below still holds both in its own frame across SpvRun, as before: its callers (watchdog, UfPlaced) are not in this group.
+        const int kSpvFalse = 0, kSpvTrue = 1, kSpvNone = 2, kSpvRun = 3;
+        static bool? SpvOf(int r) { return r == kSpvTrue ? (bool?)true : r == kSpvFalse ? (bool?)false : null; }
+        static int SpvPre(SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad)
         {
             int[] c = PatchCounters();
             VerdictKey key = KeyOf(p, pos);
             bool ok;
-            if (p.Ok && v.Cells.TryGetValue(key, out ok) && (ok || !recheckBad)) { c[37]++; return ok; }
+            if (p.Ok && v.Cells.TryGetValue(key, out ok) && (ok || !recheckBad)) { c[37]++; return ok ? kSpvTrue : kSpvFalse; }
             c[38]++;
             long now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
             if (now != sSpotCheckTick) { sSpotCheckTick = now; sSpotChecks = 0; }
-            if (!mayCheck || sSpotChecks >= kMaxSpotChecksPerTick) return null;
+            if (!mayCheck || sSpotChecks >= kMaxSpotChecksPerTick) return kSpvNone;
             sSpotChecks++;
             c[39]++;
+            return kSpvRun;
+        }
+        static int SpvPreH(long h, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            return k == null ? kSpvNone : SpvPre(k.V, k.P, pos, mayCheck, recheckBad);
+        }
+        static bool SpvAsyncWould(Sims3.Gameplay.Actors.Sim sim, ulong task)
+        {
+            SpotCtx sc;
+            return sSpotCtx.TryGetValue(task, out sc) && sc.AsyncOk && SpotAsyncWould(sim);
+        }
+        static void SpvStore(long h, Sims3.SimIFace.Vector3 pos, bool ok, bool addGood)
+        {
+            SpotHold k = SaveHold.Get<SpotHold>(h);
+            if (k == null) return;
+            if (k.P.Ok) k.V.Cells[KeyOf(k.P, pos)] = ok;
+            if (ok && addGood && k.P.Ok && k.V.Good.Count < kMaxGoodSpots) k.V.Good.Add(pos);
+        }
+        static bool? SpotVerdictH(Sims3.Gameplay.Actors.Sim sim, Lot lot, long h, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
+        {
+            int r = SpvPreH(h, pos, mayCheck, recheckBad);
+            return r == kSpvRun ? SpvRun(sim, lot, h, pos, addGood) : SpvOf(r);
+        }
+        static bool? SpotVerdict(Sims3.Gameplay.Actors.Sim sim, Lot lot, SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
+        {
+            int r = SpvPre(v, p, pos, mayCheck, recheckBad);
+            if (r != kSpvRun) return SpvOf(r);
+            long h = SaveHold.Put(new SpotHold(v, p));
+            try { return SpvRun(sim, lot, h, pos, addGood); }
+            finally { SaveHold.Drop(h); }
+        }
+        static bool? SpvRun(Sims3.Gameplay.Actors.Sim sim, Lot lot, long h, Sims3.SimIFace.Vector3 pos, bool addGood)
+        {
+            int[] c = PatchCounters();
+            bool ok;
             // spotasync (docs/616): the same check as a watchdog-tagged own-task job, the Sim's task sleeping until READY
             ulong task = Simulator.CurrentTask.Value;
-            SpotCtx sc;
-            bool async = sSpotCtx.TryGetValue(task, out sc) && sc.AsyncOk && SpotAsyncWould(sim);
+            bool async = SpvAsyncWould(sim, task);
             int t0 = System.Environment.TickCount, starts = 0;
             bool wdA1 = sWdA1Task != 0 && sWdA1Task == task;  // docs/662 §3: the watchdog's A1 check (its refused START may defer)
             if (async) { sSpotAsyncTasks[task] = 0; sSpotDeferred.Remove(task); sSpotCut.Remove(task); }
@@ -4758,8 +4838,7 @@ namespace Ts3Fixes
             if (wdA1) WdDeferDone(sim);
             if (async && SpotCutTake(task)) return null;   // docs/635 spotcut: the job was cut, no verdict, nothing cached
             if (async) SpotAsyncDone(sim, lot, pos, ok, starts, unchecked(System.Environment.TickCount - t0));
-            if (p.Ok) v.Cells[key] = ok;
-            if (ok && addGood && p.Ok && v.Good.Count < kMaxGoodSpots) v.Good.Add(pos);
+            SpvStore(h, pos, ok, addGood);
             return ok;
         }
 
