@@ -67,28 +67,30 @@ test('an unknown never counts as a pass', () => {
 
 const FILE = '/p/auto-clear/attempts.json'
 /** The mod's world in memory; `files` outlives a restart. */
-function world(on: any, files: Map<string, string>) {
+const norm = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+function world(on: any, files: Map<string, string>, isBroken = false) {
   mock.clock(on)
   mock.store(on)
   mock.env(on, {})
   const said: string[] = []
-  on('session.start', () => ({}))
-  on('session.info', () => ({ transcriptPath: '\\p\\s1.jsonl' }))
-  on('command.register', () => undefined)
-  on('ui.toast', (_: any, e: any) => { said.push(e.text ?? JSON.stringify(e)) })
-  on('ui.log', () => undefined)
-  on('ui.status', () => undefined)
-  on('fs.exists', (_: any, e: any) => files.has(e.path))
-  on('fs.read', (_: any, e: any) => files.get(e.path))
-  on('fs.write', (_: any, e: any) => { files.set(e.path, e.content ?? e.data ?? e.text) })
-  on('fs.rename', (_: any, e: any) => { files.set(e.to, files.get(e.from)!); files.delete(e.from) })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  const value = (v?: unknown) => ({ value: v })
+  on('session.info', () => value({ transcriptPath: '\\p\\s1.jsonl' }))
+  on('command.register', () => value())
+  on('ui.toast', (_: any, e: any) => { said.push(JSON.stringify(e)); return value() })
+  on('ui.log', () => value())
+  on('ui.status', () => value())
+  on('fs.exists', (_: any, e: any) => { if (isBroken) throw new Error('EACCES'); return value(files.has(norm(e.path))) })
+  on('fs.read', (_: any, e: any) => value(files.get(norm(e.path))))
+  on('fs.write', (_: any, e: any) => { files.set(norm(e.path), e.text); return value() })
+  on('fs.rename', (_: any, e: any) => { files.set(norm(e.to), files.get(norm(e.from))!); files.delete(norm(e.from)); return value() })
   return said
 }
 const disk = (files: Map<string, string>) => ({ fs: {
   exists: async (f: string) => files.has(f), read: async (f: string) => files.get(f), write: async (f: string, t: string) => { files.set(f, t) },
   rename: async (a: string, b: string) => { files.set(b, files.get(a)!); files.delete(a) },
 } })
-const start = ($: any) => $.session.start({ isInteractive: true, source: 'startup' })
+const start = ($: any) => $.session.start({ isInteractive: true, source: 'startup', cwd: '/p' })
 const run = async ($: any, args: string) => String((await $.command.run({ command: 'auto-clear', args, origin: { kind: 'user' } })).text)
 
 const failed = new Map<string, string>()
@@ -119,8 +121,7 @@ test('a damaged record stops the mod, is kept, and does not break the start', as
   expect(JSON.parse(files.get(FILE)!).stopped.why).toContain('damaged') // also for the next start
 })
 test('an unreadable record stops the mod', async ($, on) => {
-  world(on, new Map())
-  on('fs.exists', { path: FILE }, () => { throw new Error('EACCES') })
+  world(on, new Map(), true)
   await start($)
   expect(await run($, 'status')).toContain('auto-clear is off')
 })

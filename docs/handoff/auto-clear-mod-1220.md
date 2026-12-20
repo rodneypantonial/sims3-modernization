@@ -376,3 +376,9 @@ To save context: read this section and `hooks/auto-clear.ts` only. Do not read `
 3. Live, Haiku, `MODE=acceptEdits`, fresh run folders: `autoreal` with a loop for a PASS record; a new scenario where the stub handoff skill makes the same loop again (duplicate) for the self-stop, then a restart in the same folder that must still be off
    and must not ask; the `*/1` run above; one PreToolUse refusal in the handoff turn, to prove that `deny` reaches the mod.
 4. Refresh the trial copy if no session has loaded it, else use a new folder. Until then the trial copy is for supervised use only.
+
+## State 13: outcome counters and self-stop BUILT (thirteenth agent, 2026-12-20)
+Built as designed in State 12: `hooks/record.ts` (checks, record file, status text) and the calls in `hooks/auto-clear.ts`. `tsc` clean, 11 of 11 unit tests pass, `claude plugin validate` passes.
+- Record: `~/.claude/projects/<project>/auto-clear/attempts.json`. A damaged file is kept as `.bad-<time>` and counts as a self-stop; a file that cannot be read also stops the mod.
+- `$` may be passed past an import only into a `function` declaration (not an arrow function); the unit tests catch this because the module then does not load.
+- New driver scenario `autodup` (forced failure, then a restart); `autoreal` prints the status and the record, `IDLE=<s>` sets the quiet time after `/handoff`.

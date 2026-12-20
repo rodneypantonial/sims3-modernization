@@ -148,9 +148,11 @@ export function update($: any, file: string, change: (rec: Rec) => void): Promis
   return run
 }
 /** Puts the attempt in; a failed one stops the mod in this project until "/auto-clear on". */
-export const save = ($: any, file: string, a: Attempt) => update($, file, rec => {
-  const i = rec.attempts.findIndex(x => x.at === a.at && x.session === a.session)
-  if (i < 0) rec.attempts.push(a)
-  else rec.attempts[i] = a
-  if (a.result === 'fail') rec.stopped = { at: new Date().toISOString(), why: a.why ?? 'a check failed' }
-})
+export function save($: any, file: string, a: Attempt): Promise<Rec> {
+  return update($, file, rec => {
+    const i = rec.attempts.findIndex(x => x.at === a.at && x.session === a.session)
+    if (i < 0) rec.attempts.push(a)
+    else rec.attempts[i] = a
+    if (a.result === 'fail') rec.stopped = { at: new Date().toISOString(), why: a.why ?? 'a check failed' }
+  })
+}

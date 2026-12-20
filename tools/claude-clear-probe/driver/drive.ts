@@ -15,6 +15,7 @@ if (existsSync(cwd)) throw new Error(`${cwd} exists: give a new folder`)
 const mod = join(dirname(import.meta.dirname), 'mod')
 mkdirSync(join(cwd, '.claude/skills/handoff'), { recursive: true })
 writeFileSync(join(cwd, '.claude/skills/handoff/SKILL.md'), '---\nname: handoff\ndescription: Probe handoff.\n---\nReply with exactly: HANDOFF-RAN $ARGUMENTS\nUse no tools.\n')
+if (scenario === 'autodup') writeFileSync(join(cwd, '.claude/skills/handoff/SKILL.md'), '---\nname: handoff\ndescription: Probe handoff.\n---\nCall CronCreate (load it with ToolSearch if needed) exactly once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Then reply with exactly: HANDOFF-RAN\n')
 writeFileSync(join(cwd, 'wait.cjs'), "const s=+process.argv[2];setTimeout(()=>{console.log('waited',s);require('fs').writeFileSync('waited-'+s,'')},s*1000)\n")
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC_MODEL)/.test(k)))
@@ -129,6 +130,21 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     const live = join(memory, 'handoff-live.md')
     say(`handoff-live.md:\n${existsSync(live) ? readFileSync(live, 'utf8') : 'MISSING'}\nMEMORY.md:\n${readFileSync(join(memory, 'MEMORY.md'), 'utf8')}`)
   },
+  // The stub /handoff makes the loop a second time: the mod must stop itself, also after a restart
+  async autodup() {
+    await type('Use CronCreate (load it with ToolSearch if needed) once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Then reply OK.')
+    if (!(await until('cleared', () => clears() > 0, 200))) return shot()
+    await until('stopped itself', () => existsSync(record) && !!JSON.parse(readFileSync(record, 'utf8')).stopped, 120)
+    shot(); stop(); await sleep(3000)
+    const n = asks(), boots = count('session.start')
+    p = start(['--plugin-dir', mod])
+    await until('second start', () => count('session.start') > boots, 60); await sleep(3000); shot()
+    await turn('Reply with the word PONG.'); await sleep(30000)
+    say(`after the restart: asks ${asks() - n} (want 0), clears ${clears()} (want 1)`)
+    await ask('/auto-clear status', false)
+    say(`attempts.json:\n${readFileSync(record, 'utf8')}`)
+    await ask('/auto-clear on', false); say(`stopped after on: ${JSON.stringify(JSON.parse(readFileSync(record, 'utf8')).stopped)} (want undefined)`)
+  },
   // Case 10: real hook, real handoff skill, a loop and a running agent
   async autoreal() {
     fakeStatus('## Standing')
@@ -136,11 +152,13 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await type('Use CronCreate (load it with ToolSearch if needed) once: cron "' + (process.env.CRON ?? '7 3 * * *') + '", recurring true, prompt "CRON-PROBE: reply with the word TICK". Then: ' + agentPrompt(90))
     if (!(await until('cleared', () => clears() > 0, 240))) return shot()
     await until('handoff turn done', () => { const r = rows(); return r.slice(r.findLastIndex(x => x.what === 'session.end') + 1).some(x => x.what === 'turn.complete' && !x.data.agentId) }, 180)
-    await sleep(60000); shot()
+    await sleep(+(process.env.IDLE ?? 60) * 1000); shot()
     await ask('Call CronList. Reply with the id and prompt of every loop it shows, and name the background agent from before the clear.')
     say(`clears ${clears()} (want 1), lost notice ${/handoff did not run/.test(screen())} (want false)`)
     say(`STATUS.md ${statSync(join(cwd, 'STATUS.md')).size} bytes, archives ${archives().length} (want 1)`)
     await turn('Use the Bash tool to run: npm run build . Reply with the error text if it is refused.') // the guard is on
+    await ask('/auto-clear status', false)
+    say(`attempts.json:\n${readFileSync(record, 'utf8')}`)
     for (const s of states()) { const j = JSON.parse(s); say(`state: session ${j.session} savedAt ${j.savedAt} live ${j.liveAt === Date.parse(j.savedAt)} loops ${JSON.stringify(j.loops.map((l: any) => [l.id, l.prompt]))} lost ${j.lostLoops.length} agents ${j.agents.length}`) }
     say(`handoff-live.md:\n${readFileSync(join(memory, 'handoff-live.md'), 'utf8')}`)
   },
@@ -331,6 +349,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
 }
 const fakeStatus = (first: string) => writeFileSync(join(cwd, 'STATUS.md'), `# Status\n\n${first}\n- Standing rule.\n\n## Now\n\n` + Array.from({ length: 12 }, (_, i) => `### 2026-01-${12 - i + 10} 10:00 UTC, topic ${12 - i}\n${`- fact ${12 - i} holds. `.repeat(110)}\n\n`).join('') + '## After v0.3.6\n- Later task.\n')
 const readStatus = () => readFileSync(join(cwd, 'STATUS.md'), 'utf8')
+const record = join(dirname(memory), 'auto-clear/attempts.json')
 const archives = () => readdirSync(join(cwd, '.claude')).filter(f => f.startsWith('status-archive'))
 const clears = () => count('session.end', d => d.reason === 'clear')
 const calls = () => count('command.run', d => d.command === 'clear' && d.origin.kind === 'plugin')
