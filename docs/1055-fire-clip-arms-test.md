@@ -39,6 +39,8 @@ Reasons for the changes from the first draft: (1) the fix now splits react repai
 - "Non-brave Sim ends >= min m from the fire and is out of Fire!!! for 2 samples" (the fix agent's expectation) is not an automatic check: brave / firefighter traits are not read. Humans read the per-Sim ticks.
 - Dead Sims cannot be revived in a job; two jobs = two loads limit the bias. 2 s ticks are the resolution floor.
 
+- Counter meaning (fix agent, bugfix/fireclip-stuck-1220 @b97524cd61, reported, not verified here): flee also counts flees over EA's own successful plan, so flee + ring > 0 does not prove a stuck Sim was repaired; stay now means no flee place and EA's plan left as is (expect stay > 0 only when no safe place exists). The HOLLOW and "stay not rare" rules are unchanged; read stuck seconds, not the counters, for benefit.
+
 ### Pre-mortem
 - sim_where on a dying Sim errors: row has err, gone only with ghost / not in_world.
 - room_full until hollows in a later round: job FAILs hollow, rerun, not a result.
