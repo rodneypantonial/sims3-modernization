@@ -87,7 +87,6 @@ Ts3Fixes.Fixes+RheEnterHook::EnterHook(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.
 Ts3Fixes.Fixes+RhqHelperHook::ClosestHook(Sims3.Gameplay.Abstracts.RabbitHoleType,Sims3.SimIFace.Vector3)
 Ts3Fixes.Fixes+RoutableCacheHook::RoutableCheck(Sims3.Gameplay.Core.Lot,Sims3.SimIFace.Vector3)
 Ts3Fixes.Fixes+RouteBackoffHook::UfArrive(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.Vector3,float,Sims3.SimIFace.RoutePlanResult&)
-Ts3Fixes.Fixes+RouteBackoffHook::UfGhostCut(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.RoutePlanResult&,bool)
 Ts3Fixes.Fixes+RouteBackoffHook::UfPre(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.RoutePlanResult&)
 Ts3Fixes.Fixes+RrsHook::RemoveHook(Sims3.Gameplay.CAS.SimDescription)
 Ts3Fixes.Fixes+SmWriteHook::WriteHook(Sims3.SimIFace.FastStreamWriter,Sims3.SimIFace.IPersistWriter)

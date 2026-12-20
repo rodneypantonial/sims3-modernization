@@ -4807,6 +4807,16 @@ namespace Ts3Fixes
             int r = SpvPreH(h, pos, mayCheck, recheckBad);
             return r == kSpvRun ? SpvRun(sim, lot, h, pos, addGood) : SpvOf(r);
         }
+        // watchdog (RouteFixes CheckIdle, G4): the sleeping frame holds only the number. No sleep here: the lot's verdicts and the Sim's profile go
+        // into one SpotHold; cached = the verdict cache already answers "routable" for the Sim's spot (profile cacheable).
+        static long SpvHoldFor(Sims3.Gameplay.Actors.Sim sim, Lot lot, out bool cached)
+        {
+            SpotVerdicts v = Verdicts(lot);
+            RouteProfile p = ProfileOf(sim);
+            bool ok;
+            cached = p.Ok && v.Cells.TryGetValue(KeyOf(p, sim.Position), out ok) && ok;
+            return SaveHold.Put(new SpotHold(v, p));
+        }
         static bool? SpotVerdict(Sims3.Gameplay.Actors.Sim sim, Lot lot, SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
         {
             int r = SpvPre(v, p, pos, mayCheck, recheckBad);
