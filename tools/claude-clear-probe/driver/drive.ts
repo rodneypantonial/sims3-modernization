@@ -38,7 +38,7 @@ if (!e.agent_id && e.hook_event_name !== 'SessionEnd') writeFileSync(join(dirnam
 }
 if (scenario === 'autoenv') env.AUTO_CLEAR = '0'
 if (scenario === 'autodefaults') for (const k of ['AUTO_CLEAR_TOKENS', 'AUTO_CLEAR_WINDOW_MS', 'AUTO_CLEAR_RETRY_MS']) delete env[k]
-if (scenario === 'autopermlate') env.AUTO_CLEAR_WINDOW_MS = '40000' // the prompt must come inside the window
+if (scenario === 'autopermlate') env.AUTO_CLEAR_WINDOW_MS = '30000' // the prompt must come inside the window
 if (scenario === 'autocross') env.AUTO_CLEAR_TOKENS = process.env.LIMIT ?? '64000' // above a fresh session, below one that read big.txt
 if (scenario === 'autowindow') delete env.AUTO_CLEAR_WINDOW_MS
 const term = new Terminal({ cols: 140, rows: 45, allowProposedApi: true })

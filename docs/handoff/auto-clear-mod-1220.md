@@ -127,16 +127,16 @@ Runs below are on the code of fb66452a84, Haiku, permission mode `default`. Scen
 | --- | --- | --- | --- |
 | 1 | Full cycle, cron and agent, one clear only | `auto` | pass 1/1 (second run missing) |
 | 2 | Open question, also after it is dismissed | `autoquestion`, `autohold` | pass, `autoquestion` 1/1 (bypass mode), `autohold` 1/1: no clear while the question is open; both then got HOLD and no clear; cleared once answered |
-| 3 | Permission prompt of a background agent, from the start and in the window | `autoperm`, `autopermlate` | pass, `autoperm` 1/1 and `autopermlate` 1/1: state `waiting` logged, no clear for 25 s, cleared after the answer. One earlier `autopermlate` run proved nothing: the prompt came 7 s after the clear (driver timing, fixed) |
+| 3 | Permission prompt of a background agent, from the start and in the window | `autoperm`, `autopermlate` | pass, `autoperm` 1/1: state `waiting` logged, no clear for 25 s, asked again right after the answer. `autopermlate`: 1 run held, but only about 4 s past the planned clear, so weak; window since cut to 30 s, not rerun. An earlier run proved nothing (prompt came after the clear, driver timing) |
 | 4 | Several background agents report after the clear | `autoseveral` | pass 1/1: three agents ran across the clear, all three reports came into the new conversation and the model named them |
 | 5 | Background shell across a clear | `autoshell` | pass 1/1: the shell survives the clear, its notification comes into the new conversation with its output path. The mod need not wait |
 | 6 | Bypass-permissions mode | `MODE=bypassPermissions` with `auto` | pass 1/1, full cycle with cron and agent, mode line seen on screen; also `autoquestion` ran in this mode |
 | 7 | Typed `/clear`: in the window, nothing pending, ours pending | `autotyped` | pass 1/1, all three |
-| 8 | Esc, cancel, off, also while the clear is pending; `AUTO_CLEAR=0` | `autocancel`, `autoenv` | not run |
+| 8 | Esc, cancel, off, also while the clear is pending; `AUTO_CLEAR=0` | `autocancel`, `autoenv` | **FAIL 1/1: Esc in the window does not stop the clear** (see State 4). Pass 1/1: `cancel`, `off`, `AUTO_CLEAR=0` (command not registered, nothing asked). Esc while the clear is pending: no clear, 1/1, but the reason was not read |
 | 9 | Handoff gone, of another session; hook state foreign, missing, stale | `autobad`, `autonohook` | pass 1/1 each, limit crossed and the expected reason shown each time: file gone, marker of another session, hook state of another session, hook state missing, hook state not saved after the last turn |
 | 10 | Real hook and real handoff skill | none | not run on purpose: the hook is being rebuilt on `feature/auto-handoff-v2-1220` |
-| 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran first, the typed prompt after it, no false notice; `autostop` not run |
-| 12 | Default values; type check | `autodefaults`, `autowindow`, `tsc` | not run; by reading, the defaults are 140,000 tokens, 60 s, 10 min |
+| 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran first, the typed prompt after it, no false notice; `autostop` 1/1: Esc in the handoff turn gives the notice with the resume command |
+| 12 | Default values; type check | `autodefaults`, `autowindow`, `tsc` | pass 1/1 each: limit 140k shown and nothing asked at 56k; window 59 s; `tsc` clean for the mod and the probe against the 2.1.353 types (older types give errors). Not run: 10 min retry, a real crossing at 140k, `autocross` (new, untried) |
 
 The scenarios marked "not run" are new and untried: a failure may be the driver's. `autocancel` ends with `/auto-clear on`, because `off` is kept in a store that
 all sessions of the user share. If a run dies after `off`, turn it on again, or the installed mod starts switched off.
@@ -152,3 +152,20 @@ to this exact session id and was saved after the last turn; missing, old or fore
 
 Rerun: copy `tools/claude-clear-probe` to `<scratch>/tools/` and `.claude/mods` to `<scratch>/.claude/`, `npm i` in the driver folder, `node drive.ts <scenario> <new-run-folder>`. Four runs at once worked.
 A shell heredoc that holds the driver's source is refused by the repo's sleep-loop guard; write files with the Write tool.
+
+## State 4: live runs (fourth agent, stopped at the context limit)
+**NOT ready to install.** The table in State 3 holds the results. The mod itself is unchanged since fb66452a84; only the driver changed.
+
+Open fault, case 8: Esc was sent about 10 s before the clear, with an empty prompt and no turn running. The mod did not cancel and cleared on time, although the
+toast and the status line promise "Esc cancels". Likely cause, not confirmed: `session.stop` does not fire when nothing runs. Next: log `session.stop` in the probe,
+then find an event that does see the key, or take Esc out of both texts and name `/auto-clear cancel` only. Rerun `autocancel`. Its "want 0" counts are
+totals for the session, so after the first failure they read 1 although the later steps passed; make them relative.
+
+Left to run: `autocancel` after the fix, `autopermlate` with the 30 s window, `autocross` (under the limit, over it, cleared, over it again), second runs of 1, 7 and 11, case 10 with the new hook.
+Case 1 has a second pass already, in bypass-permissions mode (the case 6 run).
+
+The `off` switch is kept in `~/.claude/plugins/store/auto-clear_inline-<hash>.json` when the mod is loaded with `--plugin-dir`. The file did not exist before the tests; it now
+holds `"off": false`, which is the same as on. An installed copy may use another file name (not checked).
+
+Loading a mod writes about 1 MB of type files to its `.claude-plugin/types`, which git does not ignore here: add an ignore rule before installing.
+Tool notes: `bash` loops with sleep are refused by a guard, and so are deletes in an agent; use a new run folder each time.
