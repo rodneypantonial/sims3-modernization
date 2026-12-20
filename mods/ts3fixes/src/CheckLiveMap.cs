@@ -294,7 +294,6 @@ namespace Ts3Fixes
                 case "feedtreatskittish": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "feedtreatskittishhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "fertilitybuff": return EpLive(typeof(ShFbHook), 0);
-                case "fertilitybuffhh": return EpLive(typeof(ShFbHook), 0);
                 case "fglcensus": return EpJoin(EpLive(typeof(FgpPoolHook), 1), EpLive(typeof(SpkPlaceHook), 2));
                 case "fglinbound": return EpLive(typeof(FibNearbyHook), 0);
                 case "fglropfloor": return EpLive(typeof(FgpPoolHook), 1);
