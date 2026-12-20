@@ -6,7 +6,7 @@
 //   node tools/release/evidence.ts --collect <tag> <queue[=build sha]>...   our verdicts from `verdict.ts --json` into <tag>-ours.json
 //   node tools/release/evidence.ts --self-test
 // Data in docs/data/release-evidence/ (override: EVIDENCE_DIR): <tag>-contributor.json (reviewed; <tag>-contributor-raw.json is never
-// read as evidence), <tag>-ours.json (rows from verdict.ts, written by --collect), <tag>-open-proofs.json, manual-items.json (changes
+// read as evidence), <tag>-ours.json (rows from verdict.ts, written by --collect), <tag>-lenovo.json (verdicts of our second machine, source = PR comment id), <tag>-open-proofs.json, manual-items.json (changes
 // --list cannot see, ignored commits), acceptances.json (explicit human acceptance of an untested fix; agents never add entries), ranges.json
 // ({<tag>: {prev, rel}}; prev/rel args override). Statuses best to worst: ours (a PASS row of ours, full situation), contrib-in-game,
 // decision-step (only the fix's decision step was forced), offline, none. Only ours and contrib-in-game pass on their own; the rest need an
@@ -92,7 +92,9 @@ export function evaluate(i: Inputs) {
       contribPr = c.pr; contribAuthor = c.author;
       cands.push({ st: CONTRIB_STATUS[c.status] ?? 'none', build: c.build, who: c.author, why: `PR #${c.pr} ${c.status}${c.status === 'unclear' ? ' (unclear)' : ''}` });
     }
-    cands.sort((a, b) => RANK.indexOf(a.st) - RANK.indexOf(b.st));
+    // equal status: evidence that is still fresh first, then a known build
+    const age = (b: string | null) => { const ch = isSha(b) ? i.changedSince(b) : null; return !ch ? 1 : [...keys].some(k => ch.has(k)) ? 2 : 0; };
+    cands.sort((a, b) => RANK.indexOf(a.st) - RANK.indexOf(b.st) || age(a.build) - age(b.build));
     // twin without its own entry: the base entry (kFooHousehold -> kFoo) does not test it
     const baseOnly = !cands.length && /hh$/.test([...keys][0] ?? '') && (i.ours.some(o => o.fixes.some(f => norm(f) === [...keys][0].slice(0, -2))) || i.contributor.some(c => c.fixes.some(f => norm(f) === [...keys][0].slice(0, -2))));
     const best = cands[0] ?? { st: 'none' as Status, build: null, who: '', why: baseOnly ? 'covered by base entry only (not tested)' : 'no evidence row' };
@@ -219,9 +221,11 @@ function netDiff(base: string, rel: string, sw: SwInfo): Net {
   const fileRefs = (f: string) => { let v = memo.get(f); if (!v) { try { v = named(show(rel, f)); } catch { v = []; } memo.set(f, v); } return v; };
   return classify(parseDiff(git(['diff', '-w', '-U0', base, rel, '--', ...SRC])), sw, fileRefs);
 }
-// a ours-map entry turns one verdict row into rows for the exact switch ids it proves, at the entry's level and build
+// a ours-map entry turns one verdict row into rows for the exact switch ids it proves, at the entry's level and build; a mapped row
+// proves only those ids (its family name, "fireclip" or an off arm's "showerpeeplan-off", credits nothing)
 export function applyMap(rows: OurRow[], map: MapEntry[]): OurRow[] {
-  return [...rows, ...rows.flatMap(r => map.filter(m => m.queue === r.queue && m.job === r.job).map(m => ({ ...r, fixes: m.switches, level: m.level, build: m.buildSha ?? r.build, source: m.source ?? r.source })))];
+  const mapped = (r: OurRow) => map.some(m => m.queue === r.queue && m.job === r.job);
+  return [...rows.map(r => mapped(r) ? { ...r, fixes: [] } : r), ...rows.flatMap(r => map.filter(m => m.queue === r.queue && m.job === r.job).map(m => ({ ...r, fixes: m.switches, level: m.level, build: m.buildSha ?? r.build, source: m.source ?? r.source })))];
 }
 
 export function gather(tag: string, prevArg?: string, relArg?: string): Inputs {
@@ -230,7 +234,7 @@ export function gather(tag: string, prevArg?: string, relArg?: string): Inputs {
   if (!prev || !rel) throw new Error(`no range for ${tag}: pass <prev> <rel> or add it to ranges.json`);
   const contributor = loadContributor(tag);
   const map = load<MapEntry[]>(`${tag}-ours-map.json`, []);
-  const ours = applyMap(load<{ rows: OurRow[] }>(`${tag}-ours.json`).rows, map);
+  const ours = applyMap([...load<{ rows: OurRow[] }>(`${tag}-ours.json`).rows, ...load<{ rows: OurRow[] }>(`${tag}-lenovo.json`, { rows: [] }).rows], map);
   const sw = releaseSw(prev, rel);
   const since = new Map<string, Set<string> | null>();
   const changedSince = (sha: string) => {
@@ -279,13 +283,14 @@ export function notes(r: ReturnType<typeof evaluate>, proofs: Proof[], acc: Acce
     ...(proofs.length ? ['**Required proofs:**', ...proofs.map(p => `- ${p.id}: ${p.state === 'done' && p.verdict ? p.verdict + (p.source ? ` (${p.source})` : '') : 'OPEN'}`), ''] : []),
   ].join('\n');
 }
+// an expectFail arm reads PASS when the bug shows: it proves the bug, never the fix
 export function collect(tag: string, specs: string[], run: (q: string) => string): OurRow[] {
   return specs.flatMap(sp => {
     const [queue, build] = sp.split('='), b = build ?? null;
     let jobs: any[] = [];
     try { jobs = JSON.parse(run(queue)).jobs ?? []; } catch { /* no output = no rows */ }
     if (!jobs.length) return [{ queue, job: null, kind: 'MISSING', fixes: [], build: b, source: 'verdict.ts --json: no rows' }];
-    return jobs.map(j => ({ queue, job: j.job as string, kind: j.kind as string, fixes: [...new Set([j.switch, ...(j.switches ?? []).map((s: any) => s.sw)].filter(Boolean))] as string[], build: b, scope: 'full' as const, source: 'verdict.ts --json' }));
+    return jobs.map(j => ({ queue, job: j.job as string, kind: (/expectFail/.test(j.suggest ?? '') ? 'EXPECTED-FAIL' : j.kind) as string, fixes: [...new Set([j.switch, ...(j.switches ?? []).map((s: any) => s.sw)].filter(Boolean))] as string[], build: b, scope: 'full' as const, source: 'verdict.ts --json' }));
   });
 }
 const runVerdict = (q: string) => { try { return execFileSync(process.execPath, ['tools/harness/verdict.ts', q, '--json'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 120000, windowsHide: true }); } catch (e: any) { return e.stdout?.toString() ?? ''; } };
@@ -411,7 +416,11 @@ function selfTest() {
   // ours-map
   const mr = applyMap([{ queue: 'q', job: 'j', kind: 'PASS', fixes: ['fam'], build: 'old' }, { queue: 'q', job: 'k', kind: 'PASS', fixes: ['x'], build: null }],
     [{ queue: 'q', job: 'j', switches: ['kFoo'], level: 'ran-on', buildSha: 'abc1234', source: 's' }]);
-  assert.deepEqual(mr.map(r => [r.job, r.fixes.join(), r.level ?? '-', r.build]), [['j', 'fam', '-', 'old'], ['k', 'x', '-', null], ['j', 'kFoo', 'ran-on', 'abc1234']]);
+  assert.deepEqual(mr.map(r => [r.job, r.fixes.join(), r.level ?? '-', r.build]), [['j', '', '-', 'old'], ['k', 'x', '-', null], ['j', 'kFoo', 'ran-on', 'abc1234']]);
+  assert.equal(collect('t', ['q'], () => JSON.stringify({ jobs: [{ job: 'j', kind: 'PASS', switch: 'foobar', suggest: 'none (expectFail arm)' }] }))[0].kind, 'EXPECTED-FAIL', 'before arm is no proof of the fix');
+  assert.notEqual(probs({ ...base(), ours: [o('EXPECTED-FAIL')] }), '');
+  const two2 = evaluate({ ...base(), ours: [{ ...o('PASS'), build: 'aaaaaa1' }, { ...o('PASS'), build: 'bbbbbb2' }], changedSince: sha => new Set(sha === 'aaaaaa1' ? ['foobar'] : []) }).rows[0];
+  assert.deepEqual([two2.build, two2.stale], ['bbbbbb2', 'no'], 'a fresh PASS is preferred over an older stale one');
   // live: PR #1178 (BuffGridTick, BuffGridReuse default True at both ends) must be caught without a manual entry
   const live = (r: string) => { try { git(['cat-file', '-e', r + '^{commit}']); return true; } catch { return false; } };
   if (live('b817d1aa21') && live('c3b4b3e957')) {

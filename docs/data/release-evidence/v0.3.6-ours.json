@@ -977,7 +977,7 @@
   {
    "queue": "v036-save-fade-gaps-1220",
    "job": "sfg-fire-snap-save-steam",
-   "kind": "PASS",
+   "kind": "EXPECTED-FAIL",
    "fixes": [
     "sfg-fire-snap-save-steam"
    ],

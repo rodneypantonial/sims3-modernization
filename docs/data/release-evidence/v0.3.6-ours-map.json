@@ -20,11 +20,13 @@
  {
   "queue": "srm3-rc5-1220",
   "job": "srm3-sf-rc5-steam",
-  "switches": [],
+  "switches": [
+   "save-stack-savehold"
+  ],
   "level": "asserted",
   "buildSha": "f976232868",
   "source": "c3b4b3e957:tools/harness/queues/srm3-rc5-1220.json; repro srm3-savefail-fix; pin ts3fixes.package.v036rc5-steam167 (docs/data/builds.json)",
-  "note": "30 saves, savefail task lines/counters (srm3-scan.ts); save-path fix, not a --list switch"
+  "note": "non-switch item in manual-items.json; 30 saves, 30 savefail lines, savefail_ours must be 0 (session 5)"
  },
  {
   "queue": "srm3-rc5c-1220",
@@ -47,11 +49,13 @@
  {
   "queue": "srm3-rc5c-1220",
   "job": "srm3-sf-rc5-steam",
-  "switches": [],
+  "switches": [
+   "save-stack-savehold"
+  ],
   "level": "asserted",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/srm3-rc5c-1220.json; repro srm3-savefail-fix; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "30 saves, savefail task lines/counters (srm3-scan.ts); save-path fix, not a --list switch"
+  "note": "non-switch item in manual-items.json; 30 saves, 30 savefail lines, savefail_ours must be 0 (session 5)"
  },
  {
   "queue": "srm3-rc5d-1220-ea",
@@ -101,11 +105,13 @@
  {
   "queue": "srm3-rc5d-1220",
   "job": "srm3-sf-rc5-steam",
-  "switches": [],
+  "switches": [
+   "save-stack-savehold"
+  ],
   "level": "asserted",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/srm3-rc5d-1220.json; repro srm3-savefail-fix; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "30 saves, savefail task lines/counters (srm3-scan.ts); save-path fix, not a --list switch"
+  "note": "non-switch item in manual-items.json; 30 saves, 30 savefail lines, savefail_ours must be 0 (session 5)"
  },
  {
   "queue": "v036-ea-buffgrid-rounds-1220",
@@ -160,11 +166,14 @@
  {
   "queue": "v036-ea-v036rc3-0306",
   "job": "v036-hh-stairlanding-ea",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-ea-v036rc3-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-ea169 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-ea-v036rc3-0306",
@@ -208,11 +217,14 @@
  {
   "queue": "v036-ea-v036rc4b-1219",
   "job": "v036-hh-stairlanding-ea",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-ea-v036rc4b-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc4b-ea169 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-ea-v036rc4b-1219",
@@ -238,11 +250,14 @@
  {
   "queue": "v036-ea-v036rc4b-rest-1220",
   "job": "v036-hh-stairlanding-ea",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-ea-v036rc4b-rest-1220.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc4b-ea169 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-ea-v036rc4b-rest-1220",
@@ -300,10 +315,10 @@
   "switches": [
    "kFireClipHh"
   ],
-  "level": "asserted",
+  "level": "ran-on",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/v036-fireclip-rounds-1220-ea.json; repro fire-clip-rounds; pin ts3fixes.package.v036rc5d-ea169 (docs/data/builds.json)",
-  "note": "repro toggles fireclip+firecliphh off/on (ABBA, 10 rounds each) with a per-Sim fire watch; verdict by fire-round-report.ts (docs/1055); kFireClip not in --list"
+  "note": "job PASS only says all rounds ran; the effect verdict is fire-round-report.ts (docs/1055), no recorded result found (session 5). repro toggles fireclip+firecliphh off/on (ABBA, 10 rounds each) with a per-Sim fire watch; verdict by fire-round-report.ts (docs/1055); kFireClip not in --list"
  },
  {
   "queue": "v036-fireclip-rounds-1220-ea",
@@ -311,10 +326,10 @@
   "switches": [
    "kFireClipHh"
   ],
-  "level": "asserted",
+  "level": "ran-on",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/v036-fireclip-rounds-1220-ea.json; repro fire-clip-rounds-2; pin ts3fixes.package.v036rc5d-ea169 (docs/data/builds.json)",
-  "note": "job 2 of the same proof; off/on arms"
+  "note": "job PASS only says all rounds ran; the effect verdict is fire-round-report.ts (docs/1055), no recorded result found (session 5). job 2 of the same proof; off/on arms"
  },
  {
   "queue": "v036-fireclip-rounds-1220",
@@ -322,10 +337,10 @@
   "switches": [
    "kFireClipHh"
   ],
-  "level": "asserted",
+  "level": "ran-on",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/v036-fireclip-rounds-1220.json; repro fire-clip-rounds; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "repro toggles fireclip+firecliphh off/on (ABBA, 10 rounds each) with a per-Sim fire watch; verdict by fire-round-report.ts (docs/1055); kFireClip not in --list"
+  "note": "job PASS only says all rounds ran; the effect verdict is fire-round-report.ts (docs/1055), no recorded result found (session 5). repro toggles fireclip+firecliphh off/on (ABBA, 10 rounds each) with a per-Sim fire watch; verdict by fire-round-report.ts (docs/1055); kFireClip not in --list"
  },
  {
   "queue": "v036-fireclip-rounds-1220",
@@ -333,10 +348,10 @@
   "switches": [
    "kFireClipHh"
   ],
-  "level": "asserted",
+  "level": "ran-on",
   "buildSha": "0e0ae8587e",
   "source": "c3b4b3e957:tools/harness/queues/v036-fireclip-rounds-1220.json; repro fire-clip-rounds-2; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "job 2 of the same proof; off/on arms"
+  "note": "job PASS only says all rounds ran; the effect verdict is fire-round-report.ts (docs/1055), no recorded result found (session 5). job 2 of the same proof; off/on arms"
  },
  {
   "queue": "v036-riskfixes-1220",
@@ -361,11 +376,14 @@
  {
   "queue": "v036-steam-v036rc3-0306",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-0306",
@@ -448,11 +466,14 @@
  {
   "queue": "v036-steam-v036rc3-rerun1-1219",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun1-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun2-1219",
@@ -496,11 +517,14 @@
  {
   "queue": "v036-steam-v036rc3-rerun2-1219",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun2-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun3-1219",
@@ -544,11 +568,14 @@
  {
   "queue": "v036-steam-v036rc3-rerun4-1219",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun4-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun5-srm3-1219",
@@ -583,14 +610,11 @@
  {
   "queue": "v036-steam-v036rc3-rerun5sh-shower-1219",
   "job": "v036-showerpeeplan-off-steam",
-  "switches": [
-   "kShowerPeePlan",
-   "kShowerPeePlanHh"
-  ],
-  "level": "asserted",
+  "switches": [],
+  "level": "ran-on",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun5sh-shower-1219.json; repro showerpeeplan-off; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off arm: log line \"would fill the bladder ... (showerpeeplan off)\" and no \"fills the bladder too\" line (off/on comparison with the fill job)"
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun5sh-stair-1219",
@@ -634,14 +658,11 @@
  {
   "queue": "v036-steam-v036rc3-rerun6sh-1219",
   "job": "v036-showerpeeplan-off-steam",
-  "switches": [
-   "kShowerPeePlan",
-   "kShowerPeePlanHh"
-  ],
-  "level": "asserted",
+  "switches": [],
+  "level": "ran-on",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun6sh-1219.json; repro showerpeeplan-off; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off arm: log line \"would fill the bladder ... (showerpeeplan off)\" and no \"fills the bladder too\" line (off/on comparison with the fill job)"
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun6sh-1219",
@@ -667,14 +688,11 @@
  {
   "queue": "v036-steam-v036rc3-rerun7sh-1219",
   "job": "v036-showerpeeplan-off-steam",
-  "switches": [
-   "kShowerPeePlan",
-   "kShowerPeePlanHh"
-  ],
-  "level": "asserted",
+  "switches": [],
+  "level": "ran-on",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun7sh-1219.json; repro showerpeeplan-off; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off arm: log line \"would fill the bladder ... (showerpeeplan off)\" and no \"fills the bladder too\" line (off/on comparison with the fill job)"
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun7sh-1219",
@@ -697,11 +715,14 @@
  {
   "queue": "v036-steam-v036rc3-rerun7sh-1219",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun7sh-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun7sh-1219",
@@ -724,14 +745,11 @@
  {
   "queue": "v036-steam-v036rc3-rerun8hold-1219",
   "job": "v036-showerpeeplan-off-steam",
-  "switches": [
-   "kShowerPeePlan",
-   "kShowerPeePlanHh"
-  ],
-  "level": "asserted",
+  "switches": [],
+  "level": "ran-on",
   "buildSha": "a77688de25",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc3-rerun8hold-1219.json; repro showerpeeplan-off; pin ts3fixes.package.v036rc3-steam167 (docs/data/builds.json)",
-  "note": "off arm: log line \"would fill the bladder ... (showerpeeplan off)\" and no \"fills the bladder too\" line (off/on comparison with the fill job)"
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix (session 5)"
  },
  {
   "queue": "v036-steam-v036rc3-rerun8sh-shower-1219",
@@ -827,14 +845,11 @@
  {
   "queue": "v036-steam-v036rc4b-1219",
   "job": "v036-showerpeeplan-off-steam",
-  "switches": [
-   "kShowerPeePlan",
-   "kShowerPeePlanHh"
-  ],
-  "level": "asserted",
+  "switches": [],
+  "level": "ran-on",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc4b-1219.json; repro showerpeeplan-off; pin ts3fixes.package.v036rc4b-steam167 (docs/data/builds.json)",
-  "note": "off arm: log line \"would fill the bladder ... (showerpeeplan off)\" and no \"fills the bladder too\" line (off/on comparison with the fill job)"
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix (session 5)"
  },
  {
   "queue": "v036-steam-v036rc4b-1219",
@@ -848,11 +863,14 @@
  {
   "queue": "v036-steam-v036rc4b-1219",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc4b-1219.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc4b-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc4b-1219",
@@ -876,13 +894,23 @@
   "queue": "v036-steam-v036rc4b-rerun1-1220",
   "job": "v036-npcstall-venue-steam",
   "switches": [
-   "kNpcLoopExit",
-   "kNpcStallEnd"
+   "kNpcLoopExit"
   ],
   "level": "asserted",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc4b-rerun1-1220.json; repro npcloopexit-venue; pin ts3fixes.package.v036rc4b-steam167 (docs/data/builds.json)",
   "note": "coordinator: venue job asserts kNpcLoopExit and kNpcStallEnd, code unchanged to c3b4b3e957 (staleness computed by the tool); off/on counters npcloopexit_let_through 0/>0"
+ },
+ {
+  "queue": "v036-steam-v036rc4b-rerun1-1220",
+  "job": "v036-npcstall-venue-steam",
+  "switches": [
+   "kNpcStallEnd"
+  ],
+  "level": "ran-on",
+  "buildSha": "06be150f13",
+  "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc4b-rerun1-1220.json; repro npcloopexit-venue; pin ts3fixes.package.v036rc4b-steam167 (docs/data/builds.json)",
+  "note": "only read back as on; the pass rule asserts npcloopexit_let_through (session 5)"
  },
  {
   "queue": "v036rc4-savematrix-1220",
@@ -1038,7 +1066,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-fire-rerun-1220.json; repro sfg-fire-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap F2/G3 (FrSteps/FrSnap hold); savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "savefade-fire-rerun3-1220",
@@ -1056,7 +1084,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-fire-rerun3-1220.json; repro sfg-fire-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap F2/G3 (FrSteps/FrSnap hold); savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "savefade-fire-rerun4-1220",
@@ -1074,7 +1102,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-fire-rerun4-1220.json; repro sfg-fire-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap F2/G3 (FrSteps/FrSnap hold); savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "savefade-fire-smoke-1220",
@@ -1088,11 +1116,13 @@
  {
   "queue": "savefade-proof-rc5d-1220",
   "job": "sfg-bu-snap-save-steam-rc5d",
-  "switches": [],
+  "switches": [
+   "save-stack-savehold"
+  ],
   "level": "asserted",
   "buildSha": "0e0ae8587e",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-proof-rc5d-1220.json; repro sfg-bu-snap-save; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap BuApproachRest; savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "non-switch item in manual-items.json; AFTER arm: save during the BuApproach snap, savefail_ours must be 0 (session 5)"
  },
  {
   "queue": "savefade-proof-rc5d-1220",
@@ -1110,7 +1140,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-proof-rc5d-1220.json; repro sfg-bu-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap BuApproachRest; savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "savefade-proof-rc5d-1220",
@@ -1119,16 +1149,18 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/savefade-proof-rc5d-1220.json; repro sfg-fire-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap F2/G3 (FrSteps/FrSnap hold); savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "v036-save-fade-gaps-1220",
   "job": "sfg-bu-snap-save-steam-rc5d",
-  "switches": [],
+  "switches": [
+   "save-stack-savehold"
+  ],
   "level": "asserted",
   "buildSha": "0e0ae8587e",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/v036-save-fade-gaps-1220.json; repro sfg-bu-snap-save; pin ts3fixes.package.v036rc5d-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap BuApproachRest; savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "non-switch item in manual-items.json; AFTER arm: save during the BuApproach snap, savefail_ours must be 0 (session 5)"
  },
  {
   "queue": "v036-save-fade-gaps-1220",
@@ -1146,7 +1178,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/v036-save-fade-gaps-1220.json; repro sfg-bu-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap BuApproachRest; savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "v036-save-fade-gaps-1220",
@@ -1155,7 +1187,7 @@
   "level": "asserted",
   "buildSha": "29f5ab69c0",
   "source": "bugfix/fire-pen-ticks-1220:tools/harness/queues/v036-save-fade-gaps-1220.json; repro sfg-fire-snap-save; pin ts3fixes.package.v036rc5c-steam167 (docs/data/builds.json)",
-  "note": "save-fade gap F2/G3 (FrSteps/FrSnap hold); savefail_ours counters, before/after arms; code fix, not a --list switch"
+  "note": "BEFORE arm (expectFail): its PASS proves the bug, not the fix; never link (session 5)"
  },
  {
   "queue": "v036-ea-rc1-0306",
@@ -1169,11 +1201,14 @@
  {
   "queue": "v036-ea-rc1-0306",
   "job": "v036-hh-stairlanding-ea",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a58c273ca2",
   "source": "worktree copy (rc1/rc2 queue file):tools/harness/queues/v036-ea-rc1-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc1-ea169 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-ea-rc1-0306",
@@ -1196,11 +1231,14 @@
  {
   "queue": "v036-ea-v036rc2-0306",
   "job": "v036-hh-stairlanding-ea",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "ea43014937",
   "source": "worktree copy (rc1/rc2 queue file):tools/harness/queues/v036-ea-v036rc2-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc2-ea169 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-ea-v036rc2-0306",
@@ -1223,11 +1261,14 @@
  {
   "queue": "v036-steam-rc1-0306",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "a58c273ca2",
   "source": "worktree copy (rc1/rc2 queue file):tools/harness/queues/v036-steam-rc1-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc1-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-rc1-0306",
@@ -1268,11 +1309,14 @@
  {
   "queue": "v036-steam-v036rc2-0306",
   "job": "v036-hh-stairlanding-steam",
-  "switches": [],
+  "switches": [
+   "kStairWaitEndHhMinutes",
+   "kStairWaitEndHhPassMinutes"
+  ],
   "level": "asserted",
   "buildSha": "ea43014937",
   "source": "worktree copy (rc1/rc2 queue file):tools/harness/queues/v036-steam-v036rc2-0306.json; repro stairwaitendhh-landing; pin ts3fixes.package.v036rc2-steam167 (docs/data/builds.json)",
-  "note": "off/on arms with counters 9549/9550 (stairwaitendhh); switch kStairWaitEndHh is not in --list and the repro does not name the listed kStairWaitEndHhMinutes/PassMinutes, so no listed id is claimed"
+  "note": "repro stairwaitendhh-landing, real stair jam, off arm then on arm: on arm 9549 >= 1 = the walk-through fired; StairDup82.cs reads both values only there. The switch itself, kStairWaitEndHh, ships False (session 5)"
  },
  {
   "queue": "v036-steam-v036rc2-0306",

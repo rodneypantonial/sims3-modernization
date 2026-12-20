@@ -1,4 +1,14 @@
 {
- "items": [],
+ "items": [
+  {
+   "release": "v0.3.6",
+   "id": "save-stack-savehold",
+   "title": "Save path: no class of ours stays on a sleeping stack frame (SaveHold tokens, docs/1016)",
+   "names": [
+    "SaveHold"
+   ],
+   "note": "General save path and the BuApproach snap only. The fire half (FrSteps/FrSnap) is the open proof fire-save-half."
+  }
+ ],
  "ignoreCommits": []
 }
