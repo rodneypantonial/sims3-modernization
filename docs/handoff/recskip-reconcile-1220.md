@@ -62,3 +62,9 @@ Processes started by me: none running (build finished).
 - Native asi source unchanged (clouded-test.h only), so the staged set recskip-reconcile-1220-steam167 stays valid.
 - repros.json: recskip repros moved before the sweep-* block (interaction-sweep-report self-check requires the sweep block last).
 - saveMatrix job sv-savematrix-recskip-rec added to the queue (gate rule 25: CloudedSave*.cs touched); dry-run green.
+
+## Copy-fail refusal (bugfix/recskip-copyfail-refuse-1220, 2026-12-20, Rodney's decision)
+With [Clouded] RecordSkip on, a save that needs the guard's full copy is refused when the copy fails or cannot be armed. Native: strict arm
+(ClIcCarry op 12 id 1) makes SaveInfoHook return 11 after SwKeepCopy == -1 (nothing written, old save whole; counter op 14). Managed: SgKeepWrite
+refuses before the write when armed != 1 (counter fixes-9581, notice kKeepRefused). RecordSkip off: strict 0, unchanged. Not covered: armed but no
+info step reached (res 0) writes already happened. Queue draft: tools/harness/queues/clouding-recskip-copyfail-1220.json (needs a file-lock step).

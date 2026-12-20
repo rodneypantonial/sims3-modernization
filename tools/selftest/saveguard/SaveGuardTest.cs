@@ -34,7 +34,8 @@ namespace Ts3Fixes
     {
         public static int Count() { return Fixes.Rows.Count; }
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
-        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); return op == 12 ? Armed : op == 13 ? KeepRes : -1; }
+        public static uint Strict;   // lo of the last arm (1 = RecordSkip on: a failed copy refuses)
+        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; return op == 12 ? Armed : op == 13 ? KeepRes : -1; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
@@ -78,6 +79,7 @@ namespace Ts3Fixes
         static Dictionary<ulong, List<ObjectGuid>> sCbKept = new Dictionary<ulong, List<ObjectGuid>>();
         static Dictionary<ulong, bool> Sail;
         static int[] sC = new int[10000];
+        static bool RsOnV; static bool RsOn() { return RsOnV; }
         static int[] PatchCounters() { return sC; }
         static uint Lo(ulong v) { return (uint)v; }
         static uint Hi(ulong v) { return (uint)(v >> 32); }
@@ -576,6 +578,20 @@ namespace Ts3Fixes
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear();
             Ok(SgKeepWrite(false, "save", ea) == 0 && Notices.Count == 2 && Notices[1] == CloudedSaveGuardCore.kKeepFailed && Logged(": copy failed write=0"), "copy failed: written, told");
             CloudedIc.KeepRes = 1; Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "copy failed: tried again at the next save");
+            // RecordSkip on: a copy that fails refuses the save (Rodney 2026-12-20); RecordSkip off: the cases above, unchanged
+            Reset(); RsOnV = true; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); int rf0 = sC[9581];
+            Ok(SgKeepWrite(false, "save", ea) == 11 && CloudedIc.Strict == 1 && sC[9581] == rf0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepRefused && Logged(": copy failed write=0"), "record skip on: a failed copy refuses the save, counted, told");
+            CloudedIc.KeepRes = 1; Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "record skip on: the next save copies again and is written");
+            Reset(); RsOnV = true; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.Armed = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581];
+            Ok(SgKeepWrite(false, "save", ea) == 11 && Did() == "carry12,notice" && sC[9581] == rf0 + 1 && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kKeepRefused && Logged("REFUSED, no full copy could be armed"), "record skip on: no copy armed, refused before the write");
+            CloudedIc.Armed = 1; SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "record skip on: tried again at the next save");
+            Reset(); RsOnV = false; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581];
+            Ok(SgKeepWrite(false, "save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && Notices[1] == CloudedSaveGuardCore.kKeepFailed, "record skip off: a failed copy is written and told, as before"); CloudedIc.KeepRes = 1;
+            Ok(CloudedSaveGuardCore.KeepRefused(true, 1, -1) && !CloudedSaveGuardCore.KeepRefused(false, 1, -1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 2) && !CloudedSaveGuardCore.KeepRefused(true, 1, 0)
+                && CloudedSaveGuardCore.KeepRefusesUnarmed(true, -1) && CloudedSaveGuardCore.KeepRefusesUnarmed(true, 0) && !CloudedSaveGuardCore.KeepRefusesUnarmed(false, -1) && !CloudedSaveGuardCore.KeepRefusesUnarmed(true, 1), "record skip: the refusal rules");
             // Save As: no old save of that name, the file loaded stays as it was
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
