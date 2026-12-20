@@ -539,21 +539,50 @@ namespace Ts3Fixes
                 if (!walked) PatchCounters()[kSjcStopped]++;
                 return walked ? kStYes : kStNo;
             }
+            // The grace sleeps inside SjcBegin: the frames over it hold the token only (docs/873).
             int JigStart(Sim sim, Route r, out long h)
             {
                 h = 0;
-                SjcCase j = new SjcCase();
+                long jt = SaveHold.Put(new SjcCase());
+                bool keep = false;
+                try
+                {
+                    int s = JigBegin(sim, r, jt);
+                    keep = s == kStWalk;
+                    if (keep) h = jt;
+                    return s;
+                }
+                finally { if (!keep) SaveHold.Drop(jt); }
+            }
+            int JigBegin(Sim sim, Route r, long jt)
+            {
                 bool hit = false;
-                try { hit = SjcBegin(sim, r, j); }
-                catch (ResetException) { SjcUnignore(r, j); throw; }
+                try { hit = SjcBegin(sim, r, jt); }
+                catch (ResetException) { JigUndo(r, jt, false); throw; }
                 catch (Exception e)
                 {
                     SjcError(e);
-                    try { if (j.Ignored.Count > 0) { SjcUnignore(r, j); r.PlanResult = j.Saved; } } catch (Exception) { }  // the game's answer
+                    JigUndo(r, jt, true);  // the game's answer
                 }
-                if (!hit) return kStNext;
+                return JigAnswer(jt, hit);
+            }
+            void JigUndo(Route r, long jt, bool plan)
+            {
+                try
+                {
+                    SjcCase j = SaveHold.Get<SjcCase>(jt);
+                    if (j == null || (plan && j.Ignored.Count == 0)) return;
+                    SjcUnignore(r, j);
+                    if (plan) r.PlanResult = j.Saved;
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { }
+            }
+            int JigAnswer(long jt, bool hit)
+            {
+                SjcCase j = SaveHold.Get<SjcCase>(jt);
+                if (!hit || j == null) return kStNext;
                 if (j.Step == SocialJigClipCore.kKeep) return j.InJig ? kStEa : kStNext;
-                h = SaveHold.Put(j);
                 return kStWalk;
             }
             void JigEnd(Route r, long h)

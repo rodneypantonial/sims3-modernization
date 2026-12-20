@@ -60,7 +60,7 @@ for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrSta
 putsInStart += [...(body(bu, 'BuApproach', /\n\s+static int BuApproach\(Sim sim, Route r, BuCase k\)/) ?? '').matchAll(/SaveHold\.Put\(/g)].length;
 check(puts === putsInStart && puts >= 7, `BlockedUse.cs: ${puts} Put calls, ${putsInStart} in Start helpers`);
 // group F2: the sleeping frames of reachuse2 hold tokens, not our classes (the old TryResolve overload is frozen-copy only)
-for (const h of ['RaStart'])
+for (const h of ['RaStart', 'JigStart', 'JigBegin'])
   check(!own.test(body(bu, h, new RegExp(`\\n\\s+(int|long) ${h}\\(`)) ?? 'ReachResult'), `${h}: no class of ours in the frame`);
 const ra = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'ReachAssist.cs'), 'utf8');
 for (const h of ['RaResolveHeld'])
