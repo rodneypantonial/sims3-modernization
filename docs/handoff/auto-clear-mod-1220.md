@@ -484,3 +484,29 @@ Review of the two commits of State 15: no fault found in the `/clear` guard or i
 3. Live, in a scratch copy as in State 3: `autoreal` (needs `REPO`), `autocancel`, and two new driver scenarios: `/clear` typed in the retry pause with a slow SessionEnd hook, and an agent that starts a shell during the handoff turn. Better also a typed `/compact` and a dismissed `/resume` list.
    `TS3W.exe` was running at this stop: one scenario at a time.
 4. Only then back up and update the installed copy, as in State 15 point 2. First measure in a scratch project whether a changed copy reloads in a running session: if it does, the update reaches the live session at once.
+
+## State 17: unit and first live proofs, NOT installed (seventeenth agent, stopped at the context limit, 2026-12-20)
+Mod code unchanged since 824da20fc6. The installed copy is untouched.
+
+| Check | Result |
+| --- | --- |
+| `tsc`, mod and probe | pass |
+| Unit tests | 17 of 17. New: `tests/late-task.test.ts` (whole late-task sequence). With `addLate()` switched off it fails |
+| `autolateshell` (new): agent starts a shell during the handoff turn | 1 of 1: the shell id was added to the file, one clear, one request |
+| `autopauseclear` (new): `/clear` typed in the retry pause, SessionEnd hook of 28 s | 1 of 1: 0 requests in the new conversation. Control with the State 14 mod: 1 request, so the test does catch the fault |
+| `autopausecompact` (new), `autoreal`, `autocancel` | in the chain below, not read at this stop |
+| `autoswap` (new): does a running session take a changed copy of an installed plugin | written, NOT run |
+
+Test limit: the test engine takes no new session id from a mocked `session.load`, so the mock answers `skip: 'bottom'`, which means that the mod let the clear through.
+
+**Running at this stop**, hidden, one scenario at a time, about 25 min from 09:30 UTC. `S` = `C:/Users/rodne/AppData/Local/Temp/claude/s/250455787481/scratchpad/ac17`.
+`S/out/chain3.txt` ends with `ALLDONE`. Order: `pcold`, `cc1`, `ccold`, `ar1`, `ca1`, `ls3`, `pc3`, `cc2`; output of each in `S/out/<name>.txt`.
+`pcold` and `ccold` use the State 14 mod and are expected to fail.
+
+**Next**
+1. Read only `grep -hE "want|TIMEOUT|VOID|VERDICT" S/out/<name>.txt | cut -c1-200`. In `autoreal` the last Bash call may time out (State 10): driver, not mod. After `ca1` the last line of the screen must show the mod on, since the on/off value is shared.
+2. After `ALLDONE`, run from the main checkout: `node tools/harness/detach.ts --out S/out/chain4.txt --cwd S -- node S/run2.cjs S sw1:autoswap`. The runner sets `TERM`: without it the trust prompt draws `>` and the driver stops.
+   It adds a marketplace `ts3-swap-probe` to the user-wide `known_marketplaces.json` (enables nothing). Its "after /reload-plugins" step is the control: that one must show the new copy, else the run proves nothing.
+3. If all pass: back up the installed `auto-clear` folder outside `~/.claude/trial-mods/auto-clear-1220`, copy from the commit, verify by hash (the line endings may differ). If `autoswap` shows that a running session reloads by itself, not while an attempt is pending in `attempts.json`.
+
+Leftovers: the folder `S`, entries of its runs in `~/.claude/projects`, trust entries in `~/.claude.json`.
