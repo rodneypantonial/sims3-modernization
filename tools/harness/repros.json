@@ -378770,6 +378770,358 @@
     ]
   },
   {
+    "id": "clouding-worldquit-reset-sv",
+    "bug": "docs/405 §10.1: per-world re-cloud state (EP-venue queue sEvrQueue, its in-flight lot, lot-limit take-outs) outlived a world quit; the next world or save load of the same session re-clouded lots of the old session",
+    "fix": "ts3fixes CloudedBorn.cs EvrReset and the per-world resets at world quit (lane bugfix/lotlimit-takeout-1220, 6ef3c2339 + 2012733a0)",
+    "save": "menu",
+    "area": "clouding",
+    "note": "Session 1: new game SV, Play, the EP venue lot 0x7D6F001A00D62480 is handed to its re-cloud (6272) and still waits (6273/6274 0) when the game is saved and quit to the main menu. Session 2: the save is loaded (no new-game EA placement, so no ep-venue queue of its own: cloudedborn logs mark skipped world). The in-play re-cloud trigger is off, so any rise of 6272 in session 2 is a hand from the old session: must stay 0 for 150 s (60 s limit plus 60 s given back). HOLLOW when the venue lot was never handed or its re-cloud ended before the save. No household Sim is named.",
+    "expect": "session 2: 6272 does not rise in 150 s of normal speed; no ep-venue recloud answer, lot-limit take-out or recloud route-cancel line after the save load (read in the job log); scriptErrorsMax 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "done",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "refused",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6274]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 200
+          }
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue lot was never handed to the re-cloud job",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "the job waits while paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "diag: who holds the job slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-quitstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-quitstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: quitstate lot=0x0{16} at=0 "
+            }
+          ],
+          "everyS": 1,
+          "maxS": 3,
+          "hollow": "a drop was already open; that case is clouded-save-during-pageout-sv"
+        },
+        "note": "the lot waits, no drop open"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended before the save",
+        "args": {
+          "name": "done",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended before the save",
+        "args": {
+          "name": "refused",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6274]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-WqReset"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save while the venue re-cloud is handed and waits (session-1 state the quit must drop)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu with the venue re-cloud still in flight"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-WqReset.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "session 2: the save load of the same game session"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not hand lots, so 6272 can only rise for a re-cloud queue"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "handed2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 150,
+        "note": "longer than the 60 s limit plus 60 s given back of a left-over hand"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "handed2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          },
+          "atMost": 0
+        },
+        "note": "no lot of session 1 handed in session 2"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "back to the menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-WqReset"
+          ]
+        }
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
