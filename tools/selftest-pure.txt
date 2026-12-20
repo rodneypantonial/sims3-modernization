@@ -271,7 +271,7 @@ tools/harness/focus-game.ts SLOW
 tools/harness/frame-lead.ts SLOW
 tools/harness/freeze-report.ts SLOW
 tools/harness/g3-report.ts SLOW
-tools/harness/game-exe.ts SLOW
+tools/harness/game-exe.ts TIMING
 tools/harness/gate2-report.ts SLOW
 tools/harness/hitch-ab.ts SLOW
 tools/harness/hitch-attr-report.ts SLOW
@@ -339,7 +339,7 @@ tools/harness/wait-report.ts SLOW
 tools/harness/wake-report.ts SLOW
 tools/harness/watch-stalk-report.ts SLOW
 tools/harness/watch.ts SLOW
-tools/harness/waitfor.ts SLOW
+tools/harness/waitfor.ts TIMING
 tools/harness/weather-stats.ts SLOW
 tools/ilpatch-convert.ts SLOW
 tools/jit-exit-census.ts SLOW
@@ -362,7 +362,7 @@ tools/player/build-kit-ab.ts SLOW
 tools/portal-answer-check.ts SLOW
 tools/probe/g11-check.mjs SLOW
 tools/release-defaults-check.ts SLOW
-tools/release/pre-gate.ts SLOW
+tools/release/pre-gate.ts TIMING
 tools/report-crash.ts SLOW
 tools/satb-ic-classes.ts SLOW
 tools/script-leak-scan.ts SLOW
@@ -554,7 +554,7 @@ tools/harness/audit/lint-timing.ts PURE
 tools/harness/audit/lint-repro.ts PURE
 tools/harness/audit/lint-save.ts PURE
 tools/harness/audit/lint-flake.ts PURE
-tools/harness/audit/lint-machine.ts SLOW
+tools/harness/audit/lint-machine.ts TIMING
 tools/harness/run-mutants.ts TIMING
 tools/counter-slots.ts TIMING
 tools/harness/fold-queue.ts TIMING
