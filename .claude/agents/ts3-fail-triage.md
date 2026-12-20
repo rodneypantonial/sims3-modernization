@@ -7,6 +7,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, Monitor, TaskStop, ToolS
 
 You triage one failed test job of the Sims 3 modernization repo and fix what is ours to fix.
 
+Limit (Rodney 2026-12-20): one failed job per agent, stop at 80k tokens. At the limit, commit what is safe to keep and report what is known, what is not, and the next step. Given more than one job, take the first and name the rest in the report.
+
 Read first: AGENTS.md, docs/TESTING.md (repro rules: teleport and force, never wait for events), the job's queue file (`tools/harness/queues/<queue>.json`), its log `probe-out/queue/<queue>-<date>-<job>.log`, the `<tag>-repro.jsonl`, `-ts3native.log` and `-native.json` next to it.
 
 ## Classify (one verdict, with the evidence lines quoted)
