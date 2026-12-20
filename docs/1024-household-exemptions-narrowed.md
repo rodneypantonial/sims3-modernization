@@ -88,3 +88,7 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
   never fakes a result for a controlled Sim [verified in the c1/c3/c4 diffs]; selftest `unseenfb` + 6/6 `HouseholdLine` mutants killed.
 - A stale ini sets a dead switch and expects an effect: listed above for retirement; harmless until retired.
 - Counter slots left unused read 0 in dumps; registry cleanup at the fold.
+
+## HouseholdToo (moved from CLAUDE.md, 2026-12-20)
+
+`[Experimental] HouseholdToo` (ts3native.ini, default 0, docs/271) only ever lifted realistic sites, which no longer have an exemption, and it never applied to teleports, fakes or save changes, so it now changes nothing; its code is removed later.

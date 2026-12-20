@@ -1,6 +1,6 @@
 ---
 name: ts3-lean
-description: Small job with a known file list - a check, a small fix or a doc edit, under 25 tool calls and 80k tokens. The task must give files with line ranges, the needed facts, the limits and the report format. Starts without CLAUDE.md files, skills and MCP tools. Not for searching, RE, builds, game runs or merges.
+description: "Small check, fix or doc edit with a known file list, under 25 tool calls and 80k tokens. Give files with line ranges, facts, limits, report format: it starts without CLAUDE.md, skills and MCP. Not for searching, RE, builds, game runs or merges."
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash
 omitClaudeMd: true
