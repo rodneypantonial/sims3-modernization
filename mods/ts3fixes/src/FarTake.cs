@@ -216,6 +216,7 @@ namespace Ts3Fixes
                         ulong from = t.L != null ? t.L.LotId : t.Lot;
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
+                        if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhHomeOut[t.Id] = true;   // gap2-rerun7: unloaddesimhomewake may wake it once its home is in
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);

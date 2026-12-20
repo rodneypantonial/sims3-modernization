@@ -123,6 +123,11 @@ namespace Ts3Fixes
         // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && wasOut;"]
         // mutant: ["home wake: only after the home was out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && !homeOut;"]
         public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut, bool wasOut) { return noPh && on && homeId != 0 && !homeOut && wasOut; }
+        // gap2-rerun7 (claims-tied 12-20: Molly French taken as a visitor from a lot that went out, her own home never out, never woken):
+        // a take from another lot than the home starts as "was out" (the home is not what keeps it held); a take from the home itself
+        // waits for a real out -> in (rerun5 loop guard).
+        // mutant: ["home wake: a take from the home itself counts as out","return homeId != 0 && fromId != homeId;","return homeId != 0;"]
+        public static bool VisitorTake(ulong homeId, ulong fromId) { return homeId != 0 && fromId != homeId; }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the

@@ -342695,10 +342695,11 @@
             "age_days",
             "job",
             "rel"
-          ]
+          ],
+          "placeholder": true
         },
         "max": 3000,
-        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+        "note": "every held NPC has a Sim, one body per resident, nobody lost; placeholder: a far-Sim T4 hold with its own Sim.Placeholder counts as present, noted (gap2-rerun7: Gunther Goth, Agnes Crumplebottom farsimt4 placeholders)"
       },
       {
         "cmd": "reflect_call",
