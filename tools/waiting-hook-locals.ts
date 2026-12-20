@@ -215,13 +215,15 @@ export function parseAllow(txt: string): { allow: { id: string; type: string; re
   }
   return { allow, errors };
 }
+/** The compiler numbers closure classes per module (<>c__DisplayClass395), so the number moves whenever other code changes: match closures by outer class + method, not by number. */
+export const stableType = (t: string) => t.replace(/<>c__DisplayClass\d+(_\d+)?/g, '<>c__DisplayClass*');
 export type Result = { checked: Method[]; violations: string[]; allowed: string[]; known: string[]; bad: Set<string> };
 /** Discovery + type rule + allow list. A violation is a finding no allow line covers; an allow line that matches nothing is one too. */
 export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result {
   const { allow, errors } = parseAllow(allowTxt); const violations = [...errors], allowed: string[] = [], known: string[] = [], bad = new Set<string>();
   const set = discoverSet(a); const sset = new Set(set); const used = new Set<number>();
   for (const m of set) for (const f of inspect(a, m, sset)) {
-    const k = allow.findIndex((x) => m.id.startsWith(x.id) && x.type === f.type);
+    const k = allow.findIndex((x) => m.id.startsWith(x.id) && stableType(x.type) === stableType(f.type));
     const line = `${m.id}: ${f.kind} ${f.type} (${f.why})`;
     if (k >= 0) { used.add(k); allowed.push(line); } else { bad.add(m.id); if (baseline?.has(m.id)) known.push(line); else violations.push(line); }
   }

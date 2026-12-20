@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadStandalone } from '../../managed-callgraph.ts';
-import { check } from '../../waiting-hook-locals.ts';
+import { check, stableType } from '../../waiting-hook-locals.ts';
 import { analyze } from '../../waiting-hook-sleep.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
@@ -28,6 +28,19 @@ if (!r.violations.some((v) => /BadStack.*stack/.test(v))) fail('BadStack must be
 if (!r.violations.some((v) => /BadArg.*arg/.test(v))) fail('BadArg must be found as an argument');
 if (!check(pa, 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC\n').violations.some((v) => /proof is required/.test(v))) fail('an allow line without a proof must fail');
 if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches nothing\n').violations.some((v) => /matches nothing/.test(v))) fail('a stale allow line must fail');
+
+// Closure allow lines match by method + closure class, not by the compiler's number (it shifts with unrelated code).
+{
+  const cv = r.violations.filter((v) => v.includes('Planted::BadClosure(')).join('\n');
+  const ct = /local (\S+<>c__DisplayClass\S*) \(closure/.exec(cv)?.[1];
+  if (!ct) fail('closure type of BadClosure not found: ' + cv);
+  const shifted = ct!.replace(/DisplayClass\d+/, 'DisplayClass9999');
+  const p = ' # fixture: proof that this frame is never saved asleep';
+  const hits = (txt: string) => check(pa, txt).violations.some((v) => v.includes('Planted::BadClosure(') && v.includes('(closure'));
+  if (hits('allow Ts3Fixes.Planted::BadClosure ' + shifted + p)) fail('a shifted closure number must still match its allow line');
+  if (!hits('allow Ts3Fixes.Planted::BadDelegate ' + ct + p)) fail('a closure in another method must not match');
+  if (stableType('A+<>c__DisplayClass12_3') !== stableType('A+<>c__DisplayClass7')) fail('stableType');
+}
 
 // Sleep triage (tools/waiting-hook-sleep.ts) on a synthetic callgraph: direct sleep, sleep through an override, no sleep, unresolved call.
 {
