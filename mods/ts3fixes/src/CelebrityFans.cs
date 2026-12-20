@@ -58,7 +58,9 @@ namespace Ts3Fixes
 
         // One scope for both fixes (HhSharedCore.Scope): the base switch for every pair, household and selected Sims too
         // (docs/1024 §1; the hh switch is dead). Counts go / exempt / would in the slots given.
-        static bool CfGo(Sim a, Sim b, string sw, string swHh, int goSlot, int exemptSlot, int wouldSlot, bool saveData)
+        static bool CfGo(Sim a, Sim b, string sw, string swHh, int goSlot, int exemptSlot, int wouldSlot) { return CfGoScope(a, b, sw, goSlot, exemptSlot, wouldSlot, false); }
+
+        static bool CfGoScope(Sim a, Sim b, string sw, int goSlot, int exemptSlot, int wouldSlot, bool saveData)
         {
             bool on = ShortcutOn(sw);  // docs/1024 §1: EA bug fixes, household pairs too; swHh is dead
             int scope = HhSharedCore.Scope(true, true, IsPlayerSim(a) || IsPlayerSim(b), on, CelebrityFansCore.HhGate(on, saveData));  // saveData: household pairs exempt
@@ -85,7 +87,7 @@ namespace Ts3Fixes
             if (owner == null) return false;
             bool queued = actor.InteractionQueue.HasInteractionOfType(ReactionInteraction.Singleton);
             if (!CelebrityFansCore.WaitStale(true, queued, !queued && CfOnCelebrity(actor, owner))) return false;
-            if (CfGo(owner, actor, "celebwaitreact", "celebwaitreacthh", 8280, 8281, 8282, true)) c.RemoveSimFromWaitingToReactList(actor);
+            if (CfGoScope(owner, actor, "celebwaitreact", 8280, 8281, 8282, true)) c.RemoveSimFromWaitingToReactList(actor);
             return true;
         }
 
@@ -112,7 +114,7 @@ namespace Ts3Fixes
                 try
                 {
                     if (target == null || !CelebrityFansCore.AskTest(Sim.SignAutographTest(target, AutographType.Individual))) return ea;
-                    return CfGo(a, target, "autographfan", "autographfanhh", 8284, 8285, 8286, false);
+                    return CfGo(a, target, "autographfan", "autographfanhh", 8284, 8285, 8286);
                 }
                 catch (Exception) { PatchCounters()[8288]++; return ea; }
             }
@@ -131,7 +133,7 @@ namespace Ts3Fixes
                         Sim fan = ask.Actor, star = ask.Target;
                         bool gone = star == null || star.HasBeenDestroyed || !star.InWorld;
                         if (fan != null && CelebrityFansCore.FollowEnds(ask.AutographType == AutographType.Individual, gone, !gone && star.SimInRabbitHolePosture)
-                            && CfGo(fan, star, "autographfan", "autographfanhh", 8287, 8285, 8286, false))
+                            && CfGo(fan, star, "autographfan", "autographfanhh", 8287, 8285, 8286))
                         {
                             fan.AddExitReason(ExitReason.CanceledByScript);  // EA's loop ends and runs its FailSequence
                             return;
