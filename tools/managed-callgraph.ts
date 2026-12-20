@@ -1340,3 +1340,18 @@ else if (cmd === 'hostdata') {
 } else if (cmd === 'bindkeys') {
   for (const k of bindKeys()) console.log(`${k.hash}\t${k.id}\t${k.key}`);
 } else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | subtypes <type>... | dispatch [--csv out] | hostdata [--out f] | bindkeys | --self-check');
+
+// ---------- call shape for stack simulation (tools/waiting-hook-locals.ts) ----------
+/** Parameter types, this-flag and return type of a call/newobj token (MethodDef, MemberRef, MethodSpec, StandAloneSig); owner = declaring type text. */
+export function callSig(a: Asm, tok: number): { params: string[]; hasThis: boolean; ret: string; owner: string; name: string } {
+  const tt = tok >>> 24, ti = tok & 0xffffff;
+  if (tt === 0x2b) { const [mt, mi] = decodeCi('MethodDefOrRef', tbl(a, 0x2b)[ti - 1][0]); return callSig(a, ((mt === 6 ? 0x06 : 0x0a) << 24) | mi); }
+  if (tt === 0x06) { const m = a.methods[ti - 1]; return { params: splitTop(m.params), hasThis: !(m.flags & 0x10), ret: m.ret, owner: m.type.full, name: m.name }; }
+  if (tt === 0x11) { const [bp] = blob(a, tbl(a, 0x11)[ti - 1][0]); const s = methodSig(a, bp); return { params: splitTop(s.params), hasThis: !!(a.buf[bp] & 0x20), ret: s.ret, owner: '', name: 'calli' }; }
+  const r = tbl(a, 0x0a)[ti - 1]; const [pt, pi] = decodeCi('MemberRefParent', r[0]); const [bp] = blob(a, r[2]); const s = methodSig(a, bp);
+  return { params: splitTop(s.params), hasThis: !!(a.buf[bp] & 0x20), ret: s.ret, owner: pt === 6 ? a.methods[pi - 1].type.full : tdorName(a, pt, pi), name: str(a, r[1]) };
+}
+/** Base type name of a TypeDef as written in its metadata (e.g. System.Object, System.ValueType, System.Enum), '' when none. */
+export function baseName(t: TypeDef): string { if (!t.extendsCi) return ''; const [bt, bi] = decodeCi('TypeDefOrRef', t.extendsCi); if (!bi) return ''; return tdorName(t.asm, bt, bi); }
+/** Rendered type of a field/MemberRef field token. */
+export const fieldTokType = (a: Asm, tok: number): string => resolveFieldToken(a, tok).type;
