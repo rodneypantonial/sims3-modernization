@@ -395,3 +395,6 @@ Trial copy `~/.claude/trial-mods/auto-clear-1220/auto-clear` refreshed from this
 
 Not proven: the counts of refusals and firings live; a prompt over 1000 characters live (Rodney's present loop has 218); a lost loop live (unit test only); Opus; a real 140k crossing.
 Known limits: a duplicate made after the `/handoff` turn is not seen; a loop deleted in a UI during the clear counts as lost and stops the mod, and so would a recurring loop that expires in that window.
+
+Loop firing (`autoreal`, `CRON='*/1 * * * *'`, `IDLE=200`, 1 run): record PASS, and the loop fired three times in the new conversation (07:28:27, 07:29:27, 07:30:27), 40 s after the `/handoff` turn for the first time.
+So the loop does run on after a clear; the tick missing in State 10 fits the busy session. None of the three fell between the handoff request and the end of `/handoff`, so the firing count stayed 0.
