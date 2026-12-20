@@ -77,13 +77,29 @@ namespace Ts3Fixes
                 return c;
             }
 
+            // RELEASE RULE 12-21 (Rodney): the v0.3.6 rebuild rule (BuffGridTickCore, docs/1040) failed its forced test (bgf-forced), so the live hook is the
+            // v0.3.5 rule again (fold every call onto one queued rebuild). BuffGridTickCore and ChangedHook_v035 stay for the offline test and the SsRemap.
             public void ChangedHook(SimInfo info)
             {
                 sSelf = this; sOrigCalled = false;
                 if (sRunning || !sBuffGridTickReady || !ShortcutOn("buffgridtick")) { ChangedOrig(info); return; }
-                try { Core().Changed(info); }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kBgtFailed]++; if (sOrigCalled) throw; ChangedOrig(info); }  // our fault: the game's own rebuild; its own throw goes on as it was
+                int[] c = PatchCounters();
+                sInfo = info;
+                if (TaskAlive(sTask)) { c[kBgtFolded]++; return; }
+                c[kBgtQueued]++;
+                sTask = Simulator.AddObject(new LoopTask(RunV035));
+            }
+
+            static void RunV035()
+            {
+                SimInfo i = sInfo;
+                sInfo = null; sTask = ObjectGuid.InvalidObjectGuid;
+                Sims3.Gameplay.UI.HudModel hm = Sims3.Gameplay.UI.Responder.Instance == null ? null : Sims3.Gameplay.UI.Responder.Instance.HudModel as Sims3.Gameplay.UI.HudModel;
+                if (i == null || hm == null) return;
+                sRunning = true;
+                try { hm.UpdateSimInfo(i, SimUpdateContext.BuffsChange); }  // -> SimDisplay.OnBuffsChanged -> ChangedHook, which passes it on while sRunning
+                catch (Exception) { PatchCounters()[kBgtFailed]++; }
+                finally { sRunning = false; }
             }
 
             static void Run()
