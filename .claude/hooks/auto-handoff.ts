@@ -4,7 +4,8 @@
 // committed in the last 6 h. On SessionStart source "clear" it prints a <=5 line additionalContext pointing at that file plus the
 // newest READ-FIRST handoff memory; on any start, one more line if the saved handoff belongs to another claude process. Never blocks or fails: every error is swallowed, exit 0.
 // Open agents and loops (full prompts) are carried across /clears by id in memory/auto-handoff-state.json. Stop's live background_tasks and
-// session_crons win over the transcript. Only the owning claude process writes: not a subagent, "claude -p" or a second terminal.
+// session_crons win over the transcript. Loops of a process that ended stay listed as NOT RUNNING
+// until recreated, deleted or expired. Only the owning claude process writes: not a subagent, "claude -p" or a second terminal.
 //   Registered in .claude/settings.json (Stop, SessionEnd, SessionStart; timeout 20), resolved via the git common dir like the other hooks.
 //   node .claude/hooks/auto-handoff.ts --self-check
 // Only the main checkout's session writes (transcript dir == main project slug); agents in worktrees have other slugs and are skipped.
@@ -17,33 +18,81 @@ import { createInterface } from 'node:readline';
 
 export const MAIN_SLUG = 'C--Users-rodne-IdeaProjects-sims-3-modernization';
 // Prompts and messages stay readable: only the secret values are cut from them, not the whole text.
-const KEY = String.raw`(?:token|secrets?|passw(?:or)?ds?|passphrase|(?:api|access|private)[ _-]?key)(?:[_-]?(?:access|key|value))*`;
+const MARK = '[secret removed]';
+const PASS = String.raw`(?:db|database|user|admin|root|sql|mysql|mariadb|pg|postgres|mongo|redis|smtp|mail|email|ftp|ssh|ldap|proxy|login|auth)[_-]?pass`; // a bare "pass" is mostly a test count
+const KEY = String.raw`(?:token|secrets?|passw(?:or)?ds?|passphrase|pwd|\b${PASS}|(?:api|access|private|account)[ _-]?key)(?:[_-]?(?:access|key|value))*`;
 const VALUE = String.raw`(?:\\?"(?:\\.|[^"\\\n])*"?|\\?'(?:\\.|[^'\\\n])*'?|\S+)`; // a quote that never closes runs to the end of the line
-const OPAQUE = String.raw`(?:\S{16,}|(?=\S*[\d=])(?=\S*[a-z])\S{8,})`; // not an ordinary word
-const PLAIN = '(?!-|(?:a|an|the|to|and|or|for|from|in|on|at|as|if|when|with|not|no|never|now|only|still|also|flag|option|set|unset|stored|read|used|needed|required|missing|wrong|invalid|valid|expired|empty|correct|gone|ok)\\b)';
-const SECRET_VALUE = new RegExp([
-  String.raw`gh[pousr]_\w+|github_pat_\w+|\b(?:AKIA|ASIA)[0-9A-Z]{8,}|\bsk-[\w-]{8,}|\bxox[a-z]-[\w-]{8,}|\bxapp-[\w-]{8,}|hooks\.slack\.com/services/\S+`,
-  String.raw`\bgl[a-z]{1,6}-[\w-]{16,}|\bnpm_[a-z0-9]{30,}|\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]*)?`,
-  String.raw`-----BEGIN[\s\S]*?(?:-----END[^-]*-----|$)`, // no END: the key was cut off, so the rest is key
-  String.raw`authorization["'\\]*\s*[:=]\s*(?:\\?["']?(?:basic|bearer|token|digest)\s+\S+|${VALUE})`,
-  String.raw`\b(?:basic|bearer)\s+${OPAQUE}|tokens["'\\]*\s*[:=]\s*${OPAQUE}`,
-  String.raw`${KEY}["'\\*]*\s*[:=]{1,2}>?\s*${VALUE}|${KEY}\s+(?:is|was):?\s+${PLAIN}${VALUE}|--[\w-]{0,40}?${KEY}\s+${PLAIN}${VALUE}`,
-  String.raw`(?<=:\/\/)[^\s\/@]*:[^\s\/]*(?=@)`, // scheme://user:password@host
+const FORMATS = [ // known by their look alone
+  /gh[pousr]_\w+|github_pat_\w+|\bsk-[\w-]{8,}|\bxox[a-z]-[\w-]{8,}|\bxapp-[\w-]{8,}|hooks\.slack\.com\/services\/\S+/gi,
+  /\bgl(?:pat|rt|dt|cbt|ptt|ft|soat|oas|agent|imt|ffct)-[\w-]{16,}|\bnpm_[a-z0-9]{30,}|\beyJ[\w-]{8,}\.[\w-]+(?:\.[\w-]*)?/gi,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{8,}|\b[srp]k_(?:live|test)_\w{8,}|\bAIza[\w-]{20,}|\bhf_[A-Za-z0-9]{16,}|\bSG\.[\w-]{10,}\.[\w-]{10,}/g,
+  /-----BEGIN[\s\S]*?(?:-----END[^-]*-----|$)/gi, // no END: the key was cut off, so the rest is key
+];
+const KEYED = new RegExp([
+  String.raw`(?<key>(?:--[\w-]{0,40}?)?(?:authorization|tokens|${KEY}))(?<sep>["'\\*]*\s*[:=]{1,2}>?\s*\**(?:\\?["']?(?:basic|bearer|token|digest)\s+)?|\s+(?:(?:is|was)(?:\s+now)?:?\s+)?)(?<val>${VALUE})`,
+  String.raw`\b(?<scheme>basic|bearer)\s+(?<cred>\S+)`,
 ].join('|'), 'gi');
+// $VAR, ${VAR}, $env:VAR, %VAR%, $(command), <placeholder>, our own mark. What follows a delimiter is checked on its own.
+const REF = /^(?:\$\(|\$\{\{|\$(?:env:)?[a-z_]\w*(?![^&,;|\]}"'`\\@])|\$\{(?:env:)?\w+(?:\}(?![^&,;|\]}"'`\\@])|:?\?)|%\w+%(?![^&,;|\]}"'`\\@])|<[\w -]+>|\[secret(?: removed\])?)/i;
+const WORD = /^(?:none|null|nil|undefined|true|false|yes|no|a|an|the|to|and|or|for|from|in|on|at|as|if|when|with|not|never|now|only|still|also|flag|option|string|set|unset|stored|read|used|needed|required|optional|missing|wrong|invalid|valid|expired|empty|correct|gone|ok|unchanged|same|hidden|redacted|removed|todo|auth)$/i;
+
+/** Looks random. In prose only this counts, so "the password is hunter2" stays: no rule tells it from "the token is rc1219b". */
+function opaque(v: string): boolean {
+  if (v.length < 8 || /\.\w{1,4}$/.test(v)) return false; // file name
+  const n = (re: RegExp) => (v.match(re) ?? []).length;
+  if (!v.includes('/') && n(/\d/g) > 1 && /[a-z]/.test(v) && /[A-Z]/.test(v) && !/^[A-Z][a-z]{2,}\d+/.test(v)) return true;
+  if (v.length < 16 || !/^[\w+/=.~-]+$/.test(v)) return false;
+  return (n(/[a-z][A-Z]/g) > 2 && /\d|[A-Z]{2}|=$/.test(v)) || (n(/\d/g) > 3 && !/(?:^|[-_/.])[a-z]{3,}(?=[-_/.]|$)/.test(v));
+}
+
+/** Is the value after this key a literal secret, not a reference or an ordinary word? */
+function isSecret(key: string, sep: string, raw: string, after: string): boolean {
+  const v = raw.slice(0, 1000).replace(/^[\\"'`(*]+/, '').replace(/[\\"'`)*.,;:!?]{1,20}$/, '');
+  if (!/[a-z0-9]/i.test(v) || REF.test(v)) return false;
+  const random = v.split(/\s+/).some(opaque);
+  if (/tokens$/i.test(key) || /\n/.test(sep) || /\b(?:is|was)\b/i.test(sep)) return random;
+  const flag = !/[:=]/.test(sep);
+  if (flag && !key.startsWith('--')) return random && /^pass/i.test(key);
+  if (WORD.test(v) || (/pwd$/i.test(key) && /^(?:[/~.]|[a-z]:[\\/])/i.test(v))) return false; // pwd is also a folder
+  if (sep.includes('=') || /^\\?["']/.test(raw)) return true;
+  if (/^[a-z]+(?:[-'’/._][a-z]+)*$/i.test(v)) { // words: a value only when nothing but the next option follows, else prose
+    return !/s$/i.test(key) && !/^[A-Z]+(?:_[A-Z]+)+$/.test(v) && (/["']$/.test(raw) || /^[^\S\n]*(?:\n|$)/.test(after) || (flag && /^\s+[-|&;]/.test(after)));
+  }
+  return !/^\d{1,3}$/.test(v);
+}
+const literal = (v: string) => { const t = v.replace(/^[\\"']+/, ''); return !!t && !REF.test(t) && !WORD.test(t); };
 const CUT = /(…|\.\.\.) ?\[\+\d+ chars\]\s*$/; // Claude Code caps prompts in hook input at 1,000 characters
 const DONE = /^(completed|failed|killed|cancelled|stopped|error)$/i;
 
 export type Launch = { id: string; desc: string; type: string; ts: string; agentId?: string; done: boolean };
 export type Loop = { kind: 'cron' | 'wakeup'; once?: boolean; cron: string; id: string; ts: string; prompt: string };
-export type Scan = { launches: Launch[]; users: string[]; loops?: Loop[]; at?: string };
+/** A loop that died with its claude process and that no later session has recreated yet. */
+export type Lost = Loop & { from: { pid?: number; at: string } };
+/** `made`: every loop created, also when gone again; `dropped`: job ids given to CronDelete, also when it failed (a lost loop has no job). */
+export type Scan = { launches: Launch[]; users: string[]; loops?: Loop[]; at?: string; made?: Loop[]; dropped?: string[]; lost?: Lost[] };
 /** `replaced`: pid of the dead process whose handoff is in auto-handoff-prev.md (0 = unknown); kept only while this owner lives. */
-export type Owner = { session: string; pid?: number; replaced?: number };
+export type Owner = { session: string; pid?: number; procStart?: string; replaced?: number };
 /** Open agents and loops as of transcript time `at`. */
-export type State = { owner: Owner; at: string; agents: Launch[]; loops: Loop[] };
+export type State = { owner: Owner; at: string; agents: Launch[]; loops: Loop[]; lost?: Lost[] };
 
 export const redact = (s: string) => {
   const tail = CUT.exec(s)?.[0] ?? ''; // an open quote must not swallow the mark that says the prompt is cut
-  return s.slice(0, s.length - tail.length).replace(SECRET_VALUE, '[secret removed]') + tail;
+  let t = s.slice(0, s.length - tail.length);
+  for (const re of FORMATS) t = t.replace(re, MARK);
+  t = t.replace(/(?<=:\/\/)(?:[^\s\/@]*:([^\s\/]*)|[^\s\/@:]+)(?=@)/g, (m, pw) => ((pw === undefined ? opaque(m) : literal(pw)) ? MARK : m)); // scheme://user:password@host, scheme://token@host
+  let out = ''; let from = 0;
+  KEYED.lastIndex = 0;
+  for (let m; (m = KEYED.exec(t));) {
+    const g = m.groups!; const end = KEYED.lastIndex;
+    if (g.key ? isSecret(g.key, g.sep, g.val, t.slice(end, end + 40)) : opaque(g.cred)) { out += t.slice(from, m.index) + MARK; from = end; }
+    else KEYED.lastIndex = m.index + (g.key ?? g.scheme).length; // what was read as its value may hold a key itself
+  }
+  t = out + t.slice(from);
+  // curl -u user:password, mysql -p<password>, Cookie: name=value
+  t = t.replace(/(\bcurl\b[^\n|;&]{0,400}?\s(?:-[a-zA-Z]*u\s*|--user[ =]\s*)["']?[^\s:"']*:)([^\s"']+)/g, (m, pre, v) => (literal(v) ? pre + MARK : m));
+  t = t.replace(/(\b(?:mysql|mariadb)[\w-]*\b[^\n|;&]{0,400}?\s-p)(?!\d+:\d)("[^"\n]*"?|'[^'\n]*'?|[^\s"']+)/g, (m, pre, v) => (literal(v) ? pre + MARK : m));
+  t = t.replace(/(?:\bcookie["'\\]*\s*:|--cookie[ =])\s*["']?[^\s=;"']+=[^\s;"']*(?:;\s*[^\s=;"']+=[^\s;"']*)*/gi, (m) => m.replace(/(?<==)[^\s;"']+/g, (v) => (literal(v) ? MARK : v)));
+  return t + tail;
 };
 const clean = (s: string, n: number) => redact(s).replace(/\s+/g, ' ').trim().slice(0, n); // redact first: half a secret no longer matches
 export const pht = (d: Date) => new Date(d.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) + ' PHT';
@@ -64,6 +113,7 @@ export async function scan(path: string, prev: State | null = null): Promise<Sca
   const crons = new Map<string, Loop>(); // CronCreate tool_use id -> call awaiting its result
   const jobs = new Map<string, Loop>((prev?.loops ?? []).filter((l) => l.kind === 'cron').map((l) => [l.id, l])); // job id -> live job
   const dels = new Map<string, string>(); // CronDelete tool_use id -> job id
+  const made: Loop[] = []; const dropped: string[] = [];
   let wake: Loop | null = prev?.loops.find((l) => l.kind === 'wakeup') ?? null;
   let at = prev?.at ?? '';
   let ts = ''; // some replayed lines carry no timestamp: they count as part of the line before
@@ -80,10 +130,10 @@ export async function scan(path: string, prev: State | null = null): Promise<Sca
     if (o.type === 'assistant' && Array.isArray(c)) {
       for (const b of c) if (b?.type === 'tool_use' && b.name === 'CronCreate') {
         crons.set(b.id, { kind: 'cron', cron: String(b.input.cron ?? ''), id: '', ts: o.timestamp ?? '', prompt: String(b.input.prompt ?? '') });
-      } else if (b?.type === 'tool_use' && b.name === 'CronDelete' && !old) dels.set(b.id, String(b.input?.id ?? ''));
+      } else if (b?.type === 'tool_use' && b.name === 'CronDelete' && !old) { dels.set(b.id, String(b.input?.id ?? '')); dropped.push(String(b.input?.id ?? '')); }
       else if (b?.type === 'tool_use' && b.name === 'ScheduleWakeup' && !old) {
         if (b.input?.stop === true) wake = null;
-        else if (b.input?.prompt) wake = { kind: 'wakeup', cron: `wakeup ${b.input.delaySeconds ?? '?'}s`, id: '', ts: o.timestamp ?? '', prompt: String(b.input.prompt) };
+        else if (b.input?.prompt) made.push(wake = { kind: 'wakeup', cron: `wakeup ${b.input.delaySeconds ?? '?'}s`, id: '', ts: o.timestamp ?? '', prompt: String(b.input.prompt) });
       } else if (b?.type === 'tool_use' && b.name === 'Agent' && !old && !byId.has(b.id)) {
         const l: Launch = { id: b.id, desc: clean(String(b.input?.description ?? ''), 80), type: String(b.input?.subagent_type ?? 'general-purpose'), ts: o.timestamp ?? '', done: false };
         byId.set(b.id, l);
@@ -93,7 +143,10 @@ export async function scan(path: string, prev: State | null = null): Promise<Sca
         const txt = typeof b.content === 'string' ? b.content : JSON.stringify(b.content ?? '');
         const cr = crons.get(b.tool_use_id);
         const m = /Scheduled (?:recurring job|(one-shot) task) (\w+)/.exec(txt); // the result, not the input, tells the kind: recurring is optional and defaults to true
-        if (cr && m && !b.is_error && (!old || jobs.has(m[2]))) jobs.set(m[2], { ...cr, id: m[2], ...(m[1] ? { once: true } : {}) });
+        if (cr && m && !b.is_error && (!old || jobs.has(m[2]))) {
+          jobs.set(m[2], { ...cr, id: m[2], ...(m[1] ? { once: true } : {}) });
+          if (!old) made.push(jobs.get(m[2])!);
+        }
         const did = dels.get(b.tool_use_id);
         if (did && !b.is_error && /Cancelled job/i.test(txt)) jobs.delete(did); // failed delete keeps the loop listed
       }
@@ -118,7 +171,7 @@ export async function scan(path: string, prev: State | null = null): Promise<Sca
       }
     }
   }
-  return { launches: [...byId.values()], users: users.map((u) => clean(u, 200)), loops: [...jobs.values(), ...(wake ? [wake] : [])], at };
+  return { launches: [...byId.values()], users: users.map((u) => clean(u, 200)), loops: [...jobs.values(), ...(wake ? [wake] : [])], at, made, dropped };
 }
 
 /** A live list from Stop, or null when it is absent or malformed (then the transcript guess stays). */
@@ -148,6 +201,36 @@ export function settle(s: Scan, inp: any, now: Date): Scan {
   return { ...s, launches, loops };
 }
 
+/** Would this cron line have fired in (from, to]? Local time, like Claude Code. */
+function firedBetween(cron: string, from: number, to: number): boolean {
+  const f = cron.trim().split(/\s+/);
+  if (f.length !== 5) return false;
+  const hit = (field: string, n: number) => field.split(',').some((p) => {
+    const m = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(p);
+    const lo = Number(m?.[1] ?? 0); const hi = Number(m?.[2] ?? (m?.[1] && !m[3] ? lo : 99));
+    return !!m && n >= lo && n <= hi && (n - lo) % Number(m[3] ?? 1) === 0;
+  });
+  for (let t = (Math.floor(from / 60e3) + 1) * 60e3; t <= to; t += 60e3) {
+    const d = new Date(t); const [dom, dow] = [hit(f[2], d.getDate()), hit(f[4], d.getDay()) || hit(f[4], d.getDay() || 7)];
+    if (hit(f[0], d.getMinutes()) && hit(f[1], d.getHours()) && hit(f[3], d.getMonth() + 1) && (f[2] !== '*' && f[4] !== '*' ? dom || dow : dom && dow)) return true;
+  }
+  return false;
+}
+
+/** The lost loops that still have to be recreated: not recreated since, not dropped with CronDelete, not expired. */
+function stillLost(lost: Lost[], s: Scan, now: Date): Lost[] {
+  const back = [...(s.loops ?? []), ...(s.made ?? [])];
+  const text = (l: Loop) => redact(l.prompt).replace(CUT, '');
+  const same = (a: Loop, b: Loop) => { const [x, y] = [text(a), text(b)]; return x === y || (CUT.test(b.prompt) && !!y && x.startsWith(y)) || (CUT.test(a.prompt) && !!x && y.startsWith(x)); };
+  return lost.filter((l) => {
+    if (s.dropped?.includes(l.id)) return false;
+    // The same prompt on another schedule counts, unless that one replaces another lost loop.
+    if (back.some((b) => (b.id && b.id === l.id) || (same(l, b) && (b.cron === l.cron || !lost.some((o) => o !== l && o.cron === b.cron && same(o, b)))))) return false;
+    if (now.getTime() - Date.parse(l.ts || l.from.at) > 30 * 24 * 3600e3) return false; // Claude Code drops a recurring job after 30 days
+    return !(l.once && firedBetween(l.cron, Date.parse(l.from.at), now.getTime()));
+  });
+}
+
 type Env = Record<string, string | undefined>;
 const sdk = (entrypoint: unknown) => /^sdk/.test(String(entrypoint ?? '')); // "claude -p" and the Agent SDK
 
@@ -162,11 +245,23 @@ function processes(sessionsDir: string): any[] {
   return all;
 }
 
+/** Start time of a running process as Claude Code writes it in procStart (Windows file time); '' when unknown, then only the pid counts. */
+function osStart(pid: number): string {
+  if (process.platform !== 'win32') return '';
+  try {
+    return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${Number(pid)}).StartTime.ToFileTimeUtc()`], { encoding: 'utf8', timeout: 3000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch { return ''; }
+}
+const differ = (a?: string, b?: string) => !!a && !!b && a !== b; // an unknown start time never counts as another process
+const sameProcess = (a: Owner, b: Owner) => a.pid === b.pid && !differ(a.procStart, b.procStart);
+
 /** The saved owner is another claude process that still runs. */
 function otherOwner(prev: State | null, pid: number | undefined, all: any[]): boolean {
   const own = prev?.owner.pid;
-  if (!own || own === pid || !all.some((e) => e?.pid === own)) return false;
-  try { process.kill(own, 0); return true; } catch { return false; }
+  const entry = all.find((e) => e?.pid === own);
+  if (!own || own === pid || !entry || differ(prev.owner.procStart, entry.procStart)) return false;
+  try { process.kill(own, 0); } catch { return false; }
+  return !prev.owner.procStart || !differ(prev.owner.procStart, osStart(own)); // a crash leaves the session file; Windows gives the pid to any program
 }
 
 /** Owner to save as, or null when this session must not write. Claude Code gives hooks its pid and entrypoint; "claude -p --resume" shares the main session's id. */
@@ -179,7 +274,8 @@ export function claim(prev: State | null, session: string, sessionsDir: string, 
   const pid = envPid ?? me?.pid ?? (same ? prev?.owner.pid : undefined);
   if (otherOwner(prev, pid, all)) return null;
   if (prev && !same && !me && !(pid && prev.owner.pid === pid)) return null;
-  return { session, pid };
+  const procStart = me?.procStart ?? (prev && prev.owner.pid === pid ? prev.owner.procStart : undefined);
+  return { session, pid, ...(procStart ? { procStart: String(procStart) } : {}) };
 }
 
 export function loadState(file: string): State | null {
@@ -198,6 +294,12 @@ function git(cwd: string, args: string[]): string {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 }
 
+function loopText(l: Loop, before = '', after = ''): string {
+  const prompt = redact(l.prompt);
+  const label = prompt.includes(MARK) ? 'prompt ALTERED (a secret was removed): do not recreate as is, get the original from CronList or the user' : CUT.test(prompt) ? 'prompt (CUT, full text unknown)' : 'full prompt';
+  return `- ${before}${l.once ? 'one-shot ' : ''}${l.kind === 'cron' ? `cron "${l.cron}"` : l.cron}${l.id ? ` job ${l.id}` : ''}, launched ${l.ts ? pht(new Date(l.ts)) : '?'}${after}, ${label}:\n~~~~\n${prompt}\n~~~~`;
+}
+
 export function render(s: Scan, g: { branch: string; head: string; worktrees?: number; recent?: string[] }, now = new Date(), owner?: Owner): string {
   const running = s.launches.filter((l) => !l.done);
   const L = [
@@ -209,9 +311,10 @@ export function render(s: Scan, g: { branch: string; head: string; worktrees?: n
     `## Agents: ${running.length} possibly still running (incl. from before earlier /clears)`,
     ...running.slice(-15).map((l) => `- RUNNING? ${redact(l.desc)} [${l.type}] launched ${l.ts ? pht(new Date(l.ts)) : '?'}${l.agentId ? ' id ' + l.agentId : ''}`),
     '## Active loops (they survive /clear and die when the claude process ends)',
-    ...((s.loops ?? []).length ? (s.loops ?? []).map((l) => `- ${l.kind === 'cron' ? `${l.once ? 'one-shot ' : ''}cron "${l.cron}" job ${l.id}` : l.cron}, launched ${l.ts ? pht(new Date(l.ts)) : '?'}, ${CUT.test(l.prompt) ? 'prompt (CUT, full text unknown)' : 'full prompt'}:\n~~~~\n${redact(l.prompt)}\n~~~~`) : ['- none']),
-    'After /clear: CronList; recreate a missing loop with the same cron and prompt, never two. A one-shot (recurring: false) only if its time has not passed.',
-    ...(owner?.replaced === undefined ? [] : [`Only for claude process ${owner.pid ?? '?'}: loops and agents of the process before it (pid ${owner.replaced || '?'}) died with it; its last handoff: auto-handoff-prev.md`]),
+    ...((s.loops ?? []).length ? (s.loops ?? []).map((l) => loopText(l)) : ['- none']),
+    'After /clear: CronList; recreate a missing loop with the same cron and prompt, never two. A one-shot (recurring: false) only if its time has not passed. An ALTERED or CUT prompt never as is.',
+    ...(s.lost?.length ? ['## Loops of ended claude processes, not recreated yet', 'Recreate each with CronCreate unless CronList shows it. The user stopped it: CronDelete its job id (the error is expected); that removes it here.', ...s.lost.map((l) => loopText(l, `NOT RUNNING: `, `, last seen in claude process ${l.from.pid ?? '?'} at ${l.from.at ? pht(new Date(l.from.at)) : '?'}`))] : []),
+    ...(owner?.replaced === undefined ? [] : [`Only for claude process ${owner.pid ?? '?'}: the process before it (pid ${owner.replaced || '?'}) took its agents down with it; its last handoff: auto-handoff-prev.md`]),
     '## Last user messages (oldest first)', ...s.users.map((u) => `- ${redact(u)}`),
   ];
   return L.join('\n') + '\n';
@@ -237,15 +340,27 @@ export async function save(inp: any, now = new Date(), env: Env = process.env) {
   const prev = loadState(stateFile);
   const owner = claim(prev, String(inp.session_id ?? basename(tp, '.jsonl')), join(dirname(tp), '..', '..', 'sessions'), env);
   if (!owner) return;
-  const s = settle(await scan(tp, prev), inp, now);
+  const takeover = !!prev && !sameProcess(prev.owner, owner);
+  let lost = Array.isArray(prev?.lost) ? prev.lost : [];
+  if (prev && takeover) {
+    // Loops die with their process. Read the end of its transcript too: it may hold changes after the last save.
+    const oldTp = join(dirname(tp), basename(prev.owner.session) + '.jsonl');
+    const last: Scan = oldTp !== tp && existsSync(oldTp) ? await scan(oldTp, prev) : { launches: [], users: [], loops: prev.loops, at: prev.at };
+    const from = { pid: prev.owner.pid, at: last.at || now.toISOString() };
+    lost = [...stillLost(lost, last, now), ...(last.loops ?? []).map((l, i) => ({ ...l, id: l.id || `wakeup-${Date.parse(from.at).toString(36)}${i}`, from }))];
+  }
+  // Lost jobs are scanned too: a resumed session may get its own back, and a live copy has a cut prompt.
+  const s = settle(await scan(tp, prev && { ...prev, loops: [...(takeover ? [] : prev.loops), ...lost.filter((l) => l.kind === 'cron').map(({ from, ...l }) => l)] }), inp, now);
+  if (!liveList(inp.session_crons)) s.loops = s.loops?.filter((l) => !lost.some((x) => x.id === l.id));
+  s.lost = stillLost(lost, s, now);
   mkdirSync(memDir, { recursive: true });
   // A new process starts with empty live lists, so keep what the dead one had.
-  if (prev && prev.owner.pid === owner.pid) owner.replaced = prev.owner.replaced;
+  if (prev && !takeover) owner.replaced = prev.owner.replaced;
   else if (prev && prev.agents.length + prev.loops.length && existsSync(md)) {
     copyFileSync(md, prevMd);
     owner.replaced = prev.owner.pid ?? 0;
   }
-  const state: State = { owner, at: s.at ?? '', agents: s.launches.map((l) => ({ ...l, desc: redact(l.desc) })), loops: (s.loops ?? []).map((l) => ({ ...l, prompt: redact(l.prompt) })) };
+  const state: State = { owner, at: s.at ?? '', agents: s.launches.map((l) => ({ ...l, desc: redact(l.desc) })), loops: (s.loops ?? []).map((l) => ({ ...l, prompt: redact(l.prompt) })), lost: s.lost.map((l) => ({ ...l, prompt: redact(l.prompt) })) };
   replaceFile(stateFile, JSON.stringify(state, null, 1));
   replaceFile(md, render(s, gather(inp.cwd || process.cwd(), inp.hook_event_name === 'Stop'), now, owner));
 }
@@ -275,10 +390,11 @@ export function startText(inp: any, env: Env): string {
   const prev = loadState(join(memDir, 'auto-handoff-state.json'));
   const pid = Number(env.CLAUDE_PID) || undefined;
   const out = inp.source === 'clear' ? [startContext(memDir)] : [];
-  if (prev && pid && otherOwner(prev, pid, processes(join(dirname(tp), '..', '..', 'sessions')))) {
+  const all = processes(join(dirname(tp), '..', '..', 'sessions'));
+  if (prev && pid && otherOwner(prev, pid, all)) {
     out.push(`NOT THE HANDOFF OWNER: auto-handoff.md belongs to another running claude process (pid ${prev.owner.pid}, session ${prev.owner.session}). Loops and agents of this session are not saved there: check CronList and ListAgents, record them in a handoff yourself, and tell the user.`);
-  } else if (prev && pid && prev.owner.pid !== pid && prev.owner.replaced !== undefined) {
-    out.push('auto-handoff.md is from a claude process that has ended. Ignore its pointer to auto-handoff-prev.md: that file is older still.');
+  } else if (prev && pid && !sameProcess(prev.owner, { session: '', pid, procStart: all.find((e) => e?.pid === pid)?.procStart }) && (prev.owner.replaced !== undefined || prev.lost?.length)) {
+    out.push('auto-handoff.md is from a claude process that has ended. Ignore its pointer to auto-handoff-prev.md: that file is older still. Loops that were never recreated are in auto-handoff.md.');
   }
   return out.join('\n');
 }
@@ -457,6 +573,94 @@ async function selfCheck() {
     mkdirSync(join(mem, 'auto-handoff.md.tmp')); mkdirSync(join(mem, 'auto-handoff-state.json.tmp'));
     await run('Stop', 's5', [at(52, U('own temp name'))], none, asEnv(99999999)); assert.match(mdText(), /own temp name/);
     assert.deepEqual(readdirSync(mem).filter((n) => n.includes(`.${me}.`)), []);
+    // Review findings 12-20: every case runs, so one broken fix is reported by name.
+    const tip = { branch: 'm', head: 'a' };
+    const C = ['Qx4', 'fake', 'Vb9'].join(''); const digits = '0123456789'.repeat(3);
+    const loop = (prompt: string): Loop => ({ kind: 'cron', cron: '* * * * *', id: 'j', ts: '', prompt });
+    const local = (t: Date) => [t.getMinutes(), t.getHours(), t.getDate(), t.getMonth() + 1, '*'].join(' ');
+    const cases: Record<string, () => void | Promise<void>> = {
+      '1 references and prose stay': () => {
+        for (const v of ['GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh pr comment 3', 'x --token $TOKEN', 'x --token "${TOKEN}" y', 'the token is loaded from env', 'secrets: none', 'Secrets: never print them', 'Token: see docs',
+          'GH_TOKEN=$(gh auth token) gh pr list', '$env:GH_TOKEN = $env:PERSONAL_TOKEN; gh', 'set TOKEN=%GH_TOKEN%', 'password: ${DB_PASSWORD}', 'curl -H "Authorization: Bearer $TOKEN" https://h/x', '{"token":"${TOKEN}"}',
+          'TOKEN: ${{ secrets.GH_TOKEN }}', 'curl "https://h/?token=$T&page=2"', 'git push https://x-access-token:${GH_TOKEN}@github.com/o/r', 'curl -u "$USER:$PASS" https://h', 'curl -u bob https://h', 'mysql -u root -p"$DB_PASS" db', 'mysql -P3306 -p db',
+          'DB_PASS=$PW', 'PASS=12 FAIL=0, first_pass=true', 'cd x; pwd=/c/Users/bob', 'Cookie: session=$SESSION', 'the cookie: see docs', 'https://rodney@host/x', 'my password manager, the password is now required', 'the password is Argon2id-hashed', 'the token is in TS3W.exe',
+          'global-only-performance-patch', 'pass --token explicitly in each call', 'token == null', 'GH_TOKEN=\nrun the loop', 'the basic infrastructure-as-code setup', 'tokens: cache-read/cache-write split', 'hf_hub_download']) {
+          assert.equal(redact(v), v);
+          assert.match(render({ launches: [], users: [], loops: [loop(v)] }, tip), /full prompt:/);
+        }
+      },
+      '1 altered loop is labelled': () => {
+        const r = render({ launches: [], users: [], loops: [loop('GH_TOKEN=' + X + ' gh pr list')] }, tip);
+        assert.match(r, /ALTERED.*do not recreate as is/i); assert.doesNotMatch(r, /full prompt:/);
+      },
+      '2 token formats and key=value': () => {
+        for (const v of [['sk', 'live', C + C].join('_'), 'AI' + 'za' + C + digits, 'hf' + '_' + C + C, ['S' + 'G', C + C, C + C].join('.'), 'AccountKey=' + C + '==;x', 'DB_PASS=' + C, 'DB_PASS=swordfish', 'MYSQL_PWD=' + C, 'pwd=' + C, 'pwd=swordfish',
+          'curl -s -u bob:' + C + ' https://h', 'curl -ubob:' + C, 'curl --user "bob:' + C + '" https://h', 'mysql -u root -p' + C + ' db', "mysqldump -p'" + C + "' db", 'https://' + C + '@host/x', 'Cookie: session=' + C, 'curl --cookie "a=$A; session=' + C + '"',
+          'my password ' + C, 'password is now ' + C, 'password: swordfish', 'password=swordfish', 'x --password swordfish -v', 'GH_TOKEN="$A-' + C + '"', 'TOKEN=${A:-' + C + '}', 'TOKEN=$T&password=' + C]) {
+          const got = redact(v + '\nafter');
+          assert.ok(!got.includes(C), got.replaceAll(C, '<C>')); assert.doesNotMatch(got, /swordfish/);
+          assert.match(got, /\[secret removed\][^]*\nafter$/); assert.equal(redact(got), got);
+        }
+      },
+      '3 unrestored loops are carried': async () => {
+        const A = 4111111, B = 4222222, D = 4333333; // no such processes
+        const reset = () => { for (const dir of [mem, sess]) rmSync(dir, { recursive: true, force: true }); mkdirSync(sess); };
+        const make = (id: string, job: string, min: number, prompt: string) => [at(min, CC(id, '*/30 * * * *', prompt)), at(min, CR(id, 'Scheduled recurring job ' + job))];
+        const del = (min: number, job: string) => [at(min, CD('x' + min, job)), at(min, CR('x' + min, 'No such job', true))];
+        const go = (pid: number, sid: string, ls: string[], crons?: object[]) => run(crons ? 'Stop' : 'SessionEnd', sid, ls, crons ? { session_crons: crons } : {}, asEnv(pid));
+        const died = async () => { reset(); await go(A, 'la', [...make('a1', 'ja', 1, long), ...make('a2', 'jb', 2, 'other')], [cron('ja'), cron('jb')]); };
+        const q = (min: number) => at(min, U('one question'));
+        const CARRIED = /NOT RUNNING[^\n]*job ja[^\n]*process 4111111/;
+        await died(); proc(B, 'lb'); await go(B, 'lb', [q(10)], []); await go(B, 'lb', [q(10)]);
+        proc(D, 'lc'); await go(D, 'lc', [q(20)], []);
+        assert.match(mdText(), CARRIED); assert.equal(mdText().split(long).length, 2); assert.deepEqual(ids(), ['', '']); // carried, once, not as running
+        assert.match(start('startup', asEnv(A)), /never recreated/);
+        // Recreated (new id): gone; the other one, stopped by CronDelete, too. Neither comes back for the next process.
+        const t5 = [q(20), ...make('a3', 'jn', 21, long), ...del(22, 'jb')];
+        await go(D, 'lc', t5, [cron('jn')]);
+        assert.deepEqual(ids(), ['', 'jn']); assert.doesNotMatch(mdText(), /NOT RUNNING/);
+        await go(D, 'lc', [...t5, at(23, CD('x', 'jn')), at(23, CR('x', 'Cancelled job jn.'))], []);
+        proc(A, 'ld'); await go(A, 'ld', [q(30)], []); assert.doesNotMatch(mdText(), /NOT RUNNING/);
+        // Recreated and deleted again before the first save.
+        await died(); proc(B, 'lb'); await go(B, 'lb', [...make('a3', 'jn', 21, long), at(23, CD('x', 'jn')), at(23, CR('x', 'Cancelled job jn.'))], []); assert.doesNotMatch(mdText(), /job ja/);
+        // Only SessionEnd, no live lists: not listed as running.
+        await died(); proc(B, 'lb'); await go(B, 'lb', [q(10)]); assert.match(mdText(), CARRIED); assert.deepEqual(ids(), ['', '']);
+        // The process restores its own jobs on resume: running again, full prompt kept.
+        await go(B, 'lb', [q(10)], [cron('ja'), cron('jb', 'other')]); assert.doesNotMatch(mdText(), /NOT RUNNING/); assert.equal(st().loops.find((l) => l.id === 'ja')!.prompt, long);
+        // Stopped or created in the dead session after its last save.
+        await died(); writeFileSync(tpOf('la'), [...make('a1', 'ja', 1, long), ...make('a2', 'jb', 2, 'other'), at(4, CD('x4', 'jb')), at(4, CR('x4', 'Cancelled job jb.')), ...make('a5', 'jz', 5, 'late')].join('\n'));
+        proc(B, 'lb'); await go(B, 'lb', [q(10)], []); assert.doesNotMatch(mdText(), /job jb/); assert.match(mdText(), CARRIED); assert.match(mdText(), /NOT RUNNING[^\n]*job jz/);
+        // Expired: a one-shot whose time passed, a loop older than 30 days. A wakeup loop is carried.
+        reset(); const utc = (h: number) => new Date(Date.UTC(2026, 11, 20, h, 30));
+        const one = (id: string, w: Date) => [at(1, CC('o' + id, local(w), 'p ' + id, false)), at(1, CR('o' + id, 'Scheduled one-shot task ' + id))];
+        const ancient = JSON.stringify({ ...JSON.parse(CC('old', '1 * * * *', 'ancient')), timestamp: '2026-11-01T00:00:00Z' });
+        await go(A, 'la', [ancient, at(1, CR('old', 'Scheduled recurring job jold')), ...one('past', utc(2)), ...one('next', utc(4)), at(2, W('w', { delaySeconds: 600, prompt: 'wake loop' }))]);
+        assert.deepEqual(ids(), ['', 'jold,past,next,']);
+        proc(B, 'lb'); await go(B, 'lb', [q(10)], []);
+        assert.doesNotMatch(mdText(), /job (past|jold)/); assert.match(mdText(), /NOT RUNNING[^\n]*job next/); assert.match(mdText(), /NOT RUNNING[^\n]*wakeup/);
+        const wid = /job (wakeup-\w+)/.exec(mdText())![1];
+        await go(B, 'lb', [q(10), ...del(11, wid)], []); assert.doesNotMatch(mdText(), /wake loop/); assert.match(mdText(), /job next/);
+      },
+      '4 owner pid reused': async () => {
+        const other = process.ppid; // alive, but not a claude process started at "1"
+        const owned = async (saved: string | undefined, listed: string | undefined) => {
+          for (const dir of [mem, sess]) rmSync(dir, { recursive: true, force: true });
+          mkdirSync(sess); proc(other, 'pa', { procStart: saved }); await run('Stop', 'pa', [at(1, U('a'))], none, asEnv(other));
+          proc(other, 'pb', { procStart: listed }); proc(me, 'pc'); await run('Stop', 'pc', [at(2, U('b'))], none, asEnv(me));
+          return st().owner.session;
+        };
+        const real = osStart(other) || undefined;
+        assert.equal(await owned(real ?? '5', '7'), 'pc'); // another claude process has the pid now
+        if (real) assert.equal(await owned('1', '1'), 'pc'); // stale session file: the pid is some other program
+        assert.equal(await owned(real, real), 'pa'); // the real owner still holds it
+        assert.equal(await owned(undefined, undefined), 'pa'); // unknown start: pid only
+        await run('Stop', 'pa', [at(3, U('real'))], none, asEnv(other)); assert.match(mdText(), /- real\n/); // and the real session saves
+        rmSync(join(sess, other + '.json')); await run('Stop', 'pa', [at(4, U('unlisted'))], none, asEnv(other)); assert.match(mdText(), /- unlisted\n/);
+      },
+    };
+    const broken: string[] = [];
+    for (const [name, check] of Object.entries(cases)) try { await check(); } catch (e: any) { broken.push(name + ': ' + String(e?.message).slice(0, 300)); }
+    assert.deepEqual(broken, []);
     console.log('auto-handoff self-check ok');
   } finally { rmSync(d, { recursive: true, force: true }); }
 }
