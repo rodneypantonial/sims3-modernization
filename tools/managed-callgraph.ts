@@ -406,6 +406,17 @@ export function ilShape(m: Method): string {
   if (m.flags & ABSTRACT || !m.rva) return 'abstract';
   return ilShapeBody(m.asm, m.asm.buf, rva(m.asm, m.rva));
 }
+/** Local variable types of a method body, as rendered type names (compiler-made temporaries included); [] when none or no body. */
+export function methodLocals(m: Method): string[] {
+  if (m.impl & IC_FLAG || m.flags & PINVOKE || m.flags & ABSTRACT || !m.rva) return [];
+  const a = m.asm, b = a.buf, p0 = rva(a, m.rva);
+  if ((b[p0] & 3) === 2) return [];
+  const lt = b.readUInt32LE(p0 + 8);
+  if (!lt) return [];
+  const [lp] = blob(a, tbl(a, 0x11)[(lt & 0xffffff) - 1][0]); let q = lp + 1; const [n, k] = cuint(b, q); q += k; const ls: string[] = [];
+  for (let i = 0; i < n; i++) { const [t, q2] = sigType(a, q); ls.push(t); q = q2; }
+  return ls;
+}
 // The same for a method body (header, code, exception sections) in any buffer at p0; tokens resolve against a (ilpatch-convert.ts
 // shapes a patched copy of an EA body this way).
 export function ilShapeBody(a: Asm, b: Buffer, p0: number): string {

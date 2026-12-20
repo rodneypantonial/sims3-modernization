@@ -1,0 +1,13 @@
+# Hooks whose frame sits on a Sim's script stack while it waits (a sleep inside the replaced call or a helper that sleeps).
+# No local of our own class, closure, delegate or enumerator type may be on these frames (tools/waiting-hook-locals.ts).
+# Add a hook here when it gets a body that waits; "allow <method prefix> <local type> # reason" for a proven exception.
+Ts3Fixes.Fixes+ScChairHook::RouteHook
+Ts3Fixes.Fixes+ScStoolHook::RouteHook
+Ts3Fixes.Fixes+ScPushHook::PushHook(
+Ts3Fixes.Fixes::ScTakenEarly
+Ts3Fixes.Fixes::NpPass(
+Ts3Fixes.Fixes::TcRoute
+Ts3Fixes.Fixes::CcPlan
+Ts3Fixes.Fixes+SwePortalHook::StartHook(
+Ts3Fixes.Fixes+VenuePickHook::PickHook
+Ts3Fixes.Fixes+VenuePickHook::FindHook
