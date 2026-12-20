@@ -27,3 +27,24 @@ namespace Ts3Fixes
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
     }
 }
+// Sleep triage fixtures (tools/waiting-hook-sleep.ts): Sims3.Fake.Game stands for game methods; the run.ts builds a synthetic callgraph for them.
+namespace Sims3.Fake
+{
+    public static class Game
+    {
+        public static int DirectOrig() { return 0; }
+        public static int ViaOverrideOrig() { return 0; }
+        public static int LeafOrig() { return 0; }
+        public static int DelegatingOrig() { return 0; }
+    }
+}
+namespace Ts3Fixes
+{
+    public static class PlantedSleep
+    {
+        public static int SleepDirect() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.DirectOrig(); return r + c.X; }
+        public static int SleepViaOverride() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.ViaOverrideOrig(); return r + c.X; }
+        public static int NoSleep() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.LeafOrig(); return r + c.X; }
+        public static int Unresolved() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.DelegatingOrig(); return r + c.X; }
+    }
+}
