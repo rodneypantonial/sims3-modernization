@@ -335,3 +335,44 @@ Checked:
 
 Not checked: an interactive `--resume` with the mod, anything in the real checkout. The open points of State 10 stand: a loop firing around the clear, a live guard refusal, a handoff turn at 140k or more, Opus as main model.
 The `.gitignore` line for `.claude/status-archive-*` is only on this branch: on master an archive shows as untracked. Do not commit it.
+
+## State 12: outcome counters and self-stop, DESIGNED, NOT BUILT (twelfth agent, stopped at the context limit, 2026-12-20)
+**No code changed, no test or live run done, trial copy untouched (still State 11: no counters, no self-stop).** Rodney asked for both on 2026-12-20 so the mod can run unattended in his session.
+At ~15:16 PHT the only `claude.exe` (pid 9856) had no `--plugin-dir`, so no session had the trial copy loaded. Check again before overwriting it.
+
+To save context: read this section and `hooks/auto-clear.ts` only. Do not read `drive.ts`, `status-trim.ts` or the type file in full, and do not load `plugin-authoring` again unless needed.
+
+### Found
+- **The tick that was not seen (State 10, run 2) has an explanation, by reading that run's `debug.log` and `probe.log`; not yet confirmed by a new run.** The `*/2` loop was made at 07:00:10 and scheduled
+  (`[ScheduledTasks] scheduled ... for`) for 07:02:28.9, so 29 s of scheduler offset after 07:02:00. At 07:02:09 the driver started its last turn (`git log`), which hung and kept the REPL busy until the end.
+  `next_fire_at` was the same before and after the clear. To confirm: `CRON='*/1 * * * *'`, idle for 3 minutes after the handoff turn, before the CronList question.
+- **`$.store` is shared by all sessions of the user**, also between scratch runs and the trial copy (one file, `~/.claude/plugins/store/auto-clear_inline-<hash>.json`, holds `off`). A self-stop kept there by a scratch run could switch off
+  Rodney's session, and `/auto-clear on` in a scratch run could switch it on again. So keep the self-stop in the per-project record file, not in the store.
+- `classic.Stop` gives `session_crons` with `id, schedule, recurring, prompt, next_fire_at` and `background_tasks`. Prompts are cut at 1000 characters with `... [+N chars]`; the hook's state json has the full (redacted) prompt by loop id.
+- `prompt.submit` has `origin.kind` `scheduled-trigger` and `task-notification` [docs; the second seen live]. `crypto.subtle` and `TextEncoder` exist in a hooks module [docs]. `$.fs.write` makes folders, `$.fs.rename` exists [docs].
+
+### Design [idea]
+- **File:** `<folder of transcriptPath>/auto-clear/attempts.json` = `{ stopped?: { at, why }, attempts: [...] }`, one per project, outside git. Write to a temp file, then rename; run writes one after another.
+  Unreadable file: rename it to `.bad`, stay off and say so. No prompts, agent descriptions or secrets: loops as `id, schedule, recurring, hash`, tasks as `id, type`.
+- **Attempt:** made in `ask()`, with session id, time and tokens before. Saved at `ask()`, again with the "before" lists just before `/clear` (if that write fails, do not clear), and at the end with tokens after.
+  A record without a result that is not the current one counts as unknown ("not finished"), so a crash needs no repair.
+- **Ends without a clear** (own count, not a pass and no self-stop): `cancelled` (Esc, cancel, off, typed `/clear`), `postponed` (session in use, HOLD, a veto of our own `session.load` check, the existing `fail()`). Give the reason.
+- **Checks**, each `pass | fail | unknown | n/a`. Any fail makes the attempt fail; else any unknown makes it unknown; else pass:
+  - `cleared`: fail when `/clear` was called, our check did not refuse it and nobody cancelled, but the session id is the same.
+  - `handoff`: pass when the turn ends with `answer`; fail in `lost()`; unknown when the user stopped it.
+  - `loops`: "before" from the last Stop before the clear, "after" from the last Stop of the `/handoff` turn. Group by prompt hash, not by id, because the skill may make a loop again with a new id. More than before = duplicated.
+    Fewer than before minus successful CronDelete calls = lost, or "prompt changed" when a new loop has the same id or schedule. Schedules of recurring loops must match. A missing one-shot passes only if it was seen firing,
+    is unknown if `next_fire_at` has passed, and fails otherwise. A new loop with another prompt on the same schedule: unknown. A cut prompt also needs the full one from the hook's state (wait up to 30 s for its save), else unknown.
+  - `agents`: pass when listed, `completed` or `failed` in `$.agent.list()`, its notification or `turn.complete` was seen, or TaskStop was called for it. `killed` = fail. No evidence = unknown.
+  - `status`: text of `STATUS.md` before and right after `trimStatus()`: same text, or same `## Standing` and same first `### ` block under `## Now` = pass; no file = n/a; otherwise fail.
+- **Counts per attempt:** refusals (`tool.call` result with `deny`, main session, own turns) and loop firings (`scheduled-trigger` prompts from `ask()` to the end of `/handoff`).
+- **Self-stop:** after a fail set `stopped` in the file and `isOn = false`, then toast, log and a lasting status line with the reason (after `reset()`, which clears the status line). Read `stopped` in `session.start` and again in `ask()`.
+  Only `/auto-clear on` removes it. Unknown: tell, keep running. No loop repair.
+- **Not covered by this design:** a duplicate made in a later turn than `/handoff`; a loop deleted in a UI without CronDelete counts as lost and stops the mod.
+
+### Next
+1. Build it; put the loop, agent and status checks in pure exported functions next to `lacks()`.
+2. Unit tests: pass, lost, duplicated, changed prompt, deliberate delete, unknown, self-stop persists over a second `session.start` (in-memory `fs` hooks). Then `tsc` and `claude plugin validate`.
+3. Live, Haiku, `MODE=acceptEdits`, fresh run folders: `autoreal` with a loop for a PASS record; a new scenario where the stub handoff skill makes the same loop again (duplicate) for the self-stop, then a restart in the same folder that must still be off
+   and must not ask; the `*/1` run above; one PreToolUse refusal in the handoff turn, to prove that `deny` reaches the mod.
+4. Refresh the trial copy if no session has loaded it, else use a new folder. Until then the trial copy is for supervised use only.
