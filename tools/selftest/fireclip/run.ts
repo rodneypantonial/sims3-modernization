@@ -13,3 +13,10 @@ const exe = join(out, 'fireclip-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'FireClipTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'FireClipCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
+// mutant: ["emergency fire lets a brave Sim put out", "if (emergency) return activeFf && selectable;", "if (emergency) return activeFf && selectable || brave;"]
+// mutant: ["a repoman may put out", "if (noPutOut || !isFire) return false;", "if (!isFire) return false;"]
+// mutant: ["a plain Sim puts out", "return brave || activeFf || protector || power;", "return true;"]
+// mutant: ["protector ignored", "return brave || activeFf || protector || power;", "return brave || activeFf || power;"]
+// mutant: ["tile beside the start rejects", "if (px * px + pz * pz < r * r) continue;", ""]
+// mutant: ["line not clamped to the segment", "u = u < 0f ? 0f : (u > 1f ? 1f : u);", ""]
+// mutant: ["line radius ignored", "if (qx * qx + qz * qz < r * r) return true;", "if (qx * qx + qz * qz < 0.01f) return true;"]

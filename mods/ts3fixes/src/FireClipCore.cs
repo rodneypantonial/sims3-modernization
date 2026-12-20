@@ -83,5 +83,35 @@ namespace Ts3Fixes
         {
             return !onFireTile && destFlat + kFleeSlack >= min && destFlat + 0.01f >= fromFlat;
         }
+
+        // Who goes on to put the fire out (ReactToFire.DoHumanReactions / TryToExtinguishFire, decompiled). Emergency fire: only a
+        // selectable active firefighter (it returns TryToExtinguishFire before the walk); everybody else panics. Otherwise: not a
+        // repoman / burglar / mummy, the target is a Fire, and brave, active firefighter, protector (SomeoneToWatchOverMe with another
+        // Sim on the lot who has PromiseToProtect) or a power (daredevil, immune, oddly powerful, blizzard).
+        public static bool PutsOut(bool emergency, bool activeFf, bool selectable, bool isFire, bool noPutOut, bool brave, bool protector, bool power)
+        {
+            if (emergency) return activeFf && selectable;
+            if (noPutOut || !isFire) return false;
+            return brave || activeFf || protector || power;
+        }
+
+        // Fire has no footprint (FireSource.OnCreation disables it), so the planner may route over a burning tile. Cheap guard on the
+        // straight line from the Sim (a, flat) to the flee place (b): a burning tile within r of the line, and not already within r of
+        // the Sim's start, rejects the place. fx/fz hold the flat positions of the live fires.
+        public const float kFlamePathR = 1f;
+        public static bool PathNearFire(float ax, float az, float bx, float bz, float[] fx, float[] fz, float r)
+        {
+            float dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+            for (int i = 0; i < fx.Length; i++)
+            {
+                float px = fx[i] - ax, pz = fz[i] - az;
+                if (px * px + pz * pz < r * r) continue;  // beside the start: the Sim leaves it behind
+                float u = len2 > 0.0001f ? (px * dx + pz * dz) / len2 : 0f;
+                u = u < 0f ? 0f : (u > 1f ? 1f : u);
+                float qx = px - u * dx, qz = pz - u * dz;
+                if (qx * qx + qz * qz < r * r) return true;
+            }
+            return false;
+        }
     }
 }
