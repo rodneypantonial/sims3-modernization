@@ -101,7 +101,7 @@ namespace Ts3Fixes
                     ys = DtnStatic(reg, "kSaleProbabilityFrequencyYValues").GetValue(null) as float[];
                     if (xs == null || ys == null) return;  // EA's constructor would throw: its curve stays
                 }
-                DtnStatic(reg, "sSkillVsSaleChanceCurve").SetValue(null, new Curve(xs, ys));
+                if (on) DtnStatic(reg, "sSkillVsSaleChanceCurve").SetValue(null, new Curve(xs, ys));  // OFF: EA's own curve stays untouched
                 if (on) sDtnConsignSkill++; else sDtnConsignEa++;
             }
             catch (Exception) { sDtnErrors++; }
