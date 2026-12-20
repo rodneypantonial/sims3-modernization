@@ -82,6 +82,7 @@ const ARGS: Record<string, string[]> = {
   'tools/harness/story-day.ts': [],
   'tools/harness/story-fuzzer.ts': [],
   'tools/harness/stuck-rule.ts': [],
+  'tools/harness/gen-fire-rounds.ts': ['--check'], // generator selftest, no writes
   'tools/hook-sites.ts': ['--check'],          // own self-check, then every native address must be in docs/68
   'tools/probe/g11-check.mjs': [],
   'tools/probe/vcache-check.mjs': [],
@@ -483,6 +484,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
   'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+  'tools/selftest/waitinglocals/run.ts': 300, // call graph of the real Ts3Fixes.dll + csc fixture: 81 s alone 2026-12-20 (TIMEOUT twice at the 60 s default, retry alone included), x3
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 
