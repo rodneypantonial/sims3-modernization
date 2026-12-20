@@ -35,9 +35,9 @@ export function openChrome(urls: string[], profile: string) {
     const exe = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
       .map((d) => d && join(d, 'Google/Chrome/Application/chrome.exe')).find((f) => f && existsSync(f));
     if (!exe) throw new Error('chrome.exe not found');
-    spawn(exe, args, { detached: true, stdio: 'ignore' }).unref();
-  } else if (platform() === 'darwin') spawn('open', ['-na', 'Google Chrome', '--args', ...args], { detached: true, stdio: 'ignore' }).unref();
-  else spawn('google-chrome', args, { detached: true, stdio: 'ignore' }).unref();
+    spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref(); // windowsHide false: Chrome is a GUI app, SW_HIDE would hide its window (hide-spawns.ts preload default is true)
+  } else if (platform() === 'darwin') spawn('open', ['-na', 'Google Chrome', '--args', ...args], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  else spawn('google-chrome', args, { detached: true, stdio: 'ignore', windowsHide: false }).unref();
 }
 
 /** The key shared with the extension (64 hex), created on first use, readable by this user only. */

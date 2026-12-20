@@ -25,7 +25,7 @@ export function sharedDir(root: string): string {
   if (process.env.SELFTEST_SHARED_DIR) return process.env.SELFTEST_SHARED_DIR; // tests only: a private lock dir
   let d = join(root, 'probe-out');
   try {
-    const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+    const common = execFileSync('git', ['-C', root, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true }).trim();
     d = join(dirname(common), 'probe-out');
   } catch { /* not a git checkout: local dir */ }
   return join(d, 'selftest');
@@ -158,7 +158,7 @@ async function take(o: AcquireOpts, files: string[], queueDir?: string): Promise
   } finally { drop(); }
 }
 
-const git = (root: string, args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 << 20 }).split(/\r?\n/).filter(Boolean);
+const git = (root: string, args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true }).split(/\r?\n/).filter(Boolean);
 export function changedFiles(root: string, base: string): string[] {
   return [...new Set([...git(root, ['diff', '--name-only', `${base}...HEAD`]), ...git(root, ['diff', '--name-only', 'HEAD']), ...git(root, ['ls-files', '-o', '--exclude-standard'])])];
 }
@@ -501,7 +501,7 @@ function selfCheck() {
     ok(/^pid \d+ since /.test(runningIn(rd, wtA)) && runningIn(rd, wtB) === '' && runningIn(rd, wtA, () => false) === '', 'marker: live / other root / dead pid');
     relM(); ok(runningIn(rd, wtA) === '' && readdirSync(join(rd, 'running')).length === 0, 'marker removed on release');
     // a plain dir inside a repo is a foreign checkout; the repo itself is not
-    const fr = realpathSync.native(mkdtempSync(join(tmpdir(), 'selftest-lock-fr-'))); mkdirSync(join(fr, 'sub'), { recursive: true }); execFileSync('git', ['init', '-q', fr]);
+    const fr = realpathSync.native(mkdtempSync(join(tmpdir(), 'selftest-lock-fr-'))); mkdirSync(join(fr, 'sub'), { recursive: true }); execFileSync('git', ['init', '-q', fr], { windowsHide: true });
     const frSub = foreignCheckout(join(fr, 'sub')), frTop = foreignCheckout(fr); rmSync(fr, { recursive: true, force: true });
     ok(frTop === '' && low(frSub) === low(fr), `foreign checkout: ${frSub}`);
     // a slot file mid-delete by another run (Windows EPERM on create) is busy, not fatal: the next open succeeds
@@ -538,7 +538,7 @@ function selfCheck() {
     ok(timingDeferredProblem({ timing: 'run' }) === '' && timingDeferredProblem({}) === '' && timingDeferredProblem(undefined) === '', 'full / old / no stamp: no deferral problem');
     // PURE static scan names .cs only (a named .ts runs under the runtime trap); the SLOW (deep) scan still names .ts
     mkdirSync(join(tmp2, 'tools'), { recursive: true });
-    writeFileSync(join(tmp2, 'tools', 'p.ts'), "spawn('tools/q.ts'); read('tools/r.cs');\n"); writeFileSync(join(tmp2, 'tools', 'q.ts'), 'Date.now();\n'); writeFileSync(join(tmp2, 'tools', 'r.cs'), 'x\n');
+    writeFileSync(join(tmp2, 'tools', 'p.ts'), "spawn('tools/q.ts'); read('tools/r.cs');\n"); writeFileSync(join(tmp2, 'tools', 'q.ts'), 'Date.now();\n'); writeFileSync(join(tmp2, 'tools', 'r.cs'), 'x\n'); // hide-ok: fixture text for the source scan
     const names = (deep: boolean) => pureSources(tmp2, 'tools/p.ts', deep).map(x => x.file).sort().join();
     ok(names(false) === 'tools/p.ts,tools/r.cs' && names(true) === 'tools/p.ts,tools/q.ts,tools/r.cs', `pure sources: ${names(false)} | ${names(true)}`);
     // classes: listed, bare = PURE, unlisted = TIMING, unverified claims = TIMING
@@ -553,7 +553,7 @@ function selfCheck() {
     ok(loadPure(join(tmp2, 'cls.txt')).size === 3, 'loadPure: bare + PURE + PURE-TRAP');
     // the SLOW rule: timeout-only lines vs timing lines
     const T: [string, string, boolean][] = [
-      ["execFileSync('git', a, { timeout: 5000 })", 'timeout option', true], ['if (Date.now() > deadline) throw x;', 'Date.now', true],
+      ["execFileSync('git', a, { timeout: 5000 })", 'timeout option', true], ['if (Date.now() > deadline) throw x;', 'Date.now', true], // hide-ok: fixture text for the timeout-only rule
       ['const t0 = Date.now();', 'Date.now', true], ['const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));', 'setTimeout/setInterval', true],
       ['for (let i = 0; i < 50 && !up(); i++) await sleep(100);', 'sleep', true], ['console.log(`took ${Date.now() - t0} ms`);', 'Date.now', true],
       ['x(Date.now()); // selftest-slow-ok: deadline only', 'Date.now', true], ['if (Date.now() - t0 > maxMs) kill();', 'Date.now', true],
@@ -581,7 +581,7 @@ function selfCheck() {
     ok(sel(['native/ts3native/foo.cpp']).includes('tools/selftest/bar/run.ts') && !sel(['native/ts3native/foo.cpp']).includes('tools/selftest/foo/run.ts'), 'target path mentioned by selftest');
     ok(!sel(['docs/x.md']).includes('tools/other.ts'), 'doc change selects only core');
     // git-based changedFiles in a temp repo
-    const g = (...a: string[]) => execFileSync('git', ['-C', tmp, '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+    const g = (...a: string[]) => execFileSync('git', ['-C', tmp, '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8', windowsHide: true });
     g('init', '-q', '-b', 'main'); writeFileSync(join(tmp, 'a.txt'), '1'); g('add', '.'); g('commit', '-q', '-m', 'one');
     g('checkout', '-q', '-b', 'f'); writeFileSync(join(tmp, 'b.txt'), '2'); g('add', '.'); g('commit', '-q', '-m', 'two');
     writeFileSync(join(tmp, 'a.txt'), '11'); writeFileSync(join(tmp, 'c.txt'), '3');

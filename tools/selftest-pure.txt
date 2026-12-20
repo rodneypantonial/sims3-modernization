@@ -745,3 +745,4 @@ tools/selftest/icguard/run.ts PURE
 tools/selftest/farawayhomes/run.ts PURE
 .claude/hooks/no-switch-off.ts TIMING
 tools/harness/detach.ts PURE
+tools/harness/hide-spawns.ts PURE

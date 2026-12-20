@@ -644,7 +644,7 @@ const COMPILE_S = (process.env.SELFTEST_COMPILE_S ?? '30,180').split(',').map(Nu
 async function compile(rel: string, limitS = COMPILE_S[0], low = true, exec: typeof run = run): Promise<string> {
   const abs = join(ROOT, rel);
   const check = async (f: string) => {
-    const r = await exec(['--check', f], limitS, { low });
+    const r = await exec(['--check', f], limitS, { low }); // hide-ok: exec is this function's runner parameter (run), which sets windowsHide
     if (r.timedOut || (r.code !== 0 && !r.out.trim())) return COMPILE_UNKNOWN;
     return r.code === 0 ? '' : r.out.trim();
   };
@@ -807,9 +807,9 @@ async function selfCheck() {
     ok(/^SELFTEST-CLOCK: pure test used the clock: Date\.now/m.test(tc.out), `trap in a child process: ${tc.out.slice(0, 200)}`);
     // a child spawned with a from-scratch env (no NODE_OPTIONS) is trapped too: spawnSync, execFileSync and async spawn
     const fresh = (how: string) => `const cp = require('node:child_process'); const o = { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, stdio: 'ignore' }; ${how}`;
-    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
-    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
-    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
+    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
