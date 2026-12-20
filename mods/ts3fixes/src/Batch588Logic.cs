@@ -797,8 +797,10 @@ namespace Ts3Fixes
                 float[] mult = (float[])sRcMult.GetValue(svc);
                 float[] array = new float[list.Count];
                 int num = 0;
-                foreach (StoryAction item in list)
+                // indexed loops, not foreach: a List enumerator in a sleeping frame cannot be saved (docs/1016 §20); `list` is local, so the walk is the same
+                for (int li = 0; li < list.Count; li++)
                 {
+                    StoryAction item = list[li];
                     if (!ignore) Simulator.Sleep(0u);
                     if (ignore || item.IsValid())
                     {
@@ -813,8 +815,9 @@ namespace Ts3Fixes
                 if (!ignore) Simulator.Sleep(0u);
                 float max = 0f;
                 num = 0;
-                foreach (StoryAction item2 in list)
+                for (int lj = 0; lj < list.Count; lj++)
                 {
+                    StoryAction item2 = list[lj];
                     if (!ignore && !item2.IsValid()) array[num] = 0f;
                     else if (array[num] > max) max = array[num];
                     num++;

@@ -62,6 +62,10 @@ namespace Ts3Fixes
             public void DisposeHook()
             {
                 DisposeOrig();
+                SclAfterDispose();  // the enumerators live in the helper, after the sleeping call has returned (docs/1016 §20)
+            }
+            static void SclAfterDispose()
+            {
                 if (sSclWins.Count == 0) return;
                 int[] c = PatchCounters();
                 c[2242]++;
