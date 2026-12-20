@@ -9,8 +9,13 @@ Agent 2 stopped at the context cap. Logs: C:\ts3wt\gapb2-rerun3-1220\probe-out\q
   (ModGuardCore.OwnCascade), counter 9579 (registry line updated); remaining hits log `recloud: guard obj entry=E<n> a= b= noted= caller=`. docs/402 sec. 11, index line.
   Cascade cause is [inferred] (deterministic order); next run's `guard obj` line proves it (noted=00 = wrong guess).
 
+## Done by agent 3 (2026-12-20)
+- EA build `ts3fixes.package.gapb2-rerun4-1220-ea169` (source 6e376033a, sha256 prefix fb24e4bc0f8d, row in builds.json, file in the main checkout game-copy). TS3_BUILD_DIR=C:/ts3wt/gapb2-rerun4-1220/build/r4-ea169. refs-resolve-check vs assemblies-ea169: 0/0/0/0.
+- tools/selftest/modguard/run.ts: pin for the MgObjects own-cascade skip (9579) + 2 wiring mutants; the old E5 mutant anchor made unique (it matched MgOwnCascade first); dying-object pin allows the new line breaks. `run.ts --mutate`: core ok, 69/69 mutants caught, wiring ok. selftest-all NOT run yet.
+- Counter 9579 read-back: the agent exports NO raw slot near 95xx (PatchHandlers.cs raw ranges: 1345-1376, 1500-1507, 2700-2799, 3052-3054, 3982-3997, 4017-4035). Options: (a) add `for (int i = 9578; i < 9580 ...) r["slot" + i]` in mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs + rebuild the EA agent package (rerun3 agent is gapb2-rerun3-1220-ea169), or (b) read-back by log only (`recloud: guard obj` line absence + no `why=guard-E3`). (a) preferred; brief asks for 9579 read-back.
+
 ## To do (in order)
-1. Build EA ts3fixes (TS3_REF_DIR + TS3_BUILD_DIR absolute), builds.ts add, refs-resolve-check 0; selftest for the MgObjects wiring if a ModGuard wiring pin test exists (grep selftest for "MgObjects"/"9578").
+1. (done above) next: 9579 agent export (a), then step 2.
 2. homeskeep repro (tools/harness/repros.json id clouded-desim-return-homeskeep-sv, line ~335855): 3 identical recloud-npc steps then pause/returns/save.
    All 3 refused `(retry)` (near-route Sim Bessie Clavell). Change: more tries (e.g. 6) with waitS ~5 between, and check the harness supports a soft step / retry
    so a refused try does not end the job; pause right after the first `recloud out`. Do not touch refusal rules.

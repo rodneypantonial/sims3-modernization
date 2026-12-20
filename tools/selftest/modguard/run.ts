@@ -76,6 +76,8 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const need = (ok: boolean, m: string) => { if (!ok) f.push(m); };
   const mg = s['ModGuard.cs'], fp = s['CloudedFrozenPageOut.cs'], rc = s['CloudedRecloud.cs'], inst = s['Instantiator.cs'];
   need(/sFpoOwn\.TryGetValue\(id, out own\) && ModGuardCore\.OwnCascade\(true, FpoDisposeOnStack\(own\)\)\) \{ PatchCounters\(\)\[9578\]\+\+; return false; \}[^\n]*\n\s*Lot l = MgLotOf\(g\);/.test(mg), 'E5 skips our own Dispose cascade before the guard');
+  need(/if \(lot == 0\) return ModGuardCore\.kVanilla;[^\n]*\n(\s*\/\/[^\n]*\n)*\s*if \(MgOwnCascade\(a\) \|\| MgOwnCascade\(b\)\) \{ PatchCounters\(\)\[9579\]\+\+; return ModGuardCore\.kVanilla; \}\n\s*int act = MgGuard\(entry, lot\);/.test(mg)
+    && mg.includes("return o != null && sFpoOwn.TryGetValue(o.ObjectId.Value, out own) && ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own));"), 'E3/E6 skip our own Dispose cascade before the guard (9579, gapb2-generic-decay)');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardLog = true;'), 'M switch defaults on');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG1 = true;'), 'G1 switch defaults ON (fold 1208z: all clouding ON)');
   need(inst.includes('[Tunable] public static bool kCloudedModGuardG2 = true;'), 'G2 switch defaults ON (fold 1208z: all clouding ON)');
@@ -100,7 +102,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(s['DeadRefsPerLot.cs'].includes('if (sFpoId != 0 && Instantiator.kCloudedModGuardG2 && MgDestroy(this, id)) return;'), 'E5 needs G2');
   need(mg.includes('if (act == ModGuardCore.kTombstone)') && mg.includes('return false;   // vanilla destroy now'), 'tombstone keeps the vanilla destroy');
   need(/ulong was = sMgDying;\s*if \(sFpoId != 0 && sMgTombIds\.ContainsKey\(id\)\) sMgDying = id;[^\n]*\n\s*try \{ DestroyOrig\(\); \} finally \{ sMgDying = was; \}/.test(s['DeadRefsPerLot.cs']), 'a tombstoned destroy marks its object for the time of the vanilla destroy only');
-  need(/static int MgObjects\([^)]*\)\s*\{\s*if \(sFpoId == 0\) return ModGuardCore\.kVanilla;\s*try \{ if \(ModGuardCore\.Dying\(sMgDying, [^\n]*\) return ModGuardCore\.kVanilla; ulong lot = MgTarget\(a, b\);/.test(mg), 'E3 / E6 of the dying object pass before the guard');
+  need(/static int MgObjects\([^)]*\)\s*\{\s*if \(sFpoId == 0\) return ModGuardCore\.kVanilla;\s*try\s*\{\s*if \(ModGuardCore\.Dying\(sMgDying, [^\n]*\) return ModGuardCore\.kVanilla;\s*ulong lot = MgTarget\(a, b\);/.test(mg), 'E3 / E6 of the dying object pass before the guard');
   need(mg.includes('sMgOwn = 0; sMgDying = 0;'), 'world reset clears the dying object');
   need(/sFpoKilled\.Clear\(\);\s*MgTombPageIn\(lot\);[^\n]*\n\s*if \(!sFpoKill\.TryGetValue\(lot, out ids\)\) return;/.test(fp), 're-cloud page-in replays tombstones, also with no kill list');
   need(fp.includes('return sFpoKill.ContainsKey(lot) || sMgTomb.ContainsKey(lot);'), 'a save pages a lot with tombstones in first');
@@ -197,7 +199,9 @@ if (MUTATE) {
     ['ModGuard.cs', 'hooks patched with G1 off', 'if (!Instantiator.kCloudedModGuardG1) return;', ''],
     ['ModGuard.cs', 'M without the frozen switch', 'Instantiator.kCloudedModGuardLog && Instantiator.kCloudedFrozenPageOut;', 'Instantiator.kCloudedModGuardLog;'],
     ['ModGuard.cs', 'M for any lot', 'if (!MgLogOn() || !FpoFrozen(id)) return;', 'if (!MgLogOn()) return;'],
-    ['ModGuard.cs', 'own cascade tombstoned', 'ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own))', 'false'],
+    ['ModGuard.cs', 'own cascade tombstoned', 'sFpoOwn.TryGetValue(id, out own) && ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own))', 'sFpoOwn.TryGetValue(id, out own) && false'],
+    ['ModGuard.cs', 'E3/E6 own cascade flushed', 'if (MgOwnCascade(a) || MgOwnCascade(b)) { PatchCounters()[9579]++; return ModGuardCore.kVanilla; }', ''],
+    ['ModGuard.cs', 'E3/E6 cascade skips un-noted objects', 'sFpoOwn.TryGetValue(o.ObjectId.Value, out own) && ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own))', '(sFpoOwn.TryGetValue(o.ObjectId.Value, out own) || true)'],
     ['ModGuard.cs', 'own writes not passed', '(sFpoRunning && !sMgTestOuter) || sMgOwn > 0, player)', 'false, player)'],
     ['ModGuard.cs', 'actor never household', 'bool player = actor != null && IsPlayerSim(actor);', 'bool player = false;'],
     ['ModGuard.cs', 'F cancel missing', 'c[kMg + 6]++; FpoFCancel(lotId, why); }', 'c[kMg + 6]++; }'],
