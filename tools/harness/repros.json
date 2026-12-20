@@ -328322,6 +328322,254 @@
     ]
   },
   {
+    "id": "clouded-epvenue-recloud-slot-control-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
+    "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
+    "save": "menu",
+    "note": "CONTROL copy for rc1219d (no 9580 counter): round 2 value_check fails plain (expectFail), no hollow key. New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot.",
+    "expect": "9580 rises in both rounds, else HOLLOW; each forced lot logs 'out' or its own refusal; never 'answer lost to' and never an answer that names another lot; no crash, scriptErrorsMax 0. Central Park itself may stay in with its own refusal.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203744"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy (rc1219d has no 9580): wait out the window instead of a value_check so round 1 does not fail hollow"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005350115304416"
+          ]
+        },
+        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
+          "args": [
+            "7787005354150203104"
+          ]
+        },
+        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
+  },
+  {
     "id": "clouded-epvenue-save-pending-sv",
     "bug": "docs/405 §10: a save while the new-game EP venue lot (Sunset Valley Central Park 0x7D6F001A00D62480) still waits for its re-cloud must hold the whole lot, and the waiting re-cloud must go on after the save",
     "fix": "ts3fixes CloudedBorn.cs EvrStep (hands nothing during a save, reads its own answer) / CloudedSaveAll.cs",
@@ -328795,7 +329043,7 @@
         "args": {
           "op": "mark",
           "world": "SunsetValley",
-          "lot": "0x7D6F001A00D62480"
+          "lot": "0x6C11001ADE9027C0"
         },
         "note": "our page folder of this game, for the reload without it; taken after the venue lot was re-clouded (its page exists then; rerun3 took it 1 s after going live, paused: 0 game folders hold a page, want 1)"
       },

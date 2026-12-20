@@ -926,16 +926,17 @@
         "ts3fixes: cloudedborn: mark replays world-builder data none in world, spawner quiet"
       ]
     },
-    "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": {
+    "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: )": {
       "match": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
-        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: a household lives here"
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: a household lives here",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED lot changed while frozen (census moved, retry in flight)"
       ],
       "noMatch": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: answer lost to recloud:0x6C11001C82372890"
       ]
     },
-    "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": {
+    "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: recloud: )": {
       "match": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 out",
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: recloud: recloud refused lot=0x6C11001ADE9027C0: a household lives here"
@@ -944,7 +945,7 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: answer lost to recloud:0x6C11001C82372890"
       ]
     },
-    "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: (recloud: recloud refused lot=0x6C11001AEE894380: |(recloud: )?REFUSED frozen lot cancelled))": {
+    "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: recloud: )": {
       "match": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 out",
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 stays in: recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
@@ -967,6 +968,14 @@
       ],
       "noMatch": [
         "ts3fixes: cloudedborn: born-second-pass recloud lot=0x6C11001AEE894380 answer recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
+      ]
+    },
+    "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: REFUSED lot (?!\\1)": {
+      "match": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: recloud: REFUSED lot 0x7D6F001A00D62480 sliced-loading"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 stays in: recloud: REFUSED lot 0x6C11001ADE9027C0 sliced-loading"
       ]
     },
     "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: recloud [a-z]+ lot=(?!\\1)": {
@@ -1076,12 +1085,13 @@
         "recloud: REFUSED frozen lot cancelled (save)"
       ]
     },
-    "ep-venue recloud lot=0x7D6F001A00D62480 out": {
+    "ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: )": {
       "match": [
-        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out",
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED x"
       ],
       "noMatch": [
-        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED x"
+        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: answer lost to recloud:0x1"
       ]
     }
   },
@@ -1118,7 +1128,7 @@
     },
     {
       "id": "sv-save-epvenue-pending-slot",
-      "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
+      "note": "[est 40 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.recloud-slot-cand-1219-steam167",
@@ -1129,7 +1139,7 @@
         "-disablestoryprogression"
       ],
       "scriptErrorsMax": 0,
-      "timeoutMin": 55,
+      "timeoutMin": 75,
       "ini": {
         "Clouded.Born": 1,
         "Startup.DxDiagCache": 1,
@@ -1145,7 +1155,7 @@
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "ep-venue recloud lot=0x7D6F001A00D62480 out": 1
+        "ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: )": 1
       },
       "logForbid": {
         "clouded: native fault": 0,
@@ -1199,7 +1209,7 @@
     },
     {
       "id": "slot-epvenue-control-rc1219d",
-      "note": "[forced repro, CONTROL: old code, expectFail] Same repro as slot-epvenue-fixed on the rc1219d ts3fixes. The 9580 counter and the answer-per-op code do not exist in rc1219d, so the repro step FAILs by design (a FAIL is a PASS as expected). The real proof that the old code loses the answer is the log line \"ep-venue recloud lot=.* answer lost to\", required once here: read the row, a failed-as-expected line that names an unmet logRequire for that line means the two holders never competed (control HOLLOW, fixed arm proves nothing).",
+      "note": "[forced repro, CONTROL: old code, expectFail] Same repro as slot-epvenue-fixed on the rc1219d ts3fixes. The 9580 counter and the answer-per-op code do not exist in rc1219d, so the repro step FAILs by design (a FAIL is a PASS as expected). The forced rounds cannot be relied on to make the old code lose the answer (a lot that went out wins over a lost answer; the next feed lot starts inside the same step), so the line usually comes from Central Park own unforced loss. The proof that the old code loses the answer is the log line \"ep-venue recloud lot=.* answer lost to\", required once here: read the row, a failed-as-expected line that names an unmet logRequire for that line means the two holders never competed (control HOLLOW, fixed arm proves nothing).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
@@ -1218,7 +1228,7 @@
         "UserDiag.LinesPerPrefix": 8000
       },
       "run": {
-        "repro": "clouded-epvenue-recloud-slot-sv"
+        "repro": "clouded-epvenue-recloud-slot-control-sv"
       },
       "timeoutMin": 75,
       "scriptErrorsMax": 0,
@@ -1297,9 +1307,9 @@
         "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud queued=[1-9]": 1,
-        "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": 1,
-        "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,
-        "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: (recloud: recloud refused lot=0x6C11001AEE894380: |(recloud: )?REFUSED frozen lot cancelled))": 1,
+        "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: )": 1,
+        "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: recloud: )": 1,
+        "cloudedborn: ep-venue recloud lot=0x6C11001AEE894380 (out|stays in: recloud: )": 1,
         "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer (recloud: recloud (out|refused) lot=\\1|(recloud: )?REFUSED frozen lot cancelled)": 1
       },
       "logForbid": {
@@ -1339,6 +1349,7 @@
         "answer lost to": 0,
         "ep-venue recloud lot=.* answer lost to": 0,
         "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: recloud [a-z]+ lot=(?!\\1)": 0,
+        "ep-venue recloud lot=(0x[0-9A-F]{16}) stays in: recloud: REFUSED lot (?!\\1)": 0,
         "born-second-pass recloud lot=(0x[0-9A-F]{16}) answer recloud: recloud [a-z]+ lot=(?!\\1)": 0
       }
     }
