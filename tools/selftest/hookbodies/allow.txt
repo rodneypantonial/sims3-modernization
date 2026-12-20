@@ -19,7 +19,7 @@ PoolNoLaneHook.DTestHook  household-exemption audit, docs/1024: exemption test d
 PaPlanHook.PlanHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RmFireHook.PlanHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 ShFryerHook.GotHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
-ShFbHook.AddHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
+ShFbHook.AddHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load; 12-20 docs/967 §6.1: household, selected and unknown-scope Sims back to EA's body (the trait is save data), same one restart vs v0.3.5
 SraHook.ResetHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 HjJumpHook.CleanupHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RhxSkipHook.SkipHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
