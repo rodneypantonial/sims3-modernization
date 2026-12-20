@@ -14,11 +14,14 @@ Agent 2 stopped at the context cap. Logs: C:\ts3wt\gapb2-rerun3-1220\probe-out\q
 - tools/selftest/modguard/run.ts: pin for the MgObjects own-cascade skip (9579) + 2 wiring mutants; the old E5 mutant anchor made unique (it matched MgOwnCascade first); dying-object pin allows the new line breaks. `run.ts --mutate`: core ok, 69/69 mutants caught, wiring ok. selftest-all NOT run yet.
 - Counter 9579 read-back: the agent exports NO raw slot near 95xx (PatchHandlers.cs raw ranges: 1345-1376, 1500-1507, 2700-2799, 3052-3054, 3982-3997, 4017-4035). Options: (a) add `for (int i = 9578; i < 9580 ...) r["slot" + i]` in mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs + rebuild the EA agent package (rerun3 agent is gapb2-rerun3-1220-ea169), or (b) read-back by log only (`recloud: guard obj` line absence + no `why=guard-E3`). (a) preferred; brief asks for 9579 read-back.
 
+## Done by agent 4 (2026-12-20, WIP commit, context cap)
+- Decision (orchestrator): no agent 9579 export; skip proven by log lines. Queue tools/harness/queues/clouding-gap-b2-rerun4-1220.json (copy of rerun3, ts3fixes gapb2-rerun4-1220-ea169, agent stays gapb2-rerun3-1220-ea169, gateBranch = lane). generic-decay logForbid + regexCases: `^ts3fixes: recloud: frozen cancel lot=0x[0-9A-F]{16} step=\S+ .*why=guard-E3$` (any lot: the decay pick varies C960/F2B0) and `^ts3fixes: recloud: guard obj entry=E3 .* noted=(1.|.1) caller=`. Dry run exit 0 (49/45 ok).
+- homeskeep repro (repros.json clouded-desim-return-homeskeep-sv): steps 17-19 and 34-35 became one step each (17, 32) with until.retryOn on `(retry)` refusals (60 s, ~6 tries, everyS 5, maxS 180); the first `recloud out` or a final refusal ends the step. Placeholder check now step 29, paused save step 44. Refusal rules untouched.
+- lot-limit 15029/15000: NOT loosened. machine.jsonl: other-CPU 18-23% all job (two python processes ~7% each), clock 1.9-3.0 GHz; the same lot activated 15 more times that job in 6.7-14.7 s; 4 other jobs on 12-19 hit 15001-15256. Machine noise: rerun on a quiet machine; a repeat there is a real FAIL.
+- fix-ledger 2 rows, PLAN line. G1 (kCloudedModGuardG1) is ON by default in source (Instantiator.cs, from fold 1208z): rc5 carries it if it takes this fix; release ini override NOT checked.
+
 ## To do (in order)
-1. (done above) next: 9579 agent export (a), then step 2.
-2. homeskeep repro (tools/harness/repros.json id clouded-desim-return-homeskeep-sv, line ~335855): 3 identical recloud-npc steps then pause/returns/save.
-   All 3 refused `(retry)` (near-route Sim Bessie Clavell). Change: more tries (e.g. 6) with waitS ~5 between, and check the harness supports a soft step / retry
-   so a refused try does not end the job; pause right after the first `recloud out`. Do not touch refusal rules.
-3. lot-limit `load lot=0x6C11001BA7277F80 ms=15029 limit-ms=15000` (homeskeep native l.3300): not decided. Compare job -machine.jsonl other-CPU + other EA loads of that lot tonight; no loosening without evidence + doc line.
-4. Simis Bachelor farsimt4 conflict: other agent's; must stay a FAIL signal.
-5. Queue clouding-gap-b2-rerun4-1220.json (copy rerun3, repin ts3fixes, gateBranch = lane), fix-ledger, regexCases, dry run; selftest-all; gate-check; push; chain after tail; autoshare; rc4-ea-handoff.md top line; PR #3.
+1. selftest-all (base 75a37317a) only when no other selftest-all/gate-check/run-mutants runs (check twice 10 s apart); modguard run.ts --mutate already 69/69. Then gate-check.
+2. Push with the PERSONAL_GITHUB_TOKEN credential helper (see brief) to dev HEAD:bugfix/gapb2-rerun4-1220, verify ls-remote.
+3. Chain after the current tail (read ALL probe-out/queue/chain-*.json in the main checkout, ignore dead pids), from this worktree: TS3_PROPAGATE=0 node tools/harness/chain.ts start gapb2-rerun4-1220 --after <tail> <full queue path>. Autoshare: copy C:/ts3wt/_selftest-logs/chain-autoshare-gap2r4.ts to a UNIQUE folder, self-check, detached.
+4. rc4-ea-handoff.md top line; PR #3 post (rerun3 result; triage: homeskeep hollow, generic-decay = our E3 guard on our own plant-drop cascade fixed under G1, Simis Bachelor conflict -> lane farsimt4-nosim-1220; G1 ON by default -> rc5 has it, Alienware decides; position).
