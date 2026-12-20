@@ -283723,14 +283723,15 @@
         "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
-        "cmd": "venue_hours",
+        "cmd": "test_env",
         "args": {
-          "lot": "9038443088839058560",
-          "jump": "close",
-          "offsetMin": 5
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 23
         },
         "waitS": 3,
-        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
@@ -283978,14 +283979,15 @@
         "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
-        "cmd": "venue_hours",
+        "cmd": "test_env",
         "args": {
-          "lot": "9038443088839058560",
-          "jump": "close",
-          "offsetMin": 5
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 23
         },
         "waitS": 3,
-        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
@@ -284103,14 +284105,15 @@
         "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
-        "cmd": "venue_hours",
+        "cmd": "test_env",
         "args": {
-          "lot": "9038443088839058560",
-          "jump": "close",
-          "offsetMin": 5
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 23
         },
         "waitS": 3,
-        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
