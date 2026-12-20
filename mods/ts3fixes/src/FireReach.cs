@@ -101,11 +101,30 @@ namespace Ts3Fixes
         // The steps: a normal walk as close as the game routes, the grace, a normal place in reach, a clip walk (the
         // tile's room, then any room), a short snap. step = the FireClipCore step that gave the plan (kStepGiveUp: none,
         // kStepGone: the Sim or the tiles went). Walks and waits on the Sim's own task.
-        static Route FireReachResolve(Sim actor, FireReachPolicy p, out int step)
+        // Save stack (docs/handoff/save-stack-g3-1220.md): this frame sleeps (DoRoute, the grace), so it holds the policy's SaveHold number hp, never the
+        // policy; FrNear, FrFailedAt and FrSteps look it up. A record gone after a load ends the call with step kStepGone (the game's result stays).
+        static Route FireReachResolve(Sim actor, long hp, out int step)
         {
             step = FireClipCore.kStepGone;
+            bool walkBlock;
+            Route near = FrNear(actor, hp, out walkBlock);
+            if (near != null) actor.DoRoute(near);
+            if (walkBlock && (actor.HasBeenDestroyed || actor.HasExitReason())) return null;
+            if (!FrGrace(actor, FrFailedAt(hp))) return null;
+            return FrSteps(actor, hp, out step);
+        }
+
+        static int FrFailedAt(long hp) { FireReachPolicy p = SaveHold.Get<FireReachPolicy>(hp); return p == null ? System.Environment.TickCount - int.MaxValue / 2 : p.FailedAtMs; }  // gone: no grace left, FrSteps then ends
+
+        // The walk toward the tile: the plan when one is needed and found (Walked set), walkBlock = the game's walk-needed branch was taken.
+        static Route FrNear(Sim actor, long hp, out bool walkBlock)
+        {
+            FireReachPolicy p = SaveHold.Get<FireReachPolicy>(hp);
+            walkBlock = false;
+            if (p == null) return null;
             if (actor.LotCurrent != p.Lot || BuFlat(actor.Position, p.Fire.Position) > p.Max + p.Slack)
             {
+                walkBlock = true;
                 Route near = actor.CreateRoute();
                 near.DoRouteFail = false;
                 near.SetOption(Route.RouteOption.UseMostDirectPath, true);
@@ -113,11 +132,17 @@ namespace Ts3Fixes
                     RouteOrientationPreference.TowardsObject, p.Lot.LotId, null).Succeeded())
                 {
                     p.Walked = true;
-                    actor.DoRoute(near);
+                    return near;
                 }
-                if (actor.HasBeenDestroyed || actor.HasExitReason()) return null;
             }
-            if (!FrGrace(actor, p.FailedAtMs)) return null;
+            return null;
+        }
+
+        static Route FrSteps(Sim actor, long hp, out int step)
+        {
+            step = FireClipCore.kStepGone;
+            FireReachPolicy p = SaveHold.Get<FireReachPolicy>(hp);
+            if (p == null) return null;
             if (p.Fire.HasBeenDestroyed || !p.Fire.CanExtinguish()) { bool locked; p.Fire = FcpPickTile(p.Lot, actor, p.Min, p.Max, out locked); if (p.Fire == null) return null; p.RoomLocked = locked; }
             Fire[] fires = p.Lot.GetObjects<Fire>();
             for (step = FireClipCore.kStepPlace; step != FireClipCore.kStepGiveUp; step = FireClipCore.Next(step))

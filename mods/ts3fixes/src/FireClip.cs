@@ -188,6 +188,25 @@ namespace Ts3Fixes
             return s != null && s.Count > 0;
         }
 
+        static FireReachPolicy FcpPolicy(Lot lot, Fire fire, float min, float max, bool roomLocked)
+        {
+            FireReachPolicy pol = new FireReachPolicy();
+            pol.Lot = lot; pol.Fire = fire; pol.Min = min; pol.Max = max; pol.NearMax = kFcpNearMax; pol.SnapMaxM = kFcpSnapMaxM;
+            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = true; pol.SnapUnseenOnly = false; pol.RoomLocked = roomLocked;  // a seen snap is faded (HhSnap); the snap follows a failed EA put-out, so household may too (Rodney 2026-12-19, docs/1024)
+            pol.FailedAtMs = System.Environment.TickCount;
+            return pol;
+        }
+
+        // The answers FireReachResolve left in the policy; false = the record is gone (a load): no answer, the game's result stays.
+        static bool FcpTakeAnswers(long hp, ref Fire fire, out bool walked, out bool seen, out bool refusedSeen)
+        {
+            FireReachPolicy pol = SaveHold.Get<FireReachPolicy>(hp);
+            walked = seen = refusedSeen = false;
+            if (pol == null) return false;
+            fire = pol.Fire; walked = pol.Walked; seen = pol.Seen; refusedSeen = pol.SnapRefusedSeen;
+            return true;
+        }
+
         // After a RemoveFire that ended false. Null: the game's result stays. Otherwise the tile, with `route` the plan
         // EA's RemoveFire gets for it. Walks and waits (the Sim's own interaction task).
         static Fire FcpFallback(InteractionInstance ii, Sim actor, Lot lot, int[] plans, out Route route)
@@ -220,25 +239,30 @@ namespace Ts3Fixes
             string head = BuWho(actor) + " " + actor.FullName + " -> fire at " + BuAt(fire.Position) + (stalled ? " (walk stopped short)" : " (no plan to any tile)");
 
             // fire policy for the reach steps (FireReach.cs: one adapter, to be pointed at the shared ReachAssist)
-            FireReachPolicy pol = new FireReachPolicy();
-            pol.Lot = lot; pol.Fire = fire; pol.Min = min; pol.Max = max; pol.NearMax = kFcpNearMax; pol.SnapMaxM = kFcpSnapMaxM;
-            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = true; pol.SnapUnseenOnly = false; pol.RoomLocked = roomLocked;  // a seen snap is faded (HhSnap); the snap follows a failed EA put-out, so household may too (Rodney 2026-12-19, docs/1024)
-            pol.FailedAtMs = System.Environment.TickCount;
+            // Save stack (docs/handoff/save-stack-g3-1220.md): the walk and the grace sleep, so the policy stays in SaveHold and this frame
+            // holds its number; after a load the record is gone and the game's own result stays.
+            long hp = SaveHold.Put(FcpPolicy(lot, fire, min, max, roomLocked));
             int step;
-            Route got = FireReachResolve(actor, pol, out step);
-            if (step == FireClipCore.kStepGone) return null;  // exit reason, the Sim gone, or no tile left
-            fire = pol.Fire;  // a tile put out during the walk or the grace is replaced by the nearest one
-            if (pol.Walked) c[kFcpNear]++;
+            Route got;
+            bool walked, seen, refusedSeen;
+            try
+            {
+                got = FireReachResolve(actor, hp, out step);
+                if (step == FireClipCore.kStepGone) return null;  // exit reason, the Sim gone, or no tile left
+                if (!FcpTakeAnswers(hp, ref fire, out walked, out seen, out refusedSeen)) return null;  // fire: a tile put out during the walk or the grace is replaced by the nearest one
+            }
+            finally { SaveHold.Drop(hp); }
+            if (walked) c[kFcpNear]++;
             if (got != null)
             {
                 if (step == FireClipCore.kStepPlace) c[kFcpPlace]++;
-                else if (FireClipCore.Clips(step)) { c[step == FireClipCore.kStepClipRoom ? kFcpClipRoom : kFcpClipAny]++; if (pol.Seen) c[kFcpClipSeen]++; }
-                else if (step == FireClipCore.kStepSnap) { c[kFcpSnap]++; if (pol.Seen) c[kFcpSnapFaded]++; }
+                else if (FireClipCore.Clips(step)) { c[step == FireClipCore.kStepClipRoom ? kFcpClipRoom : kFcpClipAny]++; if (seen) c[kFcpClipSeen]++; }
+                else if (step == FireClipCore.kStepSnap) { c[kFcpSnap]++; if (seen) c[kFcpSnapFaded]++; }
                 FcpLine(head + ": " + kFcpStepNames[step] + " to " + BuAt(got.PlanResult.mDestination) + ", " + BuFlat(got.PlanResult.mDestination, fire.Position).ToString("0.0") + " m from the tile");
                 route = got;
                 return fire;
             }
-            if (pol.SnapRefusedSeen) FcpLine(head + ": snap refused, the household Sim can be seen");
+            if (refusedSeen) FcpLine(head + ": snap refused, the household Sim can be seen");
             c[kFcpGaveUp]++;
             if (sFcpCool.Count >= kFcpMaxMaps) sFcpCool.Clear();
             sFcpCool[coolKey] = SimClock.CurrentTicks;
