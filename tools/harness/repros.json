@@ -296402,13 +296402,13 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
+              "matches": "^log_match: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$"
             }
           ],
           "everyS": 2,
           "maxS": 20
         },
-        "mustMatch": "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
+        "mustMatch": "^log_match: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$",
         "note": "kCloudedHolidayLights recorded the lights (its own hook): recorded=0 is a FAIL here, before any later hollow step can hide it"
       },
       {
@@ -296578,9 +296578,9 @@
           "ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1\nts3fixes: recloud out lot=0x0908001D21C2C960 objects=40 census=0x1A2B3C4D same=1 kept=0"
         ]
       },
-      "^log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
+      "^log_match: cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1$": {
         "match": [
-          "log_match: ts3fixes: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
+          "log_match: cloudedborn: gapa2: lights-set ok lot=0x0908001F397A8970 recorded=1"
         ],
         "noMatch": [
           "log_match: none"
@@ -329460,7 +329460,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )"
+              "matches": "^log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )"
             }
           ],
           "everyS": 5,
@@ -329739,7 +329739,26 @@
           ]
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )": {
+        "match": [
+          "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: festival window (markers=1 sub=kEP8_Festival)"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 cut by the save, handed again after it"
+        ]
+      },
+      "^log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )": {
+        "match": [
+          "log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: "
+        ],
+        "noMatch": [
+          "log_match: none",
+          "log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: "
+        ]
+      }
+    }
   },
   {
     "id": "clouded-destroy-gate-sv",
@@ -374822,14 +374841,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]"
+              "matches": "^log_match: cloudedtimestatue: pass served=[1-9]"
             }
           ],
           "everyS": 5,
           "maxS": 60,
           "hollow": "the arrival pass of trip 2 served nothing (pass served=0 or no pass line): the statue lot was not born at the pass, so kCloudedTimeStatue had nothing to serve"
         },
-        "mustMatch": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]",
+        "mustMatch": "^log_match: cloudedtimestatue: pass served=[1-9]",
         "hollow": "the arrival pass of trip 2 served nothing: the statue lot was not born at the pass",
         "note": "reach: the arrival pass served a born statue lot, read before the build step below (which runs BuildTimeStatues itself and would also write a pass line)"
       },
@@ -374964,9 +374983,9 @@
       }
     ],
     "regexCases": {
-      "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]": {
+      "^log_match: cloudedtimestatue: pass served=[1-9]": {
         "match": [
-          "log_match: ts3fixes: cloudedtimestatue: pass served=4 born-lots=1"
+          "log_match: cloudedtimestatue: pass served=4 born-lots=1"
         ],
         "noMatch": [
           "log_match: none"

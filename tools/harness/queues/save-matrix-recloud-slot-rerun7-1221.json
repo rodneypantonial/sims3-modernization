@@ -473,7 +473,7 @@
   "jobs": [
     {
       "id": "sv-save-epvenue-pending-slot",
-      "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
+      "note": "[est 10 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.savematrix-slot4-1220-ea169",

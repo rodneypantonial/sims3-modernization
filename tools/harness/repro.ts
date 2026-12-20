@@ -21,7 +21,7 @@ import { recloudFree } from './recloud-free.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
+import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
 import { armWait, classifyRefusal, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
@@ -50,7 +50,7 @@ let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } 
 // "log_match" {match} runs here: the regex over this run's whole ts3native.log text, so a back reference can tie two lines to one Sim and
 // lot (a world-wide counter cannot). Answers "log_match: <last matched line>" or "log_match: none"; also as an until command.
 // mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
-const logMatch = (match: string) => ({ ok: true, result: `log_match: ${logTail(1 << 24, logStart).replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}` });
+const logMatch = (match: string) => ({ ok: true, result: logMatchAnswer(logTail(1 << 24, logStart), match) });
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const ag = async (c: string, args?: object, timeoutS = 8): Promise<any> => { // timeoutS: a step's own reply timeout, as profile-world.ts
   if (c === 'log_match') return logMatch((args as { match: string }).match);
