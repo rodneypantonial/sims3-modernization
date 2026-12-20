@@ -3,24 +3,40 @@
 // CloudedBorn.cs (the game DLLs are not loadable here, so the glue is pinned by text).
 //   node tools/selftest/keepkinds/run.ts [--self-check]
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
-const out = join(ROOT, 'build', 'selftest');
+// 2026-12-20: own folder per process and own files per mutant (concurrent runs of one tree shared keepkinds-mutant.cs/.exe: csc
+// errors; a scanner can hold a just-run exe) and the cloudinggates retry of transient csc-write / exe-start failures (status null,
+// CS0016), without a wait (PURE: no clock); a real compile error or a test exit never retries.
+// The mutants run in SHARDS child processes beside the real-core run (one csc per mutant was ~35-78 s in one process).
+const out = join(ROOT, 'build', 'selftest', `keepkinds-${process.pid}`);
 mkdirSync(out, { recursive: true });
+process.on('exit', () => { try { rmSync(out, { recursive: true, force: true }); } catch { /* a scanner still holds a file: build/ is ignored */ } });
+const transient = (e: any) => e?.status == null || /CS0016|being used by another process|cannot access the file/i.test(String(e?.stderr ?? '') + String(e?.stdout ?? ''));
+function retrying<T>(f: () => T, tries = 4): T {
+  for (let i = 1; ; i++) {
+    try { return f(); } catch (e) { if (i >= tries || !transient(e)) throw e; }
+  }
+}
 const test = join(import.meta.dirname, 'KeepKindsTest.cs');
 const deps = ['UnloadDesimCore.cs', 'CloudedHouseboatsCore.cs', 'CloudedWorldTypesCore.cs', 'CloudedSlicedCore.cs'].map(f => join(SRC, f));
 const run = (core: string, exe: string, quiet: boolean): boolean => {
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio: quiet ? 'ignore' : 'inherit' });
-  try { execFileSync(exe, [], { stdio: quiet ? 'ignore' : 'inherit' }); return true; } catch { return false; }
+  retrying(() => execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio: quiet ? 'pipe' : 'inherit' }));
+  try { retrying(() => execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' })); return true; } catch { return false; }
 };
 
 let fails = 0;
 const must = (ok: boolean, what: string) => { if (!ok) { fails++; console.log('FAIL ' + what); } };
 const coreSrc = readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8');
-must(run(join(SRC, 'CloudedCore.cs'), join(out, 'keepkinds-test.exe'), false), 'glue scenarios on the real core');
+const SHARDS = 4;
+const shard = process.argv.find(a => a.startsWith('--shard='))?.slice(8).split('/').map(Number);   // child: [index, count]
+const kids = shard ? [] : Array.from({ length: SHARDS }, (_, k) => new Promise<number>(done =>
+  spawn(process.execPath, [...process.execArgv, import.meta.filename, `--shard=${k}/${SHARDS}`], { stdio: 'inherit' }).on('error', () => done(-1)).on('close', c => done(c ?? -1))));
+if (!shard) must(run(join(SRC, 'CloudedCore.cs'), join(out, 'keepkinds-test.exe'), false), 'glue scenarios on the real core');
 
 const mutants: [string, string, string][] = [
   ['no parent closure (holder clouded)', 'if (keep[i] && !keep[p]) { keep[p] = true; grew = true; }', ''],
@@ -77,11 +93,15 @@ const mutants: [string, string, string][] = [
   ['house ref: never lifts (stone lot held forever)', 'if (via == null || via.Count == 0 || kept == null) return false;', 'return false;'],
   ['named warp ignores the household rule', 'return warp && (!narrowOn || named || hhExempt);', 'return warp && (!narrowOn || named);'],
 ];
-for (const [name, from, to] of mutants) {
-  must(coreSrc.includes(from), `mutant anchor present: ${name}`);
-  const f = join(out, 'keepkinds-mutant.cs');
-  writeFileSync(f, coreSrc.replace(from, to));
-  must(!run(f, join(out, 'keepkinds-mutant.exe'), true), `mutant survives: ${name}`);
+if (shard) {
+  mutants.forEach(([name, from, to], i) => {
+    if (i % shard[1] !== shard[0]) return;
+    must(coreSrc.includes(from), `mutant anchor present: ${name}`);
+    const f = join(out, `keepkinds-mutant-${i}.cs`);
+    writeFileSync(f, coreSrc.replace(from, to));
+    must(!run(f, join(out, `keepkinds-mutant-${i}.exe`), true), `mutant survives: ${name}`);
+  });
+  process.exit(fails === 0 ? 0 : 1);
 }
 
 // hook shape: the mark builds the kind from KeepVehicle with its own switch and a household gate, pins include the §50 hold,
@@ -177,5 +197,6 @@ console.log('warp exempt mutations killed ' + warpKilled + '/3');
 must(special.includes('bool warp = CbWarpHolds(g);') && special.includes('CbWarpLines();'), 'mark hold and keepkind lines use the narrowed rule');
 
 if (process.argv.includes('--self-check')) must(mutants.length >= 3, 'self-check: mutants listed');
+for (const [k, c] of (await Promise.all(kids)).entries()) must(c === 0, `mutant shard ${k}/${SHARDS} exit ${c}`);
 console.log(fails === 0 ? 'keepkinds: OK' : `keepkinds: ${fails} FAIL`);
 process.exit(fails === 0 ? 0 : 1);
