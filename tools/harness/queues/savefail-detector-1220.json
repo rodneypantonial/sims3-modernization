@@ -28,7 +28,7 @@
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
         "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -127,8 +127,9 @@
             "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
+            "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
@@ -164,7 +165,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 3
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 3
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -202,8 +203,9 @@
             "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
+            "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
@@ -236,7 +238,7 @@
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
         "^ts3fixes: settings on: .*kBuffGridTick(, |$)": 1,
         "^ts3fixes: settings on: .*kBuffGridReuse(, |$)": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 30
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 30
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -337,8 +339,9 @@
             "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
+        "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
+            "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
             "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
