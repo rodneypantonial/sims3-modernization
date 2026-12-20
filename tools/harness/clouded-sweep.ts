@@ -100,7 +100,8 @@ export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/
 // answers (desim or route cancel in flight, heading Sims, an object in use, a role / situation / service refers to the lot)
 // are guard refusals too (refusedTransient): the lot is retried once later in the same sweep, still refused = SKIP with
 // the reason counted in the summary. A correct guard refusal never FAILs.
-export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: (pinned: |a Sim refers to the lot$|a household lives here \(desim kept: (keep [^;]+; )+\)$))/.test(t);
+// by design too: an alarm reaching outside the lot keeps it loaded (CloudedCore.cs kBhTimedOut, docs/376 rule 5) and the world's WeatherStone lot is born whole (CloudedCore.cs refuse list, gap K3); both refuse the same way on every retry
+export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: (pinned: |a Sim refers to the lot$|object [0-9A-F]+: generic alarm reaches outside \(\d+\)$|holds the world's WeatherStone |a household lives here \(desim kept: (keep [^;]+; )+\)$))/.test(t);
 // any other "recloud refused lot=...: <reason>" line: a guard refusal that may clear (retry once, then SKIP)
 export const refusedTransient = (t: string) => !refusedSkip(t) && /^recloud: recloud refused lot=0x[0-9A-F]{16}: \S/.test(t);
 // the reason with ids and counts folded to N, so the same reason counts together
@@ -490,6 +491,9 @@ async function selfTest() {
   // re-cloud refusals: real lines (EA AS 12-08 Cure-All Collective; RV 12-08 gym retry; RecloudDecide)
   assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: pinned: rabbit hole'));
   assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005049690BD0: pinned: urnstone'));
+  assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA8F90: object 340E005929CB4540: generic alarm reaches outside (1)'));
+  assert.ok(refusedSkip("recloud: recloud refused lot=0xAE66005049690BF0: holds the world's WeatherStone (not kept: born whole; re-cloud: gap K3)"));
+  assert.ok(!refusedSkip('recloud: recloud refused lot=0xAE66005049690870: a tied Sim routes to the lot: sim=X route=reach (retry)'));
   assert.ok(refusedSkip('recloud: REFUSED not in live mode'));
   assert.ok(!refusedSkip('recloud: recloud refused lot=0x6C1100255466A130: route cancel in flight 2 (retry)'));
   assert.ok(!refusedSkip('recloud: recloud refused lot=0x788000332DD8E510: a household lives here (desim kept: desim in flight 1)'));
