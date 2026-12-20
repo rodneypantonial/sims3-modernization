@@ -39,3 +39,9 @@ A game job ran (v036-hh-privacyshoo-ea): static work only. No code change, no bu
 ### Still open (unchanged from above)
 - claims-tied `tied-where` ERROR: Jared Frio on his own home lot after tied-clear-arm; read FarReproChecks.cs tied-where vs tied-clear-arm.
 - festival hollow, far-away hollow, destroy-gate test-only op: as the rerun6 sections above.
+
+## rerun7 agent 2 (2026-12-20 night): claims-tied lot-limit FIXED (code, build, selftest), NOT RUN
+- Fix as proposed above, in docs/405 §26: `CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id))` in RcOutIter; Cb2FeedStep sets sCb2FeedLot before RcHarness (the first drive runs inside it), clears it when the op does not begin. RtBudget, RtNpcHold, route-cross stay RtOurs-only. No new switch.
+- Selftest: tools/selftest/householdexempt/run.ts: HhTest ok, mutations 139/139 killed (new: feed op unsliced = pre-fix, one-call op sliced). Its 3 "unlisted scope site" FAILs in CloudedRecloud.cs (RcHomeRefusal / npcHome) are pre-existing from 3dd3dc9f9, not this change: review + list in sites.json still owed.
+- Build: ts3fixes.package.gap2-rerun7-1220-ea169 (TS3_REF_DIR=game-copy/assemblies-ea169), refs-resolve-check 0/0/0/0, row in builds.json.
+- Not done here (other lane / next agent): selftest-all, gate-check, rerun queue clouding-gap2-rerun7-1220.json + dry run, PR #3 line; tied-where / festival / far-away / destroy-gate (triage notes in C:\ts3wt\_selftest-logs\gap2-rerun7-triage-notes.md).
