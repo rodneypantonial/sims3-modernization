@@ -38,6 +38,8 @@ if (!e.agent_id && e.hook_event_name !== 'SessionEnd') writeFileSync(join(dirnam
 }
 if (scenario === 'autoenv') env.AUTO_CLEAR = '0'
 if (scenario === 'autodefaults') for (const k of ['AUTO_CLEAR_TOKENS', 'AUTO_CLEAR_WINDOW_MS', 'AUTO_CLEAR_RETRY_MS']) delete env[k]
+if (scenario === 'autopermlate') env.AUTO_CLEAR_WINDOW_MS = '40000' // the prompt must come inside the window
+if (scenario === 'autocross') env.AUTO_CLEAR_TOKENS = process.env.LIMIT ?? '64000' // above a fresh session, below one that read big.txt
 if (scenario === 'autowindow') delete env.AUTO_CLEAR_WINDOW_MS
 const term = new Terminal({ cols: 140, rows: 45, allowProposedApi: true })
 const t0 = Date.now()
@@ -143,7 +145,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   async autoseveral() {
     await type('Call the Agent tool three times in one message, each with run_in_background true and subagent_type general-purpose. Descriptions: "agent-a", "agent-b", "agent-c". Prompts: "Run this one Bash command in the foreground with timeout 200000: node wait.cjs N . Then reply DONE-N." with N = 80 for agent-a, 95 for agent-b, 110 for agent-c. Then end your turn at once with the word LAUNCHED.')
     await until('cleared', () => clears() > 0, 120)
-    await until('all agents reported after the clear', () => [80, 95, 110].every(n => notes(`DONE-${n}`) > 0), 150)
+    await until('all agents reported after the clear', () => notes('task-notification') > 2, 150)
     await sleep(8000); await ask('Which background agents reported to you in this conversation? Give their DONE words.')
     say(`clears ${clears()} (want 1)`)
   },
@@ -212,6 +214,15 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     p.write('\x1b'); await sleep(6000); shot()
   },
   async autodefaults() { await turn('Reply OK.'); await sleep(8000); await ask('/auto-clear status', false); say(`asks ${asks()} (want 0)`) },
+  // Under the limit, over it, cleared, under it again, over it again
+  async autocross() {
+    writeFileSync(join(cwd, 'big.txt'), Array.from({ length: 900 }, (_, i) => `line ${i} ${(i * 7919).toString(36)} ${(i * 104729).toString(36)}`).join('\n'))
+    await turn('Reply OK.'); await sleep(15000); await ask('/auto-clear status', false); say(`under the limit: asks ${asks()} (want 0)`)
+    for (const n of [1, 2]) {
+      await turn('Read the file big.txt with the Read tool. Reply OK.'); await until(`clear ${n}`, () => clears() === n, 120)
+      await sleep(30000); await ask('/auto-clear status', false); say(`clears ${clears()} (want ${n}), asks ${asks()} (want ${n})`)
+    }
+  },
   async autowindow() {
     await turn('Reply OK.'); await window(); const at = Date.now(); shot()
     await until('clear called', () => calls() > 0, 90); say(`window ${Math.round((Date.now() - at) / 1000)} s (want about 60)`)

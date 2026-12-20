@@ -126,14 +126,14 @@ Runs below are on the code of fb66452a84, Haiku, permission mode `default`. Scen
 | # | Case | Scenario | Result |
 | --- | --- | --- | --- |
 | 1 | Full cycle, cron and agent, one clear only | `auto` | pass 1/1 (second run missing) |
-| 2 | Open question, also after it is dismissed | `autoquestion`, `autohold` | not run |
-| 3 | Permission prompt of a background agent, from the start and in the window | `autoperm`, `autopermlate` | not run |
-| 4 | Several background agents report after the clear | `autoseveral` | not run |
-| 5 | Background shell across a clear | `autoshell` | not run; if its result is lost, make the mod wait or refuse |
-| 6 | Bypass-permissions mode | `MODE=bypassPermissions` with `auto` | not run |
+| 2 | Open question, also after it is dismissed | `autoquestion`, `autohold` | pass, `autoquestion` 1/1 (bypass mode), `autohold` 1/1: no clear while the question is open; both then got HOLD and no clear; cleared once answered |
+| 3 | Permission prompt of a background agent, from the start and in the window | `autoperm`, `autopermlate` | pass, `autoperm` 1/1 and `autopermlate` 1/1: state `waiting` logged, no clear for 25 s, cleared after the answer. One earlier `autopermlate` run proved nothing: the prompt came 7 s after the clear (driver timing, fixed) |
+| 4 | Several background agents report after the clear | `autoseveral` | pass 1/1: three agents ran across the clear, all three reports came into the new conversation and the model named them |
+| 5 | Background shell across a clear | `autoshell` | pass 1/1: the shell survives the clear, its notification comes into the new conversation with its output path. The mod need not wait |
+| 6 | Bypass-permissions mode | `MODE=bypassPermissions` with `auto` | pass 1/1, full cycle with cron and agent, mode line seen on screen; also `autoquestion` ran in this mode |
 | 7 | Typed `/clear`: in the window, nothing pending, ours pending | `autotyped` | pass 1/1, all three |
 | 8 | Esc, cancel, off, also while the clear is pending; `AUTO_CLEAR=0` | `autocancel`, `autoenv` | not run |
-| 9 | Handoff gone, of another session; hook state foreign, missing, stale | `autobad`, `autonohook` | not run |
+| 9 | Handoff gone, of another session; hook state foreign, missing, stale | `autobad`, `autonohook` | pass 1/1 each, limit crossed and the expected reason shown each time: file gone, marker of another session, hook state of another session, hook state missing, hook state not saved after the last turn |
 | 10 | Real hook and real handoff skill | none | not run on purpose: the hook is being rebuilt on `feature/auto-handoff-v2-1220` |
 | 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran first, the typed prompt after it, no false notice; `autostop` not run |
 | 12 | Default values; type check | `autodefaults`, `autowindow`, `tsc` | not run; by reading, the defaults are 140,000 tokens, 60 s, 10 min |
