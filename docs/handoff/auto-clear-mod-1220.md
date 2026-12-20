@@ -309,3 +309,29 @@ Not proven:
 
 Next: rerun `autoreal` with `CRON='*/1 * * * *'` and read why run 2 saw no tick; `autonohook`; then ask Rodney about an install in one session.
 Leftovers: `~/.claude/projects/*-scratchpad-acm-runs-*` (test sessions only) and the scratch folder; agents may not delete them.
+
+## State 11: placed for a supervised trial (eleventh agent, 2026-12-20 ~15:15 PHT)
+Rodney approved a SUPERVISED trial in one session of the main checkout (~15:10 PHT). Not approved: unattended use, all sessions, push, merge to master.
+**No session has the mod yet:** it starts with the next launch that names it. This section replaces the install and off lines of State 2.
+
+- Copy of e4b58b162f, code unchanged, in `~/.claude/trial-mods/auto-clear-1220/auto-clear`. A copy, because work in this worktree could otherwise reload the mod in the live session.
+- It loads only through `--plugin-dir`. No settings file was changed and `STATUS.md` was not touched, so there was nothing to back up.
+- Start, after the old session has ended (its agents die with it), in the main checkout:
+  `claude --dangerously-skip-permissions --plugin-dir "$HOME/.claude/trial-mods/auto-clear-1220/auto-clear" --resume <session id>`. The first flag is what the old session ran with.
+  Then `/auto-clear status` must say `on` and `140k`. Check CronList before making the loop again: `--resume` may restore it.
+- Limit: the default 140,000 tokens, 60 s window, 10 min retry. A session starts at about 70k; the guard warns at 120k and refuses Agent and SendMessage at 180k, so this leaves about 40k for the handoff turn.
+- Cancel one clear: Esc at the prompt, or `/auto-clear cancel`. It then stays quiet until `/auto-clear on` or until the context was below the limit.
+- Off: `/auto-clear off` (kept for later sessions that load this copy). Uninstall: end the session, start without `--plugin-dir`, delete `~/.claude/trial-mods/auto-clear-1220`.
+
+Checked:
+| Check | Result |
+| --- | --- |
+| Copy against the branch | same, apart from line endings |
+| `claude plugin validate` | passes with warnings: only what the public plugin directory wants (README, license, icon) |
+| Unit tests, trim self-check | 2 of 2 pass, OK |
+| Trim on copies of the real `STATUS.md` (14,303 bytes, 6 blocks) | limit 20,000: nothing to do. 11,000: the 3 oldest moved. 100: 5 moved, the newest kept. Nothing lost, `## Standing` with the loop lines identical |
+| Hook v2 in the main checkout | Stop, PostToolUse, SessionStart and SessionEnd are registered. Its migration HAS run by now, and the live session's state passes the checks of `hookState()` that need no turn times |
+| `claude -p --resume <id> --plugin-dir <copy>`, scratch folder, Haiku | old conversation resumed, module loaded, hooks ran. The mod does nothing in `-p`, so this shows loading only |
+
+Not checked: an interactive `--resume` with the mod, anything in the real checkout. The open points of State 10 stand: a loop firing around the clear, a live guard refusal, a handoff turn at 140k or more, Opus as main model.
+The `.gitignore` line for `.claude/status-archive-*` is only on this branch: on master an archive shows as untracked. Do not commit it.
