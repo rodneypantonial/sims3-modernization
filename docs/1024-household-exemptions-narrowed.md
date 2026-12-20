@@ -140,3 +140,11 @@ Dead `*hh` switches (ShlScope always true) whose path fakes or teleports, not fi
 - `rhexitsharehh`: FIXED in v0.3.6 rc3: RhExitShare.cs:177 now uses `RhExitShareCore.Scope(hh, IsPlayerSim)`; the base `rhexitshare` exempts player Sims by its own scope (the exit is `SetPosition` on the slot, a teleport), `rhexitsharehh` is OFF.
 - `showerpeehh` / `showerpeeplanhh` (ShowerShare.cs ShpNote and ShpPush; fixed on bugfix/showerpee-household-1219, scope now `ShowerShareCore.PeeScope`): the shower refills the bladder motive in place of a toilet visit, a faked result for household Sims. **Explicit exception (Rodney 2026-12-19): both switches are ON by default in v0.3.6**, so household, selected and unknown-scope Sims do get the faked bladder fill (the base switch only after a failed or unreachable toilet). The PeeScope code and exemption stay; switching the pair off restores the exemption. `showerpeeplanhh` acts only together with `showerpeeplan` (ON since rc3, Rodney 2026-12-19).
 Other ShlScope callers (ClipWait, FacilityPlan*, FridgeShare, LadderKeep, LaneWaitSpot, LineStale, ObjShare:171/319, ReactOverlay, ShareLanes, ShowerShare:208, Stair*, UnseenSkip:189) plan, wait or route only [read, not every body to the last line].
+
+## `fertilitybuff` household Sims back to EA's body (duet/sibhits-household-trait-1220, 12-20)
+
+Changed (NOT RUN in game, [not compiled] against EA DLLs): class3 row SibHits.cs (was REMOVE at :258, now KEEP-save at :270). With
+`buffstate` off, the per-Sim fertility path added the Fertility Treatment trait to household Sims and the record that removes it is
+not saved, so a household save kept the trait. Household, selected and unknown-scope Sims now run EA's own `OnAddition`
+(`IsPlayerSim`, not `HouseholdExempt`: HouseholdToo never lifts a save change); counter 6435. `fertilitybuffhh` joins the dead
+switches. Shipped `buffstate` on: unchanged. Details, after-load open item: docs/967 §6.1.

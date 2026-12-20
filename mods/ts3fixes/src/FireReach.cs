@@ -13,7 +13,7 @@ namespace Ts3Fixes
     // one grace, shared counters, player-order and lock rules). Until it lands this file holds the minimal steps fireclip
     // was built with; once it lands, FireReachResolve calls ReachAssist with this policy and the steps below go.
     // Fire policy: reach = EA's kMaxExtinguishDistance (2.5 m), clipping into fire and furniture allowed, never onto a
-    // burning tile, never through a wall, snap <= 1.5 m allowed (household: only unseen at both points).
+    // burning tile, never through a wall, snap <= 1.5 m allowed (faded when seen; fireclip sets SnapUnseenOnly false, so household too).
     sealed class FireReachPolicy
     {
         public Lot Lot; public Fire Fire;

@@ -74,7 +74,7 @@ export const EXEMPT: Record<string, string> = {
   weatherstonestuck: 'docs/967 §5: weather stone stuck after a summon when a second forced weather request replaces the pending one; needs a Supernatural stone, a summon and a weather machine request before the weather changes; judged by counter 6427; rule WsStuck in tools/selftest/sibhits',
   weatherstonestuckhh: 'household gate of weatherstonestuck (docs/967 §5); rule SibHitsCore.WsAct in tools/selftest/sibhits',
   fertilitybuff: 'docs/967 §6: store massage table high-fertility buff state on the shared Buff object; store content not in the repro saves; judged by counters 6430-6431; rules FbGrant / FbRemove in tools/selftest/sibhits',
-  fertilitybuffhh: 'household gate of fertilitybuff (docs/967 §6); rule SibHitsCore.Gate in tools/selftest/sibhits',
+  fertilitybuffhh: 'former household gate of fertilitybuff, not read since 2026-12-20 (docs/967 §6.1: household, selected and unknown-scope Sims keep EA\'s body, IsPlayerSim); checked in tools/selftest/sibhits (sibhitssrc)',
   lineswitchaio: 'docs/967 §4: lineswitch for Into the Future all-in-one bathroom / sonic shower lines; needs two of them on one lot and a line; judged by counters 6426 and 4615 (lineswitch switched) in a spool job; rules SwitchFor / TrackFuture in tools/selftest/sibhits',
   fglcensus: DIAG + ' (docs/931: FindGoodLocationNearby / PlaceAtGoodLocation caller census, read in a storm)',
   fglnmemo: 'docs/931: perf, a repeated FindGoodLocationNearby from the same start tile is answered from a verified spot or a 10 sim-minute failure memo; judged by a storm off/on with fglcensus, no forced repro',

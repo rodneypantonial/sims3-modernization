@@ -40,7 +40,7 @@ namespace Ts3Fixes
     //      a normal place in EA's reach (2.5 m; tile's room first, then any room), a walk through furniture and fire
     //      footprints (PassThroughObjects, goal footprint check off, walls kept) in the tile's room, then any room, last a
     //      snap of at most 1.5 m (never through a wall, never into a room the player locked, faded when seen; household
-    //      Sims only unseen at both points). Places are never on a burning tile, never across a wall; with the room locked
+    //      Sims too since 2026-12-19, SnapUnseenOnly false, docs/1024). Places are never on a burning tile, never across a wall; with the room locked
     //      by the player against the Sim, only places inside it (no spraying through that door);
     //   7. else the game's failure, and this Sim leaves that tile to the game for kFcpCoolMin sim-minutes.
     // The chosen plan is handed to EA's RemoveFire through reachuse's plan hook (RuFireHook): EA walks it and plays its own
