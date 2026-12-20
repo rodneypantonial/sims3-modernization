@@ -72,6 +72,50 @@ def window_back_wanted(elapsed, at_bottom, foreground):
     return elapsed <= WINDOW_BACK_TOTAL and not at_bottom and (elapsed <= WINDOW_BACK_GRACE or not foreground)
 
 
+
+CRT_WAIT_S = float(os.environ.get('TS3_CRT_WAIT_S', '10'))
+
+
+def process_modules(pid):
+    """Lower-case module names of pid (Toolhelp32), [] while the loader list is not readable yet (ERROR_BAD_LENGTH early)."""
+    if os.name != 'nt':
+        return []
+    import ctypes
+    from ctypes import wintypes
+    class ME(ctypes.Structure):
+        _fields_ = [('dwSize', wintypes.DWORD), ('id', wintypes.DWORD), ('pid', wintypes.DWORD), ('g', wintypes.DWORD),
+                    ('p', wintypes.DWORD), ('base', ctypes.c_void_p), ('size', wintypes.DWORD), ('h', wintypes.HMODULE),
+                    ('name', ctypes.c_wchar * 256), ('path', ctypes.c_wchar * 260)]
+    k = ctypes.windll.kernel32
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k.CreateToolhelp32Snapshot(0x18, pid)  # TH32CS_SNAPMODULE | SNAPMODULE32
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        return []
+    try:
+        e, out = ME(), []
+        e.dwSize = ctypes.sizeof(ME)
+        ok = k.Module32FirstW(snap, ctypes.byref(e))
+        while ok:
+            out.append(e.name.lower())
+            ok = k.Module32NextW(snap, ctypes.byref(e))
+        return out
+    finally:
+        k.CloseHandle(snap)
+
+
+def wait_for_crt(pid, limit=CRT_WAIT_S, modules=process_modules, sleep=time.sleep):
+    """Frida's injector resolves the agent's imports (strcspn from api-ms-win-crt-string-l1-1-0.dll = ucrtbase.dll) in the
+    target; attached before the target loaded ucrtbase (EA app start 2026-12-20, gapa2-holidaylights) it dies with
+    'Unable to resolve "strcspn"' and the attach never returns. Wait for ucrtbase.dll (loaded via gdi32full/combase),
+    at most limit s, then attach anyway (old behaviour). Returns the seconds waited, -1 on timeout."""
+    t0 = time.time()
+    while 'ucrtbase.dll' not in modules(pid):
+        if time.time() - t0 >= limit:
+            return -1
+        sleep(0.1)
+    return round(time.time() - t0, 2)
+
+
 def next_misses(misses, present):
     """Progress check of a long wait (docs/236 #18): a miss counts up, a hit resets; two in a row end the wait."""
     return 0 if present else misses + 1
@@ -224,6 +268,9 @@ class Probe:
             self.proc = subprocess.Popen(cmd, cwd=None if ea else GAME_BIN, env=env)
         for _ in range(120):  # the exe may hand over to another instance; wait for the process by name
             try:
+                waited = wait_for_crt(frida.get_local_device().get_process(GAME_EXE).pid)  # raises ProcessNotFoundError before start
+                if waited:
+                    print(f'[ts3probe] {GAME_EXE}: ucrtbase.dll ' + (f'loaded after {waited} s' if waited > 0 else f'not loaded after {CRT_WAIT_S} s, attaching anyway'), flush=True)
                 session = frida.attach(GAME_EXE)
                 try: self.game_pid = frida.get_local_device().get_process(GAME_EXE).pid
                 except Exception: self.game_pid = None
@@ -920,6 +967,13 @@ def main():
             raise AssertionError('a quote in a save name must be refused')
         except SystemExit:
             pass
+        # ucrt gate: ready at once, after loads, timeout; live Toolhelp read of this (ucrt-linked) python
+        seq = iter([[], ['ntdll.dll'], ['ntdll.dll', 'ucrtbase.dll']])
+        assert wait_for_crt(1, 5, lambda _: next(seq), lambda _: None) >= 0
+        assert wait_for_crt(1, 0, lambda _: ['ntdll.dll'], lambda _: None) == -1
+        assert wait_for_crt(1, 5, lambda _: ['ucrtbase.dll'], lambda _: None) == 0
+        if os.name == 'nt':
+            assert 'ucrtbase.dll' in process_modules(os.getpid()), process_modules(os.getpid())[:8]
         print('self-check ok')
         return
     if args.cmd == 'session-check':
