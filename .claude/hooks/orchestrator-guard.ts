@@ -13,10 +13,12 @@
 // Small jobs (Rodney 2026-12-20), main only: chains of 2-4 allowed commands joined by && or ; (chainOk; chain.ts start and GitHub posts alone), git diff capped by head/tail <= 200 or --stat/--name-only,
 //   Edit (not Write) of doc files up to 4000 characters (docPathOk) and `git commit -F <scratchpad file> -- <doc paths>`. Sub-agent rules, delete guard, caps, budget, gh rules unchanged.
 // Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
+// gh personal token (Rodney 2026-12-21): a gh call against this project's GitHub repos (owners of the origin/dev remote URLs of the project root and the cwd) needs GH_TOKEN="$PERSONAL_GITHUB_TOKEN"; only enforced when PERSONAL_GITHUB_TOKEN is set in the hook env (contributors' machines without it are not blocked). Command text only, no token value is read.
 // Fail open: any hook error or unknown input allows, with a stderr note.
 // Turn budget: main's Bash/PowerShell/Read calls per turn (input `prompt_id`), above BUDGET those three tools deny. A background-task or agent
 //   notification and a scheduled wake-up start a new turn with a new prompt_id [verified by capture 2026-12-13, Claude Code 2.1.346].
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 
@@ -32,9 +34,9 @@ export const MAIN_WARN = 120_000, MAIN_DENY = 180_000;
 const MAIN_REASON = 'main session context cap reached (180k): no more Agent/SendMessage; start a new session from STATUS.md and PLAN.md (docs/1023 U1)';
 const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write docs/handoff/<lane>.md, then report and stop (AGENTS.md token discipline)';
 
-type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; tool_input?: Record<string, any> };
+type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; cwd?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] } };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -445,8 +447,40 @@ export function deleteVerdict(cmd: string, now: Date, ctx: Pick<Ctx, 'home' | 't
   return null;
 }
 
+const GH_REASON = 'gh against this project\'s repos must use the personal token: prefix GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh ...';
+const GH_TOKEN_SET = /GH_TOKEN\s*=\s*["']?\$(env:|\{)?PERSONAL_GITHUB_TOKEN/i;
+const GH_REPO_CMD = /^(pr|issue|repo|release|run|workflow|label|secret|variable|cache|browse)$/;
+const GH_WRAP = new Set(['timeout', 'env', 'sudo', 'time', 'nohup', 'rtk', 'command']);
+// Pure: true when a segment of cmd runs gh against an owner in o.proj/o.cwd without the personal token set in or before that segment.
+export function ghPersonalHit(cmd: string, o: { cwd: string[]; proj: string[] }): boolean {
+  const proj = new Set(o.proj.map((x) => x.toLowerCase())), all = new Set([...o.cwd, ...o.proj].map((x) => x.toLowerCase())), here = new Set(o.cwd.map((x) => x.toLowerCase()));
+  if (!all.size) return false;
+  const masked = cmd.replace(/"[^"]*"|'[^']*'/g, (m) => ' '.repeat(m.length)); // split only on unquoted separators
+  let pos = 0; const parts: string[] = [];
+  for (const m of masked.matchAll(/&&|\|\||[;|&\r\n]/g)) { parts.push(cmd.slice(pos, m.index)); pos = m.index! + m[0].length; }
+  parts.push(cmd.slice(pos));
+  for (let i = 0; i < parts.length; i++) {
+    const t = parts[i].trim().split(/\s+/).map((x) => x.replace(/^["']|["']$/g, ''));
+    let k = 0; while (k < t.length && (/^\w+=/.test(t[k]) || GH_WRAP.has(t[k]) || /^-/.test(t[k]) || /^\d+$/.test(t[k]))) k++;
+    if (!/^(.*[\\/])?gh(\.exe)?$/i.test(t[k] ?? '')) continue;
+    if (GH_TOKEN_SET.test(parts.slice(0, i + 1).join(' '))) continue;
+    const a = t.slice(k + 1); let explicit = false, hit = false;
+    for (let j = 0; j < a.length; j++) {
+      const m = /^(?:-R|--repo)(?:=(.*))?$/.exec(a[j]) ?? null, v = m ? (m[1] ?? a[j + 1] ?? '') : (/(?:^|\/)repos\/([^/{]+)\//.exec(a[j]) || /github\.com[/:]([^/]+)\//.exec(a[j]))?.[0] ?? '';
+      if (!m && !v) continue;
+      explicit = true;
+      const ow = m ? v.split('/')[0] : (/repos\/([^/]+)\//.exec(v) || /github\.com[/:]([^/]+)\//.exec(v))?.[1] ?? '';
+      if (all.has(ow.toLowerCase())) hit = true;
+    }
+    if (!explicit && (GH_REPO_CMD.test(a[0] ?? '') || a[0] === 'api' && a.some((x) => x.includes('{owner}')))) hit = [...here].some((x) => proj.has(x));
+    if (hit) return true;
+  }
+  return false;
+}
+
 export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
+  if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && ctx.env.PERSONAL_GITHUB_TOKEN) { try { const c = String(input.tool_input?.command ?? ''); if (/\bgh\b/.test(c) && ctx.owners && ghPersonalHit(c, ctx.owners(input.cwd ?? process.cwd()))) return deny(GH_REASON); } catch (e) { process.stderr.write(`orchestrator-guard: gh token check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.tool_name === 'Bash' || input.tool_name === 'PowerShell') { try { const r = deleteVerdict(String(input.tool_input?.command ?? ''), ctx.now?.() ?? new Date(), ctx); if (r) return deny(r); } catch (e) { process.stderr.write(`orchestrator-guard: delete check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.agent_id || input.agent_type) {
     const sub = ctx.subCtx(input), n = sub?.n ?? 0, cap = capOf(sub?.model ?? '');
@@ -553,6 +587,7 @@ function realCtx(): Ctx {
     off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
     home: homedir(), tmp: realpathSync.native(tmpdir()), // Windows may give the 8.3 form (C:\Users\ABCDEF~1\...), tool paths use the long one
     env: process.env, subCtx: subCtxFromInput,
+    owners: (cwd) => { const of = (d: string) => { const r = new Set<string>(); for (const n of ['origin', 'dev']) { try { const u = execFileSync('git', ['-C', d, 'remote', 'get-url', n], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); const m = /github\.com[:/]([^/]+)\//.exec(u); if (m) r.add(m[1]); } catch { /* no such remote */ } } return [...r]; }; return { cwd: of(cwd), proj: of(root) }; },
     override: (l) => { try { const d = join(process.env.CLAUDE_PROJECT_DIR || root, 'probe-out'); mkdirSync(d, { recursive: true }); appendFileSync(join(d, 'hook-overrides.log'), l + '\n'); } catch { /* best effort */ } },
     lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
     bump: (s, p) => {
@@ -927,6 +962,23 @@ function selfCheck(): number {
   t('delete decide: non-shell tool untouched', decide({ agent_id: 'a', tool_name: 'Read', tool_input: { command: 'rm ../x', file_path: 'x' } }, mk()).allow);
   t('delete decide: off allows', decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'cd w && rm ../x' } }, mk({ off: true })).allow);
   t('delete decide: hygiene still works after', !delIn('Bash', 'tail -f x.log', true).allow);
+  // gh personal token: [command, blocked]; owners "own" = this project's, cwd in the project (bare gh counts) or elsewhere
+  const OW = { cwd: ['own'], proj: ['own'] }, OTHER = { cwd: ['team'], proj: ['own'] };
+  const gp: [string, boolean, typeof OW?][] = [
+    ['gh api repos/own/x/issues/3/comments', true], ['gh pr view -R own/x 3', true], ['gh pr view --repo=own/x 3', true], ['gh pr view -R OWN/x 3', true],
+    ['timeout 30 gh issue list --repo own/x && echo ok', true], ['gh pr list', true], ['gh issue create --title x', true], ['gh api repos/{owner}/{repo}/pulls', true], ['gh api /repos/own/x/pulls', true],
+    ['echo a; gh run list', true], ['GH_TOKEN=bad gh pr list', true], ['gh pr view https://github.com/own/x/pull/3', true], ['gh pr view -R own/x 3', true, OTHER],
+    ['GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh pr view -R own/x 3', false], ['GH_TOKEN=$PERSONAL_GITHUB_TOKEN gh api repos/own/x/issues/3', false], ['GH_TOKEN="$PERSONAL_GITHUB_TOKEN" timeout 30 gh pr list', false],
+    ['$env:GH_TOKEN = $env:PERSONAL_GITHUB_TOKEN; gh pr view -R own/x 3', false], ['export GH_TOKEN=$PERSONAL_GITHUB_TOKEN && gh pr list', false],
+    ['gh pr list -R team/x', false], ['gh api repos/team/x/pulls', false], ['gh pr list', false, OTHER], ['gh auth status', false], ['echo own/gh', false], ['git commit -m "x; gh pr list"', false], ['git status', false], ['gh --version', false],
+  ];
+  for (const [c, want, o] of gp) { t(`gh token(${JSON.stringify(c)}) = ${want}`, ghPersonalHit(c, o ?? OW) === want); }
+  const ghIn = (tool: string, c: string, env: Record<string, string>) => decide({ agent_id: 'a', agent_type: 'x', tool_name: tool, tool_input: { command: c } }, mk({ env, owners: () => OW }));
+  for (const tool of ['Bash', 'PowerShell']) { const v = ghIn(tool, 'gh pr list', { PERSONAL_GITHUB_TOKEN: 'x' }) as any; t(`gh token decide ${tool}: exact message`, !v.allow && v.reason === GH_REASON); }
+  t('gh token decide: allowed without PERSONAL_GITHUB_TOKEN in env', ghIn('Bash', 'gh pr list', {}).allow);
+  t('gh token decide: prefixed allowed', ghIn('Bash', 'GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh pr list', { PERSONAL_GITHUB_TOKEN: 'x' }).allow);
+  t('gh token decide: sub-agent also blocked', !decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command: 'gh pr list' } }, mk({ env: { PERSONAL_GITHUB_TOKEN: 'x' }, owners: () => OW })).allow);
+  t('gh token decide: off allows', decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'gh pr list' } }, mk({ off: true, env: { PERSONAL_GITHUB_TOKEN: 'x' }, owners: () => OW })).allow);
   console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75} cases)`);
   return fail ? 1 : 0;
 }
