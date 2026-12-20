@@ -135,13 +135,13 @@ Runs below are on the code of fb66452a84, Haiku, permission mode `default`. Scen
 | 8 | Esc, cancel, off, also while the clear is pending; `AUTO_CLEAR=0` | `autocancel`, `autoenv` | not run |
 | 9 | Handoff gone, of another session; hook state foreign, missing, stale | `autobad`, `autonohook` | not run |
 | 10 | Real hook and real handoff skill | none | not run on purpose: the hook is being rebuilt on `feature/auto-handoff-v2-1220` |
-| 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran after the typed prompt; `autostop` not run |
+| 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran first, the typed prompt after it, no false notice; `autostop` not run |
 | 12 | Default values; type check | `autodefaults`, `autowindow`, `tsc` | not run; by reading, the defaults are 140,000 tokens, 60 s, 10 min |
 
 The scenarios marked "not run" are new and untried: a failure may be the driver's. `autocancel` ends with `/auto-clear on`, because `off` is kept in a store that
 all sessions of the user share. If a run dies after `off`, turn it on again, or the installed mod starts switched off.
 
-Changed in the mod, found by reading; the first item is covered by `autolate`, the second by no run yet:
+Changed in the mod, found by reading. No run has shown the old faults or exercised the first two fixes directly (in `autolate` the typed prompt ran after the handoff):
 - The `/handoff` turn is matched by the marker in its arguments. Before, a prompt typed right after the clear was taken for it, and a handoff turn over 60 s was reported as failed.
 - Esc, `cancel` and `off` now stop a clear that is called but has not passed its last check. Before, Esc and `cancel` did nothing there.
 - A typed `/clear` is marked only while it runs, so it cannot switch off the check of our own clear.
