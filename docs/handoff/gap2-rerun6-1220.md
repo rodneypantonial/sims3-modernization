@@ -97,3 +97,13 @@ unloaddesimhomewake stays OFF (no job reached its check).
 3. selftest-all + gate-check --base 057729b37 as detached waiter on C:\ts3wt\_selftest-logs\heavy-turn.lock; GATE PASS: push dev
    (PERSONAL_GITHUB_TOKEN helper), TS3_PROPAGATE=0 chain.ts start gap2-rerun6-1220 --after <live tail per track.ts>, autoshare, one PR #3
    line "From lenovo:". unloaddesimhomewake stays OFF by default.
+
+## 2026-12-20 finisher: done
+- queue.ts neverLogAllow (job key, neverLogAllowBad validation, neverLogVerdict per-key filter, jobRegexKeys in fixes-require.ts so
+  regexCases must cover line + cause, self-check block on real rerun5 lines, 2 mutants): `queue.ts --self-check` ok.
+- Same-venue away-arm: FarReproChecks.cs `sFnrAwayLot` keeps the first away-arm venue while EA still wants >= 1 Sim there.
+- Build ts3fixes.package.gap2-rerun6-1220-ea169 sha 58ed194fc498... (TS3_REF_DIR=game-copy/assemblies-ea169), refs-resolve-check
+  0/0/0/0 vs ea169, builds.json row. ts3agent unchanged since 057729b37: queue keeps ts3agent.package.gap2-rerun5-1220-ea169.
+- Queue tools/harness/queues/clouding-gap2-rerun6-1220.json (from rerun5, new gateBranch/fixesPackage, festival neverLogAllow +
+  queue regexCases), dry run exit 0 (WARNs as rerun5: interpolated lines).
+- Left: selftest-all + gate --base 057729b37 via the heavy-turn waiter, push, chain after the live tail, autoshare, PR #3 line.

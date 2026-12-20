@@ -32,7 +32,7 @@ namespace Ts3Fixes
         public static ulong FarReproHousehold;   // the household "switch-mark" chose: ts3agent switch_household "@fixes:FarReproHousehold"
 
         static Sim sFnrSim, sFnrSim2;
-        static ulong sFnrId, sFnrId2, sFnrLot, sFnrRace;
+        static ulong sFnrId, sFnrId2, sFnrLot, sFnrRace, sFnrAwayLot;   // sFnrAwayLot: the first away-arm pick, later arms reuse it
         static LongTermRelationshipTypes sFnrLtr;
         static float sFnrLiking, sFnrLeft0, sFnrMin0;
         static bool sFnrHadRel, sFnrPaused;
@@ -312,11 +312,12 @@ namespace Ts3Fixes
                     MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
                     if (t == null || (hhLot != null && EcDistCm(l.GetCenterPosition(), hhLot.GetCenterPosition()) < 2 * LgRadiusCm())) continue;
                     float g = t.DesiredNumSims(l, h, false) - LgOnLot(l);
+                    if (l.LotId == sFnrAwayLot && g > 0.999f) { gap = g; best = l; break; }   // same venue as the first arm while EA still wants Sims there
                     if (g > gap) { gap = g; best = l; }
                 }
                 if (best == null) return "WRONG: no community lot EA wants Sims on now, away from the household (hollow)";
                 CameraController.FocusOnLot(best.LotId, 20f, 45f, 0f);
-                sFnrLot = best.LotId;
+                sFnrLot = sFnrAwayLot = best.LotId;
                 return "armed: away venue lot=0x" + best.LotId.ToString("X16") + " venue=" + best.GetMetaAutonomyVenueType() + " want=" + (int)gap + " hour=" + (int)h + " " + FnrAwayCount() + " away-on=" + (LaOn() ? 1 : 0);
             }
             if (mode == "away")
