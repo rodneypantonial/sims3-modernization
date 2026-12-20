@@ -1,6 +1,6 @@
 // Drives one interactive Claude Code session in a pseudo-console it owns, with the probe mod loaded.
 // Usage: node drive.ts <scenario> <run-folder>   (scenarios: see the table below; the folder is made fresh)
-import { cpSync, mkdirSync, readdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, statSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -40,6 +40,12 @@ if (!e.agent_id && !/SessionEnd|PostToolUse/.test(e.hook_event_name)) {
   if (scenario === 'autoreal') cpSync(join(repo, '.claude/skills/handoff/SKILL.md'), join(cwd, '.claude/skills/handoff/SKILL.md'))
   const run = [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/auto-handoff.ts"', timeout: 20 }] }]
   writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify({ hooks: { Stop: run, SessionEnd: run, SessionStart: run, PostToolUse: run.map(r => ({ matcher: 'CronCreate|CronDelete|ScheduleWakeup|Agent', ...r })) } }))
+  if (scenario === 'autoreal') { // with the orchestrator guard as in the repo
+    cpSync(join(repo, '.claude/hooks/orchestrator-guard.ts'), join(cwd, '.claude/hooks/orchestrator-guard.ts'))
+    const settings = JSON.parse(readFileSync(join(cwd, '.claude/settings.json'), 'utf8'))
+    settings.hooks.PreToolUse = [{ matcher: 'Bash|PowerShell|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|SendMessage|Monitor', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/orchestrator-guard.ts"', timeout: 10 }] }]
+    writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify(settings))
+  }
   execFileSync('git', ['init', '-q'], { cwd })
   mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, 'MEMORY.md'), '- [Old](old.md) fact\n')
   // 1000 tokens: every session is over the limit, the new one after the clear too
@@ -121,13 +127,16 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   },
   // Case 10: real hook, real handoff skill, a loop and a running agent
   async autoreal() {
+    fakeStatus('## Standing')
     const states = () => readdirSync(join(memory, 'auto-handoff')).filter(f => f.endsWith('.json')).map(f => readFileSync(join(memory, 'auto-handoff', f), 'utf8'))
-    await type('Use CronCreate (load it with ToolSearch if needed) once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Then: ' + agentPrompt(90))
-    if (!(await until('cleared', () => clears() > 0, 200))) return shot()
+    await type('Use CronCreate (load it with ToolSearch if needed) once: cron "' + (process.env.CRON ?? '7 3 * * *') + '", recurring true, prompt "CRON-PROBE: reply with the word TICK". Then: ' + agentPrompt(90))
+    if (!(await until('cleared', () => clears() > 0, 240))) return shot()
     await until('handoff turn done', () => { const r = rows(); return r.slice(r.findLastIndex(x => x.what === 'session.end') + 1).some(x => x.what === 'turn.complete' && !x.data.agentId) }, 180)
     await sleep(60000); shot()
     await ask('Call CronList. Reply with the id and prompt of every loop it shows, and name the background agent from before the clear.')
     say(`clears ${clears()} (want 1), lost notice ${/handoff did not run/.test(screen())} (want false)`)
+    say(`STATUS.md ${statSync(join(cwd, 'STATUS.md')).size} bytes, archives ${archives().length} (want 1)`)
+    await turn('Use the Bash tool to run: git log -1 . Reply with the error text if it is refused.') // the guard is on
     for (const s of states()) { const j = JSON.parse(s); say(`state: session ${j.session} savedAt ${j.savedAt} live ${j.liveAt === Date.parse(j.savedAt)} loops ${JSON.stringify(j.loops.map((l: any) => [l.id, l.prompt]))} lost ${j.lostLoops.length} agents ${j.agents.length}`) }
     say(`handoff-live.md:\n${readFileSync(join(memory, 'handoff-live.md'), 'utf8')}`)
   },
@@ -267,6 +276,16 @@ const scenarios: Record<string, () => Promise<unknown>> = {
       await sleep(30000); await ask('/auto-clear status', false); say(`clears ${clears()} (want ${n}), asks ${asks()} (want ${n})`)
     }
   },
+  // A turn stopped before any response has no token figure: that must not arm the mod again while the context is over the limit
+  async autounknown() {
+    await turn('Reply OK.'); await until('cleared', () => clears() > 0, 120)
+    await until('handoff turn', () => rows().some(r => r.what === 'turn.start' && /Automatic clear/.test(r.data.text)) || count('turn.start') > 2, 30)
+    p.write('\x1b')
+    await until('turn aborted', () => count('turn.complete', d => !d.agentId && d.reason === 'aborted') > 0, 20)
+    if (rows().findLast(r => r.what === 'turn.complete').data.tokens !== undefined) throw new Error('VOID: the stopped turn has a token figure')
+    await turn('Reply OK.'); await sleep(60000); shot()
+    say(`clears ${clears()} (want 1), asks ${asks()} (want 1)`)
+  },
   async autowindow() {
     await turn('Reply OK.'); await window(); const at = Date.now(); shot()
     await until('clear called', () => calls() > 0, 90); say(`window ${Math.round((Date.now() - at) / 1000)} s (want about 60)`)
@@ -369,6 +388,7 @@ try {
   await sleep(2000)
   await scenarios[scenario]()
 } finally {
+  say(`main turns, tokens: ${rows().filter(r => r.what === 'session.end' || (r.what === 'turn.complete' && !r.data.agentId)).map(r => r.what === 'session.end' ? 'CLEAR' : r.data.tokens ?? 'unknown').join(', ')}`)
   say('log:'); for (const r of rows()) console.log(`${r.t.slice(11, 23)} ${r.boot} ${r.what} ${JSON.stringify(r.data)}`)
   stop(); say(`end ${Math.round((Date.now() - t0) / 1000)}s`)
 }

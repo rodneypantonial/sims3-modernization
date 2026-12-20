@@ -31,7 +31,11 @@ function layout(text: string): { blocks: number[]; end: number } {
   }
   const blocks = heads.filter(h => h.at > now.at && h.at < after.at)
   if (text.slice(text.indexOf('\n', now.at), blocks[0]?.at ?? after.at).trim()) throw new Error('unknown layout, text under "## Now" before its first "### " block')
-  const times = blocks.flatMap(b => /^### (\d{4}-\d\d-\d\d \d\d:\d\d)/.exec(b.text)?.[1] ?? [])
+  // Every heading needs the time of docs/STATUS-template.md: without it, or in another time zone, the last block may be the newest
+  const times = blocks.map(b => /^### (\d{4}-\d\d-\d\d \d\d:\d\d) UTC\b/.exec(b.text)?.[1] ?? '')
+  if (blocks.length > 1 && times.includes('')) {
+    throw new Error(`cannot tell which block is the oldest, ${times.filter(t => !t).length} of ${blocks.length} headings under "## Now" do not start with "### YYYY-MM-DD HH:MM UTC"`)
+  }
   if (times.some((t, i) => i > 0 && t > times[i - 1])) throw new Error('the blocks under "## Now" are not newest first')
   return { blocks: blocks.map(b => b.at), end: after.at }
 }
@@ -116,7 +120,7 @@ function selfCheck() {
       }
     }
     // A heading in a code fence is text
-    const fenced = status([block(3), `### b2\n\`\`\`\`md\n## Now\n\`\`\`\n### no\n\`\`\`\`\n`, block(1)])
+    const fenced = status([block(3), `### 2026-01-01 02:00 UTC, b2\n\`\`\`\`md\n## Now\n\`\`\`\n### no\n\`\`\`\`\n`, block(1)])
     assert.match(run(fenced, 10).said, /moved 2 of 3/)
 
     refused(five.replace('## Standing', '## Handoff'), /unknown layout/)
@@ -126,6 +130,10 @@ function selfCheck() {
     refused(five.replace('## Now\n', '## Now\nloose text\n'), /before its first/)
     refused(five.replace('## Now\n', '```\n## Now\n'), /unknown layout/)
     refused(status([block(1), block(2)]), /not newest first/)
+    // No time in the heading, in all or one of them, or another time zone: the order is not known
+    refused(five.replace(/### 2026-01-01 0(\d):00 UTC, b\d/g, '### TOPIC, ~1$1:50 PHT 01-01'), /cannot tell which .* 5 of 5/)
+    refused(five.replace('### 2026-01-01 01:00 UTC', '### TOPIC'), /cannot tell which .* 1 of 5/)
+    refused(five.replace('01:00 UTC', '01:00 PHT'), /cannot tell which .* 1 of 5/)
     refused(status([block(1)]), /no old block/)
     refused(status([]), /no old block/)
 
