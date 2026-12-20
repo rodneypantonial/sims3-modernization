@@ -26,6 +26,6 @@ let errs=0; for(const m of clos){ let f:any[]; try{ f=inspect(a,m,new Set()); }c
 }
 out.sort(); console.log("errs",errs,out.length); console.log(out.join('\n'));
 // mutant: ["findings filter", "if(!f.length) continue;", "if(false) continue;"]
-// mutant: ["yes class", "if(g.yes[i]>=0){cls='yes'", "if(g.yes[i]>=99){cls='yes'"]
+// mutant: ["yes class", "if(g.yes[i]>=0){cls='yes'", "if(g.yes[i]>=0){cls='unknown'"]
 // mutant: ["set excluded", "if(!set.has(c)&&!clos.has(c)", "if(!clos.has(c)"]
 // mutant: ["witness name only", "cs.push(k.replace(/\\(.*/,''))", "cs.push(k)"]

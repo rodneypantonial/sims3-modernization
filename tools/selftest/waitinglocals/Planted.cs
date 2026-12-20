@@ -46,5 +46,6 @@ namespace Ts3Fixes
         public static int SleepViaOverride() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.ViaOverrideOrig(); return r + c.X; }
         public static int NoSleep() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.LeafOrig(); return r + c.X; }
         public static int Unresolved() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.DelegatingOrig(); return r + c.X; }
+        public static int OwnStubNoSite() { OwnC c = new OwnC(); int r = Planted.GameOrig(); return r + c.X; }
     }
 }

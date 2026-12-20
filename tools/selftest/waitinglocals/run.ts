@@ -56,7 +56,7 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   ] };
   const sl = analyze(pa, fx, true, (d) => (d === 2 ? [3] : [])).results;
   const cls = (n: string) => sl.find((r) => r.id.includes('PlantedSleep::' + n + '('))?.cls;
-  for (const [n, want] of [['SleepDirect', 'yes'], ['SleepViaOverride', 'yes'], ['NoSleep', 'no'], ['Unresolved', 'unknown']] as const) if (cls(n) !== want) fail(`sleep triage ${n}: want ${want}, got ${cls(n)}`);
+  for (const [n, want] of [['SleepDirect', 'yes'], ['SleepViaOverride', 'yes'], ['NoSleep', 'no'], ['Unresolved', 'unknown'], ['OwnStubNoSite', 'unknown']] as const) if (cls(n) !== want) fail(`sleep triage ${n}: want ${want}, got ${cls(n)}`);
 }
 
 
