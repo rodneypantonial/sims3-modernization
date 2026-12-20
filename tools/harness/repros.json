@@ -344812,7 +344812,8 @@
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>0 onscreen=0",
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=1",
           "liveaway: op REFUSED held or paced",
-          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)"
+          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
         ]
       },
       "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
@@ -344822,7 +344823,8 @@
         "noMatch": [
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=0>0 onscreen=0",
-          "liveaway: op REFUSED no candidate whose home is out (candidates 6)"
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
         ]
       },
       "^armed: venue body 1, on the lot 1, home out 1; ": {
@@ -373882,6 +373884,18 @@
         "note": "gap2-rerun7 FORCED (docs/405 §26): test switch dgprobetest on (default off, not in the shipped ini); the visitor path is HOLLOW by design since docs/370 §42"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "destroygate-probe:zz"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^destroygate-probe: REFUSED bad lot zz$",
+        "note": "switch read-back after the patches step: the probe checks dgprobetest first, so a bad-lot refusal (not \"REFUSED test switch off\") proves dgprobetest=on in ts3fixes; changes nothing"
+      },
+      {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -373901,7 +373915,7 @@
           ]
         },
         "waitS": 10,
-          "mustMatch": "^destroygate-probe: asked lot=0x[0-9A-F]{16} in-now=0 depth=[1-9][0-9]* src=ourdestroy$",
+        "mustMatch": "^destroygate-probe: asked lot=0x[0-9A-F]{16} in-now=0 depth=[1-9][0-9]* src=ourdestroy$",
         "note": "FORCED: the NPC home page-in asked inside CbDestroyEnter/Leave must wait for CbStep (native-defer src=ourdestroy, counter 6271 +1); household and unknown scope refused in code"
       },
       {
