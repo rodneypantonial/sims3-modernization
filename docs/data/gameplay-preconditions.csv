@@ -27,7 +27,7 @@ keep_alive,HarnessHandlers,Any,none (harness),harness,,handler,none
 decline_requests,HarnessHandlers,Live,player declines phone calls / requests,natural,,handler,none
 queues,HarnessHandlers,Any,none (read),harness,,handler,none
 seed_rng,HarnessHandlers,Any,none (fixed RNG seed for A/B),harness,,handler,none
-test_env,HarnessHandlers,Live,none: season and weather follow the calendar (Seasons options set lengths only; Weather Stone changes weather in game),cheat,mode realistic only undoes winter cold and a near full moon; mode fixed forces season/weather/moon,handler + R-EP-3 (community-reported),none
+test_env,HarnessHandlers,Live;Map,none: season and weather follow the calendar (Seasons options set lengths only; Weather Stone changes weather in game),cheat,mode realistic only undoes winter cold and a near full moon; mode fixed forces season/weather/moon,handler + R-EP-3 (community-reported),none
 quiet_ui,HarnessHandlers,Any,Options > memories off; dismissing notifications,natural,,handler,none
 autopilot,HarnessHandlers,Live,none (harness: keeps speed and answers dialogs),harness,,handler,none
 weather,HarnessHandlers,Live,none: read only; set forces season/weather (Weather Stone changes weather in game),cheat,Seasons (EP8) installed; set: forced season/weather (docs/599),handler,live
