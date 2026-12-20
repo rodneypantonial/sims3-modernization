@@ -118,3 +118,37 @@ Rerun: copy `tools` and `.claude/mods` to a scratch folder outside the repo, `np
 
 Install, only after the missing tests pass: copy `.claude/mods/auto-clear` to the project's `.claude/skills/auto-clear`, then `/reload-plugins` (load path measured with the probe mod, not with this one).
 Off: `/auto-clear off`, or start with `AUTO_CLEAR=0`, or take that folder away and `/reload-plugins`. One clear: Esc or `/auto-clear cancel`. None of these is tested yet.
+
+## State 3: test list and results (third agent, stopped at the context limit)
+**NOT ready to install.** This section replaces the rerun line and the "not run" list of State 2. The driver no longer needs the real hook: it writes a stub that saves the state file.
+Runs below are on the code of fb66452a84, Haiku, permission mode `default`. Scenario = first argument of `drive.ts`.
+
+| # | Case | Scenario | Result |
+| --- | --- | --- | --- |
+| 1 | Full cycle, cron and agent, one clear only | `auto` | pass 1/1 (second run missing) |
+| 2 | Open question, also after it is dismissed | `autoquestion`, `autohold` | not run |
+| 3 | Permission prompt of a background agent, from the start and in the window | `autoperm`, `autopermlate` | not run |
+| 4 | Several background agents report after the clear | `autoseveral` | not run |
+| 5 | Background shell across a clear | `autoshell` | not run; if its result is lost, make the mod wait or refuse |
+| 6 | Bypass-permissions mode | `MODE=bypassPermissions` with `auto` | not run |
+| 7 | Typed `/clear`: in the window, nothing pending, ours pending | `autotyped` | pass 1/1, all three |
+| 8 | Esc, cancel, off, also while the clear is pending; `AUTO_CLEAR=0` | `autocancel`, `autoenv` | not run |
+| 9 | Handoff gone, of another session; hook state foreign, missing, stale | `autobad`, `autonohook` | not run |
+| 10 | Real hook and real handoff skill | none | not run on purpose: the hook is being rebuilt on `feature/auto-handoff-v2-1220` |
+| 11 | `/handoff` fails or is stopped; a prompt typed right after the clear | `autolost`, `autolate`, `autostop` | `autolost` 1/1: failure shown; `autolate` 1/1: handoff ran after the typed prompt; `autostop` not run |
+| 12 | Default values; type check | `autodefaults`, `autowindow`, `tsc` | not run; by reading, the defaults are 140,000 tokens, 60 s, 10 min |
+
+The scenarios marked "not run" are new and untried: a failure may be the driver's. `autocancel` ends with `/auto-clear on`, because `off` is kept in a store that
+all sessions of the user share. If a run dies after `off`, turn it on again, or the installed mod starts switched off.
+
+Changed in the mod, found by reading; the first item is covered by `autolate`, the second by no run yet:
+- The `/handoff` turn is matched by the marker in its arguments. Before, a prompt typed right after the clear was taken for it, and a handoff turn over 60 s was reported as failed.
+- Esc, `cancel` and `off` now stop a clear that is called but has not passed its last check. Before, Esc and `cancel` did nothing there.
+- A typed `/clear` is marked only while it runs, so it cannot switch off the check of our own clear.
+- A handoff request that never starts is reported after 60 s instead of waiting forever.
+
+Hook state: `hookState()` in `auto-clear.ts` is the only reader (path in `paths()`). When the new format is known, change only these two. Keep the rules: the state belongs
+to this exact session id and was saved after the last turn; missing, old or foreign means no clear and a message.
+
+Rerun: copy `tools/claude-clear-probe` to `<scratch>/tools/` and `.claude/mods` to `<scratch>/.claude/`, `npm i` in the driver folder, `node drive.ts <scenario> <new-run-folder>`. Four runs at once worked.
+A shell heredoc that holds the driver's source is refused by the repo's sleep-loop guard; write files with the Write tool.
