@@ -53,13 +53,14 @@ namespace Ts3Fixes
         const int kFcpCases = 7960, kFcpWould = 7961, kFcpExempt = 7962, kFcpNear = 7963, kFcpPlace = 7964, kFcpClipRoom = 7965, kFcpClipAny = 7966,
             kFcpClipSeen = 7967, kFcpSnap = 7968, kFcpSnapFaded = 7969, kFcpGaveUp = 7970, kFcpPutOut = 7971, kFcpErrors = 7972, kFcpStalled = 7973,
             kFcpDoorway = 7974, kFcpAdvance = 7975, kFcpRoomsCleared = 7976, kFcrRepaired = 7977, kFcrWould = 7978, kFcrKept = 7979,
-            kFcrFlee = 7980, kFcrRing = 7981, kFcrStay = 7982;  // 7980-7982: react repair by kind (docs/handoff/fireclip-stuck-1220.md)
+            kFcrFlee = 7980, kFcrRing = 7981, kFcrStay = 7982, kFcrFar = 7983, kFcrMemoSkip = 7984;  // 7980-7982: react repair by kind (docs/handoff/fireclip-stuck-1220.md)
         const float kFcpNearMax = 10f;    // the first, normal walk: nearest reachable place this close to the tile
         const float kFcpSnapMaxM = 1.5f;  // the last-resort snap moves the Sim at most this far
         const float kFcpSlack = 0.25f;    // a place this much past EA's reach still counts
         const float kFcpMaxDy = 1.5f;     // half a storey: the tile's level
         const float kFcpCoolMin = 10f;    // a tile the fix gave up on is the game's for this long (per Sim)
         const int kFcpMaxMaps = 64;
+        const float kFcrMemoMin = 5f;     // one flee attempt per Sim and fire in this many sim-minutes (probe cost; bounds flee and return)
         const int kFcpPickTries = 12;     // tiles tried for a doorway-side plan (sync plans, after EA failed)
 
         static readonly FieldInfo sFcpCur = typeof(ExtinguishBase).GetField("mCurrentExtinguishable", kInstAll);
@@ -69,6 +70,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, KeyValuePair<Fire, Route>> sFcpArmed = new Dictionary<ulong, KeyValuePair<Fire, Route>>();  // Sim id -> the plan EA gets next
         static readonly Dictionary<ulong, int> sFcpUsed = new Dictionary<ulong, int>();          // put-out interaction id -> fallbacks
         static readonly Dictionary<ulong, long> sFcpCool = new Dictionary<ulong, long>();        // Sim id ^ tile id -> ticks of the give-up
+        static readonly Dictionary<ulong, long> sFcrMemo = new Dictionary<ulong, long>();        // Sim id ^ fire id -> ticks of the last flee attempt that ended in a far place or no place
         static readonly LineCapCore sFcpCap = new LineCapCore(20, 60000, 300);
         static readonly string[] kFcpStepNames = { "normal place", "clip walk in the tile's room", "clip walk", "snap", "gave up" };
         static readonly Dictionary<int, int> sFcpRoomPutOut = new Dictionary<int, int>();   // room id -> tiles put out after a fallback (this lot visit)
@@ -81,7 +83,7 @@ namespace Ts3Fixes
             if (sFcpHooked || (!Instantiator.kFireClip && !Instantiator.kFireClipHh)) return;  // default off: no hook
             sFcpHooked = true;
             if (sFcpCur == null) { AppliedLog().Add("fireclip: ExtinguishBase.mCurrentExtinguishable not found, not patched"); return; }
-            World.OnWorldQuitEventHandler += delegate { sFcpPlans.Clear(); sFcpArmed.Clear(); sFcpUsed.Clear(); sFcpCool.Clear(); sFcpRoomPutOut.Clear(); };
+            World.OnWorldQuitEventHandler += delegate { sFcpPlans.Clear(); sFcpArmed.Clear(); sFcpUsed.Clear(); sFcpCool.Clear(); sFcrMemo.Clear(); sFcpRoomPutOut.Clear(); };
             TunedLog("kFireClip", Patch(typeof(ExtinguishBase), "RemoveFire", new Type[] { typeof(Lot), typeof(bool) }, typeof(FcpRemoveHook), "RemoveHook", "RemoveOrig"), "fireclip hook");
             TunedLog("kFireClip", Patch(typeof(FireSource.ReactToFire), "PlanToNearestFire", new Type[] { typeof(Route) }, typeof(FcrPlanHook), "PlanHook", "PlanOrig"), "fireclip react hook");
         }
@@ -192,11 +194,11 @@ namespace Ts3Fixes
             return s != null && s.Count > 0;
         }
 
-        static FireReachPolicy FcpPolicy(Lot lot, Fire fire, float min, float max, bool roomLocked)
+        static FireReachPolicy FcpPolicy(Lot lot, Fire fire, float min, float max, bool roomLocked, bool snapOk)
         {
             FireReachPolicy pol = new FireReachPolicy();
             pol.Lot = lot; pol.Fire = fire; pol.Min = min; pol.Max = max; pol.NearMax = kFcpNearMax; pol.SnapMaxM = kFcpSnapMaxM;
-            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = true; pol.SnapUnseenOnly = false; pol.RoomLocked = roomLocked;  // a seen snap is faded (HhSnap); the snap follows a failed EA put-out, so household may too (Rodney 2026-12-19, docs/1024)
+            pol.Slack = kFcpSlack; pol.MaxDy = kFcpMaxDy; pol.ClipOk = true; pol.SnapOk = snapOk; pol.SnapUnseenOnly = false; pol.RoomLocked = roomLocked;  // a seen snap is faded (HhSnap); the snap follows a failed EA put-out, so household may too (Rodney 2026-12-19, docs/1024)
             pol.FailedAtMs = System.Environment.TickCount;
             return pol;
         }
@@ -245,7 +247,7 @@ namespace Ts3Fixes
             // fire policy for the reach steps (FireReach.cs: one adapter, to be pointed at the shared ReachAssist)
             // Save stack (docs/handoff/save-stack-g3-1220.md): the walk and the grace sleep, so the policy stays in SaveHold and this frame
             // holds its number; after a load the record is gone and the game's own result stays.
-            long hp = SaveHold.Put(FcpPolicy(lot, fire, min, max, roomLocked));
+            long hp = SaveHold.Put(FcpPolicy(lot, fire, min, max, roomLocked, FireClipCore.SnapAllowed(stalled, IsPlayerSim(actor))));
             int step;
             Route got;
             bool walked, seen, refusedSeen;
@@ -382,28 +384,51 @@ namespace Ts3Fixes
         // stays failed (no plan to the Sim's own spot: that would succeed and start the panic loop inside the room).
         static void FcrFlee(InteractionInstance ii, Sim actor, Route r, IGameObject t, Lot lot, Vector3 at, Vector3 g, bool ea, int[] c)
         {
+            // One attempt per Sim and fire per window: the probes cost 19-112 ms each, and the window bounds a flee and EA's walk back (docs/handoff/fireclip-flee-fallback-1220.md).
+            ulong key = actor.ObjectId.Value ^ t.ObjectId.Value;
+            long last, now = SimClock.CurrentTicks;
+            if (sFcrMemo.TryGetValue(key, out last) && FireClipCore.MemoFresh(last, now, SimClock.ConvertToTicks(kFcrMemoMin, TimeUnit.Minutes))) { c[kFcrMemoSkip]++; return; }
             FireSource fs = ii.Target as FireSource;
             float min = FireClipCore.FleeMin(fs != null ? fs.BroadcastRadius() : 0f);
             float from = BuFlat(at, g);
-            Route probe = actor.CreateRoute();
-            if (probe != null && probe.PlanToPointRadialRange(g, min, min + 6f, RouteDistancePreference.NoPreference, RouteOrientationPreference.AwayFromObject, lot.LotId, null).Succeeded())
+            float eaFlat = ea ? BuFlat(r.PlanResult.mDestination, g) : 0f;
+            int res = FcrProbe(actor, r, t, lot, at, g, ea, min, min + 6f, false, min, from, c);
+            if (res == 0)
             {
-                Vector3 to = probe.PlanResult.mDestination;
-                Fire[] fires = lot.GetObjects<Fire>();
-                float[] fx = new float[fires.Length], fz = new float[fires.Length];
-                for (int i = 0; i < fires.Length; i++) { bool live = fires[i] != null && !fires[i].HasBeenDestroyed; fx[i] = live ? fires[i].Position.x : float.MaxValue; fz[i] = live ? fires[i].Position.z : float.MaxValue; }
-                if (FireClipCore.FleeOk(BuFlat(to, g), min, from, FcpOnFireTile(fires, to))
-                    && !FireClipCore.PathNearFire(at.x, at.z, to.x, to.z, fx, fz, FireClipCore.kFlamePathR)
-                    && (!ea || probe.PlanToPoint(to).Succeeded()))  // ea: the place is proved on the probe before EA's route is touched
-                {
-                    int step = FireClipCore.ReplanStep(ea, r.PlanToPoint(to).Succeeded());
-                    if (step == FireClipCore.kReplanFled)
-                    { c[kFcrRepaired]++; c[kFcrFlee]++; FcpLine(BuWho(actor) + " " + actor.FullName + " react: flee to " + BuAt(to) + ", " + BuFlat(to, g).ToString("0.0") + " m from the fire (was " + from.ToString("0.0") + ", min " + min.ToString("0.0") + (ea ? ", over EA's own plan" : "") + ")"); return; }
-                    if (step == FireClipCore.kReplanRestore) FcrReplayEa(r, t, g, lot);
-                }
+                // No place beyond the radius (a lot with no spot that far): the reachable place farthest from the fire, if clearly farther than here.
+                float floor = FireClipCore.FarFloor(from, eaFlat), lo, hi;
+                for (int i = 0; res == 0 && FireClipCore.FarBand(i, min, floor, out lo, out hi); i++)
+                    res = FcrProbe(actor, r, t, lot, at, g, ea, lo, hi, true, floor, from, c);
             }
+            if (res == 1) return;
+            if (sFcrMemo.Count >= kFcpMaxMaps) sFcrMemo.Clear();
+            sFcrMemo[key] = now;  // a far place also ends here (res 3): the next attempt waits
+            if (res == 3) return;
             c[kFcrStay]++;  // 7982 now: no flee place, EA's plan left as it is
             FcpLine(BuWho(actor) + " " + actor.FullName + " react: no flee place, EA's plan left as it is (min " + min.ToString("0.0") + " m)");
+        }
+
+        // One probe plan in the band [lo, hi) away from the fire, checked, then walked on the Sim's own route. 0 none, 1 fled (beyond the radius),
+        // 2 a failed re-plan was undone (stop), 3 fled to a far place (inside the radius, outside burn range).
+        // The place is found on a probe route, so a place that fails the checks never reaches EA's route.
+        static int FcrProbe(Sim actor, Route r, IGameObject t, Lot lot, Vector3 at, Vector3 g, bool ea, float lo, float hi, bool far, float okMin, float from, int[] c)
+        {
+            Route probe = actor.CreateRoute();
+            if (probe == null || !probe.PlanToPointRadialRange(g, lo, hi, RouteDistancePreference.NoPreference, RouteOrientationPreference.AwayFromObject, lot.LotId, null).Succeeded()) return 0;
+            Vector3 to = probe.PlanResult.mDestination;
+            Fire[] fires = lot.GetObjects<Fire>();
+            float[] fx = new float[fires.Length], fz = new float[fires.Length];
+            for (int i = 0; i < fires.Length; i++) { bool live = fires[i] != null && !fires[i].HasBeenDestroyed; fx[i] = live ? fires[i].Position.x : float.MaxValue; fz[i] = live ? fires[i].Position.z : float.MaxValue; }
+            bool onFire = FcpOnFireTile(fires, to);
+            if (!(far ? FireClipCore.FarOk(BuFlat(to, g), okMin, onFire) : FireClipCore.FleeOk(BuFlat(to, g), okMin, from, onFire))
+                || FireClipCore.PathNearFire(at.x, at.z, to.x, to.z, fx, fz, FireClipCore.kFlamePathR)
+                || (ea && !probe.PlanToPoint(to).Succeeded())) return 0;  // ea: the place is proved on the probe before EA's route is touched
+            int step = FireClipCore.ReplanStep(ea, r.PlanToPoint(to).Succeeded());
+            if (step == FireClipCore.kReplanRestore) { FcrReplayEa(r, t, g, lot); return 2; }
+            if (step != FireClipCore.kReplanFled) return 0;
+            c[kFcrRepaired]++; c[far ? kFcrFar : kFcrFlee]++;
+            FcpLine(BuWho(actor) + " " + actor.FullName + " react: " + (far ? "far place " : "flee ") + "to " + BuAt(to) + ", " + BuFlat(to, g).ToString("0.0") + " m from the fire (was " + from.ToString("0.0") + ", min " + okMin.ToString("0.0") + (ea ? ", over EA's own plan" : "") + ")");
+            return far ? 3 : 1;
         }
 
         // EA's own two PlanToNearestFire calls again, after a failed re-plan of ours replaced its route; the result is checked and counted.
@@ -462,7 +487,7 @@ namespace Ts3Fixes
                 + ", near walks " + c[kFcpNear] + ", normal place " + c[kFcpPlace] + ", clip walks " + (c[kFcpClipRoom] + c[kFcpClipAny]) + " (room " + c[kFcpClipRoom]
                 + ", any " + c[kFcpClipAny] + ", seen " + c[kFcpClipSeen] + "), snaps " + c[kFcpSnap] + " (faded " + c[kFcpSnapFaded] + "), gave up " + c[kFcpGaveUp]
                 + ", put out after " + c[kFcpPutOut] + " (from the doorway side " + c[kFcpDoorway] + "), advances into the room " + c[kFcpAdvance]
-                + ", rooms cleared " + c[kFcpRoomsCleared] + (sFcpRooms.Length > 0 ? " (" + sFcpRooms + ")" : "") + "; react plans repaired " + c[kFcrRepaired] + " (flee " + c[kFcrFlee] + ", ring " + c[kFcrRing] + ", stay " + c[kFcrStay] + "), would " + c[kFcrWould] + ", kept " + c[kFcrKept] + ", errors " + c[kFcpErrors] + "; last: " + sFcpLast + (sFcpLastError.Length > 0 ? "; " + sFcpLastError : "");
+                + ", rooms cleared " + c[kFcpRoomsCleared] + (sFcpRooms.Length > 0 ? " (" + sFcpRooms + ")" : "") + "; react plans repaired " + c[kFcrRepaired] + " (flee " + c[kFcrFlee] + ", ring " + c[kFcrRing] + ", stay " + c[kFcrStay] + ", far " + c[kFcrFar] + ", memo skips " + c[kFcrMemoSkip] + "), would " + c[kFcrWould] + ", kept " + c[kFcrKept] + ", errors " + c[kFcpErrors] + "; last: " + sFcpLast + (sFcpLastError.Length > 0 ? "; " + sFcpLastError : "");
         }
     }
 }

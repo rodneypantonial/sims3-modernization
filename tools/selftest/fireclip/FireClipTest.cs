@@ -85,6 +85,16 @@ static class FireClipTest
         Check(!FireClipCore.PathNearFire(0f, 0f, 10f, 0f, new float[] { 0.5f }, new float[] { 0f }, 1f), "control: a tile beside the start does not count");
         Check(!FireClipCore.PathNearFire(0f, 0f, 10f, 0f, new float[] { 12f }, new float[] { 0f }, 1f) && FireClipCore.PathNearFire(0f, 0f, 10f, 0f, new float[] { 10.5f }, new float[] { 0f }, 1f), "line ends at the place: beyond 1 m is fine, 0.5 m past is near");
         Check(!FireClipCore.PathNearFire(0f, 0f, 0f, 0f, ffx, ffz, 1f), "control: zero-length line");
+        // fallback flee: FarFloor / FarOk / FarBand / MemoFresh
+        Check(FireClipCore.FarFloor(2f, 2f) == 5f && FireClipCore.FarFloor(0f, 0f) == 5f && FireClipCore.FarFloor(6f, 2f) == 9f && FireClipCore.FarFloor(2f, 7f) == 10f, "far floor: burn range 5 m, else 3 m past the Sim and past EA's place");
+        Check(FireClipCore.FarOk(9f, 9f, false) && !FireClipCore.FarOk(8.9f, 9f, false) && !FireClipCore.FarOk(20f, 9f, true), "far place: at the floor, never short of it, never on a burning tile");
+        float flo, fhi;
+        Check(FireClipCore.FarBand(0, 16f, 5f, out flo, out fhi) && flo == 12f && fhi == 16f && FireClipCore.FarBand(1, 16f, 5f, out flo, out fhi) && flo == 8f && fhi == 12f && FireClipCore.FarBand(2, 16f, 5f, out flo, out fhi) && flo == 5f && fhi == 8f, "far bands tile [floor, min) from the outside in");
+        Check(!FireClipCore.FarBand(3, 16f, 5f, out flo, out fhi) && !FireClipCore.FarBand(3, 30f, 5f, out flo, out fhi) && FireClipCore.FarBand(2, 30f, 5f, out flo, out fhi), "control: at most three bands");
+        Check(!FireClipCore.FarBand(0, 16f, 15.9f, out flo, out fhi) && !FireClipCore.FarBand(0, 8f, 12f, out flo, out fhi), "control: floor at or past min, no band");
+        Check(FireClipCore.FarBand(0, 16f, 14f, out flo, out fhi) && flo == 14f && fhi == 16f && !FireClipCore.FarBand(1, 16f, 14f, out flo, out fhi), "a band never reaches below the floor");
+        Check(FireClipCore.MemoFresh(100, 150, 100) && !FireClipCore.MemoFresh(100, 200, 100) && !FireClipCore.MemoFresh(0, 50, 100), "memo: fresh inside the window, stale after, never set = not fresh");
+        Check(FireClipCore.SnapAllowed(false, true) && FireClipCore.SnapAllowed(true, false) && FireClipCore.SnapAllowed(false, false) && !FireClipCore.SnapAllowed(true, true), "snap: a household Sim only after a failed plan, never after a stalled walk; NPCs both");
         Console.WriteLine("fireclip selftest: " + (sChecks - sFails) + "/" + sChecks + " ok");
         if (sFails > 0) Environment.Exit(1);
     }

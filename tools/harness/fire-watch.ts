@@ -8,7 +8,7 @@
 export const FW_OPS = ['list_sims', 'sim_where', 'sim_details', 'start_room_fire', 'patches'];
 export type FwIO = { ag: (c: string, a?: object, ms?: number) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number };
 export type FwArgs = { round: number; arm: 'on' | 'off'; phase?: 'start' | 'watch'; everyS?: number; maxS?: number; settleS?: number; detailsEvery?: number };
-const COUNTERS = ['cases', 'would', 'near_walks', 'normal_place', 'clip_room', 'clip_any', 'snaps', 'snaps_faded', 'put_out', 'errors', 'react_repaired', 'react_would', 'react_kept', 'react_flee', 'react_ring', 'react_stay'];
+const COUNTERS = ['cases', 'would', 'near_walks', 'normal_place', 'clip_room', 'clip_any', 'snaps', 'snaps_faded', 'put_out', 'errors', 'react_repaired', 'react_would', 'react_kept', 'react_flee', 'react_ring', 'react_stay', 'react_far', 'react_memo'];
 export const FIRE_WORDS = /fire|burn|singe|scorch|smoke|panic|death|dying/i;
 
 // Pure: the tick where the fires went out and stayed out (settleS), or null.
