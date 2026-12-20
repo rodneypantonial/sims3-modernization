@@ -373660,15 +373660,17 @@
         "note": "the walk off the lot runs at ultra"
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "setup_sims",
         "args": {
-          "sim": "picked:1",
+          "sims": [
+            "picked:1"
+          ],
+          "near": "@far",
           "lot": "far",
-          "how": "goto",
-          "autonomous": false
+          "autonomy": false
         },
-        "waitS": 90,
-        "note": "the visitor walks to a far community lot (its home may page in on the way: the §5 path, not judged here)"
+        "waitS": 10,
+        "note": "gap2-rerun6: EA Teleport Me Here onto the far community lot, no walk. A walk makes EA spawn a generated NPC car; with the home clouded, HpNpcCars (designed far-Sim cleanup) drops it and fades the visitor before recloud-here (rerun5: npccar Jamie Jolina, then refused)"
       },
       {
         "cmd": "sim_where",

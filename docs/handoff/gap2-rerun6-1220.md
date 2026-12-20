@@ -1,0 +1,53 @@
+# gap2 rerun6 lane (2026-12-20, lenovo): handoff at context cap
+
+Branch bugfix/gap2-rerun6-1220 from 057729b37 (rerun5 triage handoff), worktree C:\ts3wt\gap2-rerun6-1220.
+Job logs: C:\ts3wt\gap2-rerun5-1220\probe-out\queue\clouding-gap2-rerun5-1220-2026-12-20-gap2-*.
+Earlier triage: docs/handoff/gap2-rerun5-triage-1220.md (same branch history).
+
+## Done in this lane
+- gap2-destroy-gate (hollow repro, 5th): repro clouded-destroy-gate-run-sv step 17 `sim_visit_lot how=goto` replaced by
+  `setup_sims {sims:[picked:1], near:"@far", lot:"far", autonomy:false}` (EA Teleport Me Here). Cause: the walk makes EA spawn a
+  generated NPC car (GetVehicleForSim); with the home clouded at step 15, HpNpcCars (CloudedHousehold.cs, designed GC-12 cleanup,
+  NpcCarDrop needs a GeneratedOwnableForNpc car in inventory) drops it and fades the visitor (`clouded-household: npccar sim=Jamie
+  Jolina`), then step 20 refuses. No walk = no generated car = no fade. Repros-only change, no mod or agent change, no build.
+  Unproven: Teleport Me Here onto the far lot's centre point (a building there may misplace the Sim; step 18 sim_where shows it,
+  step 20 refuses if the Sim is not on a lot outside the household).
+
+## festival (classified, NOT fixed yet)
+- Cause of HOLLOW: kick pending = marker season != EA's target for today (CloudedFestivalLots.cs FlHarness, CloudedFestivalCore
+  KickPending). Each 0:00 jump moves to a day with a new target, so the second 0:00 jump (steps 13, 23, 29, added rerun4) itself
+  re-arms kick=1 (`season=2 target=5 kick=1 venue=SummerFestival` at hour 0.60) and EA swaps the set only at its 3:00 alarm; the
+  120 s wait at normal speed reached hour 2.20 only. First jump cleared at 0.56 because that day's target already matched after the
+  step-10 4:00 pass. So the second jump is the wrong fix.
+- Proposed fix (repro only): drop the second 0:00 jumps (steps 13, 23, 29) and instead, when step 12/22/28 state shows kick=1, wait
+  for kick=0 with maxS covering the 3:00 alarm at normal speed (~0.8 game h per real min: from 0:00 that is ~240 s, set maxS 300,
+  sameMaxS 280), OR set_speed ultra during that wait then back to normal. Check before choosing: case 3 (steps 32-33) needs the
+  re-cloud before a 3:00 pass; if the wait ends after 3:00, step 33 `hour 4` must still pass a 3:00 (does test_env hour go to the next
+  day when the hour is already past? read TestEnv in mods/ts3agent before relying on it).
+- Forbidden line `lot-limit: queued-take-out lot=0x7D6F001A00D62480 ms=61332 limit-ms=60000 end=refused` (ts3native.log 3748):
+  preceded by 7x `recloud refused ...: a tied Sim routes to the lot: sim=Claire Ursine route=near (retry)` (lines 3207-3602) and
+  `ufplan ... Claire Ursine own task` (3019). Not yet classified: check Claire Ursine's scope (household/NPC) in the job's -repro.jsonl
+  or native.json. If she is an NPC routing to Central Park, the refusal is the designed tied-route gate and the end=refused take-out
+  after 60 s is the lot-limit ceiling working (correct refusal: allow it in this job's forbid list or end her visit in recloud_free).
+  If the limit should never be reached by a retrying tied route, it is ours (CloudedRecloud lot-limit). Evidence needed first.
+
+## claims-tied (FAIL) and far-away (HOLLOW): not triaged beyond docs/handoff/gap2-rerun5-triage-1220.md
+- claims-tied: `far repro check: WRONG: Erin Kennedy body True, lot loaded False, taken False, lots kept +1 (pregnant:2,...,romance:1)`
+  at tied-control (08:23:50). Read steps before it in clouding-gap2-rerun5-1220-2026-12-20-gap2-claims-tied.log: likely the control
+  half picked a tied home again (repro).
+- far-away: `liveaway: op REFUSED no candidate whose home is out (candidates 14)`; recloud_free homes paged back in (`must-load: near
+  the camera`) or refused (`unknown scope (no household)`). Repro must keep the camera away / cloud a home that stays out before
+  `away visit`.
+
+## Remaining steps (in order)
+1. Finish festival + claims-tied + far-away repro fixes in repros.json (and mods/ts3agent only if needed: then build
+   game-copy/ts3agent.package.gap2-rerun6-1220-ea169 and repin agentPackage).
+2. Rerun queue tools/harness/queues/clouding-gap2-rerun6-1220.json: copy clouding-gap2-rerun5-1220.json, gateBranch
+   bugfix/gap2-rerun6-1220, note prefixed "Rerun 6 ...", same ts3fixes/asi/ini pins (no mod change so far). If the festival
+   lot-limit line is judged a correct refusal, adjust that job's logForbid (with regexCases on a real matching and non-matching line).
+   `node tools/harness/queue.ts tools/harness/queues/clouding-gap2-rerun6-1220.json --dry-run`.
+3. Commit; selftest-all as a detached waiter on C:\ts3wt\_selftest-logs\heavy-turn.lock (no "gate-check" in its command line).
+4. gate-check --base 057729b37 (or 482f3ea59 as the rerun5 code parent); push to dev with the PERSONAL_GITHUB_TOKEN helper.
+5. Chain gap2-rerun6-1220 --after the live tail (track.ts status: was chain-recskip-fix3-1220 pid 13420 at 16:43), from this
+   worktree with TS3_PROPAGATE=0; autoshare with the chain pid; one PR #3 line.
+unloaddesimhomewake stays OFF (no job reached its check).
