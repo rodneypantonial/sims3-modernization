@@ -821,6 +821,7 @@ namespace Ts3Fixes
             string at = " lot=0x" + lot.LotId.ToString("X16");
             foreach (RcRouter x in sRcRouters)
             {
+                // mutant: ["near-only keeper holds the lot", "if (DhKeeps(x.S)) { if (x.Reach) return", "if (DhKeeps(x.S)) { if (true) return"]
                 long t; bool cancelled = sRcRouteCancel.TryGetValue(x.S, out t);
                 int st = RecloudCore.RouteStep(x.Household, x.Reach, cancelled, cancelled ? CbNowUs() - t : 0);
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
