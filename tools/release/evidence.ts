@@ -47,9 +47,10 @@ export type Contrib = { pr: number; title?: string; author: string; fixes: strin
 export type OurRow = { queue: string; job: string | null; kind: string; fixes: string[]; build: string | null; scope?: 'full' | 'decision-step'; level?: 'asserted' | 'ran-on'; source?: string };
 export type MapEntry = { queue: string; job: string; switches: string[]; level: 'asserted' | 'ran-on'; buildSha: string | null; source?: string; note?: string };
 // net shipped-source diff, attributed to switches
-export type Hunk = { file: string; head: string; lines: string[] };
-export type Net = { on: Map<string, { id: string; hunks: number; fileLevel: boolean }>; unattributed: { file: string; head: string; lines: number }[];
-  dropped: { testLines: number; commentLines: number; offHunks: number }; hunks: number; files: number };
+// lines without their sign; add[i] = line i is on the candidate side; at = first candidate line
+export type Hunk = { file: string; head: string; lines: string[]; add?: boolean[]; at?: number };
+export type Net = { on: Map<string, { id: string; hunks: number; fileLevel: boolean }>; unattributed: { file: string; head: string; lines: number; at?: number }[];
+  dropped: { testLines: number; commentLines: number; offHunks: number; mechanical: number; saveHold: number }; hunks: number; files: number };
 export type SwInfo = Map<string, { id: string; on: boolean }>;
 export type Manual = { items: { id: string; title: string; pr?: number; author?: string; names: string[]; commits?: string[]; note?: string }[]; ignoreCommits?: { sha: string; reason: string }[]; ignorePatterns?: { pattern: string; reason: string }[] };
 export type Proof = { id: string; title: string; state: 'open' | 'done'; verdict?: string; source?: string; build?: string | null };
@@ -119,7 +120,7 @@ export function evaluate(i: Inputs) {
   const net = i.net, nd = net.dropped;
   const unattributed = net.unattributed;
   if (unattributed.length) problems.push(`${unattributed.length} changed hunks (${unattributed.reduce((n, h) => n + h.lines, 0)} lines) in ${new Set(unattributed.map(h => h.file)).size} files of shipped source map to no switch (add a manual item, or attribute them)`);
-  const netNote = `net diff: ${net.hunks} hunks in ${net.files} files; dropped ${nd.offHunks} hunks that reach only switches shipping off, ${nd.testLines} test lines, ${nd.commentLines} comment-only lines`;
+  const netNote = `net diff: ${net.hunks} hunks in ${net.files} files; dropped ${nd.offHunks} hunks that reach only switches shipping off, ${nd.testLines} test lines, ${nd.commentLines} comment-only lines, ${nd.mechanical} mechanical hunks; ${nd.saveHold} hunks belong to the manual item save-stack-savehold`;
   return { rows: rows as (Row & { ok: boolean })[], bad, openProofs, unattributed, netNote, problems };
 }
 
@@ -151,13 +152,28 @@ const SRC = ['tools/setup/build-fixes.ts', 'native/ts3native', 'mods/ts3fixes/sr
 // ---- net diff of shipped source ----
 export const isTestFile = (f: string) => /(-test\.(h|cpp)|selftest[^/]*|\.cmd)$/i.test(f) || /(^|\/)selftest/i.test(f);
 const isComment = (l: string) => { const t = l.trim(); return !t || /^(\/\/|\/\*|\*(\s|\/|$)|;)/.test(t); };
+// A hunk that cannot change what a player sees: only using lines, only new C# declarations without code (extern, delegate), only a hook kept under
+// its _v035 name, or only `case "x": return EpLive(typeof(Hook), n);` rows of the live map. Every changed line must match, both sides.
+const codeOf = (h: Hunk, add: boolean) => h.lines.filter((l, i) => h.add?.[i] === add && !isComment(l)).map(l => l.replace(/\s+\/\/ .*$/, '').trim());
+export function mechanical(h: Hunk): boolean {
+  if (!h.add) return false;
+  const plus = codeOf(h, true), minus = codeOf(h, false), all = [...plus, ...minus];
+  if (/\.cs$/.test(h.file) && all.every(l => /^using [\w.]+;$/.test(l))) return true;
+  if (!minus.length && plus.every(l => /^(private |internal |public )?delegate [\w.<>]+ \w+\([^()]*\);$/.test(l))) return true;
+  if (plus.some(l => /_v035\(/.test(l)) && minus.length === plus.length && plus.every((l, i) => l.replace(/_v035\(/, '(') === minus[i])) return true;
+  return /CheckLiveMap\.cs$/.test(h.file) && all.every(l => /^case "\w+": return (EpLive\(typeof\(\w+\), \d+\)|EpJoin\((EpLive\(typeof\(\w+\), \d+\)(, )?)+\));$/.test(l));
+}
+// the save fix keeps a record in SaveHold and only its number on the sleeping frame (manual item save-stack-savehold). A hunk that also touches
+// who a fix applies to (docs/1024, household or unseen tests, snap scope) is a second change and stays listed.
+const SCOPE = /IsPlayerSim|HouseholdExempt|IsSelectable|IsNpcSim|ActiveHousehold|docs\/1024|WhyCut|UnseenCut|SnapRun|SnapUnseenOnly|cutWhy/;
+export const saveHoldHunk = (h: Hunk) => !!h.add && /\.cs$/.test(h.file) && codeOf(h, true).some(l => /\bSaveHold\.(Put|Get|Drop)\b/.test(l)) && !h.lines.some(l => SCOPE.test(l));
 export function parseDiff(text: string): Hunk[] {
   const out: Hunk[] = [];
   let file = '', cur: Hunk | null = null;
   for (const l of text.split('\n')) {
-    const d = /^diff --git a\/.+? b\/(.+)$/.exec(l), h = /^@@ [^@]*@@ ?(.*)$/.exec(l);
-    if (d) { file = d[1]; cur = null; } else if (h) { cur = { file, head: h[1], lines: [] }; out.push(cur); }
-    else if (cur && /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l)) cur.lines.push(l.slice(1));
+    const d = /^diff --git a\/.+? b\/(.+)$/.exec(l), h = /^@@ -\S+ \+(\d+)\S* @@ ?(.*)$/.exec(l);
+    if (d) { file = d[1]; cur = null; } else if (h) { cur = { file, head: h[2], lines: [], add: [], at: +h[1] }; out.push(cur); }
+    else if (cur && /^[+-]/.test(l) && !/^(\+\+\+|---) /.test(l)) { cur.lines.push(l.slice(1)); cur.add!.push(l[0] === '+'); }
   }
   return out;
 }
@@ -184,7 +200,7 @@ function namedSwitches(sw: SwInfo, memo: Map<string, string[]>) {
 }
 // fileRefs: switches the whole file names at the candidate (file-level fallback, only used when at most 3)
 export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => string[]): Net {
-  const net: Net = { on: new Map(), unattributed: [], dropped: { testLines: 0, commentLines: 0, offHunks: 0 }, hunks: 0, files: 0 };
+  const net: Net = { on: new Map(), unattributed: [], dropped: { testLines: 0, commentLines: 0, offHunks: 0, mechanical: 0, saveHold: 0 }, hunks: 0, files: 0 };
   const named = namedSwitches(sw, new Map()), files = new Set<string>();
   for (const h of hunks) {
     if (isTestFile(h.file)) { net.dropped.testLines += h.lines.length; continue; }
@@ -195,7 +211,9 @@ export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => 
     const fr = fileRefs(h.file);
     let hit = named([h.head, fr.length <= 3 ? base : '', ...h.lines.filter(l => !isComment(l))].join('\n')), fileLevel = false;
     if (!hit.length && fr.length && fr.length <= 3) { hit = fr; fileLevel = true; }
-    if (!hit.length) { net.unattributed.push({ file: h.file, head: h.head, lines: h.lines.length }); continue; }
+    if (!hit.length && mechanical(h)) { net.dropped.mechanical++; continue; }
+    if (!hit.length && saveHoldHunk(h)) { net.dropped.saveHold++; continue; }
+    if (!hit.length) { net.unattributed.push({ file: h.file, head: h.head, lines: h.lines.length, at: h.at }); continue; }
     const ons = hit.filter(n => sw.get(n)?.on);
     if (!ons.length) { net.dropped.offHunks++; continue; }
     for (const n of ons) { const p = net.on.get(n); net.on.set(n, { id: sw.get(n)!.id, hunks: (p?.hunks ?? 0) + 1, fileLevel: (p?.fileLevel ?? true) && fileLevel }); }
@@ -211,12 +229,12 @@ export function distinctIni(ini: Record<string, string>): Record<string, string>
 }
 const swAt = (ref: string) => ({ ...tunables(show(ref, 'tools/setup/build-fixes.ts')), ...distinctIni(iniKeys(show(ref, 'native/ts3native/ts3native.ini'))) });
 // on/off as shipped at rel; switches only in the base (removed) count as off here, --list reports them
-function releaseSw(prev: string, rel: string): SwInfo {
+export function releaseSw(prev: string, rel: string): SwInfo {
   const sw = swInfo([swAt(rel)]);
   for (const k of Object.keys(swAt(prev))) { const n = norm(k); if (n && !sw.has(n)) sw.set(n, { id: keyName(k), on: false }); }
   return sw;
 }
-function netDiff(base: string, rel: string, sw: SwInfo): Net {
+export function netDiff(base: string, rel: string, sw: SwInfo): Net {
   const memo = new Map<string, string[]>(), named = namedSwitches(sw, new Map());
   const fileRefs = (f: string) => { let v = memo.get(f); if (!v) { try { v = named(show(rel, f)); } catch { v = []; } memo.set(f, v); } return v; };
   return classify(parseDiff(git(['diff', '-w', '-U0', base, rel, '--', ...SRC])), sw, fileRefs);
@@ -262,6 +280,7 @@ export function report(r: ReturnType<typeof evaluate>, full: boolean) {
   const g = new Map<string, { hunks: number; lines: number }>();
   for (const h of r.unattributed) { const p = g.get(h.file) ?? { hunks: 0, lines: 0 }; g.set(h.file, { hunks: p.hunks + 1, lines: p.lines + h.lines }); }
   const gl = [...g].sort((a, b) => b[1].lines - a[1].lines);
+  if (full) lines.push(...r.unattributed.map(h => `  hunk ${h.file}:${h.at ?? '?'} ${h.lines} lines`));
   lines.push(...gl.slice(0, cap).map(([f, v]) => `  unattributed ${f}: ${v.hunks} hunks, ${v.lines} lines`));
   if (gl.length > cap) lines.push(`  ... ${gl.length - cap} more files (--full)`);
   return lines.join('\n');
@@ -330,7 +349,7 @@ function selfTest() {
   assert.deepEqual(changed({ kA: 'True' }, {}), [{ id: 'kA', from: 'True', to: null }], 'removed switch listed');
   assert.deepEqual(iniKeys('[S]\nA=1 ; note\n;B=2'), { '[S] A': '1' });
   const cm = (sha: string, author: string, subject: string, ...t: string[]): Commit => ({ sha, author, subject, tokens: new Set(t) });
-  const noNet = (): Net => ({ on: new Map(), unattributed: [], dropped: { testLines: 0, commentLines: 0, offHunks: 0 }, hunks: 0, files: 0 });
+  const noNet = (): Net => ({ on: new Map(), unattributed: [], dropped: { testLines: 0, commentLines: 0, offHunks: 0, mechanical: 0, saveHold: 0 }, hunks: 0, files: 0 });
   const base = (): Inputs => ({ tag: 't', switches: [{ id: 'kFooBar', from: 'False', to: 'True' }], commits: [cm('bbbbbbb1', 'rodney', 'fix again', 'kFooBar'), cm('aaaaaaa1', 'dal', 'add foo (#5)', 'kFooBar')],
     contributor: [], ours: [], manual: { items: [] }, proofs: [], acceptances: [], net: noNet(), changedSince: () => new Set() });
   const probs = (i: Inputs) => evaluate(i).problems.join('|');
@@ -395,7 +414,7 @@ function selfTest() {
   assert.deepEqual(n.unattributed.map(u => u.file).sort(), ['a/Many.cs', 'a/None.cs'], 'more than 3 file refs or none: listed, not dropped');
   assert.equal(classify([hk('a/Solo.cs', '', 'plain();')], sw, f => refs[f] ?? []).on.get('fooon')!.fileLevel, true, 'file-level fallback marked');
   assert.equal(isTestFile('native/ts3native/crashreport-test.h') && isTestFile('x/selftest-a.ts') && isTestFile('a/b.cmd') && !isTestFile('a/Test.cs'), true);
-  assert.deepEqual(parseDiff('diff --git a/f.cs b/f.cs\n--- a/f.cs\n+++ b/f.cs\n@@ -1,2 +1,1 @@ void M()\n-old\n+new\n@@ -9 +8 @@\n+x').map(h => [h.file, h.head, h.lines.join('|')]), [['f.cs', 'void M()', 'old|new'], ['f.cs', '', 'x']]);
+  assert.deepEqual(parseDiff('diff --git a/f.cs b/f.cs\n--- a/f.cs\n+++ b/f.cs\n@@ -1,2 +1,1 @@ void M()\n-old\n+new\n@@ -9 +8 @@\n+x').map(h => [h.file, h.head, h.lines.join('|'), h.add!.join(), h.at]), [['f.cs', 'void M()', 'old|new', 'false,true', 1], ['f.cs', '', 'x', 'true', 8]]);
   // false attribution: twin token does not credit its base; a wiring file's name is no hit; generic ini keys are not switches
   const sw2 = swInfo([{ kMopClaim: 'True', kMopClaimHh: 'True', kWiring: 'True', kA1: 'True', kB2: 'True', kC3: 'True', kD4: 'True' }]);
   const n2 = classify([hk('x/Other.cs', '', 'if (kMopClaimHh) y();'), hk('x/Wiring.cs', 'void F()', 'z++;')], sw2, f => f === 'x/Wiring.cs' ? ['a1', 'b2', 'c3', 'd4'] : []);
@@ -413,6 +432,18 @@ function selfTest() {
   assert.match(report(two, false), /2 fixes: [^]*1 new fixes: [^]*1 older fixes with changed code: /);
   assert.match(notes(two, [], []), /#### New fixes \(1\)[^]*kFooBar[^]*#### Older fixes with changed code \(1\)[^]*kBuffGridTick/);
   assert.match(probs({ ...base(), contributor: [c('in-game')], net: { ...noNet(), unattributed: [{ file: 'a/None.cs', head: '', lines: 4 }] } }), /1 changed hunks \(4 lines\) in 1 files/);
+  // mechanical and SaveHold rules: the real logic next to them is never swallowed
+  const dh = (file: string, text: string): Hunk => ({ file, head: '', lines: text.split('\n').map(l => l.slice(1)), add: text.split('\n').map(l => l[0] === '+') });
+  for (const [t, f] of [['+using Sims3.SimIFace;', 'a.cs'], ['+delegate float WlsScoreFn(Lot lot);', 'a.cs'], ['-public static bool XHook(Sim s)\n+public static bool XHook_v035(Sim s)', 'a.cs'],
+    ['+case "a": return EpLive(typeof(AHook), 1);', 'CheckLiveMap.cs']]) assert.equal(mechanical(dh(f, t)), true, t);
+  for (const [t, f] of [['+using Sims3.SimIFace;\n+x();', 'a.cs'], ['+using (var x = Y()) z();', 'a.cs'], ['+delegate float F(Lot l);\n-if (a) b();', 'a.cs'],
+    ['-public static bool XHook(Sim s)\n+public static bool XHook_v035(Sim s, int n)', 'a.cs'], ['-return XHook(s);\n+return !XHook_v035(s);', 'a.cs'], ['+case "a": return EpLive(typeof(AHook), 1);', 'b.cs'],
+    ['+case "a": return Run(1);', 'CheckLiveMap.cs'], ['-if (IsPlayerSim(s)) return false;', 'a.cs']]) assert.equal(mechanical(dh(f, t)), false, t);
+  assert.equal(saveHoldHunk(dh('a.cs', '-Rec r = Begin();\n+long h = SaveHold.Put(Begin());')), true);
+  for (const t of ['-long h = SaveHold.Put(Begin());\n+Begin();', '+x();  // SaveHold.Put', '-if (IsPlayerSim(s)) return;\n+long h = SaveHold.Put(Begin());', '+SaveHold.Drop(h);  // docs/1024: every Sim'])
+    assert.equal(saveHoldHunk(dh('a.cs', t)), false, t);
+  const n3 = classify([dh('a/None.cs', '+using A.B;'), dh('a/None.cs', '+SaveHold.Drop(h);'), dh('a/None.cs', '-if (x) return;')], sw, () => []);
+  assert.deepEqual([n3.dropped.mechanical, n3.dropped.saveHold, n3.unattributed.length], [1, 1, 1], 'counted, and the real hunk stays listed');
   // ours-map
   const mr = applyMap([{ queue: 'q', job: 'j', kind: 'PASS', fixes: ['fam'], build: 'old' }, { queue: 'q', job: 'k', kind: 'PASS', fixes: ['x'], build: null }],
     [{ queue: 'q', job: 'j', switches: ['kFoo'], level: 'ran-on', buildSha: 'abc1234', source: 's' }]);
