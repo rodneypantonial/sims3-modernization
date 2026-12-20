@@ -1874,28 +1874,16 @@
   "author": "alexvixell35-stack",
   "fixes": [
    "simbotwatergate",
-   "simbotwatergatehh"
+   "simbotwatergatehh",
+   "mermaidhydrophobic",
+   "mermaidhydrophobichh"
   ],
-  "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+  "status": "n/a-result",
+  "result": "forced probe ran but could not build the case: Bridgeport has no non-player SimBot, and the mermaid line could not be set up",
   "build": null,
-  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1089",
-  "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
- },
- {
-  "pr": 1102,
-  "title": "trait fixes",
-  "author": "alexvixell35-stack",
-  "fixes": [
-   "mermaidhydrophobic"
-  ],
-  "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
-  "build": null,
-  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1102",
-  "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1089#issuecomment-7874972636",
+  "quote": "The SimBot gate (`simbotwatergate`) and the mermaid line could not be set up here: Bridgeport has no non-player SimBot (N/A).",
+  "notes": "PR confirmed from the PR text and comment (mermaidhydrophobic was filed under #1102 before). The hh twin of mermaidhydrophobic is not named in the PR text."
  },
  {
   "pr": 1103,
@@ -1910,28 +1898,24 @@
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1103",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1104,
   "title": "seven reaction fixes",
   "author": "alexvixell35-stack",
   "fixes": [
-   "horsethoughtballoon",
-   "horsethoughtballoonhh",
    "dancetargetexit",
    "dancetargetexithh",
    "mournguard",
-   "mournguardhh",
-   "frankentopicbot",
-   "frankentopicbothh"
+   "mournguardhh"
   ],
   "status": "unclear",
   "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1104",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1106,
@@ -1944,12 +1928,12 @@
    "ltwcareerhighest",
    "ltwcareerhighesthh"
   ],
-  "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+  "status": "none",
+  "result": "arm check and soak only: hooks load; no lifetime wish event happened in the soak, counters stayed 0",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1106",
-  "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "quote": "No LTW event happened in the soak, so the counters stayed 0; the hooks are in (9/9).",
+  "notes": "PR confirmed from the PR text."
  },
  {
   "pr": 1111,
@@ -1957,16 +1941,14 @@
   "author": "alexvixell35-stack",
   "fixes": [
    "petaginground",
-   "petagingroundhh",
-   "overmaxgoal",
-   "overmaxgoalhh"
+   "petagingroundhh"
   ],
   "status": "unclear",
   "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1111",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1113,
@@ -1990,7 +1972,7 @@
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1113",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1124,
@@ -2005,12 +1987,12 @@
    "putawaydestroy",
    "putawaydestroyhh"
   ],
-  "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+  "status": "decision-step",
+  "result": "forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), registeradultonly (adult-only items 1 off, 0 on for a teen), putawaydestroy (path probe: skip on)",
   "build": null,
-  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1124",
-  "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7715015983",
+  "quote": "`ingrpickfirst` | run k9, check `ingrpick` | `PASS [outcome] off=boughtPotato=1/usedTrue/paid21 on=boughtPotato=0/usedTrue/paid15`",
+  "notes": "PR confirmed from the PR comment. Probes call the decision, they do not play a full cooking, register or put-away situation."
  },
  {
   "pr": 1109,
@@ -2025,7 +2007,7 @@
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1109",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1110,
@@ -2039,7 +2021,7 @@
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1110",
   "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
  },
  {
   "pr": 1123,
@@ -2050,10 +2032,55 @@
    "movefinishnearmeters"
   ],
   "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+  "result": "PR text and commits name the values; no check varies them",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1123",
-  "quote": "",
-  "notes": "Added by item 5 join; PR assignment from the import commit subject, not verified against the PR text."
+  "quote": "movefinish: before MovingSituation.CleanUp each mover off the new lot gets EA's GoHereWith timeout teleport to the lot; an arrival sweep keeps a mover within kMoveFinishNearMeters (15, never below 5) in place",
+  "notes": "PR confirmed from the PR text. The forced probe PASS covers the movefinish fix itself (teleport at 561 m), not these two tuning values (minutes, near distance)."
+ },
+ {
+  "pr": 1103,
+  "title": "ts3fixes: four EA chance-scale fixes, checked against the shipped tuning",
+  "author": "alexvixell35-stack",
+  "fixes": [
+   "horsethoughtballoon",
+   "horsethoughtballoonhh"
+  ],
+  "status": "unclear",
+  "result": "PR text names the switch; its one forced-probe comment has no line for it",
+  "build": null,
+  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1103",
+  "quote": "`horsethoughtballoon` | 75 passed to `RandomChance01`, so the balloon always shows | on",
+  "notes": "PR confirmed from the PR body (was filed under #1104). No check line for this switch in the PR comments."
+ },
+ {
+  "pr": 1105,
+  "title": "ts3fixes: Island Paradise \"Gr All\" rows hide most socials",
+  "author": "alexvixell35-stack",
+  "fixes": [
+   "frankentopicbot",
+   "frankentopicbothh"
+  ],
+  "status": "unclear",
+  "result": "PR text names the switch; no check line for it in the PR comments",
+  "build": null,
+  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1105",
+  "quote": "`frankentopicbot` | Show Off Features, Talk About Oil Brands and Boast About Computing Power need the Frankenstein topic (SimBot), so the chip requirements EA gave them for plumbots never pass | on",
+  "notes": "PR confirmed from the PR body (was filed under #1104). Docs/2032 also names it."
+ },
+ {
+  "pr": 1112,
+  "title": "ts3fixes: career fixes: every Sim of a job shares one set of career lists",
+  "author": "alexvixell35-stack",
+  "fixes": [
+   "overmaxgoal",
+   "overmaxgoalhh"
+  ],
+  "status": "unclear",
+  "result": "PR text names the switch; only an arm check and soaks with 0 errors, no check line for it",
+  "build": null,
+  "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1112",
+  "quote": "`overmaxgoal` (+hh) | the overmax goal adds its multiplier (10001.17) instead of multiplying (11700). Makes overmax harder, as tuned. | on / on",
+  "notes": "PR confirmed from the PR body (was filed under #1111). Commit 02edd4a8f2 is our later rewrite of the same hook, not a separate fix."
  }
 ]
