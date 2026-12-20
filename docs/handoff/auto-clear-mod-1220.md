@@ -424,3 +424,39 @@ Until that restart, start no second `claude` in the main checkout and do not run
 - By reading the code: `claude -p` sessions are not touched (`isInteractive`), and turns of sub-agents do not start a clear. Every interactive session in the main checkout gets the mod. A session moved with EnterWorktree was not tested.
 - Off: `/auto-clear off`. Undo: end the session, remove the two keys (or restore the backup, if nothing else changed since), start again.
 - Leftovers: scratch folders, their `~/.claude/projects` entries and trust entries in `~/.claude.json`.
+
+## State 15: first real use failed twice, fixed in code, NOT run live, NOT installed (fifteenth agent, stopped at the context limit, 2026-12-20)
+Evidence: `attempts.json` (two attempts) and the transcripts of sessions 0006643f (before) and 6c44314e (after). Times are UTC, PHT is +8.
+
+| Time | What happened |
+| --- | --- |
+| 09:07:05 | main turn ends at 144,219 tokens, two agents run |
+| 09:07:10.9 | request 1 (4bz9ea) names one loop and two agents |
+| ~09:07:28 | agent aa88... gets background shell `brukylhsl` |
+| 09:07:36.7 | READY. The last Stop list now has the shell, which the model was never told about |
+| 09:07:54 | the shell ends. Its notification goes to the agent, so the mod does not hear of it |
+| 09:08:08 | postponed: "the handoff lacks shell ... brukylhsl". Next try was due at 09:18:08 |
+| 09:10:07.9 | both agents "stopped from Remote Control", before any clear. The mod has no call that stops agents |
+| 09:10:55.6 | `/clear` typed by the user (`<command-name>/clear` in the new transcript, no mod clear in the record) |
+| 09:10:56.2 | request 2 (mwsqqq) made, 155,042 tokens, session 0006643f: the figures of the old conversation |
+| 09:10:58.5 | the clear is done, the queued request 2 starts in the new conversation |
+| 09:11:28.6 | a user message comes into that turn: attempt 2 ends as postponed, "the session is in use" |
+
+**Causes**
+1. `unsafe()` wanted every id of the last Stop in the handoff, also of tasks that started after the request.
+2. The hook for a typed `/clear` calls `reset($, 0)`, which ended the 10 min pause, and `tick()` did not look at `isTypedClear`. The SessionEnd hooks keep the old conversation alive for about 3 s, enough for a tick.
+
+**Changed** (`hooks/auto-clear.ts`)
+- `tick()` asks nothing while the user's `/clear` runs; `ask()` checks it and the session id again after its awaits.
+- `withLate()`, `addLate()`: tasks (not loops) that started after the request are added to "## Agents" of the handoff by type and id, without the command text.
+- The request allows ToolSearch, because CronList can be a deferred tool.
+
+**Tested:** 14 of 14 unit tests. `tests/typed-clear.test.ts` replays the second failure: with the two `isTypedClear` checks taken out it fails (the request is sent), with them it passes. `withLate()` has a unit test, `addLate()` in `tick()` has none.
+
+**Not done:** `tsc`, every live scenario on this code, the installed copy (still State 14 code).
+
+**Next**
+1. `tsc` for mod and probe, then live in scratch folders: `autoreal`, `autocancel`, and a new scenario where the user types `/clear` during the retry pause, over the limit, with a slow SessionEnd hook. Also an agent that starts a shell during the handoff turn.
+2. Back up `~/.claude/trial-mods/auto-clear-1220/auto-clear` beside itself, then copy from the commit. Whether a changed copy reloads in a running session was not measured (State 11 assumed it could, State 14 says next session).
+
+**Open:** a typed `/compact` or `/resume` may have the same race (by reading the code, not tested). Any finished agent or loop firing in the 60 s window postpones the clear by 10 min. A late shell that ends before the clear gives "unknown" in the agents check, not a fail.
