@@ -1,7 +1,7 @@
 # Handoff: auto-handoff hook v2, 2026-12-20
 
-Branch `feature/auto-handoff-v2-1220`, from 1bdd30ed19. **The new hook is not written.** `.claude/hooks/auto-handoff.ts`, the settings and the
-handoff skill are unchanged on this branch. Done: the measurements below, the test driver, and the design. The first agent reached its context limit.
+Branch `feature/auto-handoff-v2-1220`. **The hook is built** (16e1ca9d5d), wired in `.claude/settings.json` and described in the handoff skill; not merged.
+Left: the full live matrix (see "Next steps").
 
 ## Measured (Claude Code 2.1.353, Windows 11, Haiku, real interactive sessions; 3 runs: f1, d1, p1)
 - Stop always carried `session_crons` and `background_tasks`; with nothing running both are `[]`, not omitted (every Stop in the 3 runs).
@@ -25,7 +25,7 @@ handoff skill are unchanged on this branch. Done: the measurements below, the te
 - `claude -p`: `CLAUDE_CODE_ENTRYPOINT=sdk-cli`, also with `cli` and a foreign `CLAUDE_PID` in its parent environment (1/1). Its session file says
   `kind: interactive`, so `kind` is useless as a test. Sub-agent tool hooks carry `agent_id`.
 
-## Design, settled but not built
+## Design (built)
 Files in `memory/auto-handoff/`, key `<pid>-<procStart>` (`procStart` from the session file, else from the OS):
 - `<key>.jsonl`: journal, append only, never truncated, prompts redacted before writing. Events: create, delete, wakeup (or stop), agent launch.
 - `<key>.md`, then `<key>.json`: temp file + rename, with a short retry on EPERM (a virus scanner may hold the file).
@@ -51,21 +51,31 @@ Lost agents go after 24 h, or when the id is live again.
 
 Removed by this: `claim`, `otherOwner`, `sameProcess`, the prev file, `settle`, most of `scan`, `firedBetween`.
 
-## Interface for the auto-clear mod (proposed, not built)
-It now reads `auto-handoff-state.json` with `owner.session` and `at`; both go away. New: find the line with its session id in `auto-handoff.md`, read the
-`.json` named there, require `session` = own id and `savedAt` >= the time of the turn, and the same `savedAt` in the `.md`.
-Not checked: whether a mod can read `CLAUDE_PID`, which would name the file directly.
+Differences from the list above: `read` holds only the current transcript; `seen` (journal lines already used) replaces the `liveAt` cut; messages are
+deduplicated by time and text. `MAIN_SLUG` is gone: the slug comes from the folder the hook file is in, so a copy in `<run>/.claude/hooks/` just works.
+
+## Interface for the auto-clear mod
+- In `memory/auto-handoff.md` find `- session <own session id> pid <pid> savedAt <ISO>: auto-handoff/<key>.md (...)`; the json has the same name.
+- Json fields: `session`, `savedAt` (ISO, UTC), `liveAt` (ms, last save with both live lists), `loops`, `agents`, `lostLoops`, `lostAgents`, `users`.
+- Saved when json `session` = own id, json `savedAt` >= the start of the Stop, and the md has the same `savedAt:` line. Take the time from the json, not from
+  the index: another session may rewrite the index from an older read. `liveAt` = `savedAt` in ms: the loops were confirmed by Claude Code at that save.
+
+## Results
+- Self-check ok (11 groups). 21 rules reverted one by one: 20 fail it. The one that survives: the second look at `adopted` under the lock. The check before
+  the lock hides it, so only a real race of two starting sessions can prove it.
+- Stop on an 87 MB transcript: 379 ms first, then 231 to 248 ms (3 runs). 2.7 s only if all 87 MB were new since the last save. PostToolUse 115 ms.
+- Live smoke (`smoke.ts`, 1 good run): loop with a 1,110-character prompt, `/clear`; the new conversation said it was running; the state had the same id, the
+  full prompt, the new session id and equal `savedAt`. An earlier run was void: the model did not finish copying the prompt, so `/clear` stayed queued.
 
 ## Next steps
-1. Write the hook; keep `redact()` and its cases from the current file. Baseline: 685 lines in total.
-2. Redaction still to add: opaque value after a bare key word (`use token <32 hex> for the api`), `docker login -p`, `sshpass -p`, `key=<hex>`,
-   `my PAT: <hex>`, SAS `sig=`, Discord webhooks. `basic Ts3Mono123 setup` must stay.
-3. Settings: PostToolUse with matcher `CronCreate|CronDelete|ScheduleWakeup|Agent`. Update the handoff skill.
-4. Self-check, and proof that it fails when each main rule is reverted. Measure Stop (limit 1 s).
-5. Live cases, none run yet: `/clear`, kill and new start, `--resume`, second terminal, `claude -p`, loop stopped by the user.
+1. Live cases, none run yet: kill and new start, `--resume`, second terminal, two terminals started at once, `claude -p`, loop stopped by the user
+   (failed CronDelete; the text `No scheduled job` was found in the program, not seen live), ScheduleWakeup with `stop`.
+2. Close a terminal and start a new one within seconds: if the old process still lives at SessionStart, its loops are offered only at the next start.
+   They stay in its own file and in the index until then.
+3. Hook text of v1 that the mod reads (`auto-handoff-state.json`) is gone: change the mod before both are merged.
 
 ## Driver: `tools/claude-handoff-lab/`
 Copy it to a scratch folder outside the repo, `npm i`, `mkdir runs`, then `node facts.ts <name>` (also `del.ts`, `pid.ts`). `node sum.cjs runs/<name>` prints
 the hook inputs, `tr.cjs` the cron calls in the transcript. `lab.ts` has the session class; `project()` takes a second hook command, so a copy of the hook
-with `MAIN_SLUG` set to the run folder's slug can run beside the probe. Its memory folder is then that slug's own, not the real one.
+in `<run>/.claude/hooks/` can run beside the probe (`node smoke.ts <name> <hook file>` does this). Its memory folder is then that slug's own, not the real one.
 It kills only processes it started. Each run leaves a trust entry and a transcript folder.
