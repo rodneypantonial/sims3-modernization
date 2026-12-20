@@ -16,3 +16,12 @@ Open (in order):
 2. Repin the rerun2 queue to that set and its native version read-back regex (with regexCases).
 3. selftest-all (native selftest covers the new asserts), gate-check --base cc217e582, push dev, chain --after the live tail,
    autoshare dir + chain-autoshare.ts, PR #3 line. Not done here: context limit; no waiter started because the build does not exist yet.
+
+## Done (second agent, 12-20 evening)
+- Step 1: native 0.36.370-rk1220c via portable MSVC ea-build.bat (/DTS3A_TABLE), asi sha256 c914ea60a47a...; staged in main game-copy as
+  `ts3native.asi|map.recskip-pagemark-1220-ea169`; builds.json row ts3native.asi.recskip-pagemark-1220-ea169 (ts3fixes =
+  recskip-reconcile2-1220-ea169, ini/ts3agent = recskip-reconcile-1220-ea169). Native selftest (Steam selftest.exe from ea-build.bat):
+  see the commit body.
+- Step 2: rerun2 queue asi pins + version regex `^ts3native 0\.36\.370-rk1220c ` (regexCases: rk1220b now noMatch); `queue.ts --dry-run` exit 0.
+- Step 3: detached waiter C:\ts3wt\_selftest-logs\turn-pagemark.cjs (heavy-turn.lock, never steals): selftest-all, gate-check
+  --base cc217e582, push dev, chain recskip-pagemark-1220 --after the live tail, autoshare, PR #3 line; BLOCKED line in turn-pagemark.out on failure.
