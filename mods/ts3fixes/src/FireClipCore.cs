@@ -33,12 +33,6 @@ namespace Ts3Fixes
             return stalledFar;
         }
 
-        // The snap (household rule of docs/1024: only after EA's own route failed): a "stalled" case is inferred from the distance (EA's plan
-        // succeeded, the walk ended short), not a failed route, so a household, selected or unknown-scope Sim is never snapped in it.
-        public static bool SnapAllowed(bool stalled, bool playerSim) { return !(stalled && playerSim); }
-        // mutant: ["snap after a stalled walk for a household Sim","return !(stalled && playerSim);","return true;"]
-        // mutant: ["snap refused for every stalled walk","return !(stalled && playerSim);","return !stalled;"]
-
         // Fallbacks per put-out interaction: each takes at least the grace, so this bounds the time a Sim spends on tiles
         // that keep failing; past it the game's failure stays.
         public const int kMaxPerRun = 20;
@@ -90,22 +84,6 @@ namespace Ts3Fixes
             return !onFireTile && destFlat + kFleeSlack >= min && destFlat + 0.01f >= fromFlat;
         }
 
-        // Fallback flee (lots with no spot at FleeMin, docs/handoff/fireclip-flee-fallback-1220.md): the reachable spot farthest from the fire,
-        // taken only when it is clearly farther than the Sim stands and than EA's own place, outside burn range, never on a burning tile.
-        // Bands tile [floor, min) from the outside in (the band at min and beyond failed already); a normal route walks it.
-        public const float kFarBurnMin = 5f, kFarGain = 3f, kFarStep = 4f;
-        public const int kFarTries = 3;
-        public static float FarFloor(float fromFlat, float eaFlat) { return Math.Max(kFarBurnMin, Math.Max(fromFlat, eaFlat) + kFarGain); }
-        public static bool FarOk(float destFlat, float floor, bool onFireTile) { return !onFireTile && destFlat >= floor; }
-        // Band i (0 = outermost): hi = min - step*i, lo = max(floor, hi - step); false once the band is empty or i passes the try cap.
-        public static bool FarBand(int i, float min, float floor, out float lo, out float hi)
-        {
-            hi = min - kFarStep * i; lo = Math.Max(floor, hi - kFarStep);
-            return i < kFarTries && hi - lo > 0.5f;
-        }
-        // One attempt per Sim and fire per window (probe plans cost 19-112 ms each; also bounds a flee and EA's return after it).
-        public static bool MemoFresh(long last, long now, long window) { return last != 0 && now - last < window; }
-
         // Who goes on to act on the fire after the walk instead of panicking (ReactToFire.DoHumanReactions / TryToExtinguishFire, decompiled).
         // Emergency fire: only a selectable active firefighter (it returns TryToExtinguishFire before the walk); everybody else panics.
         // Otherwise: not a repoman / burglar / mummy, then (target is a Fire) the ice-blast test passes (the game's own Test), or brave,
@@ -145,15 +123,6 @@ namespace Ts3Fixes
             }
             return false;
         }
-        // mutant: ["far floor ignores the Sim's own distance","Math.Max(fromFlat, eaFlat) + kFarGain","eaFlat + kFarGain"]
-        // mutant: ["far floor ignores EA's place","Math.Max(fromFlat, eaFlat) + kFarGain","fromFlat + kFarGain"]
-        // mutant: ["far floor below burn range","Math.Max(kFarBurnMin, Math.Max","Math.Max(0f, Math.Max"]
-        // mutant: ["far place on a burning tile","return !onFireTile && destFlat >= floor;","return destFlat >= floor;"]
-        // mutant: ["far place short of the floor","return !onFireTile && destFlat >= floor;","return !onFireTile;"]
-        // mutant: ["far band try cap dropped","return i < kFarTries && hi - lo > 0.5f;","return hi - lo > 0.5f;"]
-        // mutant: ["far band reaches below the floor","lo = Math.Max(floor, hi - kFarStep);","lo = hi - kFarStep;"]
-        // mutant: ["memo never fresh","return last != 0 && now - last < window;","return false;"]
-        // mutant: ["memo never expires","return last != 0 && now - last < window;","return last != 0;"]
         // mutant: ["flee min ceiling","Math.Min(kFleeMinCeil, broadcastRadius + 1f)","Math.Min(kFleeMinCeil, broadcastRadius)"]
         // mutant: ["flee onto a burning tile","return !onFireTile && destFlat + kFleeSlack >= min","return destFlat + kFleeSlack >= min"]
         // mutant: ["flee place closer than the Sim stands","&& destFlat + 0.01f >= fromFlat;","&& true;"]

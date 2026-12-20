@@ -1,18 +1,18 @@
 {
-  "note": "v0.3.6 fire-clip rounds proof (docs/1055, 2026-12-20), pin fireclip-flee-1220-steam167: two jobs, each its own load of Baseline-BP, 20 rounds (10 off, 10 on, ABBA) with a per-Sim fire watch. Tests only. kFireClip / kFireClipHh ship ON; the arms are the runtime toggle, the only difference between them. Read the result with: node tools/harness/fire-round-report.ts <probe-out>/<job1>-repro.jsonl <job2>-repro.jsonl. Repin: PIN set + agentSet in tools/harness/gen-fire-rounds.ts (then rerun it), or the asi / iniBase / fixesPackage fields of both jobs, the agentPackage field and the version regex plus its regexCases.",
+  "note": "v0.3.6 fire-clip rounds proof (docs/1055, 2026-12-20), pin v036rc5d-steam167: two jobs, each its own load of Baseline-BP, 20 rounds (10 off, 10 on, ABBA) with a per-Sim fire watch. Tests only. kFireClip / kFireClipHh ship ON; the arms are the runtime toggle, the only difference between them. Read the result with: node tools/harness/fire-round-report.ts <probe-out>/<job1>-repro.jsonl <job2>-repro.jsonl. Repin: PIN set + agentSet in tools/harness/gen-fire-rounds.ts (then rerun it), or the asi / iniBase / fixesPackage fields of both jobs, the agentPackage field and the version regex plus its regexCases.",
   "independentJobs": true,
-  "gateBranch": "bugfix/fireclip-flee-fallback-1220",
-  "agentPackage": "game-copy/ts3agent.package.fireclip-flee-1220-steam167",
+  "gateBranch": "bugfix/fireclip-react-proof-1220",
+  "agentPackage": "game-copy/ts3agent.package.v036rc5d-steam167",
   "edition": "steam",
   "rewind": "off",
   "jobs": [
     {
       "id": "v036-fireclip-rounds-1",
       "note": "[est 25 min game time, needs a quiet machine for nothing: not a timing run] fire-clip rounds proof job 1 of 2 (docs/1055): 20 rounds, 10 per arm, ABBA, per-Sim fire watch. Pass = all rounds ran with the room full; the verdict is fire-round-report.ts over both jobs. Room over 10 tiles or never full = HOLLOW (rerun). Nothing is saved.",
-      "asi": "game-copy/ts3native.asi.fireclip-flee-1220-steam167",
-      "iniBase": "game-copy/ts3native.ini.fireclip-flee-1220-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.fireclip-flee-1220-steam167",
-      "pinReason": "FireClip far-place fallback set fireclip-flee-1220-steam167 (docs/data/builds.json; asi / ini = v036rc5d, ts3fixes + ts3agent from bugfix/fireclip-flee-fallback-1220); clouding off, Born=0, kMoveFinishHh off",
+      "asi": "game-copy/ts3native.asi.v036rc5d-steam167",
+      "iniBase": "game-copy/ts3native.ini.v036rc5d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v036rc5d-steam167",
+      "pinReason": "v0.3.6 rc5d set v036rc5d-steam167 (docs/data/builds.json): ts3native.asi / ini, ts3fixes, ts3agent; clouding off, Born=0, kMoveFinishHh off",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -115,10 +115,10 @@
     {
       "id": "v036-fireclip-rounds-2",
       "note": "[est 25 min game time, needs a quiet machine for nothing: not a timing run] fire-clip rounds proof job 2 of 2 (docs/1055): 20 rounds, 10 per arm, ABBA, per-Sim fire watch. Pass = all rounds ran with the room full; the verdict is fire-round-report.ts over both jobs. Room over 10 tiles or never full = HOLLOW (rerun). Nothing is saved.",
-      "asi": "game-copy/ts3native.asi.fireclip-flee-1220-steam167",
-      "iniBase": "game-copy/ts3native.ini.fireclip-flee-1220-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.fireclip-flee-1220-steam167",
-      "pinReason": "FireClip far-place fallback set fireclip-flee-1220-steam167 (docs/data/builds.json; asi / ini = v036rc5d, ts3fixes + ts3agent from bugfix/fireclip-flee-fallback-1220); clouding off, Born=0, kMoveFinishHh off",
+      "asi": "game-copy/ts3native.asi.v036rc5d-steam167",
+      "iniBase": "game-copy/ts3native.ini.v036rc5d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v036rc5d-steam167",
+      "pinReason": "v0.3.6 rc5d set v036rc5d-steam167 (docs/data/builds.json): ts3native.asi / ini, ts3fixes, ts3agent; clouding off, Born=0, kMoveFinishHh off",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [

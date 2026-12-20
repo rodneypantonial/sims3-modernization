@@ -11,10 +11,10 @@ export const PIN = {
   // REPIN THESE TWO: set = asi / ini / ts3fixes suffix, agentSet = ts3agent suffix. They must be a build with the fireclip-stuck counters (flee / ring / stay, 7980-7982)
   // and an agent with start_room_fire fire_pos (StoryHandlers.cs); the pin-guard steps of repro() fail the job in minute 1 otherwise.
   // version: the asi of v036rc5d is the rc5c native build, unchanged, and still reports 0.36.372-v036rc4 (checked in the asi bytes); the version line alone does not tell the sets apart.
-  set: 'fireclip-flee-1220-steam167', agentSet: 'fireclip-flee-1220-steam167',
+  set: 'v036rc5d-steam167', agentSet: 'v036rc5d-steam167',
   version: '0[.]36[.]372-v036rc4', versionOk: 'ts3native 0.36.372-v036rc4 2026-12-19 12:00:00',
   versionBad: ['ts3native 0.36.350-v035rc1 2026-12-19 12:00:00', 'ts3native 0.36.372-v036rc4x 2026-12-19 12:00:00', 'ts3native 0.36.371-v036rc0 2026-12-19 12:00:00'],
-  reason: 'FireClip far-place fallback set fireclip-flee-1220-steam167 (docs/data/builds.json; asi / ini = v036rc5d, ts3fixes + ts3agent from bugfix/fireclip-flee-fallback-1220); clouding off, Born=0, kMoveFinishHh off',
+  reason: 'v0.3.6 rc5d set v036rc5d-steam167 (docs/data/builds.json): ts3native.asi / ini, ts3fixes, ts3agent; clouding off, Born=0, kMoveFinishHh off',
 };
 export const ROUNDS_PER_JOB = 20, MAX_WATCH_S = 45;
 const FIRE = { max: 10, radius: 6, force: true, pick: 'fits' };
@@ -43,7 +43,6 @@ export function roundSteps(round: number, arm: 'on' | 'off') {
 export function repro(job: 1 | 2) {
   const guard = [
     { cmd: 'patches', args: {}, waitS: 1, mustMatch: '"fireclip_react_stay":', note: 'pin: ts3fixes counters 7980-7982 and an agent that maps them' },
-    { cmd: 'patches', args: {}, waitS: 1, mustMatch: '"fireclip_react_far":.*"fireclip_react_memo":', note: 'pin: the far-place fallback build (counters 7983 far, 7984 memo)' },
     { cmd: 'start_room_fire', args: { status: true }, waitS: 1, mustMatch: '"fire_pos":', note: 'pin: agent with fire_pos' },
   ];
   const steps = [...guard, ...Array.from({ length: ROUNDS_PER_JOB }, (_, k) => roundSteps((job - 1) * ROUNDS_PER_JOB + k + 1, armOf(job, k))).flat()];
@@ -58,35 +57,6 @@ export function repro(job: 1 | 2) {
     stepsRequire: 'fire_watch>=40',
     cleanup: [{ cmd: 'start_room_fire', args: { clear: true } }, { cmd: 'patches', args: { fireclip: true, firecliphh: true } }],
   };
-}
-
-// Smoke (docs/1055): `SMOKE_ROUNDS` on-arm rounds only, two room sizes (the 10-tile room, then a bigger one that may not burn in full: a far
-// place may exist only there). The last step FAILS the job unless far + flee + ring rose (the fix acted), so a lot with no reachable far place is
-// told in 15 minutes, not after the 75 minute rounds queue. Not a verdict: the rounds queue and fire-round-report.ts are.
-export const SMOKE_ROUNDS = 6;
-export function smokeRepro() {
-  const guard = repro(1).steps.slice(0, 3);
-  const steps = [...guard];
-  for (let k = 0; k < SMOKE_ROUNDS; k++) {
-    const big = k >= SMOKE_ROUNDS / 2;
-    steps.push(...roundSteps(100 + k + 1, 'on').map(s => s.cmd === 'start_room_fire' && (s.args as any).pick === 'fits' ? { ...s, args: { ...s.args, fit: big ? 30 : 10 } } : s)
-      .filter(s => !(big && 'until' in s)));  // a room over 10 tiles never reports room_full: no wait
-  }
-  steps.push({ cmd: 'patches', args: {}, waitS: 1, mustMatch: '"fireclip_react_(far|flee|ring)":[1-9]', note: 'the fix acted: far, flee or ring above 0 (else the lot has no flee place the fix can use: FAIL)' } as any);
-  return {
-    id: 'fire-clip-smoke', bug: 'smoke for the fire-clip far-place fallback: does it act on this lot at all', fix: 'ts3fixes FireClip.cs far bands, docs/1055',
-    save: 'Baseline-BP (home lot with a room of 2..10 tiles)',
-    note: `Fire-clip smoke: ${SMOKE_ROUNDS} on-arm rounds (3 in the 10-tile room, 3 with fit 30), counters read at the end. Passes only when far, flee or ring rose above 0.`,
-    expect: 'FAIL = the fix never acted on this lot (no far place found): triage the bands, do not run the rounds queue.',
-    steps, stepsRequire: `fire_watch>=${SMOKE_ROUNDS * 2}`,
-    cleanup: [{ cmd: 'start_room_fire', args: { clear: true } }, { cmd: 'patches', args: { fireclip: true, firecliphh: true } }],
-  };
-}
-export function smokeQueue(p = PIN) {
-  const q = queue(p), j: any = { ...q.jobs[0] };
-  j.id = 'v036-fireclip-smoke-1'; j.note = '[est 12 min game time, not a timing run] fire-clip far-place smoke: on-arm rounds only; FAIL unless far / flee / ring rose. Nothing is saved.';
-  j.run = { profile: { ...j.run.profile, minutes: 18, repro: 'fire-clip-smoke' } }; j.timeoutMin = 28;
-  return { ...q, note: `v0.3.6 fire-clip far-place smoke (docs/1055, 2026-12-20), pin ${p.set}: one job, on-arm rounds only; the job FAILS unless the fix acted. Run it before v036-fireclip-rounds-1220.`, jobs: [j] };
 }
 
 export function queue(p = PIN) {
@@ -116,7 +86,7 @@ export function queue(p = PIN) {
   });
   return {
     note: `v0.3.6 fire-clip rounds proof (docs/1055, 2026-12-20), pin ${p.set}: two jobs, each its own load of Baseline-BP, 20 rounds (10 off, 10 on, ABBA) with a per-Sim fire watch. Tests only. kFireClip / kFireClipHh ship ON; the arms are the runtime toggle, the only difference between them. Read the result with: node tools/harness/fire-round-report.ts <probe-out>/<job1>-repro.jsonl <job2>-repro.jsonl. Repin: PIN set + agentSet in tools/harness/gen-fire-rounds.ts (then rerun it), or the asi / iniBase / fixesPackage fields of both jobs, the agentPackage field and the version regex plus its regexCases.`,
-    independentJobs: true, gateBranch: 'bugfix/fireclip-flee-fallback-1220', agentPackage: `game-copy/ts3agent.package.${p.agentSet}`, edition: 'steam', rewind: 'off',
+    independentJobs: true, gateBranch: 'bugfix/fireclip-react-proof-1220', agentPackage: `game-copy/ts3agent.package.${p.agentSet}`, edition: 'steam', rewind: 'off',
     jobs: [job(1), job(2)],
   };
 }
@@ -138,22 +108,14 @@ if (process.argv[1]?.endsWith('gen-fire-rounds.ts')) {
     assert.ok(q.jobs.every(j => j.timeoutMin >= 35 && j.run.profile.minutes < j.timeoutMin && j.run.profile.minutes >= 30));
     for (const j of q.jobs) for (const [rx, c] of Object.entries(j.regexCases)) { const re = new RegExp(rx); assert.ok(c.match.every(m => re.test(m)) && c.noMatch.every(m => !re.test(m)), rx); }
     assert.ok(Object.keys(q.jobs[0].logRequire).every(k => k in q.jobs[0].regexCases));
-    const sm = smokeRepro(), sq = smokeQueue();
-    assert.equal(sm.steps.filter(s => s.cmd === 'fire_watch' && s.args.phase === 'watch').length, SMOKE_ROUNDS);
-    assert.ok(sm.steps.filter(s => s.cmd === 'fire_watch').every(s => (s.args as any).arm === 'on'));
-    // mutant: ["smoke does not require action", "mustMatch: '\"fireclip_react_(far|flee|ring)\":[1-9]'", "mustMatch: '\"fireclip_react_far\":'"]
-    const last: any = sm.steps[sm.steps.length - 1], re = new RegExp(last.mustMatch);
-    assert.ok(re.test('"fireclip_react_far":2,"x":1') && re.test('"fireclip_react_flee":1') && !re.test('"fireclip_react_far":0,"fireclip_react_flee":0,"fireclip_react_ring":0'));
-    assert.ok(sq.jobs[0].run.profile.repro === 'fire-clip-smoke' && sq.jobs[0].run.profile.minutes < sq.jobs[0].timeoutMin);
     console.log('gen-fire-rounds check OK');
   } else {
     const rp = resolve(ROOT, 'tools/harness/repros.json'), all: any[] = JSON.parse(readFileSync(rp, 'utf8'));
     // the sweep-* block must stay last (interaction-sweep-report.ts withSweepBlock): our entries sit just before it
-    const mine = [repro(1), repro(2), smokeRepro()], rest = all.filter(x => !mine.some(m => m.id === x.id)), at = rest.findIndex(x => String(x.id).startsWith('sweep-'));
+    const mine = [repro(1), repro(2)], rest = all.filter(x => !mine.some(m => m.id === x.id)), at = rest.findIndex(x => String(x.id).startsWith('sweep-'));
     all.splice(0, all.length, ...rest.slice(0, at < 0 ? rest.length : at), ...mine, ...(at < 0 ? [] : rest.slice(at)));
     writeFileSync(rp, JSON.stringify(all, null, 2).replace(/\n/g, '\r\n') + '\r\n'); // repros.json is CRLF
     writeFileSync(resolve(ROOT, 'tools/harness/queues/v036-fireclip-rounds-1220.json'), JSON.stringify(queue(), null, 2) + '\n');
-    writeFileSync(resolve(ROOT, 'tools/harness/queues/v036-fireclip-smoke-1220.json'), JSON.stringify(smokeQueue(), null, 2) + '\n');
-    console.log('wrote repros fire-clip-rounds, fire-clip-rounds-2, fire-clip-smoke and the queues');
+    console.log('wrote repros fire-clip-rounds, fire-clip-rounds-2 and the queue');
   }
 }

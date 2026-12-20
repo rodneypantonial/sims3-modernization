@@ -89,19 +89,19 @@ export function judge(all: Round[]): Verdict {
     arms[a] = { rounds: all.filter(r => r.arm === a).length, clean: c.length, deaths: sum(all.filter(r => r.arm === a).map(r => r.deaths.length)), dying: sum(all.filter(r => r.arm === a).map(r => r.dying.length)),
       stuck: { total: r1(sum(st)), mean: r1(mean(st)), median: r1(median(st)), p90: r1(pct(st, 0.9)), max: r1(Math.max(0, ...st)) },
       out: { median: r1(median(out)), mean: r1(mean(out)), p90: r1(pct(out, 0.9)), capped: c.filter(r => r.capped).length },
-      fireAfterOut: r1(sum(c.map(r => r.fireAfterOutS))), farStanding: r1(sum(c.map(r => r.farS))), flee: sum(c.map(r => r.delta.react_flee ?? 0)), ring: sum(c.map(r => r.delta.react_ring ?? 0)), far: sum(c.map(r => r.delta.react_far ?? 0)), stay: sum(c.map(r => r.delta.react_stay ?? 0)), moving: sum(c.map(r => r.movingTicks)),
+      fireAfterOut: r1(sum(c.map(r => r.fireAfterOutS))), farStanding: r1(sum(c.map(r => r.farS))), flee: sum(c.map(r => r.delta.react_flee ?? 0)), ring: sum(c.map(r => r.delta.react_ring ?? 0)), stay: sum(c.map(r => r.delta.react_stay ?? 0)), moving: sum(c.map(r => r.movingTicks)),
       repairs: sum(c.map(r => r.delta.react_repaired ?? 0)), would: sum(c.map(r => r.delta.react_would ?? 0)), removeActs: sum(c.map(r => sum(REMOVE.map(k => r.delta[k] ?? 0)))) };
   }
   const on = arms.on, off = arms.off;
-  const react = all.filter(r => r.arm === 'on' && r.clean && ((r.delta.react_flee ?? 0) + (r.delta.react_ring ?? 0) + (r.delta.react_far ?? 0)) > 0).length;
-  if (on.stay > on.flee + on.ring + on.far) flags.push('stay not rare (stay > flee + ring)');
+  const react = all.filter(r => r.arm === 'on' && r.clean && ((r.delta.react_flee ?? 0) + (r.delta.react_ring ?? 0)) > 0).length;
+  if (on.stay > on.flee + on.ring) flags.push('stay not rare (stay > flee + ring)');
   if (on.removeActs <= 0) flags.push('RemoveFire UNTESTED');
   let verdict: string;
   const onDead = on.deaths + 0, offDead = off.deaths;
   if (all.length && !all.some(r => r.haveD)) verdict = 'HOLLOW (no Sim distance to a fire in any tick: the agent build lacks start_room_fire fire_pos, stuck cannot be measured)';
   else if (on.clean < MIN_CLEAN || off.clean < MIN_CLEAN) verdict = `INSUFFICIENT (clean on ${on.clean}, off ${off.clean}, need ${MIN_CLEAN} each): rerun`;
   else if (off.would <= 0 && on.would <= 0 && off.stuck.total <= 0 && on.stuck.total <= 0) verdict = 'HOLLOW (no Sim stuck in Fire!!! and no react_would in any clean round: the case never arose)';
-  else if (react < 3) verdict = `FAIL (the case arose: stuck s on ${on.stuck.total} off ${off.stuck.total}, react_would on ${on.would} off ${off.would}, but flee + ring + far rose in ${react} clean on rounds, need 3: the fix did not act)`;
+  else if (react < 3) verdict = `FAIL (the case arose: stuck s on ${on.stuck.total} off ${off.stuck.total}, react_would on ${on.would} off ${off.would}, but flee + ring rose in ${react} clean on rounds, need 3: the fix did not act)`;
   else if (onDead > offDead) verdict = `WORSE (deaths on ${onDead} > off ${offDead})`;
   else if (on.stuck.mean > 1.2 * off.stuck.mean + 2) verdict = `WORSE (mean stuck s on ${on.stuck.mean} > 1.2 x off ${off.stuck.mean} + 2)`;
   else if (on.out.median > off.out.median + 4) verdict = `WORSE (median fire-out on ${on.out.median} > off ${off.out.median} + 4 s)`;
@@ -153,7 +153,7 @@ if (process.argv[1]?.endsWith('fire-round-report.ts')) {
     assert.match(J(mk(20, { stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 })).verdict, /^INSUFFICIENT/, '10 clean each');
     const big = (on: any, off: any) => J(mk(34, on, off));
     // mutant: ["fix-not-acting is a FAIL", "verdict = `FAIL (the case arose", "verdict = `HOLLOW (the case arose"]
-    assert.match(big({ stuck: 3, rep: 0, rm: 1 }, { stuck: 3, would: 1 }).verdict, /^FAIL \(the case arose.*flee \+ ring \+ far rose in 0/);
+    assert.match(big({ stuck: 3, rep: 0, rm: 1 }, { stuck: 3, would: 1 }).verdict, /^FAIL \(the case arose.*flee \+ ring rose in 0/);
     // would 0 with stuck Sims in the off arm is NOT hollow (react_would counts only failed EA plans)
     assert.match(big({ stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 0 }).verdict, /^NOT WORSE/);
     // mutant: ["never arose is HOLLOW", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 0", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 99999"]
