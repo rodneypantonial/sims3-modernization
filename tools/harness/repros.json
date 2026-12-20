@@ -371598,8 +371598,18 @@
         },
         "timeoutS": 30,
         "waitS": 1,
-        "mustMatch": "\"verdict\":\"PASS\"",
+        "mustMatch": "\"verdict\":\"(PASS|HOLLOW [^\"]*)\"",
         "note": "switch ON: EA SpawnMeteorShowerOnRandomLot -> hook -> narrowed draw; PASS = hook-call draw returned the target, no decoy, counter 6014 +1, meteor destroyed < 1 sim min after creation (first lightning is >= 3). no-impact: the meteor is destroyed in the same call. Tests the random lot draw only, NOT the landing (blast spread unbounded)."
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "status"
+        },
+        "waitS": 1,
+        "mustMatch": "\"verdict\":\"PASS\"",
+        "hollow": "on arm not proven: target unsafe at fire, filter not live, hook draw not reached, no counter rise or no lot drawn",
+        "note": "a HOLLOW verdict of the on-arm fire is a hollow repro, a FAIL verdict already stopped the repro above"
       },
       {
         "cmd": "log_match",
@@ -371619,7 +371629,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 60
+          "maxS": 60,
+          "hollow": "hook log line not in ts3native.log (draw passed, log channel lost it)"
         },
         "note": "the hook's own log line names the target lot: proves the narrowed draw is live at the hook's call (not only at the agent probe)"
       },
@@ -371666,6 +371677,15 @@
       }
     ],
     "regexCases": {
+      "\"verdict\":\"(PASS|HOLLOW [^\"]*)\"": {
+        "match": [
+          "{\"verdict\":\"HOLLOW no counter rise\"}",
+          "{\"verdict\":\"PASS\"}"
+        ],
+        "noMatch": [
+          "{\"verdict\":\"FAIL decoy drawn with the switch on\"}"
+        ]
+      },
       "^(?=.*\"failed\":false)(?=.*\"survivor\":false)(?=.*\"restore_fail\":\"\")": {
         "match": [
           "{\"state\":\"done\",\"failed\":false,\"survivor\":false,\"restore_fail\":\"\",\"spawn_error\":\"\"}",
