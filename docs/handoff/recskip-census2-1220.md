@@ -1,5 +1,22 @@
 # recskip-census2-1220 handoff
 
+## 2026-12-20 progress (agent 3, stopped at the context cap)
+Done: version 0.36.370-rk1220a (917f160b5); EA asi (portable MSVC ea-build.bat) + Steam asi (portable MSVC, no /DTS3A_TABLE); selftest.exe
+ok + `--clouded` PASS (first run: P5b timing assert `adm2 < adm1` flaked under load, rerun ok); ts3fixes EA build (TS3_REF_DIR main
+game-copy/assemblies-ea169, TS3_BUILD_DIR <wt>/build-ea169), refs-resolve-check 0; staged in main game-copy as set recskip-census2-1220-ea169
+(asi 708e6527..., ts3fixes 480d372d..., map) and ts3native.asi/map.recskip-census2-1220-steam167 (asi 3dfcfeec..., for the Alienware);
+builds.ts add x3 (lineage recskip-census-ea169 / recskip-census). repros.json clouded-recskip-sv: mustMatch fail=0 on pagein (14) and
+pageout (16), differs=0 on census 13/15/17, outstanding 0 on status 18, regexCases. Queue tools/harness/queues/clouding-recskip-fix2-1220.json
+(job recskip-fix2-r1, RecordSkip=1 in job ini only, version regex rk1220a, forbid create-fail live=1 and picked-lot live=0, forbid negative
+per-lot page-in rc, require pagein lots=3 created>0 fail=0 x2); dry run exit 0.
+PR #3 ask (comment 7877573019) checked: dev feature/recskip-reconcile-1220 (orphan reconcile + save-short refusal, design doc
+docs/handoff/clouding-save-root-cause-1220.md not on any dev branch I checked) keeps `if (g_clReq) return -6;` and the old create-fail
+log: no overlap with the rc=-6 / step-over fixes; both touch clouded-recskip-ops.inl (merge conflict likely small) and copy the same queue.
+Left (in order): docs/370 §57.9 (rc -6 busy / -7 open; 20-line ClCreateFailLog cap, Verbose lifts it; the sliced flush can cost a frame
+when a sliced page-in is in flight), fix-ledger, PLAN.md; selftest-all (conditions in the brief), gate-check, push, chain after tail
+(TS3_PROPAGATE=0, from this worktree), autoshare, rc4-ea-handoff top line, PR #3 post (include the reconcile overlap note).
+
+
 ## 2026-12-20 progress (agent 2, stopped at the context cap)
 Done, committed (NOT built, NOT selftested, NOT pushed):
 - Merge of dev bugfix/lotlimit-takeout-1220 @1a0828d4e (6baff7c62; PLAN.md conflict: both lines kept; JSON files parse).

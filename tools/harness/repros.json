@@ -196375,7 +196375,7 @@
     "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
     "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05).",
+    "note": "NOT RUN (2026-12-05). 12-20 (recskip-census2-1220): pagein/pageout/census/status steps mustMatch fail=0 / differs=0 / outstanding 0 (r1 PASSed with a refused pageout page-in, rc=-6).",
     "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
     "steps": [
       {
@@ -196610,7 +196610,9 @@
             "census"
           ]
         },
-        "note": "census = vanilla minus skipped on each picked lot"
+        "note": "census = vanilla minus skipped on each picked lot",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 13)"
       },
       {
         "cmd": "reflect_call",
@@ -196621,7 +196623,9 @@
           ]
         },
         "waitS": 5,
-        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "recskip page-in refused or failed (fail>=1, rc<0) or created nothing"
       },
       {
         "cmd": "reflect_call",
@@ -196631,7 +196635,9 @@
             "census"
           ]
         },
-        "note": "census after the page-in settled: differs 0"
+        "note": "census after the page-in settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 15)"
       },
       {
         "cmd": "reflect_call",
@@ -196642,7 +196648,9 @@
           ]
         },
         "waitS": 5,
-        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "the page-in after pageout was refused (rc=-6 busy: sliced born page-in in flight) or failed"
       },
       {
         "cmd": "reflect_call",
@@ -196652,7 +196660,9 @@
             "census"
           ]
         },
-        "note": "census after pageout + pagein settled: differs 0"
+        "note": "census after pageout + pagein settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 17)"
       },
       {
         "cmd": "reflect_call",
@@ -196662,7 +196672,9 @@
             "status"
           ]
         },
-        "note": "outstanding 0"
+        "note": "outstanding 0",
+        "mustMatch": "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ",
+        "hollow": "records still outstanding after pageout + pagein"
       },
       {
         "cmd": "save_game",
@@ -196711,6 +196723,35 @@
         ],
         "noMatch": [
           "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$": {
+        "match": [
+          "recskip: pagein lots=3 created=18 fail=0",
+          "recskip: pagein lots=3 created=1 fail=0"
+        ],
+        "noMatch": [
+          "recskip: pagein lots=3 created=0 fail=1",
+          "recskip: pagein lots=3 created=17 fail=1",
+          "recskip: pagein lots=0 created=0 fail=0"
+        ]
+      },
+      "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$": {
+        "match": [
+          "recskip: census lots=3 equal=3 differs=0"
+        ],
+        "noMatch": [
+          "recskip: census lots=3 equal=2 differs=1",
+          "recskip: census lots=0 equal=0 differs=0"
+        ]
+      },
+      "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ": {
+        "match": [
+          "recskip: status rows 41022 skipped 18 outstanding 0 pagedin 18 seeked 18 refused 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 18 outstanding 1 pagedin 17 seeked 18 refused 0",
+          "recskip: status rows 41022 skipped 18 outstanding 10 pagedin 8"
         ]
       }
     }
