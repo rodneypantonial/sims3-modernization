@@ -1073,6 +1073,14 @@ static void TestClouded() {
         g_clSlL.on = false, g_clSlL.id = 0;
         ClDoneImpl(0x4F3A21, -2, 1);
         assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
+        // rec2 1220: a sliced page-in a native flush finished keeps g_clReq until its managed Done; recskip borrows that mark only
+        g_clReq = 0x4F3A21, g_clSlL.rcReady = true, g_clSlL.id = 0x4F3A21;
+        assert(RkHeldReq() == 0x4F3A21);
+        g_clSlL.rcReady = false;
+        assert(RkHeldReq() == ~0ull);  // a mark of a load that is not a flushed sliced one: busy (-6)
+        g_clReq = 0;
+        assert(RkHeldReq() == 0);
+        g_clSlL.id = 0;
         const auto pkg0 = g_clOut.pkg;
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);

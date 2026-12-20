@@ -123,6 +123,12 @@ static void RkOpen() {
 }
 static void RkQuit() { g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
 
+// rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
+// its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
+static ClU64 RkHeldReq() {
+    if (ClSlInFlight() || ClOutOpen()) return ~0ull;
+    return !g_clReq || ClSlRcUnread(g_clReq) ? g_clReq : ~0ull;
+}
 // page every record of the lot that is not live now (ids: all of them when n = 0, else those of ids that are out)
 static int RkPageInImpl(ClU64 id, const ClU64* ids, int n) {
     if (!g_rkOn || !g_rkFor[0]) return -1;
@@ -147,7 +153,8 @@ static int RkPageInImpl(ClU64 id, const ClU64* ids, int n) {
     // docs/370 §57.9: a sliced born page-in keeps g_clReq across frames; finish it first as a lot load does (ClThunk), then the
     // shared busy test (g_clReq alone missed an open page-out). r1 1220: the pageout repro step hit -6 while one was in flight.
     if (!ClSlOnFiber()) ClSlFlush("recskip page-in");
-    if (ClPageInBusy()) return -6;  // still busy (refused flush, nested load, page-out open): the caller retries
+    const ClU64 held = RkHeldReq();
+    if (held == ~0ull) return -6;  // still busy (refused flush, nested load, page-out open): the caller retries
     const DWORD pkg = ClOpen(g_rkFor);
     if (!pkg) return -7;  // the world file did not open (was -6 too: busy and open failure were one code)
     const LONG before = g_rkPagedIn;
@@ -158,7 +165,7 @@ static int RkPageInImpl(ClU64 id, const ClU64* ids, int n) {
     __try {
         r = ClLayerRun(lot, id, pkg, 0, 2, &ctxOk, &err, NULL);
     } __finally {
-        g_clReq = 0, g_rkWantN = 0, g_rkMadeN = 0;
+        g_clReq = held, g_rkWantN = 0, g_rkMadeN = 0;  // a flushed sliced lot gets its mark back for its managed Done
     }
     const int made = (int)(g_rkPagedIn - before);
     Log("clouded: recskip pagein lot=0x%016I64X io %d load 0x%X ctx %d created %d left %d", id, err, r & 0xFF, ctxOk, made, g_rkOutN);

@@ -25,6 +25,7 @@ struct ClSlLoad {
 static ClSlLoad g_clSlL;
 static bool g_clSlOn, g_clSlBad;
 static ClU64 ClSlInFlight() { return g_clSlL.on ? g_clSlL.id : 0; }
+static bool ClSlRcUnread(ClU64 id) { return id && !g_clSlL.on && g_clSlL.rcReady && g_clSlL.id == id; }
 static LONG g_clSlLogN[6];  // per log code: first 5 lines, then counted only (Verbose logs all)
 enum { CL_SLL_BEGIN, CL_SLL_DONE, CL_SLL_FLUSH, CL_SLL_REFUSED, CL_SLL_CREATEFAIL, CL_SLL_VT };
 // begin / done / create-fail: every line (one per page-in or failed record); docs/384 §15.2: with 5 per session a born fill

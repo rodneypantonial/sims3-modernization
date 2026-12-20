@@ -2034,6 +2034,7 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
 // the world file's size and time.
 static int ClPageInImpl(ClU64 id);
 static ClU64 ClSlInFlight();     // clouded-sliced-ops.inl: the lot that loads in slices, 0 = none
+static bool ClSlRcUnread(ClU64 id);  // clouded-sliced-ops.inl: id finished its slices (a native flush), its rc waits for the managed Done
 static bool ClOutOpen();         // a page-out between OutBegin and OutWrite / OutAbort
 static int ClLoadNowOne(ClU64 id);
 // One load at a time: both directions share g_clIo and the stream, so a load asked for from inside another one (a script its
