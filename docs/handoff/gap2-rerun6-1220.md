@@ -51,3 +51,22 @@ Earlier triage: docs/handoff/gap2-rerun5-triage-1220.md (same branch history).
 5. Chain gap2-rerun6-1220 --after the live tail (track.ts status: was chain-recskip-fix3-1220 pid 13420 at 16:43), from this
    worktree with TS3_PROPAGATE=0; autoshare with the chain pid; one PR #3 line.
 unloaddesimhomewake stays OFF (no job reached its check).
+
+## festival (fixed in repro, 2026-12-20 evening)
+- Wait fix (repros.json clouded-festival-sv only): after each second 0:00 jump (old steps 14, 24, 30) a new `test_env hour 3` step
+  (AddOneHour from ~0:36 lands ~3:36, past EA's 3:00 swap); the following kick=0/window=0 wait keeps maxS 120 / sameMaxS 96, new hollow
+  text. regexCases noMatch gained the real rerun5 line `season=2 target=5 kick=1 ... hour=0.60`. fix-repro-check: the only failure is
+  pre-existing far-claims-tied-sv (`regexCases /^clouded-desim: far state on=True / is no mustMatch`), not touched here.
+- Unproven: (a) EA's kick at 3:00 may re-arm the FestivalTNS notice (rerun4 hollow cause); recloud_free then refuses with
+  "festival notice pending" (fails fast, readable). (b) Case 3: step `season spring, hour 4` now starts at ~3:36, so it passes no 3:00;
+  the fix arm still sees kick pending (target = current season after ForceRequestSeason, CloudedFestivalCore.TargetSeason) and replays
+  it at page-in, but the vanilla arm (clouded-festival-vanilla-sv, unchanged) would no longer match if it gets the same change.
+- lot-limit line classified: correct refusal, not household. Evidence: ts3native.log 2372 `cloudedborn: ep-venue recloud queued=1`
+  (the mod's own ep-venue re-cloud at Play, before any harness recloud), 3207-3602 `recloud refused ... a tied Sim routes to the lot:
+  sim=Claire Ursine route=near (retry)`, 3748 `lot-limit: queued-take-out ... ms=61332 limit-ms=60000 end=refused`. Claire is not
+  household/selected/unknown: RcAddRouter sets Household = UdPlayer (household, selected, unknown) and such a router returns
+  "(household: ...)" before the tied check (CloudedRecloud.cs 790, 834-838); active household is Alto. The 60 s ceiling ended the op,
+  lot stays loaded (vanilla).
+- NOT fixed: repros.json cannot allow a NEVER_LOG line. The only exemption is the queue job's neverLogControl, which also demands the
+  line in logRequire (a control). Needs a harness decision (e.g. a job-level allow with reason and no logRequire, in queue.ts, with
+  regexCases), or the rerun FAILs again whenever the ep-venue re-cloud meets a tied NPC route for 60 s.
