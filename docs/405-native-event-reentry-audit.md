@@ -303,6 +303,8 @@ Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 
 
 - Changed 2026-12-19 (clouding-recloud-slot-1219, not run in game): the lost-answer rule above is replaced. The answer is kept per op (`JobAnswers`, `RcAnswerOf`) and every queue (ep-venue, save-complete, second pass, houseboats, stone, trigger) reads its own. A due ep-venue lot goes before the next second-pass lot (`SecondYields`, 60 s maximum per second-pass lot); the second pass runs in the venue lot's retry gap. Time a due venue lot waits behind another job is given back to its 60 s retry limit, 60 s at most (`GiveBack`). Counter 9580: answers read after another job had taken the slot. "answer lost to" now means a job that ended with no answer (world quit).
 
+- Changed 2026-12-20 (bugfix/savematrix-slot4-1220, build `ts3fixes.package.savematrix-slot4-1220-ea169`, not run in game): a save cancels a frozen re-cloud (`REFUSED frozen lot cancelled (save)`, design: restart after the save), but `SaveAllCore.After` counted it as final and `EvrStep` never handed the lot again (job sv-save-epvenue-pending-slot, venue lot stayed loaded, no data loss). `CloudedReentryCore.EpSaveCut` re-hands it after the save, at most 3 cuts per lot, wait clock restarted; counter 9586; `(household)`/`(off)` cancels stay final. cloudinggates 176/176, 25/25 mutants. Queue `save-matrix-recloud-slot-rerun5-1220`.
+
 ### 10.1 Static review (diff vs this section)
 - `EvrQueue` runs inside the `RequiredHook` try after `RequiredOrig()`; its own try logs a throw and never skips EA's placement.
 - `EvrStep` returns before any work while `sRcJob` holds our op; it never writes `sRcJob` while another op holds it (`EpHand` jobFree).
