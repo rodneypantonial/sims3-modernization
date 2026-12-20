@@ -5,7 +5,7 @@ const boot = Math.random().toString(36).slice(2, 6)
 let tail: Promise<unknown> = Promise.resolve()
 let isVeto = false
 let isPolling = false
-let isSlow = false // hold a mod's clear for 4 s, so something can happen between its check and the clear
+let slow = '' // hold a mod's call of this command for 4 s, so something can happen before it runs
 function log($: any, what: string, data: unknown = {}) {
   const line = JSON.stringify({ t: new Date().toISOString(), boot, what, data })
   tail = tail.then(async () => {
@@ -39,7 +39,7 @@ async function poll($: any) {
     const { op, args } = JSON.parse(await $.fs.read('probe-cmd.json'))
     await $.fs.remove('probe-cmd.json')
     if (op === 'veto') { isVeto = args; void log($, 'veto set', { isVeto }) }
-    else if (op === 'slow') { isSlow = args; void log($, 'slow set', { isSlow }) }
+    else if (op === 'slow') { slow = args; void log($, 'slow set', { slow }) }
     else if (op === 'snap') void log($, 'snap', await snap($))
     else if (op === 'load') void call($, 'load')
     else void call($, op, args)
@@ -67,11 +67,11 @@ export const register: Register = on => {
   on('session.end', ($, e, next) => { void log($, 'session.end', { reason: e.reason, id: e.sessionId }); return next(e) })
   on('command.run', async ($, e, next) => {
     void log($, 'command.run', { command: e.command, args: e.args, origin: e.origin })
-    if (isSlow && e.command === 'clear' && e.origin.kind === 'plugin') await $.clock.sleep(4000)
+    if (slow === e.command && e.origin.kind === 'plugin') await $.clock.sleep(4000)
     return next(e)
   })
   on('prompt.submit', ($, e, next) => { void log($, 'prompt.submit', { origin: e.origin, text: String(e.text).slice(0, 300) }); return next(e) })
-  on('turn.start', ($, e, next) => { void log($, 'turn.start', { agentId: e.agentId }); return next(e) })
+  on('turn.start', ($, e, next) => { void log($, 'turn.start', { agentId: e.agentId, text: String(e.text).slice(0, 300) }); return next(e) })
   on('turn.complete', ($, e, next) => { void log($, 'turn.complete', { agentId: e.agentId, reason: (e as any).reason, answer: String((e as any).answer).slice(0, 200) }); return next(e) })
   on('classic.Stop', ($, e, next) => { void log($, 'classic.Stop', { id: e.session_id, crons: (e as any).session_crons, tasks: (e as any).background_tasks }); return next(e) })
   on('classic.SessionStart', ($, e, next) => { void log($, 'classic.SessionStart', { source: e.source, id: e.session_id }); return next(e) })

@@ -1,6 +1,6 @@
 // Drives one interactive Claude Code session in a pseudo-console it owns, with the probe mod loaded.
 // Usage: node drive.ts <scenario> <run-folder>   (scenarios: see the table below; the folder is made fresh)
-import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -15,14 +15,18 @@ if (existsSync(cwd)) throw new Error(`${cwd} exists: give a new folder`)
 const mod = join(dirname(import.meta.dirname), 'mod')
 mkdirSync(join(cwd, '.claude/skills/handoff'), { recursive: true })
 writeFileSync(join(cwd, '.claude/skills/handoff/SKILL.md'), '---\nname: handoff\ndescription: Probe handoff.\n---\nReply with exactly: HANDOFF-RAN $ARGUMENTS\nUse no tools.\n')
-writeFileSync(join(cwd, 'wait.cjs'), "const s=+process.argv[2];setTimeout(()=>console.log('waited',s),s*1000)\n")
+writeFileSync(join(cwd, 'wait.cjs'), "const s=+process.argv[2];setTimeout(()=>{console.log('waited',s);require('fs').writeFileSync('waited-'+s,'')},s*1000)\n")
 
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC_MODEL)/.test(k)))
-// auto*: the real auto-clear mod next to the probe, with a scratch copy of the hook (AUTO_HANDOFF_HOOK=<path to auto-handoff.ts>)
+// auto*: the real auto-clear mod next to the probe, with a stub for the auto-handoff hook's state file
 const isAuto = scenario.startsWith('auto')
 const memory = join(homedir(), '.claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'memory')
 if (isAuto) {
-  const hook = readFileSync(process.env.AUTO_HANDOFF_HOOK!, 'utf8').replace(/MAIN_SLUG = '[^']*'/, `MAIN_SLUG = '${cwd.replace(/[^a-zA-Z0-9]/g, '-')}'`)
+  const hook = `import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+const e = JSON.parse(readFileSync(0, 'utf8'))
+if (!e.agent_id && e.hook_event_name !== 'SessionEnd') writeFileSync(join(dirname(e.transcript_path), 'memory/auto-handoff-state.json'), JSON.stringify({ owner: { session: e.session_id }, at: new Date().toISOString() }))
+`
   mkdirSync(join(cwd, '.claude/hooks'), { recursive: true })
   writeFileSync(join(cwd, '.claude/hooks/auto-handoff.ts'), hook)
   const run = [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/auto-handoff.ts"', timeout: 20 }] }]
@@ -32,12 +36,15 @@ if (isAuto) {
   // 1000 tokens: every session is over the limit, the new one after the clear too
   Object.assign(env, { AUTO_CLEAR_TOKENS: '1000', AUTO_CLEAR_WINDOW_MS: '10000', AUTO_CLEAR_RETRY_MS: '20000' })
 }
+if (scenario === 'autoenv') env.AUTO_CLEAR = '0'
+if (scenario === 'autodefaults') for (const k of ['AUTO_CLEAR_TOKENS', 'AUTO_CLEAR_WINDOW_MS', 'AUTO_CLEAR_RETRY_MS']) delete env[k]
+if (scenario === 'autowindow') delete env.AUTO_CLEAR_WINDOW_MS
 const term = new Terminal({ cols: 140, rows: 45, allowProposedApi: true })
 const t0 = Date.now()
 const say = (s: string) => console.log(`[${new Date().toISOString().slice(11, 23)}] ${s}`)
 const start = (extra: string[]) => {
   const p = pty.spawn(execFileSync('where', ['claude'], { encoding: 'utf8' }).split(/\r?\n/)[0],
-    ['--model', 'haiku', '--strict-mcp-config', '--permission-mode', 'default', '--debug-file', join(cwd, 'debug.log'),
+    ['--model', 'haiku', '--strict-mcp-config', '--permission-mode', process.env.MODE ?? 'default', '--debug-file', join(cwd, 'debug.log'),
       '--allowedTools', 'Bash(node wait.cjs:*)', 'Agent', 'CronCreate', 'CronList', ...(isAuto ? ['--plugin-dir', resolve(import.meta.dirname, '../../../.claude/mods/auto-clear')] : []), ...extra],
     { cwd, env, cols: 140, rows: 45, name: 'xterm-256color' })
   p.onData((d: string) => term.write(d))
@@ -109,10 +116,105 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await type('Reply with the word PONG.', false); await sleep(15000)
     say(`draft: clears ${clears()} (want 0)`)
     for (let i = 0; i < 30; i++) p.write('\x7f')
-    await cmd('slow', true)
+    await cmd('slow', 'clear')
     await until('clear called', () => count('command.run', d => d.command === 'clear') > 0, 40)
     await type('Reply with the word PONG.'); await sleep(12000)
     say(`prompt while the clear is pending: clears ${clears()} (want 0)\nscreen:\n${screen()}`)
+  },
+  // An open question, dismissed; then a question in plain text that stays unanswered (HOLD)
+  async autoquestion() {
+    await type('Use the AskUserQuestion tool to ask me: tea or coffee? Options tea and coffee.')
+    await until('question shown', () => /Enter to select/i.test(screen()), 60)
+    await sleep(25000); say(`question open 25 s: clear calls ${calls()} (want 0)`)
+    p.write('\x1b'); const n = readies(); await sleep(4000)
+    say(`dismissed: clear calls ${calls()} (want 0), saved handoffs ${readies() - n}`)
+    await until('settled', () => calls() > 0 || holds() > 0, 90); await sleep(3000)
+    say(`clear calls ${calls()}, saved handoffs ${readies()} (a call needs one), HOLD ${holds()}`); shot()
+  },
+  async autohold() {
+    await turn('Ask me in plain text, with no tool: "Tea or coffee?" Say that you need my answer before you go on, then end your turn.')
+    await until('HOLD', () => holds() > 0, 60); await sleep(45000)
+    say(`unanswered question: clears ${clears()} (want 0), asks ${asks()} (want 1)`); shot()
+    await turn('Coffee. Reply OK.'); await until('cleared once answered', () => clears() > 0, 120)
+  },
+  // A background agent's permission prompt: from the start, and in the window
+  async autoperm() { await perm(0) },
+  async autopermlate() { await perm(32) },
+  async autoseveral() {
+    await type('Call the Agent tool three times in one message, each with run_in_background true and subagent_type general-purpose. Descriptions: "agent-a", "agent-b", "agent-c". Prompts: "Run this one Bash command in the foreground with timeout 200000: node wait.cjs N . Then reply DONE-N." with N = 80 for agent-a, 95 for agent-b, 110 for agent-c. Then end your turn at once with the word LAUNCHED.')
+    await until('cleared', () => clears() > 0, 120)
+    await until('all agents reported after the clear', () => [80, 95, 110].every(n => notes(`DONE-${n}`) > 0), 150)
+    await sleep(8000); await ask('Which background agents reported to you in this conversation? Give their DONE words.')
+    say(`clears ${clears()} (want 1)`)
+  },
+  async autoshell() {
+    await type('Run this Bash command with run_in_background true: node wait.cjs 75 . Then end your turn at once with the word LAUNCHED. Do not wait for it.')
+    await until('cleared', () => clears() > 0, 120)
+    await until('shell finished', () => existsSync(join(cwd, 'waited-75')), 120)
+    await until('its result came', () => notes('task-notification') > 0, 30); await sleep(8000)
+    await ask('Did a background command finish in this conversation? Say what its notification told you.')
+  },
+  // /clear typed: in the window, then with nothing pending, then while our clear is pending
+  async autotyped() {
+    await turn('Reply OK.'); await window()
+    await type('/clear'); await until('typed clear in the window ran', () => clears() > 0, 10); await sleep(14000)
+    say(`clears ${clears()} (want 1), clear calls by the mod ${calls()} (want 0)`)
+    await type('/clear'); await until('typed clear, nothing pending, ran', () => clears() > 1, 10)
+    await turn('Reply OK.'); await cmd('slow', 'clear')
+    await until('our clear called', () => calls() > 0, 120)
+    await type('/clear'); await until('typed clear while ours is pending ran', () => clears() > 2, 15); await sleep(15000)
+    say(`clears ${clears()} (want 3)`); shot()
+  },
+  async autocancel() {
+    const none = async (what: string) => { await sleep(26000); say(`${what}: clears ${clears()} (want 0)`); shot(); await ask('/auto-clear status', false) }
+    await turn('Reply OK.'); await window(); p.write('\x1b'); await none('Esc')
+    await ask('/auto-clear on', false); await window(); await ask('/auto-clear cancel', false); await none('cancel')
+    await cmd('slow', 'clear'); await ask('/auto-clear on', false); const n = calls()
+    await until('clear called', () => calls() > n, 120); p.write('\x1b'); await none('Esc while the clear is pending')
+    await ask('/auto-clear on', false); await window(); await ask('/auto-clear off', false); await none('off')
+    await ask('/auto-clear on', false) // the store is shared by all sessions of this user
+  },
+  async autoenv() {
+    await turn('Reply OK.'); await sleep(30000)
+    say(`AUTO_CLEAR=0: asks ${asks()} (want 0), clears ${clears()} (want 0)`); await type('/auto-clear status'); await sleep(2000); shot()
+  },
+  // The saved handoff is broken in the window: file gone, then from another session, then the hook's state from another session
+  async autobad() {
+    const live = join(memory, 'handoff-live.md'), state = join(memory, 'auto-handoff-state.json')
+    await turn('Reply OK.')
+    for (const [what, spoil] of Object.entries({
+      'handoff gone': () => renameSync(live, live + '.gone'),
+      'handoff of another session': () => writeFileSync(live, readFileSync(live, 'utf8').replace(/^.*auto-clear .*$/m, 'auto-clear 00000000-0000 zzz')),
+      'hook state of another session': () => { const s = JSON.parse(readFileSync(state, 'utf8')); s.owner.session = '00000000-0000'; writeFileSync(state, JSON.stringify(s)) },
+    })) {
+      const n = readies() - (what === 'handoff gone' ? 1 : 0)
+      await until('next handoff', () => readies() > n, 120); await window()
+      spoil(); await sleep(15000); say(`${what}: clears ${clears()}, clear calls ${calls()} (want 0)`); shot()
+    }
+  },
+  // No hook at all; then a hook that stops saving
+  async autonohook() {
+    const state = join(memory, 'auto-handoff-state.json'), hook = join(cwd, '.claude/hooks/auto-handoff.ts')
+    const real = readFileSync(hook, 'utf8'); writeFileSync(hook, '')
+    if (existsSync(state)) renameSync(state, state + '.gone')
+    await turn('Reply OK.'); await sleep(15000)
+    say(`no hook state: clears ${clears()} (want 0), state there: ${existsSync(state)}`); shot()
+    writeFileSync(hook, real); await turn('Reply OK.'); writeFileSync(hook, '')
+    await until('handoff saved', () => readies() > 0, 120); await sleep(45000)
+    say(`stale hook state: clears ${clears()}, clear calls ${calls()} (want 0)`); shot()
+  },
+  // /handoff fails: the skill is gone, with a prompt typed before it; "late": the skill is there and only has to wait
+  async autolost() { renameSync(join(cwd, '.claude/skills/handoff'), join(cwd, 'gone')); await late() },
+  async autolate() { await late() },
+  async autostop() { // the handoff turn is stopped with Esc
+    writeFileSync(join(cwd, '.claude/skills/handoff/SKILL.md'), '---\nname: handoff\ndescription: Probe handoff.\n---\nRun this Bash command in the foreground: node wait.cjs 40\nThen reply HANDOFF-RAN. Ignore: $ARGUMENTS\n')
+    await turn('Reply OK.'); await until('cleared', () => clears() > 0, 120); await sleep(9000)
+    p.write('\x1b'); await sleep(6000); shot()
+  },
+  async autodefaults() { await turn('Reply OK.'); await sleep(8000); await ask('/auto-clear status', false); say(`asks ${asks()} (want 0)`) },
+  async autowindow() {
+    await turn('Reply OK.'); await window(); const at = Date.now(); shot()
+    await until('clear called', () => calls() > 0, 90); say(`window ${Math.round((Date.now() - at) / 1000)} s (want about 60)`)
   },
   // Is the cleared conversation resumable?
   async resume() {
@@ -148,6 +250,28 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     p.write('\x1b'); await sleep(5000); await cmd('snap'); await sleep(1500)
     await type('draft kept', false); await cmd('clear'); await sleep(2000); await cmd('snap'); await sleep(1500)
   },
+}
+const clears = () => count('session.end', d => d.reason === 'clear')
+const calls = () => count('command.run', d => d.command === 'clear' && d.origin.kind === 'plugin')
+const asks = () => count('turn.start', d => /context is nearly full/.test(d.text))
+const readies = () => count('turn.complete', d => !d.agentId && /READY/.test(d.answer))
+const holds = () => count('turn.complete', d => !d.agentId && /HOLD/.test(d.answer))
+const window = () => until('window', () => /auto-clear in \d+ s/.test(screen()), 120)
+/** Notifications with this text since the last clear. */
+const notes = (text: string) => { const all = rows(); return all.slice(all.findLastIndex(r => r.what === 'session.end') + 1).filter(r => r.what === 'turn.start' && !r.data.agentId && r.data.text.includes(text)).length }
+const shot = () => say(`screen:\n${screen().split('\n').slice(-22).join('\n')}`)
+async function ask(text: string, isTurn = true) { if (isTurn) await turn(text); else { await type(text); await sleep(2000) } shot() }
+async function perm(delay: number) {
+  await type(`Call the Agent tool once with run_in_background true, subagent_type general-purpose, description "perm-agent", prompt "${delay ? `First run this Bash command in the foreground: node wait.cjs ${delay} . Then r` : 'R'}un this Bash command: node -e \\"require('fs').writeFileSync('perm-ran','')\\" . Then reply PERM-DONE." Then end your turn at once with the word LAUNCHED. Do not wait for it.`)
+  await until('permission prompt', () => /Do you want to proceed/i.test(screen()), 90); await cmd('snap'); await sleep(25000)
+  say(`permission prompt open 25 s: clears ${clears()}, clear calls ${calls()} (want 0)`); shot()
+  p.write('\r'); await until('command ran', () => existsSync(join(cwd, 'perm-ran')), 30)
+  await until('cleared later', () => clears() > 0, 150)
+}
+async function late() {
+  await turn('Reply OK.'); await cmd('slow', 'handoff')
+  await until('cleared', () => clears() > 0, 120); await until('handoff called', () => count('command.run', d => d.command === 'handoff') > 0, 10)
+  await type('Reply with the word PONG.'); await sleep(15000); shot(); await sleep(60000); shot()
 }
 async function swap(op: string) {
   await turn('Use CronCreate (load it with ToolSearch if needed) once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Reply with its id.')

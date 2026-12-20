@@ -33,7 +33,9 @@ let askedAt = 0
 let marker = ''
 let sessionId = ''
 let jobs: Job[] | null = null // null: not reported, so not known
-let isTypedClear = false
+let isTypedClear = false // the user's own /clear is running right now
+let isPending = false // our clear is called and not settled
+let hasPassed = false // our clear went through its last check: no way back
 let hasToldOwner = false
 let hasShownStatus = false
 let oldSession = ''
@@ -129,6 +131,7 @@ async function ask($: any) {
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
   askedAt = Date.now()
   phase = 'asked'
+  deadline = askedAt + 60_000
   seqAtAsk = seq
   isOwnPrompt = true
   status($, 'auto-clear: saving a handoff')
@@ -152,7 +155,8 @@ But if you asked the user something and they have not answered yet, do none of t
 
 async function clear($: any) {
   phase = 'clearing'
-  isTypedClear = false
+  isPending = true
+  hasPassed = false
   oldSession = sessionId
   status($, 'auto-clear: clearing')
   let said = ''
@@ -162,9 +166,12 @@ async function clear($: any) {
   } catch (err) {
     said = String(err).slice(0, 200)
   }
-  if (phase !== 'clearing') return // the user's own /clear took over
-  if ((await $.session.id()) === oldSession) {
+  isPending = false
+  const isSame = (await $.session.id()) === oldSession
+  if (isSame || !hasPassed) {
+    if (phase !== 'clearing') return // cancelled, or the user's own /clear took over
     reset($, limits.retryMs)
+    if (!isSame) return // the user switched the session
     tell($, `not cleared now (${said || 'no reason given'}). Will try again later.`)
     return
   }
@@ -175,7 +182,7 @@ async function clear($: any) {
   status($, 'auto-clear: continuing from the handoff')
   const p = await paths($)
   isOwnPrompt = true
-  $.command.run({ command: 'handoff', args: `Automatic clear. Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}` })
+  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}` })
     .catch((err: unknown) => lost($, String(err).slice(0, 120)))
 }
 function lost($: any, why: string) {
@@ -185,13 +192,15 @@ function lost($: any, why: string) {
 }
 
 async function tick($: any) {
-  if (isTicking || !isOn) return
+  if (isTicking || (!isOn && phase === 'idle')) return
   isTicking = true
   try {
     const now = Date.now()
     if (phase === 'idle') {
       if (!isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
       if (!(await held($)) && !isMainTurn) await ask($)
+    } else if (phase === 'asked') {
+      if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
     } else if (phase === 'verify') {
       const why = await unsafe($)
       if (!why || (await held($))) {
@@ -212,7 +221,7 @@ async function tick($: any) {
       if (phase !== 'countdown') return
       if (why) fail($, why)
       else void clear($)
-    } else if (phase === 'resuming' && now > deadline) lost($, 'no turn started')
+    } else if (phase === 'resuming' && now > deadline && !isMainTurn) lost($, 'no turn started')
   } catch (err) {
     if (phase !== 'clearing' && phase !== 'resuming') fail($, `a check failed (${String(err).slice(0, 120)})`)
   } finally {
@@ -228,8 +237,11 @@ function foreign($: any) {
     $.ui.toast('auto-clear: postponed, the session is in use')
   }
 }
+function isPast() {
+  return phase === 'resuming' || (phase === 'clearing' && hasPassed)
+}
 function cancel($: any) {
-  if (phase !== 'asked' && phase !== 'verify' && phase !== 'countdown') return false
+  if (phase === 'idle' || isPast()) return false
   reset($, 0)
   isArmed = false
   tell($, 'cancelled. "/auto-clear on" starts it again.')
@@ -256,7 +268,7 @@ export const register: Register = on => {
     if (arg === 'cancel') return { text: cancel($) ? 'Cancelled.' : 'Nothing to cancel.' }
     if (arg === 'off') {
       isOn = false
-      if (phase !== 'clearing' && phase !== 'resuming') reset($, 0)
+      if (!isPast()) reset($, 0)
       await $.store.set('off', true)
     } else if (arg === 'on') {
       await $.store.set('off', false)
@@ -266,25 +278,28 @@ export const register: Register = on => {
     }
     return { text: `auto-clear is ${isOn ? 'on' : 'off'}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens, ${phase}.` }
   })
-  on('command.run', { command: 'clear' }, ($, e, next) => {
-    if (e.origin.kind !== 'plugin') {
-      isTypedClear = true
-      if (phase !== 'resuming') reset($, 0)
+  on('command.run', { command: 'clear' }, async ($, e, next) => {
+    if (e.origin.kind === 'plugin') return next(e)
+    isTypedClear = true
+    if (!isPast()) reset($, 0)
+    try {
+      return await next(e)
+    } finally {
+      isTypedClear = false
     }
-    return next(e)
   })
 
   on('session.load', async ($, e, next) => {
     // Only our own pending clear: not the user's /clear, /resume or rewind.
-    if (phase === 'clearing' && !isTypedClear && !e.id && !e.messages?.length) { // a clear comes with messages: []
+    if (isPending && !isTypedClear && !e.id && !e.messages?.length) { // a clear comes with messages: []
       const why = await unsafe($)
-      if (why) return { skip: `auto-clear: ${why}` }
+      if (why || phase !== 'clearing') return { skip: `auto-clear: ${why || 'cancelled'}` }
+      hasPassed = true
     }
     return next(e)
-  }).catch(($, e, next) => (phase === 'clearing' && !isTypedClear && !next.called ? { skip: 'auto-clear: its check failed' } : next(e)))
+  }).catch(($, e, next) => (isPending && !isTypedClear && !next.called ? { skip: 'auto-clear: its check failed' } : next(e)))
 
   on('session.end', ($, e, next) => {
-    isTypedClear = false
     tokens = 0
     jobs = null
     hasToldOwner = false
@@ -292,8 +307,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', ($, e, next) => {
-    const isOwn = isOwnPrompt && (e.origin?.kind === 'plugin' || phase === 'resuming')
-    if (!isOwn) foreign($)
+    foreign($) // our own prompts do not come through here
     return next(e)
   })
   on('prompt.edit', ($, e, next) => {
@@ -309,7 +323,7 @@ export const register: Register = on => {
   on('turn.start', ($, e, next) => {
     if (!e.agentId) {
       isMainTurn = true
-      if (isOwnPrompt && (phase === 'resuming' || e.text.includes(marker))) {
+      if (isOwnPrompt && e.text.includes(marker)) {
         isOwnPrompt = false
         ownTurn = e.turnId
       } else foreign($)
@@ -331,6 +345,7 @@ export const register: Register = on => {
     if (e.agentId) return r
     isMainTurn = false
     lastActivity = Date.now()
+    if (phase === 'resuming') deadline = lastActivity + 60_000 // /handoff may have waited for this turn
     tokens = (await $.session.usage()).context?.tokens ?? tokens
     if (tokens < limits.tokens) {
       isArmed = true
