@@ -1,4 +1,15 @@
-# Handoff: savematrix-slot4-1220 (triage of save-matrix-recloud-slot-rerun4-1220, sv-save-epvenue-pending-slot)
+# Handoff: savematrix-slot4-1220
+
+## STATUS 12-20 (agent 1 stopped at the context cap; next agent continues here)
+Done (WIP commit on this branch, NOT pushed, selftest-all NOT run):
+- Fix: `CloudedReentryCore.EpSaveCut(ans, cuts)` (answer ends with `frozen lot cancelled (save)` and cuts < kSaveCutMax=3) + CloudedBorn.cs EvrStep: a==1 and EpSaveCut -> a=2, sEvrCuts++, sEvrFirst reset (the frozen slice + save do not use up the 60 s retry window), counter 9586 (`kEvrSaveCut`, reserved fixes-9586 via tools/registry.ts), DiagLine `cut by the save, handed again after it`; sEvrCuts reset on a fresh lot. `(household)`/`(off)` cancels stay final; RcOut household refusals untouched.
+- Tests: GatesTest.cs 7 EpSaveCut rows; run.ts 3 VEN mutant rows + 1 wiring pin; 2 `// mutant:` markers in CloudedReentryCore.cs. `node tools/selftest/cloudinggates/run.ts`: 176/176 core, 25/25 shape killed, ok.
+- game-copy junction made in this worktree.
+- Build: `TS3_REF_DIR=<wt>/game-copy/assemblies-ea169 TS3_BUILD_DIR=<wt>/build-ea169 node tools/setup/build-fixes.ts --tag savematrix-slot4-1220-ea169`; refs-resolve-check --game game-copy/assemblies-ea169: 0. Copied to game-copy/ts3fixes.package.savematrix-slot4-1220-ea169, sha256 691b5d5fbcb2eca06190865d01677794f4bd2716854c967e87691d4b6838bdc3. NOT yet in builds.json.
+- Queue tools/harness/queues/save-matrix-recloud-slot-rerun5-1220.json (only sv-save-epvenue-pending-slot, gateBranch this lane, 7D6F lot must log `out`, logForbid `stays in: ... REFUSED frozen lot cancelled (save)`, regexCases for both). Dry run exit 2 only for the unregistered pin.
+- Shipped: kCloudedEpVenueRecloud defaults ON (Instantiator.cs:914, all 105 builds true): rc5 must carry this fix, else a save during a pending EP-venue re-cloud leaves the venue lot loaded for the session (no data loss, the lot just stays in).
+Next agent: (1) `node tools/builds.ts add game-copy/ts3fixes.package.savematrix-slot4-1220-ea169 --name ts3fixes.package.savematrix-slot4-1220-ea169 --commit <WIP commit>` ; (2) dry run exit 0; (3) optional repro step: value_check counter 9586 atLeast 1 is NOT deterministic (only when the save finds the job frozen), so it is a verdict check, not a gate; (4) fix-ledger row, docs/405 §10 note, PLAN.md line; (5) selftest-all (one at a time machine-wide, waitfor) + gate-check, commit, push, chain, autoshare, rc4-ea-handoff.md top line, PR #3 post, per the original brief.
+
 
 Branch `bugfix/savematrix-slot4-1220` from dev `bugfix/savematrix-slot3-1220` @96ece575a, worktree C:\ts3wt\savematrix-slot4-1220 (game-copy junction NOT made yet).
 Run data: C:\ts3wt\savematrix-slot3-1220\probe-out\queue\save-matrix-recloud-slot-rerun4-1220-2026-12-20-sv-save-epvenue-pending-slot*. Build 96ece575a, fixes gap2-rerun2-1219-ea169 (commit 7d1bcbb4a). sv-travel-in-recloud-slot PASSED.

@@ -236,6 +236,14 @@ static class GatesTest
         Eq(1, CloudedReentryCore.EpAfter(false, false, true, false, 1), "ep after: refused");
         Eq(2, CloudedReentryCore.EpAfter(false, false, true, true, 2), "ep after: op retry");
         Eq(0, CloudedReentryCore.EpAfter(false, false, true, true, 0), "ep after: answer out");
+        // savematrix-slot4-1220: a save cancel of the frozen re-cloud is handed again (bounded); other cancels stay final
+        Eq(true, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", 0), "ep save cut: first cut re-handed");
+        Eq(true, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", CloudedReentryCore.kSaveCutMax - 1), "ep save cut: last allowed");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", CloudedReentryCore.kSaveCutMax), "ep save cut: bounded");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (household)", 0), "ep save cut: household cancel stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (off)", 0), "ep save cut: off cancel stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED household lot", 0), "ep save cut: other refusal stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut(null, 0), "ep save cut: no answer");
         {   // the gap2-epvenue order: the venue job ends, the second pass begins in the same step, the venue queue looks after that
             JobAnswers j = new JobAnswers();
             j.Begin("recloud:A"); j.End("recloud:A", "refused (retry)"); j.Begin("recloud:B");
