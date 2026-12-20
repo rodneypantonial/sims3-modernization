@@ -1525,7 +1525,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLaneWaitSpotHousehold value="True" />
     <kLaneWaitLog value="False" />
     <kBlockedUse value="True" />
-    <kBlockedUseHousehold value="True" />
+    <kBlockedUseHousehold value="False" />
     <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
@@ -1558,10 +1558,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetRelaxPortalClear value="1.25" />
     <kPetRelaxLog value="False" />
     <kReachUse value="True" />
-    <kReachUseHousehold value="True" />
+    <kReachUseHousehold value="False" />
     <kReachUseLog value="False" />
     <kReachUse2 value="True" />
-    <kReachUse2Household value="True" />
+    <kReachUse2Household value="False" />
     <kReachUse2Log value="False" />
     <kReachMore value="True" />
     <kReachMoreHousehold value="True" />
