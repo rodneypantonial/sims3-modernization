@@ -107,3 +107,4 @@ unloaddesimhomewake stays OFF (no job reached its check).
 - Queue tools/harness/queues/clouding-gap2-rerun6-1220.json (from rerun5, new gateBranch/fixesPackage, festival neverLogAllow +
   queue regexCases), dry run exit 0 (WARNs as rerun5: interpolated lines).
 - Left: selftest-all + gate --base 057729b37 via the heavy-turn waiter, push, chain after the live tail, autoshare, PR #3 line.
+- Waiter C:/ts3wt/_selftest-logs/turn-gap2r6.cjs (detached, log turn-gap2r6.out) runs selftest-all + gate on its heavy-turn, then push, chain after the live tail, autoshare (autoshare-gap2-rerun6-1220), PR #3 line. BLOCKED lines in its log need an agent.
