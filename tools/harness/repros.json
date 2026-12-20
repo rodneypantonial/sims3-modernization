@@ -379547,6 +379547,20 @@
         "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand1": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 1, right after the pick (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand1}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -379744,6 +379758,20 @@
         "hollow": "records still outstanding after pageout + pagein"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand2": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 2, right before the save (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand2}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedRecSkip-sv-pickold"
@@ -379758,7 +379786,9 @@
           "world": "Sunset Valley",
           "lot": "all",
           "same": "ref",
-          "only": "{{picked}}"
+          "only": "{{picked}}",
+          "randWas": "{{rand1}}",
+          "randNow": "{{rand2}}"
         },
         "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
         "note": "the saved file holds every object of the reference save on the picked lots (only=: the two games are separate new games from the .world file, unpicked lots drift; the native save-check short=0 covers the records)"
@@ -379819,6 +379849,15 @@
         ],
         "noMatch": [
           "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      },
+      "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$": {
+        "match": [
+          "recskip: random lots=3 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0,0x7D6F0019FAF78910:4"
+        ],
+        "noMatch": [
+          "recskip: random lots=2 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0",
+          "recskip: REFUSED off"
         ]
       }
     }
@@ -379982,6 +380021,20 @@
         "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand1": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 1, right after the pick (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand1}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
         "cmd": "main_menu",
         "waitS": 5,
         "until": {
@@ -380179,6 +380232,20 @@
         "hollow": "records still outstanding after pageout + pagein"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand2": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 2, right before the save (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand2}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedRecSkip-sv-fixed"
@@ -380193,7 +380260,9 @@
           "world": "Sunset Valley",
           "lot": "all",
           "same": "ref",
-          "only": "{{picked}}"
+          "only": "{{picked}}",
+          "randWas": "{{rand1}}",
+          "randNow": "{{rand2}}"
         },
         "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
         "note": "the saved file holds every object of the reference save on the picked lots (only=: the two games are separate new games from the .world file, unpicked lots drift; the native save-check short=0 covers the records)"
@@ -380254,6 +380323,15 @@
         ],
         "noMatch": [
           "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      },
+      "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$": {
+        "match": [
+          "recskip: random lots=3 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0,0x7D6F0019FAF78910:4"
+        ],
+        "noMatch": [
+          "recskip: random lots=2 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0",
+          "recskip: REFUSED off"
         ]
       }
     }
@@ -380415,6 +380493,20 @@
         },
         "mustMatch": "^recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9][0-9]* ids=0x[0-9A-F]{16},0x[0-9A-F]{16},0x[0-9A-F]{16}$",
         "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand1": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 1, right after the pick (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand1}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
       },
       {
         "cmd": "main_menu",
@@ -380580,6 +380672,20 @@
         "hollow": "records still outstanding after the page-in and the play delete"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "random"
+          ]
+        },
+        "keep": {
+          "rand2": ""
+        },
+        "mustMatch": "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$",
+        "note": "random spawns per picked lot in game 2, right before the save (recskip: random lot= lines; same count as the born mark line random=), kept as {{rand2}}: save_lot takes them off so the two games compare fixed objects only (41->34 on 0x090800218A79BDF0 in aw-recskip-reconcile-1220 was 15 vs 8 random)"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "CloudedRecSkip-sv-playdel"
@@ -380595,7 +380701,9 @@
           "lot": "all",
           "same": "ref",
           "only": "{{picked}}",
-          "except": "{{deleted}}"
+          "except": "{{deleted}}",
+          "randWas": "{{rand1}}",
+          "randNow": "{{rand2}}"
         },
         "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=",
         "note": "the picked lots other than the play-delete lot keep every object of the reference save (nothing lost to the skip)"
@@ -380607,7 +380715,9 @@
           "world": "Sunset Valley",
           "lot": "all",
           "same": "ref",
-          "only": "{{deleted}}"
+          "only": "{{deleted}}",
+          "randWas": "{{rand1}}",
+          "randNow": "{{rand2}}"
         },
         "expectError": "same=NO",
         "note": "the play-delete lot alone (only= its id from {{deleted}}): fewer than the reference, the deleted object stays deleted in what a mod-off load reads"
@@ -380668,6 +380778,15 @@
         ],
         "noMatch": [
           "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      },
+      "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$": {
+        "match": [
+          "recskip: random lots=3 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0,0x7D6F0019FAF78910:4"
+        ],
+        "noMatch": [
+          "recskip: random lots=2 0x090800218A79BDF0:15,0x7D6F0014C9E07310:0",
+          "recskip: REFUSED off"
         ]
       }
     }

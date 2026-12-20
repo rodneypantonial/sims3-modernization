@@ -127,6 +127,33 @@ namespace Ts3Fixes
             return r;
         }
 
+        // random spawns (fruit, shrooms, ...) per picked lot, as the born mark line counts them: the harness
+        // subtracts them from both saves so a picked-lot compare across two games judges fixed objects only
+        static string RsRandomAll()
+        {
+            int lots = 0;
+            string pairs = "";
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (l == null) continue;
+                ulong lot = l.LotId;
+                if (RecSkipNative.Pick(6, Lo(lot), Hi(lot), 0, 0) < 0) continue;
+                int n = 0, rand = 0;
+                foreach (GameObject o in l.GetObjects<GameObject>())
+                {
+                    if (o == null || o.HasBeenDestroyed) continue;
+                    n++;
+                    if (CbRandomObj(o)) rand++;
+                }
+                lots++;
+                DiagLine("recskip: random lot=0x" + lot.ToString("X16") + " objects=" + (n - rand) + " random=" + rand);
+                pairs += (pairs.Length > 0 ? "," : "") + "0x" + lot.ToString("X16") + ":" + rand;
+            }
+            string r = "recskip: random lots=" + lots + " " + pairs;
+            DiagLine(r);
+            return r;
+        }
+
         // differs: name the lot objects that are not records (a paged-in record under a new id shows up here)
         static void RsCensusExtra(Lot l)
         {
@@ -257,6 +284,7 @@ namespace Ts3Fixes
             {
                 if (op == "pick" || op == "pickold") { sRsOld = op == "pickold"; try { return RsPick(); } finally { sRsOld = false; } }
                 if (op == "census") return RsCensusAll();
+                if (op == "random") return RsRandomAll();
                 if (op == "pagein") return RsPageInAll();
                 if (op == "pageout") return RsPageOutOne();
                 if (op == "playdelete") return RsPlayDelete();

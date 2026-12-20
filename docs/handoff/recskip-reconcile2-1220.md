@@ -69,3 +69,30 @@ Claim posted on PR #3 (issuecomment-7881481209). Source triage: `docs/handoff/re
    census2's logForbid regexes, version read-back regex + regexCases; dry run exit 0; fix-ledger row;
    `node tools/harness/lot-check.ts --self-test`, repro.ts / queue.ts self-checks.
 5. Commit, push to dev. Do not run selftest-all / gate here (heavy lock); hand the commands to the orchestrator.
+
+## Done 12-20 (third agent, WIP commit at the context cap)
+- (b) 41->34 made measurable: new op `CloudedRecSkip("random")` (CloudedRecSkip.cs RsRandomAll, NOT compiled): per lot with a
+  census expectation (Pick(6) >= 0 = the picked lots) logs `recskip: random lot=0x.. objects=<live-random> random=<CbRandomObj count>`
+  and answers `recskip: random lots=3 0x..:N,0x..:N,0x..:N`. pickold/fixed/playdel got a `random` step right after the pick
+  (keep `rand1`, game 1) and one right before the last save_game (keep `rand2`, game 2); every `same:"ref"` save_lot got
+  `randWas:"{{rand1}}", randNow:"{{rand2}}"`. regexCases for the new mustMatch added (match line is synthetic: no log has it yet).
+- lot-check.ts `randWas` / `randNow` (text with `0x<16hex>:<n>` pairs, both or neither): n taken off that lot on each side after
+  only/except, totals recomputed. 3 self-test cases: 41 (15 random) -> 34 (8 random) passes, a fixed loss (26->22) still fails,
+  one arg alone = error; mutant comment added. `node tools/harness/lot-check.ts --self-test` ok.
+- Known limit: rand1 is counted at the pick, a few seconds after the reference save (step 8); one spawn in between could mask a 1-object loss.
+
+## Still open (next agent)
+- (a) queue `clouding-recskip-reconcile2-rerun1-1220-ea.json` from clouding-recskip-reconcile-1220-ea.json, jobs pickold/fixed/playdel only.
+  queue.ts has no {{var}} fill for logForbid, so list the ids: fix3's live=0 regex becomes
+  `clouded: create-fail lot=0x(7D6F0014C9E07310|090800218A79BDF0|6C1100229223EE50|7D6F0019FAF78910) object=0x[0-9A-F]{16} live=0 `
+  (add a regexCases match line on 0x7D6F0019FAF78910). Drop `clouded: create-fail lot=`; take fix3's live=1 and `recskip: pagein lot=0x[0-9A-F]{16} rc=-`
+  with fix3's regexCases. Add logRequire `recskip: random lots=3 ` : 2 per job. gateBranch bugfix/recskip-reconcile2-1220.
+- Build: bump native/ts3native/ts3native.cpp TS3NATIVE_VERSION (now 0.36.370-rk1220a from census2) to 0.36.370-rk1220b; EA 1.69
+  native was built from ebba1279d0 with /DTS3A_TABLE (no EA build script found yet in tools/: check builds.json row
+  ts3native.asi.recskip-reconcile-1220-ea169 lineage and tools/builds.ts, tools/ea-ini.ts for the ini). Portable MSVC, never clang-cl.
+  ts3fixes rebuild (CloudedRecSkip.cs changed twice: ids= and random). ts3agent unchanged (recskip-reconcile-1220-ea169).
+  Version logRequire `^ts3native 0\.36\.370-rk1220b ` with regexCases. builds.json rows naming this branch; fix-ledger row;
+  queue dry run; repro.ts / queue.ts / lot-check.ts self-checks.
+- Orchestrator commands (do not run here): `node tools/selftest-all.ts --base test/ea-recskip-reconcile-1220`,
+  `node tools/harness/gate-check.ts --branch bugfix/recskip-reconcile2-1220 --base test/ea-recskip-reconcile-1220` (verify flags
+  against its usage line first), chain start from this worktree with TS3_PROPAGATE=0.
