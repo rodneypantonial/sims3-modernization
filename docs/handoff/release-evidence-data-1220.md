@@ -31,4 +31,4 @@ Listed contributor switches with no entry before: added as `unclear` (PR from co
 - couchpotatojog and vampcuretrait default OFF in the candidate (Instantiator.cs): not named in the Tested text. evilfirelaugh and studybuffbonus are ON: named.
 
 ## Unresolved
-Rerun verdict (a); #1048; 14 unclear entries; rc5d and EA app results still TO-FILL; fire half of the save fix and privacyshoo EA result PENDING.
+Rerun verdict (a); #1048; 14 unclear entries; rc5d: srm3-rc5d-1220 PASS (smoke, savematrix, 30 saves; 30 saves dated 13:27-13:37 PHT = rc5d window, scan 3/30 failed), general Steam jobs PENDING (queue v036-steam-v036rc5d-general-1220 on bugfix/rc5d-steam-general-1220 not run; older results are rc4b only, code of mood panel/shower/stairhold/stairlanding changed since); EA app results still TO-FILL; fire half of the save fix and privacyshoo EA result PENDING.
