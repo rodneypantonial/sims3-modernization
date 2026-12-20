@@ -140,6 +140,29 @@
       }
     },
     {
+      "id": "bp-savematrix-v036rc5-steam",
+      "note": "[est 12 min] Full save matrix in release mode on Baseline-BP-Spring (save-path diff: SaveStackHooks.cs), both reload loads run by queue.ts. Pass: every case passes, 0 crashes, no new script error, version and settings read back.",
+      "asi": "game-copy/ts3native.asi.v036rc5-steam167",
+      "iniBase": "game-copy/ts3native.ini.v036rc5-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v036rc5-steam167",
+      "pinReason": "v0.3.6 rc5 interim, set v036rc5-steam167 (merge/v036rc5-1220 f976232868): ts3native.asi / ini, ts3fixes, ts3agent .v036rc5-steam167 (docs/data/builds.json), clouding off, Born=0, RecordSkip=0, kMoveFlagKeep and savestackmap off",
+      "releaseDefaults": true,
+      "agentArm": "sim_gone_load",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "minCounters": 79,
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0
+    },
+    {
       "id": "srm3-sf-rc5-steam",
       "note": "[est 25 min] same steps as srm3-fixarm-1220 (30 saves SvFail-fix-NN, repro srm3-savefail-fix), set v036rc5-steam167. Compare: rc4b 18/30, fix arm 1/30, no mods 3/30. Scan: node tools/harness/srm3-scan.ts --prefix SvFail-fix- ; detector: one `savefail: savefail_ours N savefail_game M savefail_unknown K` line per save (30 required), compare the per-save counts with the scan rows save by save.",
       "asi": "game-copy/ts3native.asi.v036rc5-steam167",
