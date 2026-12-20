@@ -201,6 +201,32 @@ namespace Ts3Fixes
             return "recskip: pageout none";
         }
 
+        // test only (queue arm "play delete"): a play-style delete of one live record object on a picked lot, after the reconcile; never recorded out
+        // (a household or active lot, a Sim, a rabbit hole and an object in use are refused: RsLotOk / RsObjOk)
+        static string RsPlayDelete()
+        {
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (!RsLotOk(l) || RecSkipNative.Pick(6, Lo(l.LotId), Hi(l.LotId), 0, 0) < 0) continue;
+                ulong lot = l.LotId;
+                GameObject[] objs = l.GetObjects<GameObject>();
+                Dictionary<ulong, bool> parents = RsParents(objs);
+                foreach (GameObject o in objs)
+                {
+                    if (!RsObjOk(o, parents)) continue;
+                    ulong id = o.ObjectId.Value;
+                    if (RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(id), Hi(id)) != 1) continue;
+                    string name = o.GetType().Name;
+                    o.Destroy();
+                    string r = "recskip: playdelete lot=0x" + lot.ToString("X16") + " obj=0x" + id.ToString("X16") + " class " + name;
+                    DiagLine(r);
+                    return r;
+                }
+            }
+            DiagLine("recskip: playdelete none");
+            return "recskip: playdelete none";
+        }
+
         public static string CloudedRecSkip(string op)
         {
             if (!RsOn()) { DiagLine("recskip: REFUSED off"); return "recskip: REFUSED off"; }
@@ -210,10 +236,11 @@ namespace Ts3Fixes
                 if (op == "census") return RsCensusAll();
                 if (op == "pagein") return RsPageInAll();
                 if (op == "pageout") return RsPageOutOne();
+                if (op == "playdelete") return RsPlayDelete();
             }
             catch (Exception e) { DiagLine("recskip: " + op + " threw " + e.GetType().Name + ": " + e.Message); return "recskip: threw"; }
             string s = "recskip: status rows " + RecSkipNative.Stat(0) + " skipped " + RecSkipNative.Stat(1) + " outstanding " + RecSkipNative.Stat(2)
-                + " pagedin " + RecSkipNative.Stat(3) + " seeked " + RecSkipNative.Stat(4) + " refused " + RecSkipNative.Stat(6) + " mismatch " + RecSkipNative.Stat(7);
+                + " pagedin " + RecSkipNative.Stat(3) + " seeked " + RecSkipNative.Stat(4) + " refused " + RecSkipNative.Stat(6) + " mismatch " + RecSkipNative.Stat(7) + " orphans " + RecSkipNative.Stat(8) + " save_short " + RecSkipNative.Stat(9);
             DiagLine(s);
             return s;
         }
