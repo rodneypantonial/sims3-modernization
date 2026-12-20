@@ -2002,12 +2002,12 @@
    "movesharegiver",
    "movesharegiverhh"
   ],
-  "status": "unclear",
-  "result": "listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+  "status": "decision-step",
+  "result": "PR body table: read-only probe FamilyFixCheck funds builds EA's own move models and reads both sides with the money switches off, then on (marriage and ask-to-move-in, NPC family of 4 into a 2-member household); only the decision step, no move run",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1109",
-  "quote": "",
-  "notes": "PR confirmed from the PR text (switch named in the body and commits). No check line for this switch in the PR comments."
+  "quote": "Ask to move in, EA +§3,306 money created, fix 0 (PR body table)",
+  "notes": "Checked 2026-12-20 against the PR body: the probe flips marrymovefunds, marrymovefundshh, movesharegiver and movesharegiverhh together (FamilyFix.cs kFfmMoney), so it covers movesharegiver only inside that combined arm, not on its own. The ask-to-move-in row is the case where the two sides cap the share by different households. Measured 12-14 on the PR branch before its last commit; build not stated. The PR comments never mention movesharegiver. No separate hh twin result."
  },
  {
   "pr": 1110,
