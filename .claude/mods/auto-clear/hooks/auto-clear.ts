@@ -36,6 +36,7 @@ let stopAt = 0 // start of the last main Stop: the hook's save must not be older
 let marker = ''
 let sessionId = ''
 let jobs: Job[] | null = null // null: not reported, so not known
+let asked: Set<string> | null = null // ids the handoff request named
 let isTypedClear = false // the user's own /clear is running right now
 let isPending = false // our clear is called and not settled
 let hasPassed = false // our clear went through its last check: no way back
@@ -63,6 +64,12 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
   }
   for (const j of live) if (!text.includes(j.id)) out.push(`${j.what} ${j.id}`)
   return out
+}
+
+/** The handoff with the tasks that started after the request named the live ones, such as a shell of a running agent: the model cannot know their ids. */
+export function withLate(text: string, late: readonly Job[]): string {
+  const lines = late.filter(j => !text.includes(j.id)).map(j => `- ${j.what.split(' ')[0]} ${j.id}: started while this file was written, most likely by an agent named here. Nothing to do unless that agent is gone.\n`)
+  return text.replace(/^## +Agents[^\n]*\n/im, head => head + lines.join(''))
 }
 
 async function paths($: any): Promise<Paths> {
@@ -195,6 +202,17 @@ async function unsafe($: any): Promise<string> {
   return isMainTurn || seq !== seqAtSave ? 'a turn started' : ''
 }
 
+/** Not for loops: a new session needs their whole prompt. */
+async function addLate($: any) {
+  const known = asked
+  const late = known && jobs ? jobs.filter(j => !known.has(j.id) && !j.what.startsWith('loop ')) : []
+  if (!late.length) return
+  const file = (await paths($)).live
+  const text = await read($, file)
+  const full = withLate(text, late)
+  if (full !== text && text.includes(marker)) await $.fs.write(file, full)
+}
+
 /** Moves old blocks out of STATUS.md, which the next session reads in full. Never throws: the clear goes on without it. */
 async function trimStatus($: any): Promise<string> {
   try {
@@ -232,16 +250,20 @@ async function ask($: any) {
   ended = new Set()
   const old = await read($, p.live)
   if (old) await $.fs.write(p.prev, old)
+  const isSame = (await $.session.id()) === sessionId
+  // The user's /clear may have begun during the awaits above: the request would land in the new, empty conversation.
+  if (isTypedClear || !isSame) return void end($, 'cancelled', 'the conversation was cleared or switched')
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
   askedAt = Date.now()
   phase = 'asked'
   deadline = askedAt + 60_000
   seqAtAsk = seq
+  asked = jobs && new Set(jobs.map(j => j.id))
   isOwnPrompt = true
   status($, 'auto-clear: saving a handoff')
   const list = jobs === null ? '- not known: call CronList and ListAgents' : jobs.map(j => `- ${j.what}: ${j.id}`).join('\n') || '- none'
   const text = `The context is nearly full. Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
-Use only Read, Write and Edit (plus CronList and ListAgents), no other tools and no agents.
+Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
 1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). Its first line is exactly:
 ${marker}
 Then these five headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
@@ -318,11 +340,13 @@ async function tick($: any) {
   try {
     const now = Date.now()
     if (phase === 'idle') {
-      if (cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
+      // While the user's /clear runs, the figures are still those of the old conversation.
+      if (isTypedClear || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
       if (!(await held($)) && !isMainTurn) await ask($)
     } else if (phase === 'asked') {
       if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
     } else if (phase === 'verify') {
+      await addLate($)
       const why = await unsafe($)
       const hold = why && (await held($))
       if (phase !== 'verify') return // cancelled meanwhile
