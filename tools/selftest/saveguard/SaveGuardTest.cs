@@ -584,14 +584,15 @@ namespace Ts3Fixes
             Ok(SgKeepWrite(false, "save", ea) == 11 && CloudedIc.Strict == 1 && sC[9581] == rf0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepRefused && Logged(": copy failed write=0"), "record skip on: a failed copy refuses the save, counted, told");
             CloudedIc.KeepRes = 1; Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "record skip on: the next save copies again and is written");
             Reset(); RsOnV = true; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
-            CloudedIc.Armed = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581];
-            Ok(SgKeepWrite(false, "save", ea) == 11 && Did() == "carry12,notice" && sC[9581] == rf0 + 1 && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kKeepRefused && Logged("REFUSED, no full copy could be armed"), "record skip on: no copy armed, refused before the write");
-            CloudedIc.Armed = 1; SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "record skip on: tried again at the next save");
+            CloudedIc.Armed = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581]; int w0 = sC[9582];
+            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices.Count == 1 && Notices[0].Contains("No copy of your save could be made") && Logged("written with a warning, not refused (no copy armed"), "record skip on: no copy armed (Save As over a name, Passport), written and warned, never refused");
+            CloudedIc.Armed = 1; SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "record skip on: unarmed and written, not asked again");
             Reset(); RsOnV = false; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581];
             Ok(SgKeepWrite(false, "save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && Notices[1] == CloudedSaveGuardCore.kKeepFailed, "record skip off: a failed copy is written and told, as before"); CloudedIc.KeepRes = 1;
-            Ok(CloudedSaveGuardCore.KeepRefused(true, 1, -1) && !CloudedSaveGuardCore.KeepRefused(false, 1, -1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 2) && !CloudedSaveGuardCore.KeepRefused(true, 1, 0)
-                && CloudedSaveGuardCore.KeepRefusesUnarmed(true, -1) && CloudedSaveGuardCore.KeepRefusesUnarmed(true, 0) && !CloudedSaveGuardCore.KeepRefusesUnarmed(false, -1) && !CloudedSaveGuardCore.KeepRefusesUnarmed(true, 1), "record skip: the refusal rules");
+            Ok(CloudedSaveGuardCore.KeepRefused(true, 1, -1) && !CloudedSaveGuardCore.KeepRefused(false, 1, -1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 1) && !CloudedSaveGuardCore.KeepRefused(true, 1, 2) && !CloudedSaveGuardCore.KeepRefused(true, 1, 0) && !CloudedSaveGuardCore.KeepRefused(true, -1, 0)
+                && CloudedSaveGuardCore.KeepStrict(true, false) && !CloudedSaveGuardCore.KeepStrict(true, true) && !CloudedSaveGuardCore.KeepStrict(false, false)
+                && CloudedSaveGuardCore.KeepWarned(true, true, -1, 0) && CloudedSaveGuardCore.KeepWarned(true, false, 1, -1) && !CloudedSaveGuardCore.KeepWarned(true, true, 1, -1) && !CloudedSaveGuardCore.KeepWarned(false, false, -1, -1), "record skip: the refusal rules");
             // Save As: no old save of that name, the file loaded stays as it was
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
@@ -604,6 +605,11 @@ namespace Ts3Fixes
             // a travel save leaves the save file; the travel hold writes nothing; a town move writes the save file
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
             Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1, "travel save: told, copied (the save after the trip writes it)");
+            // RecordSkip on: a travel save is never refused (EA ignores its result): copy not strict; a failed copy is written, warned and counted
+            Reset(); RsOnV = true; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(true, "travel save");
+            CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581]; w0 = sC[9582];
+            Ok(SgKeepWrite(true, "travel save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepFailed && Logged("written with a warning, not refused (travel save"), "record skip on: a travel save with a failed copy is written, warned, counted");
+            CloudedIc.KeepRes = 1; RsOnV = false;
             SgJudge(K(10, 3), src, null, 0); Order.Clear();
             Ok(!SgRefuse(false, CloudedSaveGuardCore.kMove) && SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && Did() == "carry12,notice,write,carry13", "town move: told, copied, written");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();

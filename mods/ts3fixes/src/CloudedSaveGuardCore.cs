@@ -200,8 +200,13 @@ namespace Ts3Fixes
         // RecordSkip on (Rodney 2026-12-20, docs/370 sec. 57.10): a save that needs the full copy is refused when the copy cannot be made. Before the
         // write: the copy was not armed (old native, save hooks off, native threw). After a failed copy (res -1) native fails the info step itself (strict arm).
         // RecordSkip off: never (the save is written and the player told, as before). A refusal changes no save data: no household exemption needed.
-        public static bool KeepRefusesUnarmed(bool recordSkip, int armed) { return recordSkip && armed != 1; }
-        public static bool KeepRefused(bool recordSkip, int armed, int res) { return recordSkip && armed == 1 && res == -1; }
+        // RecordSkip on refuses a failed copy of a game save. Not a travel save (EA ignores its result), and not an unarmed copy (the old
+        // save may be deleted already: Save As over a name, Passport): those are written and warned (KeepWarned). In stock code an armed
+        // copy with result 0 means nothing was written: every exit before the info call returns non-zero; a write with result 0 needs
+        // another mod displacing our save hook.
+        public static bool KeepStrict(bool recordSkip, bool travel) { return recordSkip && !travel; }
+        public static bool KeepRefused(bool strict, int armed, int res) { return strict && armed == 1 && res == -1; }
+        public static bool KeepWarned(bool recordSkip, bool strict, int armed, int res) { return recordSkip && (armed != 1 || (!strict && res == -1)); }
         public const string kKeepRefused = "The full copy of your save could not be made, so the save was not written. Your last save is untouched; saving is tried again at your next save.";
         // native's answer to a copy (ClIcCarry op 13): 1 copied, 2 no old save of that name (Save As), -1 failed, 0 not reached
         public static string KeepResult(int armed, int res)

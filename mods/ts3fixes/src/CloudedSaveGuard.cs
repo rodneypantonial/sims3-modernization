@@ -170,10 +170,11 @@ using Sims3.SimIFace;
 // mutant: ["the copy is not armed", "try { armed = CloudedIc.Carry(12, 0, 0); }", "try { }"]
 // mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
-// mutant: ["record skip: a failed copy is written", "if (CloudedSaveGuardCore.KeepRefused(rs, armed, res))", "if (false)"]
-// mutant: ["record skip: no armed copy is written", "if (CloudedSaveGuardCore.KeepRefusesUnarmed(rs, armed))", "if (false)"]
+// mutant: ["record skip: a failed copy is written", "if (CloudedSaveGuardCore.KeepRefused(strict, armed, res))", "if (false)"]
+// mutant: ["record skip: a travel save is refused", "CloudedSaveGuardCore.KeepStrict(rs, travel);", "rs;"]
+// mutant: ["record skip: a warned write is not counted", "PatchCounters()[9582]++;", ""]
 // mutant: ["record skip off refuses too", "try { rs = RsOn(); } catch (Exception) { }", "rs = true;"]
-// mutant: ["record skip: the native copy is not told to refuse", "CloudedIc.Carry(12, rs ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
+// mutant: ["record skip: the native copy is not told to refuse", "CloudedIc.Carry(12, strict ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
 // mutant: ["a failed copy is silent", "if (armed == 1 && res == -1) SgNotice(", "if (false) SgNotice("]
 // mutant: ["no scripts: refused at every save", "if (!r && !sSgNoScriptKept.ContainsKey(id)) sSgKeepNoScript.Add(id);\n            return r;", "return true;"]
 // mutant: ["no scripts: counted as out", "ids.FindAll(o => !sSgNoScript.ContainsKey(o)).Count", "ids.Count"]
@@ -756,20 +757,21 @@ namespace Ts3Fixes
             int armed = -1, res = 0;
             bool rs = false;
             try { rs = RsOn(); } catch (Exception) { }   // RecordSkip on: a failed copy refuses the save (Rodney 2026-12-20)
-            try { armed = CloudedIc.Carry(12, rs ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
-            if (CloudedSaveGuardCore.KeepRefusesUnarmed(rs, armed))
-            {
-                string rl = "save-guard: REFUSED, no full copy could be armed (arm=" + armed + ") and RecordSkip is on: nothing is written, the old save stays kind=" + kind + (travel ? " travel" : "");
-                ShortcutLog(rl); DiagLine(rl); PatchCounters()[9581]++;
-                SgNotice(CloudedSaveGuardCore.kKeepRefused);
-                return 11;   // the lists are rebuilt at the next save: the copy is tried again
-            }
+            bool strict = CloudedSaveGuardCore.KeepStrict(rs, travel);   // never a travel save: EA ignores SaveTravel's result and the trip goes on (docs/51)
+            try { armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            // unarmed: no refusal. Save As over a name and the Passport delete the old save before this point, a refusal then leaves no save at all
             SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1));
             uint w = ea();
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
-            if (CloudedSaveGuardCore.KeepRefused(rs, armed, res))
+            if (CloudedSaveGuardCore.KeepWarned(rs, strict, armed, res))
+            {
+                PatchCounters()[9582]++;
+                string wl = "save-guard: RecordSkip is on but this save is written with a warning, not refused (" + (travel ? "travel save" : "no copy armed") + ", arm=" + armed + " res=" + res + ")";
+                ShortcutLog(wl); DiagLine(wl);
+            }
+            if (CloudedSaveGuardCore.KeepRefused(strict, armed, res))
             {
                 PatchCounters()[9581]++;
                 SgNotice(CloudedSaveGuardCore.kKeepRefused);

@@ -439,6 +439,7 @@ static void SwNoteNhd(const u8* info) {
 // RecordSkip (docs/370 sec. 57.10, Rodney 2026-12-20): ts3fixes arms with strict = 1 only when [Clouded] RecordSkip is on. A copy that FAILS
 // (-1) then fails the info step (SW_KEEP_REFUSED): the game writes nothing, the old save stays whole, the next save tries the copy again.
 // Strict 0 (the default, RecordSkip off): as before, the save is written and the player is told.
+// Armed with result 0: nothing was written in stock code (every exit before the info call returns non-zero); a write with 0 needs another mod displacing our 0xAB10F6 hook. ts3fixes arms strict for game saves only, never travel saves.
 // mutant: ["a failed strict copy is written", "if (g_swKeepStrict && g_swKeepRes == -1) {", "if (false) {"]
 // mutant: ["a failed copy refuses with strict off", "g_swKeepStrict = strict ? 1 : 0;", "g_swKeepStrict = 1;"]
 // mutant: ["the refusal is not counted", "g_swKeepRefused++;", ""]
