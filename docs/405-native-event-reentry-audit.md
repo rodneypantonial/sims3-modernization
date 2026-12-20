@@ -314,3 +314,8 @@ Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 
 - Central Park can be refused by `RcOut` (a household Sim near it on a new game): "stays in", counted 6274; correct, not a defect.
 - A harness op that reuses the exact string `recloud:0x7D6F001A00D62480` while ours runs is read as ours (same op, same answer).
 - The festival page-in right after the re-cloud costs one page-out + page-in on a new game.
+
+### 10.3 Forced slot collision, test only (2026-12-20, branch `bugfix/epvenue-slot-force-1220`, NOT RUN in game)
+- Design: agent step `slot_take` (`SlotTakeHandlers.cs`) begins the next listed lot through `RcHarness` each time a venue job has ended and the slot is free, so another job holds the slot when the owner reads its answer. Queue `recloud-slot-cand-1219-rerun2-1220`: control, fixed, pending-slot save, save matrix. A HOLLOW control stops its run, so the fixed arm is skipped.
+- Static review (diff read 2026-12-20): start-up only registers the command; the watcher task starts only when a repro calls the step, and ends after its lots, after `seconds`, or when a new call replaces it. It uses the normal `recloud:0x` op, so all re-cloud refusals still apply. No shipped code changes.
+- Pre-mortem: (1) the watcher polls once per `Sleep(1)`; if the owner reads its answer in the same step, no collision happens and the control is HOLLOW. (2) A refused lot is used up, so few usable lots also means HOLLOW. (3) The watcher may still be alive during the save of the pending-slot job and could be written into that harness save (not checked): on a save or load error there, suspect the watcher first. (4) It reads `sEvrJob` and `sRcJob` by reflection; a renamed field reads null and the step does nothing.
