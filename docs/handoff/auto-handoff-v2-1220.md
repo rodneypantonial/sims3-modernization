@@ -1,7 +1,7 @@
 # Handoff: auto-handoff hook v2, 2026-12-20
 
 Branch `feature/auto-handoff-v2-1220`. **The hook is built** (16e1ca9d5d), wired in `.claude/settings.json` and described in the handoff skill; not merged.
-Left: the full live matrix (see "Next steps").
+Review findings 1 to 8 are fixed (see "Review fixes"). **Left: live cases A, B and C, none run yet** (see "Next steps"). Install only after them.
 
 ## Measured (Claude Code 2.1.353, Windows 11, Haiku, real interactive sessions; 3 runs: f1, d1, p1)
 - Stop always carried `session_crons` and `background_tasks`; with nothing running both are `[]`, not omitted (every Stop in the 3 runs).
@@ -67,8 +67,29 @@ deduplicated by time and text. `MAIN_SLUG` is gone: the slug comes from the fold
 - Live smoke (`smoke.ts`, 1 good run): loop with a 1,110-character prompt, `/clear`; the new conversation said it was running; the state had the same id, the
   full prompt, the new session id and equal `savedAt`. An earlier run was void: the model did not finish copying the prompt, so `/clear` stayed queued.
 
+## Review fixes (2026-12-20)
+1. The start text always begins with one line: the session id, its own file, and `adopted N ended processes` when N > 0. The skill reads only that file.
+2. A lock that cannot be removed no longer drops the start text.
+3. A state file that is no valid state is never saved over. It goes aside with its md as `bad-<key>-<ms>.json` (never deleted, listed in the index). That one save
+   fails; the next starts from the journal, and the next session start adopts the freed files again. A broken file of a dead process is repaired at any session
+   start, so its journal is still adopted. While a live process's file, or any file held by another program, is unreadable, saves go on but nothing is adopted.
+   Limit: after such a repair a lost loop that the user had stopped (failed CronDelete) can be listed again when the process that stopped it is dead.
+4. A lost ScheduleWakeup loop: `NOT RUNNING, restart with /loop`, kept 30 days.
+5. Prompts are compared with white space collapsed; stored prompts stay exact.
+6. Redaction also covers `pw`, `--pass`, `PASS=`, `auth`, `credentials`, `signature` and `SECRET_KEY_BASE`. These are ordinary words too, so `pass:`, `auth`,
+   `credentials` and `signature` need a random-looking value, and `PASS=` that or a word with a digit. Not covered by choice: `PASS=swordfish`, `auth=hunter2`.
+   `-p x`: only a random value that is not hex, because `-p` is mostly a path, port, commit or prompt; `-p hunter2` stays outside docker login, sshpass and mysql.
+7. The finding holds only for loops read from the first v1's md (no state file): they are now labelled "line breaks lost" (`flat: true` in the json).
+   Prompts from v1's `auto-handoff-state.json` were stored exactly and keep "full prompt".
+8. `newestReadFirst` skips `auto-handoff.md` and `auto-handoff/`.
+
+Self-check ok (18 groups). 19 reverts of these fixes, one by one: all 19 fail it, each in its own group.
+Interface: no field changed. New: optional `flat` on a loop, `- unreadable state, kept aside: ...` lines in the index, `bad-*` files in the folder.
+
 ## Next steps
-1. Live cases, none run yet: kill and new start, `--resume`, second terminal, two terminals started at once, `claude -p`, loop stopped by the user
+1. Live cases, none run yet. A: `taskkill /F` of the own test session, then a plain start and one with `--resume`; the model must name the lost loop.
+   B: a second terminal beside one with a loop, then /handoff there. C: a stopped loop stays away, with the real error text of CronDelete on a lost id recorded.
+   Use `lab.ts` as `smoke.ts` does; /handoff needs the skill copied to `<run>/.claude/skills/` and `Read` allowed. Also open: kill and new start, `--resume`, second terminal, two terminals started at once, `claude -p`, loop stopped by the user
    (failed CronDelete; the text `No scheduled job` was found in the program, not seen live), ScheduleWakeup with `stop`.
 2. Close a terminal and start a new one within seconds: if the old process still lives at SessionStart, its loops are offered only at the next start.
    They stay in its own file and in the index until then.

@@ -14,8 +14,9 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const slug = (s: string) => s.replace(/[^a-z0-9]/gi, '-').toLowerCase(); // as Claude Code names the transcript folder; worktree sessions have another one
 // Prompts and messages stay readable: only the secret values are cut from them, not the whole text.
 const MARK = '[secret removed]';
-const PASS = String.raw`(?:db|database|user|admin|root|sql|mysql|mariadb|pg|postgres|mongo|redis|smtp|mail|email|ftp|ssh|ldap|proxy|login|auth)[_-]?pass`; // a bare "pass" is mostly a test count
-const KEY = String.raw`(?:token|secrets?|passw(?:or)?ds?|passphrase|pwd|\b${PASS}|(?:api|access|private|account)[ _-]?key)(?:[_-]?(?:access|key|value))*`;
+const PASS = String.raw`(?:db|database|user|admin|root|sql|mysql|mariadb|pg|postgres|mongo|redis|smtp|mail|email|ftp|ssh|ldap|proxy|login|auth)[_-]?(?:pass|pw)|\bpw`; // any other "pass" is mostly a test count: see WEAK
+const KEY = String.raw`(?:token|secrets?|passw(?:or)?ds?|passphrase|pwd|\b(?:${PASS})|(?:api|access|private|account)[ _-]?key)(?:[_-]?(?:access|key|value|base))*`;
+const WEAK = 'pass|auth|credentials?|signature'; // ordinary words too: only a random value after them counts
 const VALUE = String.raw`(?:\\?"(?:\\.|[^"\\\n])*"?|\\?'(?:\\.|[^'\\\n])*'?|\S+)`; // a quote that never closes runs to the end of the line
 const FORMATS = [ // known by their look alone
   /gh[pousr]_\w+|github_pat_\w+|\bsk-[\w-]{8,}|\bxox[a-z]-[\w-]{8,}|\bxapp-[\w-]{8,}|hooks\.slack\.com\/services\/\S+|\bdiscord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\S+/gi,
@@ -24,7 +25,7 @@ const FORMATS = [ // known by their look alone
   /-----BEGIN[\s\S]*?(?:-----END[^-]*-----|$)/gi, // no END: the key was cut off, so the rest is key
 ];
 const KEYED = new RegExp([
-  String.raw`(?<key>(?:--[\w-]{0,40}?)?(?:authorization|tokens|${KEY}|\b(?:key|pat)\b))(?<sep>["'\\*]*\s*[:=]{1,2}>?\s*\**(?:\\?["']?(?:basic|bearer|token|digest)\s+)?|\s+(?:(?:is|was)(?:\s+now)?:?\s+)?)(?<val>${VALUE})`,
+  String.raw`(?<key>(?:--[\w-]{0,40}?)?(?:authorization|tokens|${KEY}|\b(?:key|pat|(?<weak>${WEAK}))\b))(?<sep>["'\\*]*\s*[:=]{1,2}>?\s*\**(?:\\?["']?(?:basic|bearer|token|digest)\s+)?|\s+(?:(?:is|was)(?:\s+now)?:?\s+)?)(?<val>${VALUE})`,
   String.raw`\b(?<scheme>basic|bearer)\s+(?<cred>\S+)`,
 ].join('|'), 'gi');
 // $VAR, ${VAR}, $env:VAR, %VAR%, $(command), <placeholder>, our own mark. What follows a delimiter is checked on its own.
@@ -41,18 +42,20 @@ function opaque(v: string): boolean {
 }
 
 /** Is the value after this key a literal secret, not a reference or an ordinary word? */
-function isSecret(key: string, sep: string, raw: string, after: string): boolean {
+function isSecret(key: string, weak: boolean, sep: string, raw: string, after: string): boolean {
   const v = raw.slice(0, 1000).replace(/^[\\"'`(*]+/, '').replace(/[\\"'`)*.,;:!?]{1,20}$/, '');
   if (!/[a-z0-9]/i.test(v) || REF.test(v)) return false;
   const random = v.split(/\s+/).some(opaque);
   if (/^(?:key|pat)$/i.test(key)) return random && v.length >= 16; // plain words: only a long random value counts
+  if (weak) return (random && !(v.length < 32 && /^[\da-f]+$/i.test(v))) // short hex: a commit or a byte pattern
+    || (/^pass$/i.test(key) && sep === '=' && v.length > 5 && /^[a-z].*\d/i.test(v)); // PASS=hunter2, not PASS=12/13
   if (/tokens$/i.test(key) || /\n/.test(sep) || /\b(?:is|was)\b/i.test(sep)) return random;
   const flag = !/[:=]/.test(sep);
-  if (flag && !key.startsWith('--')) return random;
+  if (flag && (!key.startsWith('--') || v.startsWith('-'))) return random; // --pass --verbose: the next option is no value
   if (WORD.test(v) || (/pwd$/i.test(key) && /^(?:[/~.]|[a-z]:[\\/])/i.test(v))) return false; // pwd is also a folder
   if (sep.includes('=') || /^\\?["']/.test(raw)) return true;
   if (/^[a-z]+(?:[-'’/._][a-z]+)*$/i.test(v)) { // words: a value only when nothing but the next option follows, else prose
-    return !/s$/i.test(key) && !/^[A-Z]+(?:_[A-Z]+)+$/.test(v) && (/["']$/.test(raw) || /^[^\S\n]*(?:\n|$)/.test(after) || (flag && /^\s+[-|&;]/.test(after)));
+    return !/[^s]s$/i.test(key) && !/^[A-Z]+(?:_[A-Z]+)+$/.test(v) && (/["']$/.test(raw) || /^[^\S\n]*(?:\n|$)/.test(after) || (flag && /^\s+[-|&;]/.test(after)));
   }
   return !/^\d{1,3}$/.test(v);
 }
@@ -61,8 +64,8 @@ const CUT = /(…|\.\.\.) ?\[\+\d+ chars\]\s*$/; // Claude Code caps prompts in 
 const DONE = /^(completed|failed|killed|cancelled|stopped|error)$/i;
 
 
-/** Times are ms. `next`: when it fires next, 0 = unknown. `from`: the dead process it ran in. */
-export type Loop = { id: string; cron: string; prompt: string; recurring: boolean; at: number; next: number; wakeup?: boolean; from?: { pid: number; at: number } };
+/** Times are ms. `next`: when it fires next, 0 = unknown. `from`: the dead process it ran in. `flat`: its line breaks are lost. */
+export type Loop = { id: string; cron: string; prompt: string; recurring: boolean; at: number; next: number; wakeup?: boolean; flat?: boolean; from?: { pid: number; at: number } };
 export type Agent = { id: string; desc: string; type: string; at: number; from?: { pid: number; at: number } };
 type Event = { loop?: Loop; agent?: Agent; del?: string; stop?: boolean };
 /** `seen`: journal lines already in loops and agents. `liveAt`: last save that had both live lists. `read`: how far the transcript was read. */
@@ -80,7 +83,7 @@ export const redact = (s: string) => {
   KEYED.lastIndex = 0;
   for (let m; (m = KEYED.exec(t));) {
     const g = m.groups!; const end = KEYED.lastIndex;
-    if (g.key ? isSecret(g.key, g.sep, g.val, t.slice(end, end + 40)) : g.cred.length >= 16 && opaque(g.cred)) { out += t.slice(from, m.index) + MARK; from = end; }
+    if (g.key ? isSecret(g.key, !!g.weak && !/^--pass$/i.test(g.key), g.sep, g.val, t.slice(end, end + 40)) : g.cred.length >= 16 && opaque(g.cred)) { out += t.slice(from, m.index) + MARK; from = end; }
     else KEYED.lastIndex = m.index + (g.key ?? g.scheme).length; // what was read as its value may hold a key itself
   }
   t = out + t.slice(from);
@@ -88,6 +91,8 @@ export const redact = (s: string) => {
   t = t.replace(/(\bcurl\b[^\n|;&]{0,400}?\s(?:-[a-zA-Z]*u\s*|--user[ =]\s*)["']?[^\s:"']*:)([^\s"']+)/g, (m, pre, v) => (literal(v) ? pre + MARK : m));
   t = t.replace(/(\b(?:mysql|mariadb)[\w-]*\b[^\n|;&]{0,400}?\s-p)(?!\d+:\d)("[^"\n]*"?|'[^'\n]*'?|[^\s"']+)/g, (m, pre, v) => (literal(v) ? pre + MARK : m));
   t = t.replace(/(\b(?:docker|podman)\s+login\b[^\n|;&]{0,400}?\s-p\s*|\bsshpass\s+-p\s*)("[^"\n]*"?|'[^'\n]*'?|[^\s"']+)/g, (m, pre, v) => (literal(v) ? pre + MARK : m));
+  // Any other -p (mkdir, ssh, docker run, claude, git log) is mostly a path, port, commit or prompt: only a random value that is not hex counts.
+  t = t.replace(/((?<![\w-])-p\s+["']?)([^\s"']+)/g, (m, pre, v) => (opaque(v) && !/^[\da-f]+$/i.test(v) && literal(v) ? pre + MARK : m));
   t = t.replace(/(?<=[?&]sig=)[^\s&"'`]+/g, (v) => (literal(v) ? MARK : v)); // Azure SAS
   t = t.replace(/(?:\bcookie["'\\]*\s*:|--cookie[ =])\s*["']?[^\s=;"']+=[^\s;"']*(?:;\s*[^\s=;"']+=[^\s;"']*)*/gi, (m) => m.replace(/(?<==)[^\s;"']+/g, (v) => (literal(v) ? MARK : v)));
   return t + tail;
@@ -144,7 +149,23 @@ function writeAtomic(file: string, text: string) {
   for (let i = 0; ; i++) try { return renameSync(tmp, file); } catch (e) { if (i > 8) { rmSync(tmp, { force: true }); throw e; } sleep(25); } // a virus scanner may hold it
 }
 const readJson = (file: string): any => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
-const load = (dir: string, key: string): State => ({ ...EMPTY, ...readJson(join(dir, key + '.json')) });
+/** No file is an empty state. A file that cannot be read (has a `code`) or is no state throws: saved over, its loops and `adopted` would be gone. */
+function load(dir: string, key: string): State {
+  for (let i = 0; ; i++) try {
+    const s = JSON.parse(readFileSync(join(dir, key + '.json'), 'utf8'));
+    assert.equal(typeof s?.session, 'string');
+    return { ...EMPTY, ...s };
+  } catch (e: any) { if (e.code === 'ENOENT') return EMPTY; if (i > 3) throw e; sleep(25); } // a virus scanner may hold it
+}
+const peek = (dir: string, key: string): State | null => { try { return load(dir, key); } catch { return null; } };
+/** False: unreadable now. A file that is no state (power cut) goes aside as bad-<key>..., never deleted; its process then starts again from its journal. */
+function usable(dir: string, key: string): boolean {
+  try { load(dir, key); return true; } catch (e: any) {
+    if (e.code && e.code !== 'ERR_ASSERTION') return false;
+    for (const x of ['.md', '.json']) try { renameSync(join(dir, key + x), join(dir, `bad-${key}-${Date.now()}${x}`)); } catch { /* absent or held */ }
+    return !existsSync(join(dir, key + '.json'));
+  }
+}
 const keys = (dir: string) => [...new Set(readdirSync(dir).map((f) => /^(\d+-\w+)\.jsonl?$/.exec(f)?.[1] ?? '').filter(Boolean))];
 const journal = (dir: string, key: string): Event[] => {
   const f = join(dir, key + '.jsonl');
@@ -188,7 +209,7 @@ function identify(inp: any, env: Env) {
   mkdirSync(dir, { recursive: true });
   const start = readJson(join(sessions, pid + '.json'))?.procStart;
   // At the end of a session its file and process may be gone: then the saved state with this session id names the key.
-  const key = start ? `${pid}-${start}` : keys(dir).find((k) => k.startsWith(pid + '-') && load(dir, k).session === inp.session_id) ?? `${pid}-${osStart(pid) || 'x'}`;
+  const key = start ? `${pid}-${start}` : keys(dir).find((k) => k.startsWith(pid + '-') && peek(dir, k)?.session === inp.session_id) ?? `${pid}-${osStart(pid) || 'x'}`;
   return { mem, dir, sessions, key };
 }
 
@@ -198,10 +219,10 @@ function migrate(mem: string, dir: string) {
   const text = existsSync(md) ? readFileSync(md, 'utf8') : '';
   const old = readJson(st);
   if (!old && (!text || text.includes('\nauto-handoff index v2\n'))) return;
-  const conv = (l: any, i: number): Loop => ({ id: l.id || `wakeup-old${i}`, cron: String(l.cron), prompt: redact(String(l.prompt)), recurring: l.kind === 'cron' && !l.once, at: Date.parse(l.ts) || 0, next: 0, ...(l.kind === 'wakeup' ? { wakeup: true } : {}) });
+  const conv = (l: any, i: number): Loop => ({ id: l.id || `wakeup-old${i}`, cron: String(l.cron), prompt: redact(String(l.prompt)), recurring: l.kind === 'cron' && !l.once, at: Date.parse(l.ts) || 0, next: 0, ...(l.kind === 'wakeup' ? { wakeup: true } : {}), ...(l.flat ? { flat: true } : {}) });
   // The first v1 had no state file, only lines like: - cron "7 * * * *" job ab12, launched 2026-12-19 20:01 PHT, prompt: text
   const listed = [...text.matchAll(/^- (?:cron "([^"]*)" job (\w+)|(wakeup \S+)), launched ([^,]*), prompt: (.*)$/gm)]
-    .map((m) => ({ kind: m[3] ? 'wakeup' : 'cron', cron: m[1] ?? m[3], id: m[2], ts: m[4].replace(' PHT', '+08:00'), prompt: m[5] }));
+    .map((m) => ({ kind: m[3] ? 'wakeup' : 'cron', cron: m[1] ?? m[3], id: m[2], ts: m[4].replace(' PHT', '+08:00'), prompt: m[5], flat: true }));
   const savedAt = new Date(Date.parse(old?.at) || statSync(old ? st : md).mtimeMs).toISOString();
   const key = `${old?.owner?.pid ?? 0}-${old?.owner?.procStart ?? 'x'}`;
   if (!existsSync(join(dir, key + '.json'))) writeAtomic(join(dir, key + '.json'), JSON.stringify({ ...EMPTY, session: old?.owner?.session ?? '', savedAt,
@@ -224,7 +245,7 @@ function record(inp: any, file: string, now: number) {
 /** A live list from Stop, or null when absent or malformed: that never means "nothing runs". */
 const liveList = (x: unknown): any[] | null => (Array.isArray(x) && x.every((e) => typeof e?.id === 'string') ? x : null);
 const samePrompt = (a: Loop, b: Loop) => {
-  const [x, y] = [a, b].map((l) => l.prompt.replace(CUT, '').trim());
+  const [x, y] = [a, b].map((l) => l.prompt.replace(CUT, '').replace(/\s+/g, ' ').trim()); // a model that copies a prompt may change its line breaks
   return x === y || (CUT.test(b.prompt) && !!y && x.startsWith(y)) || (CUT.test(a.prompt) && !!x && y.startsWith(x));
 };
 
@@ -233,7 +254,7 @@ function update(me: NonNullable<ReturnType<typeof identify>>, inp: any, now: num
   const { dir, mem, key } = me;
   const prev = load(dir, key); const events = journal(dir, key); const own = had(prev, events);
   const t = transcript(inp.transcript_path, prev.read);
-  const taken = new Set(keys(dir).flatMap((k) => load(dir, k).adopted));
+  const taken = new Set(keys(dir).flatMap((k) => peek(dir, k)?.adopted ?? []));
   const dropped = new Set(t.dropped);
   const [users, adopted, lostLoops, lostAgents] = [[...prev.users, ...t.users], [...prev.adopted], [...prev.lostLoops], [...prev.lostAgents]];
   for (const k of dead) if (!taken.has(k)) {
@@ -266,7 +287,7 @@ function update(me: NonNullable<ReturnType<typeof identify>>, inp: any, now: num
     lostLoops: lostLoops.filter((l, i) => !dropped.has(l.id)
       && !back.some((b) => b.id === l.id || (samePrompt(l, b) && (b.cron === l.cron || !lostLoops.some((o) => o !== l && o.cron !== l.cron && samePrompt(o, l)))))
       && !lostLoops.slice(0, i).some((o) => o.id === l.id || (o.cron === l.cron && samePrompt(o, l)))
-      && now < (l.recurring || !l.next ? (l.at || l.from!.at) + 30 * DAY : l.next + DAY)),
+      && now < (l.recurring || l.wakeup || !l.next ? (l.at || l.from!.at) + 30 * DAY : l.next + DAY)),
     lostAgents: lostAgents.filter((a) => now - a.at < DAY && !agents.some((b) => b.id === a.id)),
     users: [...new Map(users.sort((a, b) => a.at - b.at).map((u) => [u.at + u.text, u])).values()].slice(-10),
     adopted: [...new Set(adopted)].filter((k) => existsSync(join(dir, k + '.json')) || existsSync(join(dir, k + '.jsonl'))),
@@ -288,8 +309,9 @@ export function save(inp: any, env: Env = process.env, now = Date.now()): string
   const { mem, dir, sessions, key } = me;
   if (inp.hook_event_name === 'PostToolUse') { record(inp, join(dir, key + '.jsonl'), now); return ''; }
   migrate(mem, dir);
+  try { load(dir, key); } catch (e) { usable(dir, key); throw e; } // this save is lost, the next one works
   if (inp.hook_event_name !== 'SessionStart') { update(me, inp, now, []); return ''; }
-  const taken = keys(dir).flatMap((k) => load(dir, k).adopted);
+  const taken = keys(dir).flatMap((k) => peek(dir, k)?.adopted ?? []);
   const dead = keys(dir).filter((k) => k !== key && !taken.includes(k) && !alive(k, sessions)); // slow, so before the lock
   const lock = join(dir, 'lock'); let held = false;
   for (let i = 0; i < 60 && !held; i++) try { mkdirSync(lock); held = true; } catch {
@@ -297,13 +319,15 @@ export function save(inp: any, env: Env = process.env, now = Date.now()): string
     sleep(50);
   }
   try {
-    const s = update(me, inp, now, held ? dead : []); // no lock: the next start adopts
+    // What an unreadable file adopted is unknown, so then nothing is adopted, as without the lock: the next start does it. Dead processes' broken files go aside first.
+    const sure = held && keys(dir).every((k) => k === key || taken.includes(k) || (dead.includes(k) ? usable(dir, k) : peek(dir, k)));
+    const adopt = sure ? dead : []; const s = update(me, inp, now, adopt);
     if (held) for (const f of readdirSync(dir)) {
       const gone = /\.tmp$/.test(f) ? DAY : s.adopted.includes(f.replace(/\.\w+$/, '')) || f.startsWith('old-') ? 14 * DAY : Infinity;
       try { if (f !== 'lock' && Date.now() - statSync(join(dir, f)).mtimeMs > gone) rmSync(join(dir, f)); } catch { /* next time */ }
     }
-    return startText(mem, key, s, inp.source);
-  } finally { if (held) rmdirSync(lock); }
+    return startText(mem, key, s, inp.source, adopt.filter((k) => s.adopted.includes(k)).length);
+  } finally { if (held) try { rmdirSync(lock); } catch { /* a throw here would drop the text; a lock that stays is stale after 30 s */ } }
 }
 
 function git(cwd: string, args: string[]): string {
@@ -320,10 +344,10 @@ function gitFacts(lists: boolean): string[] {
 
 const when = (ms: number) => (ms ? pht(new Date(ms)) : '?');
 const title = (l: Loop) => `${l.recurring || l.wakeup ? '' : 'one-shot '}${l.wakeup ? 'self-paced loop, ' : ''}cron "${l.cron}" job ${l.id}`;
-/** NOT RUNNING, or MISSED for a one-shot whose time has passed. */
-const lostMark = (l: Loop, now: number) => (!l.recurring && l.next && l.next < now ? `MISSED (was due ${when(l.next)}): ` : 'NOT RUNNING: ');
+/** NOT RUNNING, or MISSED for a one-shot whose time has passed. A self-paced loop has a one-shot job, but is a loop. */
+const lostMark = (l: Loop, now: number) => (l.wakeup ? 'NOT RUNNING, restart with /loop: ' : !l.recurring && l.next && l.next < now ? `MISSED (was due ${when(l.next)}): ` : 'NOT RUNNING: ');
 export function loopText(l: Loop, before = ''): string {
-  const label = l.prompt.includes(MARK) ? 'prompt ALTERED (a secret was removed): do not recreate as is, get the original from CronList or the user' : CUT.test(l.prompt) ? 'prompt (CUT, full text unknown)' : 'full prompt';
+  const label = l.prompt.includes(MARK) ? 'prompt ALTERED (a secret was removed): do not recreate as is, get the original from CronList or the user' : CUT.test(l.prompt) ? 'prompt (CUT, full text unknown)' : l.flat ? 'prompt (from the old hook: line breaks lost, words complete)' : 'full prompt';
   const fence = '~'.repeat(Math.max(4, ...(l.prompt.match(/~+/g) ?? []).map((f) => f.length + 1)));
   return `- ${before}${title(l)}, launched ${when(l.at)}${l.from ? `, last seen in claude process ${l.from.pid || '?'} at ${when(l.from.at)}` : ''}, ${label}:\n${fence}\n${l.prompt}\n${fence}`;
 }
@@ -337,7 +361,7 @@ function render(s: State, key: string, gitLines: string[]): string {
     ...(s.liveAt === now ? [] : [`Loops and agents: last confirmed by Claude Code at ${when(s.liveAt)}, later changes from the journal.`]),
     '## Active loops (they survive /clear and die when the claude process ends)', ...(s.loops.length ? s.loops.map((l) => loopText(l)) : ['- none']),
     'After /clear: CronList; recreate a missing loop with the same cron and prompt, never two. A one-shot only if its time has not passed. An ALTERED or CUT prompt never as is.',
-    ...(s.lostLoops.length ? ['## Loops of ended claude processes, not recreated yet', 'Recreate each with CronCreate unless CronList shows it. The user stopped it: CronDelete its job id (the error is expected); that removes it here.', ...s.lostLoops.map((l) => loopText(l, lostMark(l, now)))] : []),
+    ...(s.lostLoops.length ? ['## Loops of ended claude processes, not recreated yet', 'Recreate each with CronCreate (a self-paced loop with /loop) unless CronList shows it. The user stopped it: CronDelete its job id (the error is expected); that removes it here.', ...s.lostLoops.map((l) => loopText(l, lostMark(l, now)))] : []),
     `## Agents: ${s.agents.length} running at the last check`, ...s.agents.map((a) => `- RUNNING? ${agent(a)}`),
     ...(s.lostAgents.length ? ['## Agents that ended with their claude process (work may be half done)', ...s.lostAgents.map((a) => `- ENDED: ${agent(a)}`)] : []),
     '## Last user messages (oldest first)', ...s.users.map((u) => `- ${u.text}`), '## Git (main checkout)', ...gitLines,
@@ -345,25 +369,27 @@ function render(s: State, key: string, gitLines: string[]): string {
 }
 
 function index(dir: string): string {
-  const all = keys(dir).map((k) => ({ k, s: load(dir, k) })).filter((x) => x.s.savedAt).sort((a, b) => b.s.savedAt.localeCompare(a.s.savedAt));
+  const all = keys(dir).map((k) => ({ k, s: peek(dir, k) ?? EMPTY })).filter((x) => x.s.savedAt).sort((a, b) => b.s.savedAt.localeCompare(a.s.savedAt));
   const taken = new Set(all.flatMap((x) => x.s.adopted));
   return ['---', 'name: auto-handoff', 'description: index of the mechanical handoffs, one file per claude process; read after /clear', 'type: project', '---', 'auto-handoff index v2',
     'Read the file of your own session. The others belong to other terminals: never recreate their loops.',
     ...all.filter((x) => !taken.has(x.k)).map(({ k, s }) => `- session ${s.session || '?'} pid ${k.split('-')[0]} savedAt ${s.savedAt}: auto-handoff/${k}.md (${s.loops.length} loops, ${s.agents.length} agents, ${s.lostLoops.length} loops not running)`),
-    ...(existsSync(join(dir, 'old-auto-handoff.md')) ? ['- last handoff of the old hook: auto-handoff/old-auto-handoff.md (its loops were carried over)'] : [])].join('\n') + '\n';
+    ...(existsSync(join(dir, 'old-auto-handoff.md')) ? ['- last handoff of the old hook: auto-handoff/old-auto-handoff.md (its loops were carried over)'] : []),
+    ...readdirSync(dir).filter((f) => f.startsWith('bad-')).map((f) => `- unreadable state, kept aside: auto-handoff/${f}`)].join('\n') + '\n';
 }
 
 export function newestReadFirst(memDir: string): string {
   try {
-    const m = /^- \[[^\]]*\]\(([^)]+)\)[^\n]*READ FIRST/m.exec(readFileSync(join(memDir, 'MEMORY.md'), 'utf8'));
+    const m = /^- \[[^\]]*\]\((?!(?:\.\/)?auto-handoff(?:\.md|\/))([^)]+)\)[^\n]*READ FIRST/m.exec(readFileSync(join(memDir, 'MEMORY.md'), 'utf8'));
     return m ? m[1] : '';
   } catch { return ''; }
 }
 
-function startText(mem: string, key: string, s: State, source: string): string {
+function startText(mem: string, key: string, s: State, source: string, adopted: number): string {
   const file = join(mem, 'auto-handoff', key + '.md'); const rf = newestReadFirst(mem);
   const line = (l: Loop, before = '') => `- ${before}${title(l)}: ${clean(l.prompt, 100)}`;
   return [
+    `Auto-handoff file of this session (${s.session}), the only one /handoff may use here: ${file}${adopted ? `; adopted ${adopted} ended processes` : ''}`,
     ...(source === 'clear' ? ['Session was cleared. Before anything else, read (do not dump them to the user):', `1. ${file} (mechanical: loops, agents, last user messages, git)`,
       `2. ${rf ? join(mem, rf) : 'the newest READ FIRST handoff listed in MEMORY.md'}`, '3. STATUS.md. Agents listed there may have finished; verify before acting.'] : []),
     ...(s.loops.length ? ['Loops STILL RUNNING in this claude process (confirm with CronList, do not create them again):', ...s.loops.map((l) => line(l))] : []),
@@ -478,7 +504,7 @@ function selfCheck() {
       },
       '7 a live terminal is not adopted': () => {
         fresh(); const start = osStart(process.ppid) || 'x'; proc(process.ppid, start); create(process.ppid, 's1', 'ja', 'p');
-        assert.equal(run('SessionStart', B, 's2', { source: 'startup' }), ''); assert.deepEqual(st(b).adopted, []);
+        assert.doesNotMatch(run('SessionStart', B, 's2', { source: 'startup' }), /job ja|adopted/); assert.deepEqual(st(b).adopted, []);
         if (start === 'x') return;
         proc(process.ppid, '7'); create(process.ppid, 's3', 'jr', 'r'); // an old key on a pid that now has another program
         assert.match(run('SessionStart', D, 's4', { source: 'startup' }), /job jr/);
@@ -494,13 +520,58 @@ function selfCheck() {
       },
       '10 files of the old hook': () => {
         fresh(); mkdirSync(mem); writeFileSync(join(mem, 'auto-handoff.md'), '# x\n- cron "7 * * * *" job ab12, launched 2026-12-19 20:01 PHT, prompt: do it\n');
-        assert.match(run('SessionStart', A, 's1', {}), /NOT RUNNING: cron "7 \* \* \* \*" job ab12: do it/); assert.ok(existsSync(join(dir, 'old-auto-handoff.md')));
+        assert.match(run('SessionStart', A, 's1', {}), /NOT RUNNING: cron "7 \* \* \* \*" job ab12: do it/); assert.match(md(a), /job ab12[^\n]*line breaks lost/); assert.doesNotMatch(md(a), /full prompt/); assert.ok(existsSync(join(dir, 'old-auto-handoff.md')));
         fresh(); mkdirSync(mem); writeFileSync(join(mem, 'auto-handoff-state.json'), JSON.stringify({ owner: { session: 's0', pid: A, procStart: '1' }, at: new Date(T0).toISOString(), agents: [], loops: [{ kind: 'cron', id: 'j1', cron: '1 * * * *', ts: '', prompt: 'one' }], lost: [{ kind: 'wakeup', id: 'j2', cron: 'wakeup 60s', ts: '', prompt: 'two', from: { pid: 5, at: new Date(T0).toISOString() } }] }));
-        run('SessionStart', B, 's1', {}); assert.equal(ids(st(b).lostLoops), 'j2,j1');
+        run('SessionStart', B, 's1', {}); assert.equal(ids(st(b).lostLoops), 'j2,j1'); assert.match(md(b), /job j1,[^\n]*full prompt/);
       },
       '11 lock and pruning': () => {
         fresh(); create(A, 's1', 'ja', 'p'); mkdirSync(join(dir, 'lock')); utimesSync(join(dir, 'lock'), 1, 1); run('SessionStart', B, 's2'); assert.deepEqual(st(b).adopted, [a]); assert.ok(!existsSync(join(dir, 'lock')));
         utimesSync(join(dir, a + '.jsonl'), 1, 1); run('SessionStart', B, 's2'); assert.ok(!existsSync(join(dir, a + '.jsonl'))); assert.equal(ids(st(b).lostLoops), 'ja');
+      },
+      '12 the start text names the own file': () => {
+        fresh(); create(A, 's1', 'ja', 'p'); stop(A, 's1', []); // nothing lost, but a process ended
+        const text = run('SessionStart', B, 's2', { source: 'startup' }); assert.ok(text.includes(join(dir, b + '.md')) && text.includes('(s2)')); assert.match(text, /^[^\n]*; adopted 1 ended processes$/);
+        assert.match(run('SessionStart', B, 's2', { source: 'resume' }), /^[^\n]*4222222-1\.md$/);
+      },
+      '13 a lock that cannot be released keeps the text': () => {
+        fresh(); create(A, 's1', 'ja', 'p');
+        const inp = { hook_event_name: 'SessionStart', session_id: 's2', transcript_path: tpOf('s2'), get source() { rmdirSync(join(dir, 'lock')); return 'startup'; } };
+        assert.match(save(inp, { CLAUDE_PID: String(B), CLAUDE_CODE_ENTRYPOINT: 'cli' }, T0), /NOT RUNNING[^\n]*job ja/);
+      },
+      '14 a broken state file': () => {
+        const bad = () => readdirSync(dir).filter((f) => f.startsWith('bad-') && f.endsWith('.json')); const tear = (k: string, t = '{"session": "s1", "lo') => writeFileSync(join(dir, k + '.json'), t);
+        for (const torn of ['{"session": "s1", "lo', '', '\0\0\0', 'null']) {
+          fresh(); create(A, 's1', 'ja', long); run('SessionStart', B, 's2'); stop(B, 's2', []); tear(b, torn); // own: not saved over, next save works
+          assert.throws(() => stop(B, 's2', [])); assert.ok(!existsSync(join(dir, b + '.json'))); assert.equal(readFileSync(join(dir, bad()[0]), 'utf8'), torn);
+          stop(B, 's2', [cron('jb')]); assert.equal(ids(st(b).loops), 'jb'); assert.match(readFileSync(join(mem, 'auto-handoff.md'), 'utf8'), /kept aside: auto-handoff\/bad-/);
+          assert.match(run('SessionStart', D, 's3'), /job ja/); // the loop it had adopted is offered again
+        }
+        fresh(); create(A, 's1', 'ja', long); stop(A, 's1', [cron('ja', cut)]); tear(a); stop(B, 's2', []); // of a dead process: others go on, its journal is adopted
+        assert.match(run('SessionStart', B, 's2'), /adopted 1 ended[^]*job ja/); assert.equal(bad().length, 1); assert.equal(st(b).lostLoops[0].prompt, long);
+        const start = osStart(process.ppid) || 'x'; const live = process.ppid + '-' + start; // of a live one: left alone, nothing adopted until it is whole again
+        fresh(); proc(process.ppid, start); create(process.ppid, 's1', 'jl', 'p'); create(A, 's0', 'ja', 'p'); tear(live);
+        assert.doesNotMatch(run('SessionStart', B, 's2'), /job/); assert.equal(bad().length, 0); assert.throws(() => stop(process.ppid, 's1', []));
+        assert.match(run('SessionStart', B, 's2'), /job ja/);
+      },
+      '15 a self-paced loop after a crash': () => {
+        fresh(); stop(A, 's1', [cron('jw', '/loop look', { recurring: false, loop: true, next_fire_at: T0 + 60e3 })]);
+        assert.match(run('SessionStart', B, 's2', {}, 60), /NOT RUNNING, restart with \/loop: self-paced loop[^\n]*job jw/); assert.doesNotMatch(md(b), /MISSED/);
+        stop(B, 's2', [], [], 60 * 24 * 29); assert.equal(ids(st(b).lostLoops), 'jw'); stop(B, 's2', [], [], 60 * 24 * 31); assert.equal(ids(st(b).lostLoops), '');
+      },
+      '16 recreated with other white space': () => {
+        fresh(); create(A, 's1', 'ja', 'one\n\n  two'); run('SessionStart', B, 's2'); assert.equal(st(b).lostLoops[0].prompt, 'one\n\n  two');
+        create(B, 's2', 'jn', 'one two\n'); stop(B, 's2', [cron('jn', 'one two\n')]); assert.equal(ids(st(b).lostLoops), ''); assert.equal(st(b).loops[0].prompt, 'one two\n');
+      },
+      '17 weak secret words': () => {
+        for (const v of ['PASS=' + C, 'PASS=hunter2', '--pass ' + C, '--pass swordfish -v', '--pass=hunter2', 'foo -p ' + C, "foo -p '" + C + "'", 'pw: hunter2', 'DB_PW=swordfish', 'auth=' + C, '{"auth":"' + C + '"}', 'credentials: ' + C, 'SECRET_KEY_BASE=' + hex, 'signature=' + hex]) {
+          const got = redact('a ' + v + '\nafter'); assert.ok(got.includes(MARK) && ![C, hex, 'hunter2', 'swordfish'].some((x) => got.includes(x)), v.slice(0, 18)); assert.match(got, /^a [^]*\nafter$/); assert.equal(redact(got), got);
+        }
+        for (const v of ['PASS=12 FAIL=0', 'PASS=12/13', 'PASS=12of13', 'PASS: rc1219b-smoke', 'pass=all', 'PASS=$PW', 'PASS="$PW"', '--pass "$PW" -v', '--pass --verbose', '--first-pass only', 'a pass through the code', 'pw: $PW', 'auth=$AUTH', 'auth=oauth2', 'auth: basic', 'credentials: see docs/1018-plan.md',
+          'credentials: ~/.aws/credentials', '--credentials file.json -v', 'signature=$SIG', 'signature: 558BEC83E4F883EC', 'signature=sha256', 'mkdir -p /c/Users/bob/a1b2/c3d4', 'ssh -p 2222 h', 'docker run -p 8080:80 x', 'git show -p ' + hex, 'claude -p "do it"', 'foo -p $PW', 'cp -p A1b2.txt d']) assert.equal(redact(v), v);
+      },
+      '18 the index is no READ FIRST handoff': () => {
+        fresh(); mkdirSync(mem); writeFileSync(join(mem, 'MEMORY.md'), '- [Auto](auto-handoff.md) READ FIRST\n- [x](./auto-handoff/1-1.md) READ FIRST\n- [New](handoff-9.md) READ FIRST\n');
+        assert.equal(newestReadFirst(mem), 'handoff-9.md'); assert.match(run('SessionStart', A, 's1', { source: 'clear' }), /2\. [^\n]*handoff-9\.md/);
       },
     };
     const broken: string[] = [];
