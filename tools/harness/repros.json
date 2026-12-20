@@ -328193,24 +328193,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203744"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
@@ -328263,24 +328254,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203104"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
@@ -328451,24 +328433,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203744"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
@@ -328512,24 +328485,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203104"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
@@ -328922,24 +328886,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203744"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE301160"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
@@ -328992,24 +328947,15 @@
         "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
       },
       {
-        "cmd": "reflect_call",
+        "cmd": "slot_take",
         "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
-            "7787005350115304416"
-          ]
-        },
-        "note": "competitor (second pass), begins in the step the first owner's job ends: 0x6C11001BCDB063E0"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.sCb2Feed.Add",
-          "args": [
+          "lots": [
+            "7787005350115304416",
             "7787005354150203104"
-          ]
+          ],
+          "seconds": 240
         },
-        "note": "second competitor, so a lost answer is lost twice and logs 'answer lost to': 0x6C11001CBE300EE0"
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
         "cmd": "set_speed",
