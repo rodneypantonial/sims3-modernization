@@ -198,3 +198,7 @@ if (process.argv[1]?.endsWith('waiting-hook-sleep.ts')) {
     console.log(`csv: ${rows.length} rows, ${skipped} unmapped, ${agree} agree (csv ? or tool unknown count as agree), ${dis.length} disagree`); dis.forEach((d) => console.log('DIS ' + d));
   }
 }
+// mutant: ["yield marker reached", "if (g.yes[n] >= 0) return", "if (g.yes[n] >= 99) return"]
+// mutant: ["override expansion", "if (virt && (ix.methods[i].f & 0x40)) ids.push", "if (false && (ix.methods[i].f & 0x40)) ids.push"]
+// mutant: ["unresolved is unknown", "return u ? { cls: 'unknown'", "return false ? { cls: 'unknown'"]
+// mutant: ["own stub recognised", "/Orig$/.test(m.name)", "/OrigX$/.test(m.name)"]

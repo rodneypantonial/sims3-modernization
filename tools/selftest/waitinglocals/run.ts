@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadStandalone } from '../../managed-callgraph.ts';
-import { check, stableType } from '../../waiting-hook-locals.ts';
+import { check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
 import { analyze } from '../../waiting-hook-sleep.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
@@ -91,5 +91,20 @@ else if (nsl.length) {
   const res = new Map(analyze(a, JSON.parse(readFileSync(IDX, 'utf8')) as Index).results.map((r) => [r.id, r]));
   const stale = nsl.filter((x) => { const r = res.get(x[1]); return !r || r.cls !== 'no' || r.hash !== x[2]; });
   if (stale.length) fail('stale no-sleep proof(s) (code or callgraph changed; rerun node tools/waiting-hook-sleep.ts <dll> --emit-allow):\n' + stale.map((x) => x[1]).join('\n'));
+}
+// Callee report (tools/waiting-hook-callees.ts): needs the callgraph index; closure callees are not in the checked set, no Orig stubs, only methods with findings, class yes carries a witness callee.
+if (existsSync(IDX)) {
+  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), join(dir, 'Ts3Fixes.dll')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
+  const m0 = /^set (\d+) closure-callees (\d+)$/.exec(co[0] ?? '');
+  if (!m0 || +m0[1] < 100 || +m0[2] < 100) fail('waiting-hook-callees header: ' + co[0]);
+  const rows = co.slice(2).filter((l) => l).map((l) => l.split('\t'));
+  const inSet = new Set(discoverSet(a).map((m: any) => m.id));
+  if (!rows.some((r) => r[0] === 'yes')) fail('waiting-hook-callees found no yes callee (conservative class)');
+  for (const r of rows) {
+    if (!r[2]) fail('waiting-hook-callees row without a finding: ' + r[1]);
+    if (inSet.has(r[1])) fail('waiting-hook-callees lists a checked-set method as a callee: ' + r[1]);
+    if (/Orig\(/.test(r[1])) fail('waiting-hook-callees lists an Orig stub: ' + r[1]);
+    if (r[0] === 'yes' && (!r[3] || r[3].includes('('))) fail('waiting-hook-callees yes row needs a witness callee without a signature: ' + r[1]);
+  }
 }
 console.log(`waitinglocals ok: planted kinds found, ${real.checked.length} real methods checked, ${real.known.length} known (known-offenders.txt: ${base.size}), ${real.allowed.length} allowed`);
