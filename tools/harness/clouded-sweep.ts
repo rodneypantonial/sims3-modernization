@@ -265,7 +265,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     const lotsG = hhSpots[g].ids.map(id => cent.get(id)!);
     for (let i = 0; i < 12; i++) {
       const h2 = await d.ag('household_where'), ms = h2.ok ? membersOf(h2.result) : [];
-      if (ms.length && ms.every(m => m.pos) && farEnough(ms.map(m => m.pos!), lotsG, hhM)) { d.out(`sweep hhAway: household moved to lot ${sp.id} (group ${g + 1}/${hhSpots.length}, ${lotsG.length} lots), ${ms.length} member(s) > ${hhM} m from each`); const cam = await d.ag('camera', { lot: sp.id }); d.out(`sweep hhAway: camera to lot ${sp.id}: ${cam.ok ? 'ok' : 'refused: ' + one(text(cam), 80)}`); return ''; }   // RecloudDecide row 9 also refuses lots within 250 m of the camera target
+      if (ms.length && ms.every(m => m.pos) && farEnough(ms.map(m => m.pos!), lotsG, hhM)) { d.out(`sweep hhAway: household moved to lot ${sp.id} (group ${g + 1}/${hhSpots.length}, ${lotsG.length} lots), ${ms.length} member(s) > ${hhM} m from each`); const nm = (await d.ag('lot_info', { lot: String(sp.id) })).result?.lot?.name, cam = nm ? await d.ag('camera', { lot: String(nm) }) : { ok: false, result: 'lot_info gave no lot name (camera takes a name, not an id)' } as AgRes; d.out(`sweep hhAway: camera to lot ${sp.id}: ${cam.ok ? 'ok' : 'refused: ' + one(text(cam), 80)}`); return ''; }   // RecloudDecide row 9 also refuses lots within 250 m of the camera target
       await d.sleep(5000);
     }
     return `household not > ${hhM} m from the group's lots 60 s after setup_sims`;
@@ -779,7 +779,7 @@ async function selfTest() {
   reset();
   const hh = { x: 0, z: 0 }, moves: any[] = [], cams: any[] = [], outH: string[] = [];
   const agH = async (cmd: string, args?: any): Promise<AgRes> => {
-    if (cmd === 'lot_info') return { ok: true, result: { lot: { id: args.lot, centre: { z: 0, y: 0, x: Number(args.lot) * 1000 } } } };   // key order does not matter
+    if (cmd === 'lot_info') return { ok: true, result: { lot: { id: args.lot, name: 'Lot' + args.lot, centre: { z: 0, y: 0, x: Number(args.lot) * 1000 } } } };   // key order does not matter
     if (cmd === 'household_where') return { ok: true, result: { members: [{ in_world: true, position: { x: hh.x, y: 0, z: hh.z }, id: '77' }], household: 'H' } };
     if (cmd === 'camera') { cams.push(args); return { ok: true, result: {} }; }
     if (cmd === 'setup_sims') { moves.push(args); hh.x = args.x; hh.z = args.z; return { ok: true, result: { sims: ['moved'] } }; }
@@ -788,7 +788,7 @@ async function selfTest() {
   const rH = await cloudedSweep({ world: 'Fake', pageInS: 10, hhAway: true, minEqual: 99, maxLots: 1 }, { ...deps, ag: agH, out: l => outH.push(l) });
   assert.ok(moves.length >= 1 && moves.every(m => m.autonomy === false && m.sims[0] === '77'), JSON.stringify(moves));
   assert.ok(outH.some(l => /^sweep hhAway: household moved to lot \d+ \(group 1\/\d+, \d+ lots\), 1 member\(s\) > 334 m from each$/.test(l)), outH.join(' | '));
-  assert.ok(cams.length === moves.length && cams.every(c => typeof c.lot === 'string'), JSON.stringify(cams));   // camera follows every household move
+  assert.ok(cams.length === moves.length && cams.every(c => /^Lot\d+$/.test(c.lot)), JSON.stringify(cams));   // camera follows every household move
   assert.ok(outH.some(l => NEED_RE.test(l)), outH.join(' | '));
   assert.ok(!rH.ok && /^hollow: \d+ lot\(s\) re-cloud census=equal, 99 required/.test(rH.error!), String(rH.error));
   reset();

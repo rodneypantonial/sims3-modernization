@@ -828,7 +828,7 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtClear) continue;
                 if (RtCrossOn() && RtOurs(lot.LotId) && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
-                if (DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): no cancel, no fade
+                if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
                 wait++;
                 if (st == RecloudCore.kRtCancel)
