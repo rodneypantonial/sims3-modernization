@@ -1,5 +1,8 @@
 # Handoff: worldquit-reset2-1220 (2026-12-20)
 
+## Third agent (2026-12-20)
+- aa5448f60 (test_env Live;Map in gameplay-preconditions.csv) reverted: shared checks are not relaxed. The repro now pauses right after picker_play, jumps the clock (test_env hour 0) in live mode, gates on festival-state window=0 kick=0, then runs at normal speed for the hand. Frames between live and the pause could still hand at 8:00; the recloud-poll gate reports that as hollow. realism --self-check ok, fix-repro-check ok, dry run exit 0.
+
 Branch bugfix/worldquit-reset2-1220 (from dev/bugfix/lotlimit-takeout-1220 @1a0828d4e), worktree C:\ts3wt\worldquit-reset2-1220 (has a game-copy junction: unlink it before any worktree removal).
 
 ## Verdict run 1 (clouding-worldquit-reset-1220, job worldquit-reset): hollow repro
