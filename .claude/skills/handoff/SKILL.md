@@ -6,7 +6,7 @@ description: Resume work after /clear or in a new session from the saved handoff
 # Resume from the handoff
 
 1. Read with the Read tool (the orchestrator guard blocks Bash in the main session):
-   - `auto-handoff.md` in the auto-memory folder: running agents, last user messages, git.
+   - `auto-handoff.md` in the auto-memory folder: running agents, active loops with full prompts, last user messages, git. If Claude was restarted (not just `/clear`), also read `auto-handoff-prev.md` there: the old process took its loops and agents with it.
    - The newest handoff marked READ FIRST in `MEMORY.md`, unless it says `STATUS.md` is newer.
    - `STATUS.md` in the repo root. If blocks disagree, the newest block wins.
 2. Call ListAgents. Agents from before the `/clear` may still run and own work: never start that work again.
