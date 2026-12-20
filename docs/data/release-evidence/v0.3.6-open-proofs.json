@@ -1,0 +1,5 @@
+[
+ { "id": "fire-save-half", "title": "Fire half of the save fix: proof in the full fire situation", "state": "open", "verdict": null, "source": null, "build": null },
+ { "id": "privacyshoo-ea-rerun", "title": "Lenovo privacyshoo EA rerun (rerun4, queue v036-ea-privacyshoo-rerun4-1220; rerun3 was a hollow repro, PR #3 comment 7884756750)", "state": "open", "verdict": null, "source": null, "build": null },
+ { "id": "savematrix-armwait-1220b", "title": "Lenovo savematrix-armwait-1220b", "state": "done", "verdict": "PASS (verdict.ts: bp-savematrix-v036rc5-ea-r1 PASS, overwrite PASS, 1 PASS 0 VOID; reported by Lenovo)", "source": "https://github.com/rodneypantonial/sims3-modernization-dev/pull/3#issuecomment-7884756750", "build": null }
+]
