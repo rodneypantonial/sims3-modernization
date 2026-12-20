@@ -238,17 +238,21 @@ namespace Ts3Fixes
         }
 
         // ---- 7. kickoutofflot ------------------------------------------------------------------------------------------
-        static void MvfKickOut(MvfCtx c)
+        // Returns the Sims EA's hand-over is called with (null: nothing to do); never sleeps, so the sleeping call is made by the caller
+        // with no object of ours on its frame (SaveHold, docs/1016 §20: MoveActiveSimsToNPCLot reaches SetState, a possible sleep).
+        static List<Sim> MvfKickPrep(MvfCtx c, out bool toBin)
         {
-            if (!c.KickOut || c.NpcLot || c.Movers == null || !ShortcutOn("kickoutofflot")) return;
-            if (!FamilyFixCore.Applies(true, ShortcutOn("kickoutofflothh"), true)) return;  // the active household's own move
+            toBin = false;
+            if (!c.KickOut || c.NpcLot || c.Movers == null || !ShortcutOn("kickoutofflot")) return null;
+            if (!FamilyFixCore.Applies(true, ShortcutOn("kickoutofflothh"), true)) return null;  // the active household's own move
             Household h = null;
             foreach (SimDescription sd in c.Movers) if (sd.Household != null && sd.Household != c.Src) { h = sd.Household; break; }
-            if (h == null) return;
+            if (h == null) return null;
             List<Sim> actors = new List<Sim>(h.AllActors);
-            if (actors.Count == 0) return;
+            if (actors.Count == 0) return null;
             sMvfKick++;
-            MovingSituation.MoveActiveSimsToNPCLot(null, actors, actors, !c.AutoMove);  // EA's call (:1252) with every Sim
+            toBin = !c.AutoMove;
+            return actors;
         }
 
         // ---- 8. movebiokeep --------------------------------------------------------------------------------------------
@@ -286,16 +290,25 @@ namespace Ts3Fixes
             sMvfCtx = k != null ? k.Prev : null;
             if (!ok) SaveHold.Drop(h);
         }
+        static List<Sim> MvfKickFromToken(long h, out bool toBin)
+        {
+            toBin = false;
+            MvfSlot k = SaveHold.Get<MvfSlot>(h);
+            return k != null && k.C != null ? MvfKickPrep(k.C, out toBin) : null;
+        }
+        // The token and MvfCtx stay in the helpers above: this frame holds only EA objects while EA's hand-over (it may sleep) runs.
         static void MvfApplyKick(long h)
         {
-            try
-            {
-                MvfSlot k = SaveHold.Get<MvfSlot>(h);
-                if (k != null && k.C != null) MvfKickOut(k.C);
-            }
+            List<Sim> actors = null;
+            bool toBin = false;
+            try { actors = MvfKickFromToken(h, out toBin); }
+            catch (ResetException) { throw; }
+            catch (Exception) { sMvfErrors++; actors = null; }
+            finally { SaveHold.Drop(h); }
+            if (actors == null) return;
+            try { MovingSituation.MoveActiveSimsToNPCLot(null, actors, actors, toBin); }  // EA's call (:1252) with every Sim
             catch (ResetException) { throw; }
             catch (Exception) { sMvfErrors++; }
-            finally { SaveHold.Drop(h); }
         }
 
         // ---- hooks -----------------------------------------------------------------------------------------------------

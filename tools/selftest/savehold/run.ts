@@ -9,5 +9,5 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'savehold-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'SaveHoldTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'SaveHold.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'SaveHoldTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'SaveHold.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'PenWaitCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
