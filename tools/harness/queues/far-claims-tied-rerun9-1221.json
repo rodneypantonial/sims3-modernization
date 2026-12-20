@@ -1033,11 +1033,11 @@
   "jobs": [
     {
       "id": "gap2-claims-tied",
-      "note": "Rerun 8 of gap2-claims-tied after FAIL 6x record but no Sim (rerun7 12-20). Rerun 7. [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen: first game run of repro far-claims-tied-sv. Own log lines required as in night-savemark-1214-ea. HOLLOW if they never appear. gap2-rerun4: unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (step 11 + logRequire), counter 9584 > 0 shown by far-wake-home (docs/51 I-871-1).",
+      "note": "Rerun 9 of gap2-claims-tied after FAIL 6x record but no Sim (rerun7 12-20). Rerun 7. [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen: first game run of repro far-claims-tied-sv. Own log lines required as in night-savemark-1214-ea. HOLLOW if they never appear. gap2-rerun4: unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (step 11 + logRequire), counter 9584 > 0 shown by far-wake-home (docs/51 I-871-1).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.claims-tied-wake-1221-ea169",
-      "pinReason": "ts3fixes claims-tied-wake-1221-ea169 (bugfix/far-claims-tied-wake-1221): visitor takes wake when home in; non-household situation routes cancelled before the re-cloud (fixes-9590); check placeholder:true",
+      "fixesPackage": "game-copy/ts3fixes.package.claims-tied-cancel-1221-ea169",
+      "pinReason": "ts3fixes claims-tied-cancel-1221-ea169 (bugfix/far-claims-tied-wake-1221): visitor takes wake when home in; non-household situation routes cancelled before the re-cloud (fixes-9590); check placeholder:true",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
