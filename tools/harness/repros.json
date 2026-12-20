@@ -335961,90 +335961,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
+            "maxS": 170
           },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "a loaded NPC home with a Sim on it clouds out; a (retry) refusal (a Sim routing near the pick) re-begins recloud-npc every ~10 s for 60 s (~6 tries), the first recloud out ends the step; a final refusal stays hollow at the count below (gapb2-rerun3: 3 single tries all refused near-route)"
       },
       {
         "cmd": "set_speed",
@@ -336150,6 +336085,7 @@
         "cmd": "npc_ledger",
         "args": {
           "action": "check",
+          "placeholder": true,
           "name": "desim-return-1212",
           "skip": [
             "age_days",
@@ -336158,7 +336094,7 @@
           ]
         },
         "max": 3000,
-        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+        "note": "every held NPC has a Sim, one body per resident, nobody lost; placeholder: an NPC whose own Sim.Placeholder stands on its home lot (far-Sim T4 hold, gapb2-homeskeep 2026-12-19) passes, noted. The save below rebuilds T4 holds (Ft4Flush) and the checks after it give no such allowance"
       },
       {
         "cmd": "patches",
@@ -336196,55 +336132,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
+            "maxS": 170
           },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "a loaded NPC home with a Sim on it clouds out; a (retry) refusal (a Sim routing near the pick) re-begins recloud-npc every ~10 s for 60 s (~6 tries), the first recloud out ends the step; a final refusal stays hollow at the count below (gapb2-rerun3: 3 single tries all refused near-route)"
       },
       {
         "cmd": "set_speed",
@@ -336369,6 +336275,25 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-DesimReturn1212"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "paused save: its flush rebuilds every far-Sim T4 hold (Ft4Flush, left at save 0) and the game stays paused, so the check below sees them live with no placeholder allowance"
       },
       {
         "cmd": "npc_ledger",

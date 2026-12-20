@@ -1111,7 +1111,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9549-9551 | `StairDup82.cs` `stairwaitendhh` (docs/612 §2, docs/handoff/household-on-1215.md, `kCounterSlots` 9552; `fixes-9549`, reserved 2026-12-16 at the merge on `merge/redemptor-all-1216`, the branch proposed 9549-9551, which other dev branches hold) | 9549 household stair waits walked through (ignore-obstacles timer), 9550 would (stairwaitendhh off), 9551 errors |
 | 9552-9576 | reserved (integration/clouding-1216-main, `fixes-9552`) | far refusal counters (FarSimWho kFwho, 23 slots) + far search needs-a-page-in + re-cloud reslot failed, moved off buffgridtick/buffgridreuse 9283-9289 and readyowndone 6036 at the clouding-1216-main merge |
 | 9577 | reserved (rc1219-pagein-recloud, `fixes-9577`) | sliced flights requeued after a settle wait (AW34) |
-| 9578-9579 | reserved (rc1219-recloud-census, `fixes-9578`) | ModGuard E5 own-cascade skip (MgDestroy), docs/402 |
+| 9578-9579 | reserved (rc1219-recloud-census, `fixes-9578`) | 9578 ModGuard E5 own-cascade skip (MgDestroy); 9579 E3/E6/E10/E11 own-cascade skip (MgObjects, gapb2-rerun4), docs/402 |
 | 9580 | reserved (clouding-recloud-slot-1219, `fixes-9580`) | re-cloud answers read by their owner after another job took the slot (docs/405 §10) |
 | 9584 | reserved (gap2-rerun4-1220, `fixes-9584`) | held clouding take woken when its home is in (unloaddesimhomewake) |
 | **9585+** | next free | reserve here  |
