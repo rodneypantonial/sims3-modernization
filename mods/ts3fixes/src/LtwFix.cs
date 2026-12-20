@@ -17,8 +17,8 @@ using DnpFunctions = Sims3.Gameplay.Objects.DreamsAndPromises.DreamsAndPromisesD
 namespace Ts3Fixes
 {
     // Lifetime-wish fixes (docs/2031). EA defects in the lifetime wish (LTW) code, the same in simler90's core [verified,
-    // decompiled]. A fix that can touch a household Sim has a base switch (default on, never a household, selected or
-    // unknown-scope Sim) and an `...hh` switch (default on: EA bug, EA's own path) that widens it; LTWs belong to Sims with
+    // decompiled]. A fix that can touch a household Sim has a base switch and an `...hh` switch that widens it to
+    // household, selected and unknown-scope Sims (both default on: EA bug, EA's own path); LTWs belong to Sims with
     // a wish manager, which are household Sims, so the hh switch does the work. Display-only fixes and the crash guard
     // have one switch. Rules: LtwFixCore.cs, tools/selftest/ltwfix. No counters, nothing saved; the numbers are statics
     // read by LtwFixCheck.

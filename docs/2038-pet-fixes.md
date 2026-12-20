@@ -64,6 +64,12 @@ Numbers below are the shipped tuning XML (the C# defaults differ for several of 
   is two sim hours old (a task that never came back).
 - Scope: the rider and the horse.
 
+**Review 12-20 (bugfix/review-five-fixes-1220): the saddle swap is gone.** `Sim.Mount.Run` reads the threshold after
+`BeginSocialInteraction` (the script yields there), so the shared static held the mount value while other riders' Mount.Run
+and `Saddle.Run` read it [verified, decompiled]. `RideRunHook.MountHook` now returns false before EA's Run when the liking is
+in [saddle, mount) (same scope and switches); nothing is swapped. Cost: the refusal has no reject animation (EA's
+`RunGenericPetReject` needs the social begun). Sections above that describe the swap are superseded.
+
 ## 3. `horsesleepspot`: a horse's failed roll takes the dog weights [verified; route outcome inferred]
 
 - `PetManager.CheckForChangeOfFavoriteSleepingSpot`: `if (Owner.IsHorse && RandomChance(kHorseFavoriteSleepingSpotChance
@@ -146,8 +152,7 @@ Numbers below are the shipped tuning XML (the C# defaults differ for several of 
 - `node tools/selftest/petfix/run.ts`: 53 rows (household gate, each rule, EA's formulas as mutants).
 - Repro `petfix-check`: switches off, `PetFixCheck status`, switches on, `status`. Expected: `hooks=8/8 mounthook=in
   errors=0 not-found=none`.
-- `PetFixCheck status`: per fix, how often it acted this session; `saddle-swapped` is the number of Mount runs holding
-  the swapped saddle value right now (0 when idle).
+- `PetFixCheck status`: per fix, how often it acted this session; (no `saddle-swapped` any more: the swap is gone, review 12-20).
 
 ## 11. Still inferred
 

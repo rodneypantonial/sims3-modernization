@@ -20,9 +20,9 @@ using Sims3.SimIFace.CAS;
 
 namespace Ts3Fixes
 {
-    // Pet fixes (docs/2038). Nine EA defects in the pet and horse code, each behind a base switch (default on, never a
-    // household, selected or unknown-scope Sim or pet) and an `...hh` switch (default on: each is an EA bug and the fix
-    // keeps EA's own path) that widens it to those. simler90's core has the same code in every place [verified,
+    // Pet fixes (docs/2038). Nine EA defects in the pet and horse code, each behind a base switch and an `...hh` switch that
+    // widens it to household, selected and unknown-scope Sims and pets. Defaults (Instantiator.cs): every base switch on; every
+    // hh switch on (an EA bug fix that keeps EA's own path) except horsethrowriderhh, OFF (a balance change). simler90's core has the same code in every place [verified,
     // decompiled]. Rules: PetFixCore.cs, tools/selftest/petfix. No counters, nothing of ours saved; the numbers are
     // statics read by PetFixCheck.
     //
@@ -33,8 +33,8 @@ namespace Ts3Fixes
     //    EA's forced ThrowRider; every other horse runs EA's method. horsethrowriderhh is OFF by default: on the
     //    player's horses this is a big balance change (an untrained horse at liking <= 80 throws within minutes).
     // 2. horsemountltr: Sim.Mount.Run refuses an untrained horse below the SADDLE threshold (25); the mount threshold
-    //    (50) is read nowhere. Mount.Run is RideRunHook's swap (UnseenViewers.cs): around EA's Run the saddle field holds
-    //    the mount value, only when that changes EA's answer (liking in [saddle, mount)).
+    //    (50) is read nowhere. RideRunHook.MountHook (UnseenViewers.cs) refuses the mount before EA's Run when
+    //    liking is in [saddle, mount) (no tuning is swapped; no reject animation).
     // 3. horsesleepspot: PetManager.CheckForChangeOfFavoriteSleepingSpot rolls the horse chance and, when it fails, goes
     //    on with the DOG weights: a horse can take a household Sim's bed position as its favourite. For a horse the
     //    method ends after EA's roll; a favourite position that is exactly a household Sim's bed is cleared first.
@@ -55,20 +55,15 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static readonly FieldInfo sPfMount = typeof(BeingRiddenPosture).GetField("mMount", kInstAll);
-        static readonly FieldInfo sPfSaddle = typeof(TraitTuning).GetField("kUntrainedHorseSaddleLtrThreshold", kStaticAll);
         static readonly Type sPfShooType = typeof(Sim).GetNestedType("ShooStray", BindingFlags.NonPublic | BindingFlags.Public);
         static readonly FieldInfo sPfShooLtr = sPfShooType == null ? null : sPfShooType.GetField("kLTRChange", kStaticAll);
         static readonly FieldInfo sPfLitterChance = typeof(LitterBox).GetField("kChanceNauseousFromEat", kStaticAll);
-        static int sPfSaddleDepth;     // Mount.Run bodies running with the mount threshold in the saddle field
-        static float sPfSaddleKept;    // EA's saddle threshold while swapped
-        static long sPfSaddleTicks;    // when the last swap began
         static Sim sPfTreatActor, sPfTreatTarget;  // set only while EA's FeedTreatAfterCallback runs (no yield)
         static int sPfThrowTests, sPfThrow, sPfMountN, sPfSpot, sPfSpotCleared, sPfShoo, sPfGreet, sPfGrowl, sPfLitter, sPfTreat, sPfLazy, sPfLazyRepaired, sPfErrors;
 
         static void ApplyPetFix()
         {
             if (sPfMount == null) AppliedLog().Add("horsethrowrider: not found: BeingRiddenPosture.mMount (not patched)");
-            if (sPfSaddle == null) AppliedLog().Add("horsemountltr: not found: TraitTuning.kUntrainedHorseSaddleLtrThreshold (off)");
             if (sPfShooLtr == null) AppliedLog().Add("shoostrayroute: not found: Sim.ShooStray.kLTRChange (not patched)");
             if (sPfLitterChance == null) AppliedLog().Add("litterboxnausea: not found: LitterBox.kChanceNauseousFromEat (off)");
             if (sPfMount != null) Patch(typeof(BeingRiddenPosture), "OnHorseMoodChanged", Type.EmptyTypes, typeof(PfThrowHook), "MoodHook", "MoodOrig");
@@ -119,45 +114,28 @@ namespace Ts3Fixes
         }
 
         // ---- 2. horsemountltr (called from RideRunHook.MountHook, UnseenViewers.cs) --------------------------------
-        static void PfSaddleReset()
-        {
-            if (sPfSaddleDepth == 0) return;
-            sPfSaddleDepth = 0;
-            sPfSaddle.SetValue(null, sPfSaddleKept);
-        }
-
+        // True = refuse this mount now (the hook returns false). No tuning is swapped: the saddle threshold is a static
+        // that Saddle.Run and other riders' Mount.Run read while this Run yields, so a swap leaked to them (review 12-20).
+        // Cost: the refusal has no reject animation (EA's RunGenericPetReject needs the social begun).
         internal static bool PfMountBefore(object o)
         {
             try
             {
                 Sim.Mount m = o as Sim.Mount;
-                if (m == null || sPfSaddle == null || !ShortcutOn("horsemountltr")) return false;
-                // a swap left by a task that never came back (a Mount takes minutes): EA's value again
-                if (sPfSaddleDepth > 0 && SimClock.CurrentTicks - sPfSaddleTicks > SimClock.ConvertToTicks(2f, TimeUnit.Hours)) PfSaddleReset();
+                if (m == null || !ShortcutOn("horsemountltr")) return false;
                 Sim rider = m.Actor, horse = m.Target;
                 if (rider == null || horse == null || !horse.HasTrait(TraitNames.UntrainedHorse)) return false;
-                float saddle = sPfSaddleDepth > 0 ? sPfSaddleKept : (float)sPfSaddle.GetValue(null);
                 Relationship r = Relationship.Get(rider, horse, false);
-                if (!PetFixCore.MountSwap(r != null, r == null ? 0f : r.CurrentLTRLiking, saddle, TraitTuning.UntrainedHorseMountLtrThreshold)) return false;
+                if (!PetFixCore.MountSwap(r != null, r == null ? 0f : r.CurrentLTRLiking, TraitTuning.UntrainedHorseSaddleLtrThreshold, TraitTuning.UntrainedHorseMountLtrThreshold)) return false;
                 if (!PetFixCore.Applies(ShortcutOn("horsemountltr"), ShortcutOn("horsemountltrhh"), IsPlayerSim(rider) || IsPlayerSim(horse))) return false;
-                if (sPfSaddleDepth == 0) { sPfSaddleKept = saddle; sPfSaddle.SetValue(null, TraitTuning.UntrainedHorseMountLtrThreshold); }
-                sPfSaddleDepth++;
-                sPfSaddleTicks = SimClock.CurrentTicks;
                 sPfMountN++;
                 return true;
             }
             catch (Exception) { sPfErrors++; return false; }
         }
 
-        internal static void PfMountAfter()
-        {
-            try { if (sPfSaddleDepth > 0 && --sPfSaddleDepth == 0) sPfSaddle.SetValue(null, sPfSaddleKept); }
-            catch (Exception) { sPfErrors++; }
-        }
-
         static void PfWorldQuit(object sender, EventArgs e)
         {
-            try { PfSaddleReset(); } catch (Exception) { sPfErrors++; }
             sPfTreatActor = null; sPfTreatTarget = null;
         }
 
@@ -450,10 +428,10 @@ namespace Ts3Fixes
             if (op != "status") return "petfix <status>";
             int hooks = EpSwapCount(typeof(PfThrowHook)) + EpSwapCount(typeof(PfSpotHook)) + EpSwapCount(typeof(PfShooHook)) + EpSwapCount(typeof(PfGreetHook))
                 + EpSwapCount(typeof(PfSniffHook)) + EpSwapCount(typeof(PfTreatHook)) + EpSwapCount(typeof(PfNauseaHook)) + EpSwapCount(typeof(PfLazyHook));
-            string missing = (sPfMount == null ? " BeingRiddenPosture.mMount" : "") + (sPfSaddle == null ? " TraitTuning.kUntrainedHorseSaddleLtrThreshold" : "")
+            string missing = (sPfMount == null ? " BeingRiddenPosture.mMount" : "")
                 + (sPfShooLtr == null ? " Sim.ShooStray.kLTRChange" : "") + (sPfLitterChance == null ? " LitterBox.kChanceNauseousFromEat" : "");
             return "petfix: status hooks=" + hooks + "/8 mounthook=" + (PfMountHooked() ? "in" : "out") + " horsethrowrider=" + sPfThrow + "/" + sPfThrowTests
-                + " horsemountltr=" + sPfMountN + " saddle-swapped=" + sPfSaddleDepth + " horsesleepspot=" + sPfSpot + " bed-spots-cleared=" + sPfSpotCleared
+                + " horsemountltr=" + sPfMountN + "  horsesleepspot=" + sPfSpot + " bed-spots-cleared=" + sPfSpotCleared
                 + " shoostrayroute=" + sPfShoo + " littledoggreet=" + sPfGreet + " littledoggrowl=" + sPfGrowl + " litterboxnausea=" + sPfLitter
                 + " feedtreatskittish=" + sPfTreat + " lazyracing=" + sPfLazy + " lazy-repaired=" + sPfLazyRepaired + " errors=" + sPfErrors
                 + " not-found=" + (missing.Length == 0 ? "none" : missing.Trim())

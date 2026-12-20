@@ -2171,6 +2171,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 12-20 review-five-fixes-1220 (bugfix/review-five-fixes-1220, compiled, hookbodies PASS, NOT RUN): horsemountltr no longer swaps the shared saddle static (refuses before EA's Run, docs/2038); forcedtraitroom restores removed traits on an exception; supervampelder tests Elder before HasTrait; stale default comments in the five fix files. litterboxnausea cast confirmed fine (field is int).
 - 2026-12-20 review fixes (branch bugfix/v036-review-fixes-1220, docs/handoff/save-stack-review-fixes-1220.md): four faded snaps no longer hold our objects across the fade (BuApproachRest, RaEnd, BuAfterPlan, FireReach), JigAnswer lost record, stale mutant markers in waiting-hook-locals.ts. Needs fold into the release; ts3fixes rebuild.
 - 12-20 buffgrid-rounds-1220 (bugfix/buffgrid-rounds-1220, built, NOT RUN): buffgridtick stale bound = 3 task-loop rounds instead of 250 ms real time (docs/1040 "Rounds rule", docs/51 §872 inferred); offline 68/0, mutants 8/0, EA ts3fixes `buffgrid-rounds-1220-ea169-late` 4bf2a81c built against assemblies-ea169 (adds the test-only late mode); smoke rule back to `failed 0`; queue `tools/harness/queues/v036-ea-buffgrid-rounds-1220.json` (smoke + repro ui-buffgridtick-late) chained on the EA laptop. Option for the v0.3.6 rc decision (Alienware decides), not in the rc4 kit.
 

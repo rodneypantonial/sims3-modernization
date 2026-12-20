@@ -334,9 +334,8 @@ namespace Ts3Fixes
             public bool MountHook()
             {
                 RideNoteRun(this);
-                bool pf = PfMountBefore(this);  // docs/2038 horsemountltr (PetFix.cs): EA's Run with the mount threshold
-                try { return MountOrig(); }
-                finally { if (pf) PfMountAfter(); }
+                if (PfMountBefore(this)) return false;  // docs/2038 horsemountltr (PetFix.cs): refused at the mount threshold
+                return MountOrig();
             }
 
             public bool MountOrig() { return false; }  // receives Sim.Mount.Run
