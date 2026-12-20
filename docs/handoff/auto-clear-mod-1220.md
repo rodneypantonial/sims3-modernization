@@ -199,3 +199,16 @@ Case 8 on the fixed mod, one run:
 The driver now aborts with `VOID: no countdown` in such a case, and counts clears per step. Never start a scenario while an `autocancel` run is near its end (`off` step).
 
 Next, in this order: `autocancel` twice (about 4 min each), reading in `probe.log` that `ui.key` comes before the "cancelled" notice; then `autocross`; then case 10 once the v2 hook is final.
+
+## State 6: Esc at the prompt proven live (sixth agent)
+All runs 2.1.353, Haiku, mode `default`, 10 s window, one scenario at a time, scratch folder outside the repo, fixed mod (904110f2d9). Mod code unchanged.
+
+| Case | Runs | Result |
+| --- | --- | --- |
+| 8 `autocancel`, Esc in the idle countdown | 2 valid, 0 void | **pass 2/2.** Countdown shown ("Clearing in 10 s. Esc at the prompt ..."), Esc sent in it, `probe.log` has `ui.key` (`escape`, `Prompt`) and no `session.stop`, screen shows "cancelled", 0 clears over the 26 s that followed (well past the planned time) |
+| 8 `cancel` in the window, `off` in the window | 2/2 each | pass, 0 clears |
+| 8 Esc while our clear is pending | 2/2 | pass, `ui.key` then `session.stop` 8 to 9 ms later, "cancelled", 0 clears |
+| 8 `AUTO_CLEAR=0` (`autoenv`) | 1/1 | pass: `/auto-clear` unknown (command not registered), asks 0, clears 0 |
+| `autocross` (limit 64000) | 1/1 | pass: under the limit asks 0; over it one clear and one ask; over again after the clear: second clear, 2 clears and 2 asks in all |
+
+Not proven: Esc under an engine dialog, menu or search or in an agent's view (`ui.key` is not raised there); `autocross` was not checked for "under the limit again after a clear" (no step for it); case 10 (waits for the v2 handoff hook). Still NOT ready to install.
