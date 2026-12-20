@@ -148,3 +148,15 @@ Changed (NOT RUN in game, [not compiled] against EA DLLs): class3 row SibHits.cs
 not saved, so a household save kept the trait. Household, selected and unknown-scope Sims now run EA's own `OnAddition`
 (`IsPlayerSim`, not `HouseholdExempt`: HouseholdToo never lifts a save change); counter 6435. `fertilitybuffhh` joins the dead
 switches. Shipped `buffstate` on: unchanged. Details, after-load open item: docs/967 §6.1.
+
+## v0.3.6 final candidate: regression fixes and snap-out cut (merge/v036-candidate-1220, 12-21)
+
+Compiled, offline selftests only, NOT RUN in game. Four regressions against v0.3.5, each found by reading the code and fixed in one commit (bugfix/v036-hh-regressions-1221):
+- `showstagerelease` (ShowStageRelease.cs): a household, selected or unknown-scope marked performer's stage is released but the kill reference is cleared without killing (v0.3.5 never released that stage; v0.3.6 did and left `mSimToKillAfterShow` set, so a later show's end could kill that Sim; the last step is inferred). Mutant: released stage keeps a household reference.
+- `boatroamcap` (BoatRoamCap.cs): a player-ordered boat run is never cut, for every Sim (ordered detection is npcstallend's); autonomous runs are still cut. Counter 1395 counts the ordered runs left alone (registry row `BoatRoamCap.cs`).
+- `outfitwaitend` (OutfitWait.cs): the wait's end is EA's instant outfit switch, a faked result, so a live household, selected or unknown-scope Sim keeps EA's wait; the minute poll stays for everyone.
+- `celebwaitreact` (CelebrityFans.cs): the saved waiting-to-react list is edited for NPC pairs only; household, selected or unknown-scope pairs are exempt (save data). `autographfan` follows its base switch. The released `CfGo` signature is kept (hookbodies).
+
+Left out, undecided: the fifth commit of that branch, `objfailmemo` (a household Sim's failure at a toilet, bed or fridge is never recorded; 13a674eca6). v0.3.5 exempted household Sims fully; a skip for household goes against the 12-17 rule, so Rodney decides. `objfailmemo` keeps the code of the candidate before this fold (applies to every Sim).
+
+Snap-out cut (release rule 12-21): `kBlockedUseHousehold`, `kReachUseHousehold`, `kReachUse2Household` are OFF in v0.3.6 (Instantiator.cs and build-fixes.ts). The walls test was HOLLOW (cap and wall case never reached) and one check failed on a repro error, so the household part is not proven. `kBlockedUse` stays ON. Branch bugfix/blockeduse-snapout-walls-1220 is not folded.
