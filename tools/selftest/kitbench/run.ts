@@ -13,7 +13,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'kitbench-fakegame.exe');
 const loader = join(ROOT, 'mods', 'ts3agent', 'src', 'loader');
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'FakeGame.cs'),
-  join(loader, 'Mailbox.cs'), join(loader, 'Dispatcher.cs'), join(loader, 'Json.cs')], { stdio: 'inherit' });
+  join(loader, 'Mailbox.cs'), join(loader, 'Dispatcher.cs'), join(loader, 'Json.cs')], { windowsHide: true, stdio: 'inherit' });
 const ps1 = join(ROOT, 'tools', 'player', 'ts3-kit', 'tools', 'TS3Bench.ps1');
 const hosts = ['powershell'];
 try { run('pwsh', ['-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore', timeout: 30000 }); hosts.push('pwsh'); } catch { /* PowerShell 7 not installed */ }

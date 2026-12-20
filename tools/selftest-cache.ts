@@ -239,7 +239,7 @@ async function selfCheck() {
     w('tools/selftest/x/XTest.cs', 'class XTest {}');
     w('tools/game.ts', "const p = join(ROOT, 'game-copy', 'assemblies', 'ScriptCore.dll');\n");
     w('tools/clock.ts', "const t0 = Date.now();\nwork();\nconsole.assert(Date.now() - t0 < 50);\n");
-    w('tools/timeout.ts', "execFileSync('x', [], { timeout: 5000 });\n");
+    w('tools/timeout.ts', "execFileSync('x', [], { windowsHide: true, timeout: 5000 });\n");
     w('tools/bare.ts', "import x from 'left-pad';\n");
     w('tools/dyn.ts', 'const m = await import(name);\n');
     w('tools/missing.ts', "import { q } from './nope.ts';\n");

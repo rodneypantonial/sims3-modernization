@@ -51,7 +51,7 @@ const perMs = milestones.map(m => `${m.title}: ${issues.filter(i => i.milestone 
 console.log(`${labels.length} labels, ${milestones.length} milestones, ${issues.length} issues (${perMs.join('; ')})`);
 
 // ---- gh ----
-const gh = (args: string[], input?: string) => execFileSync('gh', args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'inherit'] });
+const gh = (args: string[], input?: string) => execFileSync('gh', args, { windowsHide: true, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'inherit'] });
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); // GitHub throttles bursts of creates
 
 const haveLabels = new Set<string>(dry ? [] : JSON.parse(gh(['label', 'list', '--repo', repo, '--limit', '1000', '--json', 'name'])).map((l: any) => l.name));

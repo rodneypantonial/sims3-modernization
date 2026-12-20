@@ -11,8 +11,8 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'CloudedWorldTypesTest.cs');
 const exe = join(out, 'cloudedworldtypes-test.exe');
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, join(SRC, 'CloudedWorldTypesCore.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit' });
+execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, join(SRC, 'CloudedWorldTypesCore.cs')], { windowsHide: true, stdio: 'inherit' });
+execFileSync(exe, [], { windowsHide: true, stdio: 'inherit' });
 
 // wiring by source text (the game DLLs are not loadable here): mark, live scan, pin, replay and the switch
 const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
@@ -66,8 +66,8 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant anchor missing: ' + name);
   const mf = join(out, 'CloudedWorldTypesCore.mutant.cs'), me = join(out, 'cloudedworldtypes-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { windowsHide: true, stdio: 'ignore' });
+  try { execFileSync(me, [], { windowsHide: true, stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);

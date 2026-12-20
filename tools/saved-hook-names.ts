@@ -56,7 +56,7 @@ function main(args: string[]): void {
   if (args[0] === '--add') {
     const tag = args[1];
     if (!/^v[\w.-]+$/.test(tag ?? '')) throw new Error('usage: --add <tag>');
-    const tar = execFileSync('git', ['-C', ROOT, 'archive', tag, SRC], { maxBuffer: 1 << 30 }).toString('utf8');  // plain tar: the sources are readable in it
+    const tar = execFileSync('git', ['-C', ROOT, 'archive', tag, SRC], { windowsHide: true, maxBuffer: 1 << 30 }).toString('utf8');  // plain tar: the sources are readable in it
     const found = names(tar), had = new Set(read());
     const all = [...new Set([...had, ...found])].sort();
     const tags = new Set((existsSync(DATA) ? /^# tags: (.*)$/m.exec(readFileSync(DATA, 'utf8'))?.[1].split(' ') : undefined) ?? []);

@@ -201,7 +201,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
 }
 
 function realCtx(): Ctx {
-  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, encoding: 'utf8' }).trim();
   const main = resolve(dirname(common));
   return { cfg: loadCfg(), grants: [], now: new Date(), ...{ main } } as Ctx & { main: string };
 }
@@ -361,7 +361,7 @@ if (process.argv.includes('--self-check')) selfCheck();
 else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   try {
     const input: Input = JSON.parse(readFileSync(0, 'utf8'));
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', cwd: input.cwd }).trim();
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, encoding: 'utf8', cwd: input.cwd }).trim();
     if (process.env.LOG_GUARD_OFF === '1' || existsSync(resolve(dirname(common), '.claude', 'log-guard-off'))) process.exit(0);
     const { loadAll, readUsage, usageBlocked, loadLim } = await import('../../tools/harness/log-request.ts');
     const store = resolve(dirname(common), 'probe-out', 'log-requests'), now = new Date();

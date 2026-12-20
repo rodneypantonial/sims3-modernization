@@ -199,7 +199,7 @@ const sha256 = (b: Buffer | string) => createHash('sha256').update(b).digest('he
 const ghEnv = () => ({ ...process.env, GH_TOKEN: process.env.PERSONAL_GITHUB_TOKEN || process.env.GH_TOKEN || '', GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0' });
 function run(cmd: string, args: string[], o: { cwd?: string; timeout?: number; env?: NodeJS.ProcessEnv; show?: boolean } = {}): string {
   try {
-    return execFileSync(cmd, args, { cwd: o.cwd, timeout: o.timeout ?? 120_000, killSignal: 'SIGKILL', env: o.env ?? process.env, maxBuffer: 1 << 30,
+    return execFileSync(cmd, args, { windowsHide: true, cwd: o.cwd, timeout: o.timeout ?? 120_000, killSignal: 'SIGKILL', env: o.env ?? process.env, maxBuffer: 1 << 30,
       stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
   } catch (e: any) {
     const tail = `${e.stdout ?? ''}\n${e.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n');

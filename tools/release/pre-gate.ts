@@ -60,11 +60,11 @@ export const fakeAsi = (v: string) => Buffer.from(`\0\0ts3native ${v} %04d-%02d-
 
 // git archive <ref> into a fresh folder
 export function extract(repo: string, ref: string, dir: string): string {
-  const sha = execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { ...BIG, encoding: 'utf8' }).trim();
+  const sha = execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `${ref}^{commit}`], { windowsHide: true, ...BIG, encoding: 'utf8' }).trim();
   const tar = join(dir, 'src.tar'), tree = join(dir, 'tree');
   mkdirSync(tree, { recursive: true });
-  execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tar, sha], BIG);
-  execFileSync('tar', ['-xf', '../src.tar'], { ...BIG, cwd: tree }); // relative: GNU tar reads "C:" as a remote host
+  execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tar, sha], { ...(BIG), windowsHide: true });
+  execFileSync('tar', ['-xf', '../src.tar'], { windowsHide: true, ...BIG, cwd: tree }); // relative: GNU tar reads "C:" as a remote host
   rmSync(tar);
   return sha;
 }
@@ -77,7 +77,7 @@ export async function preGate(o: Opts, work: string): Promise<{ sha: string; che
   const pp = await load(tree, 'tools/publish-public.ts'), rd = await load(tree, 'tools/release-defaults-check.ts');
   const m = { ...rd, verifyPackage: pp.verifyPackage, verifyZip: pp.verifyZip };
   const read = (p: string) => readFileSync(join(tree, p), 'latin1');
-  const runner = o.run ?? ((cmd, args, cwd, env) => { execFileSync(cmd, args, { ...BIG, cwd, env, stdio: ['ignore', 'pipe', 'pipe'] }); });
+  const runner = o.run ?? ((cmd, args, cwd, env) => { execFileSync(cmd, args, { windowsHide: true, ...BIG, cwd, env, stdio: ['ignore', 'pipe', 'pipe'] }); });
   // the failing self-checks by name (selftest-all prints `  FAIL    <file> --self-check (..)`), else the last error-looking line
   const tail = (e: any) => { const ls = [e?.stdout, e?.stderr].map(x => String(x ?? '').trim()).filter(Boolean).join('\n').split('\n');
     const f = ls.filter(l => /^\s*FAIL\s+\S/.test(l)).map(l => l.trim().replace(/\s+/g, ' ')); return f.length ? f.slice(0, 4).join('; ') : ls.filter(l => /FAIL|Error|error|not /.test(l)).slice(-1)[0] ?? String(e?.message ?? e).split('\n')[0]; };
@@ -120,7 +120,7 @@ export async function preGate(o: Opts, work: string): Promise<{ sha: string; che
       return `${removed} files stripped, scrub and guard clean`;
     } },
     { id: 'P6', run: () => {
-      const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=pre-gate', '-c', 'user.email=pre-gate@example.invalid', '-c', 'core.autocrlf=false', ...a], { ...BIG, cwd: tree, stdio: 'ignore' });
+      const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=pre-gate', '-c', 'user.email=pre-gate@example.invalid', '-c', 'core.autocrlf=false', ...a], { windowsHide: true, ...BIG, cwd: tree, stdio: 'ignore' });
       if (!existsSync(join(tree, '.git'))) { g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-q', '-m', `pre-gate ${sha.slice(0, 10)}`); }
       const cmds: string[][] = pick(pp, 'ciJobCommands')(read('.github/workflows/build.yml'), 'node');
       for (const args of cmds) { try { runner(process.execPath, args, tree, { ...process.env, CI: 'true' }); } catch (e: any) { return fail('P6', `public CI node job: node ${args.join(' ')}: ${tail(e)}`); } }
@@ -167,7 +167,7 @@ async function selfCheck(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'ts3-pregate-check-'));
   try {
     const repo = join(root, 'repo'); mkdirSync(repo);
-    const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { ...BIG, cwd: repo, stdio: 'ignore' });
+    const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { windowsHide: true, ...BIG, cwd: repo, stdio: 'ignore' });
     const w = (p: string, t: string) => { mkdirSync(resolve(repo, p, '..'), { recursive: true }); writeFileSync(join(repo, p), t); };
     // a small release tree: the real check modules, ini, tuning template and code defaults of this checkout; a small build.yml, PLAYERS.md, CHANGELOG
     for (const f of ['package.json', 'tools/publish-public.ts', 'tools/release-defaults-check.ts', 'tools/release-features.ts', 'tools/mts-zip.ts', 'tools/default-branch.ts', 'docs/data/release-default-exceptions.json',
@@ -190,7 +190,7 @@ async function selfCheck(): Promise<void> {
     const prevIni = join(root, 'prev.ini'), prevPkg = join(root, 'prev.package');
     writeFileSync(prevIni, ini); writeFileSync(prevPkg, Buffer.concat([Buffer.from([0]), Buffer.from(tplReal)]));
     const runs: string[][] = [];
-    const run: Opts['run'] = (cmd, args, cwd, env) => { runs.push(args); execFileSync(cmd, args, { ...BIG, cwd, env, stdio: 'ignore' }); };
+    const run: Opts['run'] = (cmd, args, cwd, env) => { runs.push(args); execFileSync(cmd, args, { windowsHide: true, ...BIG, cwd, env, stdio: 'ignore' }); };
     const base: Opts = { repo, ref: 'HEAD', tag: 'v9.9.9', prevIni, prevPkg, packages: [], run };
     const go = async (o: Partial<Opts> = {}) => { const d = mkdtempSync(join(root, 'w-')); return preGate({ ...base, ...o }, d); };
     let r = await go();
@@ -228,7 +228,7 @@ async function selfCheck(): Promise<void> {
     // P8 runs publish-public without --yes
     runs.length = 0; w('docs/PLAYERS.md', '[GC]\nkGoHomeShortcut kBuildingTripShortcut kLotTripShortcut kVirtualHomeShortcut\n'); g('commit', '-qam', 'players');
     const seen: string[][] = [];
-    r = await go({ publishDryRun: true, run: (c, a, cwd, env) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { ...BIG, cwd, env, stdio: 'ignore' }); } });
+    r = await go({ publishDryRun: true, run: (c, a, cwd, env) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { windowsHide: true, ...BIG, cwd, env, stdio: 'ignore' }); } });
     assert.equal(r.failed, undefined); assert.ok(seen.some(a => a[0] === 'tools/publish-public.ts' && a[1] === 'release' && !a.includes('--yes')), 'P8: dry run, no --yes');
   } finally { rmSync(root, { recursive: true, force: true }); }
   console.log('pre-gate self-check ok');
