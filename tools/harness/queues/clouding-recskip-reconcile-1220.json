@@ -2049,6 +2049,27 @@
         "ts3native/lw/clouded/recskip"
       ],
       "rerunOf": "gapb2-recordskip-r2"
+    },
+    {
+      "id": "sv-savematrix-recskip-rec",
+      "note": "[est 45 to 60 min] Full save matrix, release mode (RecordSkip stays OFF, the shipped default): the save path files changed (RsSaveCheck in the write delegate); proves a default-off build saves as before. Pass: every case, 0 crashes, 0 script errors.",
+      "asi": "game-copy/ts3native.asi.recskip-reconcile-1220-steam167",
+      "iniBase": "game-copy/ts3native.ini.recskip-reconcile-1220-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.recskip-reconcile-1220-steam167",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-SV-Spring",
+      "run": {
+        "matrix": []
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "minCounters": 79,
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0,
+      "pinReason": "recskip-reconcile-1220 Steam 1.67 set (native + ts3fixes from feature/recskip-reconcile-1220 tip)"
     }
   ]
 }

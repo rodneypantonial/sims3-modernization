@@ -498,6 +498,17 @@ static void TestClouded() {
         assert(RkDeadScan(fn) == -1);  // a skip load cannot measure vanilla
         g_rkSkipped = 0;
         assert(RkDeadScan(fn) == 2 && g_rkDeadN == 2);  // A2, A3 dead in the vanilla load
+        tl[3] = false;
+        assert(RkDeadScan(fn) == 3 && g_rkDeadN == 3 && g_rkDead[2].obj == 0xA4);  // the last row is scanned too
+        tl[3] = true;
+        {  // dead list cap: RK_DEAD dead rows fit, one more is -2 and not ok
+            const RkLiveFn none = [](ClU64, ClU64) { return false; };
+            g_rkRowN = RK_DEAD, g_rkDeadOk = true;
+            assert(RkDeadScan(none) == RK_DEAD && g_rkDeadOk);
+            g_rkRowN = RK_DEAD + 1;
+            assert(RkDeadScan(none) == -2 && !g_rkDeadOk);
+            memcpy(g_rkRow, r4, sizeof r4), g_rkRowN = 4;
+        }
         g_rkDeadN = 1, g_rkDead[0].lot = 7, g_rkDead[0].obj = 0xA3, g_rkDeadOk = true;  // only A3 is vanilla-dead
         assert(RkReconcileLot(7, fn) == 1 && g_rkOutN == 1 && RkHas(g_rkOut, 1, 7, 0xA2) && !RkHas(g_rkOut, 1, 7, 0xA3) && g_rkOrphans == 1);
         assert((g_rkRowSt[0] & 1) && (g_rkRowSt[3] & 1) && !(g_rkRowSt[1] & 1));
