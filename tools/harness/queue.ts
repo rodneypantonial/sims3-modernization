@@ -3013,7 +3013,7 @@ async function ensureSteam() {
   if (steamUp()) return;
   const exe = join(process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)', 'Steam', 'steam.exe');
   log(`Steam not running: starting ${exe} -silent`);
-  spawn(exe, ['-silent'], { detached: true, stdio: 'ignore' }).unref(); // visible: Steam is a GUI app, SW_HIDE would hide its window
+  spawn(exe, ['-silent'], { detached: true, stdio: 'ignore', windowsHide: false }).unref(); // visible: Steam is a GUI app, SW_HIDE would hide its window
   for (let i = 0; i < 180 && !steamUp(); i++) await sleep(1000);
   if (!steamUp()) throw new Error('Steam is not running and did not start in 180 s (the Steam game quits without it)');
   await sleep(15000); // login

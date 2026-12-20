@@ -360,6 +360,8 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',
   'tools/claude-clear-probe/mod/hooks/probe.ts': 'probe mod hook, loaded only inside claude; the mod tests exercise the real mod',
   'tools/claude-handoff-lab/live.ts': 'live handoff lab: needs a real claude session',
+  'tools/claude-handoff-lab/lab.ts': 'library of the live handoff lab (live.ts): needs a real claude session',
+  'tools/claude-handoff-lab/pid.ts': 'one-off live experiment of the handoff lab: needs a real claude session',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
@@ -538,7 +540,7 @@ const COMPILE_S = (process.env.SELFTEST_COMPILE_S ?? '30,180').split(',').map(Nu
 async function compile(rel: string, limitS = COMPILE_S[0], low = true, exec: typeof run = run): Promise<string> {
   const abs = join(ROOT, rel);
   const check = async (f: string) => {
-    const r = await exec(['--check', f], limitS, { low });
+    const r = await exec(['--check', f], limitS, { low }); // hide-ok: exec is this function's runner parameter (run), which sets windowsHide
     if (r.timedOut || (r.code !== 0 && !r.out.trim())) return COMPILE_UNKNOWN;
     return r.code === 0 ? '' : r.out.trim();
   };
@@ -700,9 +702,9 @@ async function selfCheck() {
     ok(/^SELFTEST-CLOCK: pure test used the clock: Date\.now/m.test(tc.out), `trap in a child process: ${tc.out.slice(0, 200)}`);
     // a child spawned with a from-scratch env (no NODE_OPTIONS) is trapped too: spawnSync, execFileSync and async spawn
     const fresh = (how: string) => `const cp = require('node:child_process'); const o = { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, stdio: 'ignore' }; ${how}`;
-    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
-    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
-    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
+    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }

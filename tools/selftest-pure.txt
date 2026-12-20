@@ -622,3 +622,4 @@ tools/ci/pr3-watch.ts TIMING
 .claude/hooks/agent-procs.ts TIMING
 .claude/hooks/no-switch-off.ts TIMING
 tools/harness/detach.ts PURE
+tools/harness/hide-spawns.ts PURE

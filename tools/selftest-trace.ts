@@ -95,8 +95,8 @@ async function selfCheck() {
     w('tools/t.mjs', [
       "import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import './lib.mjs';",
       "fs.readFileSync('docs/a.md'); await fs.promises.readFile('docs/p.md'); fs.readdirSync('docs/sub');",
-      "execFileSync('git', ['ls-files', 'docs/gl']); execFileSync('git', ['show', 'HEAD:docs/q.md']);",
-      "execFileSync(process.execPath, ['tools/kid.mjs']);",
+      "execFileSync('git', ['ls-files', 'docs/gl']); execFileSync('git', ['show', 'HEAD:docs/q.md']);", // hide-ok: fixture text for the trace hook
+      "execFileSync(process.execPath, ['tools/kid.mjs']);", // hide-ok: fixture text for the trace hook
     ].join('\n'));
     g('add', '-A'); g('commit', '-q', '-m', 'one');
     const out = join(tmp, 'trace.out'); writeFileSync(out, '');
