@@ -285,11 +285,12 @@ static class UnloadDesimTest
         Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, false, ""), "home: pick refusal without a reason");
         Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
 
-        Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false), "home wake: held take, home in");
-        Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false), "home wake: switch off");
-        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, true), "home wake: home still out");
-        Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false), "home wake: placeholder take is T4's");
-        Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false), "home wake: no home");
+        Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false, true), "home wake: held take, home in");
+        Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false, true), "home wake: switch off");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, true, true), "home wake: home still out");
+        Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false, true), "home wake: placeholder take is T4's");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false, true), "home wake: no home");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, false, false), "home never out (refused re-cloud): no wake");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

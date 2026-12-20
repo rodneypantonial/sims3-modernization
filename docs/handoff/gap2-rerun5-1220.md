@@ -1,3 +1,25 @@
+# gap2 rerun5: agent 2 stopped at context cap (2026-12-20)
+
+DONE (commit "WIP homewake"): game-copy junction made; E3 fix merged (819d95af0, conflicts PLAN/docs/405/docs/51 kept both sides);
+homewake fix written: `HomeInWake(..., wasOut)`, FarTake.cs `sUhHomeOut` (set when CbIndex(hid)>=0 while held, removed on the real
+wake, at record drop FarSimT4.cs:127, UhReset), counter 9587 `kUhWakeHomeNoOut` (reserved fixes-9587, registry.md; frame count of
+skipped wakes, shown as `wake-home=<on>/<n>/noout<m>` in the far state line), selftest case + mutant "only after the home was out".
+`node tools/selftest/unloaddesim/run.ts` passes; `--mutate` was started, result NOT read (rerun it).
+
+NOT DONE: destroy-gate picked-by-id fix; festival rule `season=[1-4]` -> `[1-5]` in the `festival-out` logRequire + regexCase
+(Alienware: second festival-out had season=5 venue=ConstructionFestival); claims-tied control lot must be away from the household
+(step 22 refused `near a household Sim`); far-away: Buster's `unknown scope (no household)` refusal is correct, only make sure other
+homes are tried; EA build, builds.ts, refs-resolve-check, queue clouding-gap2-rerun5-1220.json (copy rerun4, gateBranch lane, add a
+logForbid/bound on far-wake-home loops, e.g. same sim > 3), fix-ledger, docs/405 §24, docs/51, PLAN, selftest-all, gate, push, chain,
+autoshare, rc4-ea-handoff top line, PR #3.
+
+lot-limit (3 forbidden lines, claims-tied rerun4): `queued-take-out lot=...2890/...1160/...63E0 end=refused` = OURS (CloudedRecloud.cs:2781,
+the re-cloud retry hit 60 s while `desim kept: far in flight`). 2890 = the Frio homewake loop (fixed). 1160 (Wainwright) and 63E0
+are a second loop NOT from homewake: Susan Wainwright `clouded-arrive: unloading why=arrival ... action=far-next-tick` -> far take ->
+`farsimt4: golive kind=3 (KNear) wakes=3..8+` at cam 577 m / household 570 m (rfar 300, cld 250) -> arrival again. rerun3 had 0
+lot-limit lines. Next: find who wakes a take KNear past both radii (FsDistCm viewer set, held `at` position) [inferred: arrival take
+on the lot being re-clouded]; check whether rerun4's new recloud-would / homewake build changed it.
+
 # gap2 rerun5 (2026-12-20): agent 1 stopped at context cap (triage done, NO code yet, no build, no queue, no chain)
 
 Branch bugfix/gap2-rerun5-1220 from dev/bugfix/gap2-rerun4-1220 (f21f2ea68), worktree C:/ts3wt/gap2-rerun5-1220 (no game-copy junction yet).

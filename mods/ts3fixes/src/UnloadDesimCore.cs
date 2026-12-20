@@ -117,9 +117,12 @@ namespace Ts3Fixes
         // gap2-rerun4 (unloaddesimhomewake): a clouding take (no placeholder) held while its home is in has nothing left to keep out
         // (claims-tied: Gobias held, his home paged in by must-load, no wake ever came); it wakes as an approach does (paced, unseen spot).
         // Household and unknown scope never get here held: MustWake wakes them at once.
-        // mutant: ["home wake: only with the switch","return noPh && on && homeId != 0 && !homeOut;","return noPh && homeId != 0 && !homeOut;"]
-        // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut;","return noPh && on && homeId != 0;"]
-        public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut) { return noPh && on && homeId != 0 && !homeOut; }
+        // gap2-rerun5: only after the home was out: a home whose re-cloud was refused (desim kept: far in flight) never left, and
+        // waking there looped take -> refuse -> wake (Connor/Jared Frio woken 48x); wasOut = the home was seen clouded since the take.
+        // mutant: ["home wake: only with the switch","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && homeId != 0 && !homeOut && wasOut;"]
+        // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && wasOut;"]
+        // mutant: ["home wake: only after the home was out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && !homeOut;"]
+        public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut, bool wasOut) { return noPh && on && homeId != 0 && !homeOut && wasOut; }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the

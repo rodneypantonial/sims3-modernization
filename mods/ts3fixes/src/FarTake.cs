@@ -44,6 +44,7 @@ namespace Ts3Fixes
         static readonly List<UhTake> sUhTakes = new List<UhTake>();
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
+        static readonly HashSet<ulong> sUhHomeOut = new HashSet<ulong>();   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
 
         static bool UhOn() { return UhGate() == 0; }
 
@@ -85,7 +86,7 @@ namespace Ts3Fixes
 
         // docs/410 S3-S6 counters [6275-6278]: clouding takes woken on the clouding radius / taken visitors held at home (S4) /
         // NPC homes put on the save's defer list / residents of an out home held far at load (docs/370 §10.2)
-        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278, kUhWakeHome = 9584;   // 9584: fixes-9584 (gap2-rerun4)
+        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278, kUhWakeHome = 9584, kUhWakeHomeNoOut = 9587;   // 9584: fixes-9584 (gap2-rerun4); 9587: fixes-9587 (gap2-rerun5, home never seen out)
         const int kUhCldCm = (int)(kCldFarM * 100f);
         // docs/410 S3: the wake radius of a clouding take (no placeholder): the clouding radius with unloaddesimfarwake, else R_far
         static int UhWakeCm() { return UD.WakeCm(true, ShortcutOn("unloaddesimfarwake"), sFs.C.FarRadiusCm, kUhCldCm); }
@@ -234,6 +235,7 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
+            sUhHomeOut.Clear();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }
@@ -521,7 +523,7 @@ namespace Ts3Fixes
                 + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
                 + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
                 + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad
-                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld] + " wake-home=" + ShortcutOn("unloaddesimhomewake") + "/" + PatchCounters()[kUhWakeHome]
+                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld] + " wake-home=" + ShortcutOn("unloaddesimhomewake") + "/" + PatchCounters()[kUhWakeHome] + "/noout" + PatchCounters()[kUhWakeHomeNoOut]
                 + " at-home=" + ShortcutOn("unloaddesimfarblock") + "/" + PatchCounters()[kUhAtHome]
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
