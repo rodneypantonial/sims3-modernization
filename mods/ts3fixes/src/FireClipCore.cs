@@ -72,5 +72,16 @@ namespace Ts3Fixes
         {
             return flat <= reach + slack && Math.Abs(dy) <= maxDy && !onFireTile && !wallBetween;
         }
+
+        // React repair (FireClip.cs FcrRepair): a Sim who does not put the fire out must not be walked to the ring inside the burning
+        // room, where it stands in EA's panic loop; it flees beyond the reaction broadcast radius (which ends ReactToFire for it).
+        public const float kFleeMinFloor = 4f, kFleeMinCeil = 16f, kFleeSlack = 0.5f;
+        public static float FleeMin(float broadcastRadius) { return Math.Max(kFleeMinFloor, Math.Min(kFleeMinCeil, broadcastRadius + 1f)); }
+
+        // A flee place: at least min (less slack) from the fire, not on a burning tile, and not closer to the fire than the Sim stands.
+        public static bool FleeOk(float destFlat, float min, float fromFlat, bool onFireTile)
+        {
+            return !onFireTile && destFlat + kFleeSlack >= min && destFlat + 0.01f >= fromFlat;
+        }
     }
 }

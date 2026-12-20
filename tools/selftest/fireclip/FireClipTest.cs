@@ -56,6 +56,12 @@ static class FireClipTest
         Check(FireClipCore.PlaceOk(2.7f, 0f, 2.5f, 0.25f, 1.5f, false, false), "slack counts (2.7 m with reach 2.5)");
         Check(FireClipCore.PlaceOk(1f, 1.5f, 2.5f, 0.25f, 1.5f, false, false) && FireClipCore.PlaceOk(1f, -1.5f, 2.5f, 0.25f, 1.5f, false, false), "exactly maxDy up or down is in");
         Check(!FireClipCore.PlaceOk(1f, -3f, 2.5f, 0.25f, 1.5f, false, false), "a level below is another level");
+        // react flee (fireclip-stuck-1220): the Sim must not be walked closer, nor onto fire, nor stop short of the broadcast radius
+        Check(FireClipCore.FleeMin(10f) == 11f && FireClipCore.FleeMin(0f) == 4f && FireClipCore.FleeMin(50f) == 16f && FireClipCore.FleeMin(2f) == 4f, "flee min: radius + 1, floor 4, ceiling 16");
+        Check(FireClipCore.FleeOk(11f, 11f, 2f, false) && FireClipCore.FleeOk(10.5f, 11f, 2f, false), "flee: far enough (slack 0.5)");
+        Check(!FireClipCore.FleeOk(10.4f, 11f, 2f, false), "control: short of the radius");
+        Check(!FireClipCore.FleeOk(12f, 11f, 2f, true), "control: a burning tile");
+        Check(!FireClipCore.FleeOk(13f, 11f, 20f, false) && FireClipCore.FleeOk(20f, 11f, 20f, false) && FireClipCore.FleeOk(20.005f, 11f, 20f, false), "control: never closer than the Sim stands");
         Console.WriteLine("fireclip selftest: " + (sChecks - sFails) + "/" + sChecks + " ok");
         if (sFails > 0) Environment.Exit(1);
     }
