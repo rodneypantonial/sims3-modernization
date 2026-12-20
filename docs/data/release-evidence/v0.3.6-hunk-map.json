@@ -1,0 +1,720 @@
+[
+ {
+  "file": "mods/ts3fixes/src/Batch589Logic.cs",
+  "at": 406,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/Batch589Logic.cs",
+  "at": 422,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/Batch589Logic.cs",
+  "at": 429,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/Batch589Logic.cs",
+  "at": 525,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 77,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 437,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 462,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f83ea4f92a Save stack group A: BuRouteHook rules and VisitCommunityLotHook keep their case in SaveHol"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 1195,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 1197,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 1236,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/CrowdPort.cs",
+  "at": 375,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/CrowdPort.cs",
+  "at": 385,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/CrowdPort.cs",
+  "at": 390,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 2956d965d1 Save stack group E: rabbit hole wait, crowd exit, bunk bed walk and carpool run keep no ob"
+ },
+ {
+  "file": "mods/ts3fixes/src/DoorSeat.cs",
+  "at": 256,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: fa0c23c828 Save stack group F2: BuApproach and SrGrace keep a SaveHold token, not the case"
+ },
+ {
+  "file": "mods/ts3fixes/src/EventRouteRetry.cs",
+  "at": 337,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 195,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 246,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 250,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 269,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 124,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b44e24ec4e savestackmap: the hooks that write a saved stack in the game's own form (off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 2289,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b44e24ec4e savestackmap: the hooks that write a saved stack in the game's own form (off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 3986,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b44e24ec4e savestackmap: the hooks that write a saved stack in the game's own form (off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4350,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4352,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4362,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4375,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4382,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4405,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4411,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4415,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4421,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4770,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4780,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4836,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4853,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b2125439b7 Save stack group G part 3: SafeSpotBody, FcpFallback, FireReachResolve keep no object of o"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 292,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 0a73d20983 Save stack group C: eight sleeping hooks keep a SaveHold token, not our objects"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 319,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 0a73d20983 Save stack group C: eight sleeping hooks keep a SaveHold token, not our objects"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 172,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 177,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 179,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 193,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 197,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/NextPlan.cs",
+  "at": 169,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 588112a66c NpPass: gap record off the waiting frame (NpPassPre)"
+ },
+ {
+  "file": "mods/ts3fixes/src/NextPlan.cs",
+  "at": 174,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 588112a66c NpPass: gap record off the waiting frame (NpPassPre)"
+ },
+ {
+  "file": "mods/ts3fixes/src/PenWait.cs",
+  "at": 596,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 0a73d20983 Save stack group C: eight sleeping hooks keep a SaveHold token, not our objects"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 241,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 243,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 246,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 256,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 260,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 266,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 318,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 327,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 340,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 350,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 361,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 363,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 410,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 428,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: a3c773b80a Save stack: faded snaps hold no class of ours; stale mutant markers"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 503,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 17b3e5df11 Save stack group F2: RaResolve and TryResolve keep SaveHold tokens across the grace"
+ },
+ {
+  "file": "mods/ts3fixes/src/RouteFixes.cs",
+  "at": 469,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/SavedStacks.cs",
+  "at": 86,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: b44e24ec4e savestackmap: the hooks that write a saved stack in the game's own form (off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 103,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8e10bc8adb Unsavable hook frames, rc4 fix B: seat hooks without a ScRun local (WIP, handoff)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 105,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8e10bc8adb Unsavable hook frames, rc4 fix B: seat hooks without a ScRun local (WIP, handoff)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 127,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8e10bc8adb Unsavable hook frames, rc4 fix B: seat hooks without a ScRun local (WIP, handoff)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 129,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8e10bc8adb Unsavable hook frames, rc4 fix B: seat hooks without a ScRun local (WIP, handoff)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 261,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8e10bc8adb Unsavable hook frames, rc4 fix B: seat hooks without a ScRun local (WIP, handoff)"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShare.cs",
+  "at": 276,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShare.cs",
+  "at": 291,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShare.cs",
+  "at": 295,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f541d3e1e1 Save stack group G (part): ShsWaitPartnerOut, FglRetry, EvrClear keep no object of ours ac"
+ },
+ {
+  "file": "mods/ts3fixes/src/TendSkip.cs",
+  "at": 196,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 77aa8909bd TcRoute/CcPlan: no closure on the waiting frame"
+ },
+ {
+  "file": "mods/ts3fixes/src/TendSkip.cs",
+  "at": 231,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 77aa8909bd TcRoute/CcPlan: no closure on the waiting frame"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1027,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1030,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1039,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1061,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1063,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1438,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1445,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1447,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1461,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1493,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1639,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1644,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1661,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1843,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 3e2ec00503 Save stack group G4: watchdog idle check and ghost hold keep SaveHold tokens across the sl"
+ },
+ {
+  "file": "mods/ts3fixes/src/VhomeFadeWalk.cs",
+  "at": 56,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: fdb09fd4ed savestackmap: GoHomeHook and VirtualHomeHook join, walk style handed to the interaction"
+ },
+ {
+  "file": "mods/ts3fixes/src/SaveHold.cs",
+  "at": 1,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: f126500bd1 SaveHold: shared token table for hook frames that sleep (no hook converted yet)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 138,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 141,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 147,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 154,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 158,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/SyncWaitLog.cs",
+  "at": 165,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/EpBatch1bLogic.cs",
+  "at": 662,
+  "item": "save-stack-savehold",
+  "reason": "blame of the added lines: 8bb48cc109 Save-stack group B: SyncWait, ErrorTrapSpread, FireDoorKeep, SellCursorLeak, BSpTry, BCh h"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 108,
+  "switches": [
+   "kFlagWait"
+  ],
+  "reason": "blame of the added lines: cf4a36d6b8 flagwait: watcher start flag reset at world quit (Duet PR #3)"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 118,
+  "switches": [
+   "kFlagWait"
+  ],
+  "reason": "blame of the added lines: cf4a36d6b8 flagwait: watcher start flag reset at world quit (Duet PR #3)"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 122,
+  "switches": [
+   "kFlagWait"
+  ],
+  "reason": "blame of the added lines: cf4a36d6b8 flagwait: watcher start flag reset at world quit (Duet PR #3)"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWait.cs",
+  "at": 141,
+  "switches": [
+   "kFlagWait"
+  ],
+  "reason": "blame of the added lines: cf4a36d6b8 flagwait: watcher start flag reset at world quit (Duet PR #3)"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 341,
+  "switches": [
+   "kFireClip",
+   "kFireClipHh"
+  ],
+  "reason": "blame of the added lines: b97524cd61 fireclip: no stay plan, flee over EA's own plan, EA put-out conditions, flame-path guard"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 370,
+  "switches": [
+   "kFireClip",
+   "kFireClipHh"
+  ],
+  "reason": "blame of the added lines: b97524cd61 fireclip: no stay plan, flee over EA's own plan, EA put-out conditions, flame-path guard | f7204151f9 fireclip: non-extinguishing Sims flee the fire instead of panicking inside the burning "
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClip.cs",
+  "at": 465,
+  "switches": [
+   "kFireClip",
+   "kFireClipHh"
+  ],
+  "reason": "blame of the added lines: f7204151f9 fireclip: non-extinguishing Sims flee the fire instead of panicking inside the burning roo"
+ },
+ {
+  "file": "mods/ts3fixes/src/FireClipCore.cs",
+  "at": 75,
+  "switches": [
+   "kFireClip",
+   "kFireClipHh"
+  ],
+  "reason": "blame of the added lines: f7204151f9 fireclip: non-extinguishing Sims flee the fire instead of panicking inside the burning roo | b97524cd61 fireclip: no stay plan, flee over EA's own plan, EA put-out conditions, flame-path gu"
+ },
+ {
+  "file": "mods/ts3fixes/src/NpcStallEnd.cs",
+  "at": 151,
+  "switches": [
+   "kNpcStallEnd"
+  ],
+  "reason": "blame of the added lines: 0132b6b83d npcstallend: household Sims get 12 sim-hours, ordered interactions are kept"
+ },
+ {
+  "file": "mods/ts3fixes/src/NpcStallEnd.cs",
+  "at": 166,
+  "switches": [
+   "kNpcStallEnd"
+  ],
+  "reason": "blame of the added lines: 0132b6b83d npcstallend: household Sims get 12 sim-hours, ordered interactions are kept"
+ },
+ {
+  "file": "mods/ts3fixes/src/BlockedUse.cs",
+  "at": 1208,
+  "switches": [
+   "kBlockedUse"
+  ],
+  "reason": "blame of the added lines: d63409f5a8 blockeduse: a tub, bed side, toilet or seat whose slot is closed by furniture or a wall is"
+ },
+ {
+  "file": "mods/ts3fixes/src/CompatResolve.cs",
+  "at": 227,
+  "switches": [
+   "kStairWaitEndHh"
+  ],
+  "reason": "blame of the added lines: 3f1289cb85 stairwaitendhh: household stair waits walk through after 5 sim-min, never a reset"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShare.cs",
+  "at": 538,
+  "switches": [
+   "kShowerPeePlan"
+  ],
+  "reason": "blame of the added lines: e7b8573c55 showerpeeplan: count the plan's would (4761) with the switch off, show it in ShowerShareCh"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShare.cs",
+  "at": 551,
+  "switches": [
+   "kShowerPeePlan"
+  ],
+  "reason": "blame of the added lines: e7b8573c55 showerpeeplan: count the plan's would (4761) with the switch off, show it in ShowerShareCh"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShareCore.cs",
+  "at": 94,
+  "switches": [
+   "kShowerPeePlan"
+  ],
+  "reason": "blame of the added lines: e7b8573c55 showerpeeplan: count the plan's would (4761) with the switch off, show it in ShowerShareCh"
+ },
+ {
+  "file": "mods/ts3fixes/src/FridgeBusy.cs",
+  "at": 175,
+  "switches": [
+   "kFridgeLine"
+  ],
+  "reason": "blame of the added lines: aa0a8e7148 fridgeline ON: no route-fail balloon at a busy fridge's line (import of #738, Dalexlol)"
+ },
+ {
+  "file": "native/ts3native/retired-modules.inc",
+  "at": 1,
+  "switches": [
+   "RetiredModules"
+  ],
+  "reason": "blame of the added lines: db7fd1d0bb Add [Cleanup] RetiredModules: move retired shipped modules aside, never delete"
+ },
+ {
+  "file": "native/ts3native/ts3native.cpp",
+  "at": 7166,
+  "switches": [
+   "RetiredModules"
+  ],
+  "reason": "blame of the added lines: dfdb513417 Merge feature/retired-module-cleanup-1217: [Cleanup] RetiredModules"
+ }
+]

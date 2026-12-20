@@ -50,7 +50,7 @@ export type MapEntry = { queue: string; job: string; switches: string[]; level: 
 // lines without their sign; add[i] = line i is on the candidate side; at = first candidate line
 export type Hunk = { file: string; head: string; lines: string[]; add?: boolean[]; at?: number };
 export type Net = { on: Map<string, { id: string; hunks: number; fileLevel: boolean }>; unattributed: { file: string; head: string; lines: number; at?: number }[];
-  dropped: { testLines: number; commentLines: number; offHunks: number; mechanical: number; saveHold: number }; hunks: number; files: number };
+  dropped: { testLines: number; commentLines: number; offHunks: number; mechanical: number; saveHold: number; mapped?: number }; hunks: number; files: number };
 export type SwInfo = Map<string, { id: string; on: boolean }>;
 export type Manual = { items: { id: string; title: string; pr?: number; author?: string; names: string[]; commits?: string[]; note?: string }[]; ignoreCommits?: { sha: string; reason: string }[]; ignorePatterns?: { pattern: string; reason: string }[] };
 export type Proof = { id: string; title: string; state: 'open' | 'done'; verdict?: string; source?: string; build?: string | null };
@@ -120,7 +120,7 @@ export function evaluate(i: Inputs) {
   const net = i.net, nd = net.dropped;
   const unattributed = net.unattributed;
   if (unattributed.length) problems.push(`${unattributed.length} changed hunks (${unattributed.reduce((n, h) => n + h.lines, 0)} lines) in ${new Set(unattributed.map(h => h.file)).size} files of shipped source map to no switch (add a manual item, or attribute them)`);
-  const netNote = `net diff: ${net.hunks} hunks in ${net.files} files; dropped ${nd.offHunks} hunks that reach only switches shipping off, ${nd.testLines} test lines, ${nd.commentLines} comment-only lines, ${nd.mechanical} mechanical hunks; ${nd.saveHold} hunks belong to the manual item save-stack-savehold`;
+  const netNote = `net diff: ${net.hunks} hunks in ${net.files} files; dropped ${nd.offHunks} hunks that reach only switches shipping off, ${nd.testLines} test lines, ${nd.commentLines} comment-only lines, ${nd.mechanical} mechanical hunks; ${nd.saveHold} hunks belong to the manual item save-stack-savehold; ${nd.mapped ?? 0} hunks pinned by the hunk map`;
   return { rows: rows as (Row & { ok: boolean })[], bad, openProofs, unattributed, netNote, problems };
 }
 
@@ -199,7 +199,9 @@ function namedSwitches(sw: SwInfo, memo: Map<string, string[]>) {
   return (text: string) => [...new Set((text.match(/\w+/g) ?? []).flatMap(hit))];
 }
 // fileRefs: switches the whole file names at the candidate (file-level fallback, only used when at most 3)
-export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => string[]): Net {
+// hunk map (<tag>-hunk-map.json): a hunk pinned by file and line at the candidate to a manual item or to switches, with the reason (commit or code). Attribution only, never evidence.
+export type HunkMap = { file: string; at: number; item?: string; switches?: string[]; reason: string };
+export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => string[], hmap: HunkMap[] = []): Net {
   const net: Net = { on: new Map(), unattributed: [], dropped: { testLines: 0, commentLines: 0, offHunks: 0, mechanical: 0, saveHold: 0 }, hunks: 0, files: 0 };
   const named = namedSwitches(sw, new Map()), files = new Set<string>();
   for (const h of hunks) {
@@ -213,6 +215,9 @@ export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => 
     if (!hit.length && fr.length && fr.length <= 3) { hit = fr; fileLevel = true; }
     if (!hit.length && mechanical(h)) { net.dropped.mechanical++; continue; }
     if (!hit.length && saveHoldHunk(h)) { net.dropped.saveHold++; continue; }
+    const mp = hit.length ? undefined : hmap.find(m => m.file === h.file && m.at === h.at);
+    if (mp?.item) { net.dropped.mapped = (net.dropped.mapped ?? 0) + 1; continue; }
+    if (mp?.switches) hit = mp.switches.map(norm).filter(n => sw.has(n));
     if (!hit.length) { net.unattributed.push({ file: h.file, head: h.head, lines: h.lines.length, at: h.at }); continue; }
     const ons = hit.filter(n => sw.get(n)?.on);
     if (!ons.length) { net.dropped.offHunks++; continue; }
@@ -234,10 +239,10 @@ export function releaseSw(prev: string, rel: string): SwInfo {
   for (const k of Object.keys(swAt(prev))) { const n = norm(k); if (n && !sw.has(n)) sw.set(n, { id: keyName(k), on: false }); }
   return sw;
 }
-export function netDiff(base: string, rel: string, sw: SwInfo): Net {
+export function netDiff(base: string, rel: string, sw: SwInfo, hmap: HunkMap[] = []): Net {
   const memo = new Map<string, string[]>(), named = namedSwitches(sw, new Map());
   const fileRefs = (f: string) => { let v = memo.get(f); if (!v) { try { v = named(show(rel, f)); } catch { v = []; } memo.set(f, v); } return v; };
-  return classify(parseDiff(git(['diff', '-w', '-U0', base, rel, '--', ...SRC])), sw, fileRefs);
+  return classify(parseDiff(git(['diff', '-w', '-U0', base, rel, '--', ...SRC])), sw, fileRefs, hmap);
 }
 // a ours-map entry turns one verdict row into rows for the exact switch ids it proves, at the entry's level and build; a mapped row
 // proves only those ids (its family name, "fireclip" or an off arm's "showerpeeplan-off", credits nothing)
@@ -259,7 +264,7 @@ export function gather(tag: string, prevArg?: string, relArg?: string): Inputs {
     if (!since.has(sha)) { let r: Set<string> | null = null; try { r = new Set(netDiff(sha, rel, sw).on.keys()); } catch { /* unknown commit */ } since.set(sha, r); }
     return since.get(sha)!;
   };
-  return { tag, switches: listChanged(prev, rel), net: netDiff(prev, rel, sw), commits: history(prev, rel), contributor, ours,
+  return { tag, switches: listChanged(prev, rel), net: netDiff(prev, rel, sw, load<HunkMap[]>(`${tag}-hunk-map.json`, [])), commits: history(prev, rel), contributor, ours,
     manual: { ...load<Manual>('manual-items.json', { items: [] }), items: forTag(load<Manual>('manual-items.json', { items: [] }).items as any[], tag) as any },
     proofs: forTag(load<(Proof & { release?: string })[]>(`${tag}-open-proofs.json`, []), tag), acceptances: forTag(load<(Acceptance & { release?: string })[]>('acceptances.json', []), tag), changedSince };
 }
