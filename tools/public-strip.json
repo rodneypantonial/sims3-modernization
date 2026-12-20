@@ -53,7 +53,7 @@
       ],
       [
         "agent scratch folder",
-        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news)\\.ts$)"
+        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news|selftest-scope-guard)\\.ts$)"
       ]
     ]
   },
@@ -286,23 +286,6 @@
       ]
     },
     {
-      "file": "tools/selftest-pure.txt",
-      "replace": [
-        [
-          "^tools/harness/repro-gif\\.ts TIMING\\r?\\n",
-          ""
-        ],
-        [
-          "^tools/mts-helper/.*\\r?\\n",
-          ""
-        ],
-        [
-          "^[.]claude/hooks/night-ask-guard[.]ts SLOW\\r?\\n",
-          ""
-        ]
-      ]
-    },
-    {
       "file": "docs/index.md",
       "replace": [
         [
@@ -364,14 +347,6 @@
         [
           "anim_m98_impl_HandleEffect",
           "0x5835C0"
-        ],
-        [
-          "public-strip-repro-gif-1212",
-          "public-strip-1212"
-        ],
-        [
-          "repro-gif|recordGif",
-          "(held-back tool)"
         ]
       ]
     },

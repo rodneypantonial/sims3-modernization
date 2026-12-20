@@ -28,6 +28,8 @@
 import assert from 'node:assert/strict';
 import { switchDiff } from './queue-rewind.ts';
 import { mayBeStuck } from './stuck-rule.ts';
+import { venueMap, VENUE_CSV } from './sweep-venues.ts';
+import { readFileSync } from 'node:fs';
 
 export type AgRes = { ok: boolean; result?: any; error?: string };
 export type Deps = {
@@ -48,11 +50,17 @@ export type Deps = {
 export type RwOp = { code: number; why: string[] };
 export type Rw = { snapshot: () => Promise<RwOp>; rewind: () => Promise<RwOp>; quit: () => Promise<unknown> };
 export type LaneStep = { name: string; at?: 'clouded' | 'in' | 'out' | 'back'; gate?: { cmd: string; args?: any; mustMatch?: string }; cmd: string; args?: any; mustMatch?: string };
-export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
+export type SweepArgs = { world?: string; pageInS?: number; recloudS?: number; budgetS?: number; pollS?: number; maxLots?: number; onlyLots?: string[]; allLots?: boolean; forceVenues?: string[]; venueCsv?: string; laneSteps?: LaneStep[]; rewindEvery?: number; resume?: boolean; reload?: any[]; simCheck?: boolean; simSettleS?: number };
 export type LotResult = { id: string; hex: string; kind: 'PASS' | 'FAIL' | 'SKIP'; detail: string; na: number; flags: string[]; refused?: string };
 
 const CHECK = 'Ts3Fixes.Fixes.CloudedBornCheck';
 export const hexOf = (id: string) => BigInt(id).toString(16).toUpperCase().padStart(16, '0');
+// args.forceVenues (e.g. ["kGraveyard"]): lots of these venue types (args.venueCsv, else the scan CSV of sweep-venues.ts) that are NOT clouded at start join the sweep paged in, like a listed
+// onlyLots lot (a graveyard is never born: 12-05 scan, born_all_levers n, reason purchasable venue type + urnstone pin), so requireVenues is not hollow for want of a born lot
+export function forcedVenueLots(clouded: { id: string }[], vm: Map<string, string>, venues?: string[]): string[] {
+  const have = new Set(clouded.map(c => hexOf(c.id)));
+  return venues?.length ? [...vm].filter(([h, v]) => venues.includes(v) && !have.has(h.toUpperCase().padStart(16, '0'))).map(([h]) => h) : [];
+}
 // args.onlyLots (decimal or 0x hex ids): sweep only these of the lots clouded at start; listed lots not clouded then are named, not run
 export function onlyFilter<T extends { id: string }>(clouded: T[], only?: string[]): { lots: T[]; missing: string[] } {
   if (!only) return { lots: clouded, missing: [] };
@@ -190,6 +198,12 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
     const l = lots.result.find((x: { id: unknown }) => hexOf(String(x.id)) === hexOf(m));
     if (l) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); }
   }
+  if (a.forceVenues?.length) {
+    const forced = forcedVenueLots(only.lots, venueMap(readFileSync(a.venueCsv ?? VENUE_CSV, 'utf8'), world), a.forceVenues);   // the CSV venueGated joins (Egypt: matrix CSV)
+    let n = 0;
+    for (const h of forced) { const l = lots.result.find((x: { id: unknown }) => hexOf(String(x.id)) === h.toUpperCase()); if (l && !only.lots.some(x => hexOf(x.id) === hexOf(String(l.id)))) { only.lots.push({ id: String(l.id), hh: l.household, name: nameCount.get(String(l.name)) === 1 ? l.name : undefined }); pagedIn.add(String(l.id)); n++; } }
+    d.out(`sweep forceVenues ${a.forceVenues.join(',')}: ${forced.length} not clouded at start, ${n} in the world joined paged in`);
+  }
   const todo = only.lots.filter(l => !seen(l.id)).slice(0, a.maxLots ?? only.lots.length);
   const resumed = !prev ? '' : prev.open ? 'resumed after crash' : `resumed after ${prev.resume ? 'a failed rewind' : 'a stop'}`;
   d.out(`sweep ${world}: ${lots.result.length} lots, ${clouded.length} clouded at start${prev ? `, ${clouded.length - todo.length} done before (${resumed})` : ''}${todo.length < clouded.length && !prev ? `, first ${todo.length} swept (maxLots or onlyLots)` : ''}, active household ${activeHh ?? 'unknown'}`);
@@ -324,7 +338,11 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (!ans) return mk('FAIL', `re-cloud stalled: still running after ${recloudMs / 1000} s`);
       if (/^recloud: REFUSED/.test(ans)) return mk('SKIP', `re-cloud refused (RecloudDecide): ${one(ans.slice(17))}`);
       if (festivalRefused(ans)) return mk('SKIP', `re-cloud refused (festival lot, docs/370 §161 M4): ${one(ans.slice(9))}`);
-      if (refusedSkip(ans)) return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
+      if (refusedSkip(ans)) {
+        // a refusal comes before any drop: a "recloud out" line of this lot after the ask means the lot left despite it
+        if (d.logSince(fromB).includes(`recloud out lot=0x${hex}`)) return mk('FAIL', `re-cloud refused but the lot was dropped: ${one(ans.slice(9))}`);
+        return mk('SKIP', `re-cloud refused (by design): ${one(ans.slice(9))}`);
+      }
       if (refusedTransient(ans)) {
         refNote = refusalReason(ans);
         if (!isRetry) return 'retry';
@@ -393,6 +411,10 @@ async function selfTest() {
   const of = onlyFilter([{ id: '255' }, { id: '12566732157936628144' }, { id: '7' }], ['0x00000000000000FF', '0xAE660050F54A71B0', '0x0000000000000100']);
   assert.deepEqual([of.lots.map(l => l.id), of.missing], [['255', '12566732157936628144'], ['0x0000000000000100']]);
   assert.equal(onlyFilter([{ id: '1' }]).lots.length, 1);
+  { const vm = new Map([['00000000000000A1', 'kGraveyard'], ['00000000000000A2', 'kGraveyard'], ['00000000000000B1', 'kBeach']]);   // forceVenues: only not-clouded lots of the named types
+    assert.deepEqual(forcedVenueLots([{ id: '161' }], vm, ['kGraveyard']), ['00000000000000A2']);
+    assert.deepEqual(forcedVenueLots([], vm, ['kBeach']), ['00000000000000B1']);
+    assert.deepEqual(forcedVenueLots([], vm), []); }
   assert.match('sweep onlyLots: 3 listed, 2 clouded at start, not clouded: 0x0000000000000100', /^sweep onlyLots: \d+ listed, [1-9]\d* clouded at start/);
   // regexes on real line shapes (CloudedBorn.cs CbFinish, CloudedRecloud.cs RcFinish)
   const pin = '12:00:01 cloudedborn: pagein lot=0x00000000000000FF why=recloud-in rc=0 ms=12.5 passes=2 objects=40 vanilla=40 random=0 worth=100 vanilla-worth=100 census=equal';

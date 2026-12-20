@@ -87,7 +87,8 @@ export function ruleFeatures(src: string): string[] {
 
 // ---- sweep queues -----------------------------------------------------------------------------------------------------------
 export type Swept = Record<string, string[]>;   // worldKey -> queue ids sweeping it
-export const SWEEP_QUEUE_RE = /^clouded-(sweep|worlds-sweeps)/;
+// current census queues count as sweeps too (the 12-18 archive of clouded-sweep-a / -allworlds left 11 worlds "unswept" while rc1219-census-* sweep them)
+export const SWEEP_QUEUE_RE = /^(clouded-(sweep|worlds-sweeps)|rc1219-(census|[A-C])-|ol-clouded-sweep|clouding-gap-tests)/;
 export function defaultQueues(files: string[]): string[] {
   return files.filter(f => f.endsWith('.json') && SWEEP_QUEUE_RE.test(f) && !/smoke|rerun/.test(f)).map(f => f.replace(/\.json$/, '')).sort();
 }
@@ -232,6 +233,7 @@ function selfCheck() {
   assert.deepEqual(ruleFeatures("export const PIN_CLASSES = new Set(['Bed', 'Crib',\n 'Counter']);\nexport const OWNABLES = ['Vehicle'];\nexport const PURCHASABLE = new Set(['kBeach']);"), ['pin:Bed', 'pin:Counter', 'pin:Crib', 'pin:Vehicle', 'venue:kBeach']);
   // queues: default set drops smoke / rerun; swept from repros, smoke repro ignored
   assert.deepEqual(defaultQueues(['clouded-sweep-a.json', 'clouded-sweep-sv-smoke-1.json', 'clouded-worlds-sweeps-x-rerun1.json', 'other.json', 'clouded-worlds-sweeps-y.json']), ['clouded-sweep-a', 'clouded-worlds-sweeps-y']);
+  assert.deepEqual(defaultQueues(['rc1219-census-ap-rb.json', 'rc1219-census-vac-rerun1-1219.json', 'rc1219-B-ss-rcfold.json', 'ol-clouded-sweep-rc1219-rerun1-1218.json', 'clouding-gap-tests-rc1219d-1219.json', 'rc1219-pwguard-rerun1.json', 'rc1219-school-rcfold.json', 'clouded-census-1204.json']), ['clouding-gap-tests-rc1219d-1219', 'rc1219-B-ss-rcfold', 'rc1219-census-ap-rb']);
   const rw = sweepWorlds([{ id: 'r-a', steps: [{ cmd: 'load_world', args: { file: 'X.world' } }, { cmd: 'clouded_sweep', args: { file: 'A.world' } }] }, { id: 'r-smoke', steps: [{ cmd: 'clouded_sweep', args: { file: 'B.world' } }] }]);
   assert.deepEqual([...rw], [['r-a', 'a']]);
   const sw = sweptOf([{ id: 'q1', jobs: [{ run: { repro: 'r-a' } }, { run: { repro: 'nope' } }] }], rw);
