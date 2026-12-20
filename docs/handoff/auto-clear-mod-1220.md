@@ -526,3 +526,26 @@ Backup of the State 14 copy: `~/.claude/trial-mods/auto-clear-1220-backup-state1
 | `autoswap` | 1 of 1: the running session kept the old copy after 20 s, a turn, `/clear` and a second session in the folder, and took the new one with `/reload-plugins` |
 
 **Open:** the live session in the main checkout keeps the State 14 mod until `/reload-plugins` or a restart (not tested in that session). `/auto-clear status` does not show the version. Leftovers as in State 17: a guard refuses deletes by agents.
+
+## State 19: hard limit BUILT, unit tests only, NOT run live (nineteenth agent, stopped at the context limit, 2026-12-20)
+Branch `feature/auto-clear-hard-limit-1220`. Setting `AUTO_CLEAR_HARD_TOKENS`, default 180000. Below it nothing is meant to change.
+- Cause of the postpones: every `prompt.submit`, agent notifications included, and every foreign main turn called `foreign()`, which ended the attempt and started the 10 min pause.
+- At the hard limit: READY, checks, clear, no countdown. Retry pause at most 60 s. No HOLD: an open question goes into the file and into the `/handoff` arguments.
+- A message that comes in meanwhile is written to `auto-clear/held-<session>.json`, dropped from the old conversation, added to "## Arrived late" of the handoff, and sent as its own prompt after the `/handoff` turn (or to the old conversation when there is no clear).
+- A slash command, a picture, or a failed write passes as before and postpones the clear. A half-typed prompt holds it.
+- Tests: `tests/hard-limit.test.ts`, 24 of 24 in all pass. `claude plugin validate` passes.
+
+**Next:** `tsc`; live in a throwaway config folder (`CLAUDE_CONFIG_DIR`). Idea: a small fake API server through `ANTHROPIC_BASE_URL` that reports 190k tokens, so no login is needed. Prove: a message typed in the handoff turn, an agent report in it,
+`/auto-clear status` in it, Enter while the clear is pending, Esc in the handoff turn with a kept message (the engine may refuse it until the next input), and that `drop` really keeps a task notification out.
+
+## State 20: hard limit run live, one fault fixed (twentieth agent, 2026-12-20)
+- Driver: `tools/claude-clear-probe/driver/hard.ts <case> <new-run-folder> <mod-copy>`: throwaway `CLAUDE_CONFIG_DIR` and project, a fake API on localhost that reports the token counts, a stub for the auto-handoff hook. No login, no real tokens. About 30 s a case, five at once work. Run it from a scratch copy with `npm i`.
+- Fault found live: the engine puts a dropped prompt back into the prompt box. It counted as half-typed, so a message typed near the clear always blocked it, and Enter would have sent it twice. Now the mod empties the box, only when it holds exactly the kept text (`isSameDraft`).
+- Pass, 1 run each unless noted: `hard` (2), `during` (with the fix, 2), `paste`, `two`, `agent` (2), `pending`, `pendingend` (before the fix), `question`, `draft` (2), `soft`, `softmsg`, `softagent`, `status` (the last five before the fix), `veto` (forced failed clear), `esc`.
+- `tsc` clean, 29 of 29 unit tests. New ones: reload recovery, resend after Esc, the 60 s retry, the prompt box.
+
+**Open:**
+- After Esc the engine refuses the kept message until the next input. The box is empty by then; the text is only in `auto-clear/held-<session>.json` if the session is closed first, and is sent when that session is resumed.
+- A crash between the clear and the sending: the messages are in "## Arrived late" of the handoff and in the held file, but a fresh session does not send them by itself.
+- A kept message is taken off the disk only after its submit call settles, so a crash in between can send it twice.
+- Not run live: the real auto-handoff hook with the hard limit, real model answers, a picture or a typed command in the handoff turn, the 60 s retry, a reload, several agents at once, loops that fire in the window.
