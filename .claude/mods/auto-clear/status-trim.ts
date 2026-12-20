@@ -156,7 +156,7 @@ else {
     const said = trim(resolve(arg), Number(limit) || LIMIT)
     if (said) console.log(said)
   } catch (err) {
-    console.error(`STATUS.md not trimmed: ${err instanceof Error ? err.message : err}`)
+    console.log(`STATUS.md not trimmed: ${err instanceof Error ? err.message : err}`)
     process.exitCode = 1
   }
 }

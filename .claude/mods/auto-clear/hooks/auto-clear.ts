@@ -123,7 +123,8 @@ async function trimStatus($: any): Promise<string> {
     const file = `${await $.session.root()}/STATUS.md`
     if (!(await $.fs.exists(file))) return ''
     const r = await $.process.run(['node', `${$.plugin.root}/status-trim.ts`, file], { timeoutMs: 10_000 })
-    return (r.exitCode === 0 ? r.stdout : r.stderr || 'STATUS.md not trimmed').trim().slice(0, 300)
+    // The script says everything on stdout; stderr also gets warnings of node itself.
+    return (r.stdout || (r.exitCode === 0 ? '' : `STATUS.md not trimmed: ${r.stderr}`)).trim().slice(0, 300)
   } catch (err) {
     return `STATUS.md not trimmed: ${String(err).slice(0, 200)}`
   }

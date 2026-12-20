@@ -233,3 +233,22 @@ Also to do:
 - Self-check with asserts: nothing lost across STATUS and archive, limit, Standing and After untouched, unknown layout, concurrent change, existing archive name, CRLF.
 - A short separate section in `.claude/skills/handoff/SKILL.md` (`feature/auto-handoff-v2-1220` edits that file too) and the new layout in `docs/STATUS-template.md`: new facts replace old ones in place, blocks stay short, new blocks on top.
 - Driver: one scenario with a fake oversized `STATUS.md` in the scratch folder (full cycle, trimmed), and the same file in `autocancel` (byte-identical after the cancel). Never use the real file.
+
+## State 8: STATUS.md trim built and proven live (eighth agent)
+Built as designed in State 7: `.claude/mods/auto-clear/status-trim.ts` (limit 20,000 bytes), called in `session.load` after the last check. Where State 7 differs, this section is right.
+- The third heading may be any `## After v...`, so the next release does not stop the trim. Any other `## ` heading, loose text under `## Now`, or `### YYYY-MM-DD HH:MM` times that are not newest first: nothing is changed.
+- The reason goes to stdout. The first failure run showed a Node warning from stderr instead of the reason; fixed and rerun.
+- The handoff request now tells the model to use Edit on `STATUS.md` and leave other lines alone. In the void run below Haiku tried to overwrite the file without its two oldest blocks.
+- The real `STATUS.md` still has the old layout: until it is converted, every automatic clear over 20 KB says "not trimmed: unknown layout" and leaves it alone.
+
+All runs: 2.1.353, Haiku, mode `acceptEdits`, 10 s window, scratch folder, fake 22 KB `STATUS.md`.
+
+| Scenario | Result |
+| --- | --- |
+| `autotrim`, full cycle | pass 2/2 (second on the final code): 21,963 to 18,371 bytes, 2 of 12 blocks moved, nothing lost, one clear, handoff ran, toast shown. One earlier run in mode `default` void: a permission prompt for the model's edit of `STATUS.md` held it, no countdown |
+| `autotrimcancel` | pass 1/1 for each step, before the stdout fix: Esc in the countdown, and Esc while our clear is pending: file identical, no archive, no clear |
+| `autotrimbad`, unknown layout | 2/2 cleared with the file untouched; the toast gave the right reason only after the fix, 1/1 |
+| `status-trim.ts --self-check`, `tsc`, unit test, `claude plugin validate` | pass; `tsc` rerun on the final code, unit test and validate not |
+
+Not proven: the trim timing out or `node` missing (read only); a write to `STATUS.md` in the instant between the last compare and the rename is lost; `autolate` was not rerun with the trim;
+Ubuntu and macOS; the mod with its trim in the main checkout. `tools/selftest-all.ts` does not scan `.claude/mods`, so the self-check runs only by hand. Case 10 is still open. NOT ready to install.
