@@ -96,3 +96,20 @@ Claim posted on PR #3 (issuecomment-7881481209). Source triage: `docs/handoff/re
 - Orchestrator commands (do not run here): `node tools/selftest-all.ts --base test/ea-recskip-reconcile-1220`,
   `node tools/harness/gate-check.ts --branch bugfix/recskip-reconcile2-1220 --base test/ea-recskip-reconcile-1220` (verify flags
   against its usage line first), chain start from this worktree with TS3_PROPAGATE=0.
+
+## Done 12-20 (fourth agent)
+- Queue `tools/harness/queues/clouding-recskip-reconcile2-rerun1-1220-ea.json` (generated from test/ea-recskip-reconcile-1220's
+  clouding-recskip-reconcile-1220-ea.json): jobs recskip-rec2-pickold / -fixed / -playdel, gateBranch bugfix/recskip-reconcile2-1220,
+  version `^ts3native 0\.36\.370-rk1220b `, `clouded: create-fail lot=` replaced by fix3's live=1, live=0 (now with 0x7D6F0019FAF78910,
+  extra match/noMatch case) and `recskip: pagein ... rc=-`; logRequire `recskip: random lots=3 ` : 2. `queue.ts --dry-run` exit 0.
+- Build: version 0.36.370-rk1220b; EA asi via `C:\Users\<you>\tools\msvc-dl\ea-build.bat <wt>\native\ts3native` (portable MSVC,
+  /DTS3A_TABLE), sha256 2e0209699b82...; ts3fixes with TS3_REF_DIR=<main>/game-copy/assemblies-ea169 TS3_BUILD_DIR=<wt>/build-ea169,
+  sha256 e295dc70ad6b..., refs-resolve-check 0 (run by hand with --game <main>/game-copy/assemblies-ea169). Staged in main game-copy as
+  `*.recskip-reconcile2-1220-ea169` (asi, map, ts3fixes); ini + ts3agent stay recskip-reconcile-1220-ea169. builds.json rows added.
+- Self-checks: queue.ts --self-check ok, lot-check.ts --self-test ok, repro-loop.ts --self-check PASS (repros.json), repro-wiring-selftest ok.
+  repro.ts has no self-check flag (selftest-all covers it through repro-loop.ts).
+
+## Still open
+- Native Steam-side `out/selftest.exe` (ea-build.bat) was still running at commit time (log native/ts3native/out/selftest.log);
+  check its last line / `selftest ok` before the gate; rerun once if a timing assert flakes.
+- Orchestrator: selftest-all, gate-check, chain (commands in the agent report).
