@@ -24,3 +24,18 @@ Agent stopped at the context cap before any fix; no code changed, no build, no r
 
 ## Gate paperwork still owed with the fix
 docs/405 §26 (pre-mortem + static review), PLAN.md line, fix-ledger line, rerun queue clouding-gap2-rerun7-1220.json dry run 0, detached waiter (selftest-all, gate-check --base 7e25b4215), PR #3 triage line.
+
+## rerun7 agent 1 (2026-12-20 evening): claims-tied lot-limit classified, no code yet (context cap)
+A game job ran (v036-hh-privacyshoo-ea): static work only. No code change, no build, no rerun queue.
+
+### claims-tied lot-limit line = OUR bug (perf), not the repro
+- Line: `ts3fixes: lot-limit: load lot=0x6C11001BA7277F80 ms=15135 limit-ms=15000 end=finished` (claims-tied ts3native.log 3428). Load limit `CloudedLimits.kLoadMs` (15 s of live tick time, SpiStep in CloudedSliced.cs ~360).
+- Lot: Mosquito Cove (vacant). The §187 born-second-pass feed re-clouded it at world start (log 3062, 11:48-11:50, before any repro step acted), the camera ring asked it back at once (`clouded-preload: start ... why=cam eta-s=14.8`, `frozen cancel step=drop why=pagein preload`).
+- Why 15 s: `sliced-pagein: activated ... ticks=69 ... total-ms=15087 path=limit` = 219 ms average tick. In that window (log 3087-3428) 20 `clouded: cost rcwalk-house ... n=~41300` walks sum to 9990 ms [measured, awk over the us= fields]: 10 re-cloud attempts of the feed (Frio 0x...C82372890, Wainwright 0x...CBE301160, 0x...CBF267060, 0x7D6F001A00D62480), each with TWO unsliced household walks (RcPreDecide + the full RcFacts, `walk-house` stage logged twice per attempt), then refused (`a household lives here (desim kept: far in flight 2)`, `a tied Sim routes to the lot (retry)`). Each walk is one 300-750 ms sim-thread call (RcHouseLots, CloudedRecloud.cs 774) = hitch too.
+- Root cause [verified by source]: RcOut uses the sliced walk (RcSlicedWalk, kSliceUs slices, shared by both RcFacts calls through sRcOp) only `if (stepped && RtOurs(id))` (CloudedRecloud.cs ~1455). The §187 feed goes through RcHarness("recloud:0x..") (CloudedSecondMark.cs Cb2FeedStep), so it gets no sliced walk and walks twice unsliced per attempt.
+- Proposed fix (smallest): let the feed op take the sliced walk too: condition `stepped && (RtOurs(id) || Cb2Feeding(id))` with `Cb2Feeding(id) = id == sCb2FeedLot || (sCb2Feed.Count > 0 && ... )` - check first that sCb2FeedLot is set before RcOut's first step (it is set only after RcHarness returns "begun": maybe pass a flag through RcHarness instead), and that RcStale/swGen are fine for a feed op. Behind the existing §187 feed switch (RecloudOn) - no new switch needed unless review wants one. Household: unchanged (same refusal rules, only slicing). Expect: no lot-limit at world start, 0 `stage=walk-house` lines for feed ops, `walk-sliced-end` instead. Offline test: a CloudedCore predicate for the condition + selftest case.
+- Not done: the line is NOT to be allowed via neverLogAllow (it is a real 15 s starvation).
+
+### Still open (unchanged from above)
+- claims-tied `tied-where` ERROR: Jared Frio on his own home lot after tied-clear-arm; read FarReproChecks.cs tied-where vs tied-clear-arm.
+- festival hollow, far-away hollow, destroy-gate test-only op: as the rerun6 sections above.
