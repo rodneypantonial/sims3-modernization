@@ -127,12 +127,17 @@ export function render(jobs: { job: string; rounds: Round[]; roster: string[] }[
   return L.join('\n');
 }
 
+// Positional files = every arg that is not a flag or the --log value. (The old test `i !== li + 1` dropped args[0] when there was no --log: li = -1.)
+export const reportFiles = (args: string[]) => args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1] === '--log'));
+
 if (process.argv[1]?.endsWith('fire-round-report.ts')) {
   const args = process.argv.slice(2), li = args.indexOf('--log'), log = li >= 0 ? readFileSync(args[li + 1], 'latin1') : undefined;
-  const files = args.filter((a, i) => !a.startsWith('--') && i !== li + 1);
+  const files = reportFiles(args);
   if (files.length) { console.log(render(files.map(f => ({ job: f.split(/[\\/]/).pop()!.replace(/-repro\.jsonl$/, ''), ...parseJob(f, readFileSync(f, 'utf8')) })).map(j => ({ ...j, rounds: j.rounds.map(r => ({ ...r, job: j.job })) })), log)); }
   else {
     const { strict: assert } = await import('node:assert');
+    assert.deepEqual(reportFiles(['a.jsonl', 'b.jsonl']), ['a.jsonl', 'b.jsonl'], 'no --log: both jobs read');
+    assert.deepEqual(reportFiles(['a.jsonl', '--log', 'x.log', 'b.jsonl']), ['a.jsonl', 'b.jsonl']);
     const sim = (id: string, o: any = {}) => ({ n: 'S' + id, id, in: true, sel: true, ghost: false, i: 'Idle', r: false, st: true, d: 1, ...o });
     const C = (o: any = {}) => ({ react_flee: 0, react_ring: 0, cases: 0, would: 0, near_walks: 0, normal_place: 0, clip_room: 0, clip_any: 0, snaps: 0, react_repaired: 0, react_would: 0, ...o });
     // one round as repro.jsonl rows: ticks = [{t, sims}], counters on the first and last tick

@@ -1207,7 +1207,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireNre value="True" />
     <kFireCount value="True" />
     <kFireClip value="True" />
-    <kFireClipHh value="True" />
+    <kFireClipHh value="False" />
     <kBirthdayAgers value="True" />
     <kSneakOutListener value="True" />
     <kPromCarpool value="True" />
