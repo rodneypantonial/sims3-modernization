@@ -50,3 +50,6 @@ Reasons for the changes from the first draft: (1) the fix now splits react repai
 
 ### Static review
 tools/harness (fire-watch, fire-round-report, gen-fire-rounds, profile-world and reach-check wiring, repros.json additions, one queue), ts3agent read-only fields, docs. No mod behaviour, switch or default changed; the one game write is the existing patches arm toggle, restored to ON in cleanup.
+
+## Far fallback (2026-12-20)
+The candidate decided "no flee place" 134 of 134 at 16 m. Fix on `bugfix/fireclip-flee-fallback-1220` (far bands, one attempt per Sim and fire per 5 sim-min, no snap after a stalled walk for player Sims): `docs/handoff/fireclip-flee-fallback-1220.md`. Run `v036-fireclip-smoke-1220` first (FAIL unless far / flee / ring rose), then `v036-fireclip-rounds-1220`.

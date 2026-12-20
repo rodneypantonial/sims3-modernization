@@ -265835,6 +265835,13 @@
         "note": "pin: ts3fixes counters 7980-7982 and an agent that maps them"
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "\"fireclip_react_far\":.*\"fireclip_react_memo\":",
+        "note": "pin: the far-place fallback build (counters 7983 far, 7984 memo)"
+      },
+      {
         "cmd": "start_room_fire",
         "args": {
           "status": true
@@ -268317,6 +268324,13 @@
         "note": "pin: ts3fixes counters 7980-7982 and an agent that maps them"
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "\"fireclip_react_far\":.*\"fireclip_react_memo\":",
+        "note": "pin: the far-place fallback build (counters 7983 far, 7984 memo)"
+      },
+      {
         "cmd": "start_room_fire",
         "args": {
           "status": true
@@ -270767,6 +270781,725 @@
       }
     ],
     "stepsRequire": "fire_watch>=40",
+    "cleanup": [
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "fire-clip-smoke",
+    "bug": "smoke for the fire-clip far-place fallback: does it act on this lot at all",
+    "fix": "ts3fixes FireClip.cs far bands, docs/1055",
+    "save": "Baseline-BP (home lot with a room of 2..10 tiles)",
+    "note": "Fire-clip smoke: 6 on-arm rounds (3 in the 10-tile room, 3 with fit 30), counters read at the end. Passes only when far, flee or ring rose above 0.",
+    "expect": "FAIL = the fix never acted on this lot (no far place found): triage the bands, do not run the rounds queue.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "\"fireclip_react_stay\":",
+        "note": "pin: ts3fixes counters 7980-7982 and an agent that maps them"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "\"fireclip_react_far\":.*\"fireclip_react_memo\":",
+        "note": "pin: the far-place fallback build (counters 7983 far, 7984 memo)"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "mustMatch": "\"fire_pos\":",
+        "note": "pin: agent with fire_pos"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r101"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r101"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire on r101: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full r101",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 24,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 101,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r101"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire department called r101",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r101"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 101,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r101"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r101"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r101",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r102"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r102"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire on r102: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full r102",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 24,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 102,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r102"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire department called r102",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r102"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 102,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r102"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r102"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r102",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r103"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r103"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire on r103: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "room full r103",
+        "until": {
+          "cmd": "start_room_fire",
+          "args": {
+            "status": true
+          },
+          "all": [
+            {
+              "path": "room_full",
+              "equals": true
+            },
+            {
+              "path": "room_tiles",
+              "atMost": 10
+            }
+          ],
+          "everyS": 3,
+          "maxS": 24,
+          "hollow": "the picked room is over 10 tiles or never burned in full (the 10-fire cap): no crowded way, nothing to test"
+        }
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 103,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r103"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 10
+        },
+        "waitS": 1,
+        "note": "fire department called r103",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r103"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 103,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r103"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r103"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r103",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r104"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r104"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire on r104: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 104,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r104"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire department called r104",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r104"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 104,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r104"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r104"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r104",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r105"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r105"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire on r105: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 105,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r105"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire department called r105",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r105"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 105,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r105"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r105"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r105",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fireclip": true,
+          "firecliphh": true
+        },
+        "waitS": 1,
+        "note": "arm on r106"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "clear": true
+        },
+        "waitS": 3,
+        "note": "clear r106"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": false,
+          "outside": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire on r106: the smallest indoor room (2..10 tiles) lit, household by the mailbox; fire department called after the room is proven full"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 106,
+          "arm": "on",
+          "phase": "start"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "roster at start on r106"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "max": 10,
+          "radius": 6,
+          "force": true,
+          "pick": "fits",
+          "call": true,
+          "doors": true,
+          "fit": 30
+        },
+        "waitS": 1,
+        "note": "fire department called r106",
+        "optional": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "fast"
+        },
+        "waitS": 1,
+        "note": "fast r106"
+      },
+      {
+        "cmd": "fire_watch",
+        "args": {
+          "round": 106,
+          "arm": "on",
+          "phase": "watch",
+          "everyS": 2,
+          "maxS": 45,
+          "settleS": 6,
+          "detailsEvery": 3
+        },
+        "waitS": 1,
+        "timeoutS": 200,
+        "note": "watch on r106"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal r106"
+      },
+      {
+        "cmd": "start_room_fire",
+        "args": {
+          "status": true
+        },
+        "waitS": 1,
+        "note": "fires left r106",
+        "optional": true
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "\"fireclip_react_(far|flee|ring)\":[1-9]",
+        "note": "the fix acted: far, flee or ring above 0 (else the lot has no flee place the fix can use: FAIL)"
+      }
+    ],
+    "stepsRequire": "fire_watch>=12",
     "cleanup": [
       {
         "cmd": "start_room_fire",
