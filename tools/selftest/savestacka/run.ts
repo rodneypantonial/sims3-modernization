@@ -56,6 +56,8 @@ for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrSta
   if (!b) { check(false, `${h}: body found`); continue; }
   putsInStart += [...b.matchAll(/SaveHold\.Put\(/g)].length;
 }
+// the frozen-copy overload BuApproach(Sim, Route, BuCase) wraps the case in a token for the live helper (group F2); only frozen v035/v034 copies call it
+putsInStart += [...(body(bu, 'BuApproach', /\n\s+static int BuApproach\(Sim sim, Route r, BuCase k\)/) ?? '').matchAll(/SaveHold\.Put\(/g)].length;
 check(puts === putsInStart && puts >= 7, `BlockedUse.cs: ${puts} Put calls, ${putsInStart} in Start helpers`);
 // each End helper drops
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
