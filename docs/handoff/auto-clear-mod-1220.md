@@ -1,0 +1,84 @@
+# Handoff: auto-clear mod (safe "/clear then /handoff"), 2026-12-20
+
+Branch `feature/auto-clear-mod-1220`, from master ae1e025c60. **Nothing is built or tested yet.** The first agent spent its
+context on reading (the skill list and API types are large) and stopped at the 120k line. This file holds what it learned and a design.
+The task brief (parts 1 to 3, tests 1 to 10) is in the main session's launch prompt; pass it on again with this file.
+
+Labels: [read] = read in our code or on disk. [docs] = stated by the Claude Code 2.1.353 type file, not yet tried. [idea] = design choice.
+
+## Facts
+
+### Auto-handoff hook (`.claude/hooks/auto-handoff.ts`)
+- [read] `scan(path)` reads one transcript only, so loops and agents from before an earlier `/clear` are lost. Confirmed cause.
+- [read] `render()` prints the false heading "session-only; they die on /clear" and cuts output to 80 lines. Long loop prompts are one line each.
+- [read] It is wired to SessionEnd and SessionStart in `.claude/settings.json`, not to Stop. It only writes when the transcript folder is `MAIN_SLUG`.
+- [docs] Stop input has `session_crons` (`id`, `schedule`, `recurring`, `prompt` cut at 1,000 characters with a `... [+N chars]` marker) and
+  `background_tasks` (`id`, `type` such as `subagent` or `shell`, `status`, `description`). Both are optional fields: absent is not the same as empty.
+- [docs] A subagent's hook input carries `agent_id`; the main thread's does not.
+- [read] Recent main transcripts are 1 to 2 MB, the largest old one is 84 MB. Scan time on Stop is not measured.
+- [read] `~/.claude/sessions/<pid>.json` holds `pid`, `sessionId`, `kind`, `entrypoint`, `cwd`, `status`. The folder also holds `.key` files: never open those.
+
+### Orchestrator guard
+- [read] At 180k the main session loses only Agent and SendMessage (by day). Write and Edit on `STATUS.md` at the repo root and on the
+  memory folder go through the normal main rules, which allow them. Read of a file over 200 lines needs `limit` <= 200.
+- So the handoff prompt must ask for Read/Write/Edit on those files only: no Agent, no Bash. Not yet proven by piping JSON through the guard.
+
+### Mod API (all [docs]; grep the type file for the name)
+- `turn.start` / `turn.complete`: `agentId` is absent on the main loop. `turn.complete` has `answer`, `turnId`, `isAborted`, `reason`.
+- `$.session.usage()` gives `context.tokens`. `$.session.info()` gives `transcriptPath` and `state` (`busy`, `waiting`, `idle`).
+- **`busy` also covers a running background agent**, so `busy` must not block the clear. Track main turns with `turn.start`/`turn.complete`; use `state` only for `waiting`.
+- `classic.Stop` is hookable and carries the same input as the Stop hook: the mod can read the live crons and tasks directly.
+- `prompt.submit` has `origin.kind` (`composer`, `task-notification`, `scheduled-trigger`, `plugin` with `name`, ...).
+- `prompt.edit` fires on each edit of the draft; `$.prompt.read()` returns the draft. `session.stop` is Esc or Ctrl+C.
+- `$.prompt.submit({ text })` starts its own turn once idle and resolves when that turn starts. Never await it inside a turn hook (it hangs).
+- `$.command.run({ command, args })` is **queued until the session is idle**. It rejects inside a hook the turn waits on, so call it from a `$.clock.after` timer.
+  Open question: does "idle" wait for background agents? Test 7 answers it. Fallback allowed by the brief: `$.session.load({ messages: [] })`.
+- `session.load` fires before a clear; returning `{ skip: reason }` without `next` vetoes it. A guard that throws is skipped, so it needs `.catch`.
+- After `/clear`: `session.end` with `reason: 'clear'`, and **no** `session.start`. `classic.SessionStart` has `source: 'clear'`.
+- `$.ui.toast(text, { timeoutMs })`, `$.ui.status(text)`, `$.ui.log(text)`, `$.env.get`, `$.fs.read/write/stat/exists`, `$.clock.now/after/every`.
+- A module that reloads loses its variables and timers, the veto included.
+
+## Design [idea]
+
+### Part 1, hook
+1. `scan(path, seed?)`: start the maps with the open agents and loops saved earlier, so notifications and `CronDelete` in the new transcript close them by id.
+2. Save them in `auto-handoff-state.json` next to `auto-handoff.md`: owner session id, open agents, loops with the full prompt, last live lists.
+   Apply the secret filter to what is written there too.
+3. On Stop: skip if `agent_id` is set. Present live lists win: drop ids that are not live, add unknown live ones, take the full prompt from the seed
+   or transcript, and mark a prompt that is only known cut. If a list is absent, keep the guess.
+4. On SessionEnd: drop what was created before the last live list and is not in it, so an expired cron does not come back from the rescan.
+5. Second sessions in the same folder (`claude -p`, another terminal) share the slug and would overwrite the state with empty lists.
+   Write only if the state has no owner, the owner is this session, or the owner is not alive in `~/.claude/sessions`. SessionStart `clear` moves ownership to the new id.
+6. Skip the `git worktree list` work (328 worktrees) on Stop if timing is bad; measure first.
+7. Heading text: loops survive `/clear` and die when the process ends. Extend the self-check with the four cases in the brief.
+8. Add Stop to `.claude/settings.json`; mention `handoff-live.md` in `.claude/skills/handoff/SKILL.md`.
+
+### Part 2, mod (`.claude/mods/auto-clear/`, never under `~/.claude/dev-mods`)
+- Phases: `idle`, `asked`, `countdown`, `clearing`. One counter `seq` goes up on every foreign `prompt.submit`, main `turn.start`, `prompt.edit`, `session.stop` and cancel.
+- Ask: one prompt, with the live ids from the last `classic.Stop` in it, telling the model to write `memory/handoff-live.md` (fixed headings: Loops, Agents,
+  Open questions, Half-done, Next), keep one READ FIRST line for it at the top of `MEMORY.md`, and update `STATUS.md`. It must answer HOLD if a question to the user is unanswered.
+- Match the answer by `turnId`: a flag set in our own `prompt.submit` is picked up by the next main `turn.start`.
+- Checks in one function that returns a reason or nothing; run it at READY, at the end of the window, and in `session.load`. Any throw counts as a reason.
+- After `clear` resolves, compare session ids, then run `handoff` with args that name `handoff-live.md`. No main `turn.start` within a short time: visible failure notice.
+- Retry only after a later main turn and a pause of about 10 minutes, because agent notifications can start turns quickly.
+- A queued `clear` can outlive the checks (a prompt sneaks in first): the `session.load` veto is what stops that, so test it directly.
+- The veto must only touch our own clear, never a `/clear` the user types.
+
+### Part 3, test setup
+- No pseudo-console is at hand: `winpty` is not installed for Python 3.15 and a search found no `node-pty`. Options: `npm i node-pty` in the scratch folder
+  (brief allows a pseudo-console; check that a prebuilt binary exists), or a small ConPTY host in C#.
+- Strip `CLAUDE*` variables from the child's environment. User-level hooks and plugins still load there.
+- The scratch project gets its own slug under `~/.claude/projects/`: list it, and remove only that one, at the end.
+- Use a scratch copy of the hook with `MAIN_SLUG` replaced, not a new option in the real one.
+- Test 3 needs two cases: AskUserQuestion (the turn never ends), and a background agent's permission prompt while the main session is idle (`waiting`).
+- To learn if a restart is needed: start without the mod, add it, run `/reload-plugins`. Candidates [docs]: the project's `.claude/skills/<name>` folder,
+  which auto-loads plugins for every session of the repo, or a marketplace folder (changes user-level files, so the user runs that).
+
+## State of the machine at stop
+- No scratch session, no process, no temp file was made. Only this worktree and branch exist.
+- `TS3W.exe` was running at about 13:10 PHT; main claude pid 9856 was alive. Recheck both.
+
+## Next step
+Split over fresh agents: (1) part 1 with its self-check; (2) the pseudo-console plus a minimal probe mod for the two open questions
+(does `clear` run while an agent runs, does the veto hold), since they decide the design; (3) the full mod and tests 1 to 10.
+Tell each one to read this file first and to grep the type file, not page through it.
