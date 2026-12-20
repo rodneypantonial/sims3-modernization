@@ -94952,9 +94952,29 @@
         "waitS": 1,
         "max": 1500,
         "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]",
-        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild"
+        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild (rounds rule, docs/1040: a late but live Run no longer counts as failed; the 12-19 one-watchdog acceptance is undone)"
       }
-    ]
+    ],
+    "regexCases": {
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 2051 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error no HudModel; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 2, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error InvalidCastException: x at y; direct rebuild: NullReferenceException; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 1); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 2051 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 2); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 3; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)"
+        ]
+      }
+    }
   },
   {
     "id": "servicefix-check",
@@ -227918,7 +227938,7 @@
       "npcstallend",
       "npcloopexit"
     ],
-    "note": "Forced in part: the active Sim stays on a busy venue long enough for its townies to start fun loops while it is there (flag set true), then goes home, and time runs past 3 sim-hours. Off arm: npcstallend lines 'ea3h: ... -> stale local-autonomy flag' and npcstallend_why_stale_flag > 0 show the case. On arm: npcloopexit_let_through > 0 and fewer stale-flag cuts. Natural traffic decides which loops start (Hogan's has arcade / stereo / chat loops on most loads); a run with npcstallend_why_stale_flag 0 in the off arm is HOLLOW, not a pass. Rerun 2026-12-19: shorter stay (travel + 40 s at ultra), then home and 150 s; strict guard npcloopexit_let_through. npcloopexit is set per arm by the job (spool arms set {npcloopexit: false|true}); the steps do not set it (repro.ts sends a top-level \"$on\" literally, which the patches command reads as false).",
+    "note": "Forced in part: the active Sim stays on a busy venue long enough for its townies to start fun loops while it is there (flag set true), then goes home, and time runs past 3 sim-hours. Off arm: npcstallend lines 'ea3h: ... -> stale local-autonomy flag' and npcstallend_why_stale_flag > 0 show the case. On arm: npcloopexit_let_through > 0 and fewer stale-flag cuts. Natural traffic decides which loops start (Hogan's has arcade / stereo / chat loops on most loads); a run with npcstallend_why_stale_flag 0 in the off arm is HOLLOW, not a pass. Rerun 2026-12-19: shorter stay (travel + 40 s at ultra), then home and 150 s; strict guard npcloopexit_let_through. npcloopexit is set per arm by the job (spool arms set {npcloopexit: false|true}); the steps do not set it (repro.ts sends a top-level \"$on\" literally, which the patches command reads as false). Rerun 2026-12-20 (bugfix/npcstall-venue-arrive-1220): the venue is the lot of a run-time picked non-household adult (pick_sims + sim_where), travel at 1x, arrival wait up to 300 s with no sameMaxS; the Sim stays at ultra for 40 s as before. let_through >= 1 stays the only PASS proof; no retry with a second Sim (repro.ts has none): a failed arrival is HOLLOW.",
     "steps": [
       {
         "cmd": "patches",
@@ -227944,23 +227964,73 @@
         "note": "the lot the Sim starts on (its home): the arrival check below needs a different lot, or a Sim that never left would pass it"
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "pick_sims",
         "args": {
-          "lot": "visitable",
-          "autonomous": false
+          "age": "adult",
+          "count": 6,
+          "townies": true
         },
-        "mustMatch": "\"queued\":true",
-        "hollow": "no community lot the active Sim may visit was queued (visit test refused every lot, or the queue refused it)",
-        "waitS": 5,
-        "note": "lot visitable, player-directed (2026-12-19: autonomous true made SharedVisitTests refuse every lot for a selectable Sim below AutonomyLevel.Max, 'no community lot whose visit test passes'). The venue becomes the active Sim's lot (EA's getter: local autonomy for its townies); the arrival check below compares with the kept start lot, not the venue name (2026-12-19 rerun: the agent picks the lot at run time from every community lot; if none passes the FAIL names the Sim and the refusals when the agent reports them; autonomous false because the autonomous visit test refused every lot for the selectable Sim)"
+        "waitS": 1,
+        "note": "run-time pick (2026-12-20): non-household adults in the world; the venue is the lot the first one stands on now, not the nearest lot (the nearest lot was the Overlook Point Subway in rc3 rerun3 and rc4b: the Sim passed through and was home again before the arrival poll)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "picked:1"
+          },
+          "all": [
+            {
+              "path": "routing",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 40,
+          "hollow": "the picked townie kept routing for 40 s, so no lot to visit could be read"
+        },
+        "note": "wait until the picked townie stands (its lot is then stable)"
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "picked:1"
+        },
+        "keep": {
+          "venue": "lot"
+        },
+        "note": "the lot the picked townie is on now (a busy venue, or its home: either way townies stand there)"
       },
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "ultra"
+          "speed": "normal"
         },
         "waitS": 1,
-        "note": "travel at 3x: the Sim reaches the venue within a few sim-hours (rerun3: 240 s at ultra = 32 sim-h, the Sim had visited, worked and gone home asleep before the arrival check)"
+        "note": "travel at 1x: the arrival poll sees the Sim on the venue (rc4b at 3x: lot null while routing, then home again within one poll gap)"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "lot": "{{venue}}",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "hollow": "the visit to the picked townie's lot was not queued (same lot as the start lot, or the visit test refused it)",
+        "waitS": 5,
+        "note": "lot = the picked townie's lot, player-directed (autonomous true made SharedVisitTests refuse the selectable Sim); a name goes through FindLotByName: community lot -> VisitCommunityLot, home -> VisitLot"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "travel at 1x (see the pick note)"
       },
       {
         "cmd": "sim_where",
@@ -227982,10 +228052,10 @@
               "equals": true
             }
           ],
-          "everyS": 5,
-          "maxS": 120,
-          "hollow": "the active Sim never stood still on another lot than the one it started on after the queued visit (precondition: the loops start while the player is there)",
-          "sameMaxS": 45
+          "everyS": 3,
+          "maxS": 300,
+          "hollow": "the active Sim never stood still on another lot than the one it started on within 300 s at 1x after the queued visit to the picked townie's lot (precondition: the loops start while the player is there)",
+          "sameMaxS": 90
         },
         "note": "precondition: arrived on a lot other than its start lot, standing; polled every 5 s so the Sim cannot have gone home before the check"
       },
@@ -255809,7 +255879,7 @@
         "waitS": 1,
         "max": 1500,
         "note": "lost: ours, watchdog",
-        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True"
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed [1-9]\\d*, last error queued rebuild did not run in 3 task rounds; (run by the watchdog|rebuilt at once)[\\s\\S]*BuffManager True"
       },
       {
         "cmd": "reflect_call",
@@ -255897,6 +255967,18 @@
         ],
         "noMatch": [
           "buffgridtick log (rule 0): event selected age=-ms | queue age=0ms | "
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed [1-9]\\d*, last error queued rebuild did not run in 3 task rounds; (run by the watchdog|rebuilt at once)[\\s\\S]*BuffManager True": {
+        "match": [
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 2, last error queued rebuild did not run in 3 task rounds; rebuilt at once; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True"
+        ],
+        "noMatch": [
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 0; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 1); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager False"
         ]
       }
     }
@@ -256898,6 +256980,159 @@
         ],
         "noMatch": [
           "bgt_forced ab | read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-late",
+    "bug": "buffgridtick counted a late but live rebuild as failed when the sim thread was busy (250 ms real-time bound, EA rc4b smoke)",
+    "fix": "docs/1040 (rounds rule)",
+    "save": "Baseline-BP-Spring",
+    "expect": "three late changes (400 ms busy frame) each report failed +0; grid then matches with failed 0 and BuffManager True; first step reads the default back: switch True, ready True",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back: buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "sim runs 30 s so the task loop is warm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 1: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 2: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 3: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "grid after the late changes: same cells as the Sim, no failed rebuild",
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True": {
+        "match": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch True, ready True, queued 3, folded 1, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +1; switch True, ready True, queued 3, folded 0, failed 1, last error queued rebuild did not run within 250 ms",
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch False, ready True, queued 0",
+          "buffgridtick: no selected Sim; switch True, ready True, queued 0"
+        ]
+      },
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; BuffManager True"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; BuffManager True",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; BuffManager False"
         ]
       }
     }

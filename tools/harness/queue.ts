@@ -1562,6 +1562,11 @@ export function iniPinRefusals(jobs: Job[], src: string | undefined, asiVer: (pa
   });
 }
 // logForbid: { "<regex>": max lines }; failed rules as text
+// The save failure detector (SaveStackHooks.cs, docs/1041) logs "savefail: savefail_ours N savefail_game M" per save: a failed task caused
+// by a value of ours (N >= 1) is never allowed in a job that saves. A job saves with run.saveReload / matrix / saveMatrix, or a repro named *save*.
+export const SAVEFAIL_FORBID: Record<string, number> = { 'savefail_ours [1-9]': 0 };
+export const savesGame = (j: any): boolean => !!(j.saveMatrix || j.run?.saveReload || j.run?.matrix || /save/i.test(String(j.run?.repro ?? j.run?.profile?.repro ?? '')));
+export const jobLogForbid = (j: any): Record<string, number> | undefined => savesGame(j) ? { ...SAVEFAIL_FORBID, ...(j.logForbid ?? {}) } : j.logForbid;
 export function logForbidFails(text: string, forb: Record<string, number>): string[] {
   return Object.entries(forb).flatMap(([re, max]) => { const n = text.split(/\r?\n/).filter(l => new RegExp(re).test(l)).length; return n <= max ? [] : [`log /${re}/ ${n} lines (want <= ${max})`]; });
 }
@@ -1785,6 +1790,8 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
 }
 
 if (values['self-check']) {
+  // the fixtures expect the default launch; LAUNCH is read at import, so an EA machine's TS3_LAUNCH needs a clean child
+  if (process.env.TS3_LAUNCH) { const env = { ...process.env }; delete env.TS3_LAUNCH; process.exit(spawnSync(process.execPath, process.argv.slice(1), { env, stdio: 'inherit', windowsHide: true }).status ?? 1); }
   const assert = (await import('node:assert')).strict;
   { // preflight: worktree without its game-copy junction (2026-11-30 npm671 failure), missing pins, unknown repro
     const made: string[] = [], have = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok']);
@@ -2293,6 +2300,17 @@ if (values['self-check']) {
   }
   const afR = fixActivity(null, { autoff_lot_a4: 7, autoff_reasons: [0, 3] }, night[0], night[1], jobFixesCfg({ fixesOn: 'autofflot' }));
   assert.deepEqual([afR.counters, afR.lists], [{ autoff_lot_a4: { before: null, after: 7 } }, { autoff_reasons: [0, 3] }]);
+  { // savefail_ours: never allowed in a saving job (the detector's line, SaveStackHooks.cs)
+    const re = Object.keys(SAVEFAIL_FORBID)[0];
+    for (const l of ['savefail: savefail_ours 1 savefail_game 0 (session: ours 1 game 0)', 'savefail: savefail_ours 12 savefail_game 3 (session: ours 12 game 3)']) assert.ok(new RegExp(re).test(l), l);
+    for (const l of ['savefail: savefail_ours 0 savefail_game 4 (session: ours 0 game 4)', 'savefail: task=1 scope=other ours=yes why=method frames=A>B', 'savefail: savefail_ours 0 savefail_game 1 (session: ours 10 game 1)']) assert.ok(!new RegExp(re).test(l), l);
+    assert.deepEqual(logForbidFails('x\nsavefail: savefail_ours 2 savefail_game 0 (session: ours 2 game 0)', SAVEFAIL_FORBID).length, 1);
+    assert.deepEqual(logForbidFails('savefail: savefail_ours 0 savefail_game 0 (session: ours 0 game 0)', SAVEFAIL_FORBID), []);
+    for (const j of [{ run: { saveReload: ['a'] } }, { run: { matrix: ['a'] } }, { saveMatrix: {}, run: {} }, { run: { repro: 'srm3-savefail-fix' } }, { run: { profile: { repro: 'save-write-loop' } } }]) assert.deepEqual(jobLogForbid(j), SAVEFAIL_FORBID, JSON.stringify(j));
+    assert.equal(jobLogForbid({ run: { repro: 'v035-final3-smoke' } }), undefined);
+    assert.deepEqual(jobLogForbid({ run: { repro: 'x-save' }, logForbid: { '^FAIL': 0 } }), { ...SAVEFAIL_FORBID, '^FAIL': 0 });
+    assert.deepEqual(jobLogForbid({ run: { repro: 'x' }, logForbid: { '^FAIL': 0 } }), { '^FAIL': 0 });
+  }
   assert.deepEqual(callsiteLogs({ nativeLog: 'm', repros: [{ nativeLog: 'a' }, {}, { nativeLog: 'm' }] }), ['a', 'm']);
   assert.deepEqual(ruleLogs({ nativeLog: import.meta.filename, phaseLogs: ['no-such-file', import.meta.filename] }), [import.meta.filename, import.meta.filename]);
   { const f = import.meta.filename;
@@ -3058,6 +3076,12 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.match(code, /\n\s*if \(rp\) \{ log\(`REPIN: [^\n]*break; \}/, 'job loop stops at the repin boundary');
     assert.match(code, /\nif \(hookNeeded\(jobs\)\) \{ const wc = spawnSync\(process\.execPath, \[join\(ROOT, 'tools', 'harness', 'world-coverage\.ts'\), '--quiet'\][^\n]*if \(wc\.stdout\?\.trim\(\)\) log\(wc\.stdout\.trim\(\)\); \}/, 'sweep queues run world-coverage --quiet and log its diff');
     assert.ok(code.indexOf('hookNeeded(jobs)') < code.indexOf('for (const j of jobs) {', code.indexOf('hookNeeded(jobs)')), 'coverage hook runs before the first job');
+    // missing game-copy pins are waived only by --dry-run together with --no-preflight (not by --dry-run alone, never always off)
+    assert.match(code, /\nconst pinsOptional = !!values\['dry-run'\] && !!values\['no-preflight'\];/, 'pins optional only for --dry-run --no-preflight');
+    assert.match(code, /if \(!pinsOptional\) process\.exit\(2\); \}/, 'missing pins refuse the queue unless waived');
+    // the dry-run's test-audit pass gets the --only/--from slice and its exit 2 stays exit 2 unless TS3_AUDIT_EXIT=0
+    assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
+    assert.match(code, /\n\s*process\.exit\(audit\.status === 2 && process\.env\.TS3_AUDIT_EXIT !== '0' \? 2 : 0\);/, 'audit failure exits 2 unless TS3_AUDIT_EXIT=0');
     // the job's and each window's events line go through eventsLine with hollowWhy; logForbid keeps its own FAIL line
     assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
     assert.match(code, /rr\.verdict\.push\(eventsLine\(f, f\.length \? hollowWhy\(rr\.verdict\) : '', `\$\{it\.id\}: `\)\);\s*if \(f\.length\) rr\.exitCode \|\|= 1;/, 'window events line: eventsLine + hollowWhy');
@@ -4860,10 +4884,11 @@ for (const [n, j] of jobs.entries()) {
     if (ml) { row.memAtLoad = ml; row.verdict.push(`REPORT: ${memAtLoadLine(ml)}`); } else row.verdict.push('REPORT: mem@load: no diag: mem load line in the log ([MemDiag] Light off?)');
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
-  const logGone = (j.logRequire || j.logForbid) && !(row.nativeLog && existsSync(row.nativeLog));
+  const forbid = jobLogForbid(j);
+  const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));
   // log rules read every copy of the job: a save matrix restarts the game for its reloads, and the final copy only has the last
   // load (2026-11-04: the matrix phase's verdict lines were in the -matrix- copy and the rule saw 0)
-  const ruleLog = (j.logRequire || j.logForbid) ? ruleLogs(row).map(ruleLogText).join('\n') : '';
+  const ruleLog = (j.logRequire || forbid) ? ruleLogs(row).map(ruleLogText).join('\n') : '';
   if (logGone) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
   if (j.nativeRequire || j.logRequire) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
@@ -4872,8 +4897,8 @@ for (const [n, j] of jobs.entries()) {
     row.verdict.push(eventsLine(fails, fails.length ? hollowWhy(row.verdict, row.repros) : '')); // a hollow run's miss reads HOLLOW (hollowWhy)
     if (fails.length) row.pass = false;
   }
-  if (j.logForbid) {  // correctness lines that must not appear (a replay audit MISMATCH, a clone-run fault)
-    const bad = logForbidFails(ruleLog, j.logForbid);
+  if (forbid) {  // correctness lines that must not appear (a replay audit MISMATCH, a clone-run fault, savefail_ours in a saving job)
+    const bad = logForbidFails(ruleLog, forbid);
     if (!logGone) row.verdict.push(bad.length ? `FAIL: forbidden log lines: ${bad.join('; ')}` : 'PASS: no forbidden log lines');
     if (bad.length) row.pass = false;
   }

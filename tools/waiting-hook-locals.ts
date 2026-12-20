@@ -1,4 +1,4 @@
-// Unsavable hook frames (docs/1016, docs/1041, docs/51 section 872): a hook that sleeps (calls the replaced game method, which waits)
+// Unsavable hook frames (docs/1016, docs/1041, docs/51 section 873): a hook that sleeps (calls the replaced game method, which waits)
 // sits on the Sim's script stack while the game saves. A value of our own class, a compiler closure, a delegate or an enumerator
 // in that frame (local, argument or evaluation-stack value live across the call) cannot be persisted: the Sim's whole save fails.
 // This reads the built Ts3Fixes.dll (IL local signatures with compiler temporaries, parameter types, and a simulated evaluation
@@ -16,7 +16,7 @@ const arg = (n: string, d: string) => { const i = process.argv.indexOf(n); retur
 const DELEGATE_RE = /(^|[<,.])(Predicate|Func|Action|Comparison|Converter|EventHandler|MulticastDelegate|Delegate)(`\d+)?(<|$|,)/;
 const OURS_RE = /Ts3Fixes\.[^<>,\[\]\s&*]+/g;
 /**
- * Type rule (docs/51 section 872, PersistedClass.Init + Persist.GetPersistedTypeCode): a CLASS of ours has no [Persistable] and no
+ * Type rule (docs/51 section 873, PersistedClass.Init + Persist.GetPersistedTypeCode): a CLASS of ours has no [Persistable] and no
  * IPersistable, so the game refuses it; a compiler closure/iterator class, a delegate and an enumerator are refused here too; a
  * generic or array whose argument is refused is refused. Our ENUMS pass (value type: Init sets mPersistable); our STRUCTS pass but
  * their fields are checked (a field the game cannot persist is skipped by the game, a struct holding one is still refused here).
@@ -43,7 +43,7 @@ const fieldTokTypeOf = (a: Asm, f: { id: string; asm: Asm }): string => {
   // a Field row's token is 0x04000000 | (index in a.fields)+1
   return resolveFieldToken(a, 0x04000000 | (a.fields.indexOf(f as never) + 1)).type;
 };
-/** Hook shell (docs/51 section 872 I-872-5): our class derived (through our own classes) from a game class. The swap puts the game object in its place, so its instances are game objects at run time. */
+/** Hook shell (docs/51 section 873 I-873-5): our class derived (through our own classes) from a game class. The swap puts the game object in its place, so its instances are game objects at run time. */
 function shell(a: Asm, td: import('./managed-callgraph.ts').TypeDef): boolean {
   if (td.methods.some((m) => isOrigName(m.name))) return true; // swap host: its *Orig stub is replaced by the game method, so its instance is the game object
   for (let t: typeof td | undefined = td, n = 0; t && n < 20; n++) { const b = baseName(t); if (b === 'System.Object' || b === '') return false; const nx = a.types.find((x) => x.full === b); if (!nx) return !/^System\./.test(b); t = nx; }

@@ -1,4 +1,4 @@
-// Save-unsafe hook frames (tools/waiting-hook-locals.ts, docs/1041, docs/51 section 872).
+// Save-unsafe hook frames (tools/waiting-hook-locals.ts, docs/1041, docs/51 section 873).
 //  1. Planted fixture (Planted.cs, plain csc): every Bad* kind (class local, closure, delegate, enumerator, argument, evaluation-stack
 //     value, struct holding a class, generic of ours, transitive caller) must fail; Ok*/NotAHook must pass; an allow line with a proof
 //     clears AllowedLocal, one without a proof is itself an error.
