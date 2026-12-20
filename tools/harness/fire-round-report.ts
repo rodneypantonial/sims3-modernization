@@ -1,8 +1,8 @@
 // fire-round-report.ts (docs/1055): reads the <pre>-repro.jsonl of the fire-clip-rounds jobs (one file per job), applies the result rule
 // written before any run (docs/1055 "Result rule") and prints per-arm numbers plus one verdict line. Reads only.
 //   node tools/harness/fire-round-report.ts <jobA-repro.jsonl> [<jobB-repro.jsonl>] [--log ts3native.log]   (no args: selftest)
-// Stuck = standing in Fire!!! within NEAR_M of a fire (Fire!!! standing farther away also occurs in the off arm: reported, not stuck). HOLLOW = flee + ring counters (stuck-fix build) rose in < 3 clean on rounds.
-// Verdict order: INSUFFICIENT, HOLLOW, WORSE, HELPS, else NOT WORSE (no benefit seen). "RemoveFire UNTESTED" is a separate flag.
+// Stuck = standing in Fire!!! within NEAR_M of a fire (Fire!!! standing farther away also occurs in the off arm: reported, not stuck). HOLLOW = no stuck Sim and no react_would in any clean round (the case never arose); FAIL = it arose but flee + ring counters (stuck-fix build) rose in < 3 clean on rounds.
+// Verdict order: INSUFFICIENT, HOLLOW, FAIL, WORSE, HELPS, else NOT WORSE (no benefit seen). "RemoveFire UNTESTED" is a separate flag.
 // No significance claim: humans judge. Per-Sim repairs are not counted by the fix; a counter delta goes to a Sim only when exactly one
 // household Sim was in Fire!!! or routing at that tick, else "shared".
 import { readFileSync } from 'node:fs';
@@ -100,8 +100,8 @@ export function judge(all: Round[]): Verdict {
   const onDead = on.deaths + 0, offDead = off.deaths;
   if (all.length && !all.some(r => r.haveD)) verdict = 'HOLLOW (no Sim distance to a fire in any tick: the agent build lacks start_room_fire fire_pos, stuck cannot be measured)';
   else if (on.clean < MIN_CLEAN || off.clean < MIN_CLEAN) verdict = `INSUFFICIENT (clean on ${on.clean}, off ${off.clean}, need ${MIN_CLEAN} each): rerun`;
-  else if (react < 3) verdict = `HOLLOW (flee + ring rose in ${react} clean on rounds, need 3)`;
-  else if (off.would <= 0) verdict = 'HOLLOW (off rounds never showed react_would: the case never arose)';
+  else if (off.would <= 0 && on.would <= 0 && off.stuck.total <= 0 && on.stuck.total <= 0) verdict = 'HOLLOW (no Sim stuck in Fire!!! and no react_would in any clean round: the case never arose)';
+  else if (react < 3) verdict = `FAIL (the case arose: stuck s on ${on.stuck.total} off ${off.stuck.total}, react_would on ${on.would} off ${off.would}, but flee + ring rose in ${react} clean on rounds, need 3: the fix did not act)`;
   else if (onDead > offDead) verdict = `WORSE (deaths on ${onDead} > off ${offDead})`;
   else if (on.stuck.mean > 1.2 * off.stuck.mean + 2) verdict = `WORSE (mean stuck s on ${on.stuck.mean} > 1.2 x off ${off.stuck.mean} + 2)`;
   else if (on.out.median > off.out.median + 4) verdict = `WORSE (median fire-out on ${on.out.median} > off ${off.out.median} + 4 s)`;
@@ -147,8 +147,13 @@ if (process.argv[1]?.endsWith('fire-round-report.ts')) {
     // mutant: ["clean threshold dropped", "on.clean < MIN_CLEAN || off.clean < MIN_CLEAN", "false"]
     assert.match(J(mk(20, { stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 })).verdict, /^INSUFFICIENT/, '10 clean each');
     const big = (on: any, off: any) => J(mk(34, on, off));
-    assert.match(big({ stuck: 3, rep: 0, rm: 1 }, { stuck: 3, would: 1 }).verdict, /^HOLLOW \(flee \+ ring rose in 0/);
-    assert.match(big({ stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 0 }).verdict, /^HOLLOW \(off rounds/);
+    // mutant: ["fix-not-acting is a FAIL", "verdict = `FAIL (the case arose", "verdict = `HOLLOW (the case arose"]
+    assert.match(big({ stuck: 3, rep: 0, rm: 1 }, { stuck: 3, would: 1 }).verdict, /^FAIL \(the case arose.*flee \+ ring rose in 0/);
+    // would 0 with stuck Sims in the off arm is NOT hollow (react_would counts only failed EA plans)
+    assert.match(big({ stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 0 }).verdict, /^NOT WORSE/);
+    // mutant: ["never arose is HOLLOW", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 0", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 99999"]
+    const calm = job(mk(34, { stuck: 0, rep: 0 }, { stuck: 0, would: 0 })); calm.rounds.forEach(r => { r.stuckS = 0; });
+    assert.match(judge(calm.rounds).verdict, /^HOLLOW \(no Sim stuck/);
     const nod = job(mk(34, { stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 })); nod.rounds.forEach(r => (r.haveD = false)); assert.match(judge(nod.rounds).verdict, /^HOLLOW \(no Sim distance/);
     const same = big({ stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 });
     assert.match(same.verdict, /^NOT WORSE/); assert.equal(same.flags.length, 0);

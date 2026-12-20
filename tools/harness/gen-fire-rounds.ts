@@ -8,8 +8,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const PIN = {
-  // REPIN THESE TWO: set = asi / ini / ts3fixes suffix, agentSet = ts3agent suffix. They must be the NEW fireclip-stuck build (bugfix/fireclip-stuck-1220, flee / ring / stay counters)
-  // and an agent that has start_room_fire fire_pos (mods/ts3agent StoryHandlers.cs, this branch); until then the pin is rc4b and the report says HOLLOW.
+  // REPIN THESE TWO: set = asi / ini / ts3fixes suffix, agentSet = ts3agent suffix. They must be a build with the fireclip-stuck counters (flee / ring / stay, 7980-7982)
+  // and an agent with start_room_fire fire_pos (StoryHandlers.cs); the pin-guard steps of repro() fail the job in minute 1 otherwise.
+  // version: the asi of v036rc5d is the rc5c native build, unchanged, and still reports 0.36.372-v036rc4 (checked in the asi bytes); the version line alone does not tell the sets apart.
   set: 'v036rc5d-steam167', agentSet: 'v036rc5d-steam167',
   version: '0[.]36[.]372-v036rc4', versionOk: 'ts3native 0.36.372-v036rc4 2026-12-19 12:00:00',
   versionBad: ['ts3native 0.36.350-v035rc1 2026-12-19 12:00:00', 'ts3native 0.36.372-v036rc4x 2026-12-19 12:00:00', 'ts3native 0.36.371-v036rc0 2026-12-19 12:00:00'],
@@ -40,15 +41,20 @@ export function roundSteps(round: number, arm: 'on' | 'off') {
 }
 
 export function repro(job: 1 | 2) {
-  const steps = Array.from({ length: ROUNDS_PER_JOB }, (_, k) => roundSteps((job - 1) * ROUNDS_PER_JOB + k + 1, armOf(job, k))).flat();
+  const guard = [
+    { cmd: 'patches', args: {}, waitS: 1, mustMatch: '"fireclip_react_stay":', note: 'pin: ts3fixes counters 7980-7982 and an agent that maps them' },
+    { cmd: 'start_room_fire', args: { status: true }, waitS: 1, mustMatch: '"fire_pos":', note: 'pin: agent with fire_pos' },
+  ];
+  const steps = [...guard, ...Array.from({ length: ROUNDS_PER_JOB }, (_, k) => roundSteps((job - 1) * ROUNDS_PER_JOB + k + 1, armOf(job, k))).flat()];
   return {
     id: job === 1 ? 'fire-clip-rounds' : 'fire-clip-rounds-2',
     bug: 'kFireClip / kFireClipHh on household Sims in a burning small room: does the react half (a Sim stuck in Fire!!! is moved on) act, is it safe (no on-only death, no longer stuck), does it help. Result rule: docs/1055 "Result rule", read by tools/harness/fire-round-report.ts.',
     fix: 'ts3fixes FireClip.cs: fireclip / firecliphh, docs/629, docs/1055',
     save: 'Baseline-BP (home lot with a room of 2..10 tiles)',
     note: `Fire-clip rounds proof (docs/1055), job ${job} of 2: rounds ${(job - 1) * ROUNDS_PER_JOB + 1}-${job * ROUNDS_PER_JOB}, ${ROUNDS_PER_JOB / 2} per arm in ABBA order, one load per job. Per round: arm (patches runtime toggle), fires cleared, the smallest indoor room (2..10 tiles, pick fits) lit with call:false, wait until room_full (hollow otherwise), fire_watch start (roster), fire department called, fast speed, fire_watch watch (every 2 s up to ${MAX_WATCH_S} s: fires, counters, per Sim interaction / routing / standing / alive, moodlets and queue every 3rd tick), normal speed. Reads only besides the arm toggle. Report: node tools/harness/fire-round-report.ts <job1>-repro.jsonl <job2>-repro.jsonl.`,
-    expect: 'Verdict comes from fire-round-report.ts (INSUFFICIENT / HOLLOW / WORSE / HELPS / NOT WORSE), not from this job. The job itself passes when all rounds ran and the room was full every round.',
+    expect: 'Verdict comes from fire-round-report.ts (INSUFFICIENT / HOLLOW / WORSE / HELPS / NOT WORSE), not from this job. The job itself passes when all rounds ran (stepsRequire fire_watch>=40) and the room was full every round.',
     steps,
+    stepsRequire: 'fire_watch>=40',
     cleanup: [{ cmd: 'start_room_fire', args: { clear: true } }, { cmd: 'patches', args: { fireclip: true, firecliphh: true } }],
   };
 }
@@ -105,7 +111,9 @@ if (process.argv[1]?.endsWith('gen-fire-rounds.ts')) {
     console.log('gen-fire-rounds check OK');
   } else {
     const rp = resolve(ROOT, 'tools/harness/repros.json'), all: any[] = JSON.parse(readFileSync(rp, 'utf8'));
-    for (const e of [repro(1), repro(2)]) { const i = all.findIndex(x => x.id === e.id); if (i >= 0) all[i] = e; else all.push(e); }
+    // the sweep-* block must stay last (interaction-sweep-report.ts withSweepBlock): our entries sit just before it
+    const mine = [repro(1), repro(2)], rest = all.filter(x => !mine.some(m => m.id === x.id)), at = rest.findIndex(x => String(x.id).startsWith('sweep-'));
+    all.splice(0, all.length, ...rest.slice(0, at < 0 ? rest.length : at), ...mine, ...(at < 0 ? [] : rest.slice(at)));
     writeFileSync(rp, JSON.stringify(all, null, 2).replace(/\n/g, '\r\n') + '\r\n'); // repros.json is CRLF
     writeFileSync(resolve(ROOT, 'tools/harness/queues/v036-fireclip-rounds-1220.json'), JSON.stringify(queue(), null, 2) + '\n');
     console.log('wrote repros fire-clip-rounds, fire-clip-rounds-2 and the queue');
