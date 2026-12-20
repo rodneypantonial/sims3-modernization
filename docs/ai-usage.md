@@ -2947,3 +2947,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-19 | 19:45 | 5h -, 7d 41% | G | bp-bgt-other | |
 | 2026-12-19 | 19:58 | 5h -, 7d 41% | G | srm3-day-fix-removed-steam | |
 | 2026-12-19 | 20:07 | 5h -, 7d 41% | G | srm3-day-van-steam | |
+| 2026-12-20 | 07:35 | 5h -, 7d 48% | G | v036-fireclip-arms-steam | |
