@@ -1,6 +1,6 @@
 {
   "note": "EA 1.69 copy (Lenovo) of rc1219d2-fpidle-rerun1-1220 (Steam): rc1219d2 asi/ini/agent are byte-identical to rc1219d-fold-1219, so EA pins are rc1219d-fold-1219-ea169; fixes rc1219d2-fpidle-1219-ea169 (copy of steam167). Test-only. rc1219d2-fpidle rerun1 (2026-12-20): only the far-park job with a proof counter. rc1219d2-fpidle-1219 (2026-12-19, NOT RUN, ~30 game min): proves far parking runs on ts3fixes.package.rc1219d2-fpidle-1219-ea169 (merge 401741db5 had dropped FpIdle from the live IdleHook on the rc1219d line; this build restores it) and that a clouded smoke still passes. Job 1 farsim-fs10-force (parked expect fixed throws unless one forced NPC parked), job 2 Midnight Hollow clouded smoke. Correctness queue only, no timing arm. Handoff docs/handoff/rc1219d-fpidle-1219.md.",
-  "gateBranch": "ea/meteor-fpidle-1220",
+  "gateBranch": "test/ea-fpidle-rerun1-1220",
   "stopQueueOnFail": false,
   "rewind": "off",
   "agentPackage": "game-copy/ts3agent.package.rc1219d-fold-1219-ea169",
