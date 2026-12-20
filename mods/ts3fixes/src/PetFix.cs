@@ -21,7 +21,7 @@ using Sims3.SimIFace.CAS;
 namespace Ts3Fixes
 {
     // Pet fixes (docs/2038). Nine EA defects in the pet and horse code, each behind a base switch and an `...hh` switch that
-    // widens it to household, selected and unknown-scope Sims and pets. Defaults (Instantiator.cs): every base switch on; every
+    // widens it to household, selected and unknown-scope Sims and pets. Defaults in v0.3.6 (Instantiator.cs): every pet switch OFF (returned to its contributor). Originally: every base switch on; every
     // hh switch on (an EA bug fix that keeps EA's own path) except horsethrowriderhh, OFF (a balance change). simler90's core has the same code in every place [verified,
     // decompiled]. Rules: PetFixCore.cs, tools/selftest/petfix. No counters, nothing of ours saved; the numbers are
     // statics read by PetFixCheck.
