@@ -196375,8 +196375,8 @@
     "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
     "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-05). 12-20 (recskip-census2-1220): pagein/pageout/census/status steps mustMatch fail=0 / differs=0 / outstanding 0 (r1 PASSed with a refused pageout page-in, rc=-6).",
-    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "note": "NOT RUN (2026-12-05). 12-20 (recskip-census2-1220): pagein/pageout/census/status steps mustMatch fail=0 / differs=0 / outstanding 0 (r1 PASSed with a refused pageout page-in, rc=-6). 12-20 (recskip-census3-1220): pageout no longer pages in inside the same call; separate census / pagein / census steps.",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout, after the pagein that follows",
     "steps": [
       {
         "cmd": "game_state",
@@ -196648,9 +196648,34 @@
           ]
         },
         "waitS": 5,
-        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)",
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1; no page-in in the same call (r1 fix2: paged in the same tick as the destroy, census after missed it). 5 s settle for the destroy",
+        "mustMatch": "^recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1$",
+        "hollow": "pageout destroyed nothing or the record was refused (rc != 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the destroy settled: vanilla minus 1 = equal",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs after pageout (step 17)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the paged-out record back in (5 s settle: created objects join the lot list a tick later)",
         "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
-        "hollow": "the page-in after pageout was refused (rc=-6 busy: sliced born page-in in flight) or failed"
+        "hollow": "the page-in after pageout was refused or failed"
       },
       {
         "cmd": "reflect_call",
@@ -196662,7 +196687,7 @@
         },
         "note": "census after pageout + pagein settled: differs 0",
         "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
-        "hollow": "census differs on a picked lot (step 17)"
+        "hollow": "census differs on a picked lot (step 19)"
       },
       {
         "cmd": "reflect_call",
@@ -196752,6 +196777,16 @@
         "noMatch": [
           "recskip: status rows 41022 skipped 18 outstanding 1 pagedin 17 seeked 18 refused 0",
           "recskip: status rows 41022 skipped 18 outstanding 10 pagedin 8"
+        ]
+      },
+      "^recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1$": {
+        "match": [
+          "recskip: pageout lot=0x7D6F0014C9E07310 obj=0x6C110022C391FE60 class SearchLightRabbitHole rc=1"
+        ],
+        "noMatch": [
+          "recskip: pageout lot=0x7D6F0014C9E07310 obj=0x6C110022C391FE60 class SearchLightRabbitHole rc=-3",
+          "recskip: pageout none",
+          "recskip: pagein lots=3 created=1 fail=0"
         ]
       }
     }

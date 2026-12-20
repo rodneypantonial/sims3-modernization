@@ -24,7 +24,7 @@ namespace Ts3Fixes
     // "pick" (game 1, after the measuring load: 3 community lots, one with a rabbit hole; every other record object, never a
     // rabbit hole, Sim, object in use, or anything on a household / active lot), "census" (each picked lot: live record objects
     // vs vanilla minus the records not live now), "pagein" (page every picked lot's records back in), "pageout"
-    // (one object destroyed, census, paged back in), "status"; census after a page-in is a later call (objects join a tick later).
+    // (one object destroyed, census; a later "pagein" brings it back), "status"; census after a page-in is a later call (objects join a tick later).
     // Never picks a record with slotted children. Needs kCloudedRecordSkip and native RecordSkip.
     public static partial class Fixes
     {
@@ -95,10 +95,26 @@ namespace Ts3Fixes
                 lots++;
                 if (eq) equal++;
                 DiagLine("recskip: census lot=0x" + lot.ToString("X16") + " objects=" + now + " expect=" + want + (eq ? " equal" : " differs"));
+                if (!eq) RsCensusExtra(l);
             }
             string r = "recskip: census lots=" + lots + " equal=" + equal + " differs=" + (lots - equal);
             DiagLine(r);
             return r;
+        }
+
+        // differs: name the lot objects that are not records (a paged-in record under a new id shows up here)
+        static void RsCensusExtra(Lot l)
+        {
+            ulong lot = l.LotId;
+            int n = 0;
+            foreach (GameObject o in l.GetObjects<GameObject>())
+            {
+                if (o == null || o.HasBeenDestroyed || n >= 8) continue;
+                ulong id = o.ObjectId.Value;
+                if (RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(id), Hi(id)) == 1) continue;
+                n++;
+                DiagLine("recskip: census non-record lot=0x" + lot.ToString("X16") + " obj=0x" + id.ToString("X16") + " class " + o.GetType().Name);
+            }
         }
 
         static string RsPick()
@@ -168,9 +184,10 @@ namespace Ts3Fixes
                     string name = o.GetType().Name;
                     o.Destroy();
                     int rc = RecSkipNative.Out(Lo(lot), Hi(lot), Lo(id), Hi(id));
-                    DiagLine("recskip: pageout lot=0x" + lot.ToString("X16") + " obj=0x" + id.ToString("X16") + " class " + name + " rc=" + rc);
+                    string r = "recskip: pageout lot=0x" + lot.ToString("X16") + " obj=0x" + id.ToString("X16") + " class " + name + " rc=" + rc;
+                    DiagLine(r);
                     RsCensusAll();
-                    return RsPageInAll();
+                    return r;   // page-in is a later "pagein" call: paged in the same tick as the destroy, the census missed it (fix2 r1)
                 }
             }
             DiagLine("recskip: pageout none");
