@@ -143,7 +143,7 @@
       "asi": "game-copy/ts3native.asi.v036final3-1221-steam167",
       "iniBase": "game-copy/ts3native.ini.v036final3-1221-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v036final3-1221-steam167",
-      "pinReason": "ts3fixes unchanged from bugfix/buffgrid-forced-1219 (buffgridon-1219e ON); only the test agent is new: ts3agent.package.v036final3-1221-steam167",
+      "pinReason": "final3 ts3fixes (buffgridtick new rule live, ON; scriptErrorsMax 10 as in the rc5d PASS, the forced repro provokes errors on purpose): ts3agent.package.v036final3-1221-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
