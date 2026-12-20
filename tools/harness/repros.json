@@ -283805,15 +283805,62 @@
         "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:1"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 1$",
+        "note": "STRESS (labelled), gap2-rerun7: keep the lot out over the two 0:00 jumps below (no due page-in while the winter season is younger than one day)"
+      },
+      {
         "cmd": "test_env",
         "args": {
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "season": "winter"
+          "season": "winter",
+          "hour": 0
         },
         "waitS": 3,
-        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+        "note": "gap2-rerun7 jump 1 of 2 (labelled): season winter (ForceRequestSeason restarts the season, DaysElapsed 0), clock to 0:00 next day; target stays 5 (Construction) while DaysElapsed < 1 (CloudedFestivalCore.TargetSeason); read-back days_elapsed"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun7 jump 2 of 2 (labelled): season keep (no force, no restart), 0:00 the next day: winter >= 1 day old, target 4 != marker 5, kick pending while out; read-back days_elapsed >= 1"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 1
+        },
+        "waitS": 3,
+        "note": "gap2-rerun7: clock to 1:00, before the 3:00 kick"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:0"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 0$",
+        "note": "gap2-rerun7: live rule back: the kick pending pages the lot in before 3:00 (festival-due ... kick)"
       },
       {
         "cmd": "reflect_call",
@@ -283851,10 +283898,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 4
+          "hour": 4,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot (gap2-rerun7: season keep, a default summer force would move the target)"
       },
       {
         "cmd": "reflect_call",
@@ -342427,7 +342475,7 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^where: .+ on lot True lot=",
+        "mustMatch": "^as expected: where .+ on lot True lot=",
         "note": "gap2 rerun6: sim_where for the tied NPC (runtime-picked, sim_where needs a name): still on its lot right before the control re-cloud, else the control is hollow and fails here readably"
       },
       {
@@ -342717,9 +342765,9 @@
           "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
         ]
       },
-      "^where: .+ on lot True lot=": {
+      "^as expected: where .+ on lot True lot=": {
         "match": [
-          "where: Ann Bee on lot True lot=Bee Home routing False interaction none (tied-where)"
+          "as expected: where Ann Bee on lot True lot=Bee Home routing False interaction none (tied-where)"
         ],
         "noMatch": [
           "WRONG: Ann Bee on lot False lot=Central Park routing True interaction Go Here (tied-where)",
@@ -344504,6 +344552,30 @@
         "waitS": 1,
         "mustMatch": "^as expected: venue body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[0-9]+ host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away venue expect fixed\\)$",
         "note": "NEGATIVE household check inside: player 0, household held 0; one body, paged 0, failed 0"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "CLOCK JUMP 1 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "CLOCK JUMP 2 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
       },
       {
         "cmd": "recloud_free",

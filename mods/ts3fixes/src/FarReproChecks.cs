@@ -267,7 +267,7 @@ namespace Ts3Fixes
                 Lot tl = LotManager.GetLot(sFnrLot);
                 var cur = sFnrSim.CurrentInteraction;
                 bool on = tl != null && sFnrSim.LotCurrent == tl, routing = sFnrSim.SimRoutingComponent != null && sFnrSim.SimRoutingComponent.IsRouting;
-                return (on ? "where: " : "WRONG: ") + sFnrSim.FullName + " on lot " + on + " lot=" + (sFnrSim.LotCurrent != null ? sFnrSim.LotCurrent.Name : "none") + " routing " + routing + " interaction " + (cur != null ? cur.GetInteractionName() : "none");
+                return (on ? "as expected: where " : "WRONG: ") + sFnrSim.FullName + " on lot " + on + " lot=" + (sFnrSim.LotCurrent != null ? sFnrSim.LotCurrent.Name : "none") + " routing " + routing + " interaction " + (cur != null ? cur.GetInteractionName() : "none");
             }
             if (mode == "tied-recloud-arm")
             {

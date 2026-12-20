@@ -612,17 +612,23 @@ namespace Ts3Fixes
             if (to == null) return "liveaway: op REFUSED no " + (visit ? "household home" : "community lot near the viewers that EA wants more Sims on");
             List<EventCrowdCore.Cand> l = LaCands(to.GetCenterPosition(), true);
             if (l == null) return "liveaway: op REFUSED held or paced";
+            int nGone = 0, nIn = 0, nHh = 0, nGate = 0; string gate1 = null;   // gap2-rerun7: per-reason skips (diagnostic only)
             foreach (EventCrowdCore.Cand a in l)
             {
                 SimDescription d = SimDescription.Find(a.Id);
-                if (d == null || !CbOut(DsHome(d)) || (visit && (d.Household == act || FsvHhGate(d, to) != null))) continue;
+                if (d == null) { nGone++; continue; }
+                if (!CbOut(DsHome(d))) { nIn++; continue; }
+                if (visit && d.Household == act) { nHh++; continue; }
+                string g = visit ? FsvHhGate(d, to) : null;
+                if (g != null) { nGate++; if (gate1 == null) gate1 = g; continue; }
                 Sim s = LaBring(d, to, visit ? LivenessCore.AVisit : LivenessCore.AVenue, false, Vector3.Invalid);
                 if (s == null) return "liveaway: op REFUSED no hidden spot or no budget (candidates " + l.Count + ")";
                 if (visit) { sLg.K[LivenessCore.VWakes]++; sLg.Visited(a.Id, SimClock.CurrentTicks); } else sLg.Woke(a.Id, SimClock.CurrentTicks);
                 LaPush(s, to, visit ? LivenessCore.VPush : LivenessCore.FPush, visit ? LivenessCore.VPushNo : LivenessCore.FPushNo);
                 return "liveaway: op ok candidates " + l.Count + " | " + sLaLast;
             }
-            return "liveaway: op REFUSED no candidate whose home is out (candidates " + l.Count + ")";
+            return "liveaway: op REFUSED no candidate whose home is out (candidates " + l.Count + " gone " + nGone + " home-in " + nIn
+                + " household " + nHh + " gate " + nGate + (gate1 != null ? " first-gate=" + gate1 : "") + ")";
         }
 
         // G5: the Social Clubs ids, by reflection (no compile dependency). Shape [verified in the mod's decompiled source,
