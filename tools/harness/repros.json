@@ -94951,28 +94951,27 @@
         },
         "waitS": 1,
         "max": 1500,
-        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, (failed 0[;,]|failed [1-9]\\d*, last error queued rebuild did not run within 250 ms; (run by the watchdog|rebuilt at once); reuse True: rebuilds \\d+, kept \\d+, loaded \\d+, failed 0[;,])",
-        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild, or failed rebuilds of the designed 250 ms stall (last error is exactly the watchdog text or the rebuilt-at-once text, both rebuild the grid; the update did not fail, else the text would be the update error; cells bad 0 and reuse failed 0 still required; any other error text fails)"
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]",
+        "note": "moodlet grid after fast play and reload: same cells as the Sim, no failed rebuild (rounds rule, docs/1040: a late but live Run no longer counts as failed; the 12-19 one-watchdog acceptance is undone)"
       }
     ],
     "regexCases": {
-      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, (failed 0[;,]|failed [1-9]\\d*, last error queued rebuild did not run within 250 ms; (run by the watchdog|rebuilt at once); reuse True: rebuilds \\d+, kept \\d+, loaded \\d+, failed 0[;,])": {
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,]": {
         "match": [
           "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 3, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 2, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)"
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True"
         ],
         "noMatch": [
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 1); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 2, last error no HudModel; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 1; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; direct rebuild: NullReferenceException; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 2051 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True",
           "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error no HudModel; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; rebuilt at once; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 2, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
           "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error InvalidCastException: x at y; direct rebuild: NullReferenceException; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 1); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 2051 (n 42; clear 14568, load 42104, additem 3686 total), game rebuild avg 10324 (n 2); BuffManager True",
           "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 2); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)",
-          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 3; us: reuse rebuild avg 1900 (n 42)"
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 3; us: reuse rebuild avg 1900 (n 42)",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; us: reuse rebuild avg 1900 (n 42)"
         ]
       }
     }
@@ -255880,7 +255879,7 @@
         "waitS": 1,
         "max": 1500,
         "note": "lost: ours, watchdog",
-        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True[\\s\\S]*BuffManager True"
+        "mustMatch": "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed [1-9]\\d*, last error queued rebuild did not run in 3 task rounds; (run by the watchdog|rebuilt at once)[\\s\\S]*BuffManager True"
       },
       {
         "cmd": "reflect_call",
@@ -255968,6 +255967,18 @@
         ],
         "noMatch": [
           "buffgridtick log (rule 0): event selected age=-ms | queue age=0ms | "
+        ]
+      },
+      "matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed [1-9]\\d*, last error queued rebuild did not run in 3 task rounds; (run by the watchdog|rebuilt at once)[\\s\\S]*BuffManager True": {
+        "match": [
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 2, last error queued rebuild did not run in 3 task rounds; rebuilt at once; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True"
+        ],
+        "noMatch": [
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 0; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run within 250 ms; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 1); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager True",
+          "read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 7, folded 2, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; reuse True: rebuilds 7, kept 20, loaded 3, failed 0; BuffManager False"
         ]
       }
     }
@@ -256969,6 +256980,159 @@
         ],
         "noMatch": [
           "bgt_forced ab | read: buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True; BuffManager True"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ui-buffgridtick-late",
+    "bug": "buffgridtick counted a late but live rebuild as failed when the sim thread was busy (250 ms real-time bound, EA rc4b smoke)",
+    "fix": "docs/1040 (rounds rule)",
+    "save": "Baseline-BP-Spring",
+    "expect": "three late changes (400 ms busy frame) each report failed +0; grid then matches with failed 0 and BuffManager True; first step reads the default back: switch True, ready True",
+    "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "trace"
+          ]
+        },
+        "waitS": 1,
+        "max": 1500,
+        "note": "default read-back: buffgridtick ON",
+        "mustMatch": "switch True, ready True"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 30,
+        "note": "sim runs 30 s so the task loop is warm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 1: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 2: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "late"
+          ]
+        },
+        "waitS": 3,
+        "max": 4000,
+        "note": "late change 3: second change 400 ms later in the same frame folds into the queued rebuild (rounds rule: failed +0; the old 250 ms rule gave +1)",
+        "mustMatch": "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "grid"
+          ]
+        },
+        "waitS": 2,
+        "max": 1500,
+        "note": "grid after the late changes: same cells as the Sim, no failed rebuild",
+        "mustMatch": "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "release"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "rule0"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuffGridTickCheck",
+          "args": [
+            "cleanup"
+          ]
+        }
+      }
+    ],
+    "regexCases": {
+      "switch True, ready True": {
+        "match": [
+          "buffgridtick: trace on; switch True, ready True, queued 0, folded 0, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick: trace on; switch False, ready True, queued 0"
+        ]
+      },
+      "^buffgridtick late: two changes 400 ms apart in one frame, failed \\+0; switch True, ready True": {
+        "match": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch True, ready True, queued 3, folded 1, failed 0"
+        ],
+        "noMatch": [
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +1; switch True, ready True, queued 3, folded 0, failed 1, last error queued rebuild did not run within 250 ms",
+          "buffgridtick late: two changes 400 ms apart in one frame, failed +0; switch False, ready True, queued 0",
+          "buffgridtick: no selected Sim; switch True, ready True, queued 0"
+        ]
+      },
+      "buffgridtick grid: matches True \\(grid \\d+, SimInfo \\d+, Sim \\d+ buffs, cells bad 0\\); switch True, ready True, queued \\d+, folded \\d+, failed 0[;,].*BuffManager True": {
+        "match": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; reuse True: rebuilds 42, kept 145, loaded 22, failed 0; BuffManager True"
+        ],
+        "noMatch": [
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 0, failed 1, last error queued rebuild did not run in 3 task rounds; run by the watchdog; BuffManager True",
+          "buffgridtick grid: matches True (grid 5, SimInfo 5, Sim 5 buffs, cells bad 0); switch True, ready True, queued 42, folded 3, failed 0; BuffManager False"
         ]
       }
     }
