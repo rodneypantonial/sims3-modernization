@@ -1,6 +1,6 @@
 // Drives one interactive Claude Code session in a pseudo-console it owns, with the probe mod loaded.
 // Usage: node drive.ts <scenario> <run-folder>   (scenarios: see the table below; the folder is made fresh)
-import { cpSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, writeFileSync, readFileSync, existsSync, renameSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
@@ -176,6 +176,29 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await ask('/auto-clear on', false); await window(); await ask('/auto-clear off', false); await none('off')
     await ask('/auto-clear on', false) // the store is shared by all sessions of this user
   },
+  // STATUS.md over 20 KB: trimmed by the clear; then a layout the trim refuses, where the clear must still run
+  async autotrim() {
+    fakeStatus('## Standing'); await turn('Reply OK.'); await window(); const old = readStatus()
+    await until('cleared', () => clears() > 0, 60); await sleep(2000); shot()
+    const now = readStatus(), made = archives(), moved = made[0] ? readFileSync(join(cwd, '.claude', made[0]), 'utf8').replace(/^.*\n\n/, '') : ''
+    const cut = old.indexOf(moved)
+    say(`before ${old.length}, after ${now.length} (want at most 20000), archives ${made.length} (want 1), archived ${moved.length}, nothing lost: ${!!moved && cut > 0 && now === old.slice(0, cut) + old.slice(cut + moved.length)}, newest kept: ${now.includes('topic 12')}`)
+    await until('handoff turn done', () => count('turn.complete', d => /HANDOFF-RAN/.test(d.answer)) > 0, 60)
+    say(`clears ${clears()} (want 1), git sees the archive: ${execFileSync('git', ['status', '--short', '-uall'], { cwd, encoding: 'utf8' }).includes('status-archive')} (no ignore rule here)`)
+  },
+  async autotrimbad() {
+    fakeStatus('## Handoff'); await turn('Reply OK.'); await window(); const old = readStatus()
+    await until('cleared', () => clears() > 0, 60); await sleep(2000); shot()
+    say(`unknown layout: untouched ${readStatus() === old}, archives ${archives().length} (want 0)`)
+    await until('handoff turn done', () => count('turn.complete', d => /HANDOFF-RAN/.test(d.answer)) > 0, 60)
+  },
+  // Cancelled in the countdown, then with the clear already called
+  async autotrimcancel() {
+    const same = async (what: string) => { const old = readStatus(), n = clears(); p.write('\x1b'); await sleep(26000); say(`${what}: untouched ${readStatus() === old}, size ${old.length}, archives ${archives().length} (want 0), clears ${clears() - n} (want 0)`); shot() }
+    fakeStatus('## Standing'); await turn('Reply OK.'); await window(); await same('Esc in the countdown')
+    await cmd('slow', 'clear'); await ask('/auto-clear on', false); const n = calls()
+    await until('clear called', () => calls() > n, 120); await same('Esc while the clear is pending')
+  },
   async autoenv() {
     await turn('Reply OK.'); await sleep(30000)
     say(`AUTO_CLEAR=0: asks ${asks()} (want 0), clears ${clears()} (want 0)`); await type('/auto-clear status'); await sleep(2000); shot()
@@ -262,6 +285,9 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await type('draft kept', false); await cmd('clear'); await sleep(2000); await cmd('snap'); await sleep(1500)
   },
 }
+const fakeStatus = (first: string) => writeFileSync(join(cwd, 'STATUS.md'), `# Status\n\n${first}\n- Standing rule.\n\n## Now\n\n` + Array.from({ length: 12 }, (_, i) => `### 2026-01-${12 - i + 10} 10:00 UTC, topic ${12 - i}\n${`- fact ${12 - i} holds. `.repeat(110)}\n\n`).join('') + '## After v0.3.6\n- Later task.\n')
+const readStatus = () => readFileSync(join(cwd, 'STATUS.md'), 'utf8')
+const archives = () => readdirSync(join(cwd, '.claude')).filter(f => f.startsWith('status-archive'))
 const clears = () => count('session.end', d => d.reason === 'clear')
 const calls = () => count('command.run', d => d.command === 'clear' && d.origin.kind === 'plugin')
 const asks = () => count('turn.start', d => /context is nearly full/.test(d.text))

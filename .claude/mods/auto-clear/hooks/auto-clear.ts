@@ -36,6 +36,7 @@ let jobs: Job[] | null = null // null: not reported, so not known
 let isTypedClear = false // the user's own /clear is running right now
 let isPending = false // our clear is called and not settled
 let hasPassed = false // our clear went through its last check: no way back
+let trimmed = '' // what the STATUS.md trim said; empty when there was nothing to do
 let hasToldOwner = false
 let hasShownStatus = false
 let oldSession = ''
@@ -116,6 +117,18 @@ async function unsafe($: any): Promise<string> {
   return isMainTurn || seq !== seqAtSave ? 'a turn started' : ''
 }
 
+/** Moves old blocks out of STATUS.md, which the next session reads in full. Never throws: the clear goes on without it. */
+async function trimStatus($: any): Promise<string> {
+  try {
+    const file = `${await $.session.root()}/STATUS.md`
+    if (!(await $.fs.exists(file))) return ''
+    const r = await $.process.run(['node', `${$.plugin.root}/status-trim.ts`, file], { timeoutMs: 10_000 })
+    return (r.exitCode === 0 ? r.stdout : r.stderr || 'STATUS.md not trimmed').trim().slice(0, 300)
+  } catch (err) {
+    return `STATUS.md not trimmed: ${String(err).slice(0, 200)}`
+  }
+}
+
 async function ask($: any) {
   const other = await hookState($)
   if (other) {
@@ -145,7 +158,7 @@ Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, bra
 These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
-3. If STATUS.md exists in the repo root, update it briefly.
+3. If STATUS.md exists in the repo root, update it briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is (old blocks are archived for you).
 No secrets in any file. Then answer with the one word READY.
 But if you asked the user something and they have not answered yet, do none of this and answer HOLD and the open question instead.`
   $.prompt.submit({ text }).catch((err: unknown) => {
@@ -157,6 +170,7 @@ async function clear($: any) {
   phase = 'clearing'
   isPending = true
   hasPassed = false
+  trimmed = ''
   oldSession = sessionId
   status($, 'auto-clear: clearing')
   let said = ''
@@ -172,9 +186,10 @@ async function clear($: any) {
     if (phase !== 'clearing') return // cancelled, or the user's own /clear took over
     reset($, limits.retryMs)
     if (!isSame) return // the user switched the session
-    tell($, `not cleared now (${said || 'no reason given'}). Will try again later.`)
+    tell($, `not cleared now (${said || 'no reason given'}). Will try again later.${trimmed && ` ${trimmed}`}`)
     return
   }
+  if (trimmed) tell($, `cleared; ${trimmed}`)
   isArmed = false
   fails = 0
   phase = 'resuming'
@@ -297,6 +312,7 @@ export const register: Register = on => {
       const why = await unsafe($)
       if (why || phase !== 'clearing') return { skip: `auto-clear: ${why || 'cancelled'}` }
       hasPassed = true
+      trimmed = await trimStatus($) // only here: no cancel can come any more
     }
     return next(e)
   }).catch(($, e, next) => (isPending && !isTypedClear && !next.called ? { skip: 'auto-clear: its check failed' } : next(e)))
