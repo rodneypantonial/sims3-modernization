@@ -44,7 +44,7 @@ else {
     const ps = '$s=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0};'
       + '$r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=$env:DETACH_CL;CurrentDirectory=$env:DETACH_CWD;ProcessStartupInformation=$s};'
       + 'if($r.ReturnValue -ne 0){[Console]::Error.WriteLine("Create failed: "+$r.ReturnValue);exit 1};$r.ProcessId';
-    try { process.stdout.write(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 30000, env: { ...process.env, DETACH_CL: commandLine, DETACH_CWD: cwd } })); }
+    try { process.stdout.write(execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 30000, env: { ...process.env, DETACH_CL: commandLine, DETACH_CWD: cwd } })); } // selftest-pure-ok: spawn timeout option, not a clock read
     catch (e) { console.error(`detach: launch failed: ${(e as Error).message}`); process.exit(1); }
   }
 }
