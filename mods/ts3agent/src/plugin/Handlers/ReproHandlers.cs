@@ -818,11 +818,15 @@ namespace Ts3Agent
                 if (first >= 0) return NpcChoose(r, first, SimDescription.Find(Util.Picked[first]), firstWhy);
                 throw new McpException("npc_home_recloud: none of " + Util.Picked.Count + " picks is an NPC with its own home lot");
             }
-            SimDescription d = Util.FindSimDescription(a, "sim");
+            // gap2-rerun5: the Sim `choose` kept, by id. "picked:1" through FindSimDescription swaps in another pick once the chosen
+            // Sim leaves the world (its home clouded), so recloud-here hit a household Sim (gap2-destroy-gate rerun4, Artie Page).
+            SimDescription d = sNpcChosen != 0 && a.Str("sim", "").Trim() == "picked:1" ? SimDescription.Find(sNpcChosen) : Util.FindSimDescription(a, "sim");
+            if (d == null) throw new McpException("npc_home_recloud: the chosen Sim 0x" + sNpcChosen.ToString("X16") + " no longer exists");
             if (!NpcHomeOk(d, hh)) throw new McpException("npc_home_recloud: " + d.FullName + " refused (household, selectable or no own home lot)");
             Lot target = d.LotHome;
             if (phase == "recloud-here")   // docs/405 §9 destroy-gate repro: the lot the visitor stands on is dropped under it
             {
+                if (!Util.InWorldNow(d)) throw new McpException("npc_home_recloud: chosen " + d.FullName + " left the world (recloud-here has no lot under it: hollow, not a defect)");
                 target = d.CreatedSim.LotCurrent;
                 if (target == null || target.IsWorldLot || (hh != null && (target == hh.LotHome || target.Household == hh)))
                     throw new McpException("npc_home_recloud: " + d.FullName + " stands on no lot outside the household (recloud-here refused)");
@@ -834,9 +838,11 @@ namespace Ts3Agent
             return r;
         }
 
+        static ulong sNpcChosen;   // SimDescriptionId `choose` kept (0 = none yet)
+
         static Dictionary<string, object> NpcChoose(Dictionary<string, object> r, int i, SimDescription sd, string would)
         {
-            ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id);
+            ulong id = Util.Picked[i]; Util.Picked.RemoveAt(i); Util.Picked.Insert(0, id); sNpcChosen = id;
             r["chosen"] = sd.FullName; r["home"] = Util.LotName(sd.LotHome); r["homeId"] = "0x" + sd.LotHome.LotId.ToString("X16");
             if (would != null) r["would"] = would;
             return r;

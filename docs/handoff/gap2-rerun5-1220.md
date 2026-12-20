@@ -1,3 +1,20 @@
+# gap2 rerun5: agent 4 stopped at context cap (2026-12-20)
+
+DONE: destroy-gate picked-by-id (mods/ts3agent/src/plugin/Handlers/ReproHandlers.cs NpcHomeRecloud: `sNpcChosen` set in NpcChoose; phases
+recloud/recloud-here with sim "picked:1" resolve that id, never the FindSimDescription swap; recloud-here throws "left the world (... hollow)" if it is
+out). Agent NOT rebuilt yet.
+CLAIMS-TIED control (not fixed, partly traced): rerun4 claims-tied.log step 22 at 02:38:01 `recloud refused lot=0x...2890: near a household Sim`
+(ts3native.log 8027, after retries=12 waited 27 s). Household = Nick Alto only, on Villa Alto, autonomy off. Earlier refusals of 2890 said "a household
+lives here" (kOccupied ranks before kHouseholdNear in CloudedCore.cs:575), so "near" may have been true all along [inferred]; farnpc/RcRankNpc accepted it
+at 02:37:26 via RcHomeRefusal. Near = any hh.AllActors within kCldFarM 250 m (CloudedCensus.cs:28/50/398). Next: check RcHomeRefusal covers
+HouseholdNear; if yes, find what moved (household_where output is cut in the queue log: print positions); repro option: after step 17 a
+`recloud-would:<lot>` read and a re-pick when it names "near a household Sim".
+STILL TODO: festival `season=[1-4]` -> `[1-5]` (queue logRequire festival-out + its regexCase match with season=5 venue=ConstructionFestival);
+far-away other homes; golive bound `^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min`: 0 on all jobs, regexCases match
+"ts3fixes: farsimt4: golive sim=Susan Wainwright kind=3 wakes=7 held=0min onscreen=False cam=577m household=570m rfar=300m", noMatch the same with wakes=1
+held=36min (lot-limit is already a queue.ts default forbid, line 1670); then EA build, builds.ts, refs check, queue, ledger, docs, PLAN, selftest-all,
+gate, push, chain, autoshare, rc4-ea-handoff, PR #3 (all per the brief).
+
 # gap2 rerun5: agent 3, item 3 (Wainwright/Goth lot-limit loop) traced (2026-12-20)
 
 CAUSE (verified in rerun4 claims-tied ts3native.log): the SAME homewake loop, not another wake path. Its far-wake-home lines were hidden:
