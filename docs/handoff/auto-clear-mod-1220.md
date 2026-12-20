@@ -499,7 +499,7 @@ Mod code unchanged since 824da20fc6. The installed copy is untouched.
 
 Test limit: the test engine takes no new session id from a mocked `session.load`, so the mock answers `skip: 'bottom'`, which means that the mod let the clear through.
 
-**Running at this stop**, hidden, one scenario at a time, about 25 min from 09:30 UTC. `S` = `C:/Users/rodne/AppData/Local/Temp/claude/s/250455787481/scratchpad/ac17`.
+**Running at this stop**, hidden, one scenario at a time, about 25 min from 09:30 UTC. `S` = `<scratch>/ac17`.
 `S/out/chain3.txt` ends with `ALLDONE`. Order: `pcold`, `cc1`, `ccold`, `ar1`, `ca1`, `ls3`, `pc3`, `cc2`; output of each in `S/out/<name>.txt`.
 `pcold` and `ccold` use the State 14 mod and are expected to fail.
 
