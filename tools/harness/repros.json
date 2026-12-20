@@ -329448,10 +329448,27 @@
         "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
       },
       {
-        "cmd": "game_state",
-        "args": {},
-        "waitS": 130,
-        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+        "cmd": "log_match",
+        "args": {
+          "match": "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )"
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "hollow": "the venue re-cloud handed again after the save gave no answer in 600 s",
+          "progress": {"cmd": "native_log", "args": {"match": "recloud stage=census lot=0x7D6F001A00D62480"}, "maxS": 180}
+        },
+        "note": "the venue re-cloud handed again after the save answers first (rerun5: 19 retries on the busy park, its slot test kept2 ran while it still held the ep-venue queue and saw no change); out or the lot's own refusal, both after the save cut"
       },
       {
         "cmd": "set_speed",
