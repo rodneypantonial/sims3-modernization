@@ -70,7 +70,11 @@ const start = (extra: string[]) => {
 }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const screen = () => Array.from({ length: 45 }, (_, i) => term.buffer.active.getLine(term.buffer.active.baseY + i)?.translateToString(true) ?? '').filter(l => l.trim()).join('\n')
-const rows = () => existsSync(join(cwd, 'probe.log')) ? readFileSync(join(cwd, 'probe.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []
+let seen: any[] = []
+const rows = () => { // the probe rewrites the file: a read in the middle of a write keeps the last good rows
+  try { seen = readFileSync(join(cwd, 'probe.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) } catch {}
+  return seen
+}
 async function until(name: string, test: () => boolean, s = 60) {
   for (const end = Date.now() + s * 1000; Date.now() < end; await sleep(250)) if (test()) { say(`ok: ${name}`); return true }
   say(`TIMEOUT: ${name}\n${screen()}`)
@@ -136,7 +140,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await ask('Call CronList. Reply with the id and prompt of every loop it shows, and name the background agent from before the clear.')
     say(`clears ${clears()} (want 1), lost notice ${/handoff did not run/.test(screen())} (want false)`)
     say(`STATUS.md ${statSync(join(cwd, 'STATUS.md')).size} bytes, archives ${archives().length} (want 1)`)
-    await turn('Use the Bash tool to run: git log -1 . Reply with the error text if it is refused.') // the guard is on
+    await turn('Use the Bash tool to run: npm run build . Reply with the error text if it is refused.') // the guard is on
     for (const s of states()) { const j = JSON.parse(s); say(`state: session ${j.session} savedAt ${j.savedAt} live ${j.liveAt === Date.parse(j.savedAt)} loops ${JSON.stringify(j.loops.map((l: any) => [l.id, l.prompt]))} lost ${j.lostLoops.length} agents ${j.agents.length}`) }
     say(`handoff-live.md:\n${readFileSync(join(memory, 'handoff-live.md'), 'utf8')}`)
   },

@@ -281,3 +281,31 @@ Next, in this order (one scenario at a time, low priority, output to a file):
 3. `autocross`: in `probe.log`, the handoff turn after clear 1 must show `tokens` below 64000 and the turn before clear 2 above it.
 4. `autobad` and `autonohook` with the v2 stub, then `auto` once.
 5. Decide the `STATUS.md` heading risk above. Pipe the handoff turn's Read, Write and Edit calls through the orchestrator guard (never done).
+
+## State 10: hook v2, guard and token counts run live (tenth agent)
+**Ready for a first install on trial, not for unattended trust**, see the open points. Installing needs Rodney's OK. All runs: 2.1.353, Haiku, mode `acceptEdits`, scratch folder, up to three at once.
+`tsc` is clean for mod and probe, 2 unit tests and the trim self-check pass. `claude plugin validate` passes with two warnings, no author and no icon: neither matters for a local mod.
+
+Trim: with two or more blocks, every `### ` heading under `## Now` must start with `### YYYY-MM-DD HH:MM UTC`. If one does not (no time, or `PHT`), the file stays untouched and the reason is given. Tests added to the self-check.
+The real `STATUS.md` now has such headings; a copy trimmed with limit 8000 moved its two oldest blocks.
+
+| Scenario | Runs | Result |
+| --- | --- | --- |
+| `autoreal` (case 10): real hook v2, real skill, copy of the orchestrator guard, loop and agent | 3 valid, 0 void | pass 3/3 for the cycle: one clear, handoff turn done without help, one loop with the same prompt in the hook's state afterwards. In run 1 the id was also compared in the model's CronList answer. The guard refused nothing in the handoff turns |
+| `STATUS.md` trim in those runs | 3 | trimmed in 2. In run 2 Haiku had put loose text under `## Now`, so the trim refused it: file untouched, reason shown |
+| `autocross`, limit 64000 | 1 | pass: main turns 56389, 71545, 74156, CLEAR, 56996, 72361, 74803, CLEAR, 56982. The second clear is a real new crossing |
+| `autounknown` (new): the handoff turn is stopped before any figure | 1 valid, 1 void | pass: 56396, 59940, CLEAR, unknown, 57211 at limit 1000, one clear. Same scenario with the old two lines put back: a second, false clear (1/1). Void: the driver read `probe.log` in the middle of a write, fixed |
+| `autocancel` | 1 | pass, 0 clears in each of the four steps |
+| `autobad` | 1 | pass, 0 clears in each of the three steps |
+| `autotrimbad` (unknown layout) | 1 | pass: cleared, file untouched, no archive |
+
+The last step of `autoreal` (a Bash call the guard should refuse) timed out in all three runs. It used `git log`, which the guard allows; probably a permission prompt. It now uses `npm run build`, not rerun live.
+By piped JSON the guard refuses that command, and allows Read, Write and Edit of `handoff-live.md`, `MEMORY.md` and `STATUS.md` at 141k and at 185k. At 185k it refuses Agent.
+
+Not proven:
+- A live refusal by the guard in a scratch session, and a live handoff turn at 140k or more (all live limits were far lower).
+- A loop that fires around the clear: run 2 used `*/2 * * * *`, but no turn of that loop was seen in its log. Why was not checked.
+- Opus as the main model; `autonohook` on hook v2 (not run); Ubuntu and macOS; the mod in the real checkout. The trim's open points of State 8 also stand.
+
+Next: rerun `autoreal` with `CRON='*/1 * * * *'` and read why run 2 saw no tick; `autonohook`; then ask Rodney about an install in one session.
+Leftovers: `~/.claude/projects/*-scratchpad-acm-runs-*` (test sessions only) and the scratch folder; agents may not delete them.
