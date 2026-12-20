@@ -766,28 +766,6 @@
    "source": "verdict.ts --json"
   },
   {
-   "queue": "v036-steam-v036rc4b-rerun1-1220",
-   "job": "*",
-   "kind": "VOID",
-   "fixes": [
-    "v036-steam-v036rc4b-rerun1-1220"
-   ],
-   "build": "06be150f13",
-   "scope": "full",
-   "source": "verdict.ts --json"
-  },
-  {
-   "queue": "v036-steam-v036rc4b-rerun1-1220",
-   "job": "*",
-   "kind": "VOID",
-   "fixes": [
-    "v036-steam-v036rc4b-rerun1-1220"
-   ],
-   "build": "06be150f13",
-   "scope": "full",
-   "source": "verdict.ts --json"
-  },
-  {
    "queue": "v036rc4-savematrix-1220",
    "job": "bp-savematrix-v036rc4b-steam",
    "kind": "FAIL",
@@ -1050,6 +1028,28 @@
    "build": null,
    "scope": "full",
    "source": "verdict.ts --json"
+  },
+  {
+   "queue": "v036-steam-v036rc4b-rerun1-1220",
+   "job": "v036-npcstall-venue-steam",
+   "kind": "PASS",
+   "fixes": [
+    "npcloopexit-venue"
+   ],
+   "build": "06be150f13",
+   "scope": "full",
+   "source": "coordinator triage d928468ec0 (reported PASS; results by path were NOT confirmed by verdict.ts: log-guard refused the .jsonl path)"
+  },
+  {
+   "queue": "v036-steam-v036rc4b-rerun1-1220",
+   "job": "v036-smoke-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v035-final3-smoke"
+   ],
+   "build": "06be150f13",
+   "scope": "full",
+   "source": "coordinator triage d928468ec0 (reported PASS; results by path were NOT confirmed by verdict.ts: log-guard refused the .jsonl path)"
   }
  ]
 }

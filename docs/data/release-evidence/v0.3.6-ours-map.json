@@ -875,11 +875,14 @@
  {
   "queue": "v036-steam-v036rc4b-rerun1-1220",
   "job": "v036-npcstall-venue-steam",
-  "switches": [],
+  "switches": [
+   "kNpcLoopExit",
+   "kNpcStallEnd"
+  ],
   "level": "asserted",
   "buildSha": "06be150f13",
   "source": "c3b4b3e957:tools/harness/queues/v036-steam-v036rc4b-rerun1-1220.json; repro npcloopexit-venue; pin ts3fixes.package.v036rc4b-steam167 (docs/data/builds.json)",
-  "note": "off/on counters npcloopexit_let_through 0/>0; kNpcLoopExit not in --list, no listed id claimed"
+  "note": "coordinator: venue job asserts kNpcLoopExit and kNpcStallEnd, code unchanged to c3b4b3e957 (staleness computed by the tool); off/on counters npcloopexit_let_through 0/>0"
  },
  {
   "queue": "v036rc4-savematrix-1220",

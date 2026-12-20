@@ -158,12 +158,14 @@ export function swInfo(src: Record<string, string>[]): SwInfo {
   }
   return m;
 }
+// exact match wins; by containment a name that sits inside a longer contained name is dropped (kMopClaimHh must not credit kMopClaim)
+const longest = (c: string[]) => c.filter(a => !c.some(b => b !== a && b.includes(a)));
 // tokens of a text -> norm names of the switches it names (exact; containment only for names of 8+ chars)
 function namedSwitches(sw: SwInfo, memo: Map<string, string[]>) {
   const long = [...sw.keys()].filter(n => n.length >= 8);
   const hit = (t: string): string[] => {
     let v = memo.get(t);
-    if (!v) { const n = norm(t); v = !n ? [] : sw.has(n) ? [n] : n.length >= 8 ? long.filter(l => n.includes(l)) : []; memo.set(t, v); }
+    if (!v) { const n = norm(t); v = !n ? [] : sw.has(n) ? [n] : n.length >= 8 ? longest(long.filter(l => n.includes(l))) : []; memo.set(t, v); }
     return v;
   };
   return (text: string) => [...new Set((text.match(/\w+/g) ?? []).flatMap(hit))];
@@ -177,8 +179,10 @@ export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => 
     if (h.lines.every(isComment)) { net.dropped.commentLines += h.lines.length; continue; }
     net.hunks++; files.add(h.file);
     const base = h.file.replace(/^.*\//, '').replace(/\.\w+$/, '');
-    let hit = named([h.head, base, ...h.lines.filter(l => !isComment(l))].join('\n')), fileLevel = false;
-    if (!hit.length) { const r = fileRefs(h.file); if (r.length && r.length <= 3) { hit = r; fileLevel = true; } }
+    // the file name counts only when the file names at most 3 switches (Instantiator.cs wires all of them: its name is not a switch hit)
+    const fr = fileRefs(h.file);
+    let hit = named([h.head, fr.length <= 3 ? base : '', ...h.lines.filter(l => !isComment(l))].join('\n')), fileLevel = false;
+    if (!hit.length && fr.length && fr.length <= 3) { hit = fr; fileLevel = true; }
     if (!hit.length) { net.unattributed.push({ file: h.file, head: h.head, lines: h.lines.length }); continue; }
     const ons = hit.filter(n => sw.get(n)?.on);
     if (!ons.length) { net.dropped.offHunks++; continue; }
@@ -187,7 +191,13 @@ export function classify(hunks: Hunk[], sw: SwInfo, fileRefs: (file: string) => 
   net.files = files.size;
   return net;
 }
-const swAt = (ref: string) => ({ ...tunables(show(ref, 'tools/setup/build-fixes.ts')), ...Object.fromEntries(Object.entries(iniKeys(show(ref, 'native/ts3native/ts3native.ini'))).map(([k, v]) => [keyName(k), v])) });
+// ini keys join by bare key name, so only distinctive ones count: 8+ characters and used in one section (Enabled, Mode, Log, Skip are everywhere)
+export function distinctIni(ini: Record<string, string>): Record<string, string> {
+  const cnt = new Map<string, number>();
+  for (const k of Object.keys(ini)) cnt.set(norm(keyName(k)), (cnt.get(norm(keyName(k))) ?? 0) + 1);
+  return Object.fromEntries(Object.entries(ini).filter(([k]) => norm(keyName(k)).length >= 8 && cnt.get(norm(keyName(k))) === 1).map(([k, v]) => [keyName(k), v]));
+}
+const swAt = (ref: string) => ({ ...tunables(show(ref, 'tools/setup/build-fixes.ts')), ...distinctIni(iniKeys(show(ref, 'native/ts3native/ts3native.ini'))) });
 function netDiff(base: string, rel: string, sw: SwInfo): Net {
   const memo = new Map<string, string[]>(), named = namedSwitches(sw, new Map());
   const fileRefs = (f: string) => { let v = memo.get(f); if (!v) { try { v = named(show(rel, f)); } catch { v = []; } memo.set(f, v); } return v; };
@@ -360,6 +370,12 @@ function selfTest() {
   assert.equal(classify([hk('a/Solo.cs', '', 'plain();')], sw, f => refs[f] ?? []).on.get('fooon')!.fileLevel, true, 'file-level fallback marked');
   assert.equal(isTestFile('native/ts3native/crashreport-test.h') && isTestFile('x/selftest-a.ts') && isTestFile('a/b.cmd') && !isTestFile('a/Test.cs'), true);
   assert.deepEqual(parseDiff('diff --git a/f.cs b/f.cs\n--- a/f.cs\n+++ b/f.cs\n@@ -1,2 +1,1 @@ void M()\n-old\n+new\n@@ -9 +8 @@\n+x').map(h => [h.file, h.head, h.lines.join('|')]), [['f.cs', 'void M()', 'old|new'], ['f.cs', '', 'x']]);
+  // false attribution: twin token does not credit its base; a wiring file's name is no hit; generic ini keys are not switches
+  const sw2 = swInfo([{ kMopClaim: 'True', kMopClaimHh: 'True', kWiring: 'True', kA1: 'True', kB2: 'True', kC3: 'True', kD4: 'True' }]);
+  const n2 = classify([hk('x/Other.cs', '', 'if (kMopClaimHh) y();'), hk('x/Wiring.cs', 'void F()', 'z++;')], sw2, f => f === 'x/Wiring.cs' ? ['a1', 'b2', 'c3', 'd4'] : []);
+  assert.deepEqual([...n2.on.keys()], ['mopclaimhh'], 'twin token credits the twin only');
+  assert.equal(n2.unattributed.length, 1, 'file name of a file naming 4+ switches is not a hit');
+  assert.deepEqual(Object.keys(distinctIni({ '[A] Enabled': '1', '[B] Enabled': '1', '[A] Skip': '1', '[A] RetiredModules': '1' })), ['RetiredModules'], 'only distinctive ini keys');
   // a hit net item needs evidence; unattributed hunks refuse the check
   const nn = { ...noNet(), on: new Map([['buffgridtick', { id: 'kBuffGridTick', hunks: 1, fileLevel: false }]]) };
   assert.equal(evaluate({ ...base(), contributor: [c('in-game')], net: nn }).rows.some(r => r.id === 'kBuffGridTick' && r.status === 'none'), true, 'net item listed without evidence');
