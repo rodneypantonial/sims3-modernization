@@ -2168,6 +2168,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+
+- 2026-12-20 review fixes (branch bugfix/v036-review-fixes-1220, docs/handoff/save-stack-review-fixes-1220.md): four faded snaps no longer hold our objects across the fade (BuApproachRest, RaEnd, BuAfterPlan, FireReach), JigAnswer lost record, stale mutant markers in waiting-hook-locals.ts. Needs fold into the release; ts3fixes rebuild.
 - 12-20 buffgrid-rounds-1220 (bugfix/buffgrid-rounds-1220, built, NOT RUN): buffgridtick stale bound = 3 task-loop rounds instead of 250 ms real time (docs/1040 "Rounds rule", docs/51 §872 inferred); offline 68/0, mutants 8/0, EA ts3fixes `buffgrid-rounds-1220-ea169-late` 4bf2a81c built against assemblies-ea169 (adds the test-only late mode); smoke rule back to `failed 0`; queue `tools/harness/queues/v036-ea-buffgrid-rounds-1220.json` (smoke + repro ui-buffgridtick-late) chained on the EA laptop. Option for the v0.3.6 rc decision (Alienware decides), not in the rc4 kit.
 
 - 2026-12-20 unsavable hook frames, fix B (bugfix/unsavable-frames-rc4-1220, docs/handoff/unsavable-frames-rc4-1220.md): no class of ours in a local across a wait (SeatClash, NextPlan, TendSkip/ClipEngine, StairDup82, VenuePickTime), static check tools/waiting-hook-locals.ts; sets v036ufrc4-steam167/ea169 built (rc4b plus this); queue srm3-fixarm-1220 (smoke + 30 saves SvFail-fix-NN, rc4b 18 of 30), chain srm3-fixarm-1220; design docs/1016 §19; not run in game. BuRouteHook rule frames not triaged.

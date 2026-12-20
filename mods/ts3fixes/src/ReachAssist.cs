@@ -407,20 +407,57 @@ namespace Ts3Fixes
         // After the walk (or at once for a snap). True = the task goes on: failed (when given) answers "arrived".
         static bool RaFinish(Sim sim, Route failed, ReachResult res, bool walked)
         {
+            Vector3 goal, face;
+            bool setFace, fade;
+            int st = RaFinishPre(sim, failed, res, walked, out goal, out face, out setFace, out fade);
+            if (st != kFinSnap) return st == kFinYes;
+            HhSnap(sim, goal, face, setFace, fade);
+            RaSnapTail(failed, res, goal, fade);
+            return true;
+        }
+
+        // Save stack (review 2026-12-20): the faded snap sleeps, so a live caller (RaEnd) runs Pre, the snap and the tail in
+        // frames that hold the token and game values only; RaFinish above is the same three steps for the frozen copies.
+        const int kFinNo = 0, kFinYes = 1, kFinSnap = 2;  // kFinSnap: the snap to goal is due (nothing moved yet)
+
+        static int RaFinishPre(Sim sim, Route failed, ReachResult res, bool walked, out Vector3 goal, out Vector3 face, out bool setFace, out bool fade)
+        {
+            goal = face = Vector3.Invalid; setFace = fade = false;
             int[] c = PatchCounters();
             RaRestore(failed, res);
-            if (res.Step == ReachAssistCore.kKeep || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return false;
+            if (res.Step == ReachAssistCore.kKeep || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return kFinNo;
             if (res.Step == ReachAssistCore.kSnap)
             {
                 Vector3 at = sim.Position, to = new Vector3(res.Goal.x - at.x, 0f, res.Goal.z - at.z);
-                bool face = to.x * to.x + to.z * to.z > 0.0001f, fade = HhSnapSeen(sim, res.Goal);
-                HhSnap(sim, res.Goal, face ? to.Normalize() : Vector3.Invalid, face, fade);
-                c[fade ? kRaSnap : kRaSnapUnseen]++;
-                RaAnswer(failed, res.Goal);
-                RaLine(res.Head + ": " + res.Why + (fade ? ", faded" : ", unseen"));
-                RpArrived(res.Policy != null ? res.Policy.Task : ReachAssistCore.kTaskOther);
-                return true;
+                goal = res.Goal;
+                setFace = to.x * to.x + to.z * to.z > 0.0001f;
+                face = setFace ? to.Normalize() : Vector3.Invalid;
+                fade = HhSnapSeen(sim, goal);
+                return kFinSnap;
             }
+            return RaFinishWalked(sim, failed, res, walked, c) ? kFinYes : kFinNo;
+        }
+
+        static void RaSnapTail(Route failed, ReachResult res, Vector3 goal, bool fade)
+        {
+            PatchCounters()[fade ? kRaSnap : kRaSnapUnseen]++;
+            RaAnswer(failed, goal);
+            RaLine(res.Head + ": " + res.Why + (fade ? ", faded" : ", unseen"));
+            RpArrived(res.Policy != null ? res.Policy.Task : ReachAssistCore.kTaskOther);
+        }
+
+        // The live caller's end: the record is read from the token before and after the snap; a record lost to a load in
+        // between still answers "arrived" (the Sim stands on the goal).
+        static bool RaSnapTailHeld(Route failed, long h, Vector3 goal, bool fade)
+        {
+            ReachResult res = SaveHold.Get<ReachResult>(h);
+            if (res == null) { RaAnswer(failed, goal); return true; }
+            RaSnapTail(failed, res, goal, fade);
+            return true;
+        }
+
+        static bool RaFinishWalked(Sim sim, Route failed, ReachResult res, bool walked, int[] c)
+        {
             if (!walked) { c[kRaStopped]++; return false; }
             if (res.Step == ReachAssistCore.kNear)
             {
@@ -481,6 +518,33 @@ namespace Ts3Fixes
             }
 
             public static bool Finish(Sim sim, Route failed, ReachResult res) { return Finish(sim, failed, res, true); }
+
+            // The live form (RaEnd): the record stays in SaveHold, so no frame that can sleep holds it. -1 = record gone (the game's answer);
+            // else 0 / 1 = the task goes on false / true.
+            public static int FinishHeld(Sim sim, Route failed, long h, bool walked)
+            {
+                Vector3 goal, face;
+                bool setFace, fade;
+                int st = FinishPre(sim, failed, h, walked, out goal, out face, out setFace, out fade);
+                if (st != kFinSnap) return st;
+                try
+                {
+                    HhSnap(sim, goal, face, setFace, fade);
+                    return RaSnapTailHeld(failed, h, goal, fade) ? 1 : 0;
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { RaError(1, e); return 0; }
+            }
+
+            static int FinishPre(Sim sim, Route failed, long h, bool walked, out Vector3 goal, out Vector3 face, out bool setFace, out bool fade)
+            {
+                goal = face = Vector3.Invalid; setFace = fade = false;
+                ReachResult res = SaveHold.Get<ReachResult>(h);
+                if (res == null) return -1;
+                try { return RaFinishPre(sim, failed, res, walked, out goal, out face, out setFace, out fade); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { RaError(1, e); return 0; }
+            }
         }
 
         // ---- reachuse2: the tasks, point routes (RouteReach2 in BlockedUse.cs) and slot routes (BuBegin) ----

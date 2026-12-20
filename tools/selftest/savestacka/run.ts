@@ -65,6 +65,22 @@ for (const h of ['RaStart', 'JigBegin'])
 const ra = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'ReachAssist.cs'), 'utf8');
 for (const h of ['RaResolveHeld'])
   check(!own.test(body(ra, h, new RegExp(`\\n\\s+(internal |public )?static (void|long) ${h}\\(`)) ?? 'ReachResult'), `${h}: no class of ours in the frame`);
+// review 2026-12-20: the faded snaps run in frames without a class of ours (BuApproach(long), BuAfterPlan, RaEnd, FireReachResolve); Pre/Tail helpers do the case work
+const own2 = /\b(BuCase|BuExit|BuSlots|ReachResult|ReachPolicy|FireReachPolicy|SpotVerdicts)\b/;
+const fr = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'FireReach.cs'), 'utf8');
+const snapFrames: [string, string, RegExp][] = [
+  [bu, 'BuApproach(long)', /\n\s+static int BuApproach\(Sim sim, Route r, long kt\)/], [bu, 'BuAfterPlan', /\n\s+internal static RoutePlanResult BuAfterPlan\(/],
+  [bu, 'RaEnd', /\n\s+int RaEnd\(Sim sim, Route r, long h, bool walked\)/], [fr, 'FireReachResolve', /\n\s+static Route FireReachResolve\(/],
+  [ra, 'FinishHeld', /\n\s+public static int FinishHeld\(/],
+];
+for (const [src, nm, sig] of snapFrames) {
+  const b = body(src, nm, sig);
+  check(b !== null && !own2.test(b) && /\bHhSnap\(|FinishHeld\(/.test(b), `${nm}: snap frame holds no class of ours`);
+}
+check(/HhSnap\(/.test(body(bu, 'BuApproachRest', /\n\s+static int BuApproachRest\(/) ?? 'HhSnap(') === false, 'BuApproachRest: no snap inside the frame that holds the case');
+check(/HhSnap\(/.test(body(fr, 'FrSteps', /\n\s+static Route FrSteps\(/) ?? 'HhSnap(') === false && /HhSnap\(/.test(body(fr, 'FrSnapPrep', /\n\s+static bool FrSnapPrep\(/) ?? 'HhSnap(') === false, 'FrSteps / FrSnapPrep: no snap with the policy');
+check(/HhSnap\(/.test(body(ra, 'RaFinishPre', /\n\s+static int RaFinishPre\(/) ?? 'HhSnap(') === false, 'RaFinishPre: no snap with the record');
+check(/if \(j == null\) return kStEa;/.test(body(bu, 'JigAnswer', /\n\s+int JigAnswer\(/) ?? ''), 'JigAnswer: a lost record answers the game');
 // each End helper drops
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);
