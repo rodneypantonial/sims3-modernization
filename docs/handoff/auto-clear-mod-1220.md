@@ -510,3 +510,19 @@ Test limit: the test engine takes no new session id from a mocked `session.load`
 3. If all pass: back up the installed `auto-clear` folder outside `~/.claude/trial-mods/auto-clear-1220`, copy from the commit, verify by hash (the line endings may differ). If `autoswap` shows that a running session reloads by itself, not while an attempt is pending in `attempts.json`.
 
 Leftovers: the folder `S`, entries of its runs in `~/.claude/projects`, trust entries in `~/.claude.json`.
+
+## State 18: installed (eighteenth agent, 2026-12-20 09:41 UTC)
+Mod code unchanged since 824da20fc6, installed from d6520f4e7c. All 10 files match the commit by git blob hash. Real mode, 140k, main checkout only.
+Backup of the State 14 copy: `~/.claude/trial-mods/auto-clear-1220-backup-state14`. Undo: copy it back, then `/reload-plugins`.
+`claude plugin list --json` names the trial folder as `readFromFolder`. The old copy in `plugins/cache/ts3-local` is not the one read.
+
+| Live scenario (Haiku, scratch folders) | Result |
+| --- | --- |
+| `autoreal` | 1 of 1: one clear, handoff turn ran, loop live, agent result arrived after the clear, `STATUS.md` trimmed |
+| `autocancel` | 1 of 1: 0 clears for Esc, cancel, Esc while the clear is pending, off |
+| `autopauseclear` | 2 of 2. State 14 mod fails it, as expected |
+| `autopausecompact` | 2 of 2: 0 requests, 0 clears. State 14 mod fails it, as expected (1 request, 1 clear) |
+| `autolateshell` | 2 of 2: late shell id added to the file, one clear, one request |
+| `autoswap` | 1 of 1: the running session kept the old copy after 20 s, a turn, `/clear` and a second session in the folder, and took the new one with `/reload-plugins` |
+
+**Open:** the live session in the main checkout keeps the State 14 mod until `/reload-plugins` or a restart (not tested in that session). `/auto-clear status` does not show the version. Leftovers as in State 17: a guard refuses deletes by agents.
