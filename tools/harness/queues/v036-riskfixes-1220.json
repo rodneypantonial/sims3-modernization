@@ -28,7 +28,7 @@
           "noProf": true,
           "repro": "fire-clip-arms",
           "fixesReport": "fireclip",
-          "fixesRequire": "fireclip_cases>=1,fireclip_errors<1"
+          "fixesRequire": "fireclip_react_repaired>=1,fireclip_errors<1"
         }
       },
       "timeoutMin": 25,

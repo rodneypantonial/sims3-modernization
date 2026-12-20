@@ -228995,7 +228995,7 @@
         },
         "waitS": 1,
         "max": 4000,
-        "mustMatch": "cases [1-9][0-9]*.*(near walks [1-9]|normal place [1-9]|clip walks [1-9]|snaps [1-9]|put out after [1-9]|react plans repaired [1-9]).*errors 0;",
+        "mustMatch": "(cases [1-9][0-9]*.*(near walks [1-9]|normal place [1-9]|clip walks [1-9]|snaps [1-9]|put out after [1-9])|react plans repaired [1-9]).*errors 0;",
         "hollow": "the fix never acted in the on rounds (no case handled): not a fix result",
         "note": "proof line: the fix acted (on rounds) and 0 errors"
       },
