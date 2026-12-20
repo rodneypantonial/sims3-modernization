@@ -29,15 +29,15 @@ export function lintTools(root: string): string[] {
 if (process.argv[1]?.replaceAll('\\', '/').endsWith('gh-token-lint.ts')) {
   const root = join(import.meta.dirname, '..');
   if (process.argv.includes('--self-check')) {
-    assert.deepEqual(lintText("execFileSync('gh', ['pr', 'list']);"), [1]);
-    assert.deepEqual(lintText('spawnSync("gh", args, {});'), [1]);
-    assert.deepEqual(lintText("execSync(`gh pr list`);"), [1]);
-    assert.deepEqual(lintText("execFileSync('gh', a, { env: childEnv(process.env) });"), []);
+    assert.deepEqual(lintText("execFileSync('gh', ['pr', 'list']);"), [1]); // hide-ok: lint test string, not a spawn
+    assert.deepEqual(lintText('spawnSync("gh", args, {});'), [1]); // hide-ok: lint test string, not a spawn
+    assert.deepEqual(lintText("execSync(`gh pr list`);"), [1]); // hide-ok: lint test string, not a spawn
+    assert.deepEqual(lintText("execFileSync('gh', a, { env: childEnv(process.env) });"), []); // hide-ok: lint test string, not a spawn
     assert.deepEqual(lintText("const env = childEnv(process.env);\nx;\nexecFileSync('gh', a, { env });"), []);
     assert.deepEqual(lintText("// gh-token-ok: CI token\nexecFileSync('gh', a);"), []);
-    assert.deepEqual(lintText("execFileSync('gh', a); // gh-token-ok: probe"), []);
+    assert.deepEqual(lintText("execFileSync('gh', a); // gh-token-ok: probe"), []); // hide-ok: lint test string, not a spawn
     assert.deepEqual(lintText("ghDev(['pr', 'list']);"), []);
-    assert.deepEqual(lintText("execFileSync('ghost', a); execFileSync('git', ['gh']);"), []);
+    assert.deepEqual(lintText("execFileSync('ghost', a); execFileSync('git', ['gh']);"), []); // hide-ok: lint test string, not a spawn
     assert.deepEqual(lintText("a\n\n\n\n\n\nexecFileSync('gh', a);\n\n\n\n\n// gh-token-ok: too far"), [7]);
     const bad = lintTools(root);
     assert.deepEqual(bad, [], bad.join('\n'));

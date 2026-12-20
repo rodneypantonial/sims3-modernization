@@ -1,5 +1,6 @@
 // Start a long-running command outside the claude process tree, with no visible window, output to a file; prints the pid (exit 1 = launch failed).
 //   node tools/harness/detach.ts --out <file> [--cwd <dir>] -- <command> [args...]
+// The command's tree gets hide-spawns.ts hideEnv(): child_process calls of node processes below default to windowsHide (no console pop-ups).
 // Windows: WMI Win32_Process Create with ShowWindow=0 (the parent is WmiPrvSE, so a claude terminal restart does not kill it). It starts this script in
 // --child mode, which runs the command with stdout and stderr in <file> and waits. WMI gives the child the system environment, not ours (user-level env
 // vars are missing), so the child reads PERSONAL_GITHUB_TOKEN from HKCU\Environment and sets GH_TOKEN from it (Rodney 2026-12-20; never GITHUB_TOKEN, which is PostNord).
@@ -9,6 +10,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { childEnv } from './gh-dev.ts';
 import { closeSync, openSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { hideEnv } from './hide-spawns.ts';
 
 /** CommandLineToArgvW-safe quoting. */
 export const quote = (a: string) => (a !== '' && !/[\s"]/.test(a) ? a : `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`);
@@ -35,12 +37,12 @@ else {
   const out = resolve(flag('--out')!), cwd = resolve(flag('--cwd') ?? process.cwd()), cmd = process.argv.slice(i + 1);
   if (process.argv.includes('--child')) { // runs the command and waits; stdout/stderr go to the file
     const fd = openSync(out, 'a');
-    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], windowsHide: true, env: childEnv(process.env) });
+    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], windowsHide: true, env: hideEnv(childEnv(process.env)) }); // hideEnv: every node process below hides its children by default
     c.on('error', e => { process.stderr.write(String(e)); process.exit(1); });
     c.on('exit', code => { closeSync(fd); process.exit(code ?? 1); });
   } else if (process.platform !== 'win32') {
     const fd = openSync(out, 'a');
-    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], detached: true, windowsHide: true, env: childEnv(process.env) });
+    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], detached: true, windowsHide: true, env: hideEnv(childEnv(process.env)) });
     c.on('error', e => { console.error(String(e)); process.exit(1); });
     c.on('spawn', () => { console.log(c.pid); c.unref(); closeSync(fd); });
   } else {

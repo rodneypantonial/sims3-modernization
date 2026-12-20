@@ -32,7 +32,8 @@ function coreRefs(): { refs: string[]; version: string } {
   return { refs: readdirSync(dir).filter((f) => f.endsWith('.dll')).map((f) => '/reference:' + join(dir, f)), version: run };
 }
 
-export function execFileSync(file: string, args: readonly string[] = [], opts?: ExecFileSyncOptions): any {
+export function execFileSync(file: string, args: readonly string[] = [], opts?: ExecFileSyncOptions): any { // hide-ok: the wrapper itself; it adds windowsHide below
+  opts = { windowsHide: true, ...opts }; // no console window per csc or test exe when a runner starts without a console
   if (!LINUX) return nodeExec(file, args, opts);
   if (file === CSC) {
     const { refs, version } = coreRefs();

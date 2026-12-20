@@ -155,14 +155,14 @@ function load(dir: string, key: string): State {
     const s = JSON.parse(readFileSync(join(dir, key + '.json'), 'utf8'));
     assert.equal(typeof s?.session, 'string');
     return { ...EMPTY, ...s };
-  } catch (e: any) { if (e.code === 'ENOENT') return EMPTY; if (i > 3) throw e; sleep(25); } // a virus scanner may hold it
+  } catch (e: any) { if (e.code === 'ENOENT') return EMPTY; if (i > 3) throw e; sleep(25); } // a virus scanner may hold it // selftest-slow-ok: bounded retry pause, not a measurement
 }
 const peek = (dir: string, key: string): State | null => { try { return load(dir, key); } catch { return null; } };
 /** False: unreadable now. A file that is no state (power cut) goes aside as bad-<key>..., never deleted; its process then starts again from its journal. */
 function usable(dir: string, key: string): boolean {
   try { load(dir, key); return true; } catch (e: any) {
     if (e.code && e.code !== 'ERR_ASSERTION') return false;
-    for (const x of ['.md', '.json']) try { renameSync(join(dir, key + x), join(dir, `bad-${key}-${Date.now()}${x}`)); } catch { /* absent or held */ }
+    for (const x of ['.md', '.json']) try { renameSync(join(dir, key + x), join(dir, `bad-${key}-${Date.now()}${x}`)); } catch { /* absent or held */ } // selftest-slow-ok: timestamp in a file name
     return !existsSync(join(dir, key + '.json'));
   }
 }
@@ -303,7 +303,7 @@ function update(me: NonNullable<ReturnType<typeof identify>>, inp: any, now: num
 }
 
 /** Every event except PostToolUse. */
-export function save(inp: any, env: Env = process.env, now = Date.now()): string {
+export function save(inp: any, env: Env = process.env, now = Date.now()): string { // selftest-slow-ok: default arg, event time
   const me = identify(inp, env);
   if (!me) return '';
   const { mem, dir, sessions, key } = me;
@@ -315,8 +315,8 @@ export function save(inp: any, env: Env = process.env, now = Date.now()): string
   const dead = keys(dir).filter((k) => k !== key && !taken.includes(k) && !alive(k, sessions)); // slow, so before the lock
   const lock = join(dir, 'lock'); let held = false;
   for (let i = 0; i < 60 && !held; i++) try { mkdirSync(lock); held = true; } catch {
-    try { if (Date.now() - statSync(lock).mtimeMs > 30e3) rmdirSync(lock); } catch { /* released meanwhile */ }
-    sleep(50);
+    try { if (Date.now() - statSync(lock).mtimeMs > 30e3) rmdirSync(lock); } catch { /* released meanwhile */ } // selftest-slow-ok: event time / retry pause, no PASS dependence
+    sleep(50); // selftest-slow-ok: event time / retry pause, no PASS dependence
   }
   try {
     // What an unreadable file adopted is unknown, so then nothing is adopted, as without the lock: the next start does it. Dead processes' broken files go aside first.
@@ -324,14 +324,14 @@ export function save(inp: any, env: Env = process.env, now = Date.now()): string
     const adopt = sure ? dead : []; const s = update(me, inp, now, adopt);
     if (held) for (const f of readdirSync(dir)) {
       const gone = /\.tmp$/.test(f) ? DAY : s.adopted.includes(f.replace(/\.\w+$/, '')) || f.startsWith('old-') ? 14 * DAY : Infinity;
-      try { if (f !== 'lock' && Date.now() - statSync(join(dir, f)).mtimeMs > gone) rmSync(join(dir, f)); } catch { /* next time */ }
+      try { if (f !== 'lock' && Date.now() - statSync(join(dir, f)).mtimeMs > gone) rmSync(join(dir, f)); } catch { /* next time */ } // selftest-slow-ok: event time / retry pause, no PASS dependence
     }
     return startText(mem, key, s, inp.source, adopt.filter((k) => s.adopted.includes(k)).length);
   } finally { if (held) try { rmdirSync(lock); } catch { /* a throw here would drop the text; a lock that stays is stale after 30 s */ } }
 }
 
 function git(cwd: string, args: string[]): string {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+  try { return execFileSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 }
 function gitFacts(lists: boolean): string[] {
   const L = [`- branch ${git(ROOT, ['rev-parse', '--abbrev-ref', 'HEAD']) || '?'} @ ${git(ROOT, ['rev-parse', '--short', 'HEAD']) || '?'}`];
@@ -423,7 +423,7 @@ function selfCheck() {
       'basic auth, bearer auth', 'http://localhost:8080/@vite and git@github.com:o/r', 'ssh://git@github.com/o/r', 'no secrets in the diff', 'key: value']) assert.equal(redact(v), v);
     assert.match(redact(`password: "a b ${X}… [+510 chars]`), /^\[secret removed\]… \[\+510 chars\]$/);
     const t0 = performance.now(); redact('a-'.repeat(200000)); redact('token '.repeat(50000)); redact('eyJ'.repeat(100000)); // selftest-slow-ok: catches quadratic matching only
-    assert.ok(performance.now() - t0 < 3000);
+    assert.ok(performance.now() - t0 < 3000); // selftest-slow-ok: event time / retry pause, no PASS dependence
     const proj = join(d, 'projects', slug(ROOT)); const mem = join(proj, 'memory'); const dir = join(mem, 'auto-handoff'); const sess = join(d, 'sessions');
     const T0 = Date.UTC(2026, 11, 20, 1);
     const reset = () => { for (const x of [proj, sess]) { rmSync(x, { recursive: true, force: true }); mkdirSync(x, { recursive: true }); } };

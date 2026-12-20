@@ -360,6 +360,8 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',
   'tools/claude-clear-probe/mod/hooks/probe.ts': 'probe mod hook, loaded only inside claude; the mod tests exercise the real mod',
   'tools/claude-handoff-lab/live.ts': 'live handoff lab: needs a real claude session',
+  'tools/claude-handoff-lab/lab.ts': 'library of the live handoff lab (live.ts): needs a real claude session',
+  'tools/claude-handoff-lab/pid.ts': 'one-off live experiment of the handoff lab: needs a real claude session',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
@@ -538,7 +540,7 @@ const COMPILE_S = (process.env.SELFTEST_COMPILE_S ?? '30,180').split(',').map(Nu
 async function compile(rel: string, limitS = COMPILE_S[0], low = true, exec: typeof run = run): Promise<string> {
   const abs = join(ROOT, rel);
   const check = async (f: string) => {
-    const r = await exec(['--check', f], limitS, { low });
+    const r = await exec(['--check', f], limitS, { low }); // hide-ok: exec is this function's runner parameter (run), which sets windowsHide
     if (r.timedOut || (r.code !== 0 && !r.out.trim())) return COMPILE_UNKNOWN;
     return r.code === 0 ? '' : r.out.trim();
   };
@@ -639,7 +641,7 @@ async function selfCheck() {
   const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
   try {
     const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
-      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', '--timing', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
+      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', '--timing', ...extra], { windowsHide: true, cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
       let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
     });
     const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
@@ -700,9 +702,9 @@ async function selfCheck() {
     ok(/^SELFTEST-CLOCK: pure test used the clock: Date\.now/m.test(tc.out), `trap in a child process: ${tc.out.slice(0, 200)}`);
     // a child spawned with a from-scratch env (no NODE_OPTIONS) is trapped too: spawnSync, execFileSync and async spawn
     const fresh = (how: string) => `const cp = require('node:child_process'); const o = { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, stdio: 'ignore' }; ${how}`;
-    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
-    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
-    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
+    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
+    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o), windowsHide: true })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
@@ -942,7 +944,7 @@ async function main() {
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
-    const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
+    const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { windowsHide: true, encoding: 'utf8' }).trim();
     writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed || values.failed ? 'changed' : values.only?.length ? 'only' : carry ? 'carried' : 'full', ...(incremental ? { scope: 'incremental' as const, baseSha: scopeInfo?.baseSha } : {}), carriedFrom: carry?.from, base: values.changed || values.failed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
   // a carried stamp counts the carried checks as PASS (each passed on the ancestor tree, none can see the diff) and lists the reruns

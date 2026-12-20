@@ -75,10 +75,10 @@ export function installScript(o: { node: string; dest: string; host: string; sta
   ].join("\n");
 }
 const ps = (script: string, timeout = 120000) =>
-  execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] }).trim();
+  execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, encoding: "utf8", timeout, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 function repoRoot(): string {
-  return dirname(execFileSync("git", ["-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", timeout: 20000 }).trim());
+  return dirname(execFileSync("git", ["-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"], { windowsHide: true, encoding: "utf8", timeout: 20000 }).trim());
 }
 function needWindows(): void {
   if (process.platform !== "win32") { console.error("pr3-watch --install/--uninstall/--status: Windows only for now (Task Scheduler)."); process.exit(1); }
@@ -173,7 +173,7 @@ function emit(line: string): void {
   if (TOAST && line.startsWith("PR3 ")) {
     const msg = line.split(" :: ")[1] ?? "";
     const ps = `$t=[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]::GetTemplateContent(1);$n=$t.GetElementsByTagName("text");$n.Item(0).AppendChild($t.CreateTextNode($env:PR3_MSG))|Out-Null;[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier("PR3 watch").Show([Windows.UI.Notifications.ToastNotification]::new($t))`;
-    try { execFileSync("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], { env: { ...process.env, PR3_MSG: "PR3: " + msg }, timeout: 20000, stdio: "ignore" }); } catch { /* toast is best effort */ }
+    try { execFileSync("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], { windowsHide: true, env: { ...process.env, PR3_MSG: "PR3: " + msg }, timeout: 20000, stdio: "ignore" }); } catch { /* toast is best effort */ }
   }
 }
 
