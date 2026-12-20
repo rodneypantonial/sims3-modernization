@@ -398,3 +398,29 @@ Known limits: a duplicate made after the `/handoff` turn is not seen; a loop del
 
 Loop firing (`autoreal`, `CRON='*/1 * * * *'`, `IDLE=200`, 1 run): record PASS, and the loop fired three times in the new conversation (07:28:27, 07:29:27, 07:30:27), 40 s after the `/handoff` turn for the first time.
 So the loop does run on after a clear; the tick missing in State 10 fits the busy session. None of the three fell between the handoff request and the end of `/handoff`, so the firing count stayed 0.
+
+## State 14: installed for the main checkout only (fourteenth agent, 2026-12-20 ~16:10 PHT)
+Rodney approved a project install in real mode with the limit 140k. Not approved: user-wide install, push, merge. No mod code changed. This replaces the start line of States 11 and 13: no `--plugin-dir` any more.
+
+**Changed**
+- `.claude/settings.local.json` of the main checkout (gitignored): `enabledPlugins["auto-clear@ts3-local"] = true` and `extraKnownMarketplaces["ts3-local"]` (the trial folder). All other keys compared, identical. Backup next to it: `settings.local.json.bak-auto-clear-1220`.
+- New `~/.claude/trial-mods/auto-clear-1220/.claude-plugin/marketplace.json`. The mod is read from that folder in place, so a change of the trial copy reaches the next session without a reinstall.
+- `~/.claude/plugins/known_marketplaces.json` lists `ts3-local`. That file is user-wide, but enables nothing.
+
+**Measured in scratch projects (2.1.353, interactive, Haiku)**
+| Case | Result |
+| --- | --- |
+| `claude plugin install --scope local` while a session runs there | the running session loads the mod at once. So it was NOT used in the main checkout |
+| The two keys written by hand while a session runs there | that session does not load it, also not after a turn or a plugin change in another folder |
+| Next session in that folder | installs and loads it by itself: on, 140k, idle, 0 attempts |
+| Second session started there while the first still runs | the FIRST session then loads the mod too |
+| Session in a git worktree inside that project | not loaded: on Windows each worktree has its own local settings file |
+| Session in an empty folder | not loaded |
+| Installed and `--plugin-dir` together | loaded once, `--plugin-dir` wins. The two keep separate on/off values |
+
+**Not verified:** a session in the real main checkout. A test session there would have loaded the mod into the live session (row 4). After the restart, `/auto-clear status` must say on, 140k, 0 attempts.
+Until that restart, start no second `claude` in the main checkout and do not run `/reload-plugins` in the live session.
+
+- By reading the code: `claude -p` sessions are not touched (`isInteractive`), and turns of sub-agents do not start a clear. Every interactive session in the main checkout gets the mod. A session moved with EnterWorktree was not tested.
+- Off: `/auto-clear off`. Undo: end the session, remove the two keys (or restore the backup, if nothing else changed since), start again.
+- Leftovers: scratch folders, their `~/.claude/projects` entries and trust entries in `~/.claude.json`.
