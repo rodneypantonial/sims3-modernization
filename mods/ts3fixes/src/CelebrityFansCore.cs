@@ -33,6 +33,11 @@ namespace Ts3Fixes
 
         // celebimpress: an impress social's meter callback on a celebrity outside SocializingPosture (seated social, scuba,
         // jetpack) is skipped. The base switch decides; the household / selected-Sim scope needs the hh switch as well.
+        // v0.3.6 regression (docs/1024): the household gate of a fix that edits save data (celebwaitreact: mWaitingToReact is saved with the
+        // Sim) stays closed, so a household, selected or unknown-scope pair is exempt; a fix that changes no save data (autographfan) follows its base switch
+        // mutant: ["save-data fix opens the household gate","on && !saveData","on"]
+        public static bool HhGate(bool on, bool saveData) { return on && !saveData; }
+
         public static int ImpressScope(bool noSocializingPosture, bool player, bool on, bool hhOn)
         {
             if (!noSocializingPosture) return kNone;
