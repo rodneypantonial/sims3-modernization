@@ -98,6 +98,7 @@ tools/selftest/burglarapt/run.ts
 tools/selftest/camsafe/run.ts
 tools/selftest/careerfix/run.ts
 tools/selftest/carnoroute/run.ts
+tools/selftest/savehold/run.ts
 tools/selftest/cartrip/run.ts
 tools/selftest/casdefaultskin/run.ts
 tools/selftest/casoccultlog/run.ts

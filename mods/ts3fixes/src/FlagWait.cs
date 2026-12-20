@@ -108,6 +108,10 @@ namespace Ts3Fixes
             return e;
         }
         static void FwRemove(FwEntry e) { if (e != null) { e.Done = true; sFwList.Remove(e); } }
+        // save-safe pair for the sleeping wrappers (SaveHold, docs/1016 §20): the frame keeps only the token. A token lost to a load
+        // leaves the entry to FwWatch's own drop once the interaction is no longer current.
+        static long FwBegin(int site, object hookThis) { return SaveHold.Put(FwAdd(site, hookThis as InteractionInstance)); }
+        static void FwEnd(long t) { FwRemove(SaveHold.Get<FwEntry>(t)); SaveHold.Drop(t); }
 
         // one task for every watched interaction; ends when none is left
         static void FwWatch()
@@ -285,6 +289,13 @@ namespace Ts3Fixes
         {
             public bool Hook()
             {
+                long t = FwBegin(4, this);
+                if (t == 0) return Orig();
+                try { return Orig(); } finally { FwEnd(t); }
+            }
+            // Hook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public bool Hook_v035()
+            {
                 FwEntry e = FwAdd(4, (object)this as InteractionInstance);
                 if (e == null) return Orig();
                 try { return Orig(); } finally { FwRemove(e); }
@@ -304,6 +315,13 @@ namespace Ts3Fixes
         public class FwDjHook
         {
             public bool Hook()
+            {
+                long t = FwBegin(6, this);
+                if (t == 0) return Orig();
+                try { return Orig(); } finally { FwEnd(t); }
+            }
+            // Hook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public bool Hook_v035()
             {
                 FwEntry e = FwAdd(6, (object)this as InteractionInstance);
                 if (e == null) return Orig();
