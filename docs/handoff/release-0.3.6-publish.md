@@ -54,6 +54,9 @@ TO-FILL still: kFireClipHh game result, EA results (rc4b-smoke-1220, rc4b-rest2-
 - retired-modules.json: `modules` is empty; shipped file names (tools/mts-zip.ts ALLOW) did not change since v0.3.5, so nothing to retire; `gen-retired-modules.ts --write` gives no git diff.
 - kFireClipHh game test came back HOLLOW (another agent fixes the test): stays TO-FILL, as do the EA results and the date.
 
+- 2026-12-20 Rodney: all non-clouding fixes go into v0.3.6 (save fix, save-failure detector, remaining save hooks, mood panel change); this build will not ship. The reruns at the new tip (pre-gate, incremental selftest) were stopped; no gate-check was run on this tip. Next candidate: merge/v036rc5-1220, built from this branch.
+- P8 cause (so the next candidate does not repeat it): the publish dry run itself runs fine; it stops only at the strip-count guard (177 removed vs 415 last publish). Rodney decides; never --accept-low-strip without him.
+
 ## After filling the TO-FILL placeholders (EA result, test count, date; docs only)
 Every later fill commit changes only docs. Repeat after each one, on the new tip:
 1. `node tools/selftest-all.ts --carry` (carries the full stamp over a docs-only diff, docs/1015 F1): ~5-20 min, TIMING checks that read docs rerun.
