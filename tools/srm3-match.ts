@@ -38,3 +38,7 @@ if (import.meta.main) {
   if (!v.table) console.log(`${dropped.length} dropped checksums`);
   for (const d of dropped) { const hit = rows.filter(r => r.sum === d.toUpperCase()); console.log(`${d}  ${hit.length ? hit.map(r => `${r.src}:${r.id}`).join(' | ') : 'no method'}`); }
 }
+// mutant: ["hex padding dropped", "padStart(8, '0')", "padStart(1, '0')"]
+// mutant: ["hex lowercase", "toString(16).toUpperCase()", "toString(16)"]
+// mutant: ["checksum width changed", "[0-9A-F]{8}", "[0-9A-F]{7}"]
+// mutant: ["suspect LoopIdle dropped", "Sim::LoopIdle|", "Sim::LoopIdleX|"]

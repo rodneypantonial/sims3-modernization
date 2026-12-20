@@ -1355,3 +1355,7 @@ export function callSig(a: Asm, tok: number): { params: string[]; hasThis: boole
 export function baseName(t: TypeDef): string { if (!t.extendsCi) return ''; const [bt, bi] = decodeCi('TypeDefOrRef', t.extendsCi); if (!bi) return ''; return tdorName(t.asm, bt, bi); }
 /** Rendered type of a field/MemberRef field token. */
 export const fieldTokType = (a: Asm, tok: number): string => resolveFieldToken(a, tok).type;
+// mutant: ["2-byte form dropped", "(x & 0xc0) === 0x80", "(x & 0xc0) === 0x81"]
+// mutant: ["4-byte shift", "(b[p + 2] << 8)", "(b[p + 2] << 7)"]
+// mutant: ["switch table skipped", "p += 4 + 4 * b.readUInt32LE(p)", "p += 4"]
+// mutant: ["token size", "out.push({ op, tok: b.readUInt32LE(p), at }); p += 4;", "out.push({ op, tok: b.readUInt32LE(p), at }); p += 3;"]
