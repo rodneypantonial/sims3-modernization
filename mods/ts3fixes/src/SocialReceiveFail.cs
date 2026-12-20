@@ -65,8 +65,8 @@ namespace Ts3Fixes
                 if (NbpCannotStart(me, targetSim, desiredSynchLevel)) return false;  // npcbusypartner (NpcBusyPartner.cs, docs/577 §4)
                 SyncLoopCallbackFunction ppw = PpwCallback(me, targetSim, desiredSynchLevel, loopCallback);  // petputdownwait (PetPutDownWait.cs, docs/578 §2)
                 if (ppw != null) { loopCallback = ppw; notifySimMinutes = 1f; }
-                SwStat st = SwBegin(me, targetSim, desiredSynchLevel);  // null unless synctime is on (test)
-                if (st == null) return WaitOrig(targetSim, desiredSynchLevel, exitReasonInterrupt, giveupTime, loopCallback, notifySimMinutes, performSocializeWithTest);
+                long st = SwBegin(me, targetSim, desiredSynchLevel);  // 0 unless synctime is on (test)
+                if (st == 0) return WaitOrig(targetSim, desiredSynchLevel, exitReasonInterrupt, giveupTime, loopCallback, notifySimMinutes, performSocializeWithTest);
                 bool r = false;
                 try { r = WaitOrig(targetSim, desiredSynchLevel, exitReasonInterrupt, giveupTime, loopCallback, notifySimMinutes, performSocializeWithTest); return r; }
                 finally { SwFinish(me, targetSim, desiredSynchLevel, giveupTime, r, st); }

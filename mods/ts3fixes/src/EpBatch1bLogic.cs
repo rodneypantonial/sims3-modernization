@@ -571,6 +571,10 @@ namespace Ts3Fixes
                 sChDepth++; sChLastType = null; sChLastCount = 0; sChRemoved = 0;
                 try { AllOrig(sim); }
                 finally { sChDepth--; sChLastType = null; }
+                ChAfterAll(sim, before);  // enumerators live in the helper, after the sleeping call has returned (docs/1016 §20)
+            }
+            static void ChAfterAll(Sim sim, List<GameObject> before)
+            {
                 if (before == null) return;
                 bool on = ShortcutOn("chipcomponentorphan");
                 Dictionary<GameObject, bool> after = new Dictionary<GameObject, bool>();   // set: one pass, not Contains per object
@@ -601,13 +605,18 @@ namespace Ts3Fixes
                 if (ChNoFamilyGuard(ShortcutOn("chipfamilycrystal"), ChFamily(sim) != null))
                 {
                     // EA dereferences the family inventory unguarded once the Sim's own inventory falls short
-                    r = 0;
-                    foreach (InventoryItem it in sim.Inventory.FindItemListNotInUse(componentType, null, null))
-                        if (sim.Inventory.TryToRemove(it.Object) && ++r >= ask) break;
+                    r = ChRemoveOwn(sim, ask, componentType);
                 }
                 else r = TypeOrig(sim, ask, componentType);
                 sChRemoved = chain ? sChRemoved + r : r;
                 sChLastType = componentType; sChLastCount = count;
+                return r;
+            }
+            static uint ChRemoveOwn(Sim sim, uint ask, Type componentType)
+            {
+                uint r = 0;
+                foreach (InventoryItem it in sim.Inventory.FindItemListNotInUse(componentType, null, null))
+                    if (sim.Inventory.TryToRemove(it.Object) && ++r >= ask) break;
                 return r;
             }
             public uint TypeOrig(Sim sim, uint count, Type componentType) { return 0; } // TraitChipStaticData.RemoveComponent(Sim, uint, Type)
@@ -629,6 +638,10 @@ namespace Ts3Fixes
                     CrystalOrig(sim, count, chargeType);
                     return;
                 }
+                ChCrystalOwn(sim, count, chargeType, on);
+            }
+            static void ChCrystalOwn(Sim sim, uint count, CrystalPlant.ChargeTypes chargeType, bool on)
+            {
                 try
                 {
                     uint n = 0;
