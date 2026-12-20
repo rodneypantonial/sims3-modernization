@@ -1,3 +1,26 @@
+# gap2 rerun5: agent 3, item 3 (Wainwright/Goth lot-limit loop) traced (2026-12-20)
+
+CAUSE (verified in rerun4 claims-tied ts3native.log): the SAME homewake loop, not another wake path. Its far-wake-home lines were hidden:
+UdLog (UnloadDesim.cs:37) stops at 200 lines, reached at log line 4256 (last `far-confirm ...2890`); the end state line 7493 shows
+`wake-home=True/215` (215 home wakes, only 48 logged). One cycle, Susan Wainwright, lot ...1160 (her home): line 4464 `farsimt4: placeholder
+to take` (Ft4UnloadLot, FarSimT4.cs:404: her 36-min T4 placeholder becomes a clouding take, sUhNoPh) -> 4468 `recloud refused ...: route cancel
+in flight` (pre-write: home never goes out; no `recloud out lot=...1160` line in the whole log, 55 refusals) -> next Ft4Frame: MustWake -1 (570 m),
+then the homewake block FarSimT4.cs:262-270 (rerun4 build had no wasOut) sees home in -> k=KNear -> 4472 `golive kind=3 wakes=1 ... cam=577m`
+-> 4474 `clouded-arrive: unloading why=arrival ... far-next-tick` -> re-take -> `recloud refused ...: a household lives here (desim kept: far in
+flight 1)` -> wake again (wakes=2..50, held=0min). Same for Gunther Goth on ...63E0 (6269 placeholder to take, 41 wakes) and Leighton Sekemoto (37).
+After the cap: 50 Susan, 41 Gunther, 37 Leighton KNear golives. lot-limit 5197 (...1160) and the 63E0 one follow.
+FIX: none new needed. The WIP `wasOut` rule (HomeInWake, UnloadDesimCore.cs:125; sUhHomeOut, FarSimT4.cs:265-269) covers it: none of these homes
+was ever out (CbIndex >= 0 never seen), so no wake; counter 9587 counts the skipped frames. Selftest case UnloadDesimTest.cs:293 covers it.
+FOUND + FIXED: the previous `--mutate exit 0` note was wrong: run.ts:309-310 still had the pre-wasOut anchors (2x `FAIL mutation anchor missing:
+home wake`, exit 1). Anchors updated + mutant "only after the home was out" added: `node tools/selftest/unloaddesim/run.ts --mutate` exit 0, 3/3 home
+wake mutants killed. ALSO FIXED: the WIP did not compile (FarTake.cs:47 `HashSet` CS0246, not in the game's refs): now Dictionary<ulong,bool>; build-fixes.ts with EA refs exit 0 (scratch build dir only, no kit). selftest-all NOT rerun after that: run it first. selftest-all needs `TS3_REF_DIR=<wt>\game-copy\assemblies-ea169` (plain game-copy/assemblies has no mscorlib: compile gate FAILED).
+QUEUE NOTE: a logForbid on `far-wake-home` cannot see loops past UdLog line 200; bound on `farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min`
+(DiagLine, Ft4GoLog cap 200 golive lines, reached at 6812: put the bound early) and keep forbidding `lot-limit:`; regexCases from line 4590 (match) and 4472 (wakes=1, non-match).
+NEXT (agent 4): items 2 and 4 repros (destroy-gate picked-by-id; festival `season=[1-5]`; claims-tied control lot away from the household; far-away
+other homes tried), EA build (TS3_REF_DIR + TS3_BUILD_DIR absolute, junction exists), builds.ts, refs-resolve-check 0, queue
+clouding-gap2-rerun5-1220.json (copy rerun4, gateBranch bugfix/gap2-rerun5-1220, golive bound above), fix-ledger, docs/405 §24, docs/51, PLAN,
+selftest-all, gate (confirm the stamp file), push, chain, autoshare, rc4-ea-handoff top line, PR #3.
+
 # gap2 rerun5: agent 2 stopped at context cap (2026-12-20)
 
 DONE (commit "WIP homewake"): game-copy junction made; E3 fix merged (819d95af0, conflicts PLAN/docs/405/docs/51 kept both sides);

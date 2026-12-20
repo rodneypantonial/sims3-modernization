@@ -265,9 +265,9 @@ namespace Ts3Fixes
                     {
                         ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
                         bool hOut = hid != 0 && CbIndex(hid) >= 0;
-                        if (hOut) sUhHomeOut.Add(id);   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
-                        if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.Contains(id))) { k = T4.KNear; hw = true; }
-                        else if (hid != 0 && !hOut && !sUhHomeOut.Contains(id)) PatchCounters()[kUhWakeHomeNoOut]++;
+                        if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
+                        if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
+                        else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                     }
                     if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                     if (k < 0 || (k == T4.KNear && !near)) continue;
