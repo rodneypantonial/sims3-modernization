@@ -1,4 +1,6 @@
 import type { Register } from 'claude-code'
+import { checkAgents, checkLoops, checkStatus, conclude, hash, load, save, summary, toLoops, update } from './record'
+import type { Attempt, Raw, Task } from './record'
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
 // Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel".
@@ -9,7 +11,7 @@ const MAX_FAILS = 3
 
 type Job = { id: string; what: string }
 type Phase = 'idle' | 'asked' | 'verify' | 'countdown' | 'clearing' | 'resuming'
-type Paths = { memory: string; live: string; prev: string; hook: string; index: string }
+type Paths = { memory: string; record: string; live: string; prev: string; hook: string; index: string }
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
@@ -41,6 +43,15 @@ let trimmed = '' // what the STATUS.md trim said; empty when there was nothing t
 let hasToldOwner = false
 let hasShownStatus = false
 let oldSession = ''
+let stopped = '' // why it switched itself off in this project
+let cur: Attempt | null = null // the attempt under way, until its result is saved
+let refused = '' // why our own check refused the clear
+let last: { loops: Raw[]; tasks: Task[] } | null = null // from the last main Stop
+let hookLoops: { id: string; prompt: string }[] = [] // whole prompts, from the auto-handoff hook
+let resumedAt = 0
+let deleted = new Set<string>() // CronDelete calls since the attempt began
+let fired = new Set<string>() // hashes of the prompts of loops that fired since then
+let ended = new Set<string>() // agents and shells that finished or were stopped on purpose
 
 /** What a saved handoff lacks; empty when it is complete. */
 export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
@@ -55,8 +66,9 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
 }
 
 async function paths($: any): Promise<Paths> {
-  const dir = `${String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')}/memory`
-  return { memory: dir, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, hook: `${dir}/auto-handoff.md`, index: `${dir}/MEMORY.md` }
+  const project = String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')
+  const dir = `${project}/memory`
+  return { memory: dir, record: `${project}/auto-clear/attempts.json`, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, hook: `${dir}/auto-handoff.md`, index: `${dir}/MEMORY.md` }
 }
 async function read($: any, file: string): Promise<string> {
   return (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
@@ -65,12 +77,62 @@ function tell($: any, text: string) {
   $.ui.toast(`auto-clear: ${text}`, { timeoutMs: 15_000 })
   $.ui.log(`auto-clear: ${text}`)
 }
-function status($: any, text?: string) {
+function status($: any, text = stopped && `auto-clear STOPPED itself: ${stopped.slice(0, 120)} · /auto-clear on`) {
   if (!text && !hasShownStatus) return
   hasShownStatus = !!text
-  $.ui.status(text)
+  $.ui.status(text || undefined)
 }
-function reset($: any, pauseMs: number) {
+function stop($: any, why: string) {
+  stopped = why
+  isOn = false
+  status($)
+  tell($, `STOPPED itself, no more clears in this project: ${why}. "/auto-clear on" starts it again.`)
+}
+/** Saves the attempt with its result. A failed one stops the mod, also after a restart. */
+async function end($: any, result?: Attempt['result'], why?: string) {
+  const a = cur
+  if (!a) return
+  cur = null
+  if (result) Object.assign(a, { result, why })
+  else conclude(a)
+  const isFail = a.result === 'fail'
+  if (isFail) stop($, a.why!) // before the write: it must hold even when that fails
+  else if (a.result === 'unknown') tell($, `cleared, but not everything could be checked: ${a.why}.`)
+  try {
+    const rec = await save($, (await paths($)).record, a)
+    if (rec.stopped && !stopped) stop($, rec.stopped.why)
+  } catch (err) {
+    tell($, `the result could not be saved (${String(err).slice(0, 120)}).${isFail ? ' The stop holds for this session only: type /auto-clear off to keep it off.' : ''}`)
+  }
+}
+/** After /handoff: are the loops and agents from before the clear still there? */
+async function finish($: any, a: Attempt) {
+  const after = last && stopAt >= resumedAt ? last : null
+  const since = stopAt
+  try {
+    const isWhole = (l: { full?: string }) => l.full
+    let loops = after && await toLoops(after.loops, [])
+    // A cut prompt needs the hook's file, which comes a moment after Stop.
+    for (let i = 0; loops && !loops.every(isWhole) && i < 30; i++) {
+      if (!(await hookState($, since))) {
+        loops = await toLoops(after!.loops, hookLoops)
+        break
+      }
+      await $.clock.sleep(1000)
+    }
+    a.loopsAfter = loops ?? undefined
+    a.checks.loops = checkLoops(a.loopsBefore ?? [], loops, deleted, fired, Date.now())
+    const agents: { id: string; status: string }[] = await $.agent.list()
+    const killed = new Set(agents.filter(x => x.status === 'killed').map(x => x.id))
+    const seen = new Set([...ended, ...(after?.tasks ?? []).map(t => t.id), ...agents.map(x => x.id).filter(id => !killed.has(id))])
+    a.checks.agents = checkAgents(a.agentsBefore ?? [], seen, killed)
+  } catch (err) {
+    for (const k of ['loops', 'agents']) a.checks[k] ??= { result: 'unknown', why: `the check broke (${String(err).slice(0, 120)})` }
+  }
+  if (cur === a) await end($)
+}
+function reset($: any, pauseMs: number, result?: Attempt['result'], why?: string) {
+  if (result) void end($, result, why)
   phase = 'idle'
   ownTurn = ''
   isOwnPrompt = false
@@ -79,7 +141,7 @@ function reset($: any, pauseMs: number) {
 }
 function fail($: any, why: string) {
   fails++
-  reset($, limits.retryMs)
+  reset($, limits.retryMs, 'postponed', why)
   if (fails >= MAX_FAILS) isArmed = false
   tell($, `NOT cleared, ${why}. ${isArmed ? 'Will try again later.' : 'Giving up for now: write a handoff and /clear yourself, or type /auto-clear on.'}`)
 }
@@ -93,17 +155,19 @@ async function hookState($: any, since = 0): Promise<string> {
   const id = await $.session.id()
   // The index only names the files: another session may rewrite it from an older read. After --resume two processes can have this session id.
   const keys = hookKeys(await read($, p.hook), id)
-  let best: { key: string; savedAt: string; liveAt: number } | undefined
+  let best: { key: string; savedAt: string; liveAt: number; loops?: typeof hookLoops } | undefined
   for (const key of keys) {
     const raw = await read($, `${p.memory}/auto-handoff/${key}.json`)
     const s = raw && JSON.parse(raw)
-    if (s && s.session === id && (!best || s.savedAt > best.savedAt)) best = { key, savedAt: s.savedAt, liveAt: s.liveAt }
+    if (s && s.session === id && (!best || s.savedAt > best.savedAt)) best = { key, savedAt: s.savedAt, liveAt: s.liveAt, loops: s.loops }
   }
   if (!best) return 'the auto-handoff hook has saved nothing for this session'
   const at = Date.parse(best.savedAt)
   if (!(at >= since)) return 'the auto-handoff hook has not saved this turn'
   if (since && best.liveAt !== at) return 'the auto-handoff hook could not confirm the running loops and agents'
-  return (await read($, `${p.memory}/auto-handoff/${best.key}.md`)).includes(`\nsavedAt: ${best.savedAt}\n`) ? '' : 'the auto-handoff file is not complete'
+  if (!(await read($, `${p.memory}/auto-handoff/${best.key}.md`)).includes(`\nsavedAt: ${best.savedAt}\n`)) return 'the auto-handoff file is not complete'
+  hookLoops = best.loops ?? []
+  return ''
 }
 /** Someone is here or something waits: hold, the handoff stays good. */
 async function held($: any): Promise<string> {
@@ -154,6 +218,18 @@ async function ask($: any) {
   }
   const p = await paths($)
   sessionId = await $.session.id()
+  const a: Attempt = { at: new Date().toISOString(), session: sessionId, tokensBefore: tokens, checks: {}, refusals: 0, firings: 0 }
+  try {
+    const rec = await load($, p.record) // another session of this project may have stopped it
+    if (rec.stopped) return stop($, rec.stopped.why)
+    await save($, p.record, a)
+  } catch (err) {
+    return fail($, `the record of clears cannot be kept (${String(err).slice(0, 120)})`)
+  }
+  cur = a
+  deleted = new Set()
+  fired = new Set()
+  ended = new Set()
   const old = await read($, p.live)
   if (old) await $.fs.write(p.prev, old)
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
@@ -185,6 +261,7 @@ async function clear($: any) {
   phase = 'clearing'
   isPending = true
   hasPassed = false
+  refused = ''
   trimmed = ''
   oldSession = sessionId
   status($, 'auto-clear: clearing')
@@ -199,14 +276,23 @@ async function clear($: any) {
   const isSame = (await $.session.id()) === oldSession
   if (isSame || !hasPassed) {
     if (phase !== 'clearing') return // cancelled, or the user's own /clear took over
-    reset($, limits.retryMs)
-    if (!isSame) return // the user switched the session
+    if (!isSame) return reset($, limits.retryMs, 'postponed', 'the session was switched')
+    if (!refused && cur) {
+      cur.checks.cleared = { result: 'fail', why: `/clear was called, but the session is the same (${said || 'no reason given'})` }
+      return reset($, limits.retryMs), void end($)
+    }
+    reset($, limits.retryMs, 'postponed', refused)
     tell($, `not cleared now (${said || 'no reason given'}). Will try again later.${trimmed && ` ${trimmed}`}`)
     return
   }
   if (trimmed) tell($, `cleared; ${trimmed}`)
   isArmed = false
   fails = 0
+  resumedAt = Date.now()
+  if (cur) {
+    cur.newSession = await $.session.id()
+    cur.checks.cleared = { result: 'pass' }
+  }
   phase = 'resuming'
   deadline = Date.now() + 60_000
   status($, 'auto-clear: continuing from the handoff')
@@ -215,9 +301,14 @@ async function clear($: any) {
   $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}` })
     .catch((err: unknown) => lost($, String(err).slice(0, 120)))
 }
-function lost($: any, why: string) {
+function lost($: any, why: string, result: 'fail' | 'unknown' = 'fail') {
   if (phase !== 'resuming') return
   reset($, limits.retryMs)
+  if (cur) {
+    cur.checks.handoff = { result, why }
+    for (const k of ['loops', 'agents']) cur.checks[k] = { result: 'unknown', why: 'not checked without /handoff' }
+    void end($)
+  }
   tell($, `cleared, but /handoff did not run (${why}). Type /handoff and name handoff-live.md. Old conversation: claude --resume ${oldSession}`)
 }
 
@@ -227,7 +318,7 @@ async function tick($: any) {
   try {
     const now = Date.now()
     if (phase === 'idle') {
-      if (!isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
+      if (cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
       if (!(await held($)) && !isMainTurn) await ask($)
     } else if (phase === 'asked') {
       if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
@@ -265,7 +356,7 @@ function foreign($: any) {
   seq++
   lastActivity = Date.now()
   if (phase === 'verify' || phase === 'countdown') {
-    reset($, limits.retryMs)
+    reset($, limits.retryMs, 'postponed', 'the session is in use')
     $.ui.toast('auto-clear: postponed, the session is in use')
   }
 }
@@ -274,7 +365,7 @@ function isPast() {
 }
 function cancel($: any) {
   if (phase === 'idle' || isPast()) return false
-  reset($, 0)
+  reset($, 0, 'cancelled', 'cancelled by you')
   isArmed = false
   tell($, 'cancelled. "/auto-clear on" starts it again.')
   return true
@@ -290,6 +381,12 @@ export const register: Register = on => {
       retryMs: Number(await $.env.get('AUTO_CLEAR_RETRY_MS')) || limits.retryMs,
     }
     isOn = (await $.store.get('off')) !== true
+    try {
+      const rec = await load($, (await paths($)).record)
+      if (rec.stopped) stop($, rec.stopped.why)
+    } catch (err) {
+      stop($, `its record of clears cannot be read (${String(err).slice(0, 120)})`)
+    }
     await $.command.register({ name: 'auto-clear', description: 'Automatic clear and handoff: on, off, cancel, status' })
     $.clock.every(TICK_MS, () => void tick($))
     return r
@@ -300,20 +397,34 @@ export const register: Register = on => {
     if (arg === 'cancel') return { text: cancel($) ? 'Cancelled.' : 'Nothing to cancel.' }
     if (arg === 'off') {
       isOn = false
-      if (!isPast()) reset($, 0)
+      if (!isPast()) reset($, 0, 'cancelled', 'switched off')
       await $.store.set('off', true)
     } else if (arg === 'on') {
+      try {
+        await update($, (await paths($)).record, rec => { delete rec.stopped })
+      } catch (err) {
+        return { text: `auto-clear stays ${isOn ? 'on' : 'off'}: its record of clears cannot be changed (${String(err).slice(0, 120)}).` }
+      }
+      stopped = ''
+      status($)
       await $.store.set('off', false)
       isOn = isArmed = true
       fails = retryAt = 0
       seqAtHold = -1
     }
-    return { text: `auto-clear is ${isOn ? 'on' : 'off'}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens, ${phase}.` }
+    let record = ''
+    try {
+      const file = (await paths($)).record
+      record = `${summary(await load($, file), cur?.at)}\nRecord: ${file}`
+    } catch (err) {
+      record = `The record of clears cannot be read (${String(err).slice(0, 120)}).`
+    }
+    return { text: `auto-clear is ${isOn ? 'on' : 'off'}${stopped && ` (STOPPED itself: ${stopped}; "/auto-clear on" starts it again)`}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens, ${phase}.\n${record}` }
   })
   on('command.run', { command: 'clear' }, async ($, e, next) => {
     if (e.origin.kind === 'plugin') return next(e)
     isTypedClear = true
-    if (!isPast()) reset($, 0)
+    if (!isPast()) reset($, 0, 'cancelled', 'you typed /clear')
     try {
       return await next(e)
     } finally {
@@ -324,22 +435,39 @@ export const register: Register = on => {
   on('session.load', async ($, e, next) => {
     // Only our own pending clear: not the user's /clear, /resume or rewind.
     if (isPending && !isTypedClear && !e.id && !e.messages?.length) { // a clear comes with messages: []
-      const why = await unsafe($)
-      if (why || phase !== 'clearing') return { skip: `auto-clear: ${why || 'cancelled'}` }
+      const a = cur
+      if (a && last) {
+        a.loopsBefore = await toLoops(last.loops, hookLoops)
+        a.agentsBefore = last.tasks.map(t => ({ id: t.id, type: t.type }))
+        await save($, (await paths($)).record, a) // no record, no clear: the catch below refuses it
+      }
+      refused = (a && last ? await unsafe($) : 'its record is missing') || (phase === 'clearing' ? '' : 'cancelled')
+      if (refused) return { skip: `auto-clear: ${refused}` }
       hasPassed = true
+      const text = () => $.session.root().then((root: string) => $.fs.read(`${root}/STATUS.md`)).then(String, () => null)
+      const before = await text()
       trimmed = await trimStatus($) // only here: no cancel can come any more
+      a!.checks.status = checkStatus(before, await text())
     }
     return next(e)
-  }).catch(($, e, next) => (isPending && !isTypedClear && !next.called ? { skip: 'auto-clear: its check failed' } : next(e)))
+  }).catch(($, e, next) => (isPending && !isTypedClear && !next.called ? { skip: `auto-clear: ${refused = 'its check failed'}` } : next(e)))
 
   on('session.end', ($, e, next) => {
+    lost($, 'the session ended before /handoff did', 'unknown')
     tokens = 0
     jobs = null
+    last = null
     hasToldOwner = false
     return next(e)
   })
 
   on('prompt.submit', ($, e, next) => {
+    const a = cur
+    if (a && e.origin.kind === 'scheduled-trigger') {
+      a.firings++
+      void hash(e.text).then(h => fired.add(h))
+    }
+    if (a && e.origin.kind === 'task-notification') for (const t of [...(last?.tasks ?? []), ...(a.agentsBefore ?? [])]) if (e.text.includes(t.id)) ended.add(t.id)
     foreign($) // our own prompts do not come through here
     return next(e)
   })
@@ -368,6 +496,17 @@ export const register: Register = on => {
     }
     return next(e)
   })
+  on('tool.call', async ($, e, next) => {
+    const r = await next(e)
+    const isRefused = r.deny !== undefined || (r.isError && /hook error|hook returned/i.test(r.text ?? ''))
+    if (cur && ownTurn && !e.agentId && isRefused) cur.refusals++
+    const { tool, id, task_id } = e as { tool: string; id?: unknown; task_id?: unknown }
+    if (cur && r.deny === undefined && !r.isError) {
+      if (tool === 'CronDelete') deleted.add(String(id))
+      if (tool === 'TaskStop') ended.add(String(task_id))
+    }
+    return r
+  })
   on('classic.Stop', ($, e, next) => {
     if (!e.agent_id) {
       stopAt = Date.now()
@@ -376,12 +515,16 @@ export const register: Register = on => {
       jobs = crons && tasks
         ? [...crons.map(c => ({ id: c.id, what: `loop "${c.schedule}"` })), ...tasks.map(t => ({ id: t.id, what: `${t.type} "${t.description}"` }))]
         : null
+      last = crons && tasks ? { loops: crons, tasks } : null
     }
     return next(e)
   })
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId) return r
+    if (e.agentId) {
+      ended.add(e.agentId)
+      return r
+    }
     isMainTurn = false
     lastActivity = Date.now()
     if (phase === 'resuming') deadline = lastActivity + 60_000 // /handoff may have waited for this turn
@@ -394,17 +537,24 @@ export const register: Register = on => {
     if (e.turnId !== ownTurn) return r
     ownTurn = ''
     if (phase === 'resuming') {
-      if (e.reason === 'answer') reset($, 0)
-      else lost($, `the turn ended with ${e.reason}`)
+      if (e.reason !== 'answer') lost($, `the turn ended with ${e.reason}`, e.reason === 'aborted' ? 'unknown' : 'fail')
+      else {
+        reset($, 0)
+        if (cur) {
+          cur.checks.handoff = { result: 'pass' }
+          cur.tokensAfter = used
+          void finish($, cur)
+        }
+      }
     } else if (phase === 'asked') {
       if (e.reason === 'aborted') cancel($)
       else if (e.reason !== 'answer') fail($, `the handoff turn ended with ${e.reason}`)
       else if (/\bHOLD\b/.test(e.answer)) {
-        reset($, limits.retryMs)
+        reset($, limits.retryMs, 'postponed', 'a question to the user is open')
         seqAtHold = seq
         tell($, 'not cleared: a question to you is still open. Answer it first.')
       } else if (seq !== seqAtAsk) { // a message came into the handoff turn: it may not be in the file
-        reset($, limits.retryMs)
+        reset($, limits.retryMs, 'postponed', 'the session is in use')
         $.ui.toast('auto-clear: postponed, the session is in use')
       }
       else {
