@@ -822,22 +822,22 @@ namespace Ts3Fixes
         // (RecloudDecide refused them); one that does refuses.
         static readonly Dictionary<Sim, long> sRcRouteCancel = new Dictionary<Sim, long>();   // per op (cleared when the op ends)
         static readonly Dictionary<Sim, bool> sRcRouteFaded = new Dictionary<Sim, bool>();
-        // gap2-rerun7 (claims-tied 12-20: Connor and Jared Frio taken far from their home, then the re-cloud refused "a Sim a running
-        // situation names routes to the lot" and the home stayed in with its residents held): the retry holds of RcRouteClear that
-        // never cancel are asked before ClearArea, so far takes nobody from a lot that will refuse anyway. Read-only: no cancel, no fade.
-        static string RcRouteHold(Lot lot)
+        // far-claims-tied-1221 (claims-tied 12-20: Connor and Jared Frio taken far from their home, then the re-cloud refused "a Sim a running
+        // situation names routes to the lot" and the home stayed in): before ClearArea the non-household Sims a situation keeps routing to the
+        // lot get EA's cancel (RcRouteClear's cancel path, same record), so the lot clouds. Household, selected and unknown-scope Sims are not
+        // touched: RcRouteClear still refuses them. Gate: unloaddesimfar (UhOn), as the far take. Counter 9590.
+        const int kRcRouteCancelled = 9590;
+        static void RcRouteCancelEarly(Lot lot)
         {
             foreach (RcRouter x in sRcRouters)
             {
-                if (x.Household || x.S == null) continue;   // household routes: RcRouteClear refuses them as before
-                long t; bool c = sRcRouteCancel.TryGetValue(x.S, out t);
-                if (RecloudCore.RouteStep(false, x.Reach, c, c ? CbNowUs() - t : 0) == RecloudCore.kRtClear) continue;   // as RcRouteClear
-                if (RtCrossOn() && RtOurs(lot.LotId) && !x.Reach && !RtCrosses(x.S, lot)) continue;
-                string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
-                if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";
-                if (DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";
+                if (x.S == null || !RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) || sRcRouteCancel.ContainsKey(x.S) || !DhKeeps(x.S)) continue;
+                bool ok = false;
+                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                sRcRouteCancel[x.S] = CbNowUs();
+                PatchCounters()[kRcRouteCancelled]++;
+                DiagLine("recloud route-cancel-early lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near") + " scope=npc cancel=" + (ok ? "ea" : "none"));
             }
-            return null;
         }
         static string RcRouteClear(Lot lot)
         {
@@ -853,7 +853,7 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtClear) continue;
                 if (RtCrossOn() && RtOurs(lot.LotId) && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
-                if (DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): no cancel, no fade
+                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): household keeps it; others are cancelled below
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
                 wait++;
                 if (st == RecloudCore.kRtCancel)
@@ -1567,7 +1567,7 @@ namespace Ts3Fixes
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
-                    if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) why = RcRouteHold(lot);   // gap2-rerun7: a router that holds the lot refuses before far takes its residents
+                    if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";

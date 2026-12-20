@@ -594,6 +594,8 @@ static class RecloudTest
         Chk(RecloudCore.RouteStep(false, true, true, 1999999L) == RecloudCore.kRtWait, "NPC cancelled < 2 s ago: wait (no fade before the ceiling)");
         Chk(RecloudCore.RouteStep(false, true, true, 2000000L) == RecloudCore.kRtFade, "NPC still routing to the lot at the 2 s ceiling: EA fade");
         Chk(RecloudCore.RouteStep(false, false, true, 2000000L) == RecloudCore.kRtClear, "NPC only routing near after its cancel: no longer holds the lot");
+        Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
+            "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
         // §11.10: objects with no script proxy (sv-smoke-c1205c: 4522001F28A14F00 refused every candidate as "unknown scope")
         Chk(RecloudCore.ProxyKind(true, false) == RecloudCore.kPxScript && RecloudCore.ProxyKind(true, true) == RecloudCore.kPxScript, "a proxy: judged by its script object");
         Chk(RecloudCore.ProxyKind(false, true) == RecloudCore.kPxInitPending, "pre-init proxy only: script init pending, refused (never paged as native-only)");

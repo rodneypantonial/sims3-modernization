@@ -1,7 +1,7 @@
 {
   "note": "claims-tied only, rerun 8 (12-21)",
   "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
-  "gateBranch": "bugfix/gap2-rerun7-1220",
+  "gateBranch": "bugfix/far-claims-tied-wake-1221",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
@@ -1037,7 +1037,7 @@
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.claims-tied-wake-1221-ea169",
-      "pinReason": "ts3fixes claims-tied-wake-1221-ea169 (bugfix/far-claims-tied-wake-1221): visitor takes wake when home in; route hold before far takes; check placeholder:true",
+      "pinReason": "ts3fixes claims-tied-wake-1221-ea169 (bugfix/far-claims-tied-wake-1221): visitor takes wake when home in; non-household situation routes cancelled before the re-cloud (fixes-9590); check placeholder:true",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
