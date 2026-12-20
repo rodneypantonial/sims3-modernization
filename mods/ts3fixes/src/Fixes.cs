@@ -4818,6 +4818,7 @@ namespace Ts3Fixes
             cached = p.Ok && v.Cells.TryGetValue(KeyOf(p, sim.Position), out ok) && ok;
             return SaveHold.Put(new SpotHold(v, p));
         }
+        // review 2026-12-20: this overload holds v and p across SpvRun; safe only while callers pass mayCheck=false, mayCheck=true must use SpotVerdictH
         static bool? SpotVerdict(Sims3.Gameplay.Actors.Sim sim, Lot lot, SpotVerdicts v, RouteProfile p, Sims3.SimIFace.Vector3 pos, bool mayCheck, bool recheckBad, bool addGood)
         {
             int r = SpvPre(v, p, pos, mayCheck, recheckBad);

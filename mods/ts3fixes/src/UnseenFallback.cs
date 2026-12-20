@@ -889,7 +889,7 @@ namespace Ts3Fixes
             bool cached;
             long sh = SpvHoldFor(sim, lot, out cached);
             int act;
-            try { act = SsProfOk(sh) ? UrCore.PlacedVerdict(SpotVerdictH(sim, lot, sh, sim.Position, true, false, false)) : UrCore.kPlacedDrop; }  // record gone after a load: no verdict, kept
+            try { act = SsProfOk(sh) ? UrCore.PlacedVerdict(SpotVerdictH(sim, lot, sh, sim.Position, true, false, false)) : UrCore.kPlacedDrop; }  // record gone after a load: dropped from the list without a repair; a null verdict (check not run this tick) keeps it listed (UrCore.PlacedVerdict)
             finally { SaveHold.Drop(sh); }
             if (act == UrCore.kPlacedKeep) return false;
             c[655]++;

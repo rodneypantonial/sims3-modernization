@@ -84,7 +84,7 @@ check(/if \(j == null\) return kStEa;/.test(body(bu, 'JigAnswer', /\n\s+int JigA
 // review 2026-12-20 G3 #2: UrRepairSim's check sleeps on its job: token only (SpotVerdictH + SpvHoldFor), no SpotVerdicts / RouteProfile local, Drop in finally
 const uf = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'UnseenFallback.cs'), 'utf8');
 const urb = body(uf, 'UrRepairSim', /\n\s+static bool UrRepairSim\(/) ?? '';
-check(urb !== '' && !/\b(SpotVerdicts|RouteProfile)\b|Verdicts\(lot\)|\bSpotVerdict\(/.test(urb) && /SpvHoldFor\(/.test(urb) && /SpotVerdictH\(/.test(urb) && /finally\s*\{\s*SaveHold\.Drop\(/.test(urb), 'UrRepairSim: sleeping check holds only the SaveHold number');
+check(urb !== '' && !/\b(SpotVerdicts|RouteProfile|var)\b|Verdicts\(lot\)|\bSpotVerdict\(|ProfileOf\(/.test(urb) && /SpvHoldFor\(/.test(urb) && /SpotVerdictH\(/.test(urb) && /try\s*\{[^{}]*SpotVerdictH\([^{}]*\}[^\n]*\s*finally\s*\{\s*SaveHold\.Drop\(/.test(urb), 'UrRepairSim: sleeping check holds only the SaveHold number');
 // each End helper drops
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);
