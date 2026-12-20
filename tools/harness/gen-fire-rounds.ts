@@ -10,10 +10,10 @@ import { resolve } from 'node:path';
 export const PIN = {
   // REPIN THESE TWO: set = asi / ini / ts3fixes suffix, agentSet = ts3agent suffix. They must be the NEW fireclip-stuck build (bugfix/fireclip-stuck-1220, flee / ring / stay counters)
   // and an agent that has start_room_fire fire_pos (mods/ts3agent StoryHandlers.cs, this branch); until then the pin is rc4b and the report says HOLLOW.
-  set: 'v036rc5c-steam167', agentSet: 'v036rc5c-steam167',
+  set: 'v036rc5d-steam167', agentSet: 'v036rc5d-steam167',
   version: '0[.]36[.]372-v036rc4', versionOk: 'ts3native 0.36.372-v036rc4 2026-12-19 12:00:00',
   versionBad: ['ts3native 0.36.350-v035rc1 2026-12-19 12:00:00', 'ts3native 0.36.372-v036rc4x 2026-12-19 12:00:00', 'ts3native 0.36.371-v036rc0 2026-12-19 12:00:00'],
-  reason: 'v0.3.6 rc5c set v036rc5c-steam167 (docs/data/builds.json): ts3native.asi / ini, ts3fixes, ts3agent; clouding off, Born=0, kMoveFinishHh off',
+  reason: 'v0.3.6 rc5d set v036rc5d-steam167 (docs/data/builds.json): ts3native.asi / ini, ts3fixes, ts3agent; clouding off, Born=0, kMoveFinishHh off',
 };
 export const ROUNDS_PER_JOB = 20, MAX_WATCH_S = 45;
 const FIRE = { max: 10, radius: 6, force: true, pick: 'fits' };
