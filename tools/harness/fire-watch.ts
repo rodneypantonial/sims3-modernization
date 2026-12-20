@@ -62,6 +62,14 @@ export async function fireWatch(a: FwArgs, io: FwIO): Promise<{ ok: true; result
 if (process.argv[1]?.endsWith('fire-watch.ts')) {
   const { strict: assert } = await import('node:assert');
   const T = (...f: (number | null)[]) => f.map((fires, i) => ({ t: i * 2, fires }));
+  // mutant: ["settle needs the full window","ticks[ticks.length - 1].t - ticks[i].t >= settleS","ticks[ticks.length - 1].t - ticks[i].t > settleS"]
+  // mutant: ["nearest takes the farthest","Math.min(...fires.map","Math.max(...fires.map"]
+  // mutant: ["dead Sim is sampled","if (row.in) {","if (true) {"]
+  // mutant: ["details never after start","n % dEvery === 0","false"]
+  // mutant: ["start phase keeps watching","a.phase === 'start' ? 0 : a.maxS ?? 45","a.maxS ?? 45"]
+  // mutant: ["bad round accepted","if (!Number.isFinite(a?.round) ||","if (false ||"]
+  // mutant: ["counters every tick","JSON.stringify(c) !== JSON.stringify(last)","true"]
+  // mutant: ["watch ignores out","if (outAt(ticks, settle) !== null) break;","if (false) break;"]
   // mutant: ["a burst that relit counts as out", "ticks.slice(i).every(x => x.fires === 0)", "true"]
   assert.equal(outAt(T(5, 3, 0, 0, 0, 0), 6), 4, 'out at t 4, stayed 0 for 6 s');
   assert.equal(outAt(T(5, 0, 2, 0, 0, 0, 0, 0), 6), 6, 'a relit fire resets');
@@ -76,7 +84,7 @@ if (process.argv[1]?.endsWith('fire-watch.ts')) {
     if (c === 'sim_where') return { ok: true, result: { interaction: 'Fire!!!', routing: false, standing: true, x: 2, z: 2 } };
     return { ok: true, result: { moodlets: [{ name: 'On Fire' }, { name: 'Happy' }], queue: [{ name: 'Fire!!!' }] } }; } };
   const r: any = await fireWatch({ round: 1, arm: 'on' }, io);
-  assert.ok(r.ok && r.result.outAt === 6 && !r.result.capped, JSON.stringify(r.result.outAt));
+  assert.ok(r.ok && r.result.outAt === 6 && !r.result.capped, JSON.stringify(r.result.outAt)); assert.equal(r.result.ticks.length, 7, 'stops once the fires stayed out');
   assert.equal(r.result.ticks[0].sims[0].d, 2); assert.deepEqual(r.result.ticks[0].sims[0].b, ['On Fire']); assert.equal(r.result.ticks[0].sims[1].in, false); assert.equal(r.result.ticks[0].c.react_repaired, 2); assert.equal(r.result.ticks[1].c, undefined, 'counters only on change');
   assert.ok(!calls.includes('sim_where') || calls.filter(c => c === 'sim_where').length === r.result.ticks.length, 'dead Sim is not sampled');
   clock = 0; fires = 3; const s0: any = await fireWatch({ round: 2, arm: 'off', phase: 'start' }, io); assert.equal(s0.result.ticks.length, 1);
