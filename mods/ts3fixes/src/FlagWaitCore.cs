@@ -20,6 +20,18 @@ namespace Ts3Fixes
         }
 
         // PlayPingPong: only person B waits on mSimYCanExit; B knows its master (mSimX) and is not it
+        // The one watcher task's start flag. A world quit kills the task without running its finally, so a flag only the task
+        // clears stays set into the next world and no watcher starts again (Duet, PR #3): Quit clears it and bumps the generation,
+        // and an old task that does still wake ends at once and cannot clear the new task's flag.
+        public sealed class Watcher
+        {
+            public bool Running; public int Gen;
+            public bool Start(out int gen) { gen = Gen; if (Running) return false; Running = true; return true; }
+            public bool Live(int gen) { return gen == Gen; }
+            public void End(int gen) { if (gen == Gen) Running = false; }
+            public void Quit() { Gen++; Running = false; }
+        }
+
         public static bool PingPongWaiter(bool hasMaster, bool masterIsSelf) { return hasMaster && !masterIsSelf; }
     }
 }
