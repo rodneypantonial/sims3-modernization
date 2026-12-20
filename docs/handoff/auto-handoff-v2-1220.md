@@ -1,7 +1,7 @@
 # Handoff: auto-handoff hook v2, 2026-12-20
 
 Branch `feature/auto-handoff-v2-1220`. **The hook is built** (16e1ca9d5d), wired in `.claude/settings.json` and described in the handoff skill; not merged.
-Review findings 1 to 8 are fixed (see "Review fixes"). **Left: live cases A, B and C, none run yet** (see "Next steps"). Install only after them.
+Review findings 1 to 8 are fixed (see "Review fixes"). Live cases A, B and C have run (see "Live cases"). Open points: "Next steps".
 
 ## Measured (Claude Code 2.1.353, Windows 11, Haiku, real interactive sessions; 3 runs: f1, d1, p1)
 - Stop always carried `session_crons` and `background_tasks`; with nothing running both are `[]`, not omitted (every Stop in the 3 runs).
@@ -16,7 +16,8 @@ Review findings 1 to 8 are fixed (see "Review fixes"). **Left: live cases A, B a
 - **A CronDelete that fails (unknown id) fires no PreToolUse, PostToolUse or PostToolUseFailure** (2 calls; all three hooks registered for 1 of them).
   Only PostToolBatch and the transcript show it. Deleting a lost loop is exactly this case.
 - `/clear`: SessionEnd `reason: clear`, then SessionStart `source: clear` after the SessionEnd hooks end. New session id, same pid, loops and agent go on.
-- `--resume` and `--continue` (1 each): same session id, new pid. After a kill `session_crons` was `[]`: loops are **not** restored.
+- `--resume` and `--continue` (1 each): same session id, new pid. In these runs `session_crons` was `[]` after a kill.
+  **Corrected by the live cases: `--resume` did restore the loop, with the same id.** Why the first runs differ is not known.
 - `taskkill /F`: no SessionEnd. Closing the terminal: SessionEnd `reason: other`. `/exit`: `prompt_input_exit`. Esc in a turn: no Stop.
 - SessionEnd got its time: with `timeout: 20` a hook lived 18 s on `/clear` and on `/exit` (it stopped by itself). After a closed terminal it lived at
   least 15 s, **while the next session had already started**: a dead process's hook can still write after its file was adopted.
@@ -86,11 +87,23 @@ deduplicated by time and text. `MAIN_SLUG` is gone: the slug comes from the fold
 Self-check ok (18 groups). 19 reverts of these fixes, one by one: all 19 fail it, each in its own group.
 Interface: no field changed. New: optional `flat` on a loop, `- unreadable state, kept aside: ...` lines in the index, `bad-*` files in the folder.
 
+## Live cases (2026-12-20, `live.ts`, Haiku, one loop with a one-line prompt of about 340 characters)
+Judged by the replies, CronList and the state files. a1 and b1 are void: Haiku dropped the line break of the test prompt, so the setup did not happen.
+- **A, plain start after `taskkill /F`** (a2, a4): at "Hi, I'm back" the model named the lost loop with its id and cron, unasked, and paraphrased the prompt.
+  Asked for the prompt, it gave it word for word (2 of 2). /handoff recreated it exactly in a4. In a2 it asked first, because it saw the session of
+  a test running at the same time in ListAgents. Run the cases one at a time.
+- **A, `--resume`** (a3, a5, old text): the loop was **running again** with the same id (CronList and `session_crons`), but the start text said NOT RUNNING.
+  The model noticed the conflict through CronList and made no second loop. Fixed: on `source: resume` the text says that the loops may be restored and that
+  CronList decides. The first Stop corrects the files. Self-check group "12 --resume may have restored the loops" fails when the fix is reverted.
+- **B, second terminal** (b2, b3): the loop was not in the new session's state, not offered, not recreated; CronList there stayed empty and the first terminal
+  kept its loop. /handoff as first turn (b3) read only its own file. In b2, asked "anything from before?", the model also read the other file through the
+  index and mentioned that loop as belonging to another process.
+- **C, running loop stopped by the user** (c1), then /clear, then kill and plain start: not offered, not recreated, also not by /handoff.
+- **C, lost loop stopped by the user** (c2), then the same steps: same result. "Stop it for good" was enough for the model to call CronDelete. Error text:
+  `<tool_use_error>No scheduled job with id 'f6191b6d'</tool_use_error>` (`is_error: true`). The next Stop removed the loop from the state.
 ## Next steps
-1. Live cases, none run yet. A: `taskkill /F` of the own test session, then a plain start and one with `--resume`; the model must name the lost loop.
-   B: a second terminal beside one with a loop, then /handoff there. C: a stopped loop stays away, with the real error text of CronDelete on a lost id recorded.
-   Use `lab.ts` as `smoke.ts` does; /handoff needs the skill copied to `<run>/.claude/skills/` and `Read` allowed. Also open: kill and new start, `--resume`, second terminal, two terminals started at once, `claude -p`, loop stopped by the user
-   (failed CronDelete; the text `No scheduled job` was found in the program, not seen live), ScheduleWakeup with `stop`.
+1. Not tested live: two terminals started at once, `claude -p`, ScheduleWakeup (also its `stop`) over a kill, lost agents, a prompt with line breaks or over
+   1,000 characters over a kill, another model than Haiku.
 2. Close a terminal and start a new one within seconds: if the old process still lives at SessionStart, its loops are offered only at the next start.
    They stay in its own file and in the index until then.
 3. Hook text of v1 that the mod reads (`auto-handoff-state.json`) is gone: change the mod before both are merged.
@@ -98,5 +111,5 @@ Interface: no field changed. New: optional `flat` on a loop, `- unreadable state
 ## Driver: `tools/claude-handoff-lab/`
 Copy it to a scratch folder outside the repo, `npm i`, `mkdir runs`, then `node facts.ts <name>` (also `del.ts`, `pid.ts`). `node sum.cjs runs/<name>` prints
 the hook inputs, `tr.cjs` the cron calls in the transcript. `lab.ts` has the session class; `project()` takes a second hook command, so a copy of the hook
-in `<run>/.claude/hooks/` can run beside the probe (`node smoke.ts <name> <hook file>` does this). Its memory folder is then that slug's own, not the real one.
+in `<run>/.claude/hooks/` can run beside the probe (`node smoke.ts <name> <hook file>` and `node live.ts <case> <name> <hook file> <SKILL.md>` do this). Its memory folder is then that slug's own, not the real one.
 It kills only processes it started. Each run leaves a trust entry and a transcript folder.

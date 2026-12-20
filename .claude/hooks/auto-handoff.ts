@@ -393,7 +393,7 @@ function startText(mem: string, key: string, s: State, source: string, adopted: 
     ...(source === 'clear' ? ['Session was cleared. Before anything else, read (do not dump them to the user):', `1. ${file} (mechanical: loops, agents, last user messages, git)`,
       `2. ${rf ? join(mem, rf) : 'the newest READ FIRST handoff listed in MEMORY.md'}`, '3. STATUS.md. Agents listed there may have finished; verify before acting.'] : []),
     ...(s.loops.length ? ['Loops STILL RUNNING in this claude process (confirm with CronList, do not create them again):', ...s.loops.map((l) => line(l))] : []),
-    ...(s.lostLoops.length ? [`Loops of ended claude processes, not recreated yet. Tell the user. Full prompts and what to do: ${file}`, ...s.lostLoops.map((l) => line(l, lostMark(l, Date.parse(s.savedAt))))] : []),
+    ...(s.lostLoops.length ? [`Loops of ended claude processes, ${source === 'resume' ? 'which --resume may have restored. Call CronList first: a loop it shows is running, whatever the mark here or in the file says, so do not create it again. Tell the user which ones it does not show' : 'not recreated yet. Tell the user'}. Full prompts and what to do: ${file}`, ...s.lostLoops.map((l) => line(l, lostMark(l, Date.parse(s.savedAt))))] : []),
     ...(s.lostAgents.length ? [`${s.lostAgents.length} agents ended with their claude process; they are listed in ${file}`] : []),
   ].join('\n');
 }
@@ -532,6 +532,12 @@ function selfCheck() {
         fresh(); create(A, 's1', 'ja', 'p'); stop(A, 's1', []); // nothing lost, but a process ended
         const text = run('SessionStart', B, 's2', { source: 'startup' }); assert.ok(text.includes(join(dir, b + '.md')) && text.includes('(s2)')); assert.match(text, /^[^\n]*; adopted 1 ended processes$/);
         assert.match(run('SessionStart', B, 's2', { source: 'resume' }), /^[^\n]*4222222-1\.md$/);
+      },
+      '12 --resume may have restored the loops': () => {
+        fresh(); create(A, 's1', 'ja', 'p'); stop(A, 's1', [cron('ja')]); rmSync(join(sess, A + '.json'));
+        assert.match(run('SessionStart', B, 's1', { source: 'resume' }), /--resume may have restored\. Call CronList first[^]*job ja/);
+        stop(B, 's1', [cron('ja')]); assert.equal(ids(st(b).loops), 'ja'); assert.equal(ids(st(b).lostLoops), ''); // Claude Code brings it back with the same id
+        fresh(); create(A, 's1', 'ja', 'p'); rmSync(join(sess, A + '.json')); assert.doesNotMatch(run('SessionStart', B, 's2', { source: 'startup' }), /--resume/);
       },
       '13 a lock that cannot be released keeps the text': () => {
         fresh(); create(A, 's1', 'ja', 'p');
