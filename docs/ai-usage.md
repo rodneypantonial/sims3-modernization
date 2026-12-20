@@ -2950,3 +2950,10 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-20 | 07:09 | 5h -, 7d 48% | G | v036-smoke-fixarm-steam | |
 | 2026-12-20 | 07:24 | 5h -, 7d 48% | G | srm3-sf-fix-steam | |
 | 2026-12-20 | 07:35 | 5h -, 7d 48% | G | v036-fireclip-arms-steam | |
+| 2026-12-21 | 04:02 | 5h -, 7d 67% | G | v036-smoke-rc5-steam | |
+| 2026-12-21 | 04:02 | 5h -, 7d 67% | G | bgf-forced | |
+| 2026-12-21 | 04:15 | 5h -, 7d 67% | G | v036-showerpeeplan-steam | |
+| 2026-12-21 | 04:15 | 5h -, 7d 67% | G | v036-showerpeeplan-off-steam | |
+| 2026-12-21 | 04:15 | 5h -, 7d 67% | G | v036-hh-stairhold-steam | |
+| 2026-12-21 | 04:15 | 5h -, 7d 67% | G | v036-hh-stairlanding-steam | |
+| 2026-12-21 | 04:47 | 5h -, 7d 67% | G | v036-npcstall-venue-steam | |
