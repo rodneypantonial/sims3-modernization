@@ -526,3 +526,14 @@ Backup of the State 14 copy: `~/.claude/trial-mods/auto-clear-1220-backup-state1
 | `autoswap` | 1 of 1: the running session kept the old copy after 20 s, a turn, `/clear` and a second session in the folder, and took the new one with `/reload-plugins` |
 
 **Open:** the live session in the main checkout keeps the State 14 mod until `/reload-plugins` or a restart (not tested in that session). `/auto-clear status` does not show the version. Leftovers as in State 17: a guard refuses deletes by agents.
+
+## State 19: hard limit BUILT, unit tests only, NOT run live (nineteenth agent, stopped at the context limit, 2026-12-20)
+Branch `feature/auto-clear-hard-limit-1220`. Setting `AUTO_CLEAR_HARD_TOKENS`, default 180000. Below it nothing is meant to change.
+- Cause of the postpones: every `prompt.submit`, agent notifications included, and every foreign main turn called `foreign()`, which ended the attempt and started the 10 min pause.
+- At the hard limit: READY, checks, clear, no countdown. Retry pause at most 60 s. No HOLD: an open question goes into the file and into the `/handoff` arguments.
+- A message that comes in meanwhile is written to `auto-clear/held-<session>.json`, dropped from the old conversation, added to "## Arrived late" of the handoff, and sent as its own prompt after the `/handoff` turn (or to the old conversation when there is no clear).
+- A slash command, a picture, or a failed write passes as before and postpones the clear. A half-typed prompt holds it.
+- Tests: `tests/hard-limit.test.ts`, 24 of 24 in all pass. `claude plugin validate` passes.
+
+**Next:** `tsc`; live in a throwaway config folder (`CLAUDE_CONFIG_DIR`). Idea: a small fake API server through `ANTHROPIC_BASE_URL` that reports 190k tokens, so no login is needed. Prove: a message typed in the handoff turn, an agent report in it,
+`/auto-clear status` in it, Enter while the clear is pending, Esc in the handoff turn with a kept message (the engine may refuse it until the next input), and that `drop` really keeps a task notification out.

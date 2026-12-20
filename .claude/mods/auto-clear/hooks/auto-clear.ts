@@ -8,6 +8,8 @@ const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
 const TICK_MS = 1000
 const QUIET_MS = 5000 // after a main turn, so a queued prompt or notification goes first
 const MAX_FAILS = 3
+const HARD_RETRY_MS = 60_000 // at the hard limit the context grows on, so the long pause does not hold there
+const OF_USER = ['composer', 'bridge', 'slack-ping'] // sent again as the user's own words; everything else as a message of this mod
 
 type Job = { id: string; what: string }
 type Phase = 'idle' | 'asked' | 'verify' | 'countdown' | 'clearing' | 'resuming'
@@ -15,7 +17,7 @@ type Paths = { memory: string; record: string; live: string; prev: string; hook:
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
-let limits = { tokens: 140_000, windowMs: 60_000, retryMs: 600_000 }
+let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000 }
 let isOn = false
 let isTicking = false
 let isMainTurn = false
@@ -23,6 +25,13 @@ let isArmed = true // one clear per crossing: set again once the context is seen
 let tokens = 0
 let lastActivity = 0
 let retryAt = 0
+let hardRetryAt = 0
+let isHard = false // this attempt runs at or above the hard limit: no countdown, and messages are kept for the new conversation
+let gaveUpAt = 0 // tokens at the last MAX_FAILS
+type Held = { kind: string; text: string; isSending?: boolean }
+let held: Held[] = [] // kept out of the old conversation, not delivered yet
+let resendAt = 0
+let writes: Promise<unknown> = Promise.resolve()
 let fails = 0
 let deadline = 0
 let seq = 0 // goes up on everything that makes a saved handoff stale
@@ -72,6 +81,53 @@ export function withLate(text: string, late: readonly Job[]): string {
   return text.replace(/^## +Agents[^\n]*\n/im, head => head + lines.join(''))
 }
 
+/** The handoff with the kept messages in it, each word for word. */
+export function withHeld(text: string, kept: readonly { kind: string; text: string }[]): string {
+  const base = text.split('\n## Arrived late\n')[0]!
+  if (!kept.length) return base
+  return `${base}\n## Arrived late\nThe auto-clear mod sends each of these as its own prompt right after /handoff. Act on one from here only if that did not happen.\n${kept.map(m => `\n### From ${m.kind}\n${m.text}\n`).join('')}`
+}
+/** The section "Open questions"; empty when it says none. */
+export function openQuestions(text: string): string {
+  const part = text.split(/^## +/m).slice(1).find(p => p.toLowerCase().startsWith('open questions')) ?? ''
+  const body = part.slice(part.indexOf('\n') + 1).trim()
+  return /^\W*none\W*$/i.test(body) ? '' : body
+}
+/** On disk before a message is dropped: a reload or a crash then finds it. */
+function persist($: any, id = ''): Promise<void> {
+  const run = writes.then(async () => {
+    const file = `${(await paths($)).record.replace(/[^/]*$/, '')}held-${id || (await $.session.id())}.json`
+    if (held.length || (await $.fs.exists(file))) await $.fs.write(file, JSON.stringify(id ? [] : held.map(m => ({ kind: m.kind, text: m.text })), null, 1))
+  })
+  writes = run.catch(() => {})
+  return run
+}
+async function addHeld($: any) {
+  const file = (await paths($)).live
+  const text = await read($, file)
+  const full = withHeld(text, held)
+  if (held.length && full !== text && text.includes(marker)) await $.fs.write(file, full)
+}
+/** Sends the kept messages, word for word, to the conversation that is there now. One that is refused stays and is sent again later. */
+function release($: any) {
+  for (const m of held) {
+    if (m.isSending) continue
+    m.isSending = true
+    void deliver($, m)
+  }
+}
+async function deliver($: any, m: Held) {
+  try {
+    const r = await $.prompt.submit({ text: m.text, ...(OF_USER.includes(m.kind) ? { asUser: true } : {}) })
+    if (r?.drop !== undefined) throw new Error(r.drop)
+    held = held.filter(x => x !== m)
+    await persist($)
+  } catch (err) {
+    m.isSending = false
+    if (!resendAt) tell($, `a kept message could not be sent yet (${String(err).slice(0, 120)}). It is sent again; a copy is in auto-clear/held-<session>.json.`)
+    resendAt = Date.now() + 10_000
+  }
+}
 async function paths($: any): Promise<Paths> {
   const project = String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')
   const dir = `${project}/memory`
@@ -144,12 +200,17 @@ function reset($: any, pauseMs: number, result?: Attempt['result'], why?: string
   ownTurn = ''
   isOwnPrompt = false
   retryAt = Date.now() + pauseMs
+  hardRetryAt = Date.now() + Math.min(pauseMs, HARD_RETRY_MS)
   status($)
+  release($)
 }
 function fail($: any, why: string) {
   fails++
   reset($, limits.retryMs, 'postponed', why)
-  if (fails >= MAX_FAILS) isArmed = false
+  if (fails >= MAX_FAILS) {
+    isArmed = false
+    gaveUpAt = tokens
+  }
   tell($, `NOT cleared, ${why}. ${isArmed ? 'Will try again later.' : 'Giving up for now: write a handoff and /clear yourself, or type /auto-clear on.'}`)
 }
 /** Files of this session in the hook's index (docs/handoff/auto-handoff-v2-1220.md, "Interface for the auto-clear mod"). */
@@ -177,7 +238,7 @@ async function hookState($: any, since = 0): Promise<string> {
   return ''
 }
 /** Someone is here or something waits: hold, the handoff stays good. */
-async function held($: any): Promise<string> {
+async function onHold($: any): Promise<string> {
   const state = (await $.session.info()).state
   if (state?.status === 'waiting') return `waiting for you (${state.waitingFor ?? 'a question'})`
   if ((await $.prompt.read()).text.trim()) return 'there is a half-typed prompt'
@@ -189,11 +250,15 @@ async function unsafe($: any): Promise<string> {
   if (isMainTurn) return 'a turn is running'
   if (seq !== seqAtSave) return 'something happened after the handoff was saved'
   if ((await $.session.id()) !== sessionId) return 'the session changed'
-  const hold = await held($)
+  const hold = await onHold($)
   if (hold) return hold
   if (!jobs) return 'running loops and agents are not known'
   const p = await paths($)
   const gaps = lacks(await read($, p.live), marker, jobs)
+  if (isHard) {
+    const text = await read($, p.live)
+    if (held.some(m => !text.includes(m.text))) return 'a message that came in is not in the handoff'
+  }
   if (gaps.length) return `the handoff lacks ${gaps.join(', ')}`
   if (!(await read($, p.index)).includes('handoff-live.md')) return 'MEMORY.md does not point to handoff-live.md'
   const hook = await hookState($, Math.max(askedAt, stopAt))
@@ -229,7 +294,7 @@ async function trimStatus($: any): Promise<string> {
 async function ask($: any) {
   const other = await hookState($)
   if (other) {
-    retryAt = Date.now() + 60_000
+    retryAt = hardRetryAt = Date.now() + 60_000
     if (!hasToldOwner) tell($, `context is at ${Math.round(tokens / 1000)}k, but this session cannot be cleared safely: ${other}.`)
     hasToldOwner = true
     return
@@ -253,6 +318,8 @@ async function ask($: any) {
   const isSame = (await $.session.id()) === sessionId
   // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
   if (typed || !isSame || tokens < limits.tokens) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
+  isHard = tokens >= limits.hard
+  if (isHard && isMainTurn) return void end($, 'postponed', 'a turn started')
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
   askedAt = Date.now()
   phase = 'asked'
@@ -273,7 +340,9 @@ ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
 3. If STATUS.md exists in the repo root, update it briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is (old blocks are archived for you).
 No secrets in any file. Then answer with the one word READY.
-But if you asked the user something and they have not answered yet, do none of this and answer HOLD and the open question instead.`
+${isHard
+    ? 'If you asked the user something and they have not answered yet, write that question word for word under "## Open questions", with its options: it is shown again after the clear. Still answer READY.'
+    : 'But if you asked the user something and they have not answered yet, do none of this and answer HOLD and the open question instead.'}`
   $.prompt.submit({ text }).catch((err: unknown) => {
     if (phase === 'asked') fail($, `the handoff request was refused (${String(err).slice(0, 120)})`)
   })
@@ -319,8 +388,18 @@ async function clear($: any) {
   deadline = Date.now() + 60_000
   status($, 'auto-clear: continuing from the handoff')
   const p = await paths($)
+  let questions = ''
+  try {
+    await persist($) // under the new session id first
+    await persist($, oldSession)
+    await addHeld($)
+    if (isHard) questions = openQuestions(await read($, p.live))
+  } catch (err) {
+    tell($, `the files after the clear could not be written (${String(err).slice(0, 120)}). Kept messages are still sent.`)
+  }
+  if (questions) $.ui.log(`auto-clear: still open from before the clear:\n${questions}`)
   isOwnPrompt = true
-  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}` })
+  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}${questions && `\nAsk the user these open questions again at the end of your answer, word for word:\n${questions}`}` })
     .catch((err: unknown) => lost($, String(err).slice(0, 120)))
 }
 function lost($: any, why: string, result: 'fail' | 'unknown' = 'fail') {
@@ -335,28 +414,38 @@ function lost($: any, why: string, result: 'fail' | 'unknown' = 'fail') {
 }
 
 async function tick($: any) {
-  if (isTicking || (!isOn && phase === 'idle')) return
+  if (isTicking || (!isOn && phase === 'idle' && !held.length)) return
   isTicking = true
   try {
     const now = Date.now()
     if (phase === 'idle') {
       // While the user's /clear, /compact or /resume runs, the figures are still those of the old conversation.
-      if (typed || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
-      if (!(await held($)) && !isMainTurn) await ask($)
+      const isOver = tokens >= limits.hard
+      if (held.length) return void (now >= resendAt && !isMainTurn && release($))
+      resendAt = 0
+      if (typed || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < (isOver ? hardRetryAt : retryAt) || (!isOver && seq === seqAtHold) || now - lastActivity < QUIET_MS) return
+      const hold = await onHold($)
+      if (hold && isOver) status($, `auto-clear: over the hard limit, on hold, ${hold}`)
+      if (!hold && !isMainTurn) await ask($)
     } else if (phase === 'asked') {
       if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
     } else if (phase === 'verify') {
       await addLate($)
+      if (isHard) await addHeld($)
       const why = await unsafe($)
-      const hold = why && (await held($))
+      const hold = why && (await onHold($))
       if (phase !== 'verify') return // cancelled meanwhile
-      if (!why || hold) {
+      if (isHard && !why) return void clear($)
+      if (isHard && hold) {
+        status($, `auto-clear: on hold, ${hold}`)
+        if (now > deadline) reset($, limits.retryMs, 'postponed', hold)
+      } else if (!why || hold) {
         phase = 'countdown'
         deadline = now + limits.windowMs
         if (!why) tell($, `handoff saved. Clearing in ${Math.round(limits.windowMs / 1000)} s. Esc at the prompt or /auto-clear cancel stops it.`)
       } else if (now > deadline) fail($, why)
     } else if (phase === 'countdown') {
-      const hold = await held($)
+      const hold = await onHold($)
       if (phase !== 'countdown') return // cancelled meanwhile
       if (hold) { // the full window starts again once it is gone
         deadline = now + limits.windowMs
@@ -379,7 +468,7 @@ async function tick($: any) {
 function foreign($: any) {
   seq++
   lastActivity = Date.now()
-  if (phase === 'verify' || phase === 'countdown') {
+  if (phase === 'verify' || phase === 'countdown' || (isHard && phase === 'clearing' && !hasPassed)) {
     reset($, limits.retryMs, 'postponed', 'the session is in use')
     $.ui.toast('auto-clear: postponed, the session is in use')
   }
@@ -401,6 +490,7 @@ export const register: Register = on => {
     if (!e.isInteractive || (await $.env.get('AUTO_CLEAR')) === '0') return r
     limits = {
       tokens: Number(await $.env.get('AUTO_CLEAR_TOKENS')) || limits.tokens,
+      hard: Number(await $.env.get('AUTO_CLEAR_HARD_TOKENS')) || limits.hard,
       windowMs: Number(await $.env.get('AUTO_CLEAR_WINDOW_MS')) || limits.windowMs,
       retryMs: Number(await $.env.get('AUTO_CLEAR_RETRY_MS')) || limits.retryMs,
     }
@@ -410,6 +500,13 @@ export const register: Register = on => {
       if (rec.stopped) stop($, rec.stopped.why)
     } catch (err) {
       stop($, `its record of clears cannot be read (${String(err).slice(0, 120)})`)
+    }
+    try { // left by a reload or a crash of this same session
+      const p = `${(await paths($)).record.replace(/[^/]*$/, '')}held-${await $.session.id()}.json`
+      const left = await read($, p)
+      if (left && !held.length) held = JSON.parse(left) // the first tick sends them
+    } catch (err) {
+      tell($, `kept messages could not be read (${String(err).slice(0, 120)}): see auto-clear/held-*.json.`)
     }
     await $.command.register({ name: 'auto-clear', description: 'Automatic clear and handoff: on, off, cancel, status' })
     $.clock.every(TICK_MS, () => void tick($))
@@ -433,7 +530,7 @@ export const register: Register = on => {
       status($)
       await $.store.set('off', false)
       isOn = isArmed = true
-      fails = retryAt = 0
+      fails = retryAt = hardRetryAt = 0
       seqAtHold = -1
     }
     let record = ''
@@ -443,7 +540,7 @@ export const register: Register = on => {
     } catch (err) {
       record = `The record of clears cannot be read (${String(err).slice(0, 120)}).`
     }
-    return { text: `auto-clear is ${isOn ? 'on' : 'off'}${stopped && ` (STOPPED itself: ${stopped}; "/auto-clear on" starts it again)`}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens, ${phase}.\n${record}` }
+    return { text: `auto-clear is ${isOn ? 'on' : 'off'}${stopped && ` (STOPPED itself: ${stopped}; "/auto-clear on" starts it again)`}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens (hard limit ${limits.hard / 1000}k), ${phase}${held.length ? `, ${held.length} kept message(s)` : ''}.\n${record}` }
   })
   on('command.run', { command: ['clear', 'compact', 'resume'] }, async ($, e, next) => {
     if (e.origin.kind === 'plugin') return next(e)
@@ -472,6 +569,10 @@ export const register: Register = on => {
         a.agentsBefore = last.tasks.map(t => ({ id: t.id, type: t.type }))
         await save($, (await paths($)).record, a) // no record, no clear: the catch below refuses it
       }
+      if (isHard) {
+        await addLate($)
+        await addHeld($)
+      }
       refused = (a && last ? await unsafe($) : 'its record is missing') || (phase === 'clearing' ? '' : 'cancelled')
       if (refused) return { skip: `auto-clear: ${refused}` }
       hasPassed = true
@@ -492,20 +593,33 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('prompt.submit', ($, e, next) => {
+  on('prompt.submit', async ($, e, next) => {
     const a = cur
     if (a && e.origin.kind === 'scheduled-trigger') {
       a.firings++
       void hash(e.text).then(h => fired.add(h))
     }
     if (a && e.origin.kind === 'task-notification') for (const t of [...(last?.tasks ?? []), ...(a.agentsBefore ?? [])]) if (e.text.includes(t.id)) ended.add(t.id)
+    // Not while another turn runs ahead of our request: that text belongs to it.
+    const canHold = isHard && (phase === 'verify' || phase === 'clearing' || (phase === 'asked' && (ownTurn || !isMainTurn)))
+    if (canHold && !e.command && !e.attachments?.length) { // a command or a picture cannot be sent again unchanged
+      const m: Held = { kind: e.origin.kind, text: e.text }
+      held.push(m)
+      try {
+        await persist($)
+        return { drop: 'auto-clear: kept, it goes word for word into the new conversation in a moment' }
+      } catch {
+        held = held.filter(x => x !== m)
+        if (m.isSending) return { drop: 'auto-clear: already sent on' }
+      }
+    }
     foreign($) // our own prompts do not come through here
     return next(e)
   })
   on('prompt.edit', ($, e, next) => {
     if (phase === 'countdown') deadline = Date.now() + limits.windowMs
     // Enter while a clear is pending raises no prompt.submit until after it, so the typing has to count.
-    if (phase === 'clearing') seq++
+    if (phase === 'clearing' && !isHard) seq++
     return next(e)
   })
   // session.stop is not raised by an Esc with no turn running, which is the normal case in the countdown.
@@ -523,6 +637,7 @@ export const register: Register = on => {
       if (isOwnPrompt && e.text.includes(marker)) {
         isOwnPrompt = false
         ownTurn = e.turnId
+        if (isHard && phase === 'asked') seqAtAsk = seq // what came before this turn is in its context
       } else foreign($)
     }
     return next(e)
@@ -561,6 +676,10 @@ export const register: Register = on => {
     if (phase === 'resuming') deadline = lastActivity + 60_000 // /handoff may have waited for this turn
     const used = (await $.session.usage()).context?.tokens // left out until a response reported it: unknown is not "below the limit"
     tokens = used ?? tokens
+    if (gaveUpAt && gaveUpAt < limits.hard && tokens >= limits.hard) { // gave up below the hard limit: try again above it
+      isArmed = true
+      fails = gaveUpAt = 0
+    }
     if (used !== undefined && used < limits.tokens) {
       isArmed = true
       fails = 0
@@ -580,7 +699,8 @@ export const register: Register = on => {
     } else if (phase === 'asked') {
       if (e.reason === 'aborted') cancel($)
       else if (e.reason !== 'answer') fail($, `the handoff turn ended with ${e.reason}`)
-      else if (/\bHOLD\b/.test(e.answer)) {
+      else if (isHard && !/\bREADY\b/.test(e.answer)) fail($, 'the handoff turn did not answer READY')
+      else if (!isHard && /\bHOLD\b/.test(e.answer)) {
         reset($, limits.retryMs, 'postponed', 'a question to the user is open')
         seqAtHold = seq
         tell($, 'not cleared: a question to you is still open. Answer it first.')
@@ -591,7 +711,8 @@ export const register: Register = on => {
       else {
         phase = 'verify' // the hook may need a moment to save
         seqAtSave = seq
-        deadline = Date.now() + 30_000
+        isHard ||= tokens >= limits.hard
+        deadline = Date.now() + (isHard ? Math.max(30_000, limits.windowMs) : 30_000)
       }
     }
     return r
