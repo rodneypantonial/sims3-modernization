@@ -716,5 +716,236 @@
    "RetiredModules"
   ],
   "reason": "blame of the added lines: dfdb513417 Merge feature/retired-module-cleanup-1217: [Cleanup] RetiredModules"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutonomyFixCore.cs",
+  "at": 1,
+  "switches": [
+   "bedtimeenergydesire",
+   "resortpoolhygiene",
+   "decayfreezerestore"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1122\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/DatingFixCore.cs",
+  "at": 1,
+  "switches": [
+   "datenpcask",
+   "groupmotiveraise",
+   "nemesispartner",
+   "jiltbreakup",
+   "dateresult",
+   "ceremonylisten",
+   "attractioncallgate",
+   "phonedatecooldown"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1126\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/DeadTuningCore.cs",
+  "at": 1,
+  "switches": [
+   "studybuffbonus",
+   "geniusiqboost",
+   "lunacychance",
+   "consignskillcurve"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1088\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/FamilyFixCore.cs",
+  "at": 1,
+  "switches": [
+   "inlawmarriedonly",
+   "marrymovefunds",
+   "paparazzizeroweight",
+   "newbornparentltr",
+   "movesharegiver",
+   "movesharegiverhh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1109\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/LifeStageFixCore.cs",
+  "at": 1,
+  "switches": [
+   "resurrectmarryable",
+   "lifefruitextend",
+   "lifespantext",
+   "twingenderdraw",
+   "tripregnancymerge",
+   "supervampelder",
+   "petaginground",
+   "petagingroundhh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1111\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/LtwFixCore.cs",
+  "at": 1,
+  "switches": [
+   "bsltwguard",
+   "ltwretest",
+   "lifetime wishes (six fixes)",
+   "ltwcashcount",
+   "ltwrecurse",
+   "ltwcountnull",
+   "ltwcareerhighest",
+   "ltwcareerhighesthh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1106\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/MoveFixCore.cs",
+  "at": 1,
+  "switches": [
+   "marrymovehomevalue",
+   "marrymoveinventory",
+   "automoveinventory",
+   "movebiokeep",
+   "boardingmovein",
+   "automovelotpick",
+   "privatelotcarpool"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1117\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/MoveHangCore.cs",
+  "at": 1,
+  "switches": [
+   "movefinish",
+   "movereachguard",
+   "moveflagkeep",
+   "automovelotpickhh",
+   "movefinishminutes",
+   "movefinishnearmeters"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1123\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/OccultFixCore.cs",
+  "at": 1,
+  "switches": [
+   "vampcuretrait",
+   "curebite",
+   "zombieflagswap",
+   "mermaidtimer",
+   "werewolfvoice",
+   "zombiegohomehh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1110\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/PetFixCore.cs",
+  "at": 1,
+  "switches": [
+   "feedtreatskittish",
+   "littledoggrowl",
+   "littledoggreet",
+   "horsethrowrider",
+   "horsemountltr",
+   "horsemountltrhh",
+   "horsesleepspot",
+   "horsesleepspothh",
+   "shoostrayroute",
+   "shoostrayroutehh",
+   "litterboxnausea",
+   "litterboxnauseahh",
+   "lazyracing",
+   "lazyracinghh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1113\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReactionsCore.cs",
+  "at": 1,
+  "switches": [
+   "evilfirelaugh",
+   "heartbrokentravel",
+   "interviewanims",
+   "dancetargetexit",
+   "dancetargetexithh",
+   "mournguard",
+   "mournguardhh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1104\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/SimbotWaterCore.cs",
+  "at": 1,
+  "switches": [
+   "forcedtraitroom",
+   "hydrophobicwaterplay",
+   "simbotwatergate",
+   "simbotwatergatehh",
+   "mermaidhydrophobic",
+   "mermaidhydrophobichh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1089\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/SocialAvailCore.cs",
+  "at": 1,
+  "switches": [
+   "juicedromance",
+   "saaallgroups",
+   "akttfix",
+   "frankentopicbot",
+   "frankentopicbothh"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1105\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/SocialRelCore.cs",
+  "at": 1,
+  "switches": [
+   "petbonushuman",
+   "dislikeschildrenvisit",
+   "petbffactor",
+   "ltrgainloss",
+   "kissmakeupliking",
+   "contextswitchfun",
+   "stcdecayoffender"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1101\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/SpawnPopCore.cs",
+  "at": 1,
+  "switches": [
+   "npcanimalbigpark",
+   "occultpopdenom",
+   "mausoleumghostguard"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1118\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/TraitScanCore.cs",
+  "at": 1,
+  "switches": [
+   "couchpotatojog",
+   "lovestoswimscuba",
+   "hydrophobicpetpuddle",
+   "traitrandomweight",
+   "traitrollconflicts",
+   "traitinheritweight"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1102\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+ },
+ {
+  "file": "mods/ts3fixes/src/TravelFix1214Core.cs",
+  "at": 1,
+  "switches": [
+   "tripbillsmerge",
+   "earlydepcap",
+   "vachomerezone",
+   "midlifetripmerge",
+   "lasttriptime",
+   "tripcostreset",
+   "dyingtripend",
+   "portalboarding"
+  ],
+  "reason": "whole-file hunk of the Core file added by \"Import PR #1127\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
  }
 ]
