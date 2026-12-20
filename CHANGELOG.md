@@ -31,7 +31,7 @@ Many of these new fixes have not had a game test of their own (see Tested). They
 
 - **Money.** Marrying into another home brings the family's full funds, without the game's cap, and the value of the old home is paid out once. Unpaid restaurant and bar bills from trips are owed at home. Six recipes cost more at bars and at the food synthesizer. Your Sim is paid at the kissing booth. Consignment items sell more often at higher skill.
 - **Life stages.** Super Vampire elders no longer die of old age, your own Sims too. Pet life stages follow the lengths set in the options, so with custom lengths a pet past its time may age up after loading. The 24-hour dry-land countdown of mermaids no longer restarts when you reload.
-- **Traits and wishes.** Sims who turn into mermaids and are not yours lose Hydrophobic. The random trait picks for newborns changed, your own Sims too. A "reach level 10" lifetime wish can complete for a Sim who already meets it.
+- **Traits and wishes.** Sims who turn into mermaids and are not yours lose Hydrophobic. The random trait picks for newborns changed, your own Sims too. A "reach level 10" lifetime wish can complete for a Sim who already meets it (not seen working in the game: the test run never met the situation).
 - **Moving.** A family that is not yours may stay without a home until a normal lot is free, instead of getting a reserved, apartment or dormitory lot.
 
 ### Fixes for the game's own bugs (by Dalexlol)
@@ -54,10 +54,13 @@ Most of these also cover your household. The setting names are in the developer 
 
 ### Tested
 
-- Steam 1.67, release candidate 4: every game job of the release queue passed. The smoke test and the NPC stall test each passed on a rerun (the first smoke rule was too strict; the first stall run never reached its venue). Saving over a save and loading it again passed. One test that compares two saves for identical content failed; an offline comparison showed the differences come from our test tool (its test callbacks and a redrawn lot thumbnail), not from the game or the mod.
-- EA app 1.69.47, release candidate 4: TO-FILL (EA laptop result of `rc4b-rest-1220` and `rc4b-smoke-1220` not reported yet).
+- **What we tested ourselves (Steam 1.67):** a general start-and-play test, a test with Sims walking to a venue, and save tests (saving over a save, saving next to it, comparing two saves). Saving over and saving next to passed. The compare test failed; a check without the game showed the difference comes from our test tool, not from the mod. The general test and the venue test each needed a rerun; their result is not confirmed here.
+- **Dalexlol's checks are their own reports on their own build.** Many of them only forced the fix's decision (with the switch off, then on) and did not play the whole situation. For about half of their smaller fixes (social, food, travel, dating, service and wish fixes) that is all we have.
+- **Seen working in the game:** many of the walking and routing fixes (around furniture, doors, stairs and plants), the mood panel, bunk beds and moving.
+- **Not seen working in the game by anyone:** Evil Sims laughing at fires (`kEvilFireLaugh`), the study buff bonus (`kStudyBuffBonus`), the lifetime wish fixes, the boarding-school, lot-pick and carpool moves, the mausoleum ghost fix, six more wish fixes (tested without the game only), the fire half of the door fix, the fire memory for NPCs, the dish and puddle memory, the service worker walk-off, and the household variants of several fixes. A fix tested without the game may do nothing in the game.
+- **Saving:** per 30 saves, 3 saves failed to finish without mods, 16 with v0.3.5 and 18 with an earlier build of this release; the cause is known (see Known issues). The fire half of the save fix: **PENDING**, not tested in the game yet.
+EA app 1.69.47: **TO-FILL** no result yet for the final build. The Privacy-door "shoo" fix (`privacyshoo`) on the EA app: **PENDING**, no result yet.
 - Automatic tests without the game: 634 passed, 0 failed.
-- **Many of the new fixes have no in-game test yet.** Many of the smaller fixes ran in the game without trouble or were tested offline only: we have not seen each bug with the fix off and gone with it on. That goes for the social, trait, lifetime wish, ageing, occult, pet, reaction and chance fixes, and for part of the career and family fixes.
 
 ### Known issues
 
