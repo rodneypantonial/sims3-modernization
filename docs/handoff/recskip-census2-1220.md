@@ -1,4 +1,26 @@
-# recskip-census2-1220 handoff (triage of clouding-recskip-fix-1220 recskip-fix-r1, build c05cc8b91)
+# recskip-census2-1220 handoff
+
+## 2026-12-20 progress (agent 2, stopped at the context cap)
+Done, committed (NOT built, NOT selftested, NOT pushed):
+- Merge of dev bugfix/lotlimit-takeout-1220 @1a0828d4e (6baff7c62; PLAN.md conflict: both lines kept; JSON files parse).
+- Native rc=-6 root cause [verified in r1 log l.3551-3713 + source]: the `pageout` step's page-in ran while the sliced born
+  page-in of lot 0x0908002170D57180 was in flight (begin l.3551, done l.3713); a sliced page-in keeps g_clReq across frames,
+  and RkPageInImpl (clouded-recskip-ops.inl) tested g_clReq alone and returned -6 (open failure was -6 too). Not RecordSkip
+  logic; only this one job ran the repro (no other `recskip: pagein ... rc=-6` in C:/ts3wt/*/probe-out/queue).
+  Fix: flush the sliced page-in first (`if (!ClSlOnFiber()) ClSlFlush("recskip page-in")`, as ClThunk does), then the shared
+  `ClPageInBusy()` (also covers an open page-out), ClOpen failure now -7.
+- Native create-fail: new counter g_rkStepN (clouded.cpp) bumped on the RkBefore `== 1` step-over; ClCreateGate and the sliced
+  CL_SL_CREATE path (clouded-sliced-ops.inl) no longer log/count step-overs as create-fail. Log-only change.
+
+Left (in order): EA asi build (C:/Users/RPantonial/tools/msvc-dl/ea-build.bat <wt>/native/ts3native, never clang-cl) + Steam
+build.cmd + `selftest.exe --clouded`; consider a version bump (queue requires `0.36.370-rc1219n`); ts3fixes EA build of the
+merged tree (TS3_REF_DIR/TS3_BUILD_DIR absolute, game-copy/assemblies-ea169), refs-resolve-check 0; builds.ts add; the
+repros.json match checks below; queue clouding-recskip-fix2-1220.json (gateBranch bugfix/recskip-census2-1220, RecordSkip=1
+in the job ini only, require `0.36.370-<new>`; forbid `clouded: create-fail lot=` can stay strict now that step-overs no
+longer log, but keep EA's EE60 hospital `live=0 report=0` out via regex + regexCases); docs/370 §57.9 (rc codes, 20-line cap
+of ClCreateFailLog hides lines: Verbose lifts it), fix-ledger, PLAN.md, dry run, selftest-all, gate-check, push, chain, PR #3.
+
+# Earlier: triage of clouding-recskip-fix-1220 recskip-fix-r1, build c05cc8b91)
 
 Status: triage done, no code changed yet. Branch bugfix/recskip-census2-1220 (from dev bugfix/recskip-census-1220 c05cc8b91),
 worktree C:\ts3wt\recskip-census2-1220 (game-copy junction NOT made yet). RecordSkip stays OFF.
