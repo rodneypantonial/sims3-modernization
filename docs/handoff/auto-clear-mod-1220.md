@@ -212,3 +212,24 @@ All runs 2.1.353, Haiku, mode `default`, 10 s window, one scenario at a time, sc
 | `autocross` (limit 64000) | 1/1 | pass: under the limit asks 0; over it one clear and one ask; over again after the clear: second clear, 2 clears and 2 asks in all |
 
 Not proven: Esc under an engine dialog, menu or search or in an agent's view (`ui.key` is not raised there); `autocross` was not checked for "under the limit again after a clear" (no step for it); case 10 (waits for the v2 handoff hook). Still NOT ready to install.
+
+## State 7: STATUS.md trim, designed, NOT built (seventh agent, stopped at the context limit)
+No code changed since State 6. Goal: the mod also moves old status blocks out of `STATUS.md` just before its clear. Everything below is [idea] unless marked.
+
+Layout of the new `STATUS.md`: `## Standing`, `## Now` (holds `### ` blocks, newest on TOP, so the oldest is the LAST one), `## After v0.3.6`.
+
+Script `.claude/mods/auto-clear/status-trim.ts <STATUS.md> [limit]`, no dependencies, so it ships with the mod (`$.plugin.root` gives its folder [docs]):
+- At or under the limit: do nothing. Over it: take `### ` blocks from the end of `## Now` until it fits, and always keep at least the top one.
+- Unknown layout (one of the three headings missing, double or in another order, text in `## Now` before the first `### `, blocks in another order than newest first if that can be seen): change nothing, say so, exit 1. Ignore headings inside code fences.
+- Work on bytes and keep CRLF. Write a new archive `.claude/status-archive-<date>-<time>.md` with flag `wx`, read it back and compare, write a temp file beside `STATUS.md`, compare `STATUS.md` with the first read again, then rename over it. A changed file means abort.
+- If the limit cannot be reached because `## Standing` is too long, trim what can go and say so.
+- `.claude/status-archive-*.md` is not gitignored (checked with `git check-ignore`): add that line to `.gitignore` on this branch.
+
+Call from the mod: in the `session.load` hook, after `hasPassed = true` and before `next(e)`. That is after the last check, and no cancel can come any more.
+`$.process.run([...])` with a short timeout, in its own try/catch, so a failure never reaches the hook's `.catch` (which would refuse the clear). Show the result in the toast.
+No `STATUS.md` in the session's folder: skip without a message. A prompt typed while the clear is pending runs after it (State 2), so the extra time loses nothing; confirm that with `autolate`.
+
+Also to do:
+- Self-check with asserts: nothing lost across STATUS and archive, limit, Standing and After untouched, unknown layout, concurrent change, existing archive name, CRLF.
+- A short separate section in `.claude/skills/handoff/SKILL.md` (`feature/auto-handoff-v2-1220` edits that file too) and the new layout in `docs/STATUS-template.md`: new facts replace old ones in place, blocks stay short, new blocks on top.
+- Driver: one scenario with a fake oversized `STATUS.md` in the scratch folder (full cycle, trimmed), and the same file in `autocancel` (byte-identical after the cancel). Never use the real file.
