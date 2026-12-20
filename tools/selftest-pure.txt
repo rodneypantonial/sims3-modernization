@@ -617,6 +617,7 @@ tools/selftest/socialjigclip/run.ts PURE
 tools/selftest/wishcontent/run.ts PURE
 tools/selftest/savenames/run.ts PURE
 tools/selftest/hookbodies/run.ts PURE
+tools/selftest/savestacka/run.ts PURE
 tools/selftest/savestackglue/run.ts PURE
 tools/selftest/savestackmap/run.ts PURE
 tools/selftest/walkhand/run.ts PURE
