@@ -28,7 +28,7 @@ let retryAt = 0
 let hardRetryAt = 0
 let isHard = false // this attempt runs at or above the hard limit: no countdown, and messages are kept for the new conversation
 let gaveUpAt = 0 // tokens at the last MAX_FAILS
-type Held = { kind: string; text: string; isSending?: boolean }
+type Held = { kind: string; text: string; isSending?: boolean; isBoxed?: boolean }
 let held: Held[] = [] // kept out of the old conversation, not delivered yet
 let resendAt = 0
 let writes: Promise<unknown> = Promise.resolve()
@@ -101,6 +101,20 @@ function persist($: any, id = ''): Promise<void> {
   })
   writes = run.catch(() => {})
   return run
+}
+/** The prompt box holds this sent text: as typed, or as the chip of one long paste with the same number of lines. */
+export function isSameDraft(box: string, sent: string): boolean {
+  const paste = /^<pasted_content[^>]*>\n([\s\S]*)\n<\/pasted_content[^>]*>$/.exec(sent.trim())?.[1]
+  const text = (paste ?? sent).trim()
+  return box.trim() === text || (paste !== undefined && box.trim().replace(/#\d+/, '#') === `[Pasted text # +${paste.split('\n').length - 1} lines]`)
+}
+/** The engine puts a dropped prompt back into the prompt box. There it would count as half-typed, and Enter would send it twice. */
+async function unbox($: any) {
+  for (const m of held) {
+    if (!m.isBoxed || !isSameDraft((await $.prompt.read()).text, m.text)) continue
+    m.isBoxed = false
+    await $.prompt.fill({ text: '' })
+  }
 }
 async function addHeld($: any) {
   const file = (await paths($)).live
@@ -418,6 +432,7 @@ async function tick($: any) {
   isTicking = true
   try {
     const now = Date.now()
+    await unbox($)
     if (phase === 'idle') {
       // While the user's /clear, /compact or /resume runs, the figures are still those of the old conversation.
       const isOver = tokens >= limits.hard
@@ -603,10 +618,11 @@ export const register: Register = on => {
     // Not while another turn runs ahead of our request: that text belongs to it.
     const canHold = isHard && (phase === 'verify' || phase === 'clearing' || (phase === 'asked' && (ownTurn || !isMainTurn)))
     if (canHold && !e.command && !e.attachments?.length) { // a command or a picture cannot be sent again unchanged
-      const m: Held = { kind: e.origin.kind, text: e.text }
+      const m: Held = { kind: e.origin.kind, text: e.text, isBoxed: e.origin.kind === 'composer' }
       held.push(m)
       try {
         await persist($)
+        if (m.isBoxed) void $.clock.sleep(150).then(() => unbox($)).catch(() => {}) // at once, or the next words are typed behind it
         return { drop: 'auto-clear: kept, it goes word for word into the new conversation in a moment' }
       } catch {
         held = held.filter(x => x !== m)
