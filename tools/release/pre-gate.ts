@@ -170,7 +170,7 @@ async function selfCheck(): Promise<void> {
     const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { windowsHide: true, ...BIG, cwd: repo, stdio: 'ignore' });
     const w = (p: string, t: string) => { mkdirSync(resolve(repo, p, '..'), { recursive: true }); writeFileSync(join(repo, p), t); };
     // a small release tree: the real check modules, ini, tuning template and code defaults of this checkout; a small build.yml, PLAYERS.md, CHANGELOG
-    for (const f of ['package.json', 'tools/publish-public.ts', 'tools/release-defaults-check.ts', 'tools/release-features.ts', 'tools/mts-zip.ts', 'tools/default-branch.ts', 'docs/data/release-default-exceptions.json',
+    for (const f of ['package.json', 'tools/publish-public.ts', 'tools/harness/gh-dev.ts', 'tools/release-defaults-check.ts', 'tools/release-features.ts', 'tools/mts-zip.ts', 'tools/default-branch.ts', 'docs/data/release-default-exceptions.json',
       'native/ts3native/ts3native.ini', 'tools/setup/build-fixes.ts', 'mods/ts3fixes/src/Instantiator.cs'])
       w(f, readFileSync(join(import.meta.dirname, '..', '..', f), 'utf8')
         // the v0.3.5 rcBase (before task R4), so the fault-5 case below fails the same way whether or not R4 is merged here
