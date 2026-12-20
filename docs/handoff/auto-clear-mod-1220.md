@@ -382,3 +382,16 @@ Built as designed in State 12: `hooks/record.ts` (checks, record file, status te
 - Record: `~/.claude/projects/<project>/auto-clear/attempts.json`. A damaged file is kept as `.bad-<time>` and counts as a self-stop; a file that cannot be read also stops the mod.
 - `$` may be passed past an import only into a `function` declaration (not an arrow function); the unit tests catch this because the module then does not load.
 - New driver scenario `autodup` (forced failure, then a restart); `autoreal` prints the status and the record, `IDLE=<s>` sets the quiet time after `/handoff`.
+
+Live (Haiku, `acceptEdits`, scratch folders):
+| Scenario | Result |
+| --- | --- |
+| `autoreal`, loop and agent, real hook and skill | 1/1: one clear, record PASS on all five checks |
+| `autodup`, `/handoff` makes the loop again | 1/1: record FAIL "loop exists 2 times", stopped; after a restart still off, 0 asks; `/auto-clear on` removed the stop |
+
+A refusal by a PreToolUse settings hook reaches the mod as `isError` with the text `PreToolUse:<tool> hook error: ...`, not as `deny`; the mod counts both. Seen live in a user turn, so the counter itself was not seen going up.
+
+Trial copy `~/.claude/trial-mods/auto-clear-1220/auto-clear` refreshed from this code (no running `claude.exe` had it loaded; 11 of 11 tests pass there). Start command as in State 11.
+
+Not proven: the counts of refusals and firings live; a prompt over 1000 characters live (Rodney's present loop has 218); a lost loop live (unit test only); Opus; a real 140k crossing.
+Known limits: a duplicate made after the `/handoff` turn is not seen; a loop deleted in a UI during the clear counts as lost and stops the mod, and so would a recurring loop that expires in that window.
