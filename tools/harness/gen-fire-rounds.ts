@@ -1,4 +1,4 @@
-// gen-fire-rounds.ts (docs/1055): writes the repros fire-clip-rounds and fire-clip-rounds-2 (tools/harness/repros.json) and the queue
+// gen-fire-rounds.ts (docs/1055): writes the repros fire-clip-rounds and fire-clip-rounds-2 (tools/harness/repros.json) and the queue Self-check: `--check` runs the offline self-test cases.
 // tools/harness/queues/v036-fireclip-rounds-1220.json. Test tooling only. Run again after changing PIN; it rewrites those three files.
 //   node tools/harness/gen-fire-rounds.ts           regenerate
 //   node tools/harness/gen-fire-rounds.ts --check   selftest of the generator (no writes)

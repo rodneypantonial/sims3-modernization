@@ -1,4 +1,4 @@
-// Local repro step "fire_watch" (docs/1055, fire-clip rounds proof, test tooling only, no game change).
+// Local repro step "fire_watch" (docs/1055, fire-clip rounds proof, test tooling only, no game change). Self-check: no args or `node tools/harness/fire-watch.ts` runs the offline self-test cases.
 // One call = one round's watch: every everyS seconds it reads the household (list_sims), each in-world Sim (sim_where: interaction,
 // routing, standing, x, z), the fire status (start_room_fire status) and the fireclip counters (patches), and every detailsEvery
 // ticks each Sim's moodlets and queue (sim_details). The answer carries all ticks, so the full result lands in <pre>-repro.jsonl;
