@@ -46,3 +46,42 @@ Coordinator facts to apply: rc4b rerun = v036-steam-v036rc4b-rerun1-1220, pin v0
 - `bgf-forced` is a forced A/B in one call with a control arm: kept as asserted, could be argued to be decision-step. It is stale anyway.
 - Counts: 471 fixes. New 292: 5 ours, 19 in game, 85 decision-step, 1 ran-on, 1 offline, 181 none; 268 block. Older 179: 2 ours (1 stale), 10 in game, 8 decision-step, 1 ran-on, 158 none; 168 block.
 - Next: the 306 unattributed hunks (no sample read). Parameters of a switch that ships off (kStairWaitEndHhMinutes) count as new fixes; a rule could drop them.
+
+## Session 6 (2026-12-20), stopped at context cap: step 1 done for four classes, step 2 only for SaveHold, step 3 listed but incomplete
+Line numbers are lines at the candidate c3b4b3e957 (not this branch), under `mods/ts3fixes/src` or `native/ts3native`. `--check v0.3.6 --full` prints every unattributed hunk as `hunk <file>:<line>`.
+
+- Rules added in evidence.ts (after the switch match, so they only see hunks no switch claims), each with negative self-test cases: `mechanical` (17 hunks: using lines, new delegate declarations, a hook renamed to `_v035`, live-map rows) and `saveHoldHunk` (41 hunks: the added code calls `SaveHold.Put/Get/Drop`, and no scope token in the hunk; they belong to the manual item `save-stack-savehold`).
+- 306 hunks became 248 (2348 lines, 97 files). Classes of the 248, by a text match, not by reading each one: 75 change who a fix applies to (docs/1024), 32 are in `*Core.cs` / `*Logic.cs` files, 141 other.
+- The SaveHold rule looks at tokens only. A logic change in the same hunk without a scope token would be counted as SaveHold. The 41 hunks were not checked one by one.
+- Read: all small files, Fixes.cs, UnseenFallback.cs, FireClip.cs, most of ReachAssist.cs. NOT read: PenWait.cs, BlockedUse.cs, SaveStackDump.cs, SaveHold.cs and the whole-file `*Core.cs` hunks. The list below can therefore miss changes.
+
+### Behaviour changes without a switch of their own
+"Feature switch" = turning the whole feature off also removes the change. There is no way to get only the v0.3.5 scope back (`HouseholdToo` no longer does anything). Feature switches were not traced unless named here.
+
+No switch found at all:
+- ts3native.cpp:7323 (icguard.inl:27): `ApplyIcGuard` registers inert icall stubs at the first Simulate iteration, in every game. No ini read in `ApplyIcGuard` or the start of `IcGuardRegister`. A refused site leaves the game as it was.
+
+Check first:
+- UnseenBoatLand.cs:98: household and selected Sims are no longer exempt from the unseen boat landing. If the landing moves the Sim at once, it is a teleport, and the household rule keeps the exemption there. Not checked.
+- UnseenFallback.cs:1245-1301: household Sims now enter the unseen route fallback; the two teleport branches (1269, 1301) keep the exemption through `why == 0`.
+- FireClip.cs:341, 370: the react plan step now also changes a plan that succeeded in EA's code, for a Sim who does not put the fire out (before: failed plans only). Gated by `fireclip` / `firecliphh`.
+- FireClip.cs:246: the snap flag `SnapUnseenOnly` was "household only when unseen" and is now false for every Sim. The line "snap refused, the household Sim can be seen" still exists, so check where the household test moved.
+- VehicleLeaks.cs:208: dead vehicle reservations on the household's own lot are cleared too. VehicleLeaks.cs:452-485: seat repair now runs for a destroyed household Sim; only the release of the car keeps the exemption.
+
+Household and selected Sims now included (docs/1024), feature switch only:
+- Unseen: UnseenFallback.cs:527 (held-unseen ignores household Sims aboard), 1106 (deferral); UnseenThrottle.cs:74, 191, 199, 215; WakePark.cs:114, 117 (parking); UnseenSkip.cs:134, 170; UnseenTraffic.cs:192, 227 (cars with household aboard); UnseenViewers.cs:207, 251, 412 (household no longer held as viewers first).
+- Route memos and relaxed routing: ObjFailMemo.cs:50, PoolFailMemo.cs:42, ReachCache.cs:216, ReachDoor.cs:219, ReachMemo.cs:193, ReachMemoDish.cs:79, RouteBackoff.cs:629, 903, PetRelax.cs:115, ShareLanes.cs:155, PetArrivePoint.cs:68, ReplanDefer.cs:83, RouteSources.cs:284.
+- Caps, deadlines, throttles: OutfitWait.cs:180, 266, PaparazziCooldown.cs:55, ShuffleboardNpcCap.cs:63, BoatRoamCap.cs:71, 123, WildLotSkip.cs:56, ServiceFix.cs:221, SimResetAlarms.cs:150.
+- EA bug fixes: CelebrityFans.cs:63 (its household switch is now dead), SibHits.cs:157, 198, ShowStageRelease.cs:107, ShowtimeLogic.cs:219, VhomeFadeWalk.cs:86, 242, 305.
+- Worker answers: AutShadow.cs:1027, AutLive.cs:469, 534, 542, 1332, 1400, 1541, AutOffload.cs:335, 1582, 1586, 1600, 1602, 1605; native worldpre.cpp:167, 179, hostcalls.cpp:349, doorshare.cpp:164, ts3native.cpp:6290 (`ArOwnGateOk` is always true).
+- Support code of the same change: UnseenFallback.cs:239, 253, UnseenFallbackCore.cs:27, 103, Fixes.cs:4880, 4894, AutLive.cs:1310, ts3native.cpp:6238.
+
+Have a switch after all (attribute next):
+- ts3native.cpp:7166: `[Cleanup] RetiredModules` (default 1) moves our retired module files out of Mods\Packages. The call line does not name the key.
+- CloudedBorn.cs:784: `WalkHandSave` returns at once unless `savestackmap` is on, and that ships off. WalkStyleLeak77.cs:144 depends on it only in part: `VhLeftToCleanup` has no switch check of its own.
+
+### Next
+1. Attribute by enclosing method and callers: git's hunk head is only `namespace Ts3Fixes` for C#, so the method is never seen. Find the method by brace matching in the candidate file, take the switches its body names (at most 3), else those of every caller (depth 2-3, all callers must resolve). For a `*Core.cs` hunk do it per method through `XCore.Method(` calls. An off switch named in a body is no proof that it gates the line: never drop on that. Check the result by eye.
+2. Read PenWait.cs, BlockedUse.cs and the Core files, and complete the list above.
+3. Decide whether docs/1024 becomes a manual item (one change, about 75 hunks, no switch). That decision and its evidence are Rodney's.
+- `--check` counts are unchanged: new 292 (5 ours, 268 block), older 179 (2 ours, 168 block).
