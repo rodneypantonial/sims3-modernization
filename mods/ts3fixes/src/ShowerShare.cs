@@ -273,16 +273,26 @@ namespace Ts3Fixes
         // the joining Sim's Take Shower ended with a route fail). The Sim waits here until the partner no longer uses the
         // shower (cap kExitCapMinutes). True = the partner is out and only the failed walk stands against the order:
         // that exit reason is taken off and the caller walks again.
+        // The frame sleeps, so it keeps no ShsPair (a class of ours): ShsPartnerOf copies out the partner and the shower, both game objects.
+        static bool ShsPartnerOf(Sim s, IGameObject destObj, out Sim other, out GameObject obj)
+        {
+            ShsPair p = ShsMember(s, destObj);
+            other = null; obj = null;
+            if (p == null) return false;
+            other = p.A == s ? p.B : p.A;
+            obj = p.Obj;
+            return true;
+        }
+
         static bool ShsWaitPartnerOut(Sim s, IGameObject destObj)
         {
             try
             {
-                ShsPair p = ShsMember(s, destObj);
-                if (p == null) return false;
-                Sim other = p.A == s ? p.B : p.A;
+                Sim other; GameObject obj;
+                if (!ShsPartnerOf(s, destObj, out other, out obj)) return false;
                 const ExitReason kOthers = ExitReason.Default & ~ExitReason.RouteFailed;
                 long start = SimClock.CurrentTicks;
-                while (other != null && !other.HasBeenDestroyed && p.Obj.IsActorUsingMe(other))
+                while (other != null && !other.HasBeenDestroyed && obj.IsActorUsingMe(other))
                 {
                     if (s.HasExitReason(kOthers) || OjsMinutes(start) >= ShowerShareCore.kExitCapMinutes) return false;
                     s.LoopIdle();
@@ -297,7 +307,7 @@ namespace Ts3Fixes
                 }
                 if (s.HasExitReason(kOthers)) return false;
                 s.RemoveExitReason(ExitReason.RouteFailed);
-                ShsActLine("showertogether", s.FullName + " " + ShlWho(s) + ": the walk failed while " + (other != null ? other.FullName : "the partner") + " left " + p.Obj.GetType().Name
+                ShsActLine("showertogether", s.FullName + " " + ShlWho(s) + ": the walk failed while " + (other != null ? other.FullName : "the partner") + " left " + obj.GetType().Name
                     + ", waited " + OjsMinutes(start).ToString("0.0") + " sim-min, walks again");
                 return true;
             }
