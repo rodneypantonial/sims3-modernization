@@ -111,7 +111,14 @@ namespace Ts3Fixes
             if (near != null) actor.DoRoute(near);
             if (walkBlock && (actor.HasBeenDestroyed || actor.HasExitReason())) return null;
             if (!FrGrace(actor, FrFailedAt(hp))) return null;
-            return FrSteps(actor, hp, out step);
+            Vector3 to, fwd;
+            bool face, seen;
+            Route r = FrSteps(actor, hp, out step, out to, out fwd, out face, out seen);
+            if (r != null || step != FireClipCore.kStepSnap) return r;
+            // The snap is due and nothing moved yet. It fades when seen (the fade sleeps), so it runs here, in a frame that holds the
+            // token and game values only, never in FrSteps / FrSnap with the policy (review 2026-12-20, G3 #1).
+            HhSnap(actor, to, fwd, face, seen);
+            return FrSnapPlan(actor);
         }
 
         static int FrFailedAt(long hp) { FireReachPolicy p = SaveHold.Get<FireReachPolicy>(hp); return p == null ? System.Environment.TickCount - int.MaxValue / 2 : p.FailedAtMs; }  // gone: no grace left, FrSteps then ends
@@ -138,9 +145,11 @@ namespace Ts3Fixes
             return null;
         }
 
-        static Route FrSteps(Sim actor, long hp, out int step)
+        // step = kStepSnap with a null route: the snap to `to` is picked, not made.
+        static Route FrSteps(Sim actor, long hp, out int step, out Vector3 to, out Vector3 fwd, out bool face, out bool seen)
         {
             step = FireClipCore.kStepGone;
+            to = fwd = default(Vector3); face = seen = false;
             FireReachPolicy p = SaveHold.Get<FireReachPolicy>(hp);
             if (p == null) return null;
             if (p.Fire.HasBeenDestroyed || !p.Fire.CanExtinguish()) { bool locked; p.Fire = FcpPickTile(p.Lot, actor, p.Min, p.Max, out locked); if (p.Fire == null) return null; p.RoomLocked = locked; }
@@ -165,27 +174,34 @@ namespace Ts3Fixes
                     r = FrPlan(actor, p, fires, true, step == FireClipCore.kStepClipRoom, true);
                     if (r != null) p.Seen = UcOnScreen(actor);
                 }
-                else if (p.SnapOk) r = FrSnap(actor, p, fires);
+                else if (p.SnapOk && FrSnapPrep(actor, p, fires, out to, out fwd, out face, out seen)) return null;
                 if (r != null) return r;
             }
             return null;
         }
 
         // The last-resort snap toward the tile onto a place in reach. Null: no snap.
-        static Route FrSnap(Sim actor, FireReachPolicy p, Fire[] fires)
+        static bool FrSnapPrep(Sim actor, FireReachPolicy p, Fire[] fires, out Vector3 to, out Vector3 fwd, out bool face, out bool seen)
         {
+            to = fwd = default(Vector3); face = seen = false;
             Vector3 at = actor.Position, g = p.Fire.Position;
             float px, pz, moved;
-            if (!FireClipCore.SnapPoint(at.x, at.z, g.x, g.z, p.Max - p.Slack, p.SnapMaxM, out px, out pz, out moved)) return null;
-            Vector3 to = new Vector3(px, at.y, pz);
-            if (LotManager.GetLotAtPoint(to) != p.Lot || !FrPlaceOk(p, fires, to) || RuWall(p.Lot.LotId, at, to)) return null;
-            if (HhDoorLockedAgainst(actor, p.Lot, World.GetRoomId(to))) return null;
-            bool seen = HhSnapSeen(actor, to);
-            if (seen && p.SnapUnseenOnly) { p.SnapRefusedSeen = true; return null; }
+            if (!FireClipCore.SnapPoint(at.x, at.z, g.x, g.z, p.Max - p.Slack, p.SnapMaxM, out px, out pz, out moved)) return false;
+            to = new Vector3(px, at.y, pz);
+            if (LotManager.GetLotAtPoint(to) != p.Lot || !FrPlaceOk(p, fires, to) || RuWall(p.Lot.LotId, at, to)) return false;
+            if (HhDoorLockedAgainst(actor, p.Lot, World.GetRoomId(to))) return false;
+            seen = HhSnapSeen(actor, to);
+            if (seen && p.SnapUnseenOnly) { p.SnapRefusedSeen = true; return false; }
             Vector3 dir = new Vector3(g.x - to.x, 0f, g.z - to.z);
-            bool face = dir.x * dir.x + dir.z * dir.z > 0.0001f;
-            HhSnap(actor, to, face ? dir.Normalize() : actor.ForwardVector, face, seen);
+            face = dir.x * dir.x + dir.z * dir.z > 0.0001f;
+            fwd = face ? dir.Normalize() : actor.ForwardVector;
             p.Seen = seen;
+            return true;
+        }
+
+        // After the snap: a plan to where it now stands, objects ignored (it may stand in one). Null: none .
+        static Route FrSnapPlan(Sim actor)
+        {
             Route r = actor.CreateRoute();  // a plan to where it now stands, objects ignored (it may stand in one)
             r.DoRouteFail = false;
             r.SetOption(Route.RouteOption.PassThroughObjects, true);

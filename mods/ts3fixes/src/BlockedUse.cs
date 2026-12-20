@@ -74,6 +74,7 @@ namespace Ts3Fixes
             public RoutePlanResult Saved; public bool OptObjects, OptOverride, OptChecks;
             public bool Seat;  // seatreach (DoorSeat.cs, docs/686 §39): a seat case; grace replan first, snap only with seatsnap, faded on screen
             public ReachPolicy Assist;  // reachuse2 (ReachAssist.cs, docs/626): a kitchen, food or carry case; the shared grace first, snap 2 m at most
+            public float SnapDist, SnapLen; public bool SnapClip, SnapAtGoal;  // the picked snap, for BuSnapTail's line (the snap itself runs in a frame without this case)
         }
         // a Sim that was let onto a slot
         // Obj: the object whose slot it is (0 = none). Owner: 0 blockeduse, 1 woohoosnap, 2 pairsnap (WooHooSnap.cs)
@@ -316,6 +317,30 @@ namespace Ts3Fixes
             finally { SaveHold.Drop(h); }
         }
 
+        // After the snap (BuApproach): the counts, the answer "arrived" and the line. A case lost to a load in between: the Sim already
+        // stands on the slot, so only the answer is set.
+        static int BuSnapTail(Sim sim, Route r, long kt, Vector3 pos, uint name, uint tag, bool fade)
+        {
+            RoutePlanResult ok = new RoutePlanResult();
+            ok.mType = RoutePlanResultType.Succeeded;
+            ok.mDestSlotNameHash = name;
+            ok.mDestination = pos;
+            ok.mDestinationTag = tag;
+            BuCase k = SaveHold.Get<BuCase>(kt);
+            if (k == null) { r.PlanResult = ok; return BlockedUseCore.kSnap; }
+            GameObject obj = k.Obj;
+            if (k.Seat) SrSnapped(fade);
+            if (k.Assist != null) RaSlotStep(sim, obj, k.Assist, BlockedUseCore.kSnap, fade);
+            r.PlanResult = ok;
+            k.Goal = pos;
+            BuRemember(sim, k, true);
+            PatchCounters()[kBuSnapIn]++;
+            string head = BuWho(sim) + " " + sim.FullName + " -> " + obj.GetType().Name + " 0x" + obj.ObjectId.Value.ToString("X") + " (" + k.Saved.mType + ", blocker " + k.Saved.mBlockerType + ")";
+            BuLine(head + ": snap in " + k.SnapDist.ToString("0.0") + " m to slot 0x" + name.ToString("X") + " at " + BuAt(pos) + " from " + BuAt(k.Origin)
+                + (k.SnapClip ? " (plan through objects " + k.SnapLen.ToString("0.0") + " m" + (k.SnapAtGoal ? ", a Sim at its end" : "") + ")" : " (no plan through objects)") + (k.Near != null ? ", walked up first" : ""));
+            return BlockedUseCore.kSnap;
+        }
+
         // The sleeping frame keeps only the token: the grace waits run here with game types and a struct, the case is read
         // again after them (a load between = null = the game's answer, kKeep).
         static int BuApproach(Sim sim, Route r, long kt)
@@ -326,7 +351,14 @@ namespace Ts3Fixes
             if ((f & 4) != 0) return BlockedUseCore.kKeep;
             if ((f & 1) != 0 && SrGrace(sim, r, kt)) return BlockedUseCore.kClip;  // the slot opened during the grace: walked as planned, options unchanged
             if ((f & 2) != 0 && RaGraceWait(sim, r, saved)) { PatchCounters()[kRaGrace]++; RpArrived(task); return BlockedUseCore.kClip; }  // reachuse2: the shared grace (HhGraceMs)
-            return BuApproachRest(sim, r, kt);
+            Vector3 pos, fwd;
+            bool setFwd, fade;
+            uint name, tag;
+            int step = BuApproachRest(sim, r, kt, out pos, out fwd, out setFwd, out fade, out name, out tag);
+            if (step != BlockedUseCore.kSnap) return step;
+            // The faded snap sleeps (FadeOut): this frame holds the token and game values only, the case is read again after it (review 2026-12-20, F2 #1).
+            HhSnap(sim, pos, fwd, setFwd, fade);
+            return BuSnapTail(sim, r, kt, pos, name, tag, fade);
         }
 
         // Flags: 1 seat grace, 2 assist grace, 4 keep at once. Never sleeps.
@@ -351,8 +383,10 @@ namespace Ts3Fixes
         }
 
         // The rest of the approach after the graces (the Sims is unchanged: the graces only wait and plan).
-        static int BuApproachRest(Sim sim, Route r, long kt)
+        // kSnap = the snap is picked but not made (the caller's token-only frame makes it, then BuSnapTail): pos .. tag say where.
+        static int BuApproachRest(Sim sim, Route r, long kt, out Vector3 snapPos, out Vector3 snapFwd, out bool snapSetFwd, out bool snapFade, out uint snapName, out uint snapTag)
         {
+            snapPos = snapFwd = default(Vector3); snapSetFwd = snapFade = false; snapName = snapTag = 0;
             BuCase k = SaveHold.Get<BuCase>(kt);
             if (k == null) return BlockedUseCore.kKeep;
             int[] c = PatchCounters();
@@ -400,20 +434,8 @@ namespace Ts3Fixes
                 GameObject target = s.Obj[pick];
                 Vector3 pos = s.Pos[pick], fwd = target.GetForwardOfSlot(s.Name[pick]);
                 bool fade = HhSnapSeen(sim, pos);  // every snap that can be seen is faded (HhShared.cs, docs/686 §41)
-                HhSnap(sim, pos, fwd, BuValid(fwd), fade);
-                if (k.Seat) SrSnapped(fade);
-                if (k.Assist != null) RaSlotStep(sim, obj, k.Assist, step, fade);
-                RoutePlanResult ok = new RoutePlanResult();
-                ok.mType = RoutePlanResultType.Succeeded;
-                ok.mDestSlotNameHash = (uint)s.Name[pick];
-                ok.mDestination = pos;
-                ok.mDestinationTag = s.Tag[pick];
-                r.PlanResult = ok;
-                k.Goal = pos;
-                BuRemember(sim, k, true);
-                c[kBuSnapIn]++;
-                BuLine(head + ": snap in " + s.Dist[pick].ToString("0.0") + " m to slot 0x" + ((uint)s.Name[pick]).ToString("X") + " at " + BuAt(pos) + " from " + BuAt(k.Origin)
-                    + (clipOk ? " (plan through objects " + len.ToString("0.0") + " m" + (simAtGoal ? ", a Sim at its end" : "") + ")" : " (no plan through objects)") + (k.Near != null ? ", walked up first" : ""));
+                k.SnapDist = s.Dist[pick]; k.SnapLen = len; k.SnapClip = clipOk; k.SnapAtGoal = simAtGoal;
+                snapPos = pos; snapFwd = fwd; snapSetFwd = BuValid(fwd); snapFade = fade; snapName = (uint)s.Name[pick]; snapTag = s.Tag[pick];
                 return step;
             }
             r.PlanResult = k.Saved;
@@ -581,7 +603,8 @@ namespace Ts3Fixes
             int JigAnswer(long jt, bool hit)
             {
                 SjcCase j = SaveHold.Get<SjcCase>(jt);
-                if (!hit || j == null) return kStNext;
+                if (j == null) return kStEa;  // a record lost to a load: the game's answer, not another rule on a failed plan (review 2026-12-20, F2 #5)
+                if (!hit) return kStNext;
                 if (j.Step == SocialJigClipCore.kKeep) return j.InJig ? kStEa : kStNext;
                 return kStWalk;
             }
@@ -938,12 +961,11 @@ namespace Ts3Fixes
             }
             int RaEnd(Sim sim, Route r, long h, bool walked)
             {
-                ReachResult res = SaveHold.Get<ReachResult>(h);
                 try
                 {
-                    if (res == null) return kStEa;
-                    bool done = ReachAssist.Finish(sim, r, res, walked);
-                    return done ? kStYes : walked ? kStStuck : kStNo;
+                    int st = ReachAssist.FinishHeld(sim, r, h, walked);  // the record stays in SaveHold: the faded snap inside sleeps
+                    if (st < 0) return kStEa;
+                    return st == 1 ? kStYes : walked ? kStStuck : kStNo;
                 }
                 finally { SaveHold.Drop(h); }
             }
@@ -1140,6 +1162,8 @@ namespace Ts3Fixes
 
         // ---- out again: called after every Plan / Replan (RouteBackoff.cs); one count test when nobody is remembered ----
 
+        // Save stack (review 2026-12-20): the faded snap out sleeps (FadeOut), so this frame holds game values only; BuOutPre reads the
+        // remembered exit (BuExit, ours) and BuOutTail works with plain values.
         internal static RoutePlanResult BuAfterPlan(ScriptCore.Route route, int kind, RoutePlanResult r)
         {
             if (sRpTagOn && !r.Succeeded() && kind <= 1) r = RpTagPlan(route, r);  // reachplay (ReachPlay.cs, docs/733): a tag hunter's near place
@@ -1147,50 +1171,69 @@ namespace Ts3Fixes
             if (sBuExits.Count == 0 || sBuBusy) return r;
             try
             {
-                IScriptProxy f = route.Follower;
-                Sim sim = f != null ? f.Target as Sim : null;
-                BuExit x;
-                if (sim == null || !sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return r;
-                int[] c = PatchCounters();
-                ulong id = sim.ObjectId.Value;
-                Posture p = sim.Posture;
-                bool inPosture = p != null && p.Container != null && !ReferenceEquals(p.Container, sim);
-                object ia = x.Ia != null ? x.Ia.Target : null;
-                int look = BlockedUseCore.ExitLook(ia != null && ReferenceEquals(ia, sim.CurrentInteraction), inPosture, BuFlat(sim.Position, x.Slot), kBuLeftDist,
-                    SimClock.CurrentTicks - x.At, SimClock.ConvertToTicks(kBuExitMaxHours, TimeUnit.Hours));
-                if (look == BlockedUseCore.kExitWait) return r;
-                if (look == BlockedUseCore.kExitGone || r.Succeeded()) { sBuExits.Remove(id); c[kBuWalkedOut]++; return r; }
-                if (kind > 1) return r;  // a plan from a point the caller named says nothing about where the Sim stands
-                sBuBusy = true;
-                try
-                {
-                    Route probe = sim.CreateRoute();
-                    probe.DoRouteFail = false;
-                    bool probeOk = BuValid(x.Origin) && probe.PlanToPoint(x.Origin).Succeeded();
-                    sBuExits.Remove(id);
-                    if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { c[kBuWalkedOut]++; return r; }  // it can walk: the plan failed for its own reasons
-                    Vector3 to = x.Origin, fwd = sim.ForwardVector;
-                    bool found = false;
-                    if (!BuValid(to) || !probe.IsPointRoutable(to))
-                    {
-                        Vector3 fp, ff;
-                        if (Sims3.Gameplay.GlobalFunctions.FindGoodLocation(sim, new World.FindGoodLocationParams(BuValid(to) ? to : sim.Position), out fp, out ff)) { to = fp; fwd = ff; found = true; }
-                    }
-                    if (!BuValid(to)) return r;
-                    Vector3 from = sim.Position;
-                    HhSnap(sim, to, fwd, found && BuValid(fwd), x.Owner == 0 && HhSnapSeen(sim, to));  // faded when seen; a woohoosnap / pairsnap exit keeps its own timing
-                    c[kBuSnapOut]++;
-                    if (found) c[kBuOutFound]++;
-                    if (x.Owner != 0) WhsOut(sim, x.Owner, from, to);  // woohoosnap / pairsnap (WooHooSnap.cs, docs/686 §20)
-                    BuLine(BuWho(sim) + " " + sim.FullName + ": snap out from " + BuAt(from) + " to " + BuAt(to) + (found ? " (a spot found near the one it came from)" : " (the spot it came from)")
-                        + ", came by " + (x.Snap ? "snap" : "clip"));
-                    r = kind == 0 ? route.Plan() : route.Replan();
-                }
-                finally { sBuBusy = false; }
+                Sim sim;
+                Vector3 to, fwd, from;
+                bool setFwd, found, fade, snapIn;
+                int owner;
+                if (!BuOutPre(route, kind, r, out sim, out to, out fwd, out from, out setFwd, out found, out fade, out owner, out snapIn)) return r;
+                HhSnap(sim, to, fwd, setFwd, fade);  // faded when seen; a woohoosnap / pairsnap exit keeps its own timing
+                BuOutTail(sim, owner, from, to, found, snapIn);
+                r = kind == 0 ? route.Plan() : route.Replan();
             }
             catch (ResetException) { throw; }
-            catch (Exception e) { BuError(2, e); }
+            catch (Exception e) { sBuBusy = false; BuError(2, e); }
+            finally { sBuBusy = false; }  // BuOutPre sets it before its probe plan; it was false on entry
             return r;
+        }
+
+        // The look at the remembered exit. True: the Sim is to be snapped out (sBuBusy is set, the caller clears it); false: the plan stands.
+        static bool BuOutPre(ScriptCore.Route route, int kind, RoutePlanResult r, out Sim sim, out Vector3 to, out Vector3 fwd, out Vector3 from,
+            out bool setFwd, out bool found, out bool fade, out int owner, out bool snapIn)
+        {
+            sim = null; to = fwd = from = default(Vector3); setFwd = found = fade = snapIn = false; owner = 0;
+            IScriptProxy f = route.Follower;
+            sim = f != null ? f.Target as Sim : null;
+            BuExit x;
+            if (sim == null || !sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;
+            int[] c = PatchCounters();
+            ulong id = sim.ObjectId.Value;
+            Posture p = sim.Posture;
+            bool inPosture = p != null && p.Container != null && !ReferenceEquals(p.Container, sim);
+            object ia = x.Ia != null ? x.Ia.Target : null;
+            int look = BlockedUseCore.ExitLook(ia != null && ReferenceEquals(ia, sim.CurrentInteraction), inPosture, BuFlat(sim.Position, x.Slot), kBuLeftDist,
+                SimClock.CurrentTicks - x.At, SimClock.ConvertToTicks(kBuExitMaxHours, TimeUnit.Hours));
+            if (look == BlockedUseCore.kExitWait) return false;
+            if (look == BlockedUseCore.kExitGone || r.Succeeded()) { sBuExits.Remove(id); c[kBuWalkedOut]++; return false; }
+            if (kind > 1) return false;  // a plan from a point the caller named says nothing about where the Sim stands
+            sBuBusy = true;
+            Route probe = sim.CreateRoute();
+            probe.DoRouteFail = false;
+            bool probeOk = BuValid(x.Origin) && probe.PlanToPoint(x.Origin).Succeeded();
+            sBuExits.Remove(id);
+            if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { c[kBuWalkedOut]++; return false; }  // it can walk: the plan failed for its own reasons
+            to = x.Origin; fwd = sim.ForwardVector;
+            if (!BuValid(to) || !probe.IsPointRoutable(to))
+            {
+                Vector3 fp, ff;
+                if (Sims3.Gameplay.GlobalFunctions.FindGoodLocation(sim, new World.FindGoodLocationParams(BuValid(to) ? to : sim.Position), out fp, out ff)) { to = fp; fwd = ff; found = true; }
+            }
+            if (!BuValid(to)) return false;
+            from = sim.Position;
+            setFwd = found && BuValid(fwd);
+            owner = x.Owner;
+            fade = owner == 0 && HhSnapSeen(sim, to);
+            snapIn = x.Snap;
+            return true;
+        }
+
+        static void BuOutTail(Sim sim, int owner, Vector3 from, Vector3 to, bool found, bool snapIn)
+        {
+            int[] c = PatchCounters();
+            c[kBuSnapOut]++;
+            if (found) c[kBuOutFound]++;
+            if (owner != 0) WhsOut(sim, owner, from, to);  // woohoosnap / pairsnap (WooHooSnap.cs, docs/686 §20)
+            BuLine(BuWho(sim) + " " + sim.FullName + ": snap out from " + BuAt(from) + " to " + BuAt(to) + (found ? " (a spot found near the one it came from)" : " (the spot it came from)")
+                + ", came by " + (snapIn ? "snap" : "clip"));
         }
 
         // ---- check ----
