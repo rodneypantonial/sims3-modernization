@@ -409,6 +409,8 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/harness/v036-make-queues.cjs': 'one-off v0.3.6 release script; writes the release queues from their models and queue.ts --dry-run (regexCases) checks its output; needs the built sets',
   'tools/harness/v036-verify.cjs': 'one-off v0.3.6 release script; read-back of a built set in game-copy (needs the staged files)',
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
+  'tools/waiting-hook-callees.ts': 'report-only CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts runs it on the real dll',
+  'tools/waiting-hook-sleep.ts': 'analysis library plus CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts covers it',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,
   'tools/autshadow-guard-lists.ts': ONE_OFF,
