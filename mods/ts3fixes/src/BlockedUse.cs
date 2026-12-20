@@ -308,21 +308,59 @@ namespace Ts3Fixes
 
         // After the walk up. kClip: r holds a plan through objects, options still relaxed (the caller walks it and puts
         // them back). kSnap: the Sim stands on the slot and r answers "arrived". kKeep: r is as it was.
+        // Frozen callers (RouteUse_v035 / _v034) pass the case itself; live code passes the token (docs/873).
         static int BuApproach(Sim sim, Route r, BuCase k)
         {
-            int[] c = PatchCounters();
+            long h = SaveHold.Put(k);
+            try { return BuApproach(sim, r, h); }
+            finally { SaveHold.Drop(h); }
+        }
+
+        // The sleeping frame keeps only the token: the grace waits run here with game types and a struct, the case is read
+        // again after them (a load between = null = the game's answer, kKeep).
+        static int BuApproach(Sim sim, Route r, long kt)
+        {
+            RoutePlanResult saved;
+            int task;
+            int f = BuApproachPre(sim, r, kt, out saved, out task);
+            if ((f & 4) != 0) return BlockedUseCore.kKeep;
+            if ((f & 1) != 0 && SrGrace(sim, r, kt)) return BlockedUseCore.kClip;  // the slot opened during the grace: walked as planned, options unchanged
+            if ((f & 2) != 0 && RaGraceWait(sim, r, saved)) { PatchCounters()[kRaGrace]++; RpArrived(task); return BlockedUseCore.kClip; }  // reachuse2: the shared grace (HhGraceMs)
+            return BuApproachRest(sim, r, kt);
+        }
+
+        // Flags: 1 seat grace, 2 assist grace, 4 keep at once. Never sleeps.
+        static int BuApproachPre(Sim sim, Route r, long kt, out RoutePlanResult saved, out int task)
+        {
+            saved = default(RoutePlanResult);
+            task = 0;
+            BuCase k = SaveHold.Get<BuCase>(kt);
+            if (k == null) return 4;
             GameObject obj = k.Obj;
-            if (sim.HasBeenDestroyed || !BuObjOk(obj)) return BlockedUseCore.kKeep;
+            if (sim.HasBeenDestroyed || !BuObjOk(obj)) return 4;
             bool here = sim.LotCurrent == obj.LotCurrent && sim.Level == obj.Level;
             k.Origin = sim.Position;
             k.OptObjects = r.GetOption(Route.RouteOption.PassThroughObjects);
             k.OptOverride = r.GetOption(Route.RouteOption.UserOverrideSlotObstruction);
             k.OptChecks = r.GetOption(Route.RouteOption.DoSlotObstructionChecksUserOverride);
+            saved = k.Saved;
+            int f = 0;
+            if (k.Seat && here) f |= 1;
+            if (k.Assist != null && k.Assist.Grace && here) { f |= 2; task = k.Assist.Task; }
+            return f;
+        }
+
+        // The rest of the approach after the graces (the Sims is unchanged: the graces only wait and plan).
+        static int BuApproachRest(Sim sim, Route r, long kt)
+        {
+            BuCase k = SaveHold.Get<BuCase>(kt);
+            if (k == null) return BlockedUseCore.kKeep;
+            int[] c = PatchCounters();
+            GameObject obj = k.Obj;
+            bool here = sim.LotCurrent == obj.LotCurrent && sim.Level == obj.Level;
             bool clipOk = false, simAtGoal = false;
             float len = 0f;
             RoutePlanResult pr = k.Saved;
-            if (k.Seat && here && SrGrace(sim, r, k)) return BlockedUseCore.kClip;  // the slot opened during the grace: walked as planned, options unchanged
-            if (k.Assist != null && k.Assist.Grace && here && RaGraceWait(sim, r, k.Saved)) { c[kRaGrace]++; RpArrived(k.Assist.Task); return BlockedUseCore.kClip; }  // reachuse2: the shared grace (HhGraceMs)
             if (sim.HasBeenDestroyed || sim.HasExitReason()) return BlockedUseCore.kKeep;  // cancelled or gone during a grace: the game's failure, no clip
             bool noClip = k.Assist != null && !k.Assist.ClipWalk;  // reachplay's slots (crib, a jig): the goal repair only, a normal walk
             if (here)
@@ -501,21 +539,50 @@ namespace Ts3Fixes
                 if (!walked) PatchCounters()[kSjcStopped]++;
                 return walked ? kStYes : kStNo;
             }
+            // The grace sleeps inside SjcBegin: the frames over it hold the token only (docs/873).
             int JigStart(Sim sim, Route r, out long h)
             {
                 h = 0;
-                SjcCase j = new SjcCase();
+                long jt = SaveHold.Put(new SjcCase());
+                bool keep = false;
+                try
+                {
+                    int s = JigBegin(sim, r, jt);
+                    keep = s == kStWalk;
+                    if (keep) h = jt;
+                    return s;
+                }
+                finally { if (!keep) SaveHold.Drop(jt); }
+            }
+            int JigBegin(Sim sim, Route r, long jt)
+            {
                 bool hit = false;
-                try { hit = SjcBegin(sim, r, j); }
-                catch (ResetException) { SjcUnignore(r, j); throw; }
+                try { hit = SjcBegin(sim, r, jt); }
+                catch (ResetException) { JigUndo(r, jt, false); throw; }
                 catch (Exception e)
                 {
                     SjcError(e);
-                    try { if (j.Ignored.Count > 0) { SjcUnignore(r, j); r.PlanResult = j.Saved; } } catch (Exception) { }  // the game's answer
+                    JigUndo(r, jt, true);  // the game's answer
                 }
-                if (!hit) return kStNext;
+                return JigAnswer(jt, hit);
+            }
+            void JigUndo(Route r, long jt, bool plan)
+            {
+                try
+                {
+                    SjcCase j = SaveHold.Get<SjcCase>(jt);
+                    if (j == null || (plan && j.Ignored.Count == 0)) return;
+                    SjcUnignore(r, j);
+                    if (plan) r.PlanResult = j.Saved;
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { }
+            }
+            int JigAnswer(long jt, bool hit)
+            {
+                SjcCase j = SaveHold.Get<SjcCase>(jt);
+                if (!hit || j == null) return kStNext;
                 if (j.Step == SocialJigClipCore.kKeep) return j.InJig ? kStEa : kStNext;
-                h = SaveHold.Put(j);
                 return kStWalk;
             }
             void JigEnd(Route r, long h)
@@ -626,20 +693,19 @@ namespace Ts3Fixes
                 bool keep = false;
                 try
                 {
-                    BuCase k = SaveHold.Get<BuCase>(h);
-                    if (k == null) return kStEa;
+                    if (SaveHold.Get<BuCase>(h) == null) return kStEa;
                     if (!ok)
                     {
                         PatchCounters()[kBuNearStopped]++;  // cancelled or stopped on the way: the game's answer for the failed plan
                         return kStStuck;
                     }
                     int step = BlockedUseCore.kKeep;
-                    try { step = BuApproach(sim, r, k); }
+                    try { step = BuApproach(sim, r, h); }
                     catch (ResetException) { throw; }
                     catch (Exception e)
                     {
                         BuError(1, e);
-                        try { BuRestoreOptions(r, k); r.PlanResult = k.Saved; } catch (Exception) { }
+                        BuFailRestore(r, h);
                     }
                     if (step == BlockedUseCore.kSnap) return kStYes;
                     if (step != BlockedUseCore.kClip) return kStStuck;
@@ -647,6 +713,10 @@ namespace Ts3Fixes
                     return kStWalk;
                 }
                 finally { if (!keep) SaveHold.Drop(h); }
+            }
+            void BuFailRestore(Route r, long h)
+            {
+                try { BuCase k = SaveHold.Get<BuCase>(h); if (k != null) { BuRestoreOptions(r, k); r.PlanResult = k.Saved; } } catch (Exception) { }
             }
             void BuRestore(Route r, long h, bool drop)
             {
@@ -829,19 +899,36 @@ namespace Ts3Fixes
                 }
                 return RaEnd(sim, r, h, walked);
             }
+            // The sleeping frames (the grace) hold tokens only: the policy goes in as one, the result comes back as one (docs/873).
             int RaStart(Sim sim, Route r, out long h, out Route walk)
             {
                 h = 0;
                 walk = null;
+                long pt = RaPointHold(sim, r);
+                if (pt == 0) return kStNext;
+                long rt = 0;
+                try { rt = ReachAssist.TryResolveHeld(sim, r, sim.CurrentInteraction, sim.CurrentInteraction != null ? sim.CurrentInteraction.Target : null, Vector3.Invalid, pt); }
+                finally { SaveHold.Drop(pt); }
+                int s = RaStartTail(rt, out walk);
+                if (s == kStWalk) h = rt; else SaveHold.Drop(rt);
+                return s;
+            }
+            long RaPointHold(Sim sim, Route r)
+            {
                 ReachPolicy p = null;
                 try { p = RaPointCase(sim, r); }
                 catch (ResetException) { throw; }
                 catch (Exception e) { RaError(4, e); }
-                if (p == null) return kStNext;
-                ReachResult res = ReachAssist.TryResolve(sim, r, sim.CurrentInteraction, sim.CurrentInteraction != null ? sim.CurrentInteraction.Target : null, Vector3.Invalid, p);
+                return SaveHold.Put(p);
+            }
+            // After the grace, never sleeps. A result lost to a load (Get answers null) leaves the game's own answer.
+            int RaStartTail(long rt, out Route walk)
+            {
+                walk = null;
+                ReachResult res = SaveHold.Get<ReachResult>(rt);
+                if (res == null) return kStEa;
                 if (res.Step == ReachAssistCore.kKeep) return res.Tried ? kStStuck : kStNext;  // kept: unstuck's look, then the game; not tried: the next rule
                 walk = res.Walk;
-                h = SaveHold.Put(res);
                 return kStWalk;
             }
             void RaRestoreHeld(Route r, long h)
