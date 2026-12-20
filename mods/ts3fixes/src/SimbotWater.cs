@@ -18,9 +18,9 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // SimBot, water and forced-trait fixes (docs/2025). Four EA defects, each behind a base switch (default on, never a
-    // household, selected or unknown-scope Sim) and an `...hh` switch (default on: each is an EA bug) that widens it to
-    // those Sims. Rules: SimbotWaterCore.cs, tools/selftest/simbotwater. No counters; the numbers are statics read by
+    // SimBot, water and forced-trait fixes (docs/2025). Four EA defects, each behind a base switch and an `...hh` switch that
+    // widens it to household, selected and unknown-scope Sims. Defaults (Instantiator.cs): on, except forcedtraitroom (base
+    // and hh OFF). Rules: SimbotWaterCore.cs, tools/selftest/simbotwater. No counters; the numbers are statics read by
     // SimbotWaterCheck.
     //
     // 1. forcedtraitroom / forcedtraitroomhh [verified, decompiled]
@@ -142,8 +142,18 @@ namespace Ts3Fixes
             if (tm.HasElement(guid)) return true;
             List<ulong> plan = FtrPlan(sd, t, prefer, keep);
             if (plan == null) { sFtrBlocked++; return false; }
-            foreach (ulong g in plan) tm.RemoveElement((TraitNames)g);
-            bool ok = tm.AddElement(guid, SimbotWaterCore.HiddenFlag(t.IsHidden));
+            bool ok;
+            try
+            {
+                foreach (ulong g in plan) tm.RemoveElement((TraitNames)g);
+                ok = tm.AddElement(guid, SimbotWaterCore.HiddenFlag(t.IsHidden));
+            }
+            catch (Exception)
+            {
+                // an exception between the removals and the add: put back every removed trait still missing, then let it go on
+                foreach (ulong g in plan) { try { if (!tm.HasElement((TraitNames)g)) FtrReadd(tm, (TraitNames)g); } catch (Exception) { sFtrErrors++; } }
+                throw;
+            }
             if (!ok)
             {
                 // put back what was removed: no trait is lost for a trait that did not land

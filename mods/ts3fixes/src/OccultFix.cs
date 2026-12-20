@@ -12,8 +12,8 @@ using Sims3.UI.Hud;
 namespace Ts3Fixes
 {
     // Occult fixes (docs/2036). Seven EA defects in the vampire, werewolf, zombie and mermaid code, the same in simler90's
-    // core [verified, decompiled]. Each fix is a base switch (never a household, selected or unknown-scope Sim) plus an
-    // `...hh` switch that widens it to those Sims, except zombiegohomehh (it acts on household and selected Sims only) and
+    // core [verified, decompiled]. Each fix is a base switch plus an `...hh` switch that widens it to household, selected and
+    // unknown-scope Sims (defaults: Instantiator.cs, not all on), except zombiegohomehh (it acts on household and selected Sims only) and
     // brainfreezechance (opt-in tuning reading, every Sim). Rules: OccultFixCore.cs, tools/selftest/occultfix. No counters,
     // nothing saved; the numbers are statics read by OccultFixCheck.
     //

@@ -11,9 +11,9 @@ using Sims3.UI.Hud;
 
 namespace Ts3Fixes
 {
-    // Life-stage fixes (docs/2037). Eight EA defects in aging, death and pregnancy, each behind a base switch (default on,
-    // never a household, selected or unknown-scope Sim) and an `...hh` switch (default on: each is an EA bug and the fix
-    // keeps EA's own path) that widens it to those Sims; lifespantext (options text only) has no hh switch. simler90's
+    // Life-stage fixes (docs/2037). Eight EA defects in aging, death and pregnancy, each behind a base switch and an `...hh` switch that
+    // widens it to household, selected and unknown-scope Sims. Defaults (Instantiator.cs): on, except npcageoccult and
+    // tripregnancymerge (base and hh OFF); lifespantext (options text only) has no hh switch. simler90's
     // core has the same code in every place [verified, decompiled]. Rules: LifeStageFixCore.cs, tools/selftest/lifestagefix.
     // No counters, nothing saved; the numbers are statics read by LifeStageFixCheck.
     //
@@ -251,7 +251,8 @@ namespace Ts3Fixes
         {
             if (state == null || !ShortcutOn("supervampelder")) return false;
             SimDescription sd = LsfDesc(state);
-            if (sd == null || !LifeStageFixCore.SuperVampKeep(sd.Elder, sd.HasTrait(TraitNames.SuperVampire))) return false;
+            if (sd == null || !sd.Elder) return false;  // the trait test only for elders (hot path: every aging check)
+            if (!LifeStageFixCore.SuperVampKeep(true, sd.HasTrait(TraitNames.SuperVampire))) return false;
             if (!LifeStageFixCore.Applies(ShortcutOn("supervampelder"), ShortcutOn("supervampelderhh"), IsPlayerDesc(sd))) return false;
             sLsfVamp++;
             return true;
