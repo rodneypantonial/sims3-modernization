@@ -30,3 +30,9 @@ Clean round: whole roster alive and in_world at the `start` tick, room_full prov
 - sim_where on a Sim mid-death errors: row has err, counted as gone only with ghost / not in_world.
 - The `until` room_full step may hollow in a later round: job FAILs hollow, rerun, not a result.
 - Speed fast makes ticks cover more Sim time; both arms the same, so comparable between arms only.
+
+## Update from the fireclip-stuck agent (bugfix/fireclip-stuck-1220 @f7204151f9, docs/handoff/fireclip-stuck-1220.md) [reported, not verified here]
+- Cause of "Fire!!!" standing: a non-brave Sim repaired to a ring 1.5-3 m from the fire in the burning room plays EA's panic loop. Fix: non-brave Sims flee beyond the broadcast radius; brave, firefighter, daredevil and immune Sims keep the ring.
+- FireClipCheck now reads "react plans repaired N (flee a, ring b, stay c)"; counters 7980 flee, 7981 ring, 7982 stay (repaired = flee + ring). Diag lines "fireclip: react: flee to ...", "ring to ...", "no flee place, stays".
+- The rounds test must pin the NEW build (not rc4b), and the result rule changes: HOLLOW = flee + ring rose in < 3 on rounds; expected flee > 0, stay rare; a non-brave household Sim ends >= min m (broadcast radius + 1, 4-16 m) from the fire and is not in Fire!!! for 2 samples; Fire!!! standing alone is not stuck (OFF arm shows it too), so "stuck" must also use distance to the fire tile.
+- Todo: add distance to the fire tile to the fire_watch rows (sim_where has no such field; compute from x,z and a fire position, or extend the agent in a new agent build), read counters 7980-7982 via patches if exposed.
