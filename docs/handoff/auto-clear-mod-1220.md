@@ -460,3 +460,27 @@ Evidence: `attempts.json` (two attempts) and the transcripts of sessions 0006643
 2. Back up `~/.claude/trial-mods/auto-clear-1220/auto-clear` beside itself, then copy from the commit. Whether a changed copy reloads in a running session was not measured (State 11 assumed it could, State 14 says next session).
 
 **Open:** a typed `/compact` or `/resume` may have the same race (by reading the code, not tested). Any finished agent or loop firing in the 60 s window postpones the clear by 10 min. A late shell that ends before the clear gives "unknown" in the agents check, not a fail.
+
+## State 16: typed /compact and /resume guarded, NOT run live, NOT installed (sixteenth agent, stopped at the context limit, 2026-12-20)
+Review of the two commits of State 15: no fault found in the `/clear` guard or in `withLate()` / `addLate()` by reading.
+
+**Same fault for `/compact` and `/resume`: yes**, shown by unit tests that fail on the State 15 code and pass now (the event order in the tests is mocked, not seen live). `/compact` had a second fault by reading: no turn ends after it, so the old token figure stayed and the mod could ask for a clear of the small conversation.
+
+**Changed** (`hooks/auto-clear.ts`)
+- `typed` replaces `isTypedClear` and holds the name of the running `/clear`, `/compact` or `/resume`. All three cancel an attempt under way, and `tick()` and `ask()` send nothing while one runs. The quiet time starts again after it.
+- Only `clear` switches off the last check in `session.load`, so an open `/resume` list cannot let our own clear through unchecked.
+- A `session.compact` hook takes over the new token figure (0 if none is given; not for sub-agents or `precompute`).
+
+**Tested:** 16 of 16 unit tests (`claude plugin test .` in the mod folder, 26 s). With the State 15 mod code the same tests give 14 pass, 2 fail (`/compact`, `/resume`). The `/compact` test covers both faults together, not each alone.
+
+**Postpones by a finished agent or a loop in the countdown:** 0 of 2 attempts in `attempts.json`. One was the missing shell id, the other "the session is in use" from a user message.
+
+**Not done:** the test of the whole late-task sequence, `tsc`, every live scenario, the installed copy (its `hooks/auto-clear.ts` has the same hash as the State 14 code, checked).
+
+**Next**
+1. Test of the late-task sequence, in the style of `play()` in `tests/typed-clear.test.ts`: `classic.Stop` with an agent, request, `turn.start` with the request text, write the handoff with its marker, `classic.Stop` with agent and shell, new `savedAt`/`liveAt` in the hook files, `turn.complete` READY, then the ticks.
+   Set `AUTO_CLEAR_WINDOW_MS` small with `mock.env`. The mocked `clear` must call `$.session.load` with `messages: []`. Use the `$` of the test there: a call on the `$` of a mock handler is refused.
+2. `tsc` for mod and probe. The types are not in this worktree; the trial copy has them in `.claude-plugin/types` (2.1.353). Git does not ignore that folder here: do not commit it.
+3. Live, in a scratch copy as in State 3: `autoreal` (needs `REPO`), `autocancel`, and two new driver scenarios: `/clear` typed in the retry pause with a slow SessionEnd hook, and an agent that starts a shell during the handoff turn. Better also a typed `/compact` and a dismissed `/resume` list.
+   `TS3W.exe` was running at this stop: one scenario at a time.
+4. Only then back up and update the installed copy, as in State 15 point 2. First measure in a scratch project whether a changed copy reloads in a running session: if it does, the update reaches the live session at once.

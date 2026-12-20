@@ -9,11 +9,17 @@ const files = new Map([
 ])
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
 
-async function play($: any, on: any, isTyped: boolean) {
+/** The mod reads Date.now() itself, which no mock moves: wait out its quiet time. */
+function quiet() {
+  const end = Date.now() + 5100
+  while (Date.now() < end);
+}
+async function play($: any, on: any, typed = '') {
   const clock = mock.clock(on)
   mock.store(on)
   mock.env(on, {})
   const asked: string[] = []
+  const row = { role: 'user', text: 'x', toolUses: [] }
   const value = (v?: unknown) => ({ value: v })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.info', () => value({ transcriptPath: '/p/s1.jsonl' }))
@@ -27,19 +33,27 @@ async function play($: any, on: any, isTyped: boolean) {
   on('fs.write', (_: any, e: any) => { files.set(norm(e.path), e.text); return value() })
   on('fs.rename', (_: any, e: any) => { files.set(norm(e.to), files.get(norm(e.from))!); files.delete(norm(e.from)); return value() })
   on('turn.complete', () => ({ text: '' }))
-  // The old conversation is still there while the SessionEnd hooks run.
-  on('command.run', { command: 'clear' }, async () => { await clock.advance(3000); return { text: '' } })
+  // The old conversation is still there while the SessionEnd hooks, the summary or the list of sessions run.
+  on('command.run', { command: ['clear', 'compact', 'resume'] }, async (_: any, e: any) => {
+    await clock.advance(3000)
+    if (e.command === 'compact') await $.session.compact({ trigger: 'manual', messages: [row] })
+    return { text: '' }
+  })
+  on('session.compact', () => ({ messages: [row], tokensAfter: 9000 }))
   await $.session.start({ isInteractive: true, source: 'startup', cwd: '/p' })
   await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'x' })
-  const end = Date.now() + 5100 // the mod reads Date.now() itself, which no mock moves: wait out its quiet time
-  while (Date.now() < end);
-  if (isTyped) await $.command.run({ command: 'clear', args: '', origin: { kind: 'user' } })
+  quiet()
+  if (typed) await $.command.run({ command: typed, args: '', origin: { kind: 'user' } })
   else await clock.advance(3000)
+  if (typed === 'compact') {
+    quiet()
+    await clock.advance(3000)
+  }
   return asked
 }
 test('over the limit and quiet: the handoff is requested', { timeoutMs: 20_000 }, async ($, on) => {
-  expect((await play($, on, false)).length).toBe(1)
+  expect((await play($, on)).length).toBe(1)
 })
-test('no request while the /clear of the user runs', { timeoutMs: 20_000 }, async ($, on) => {
-  expect(await play($, on, true)).toEqual([])
+for (const typed of ['clear', 'compact', 'resume']) test(`no request while the /${typed} of the user runs${typed === 'compact' ? ', nor after it for the old size' : ''}`, { timeoutMs: 30_000 }, async ($, on) => {
+  expect(await play($, on, typed)).toEqual([])
 })

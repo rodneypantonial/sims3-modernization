@@ -37,7 +37,7 @@ let marker = ''
 let sessionId = ''
 let jobs: Job[] | null = null // null: not reported, so not known
 let asked: Set<string> | null = null // ids the handoff request named
-let isTypedClear = false // the user's own /clear is running right now
+let typed = '' // the user's own /clear, /compact or /resume that is running right now
 let isPending = false // our clear is called and not settled
 let hasPassed = false // our clear went through its last check: no way back
 let trimmed = '' // what the STATUS.md trim said; empty when there was nothing to do
@@ -251,8 +251,8 @@ async function ask($: any) {
   const old = await read($, p.live)
   if (old) await $.fs.write(p.prev, old)
   const isSame = (await $.session.id()) === sessionId
-  // The user's /clear may have begun during the awaits above: the request would land in the new, empty conversation.
-  if (isTypedClear || !isSame) return void end($, 'cancelled', 'the conversation was cleared or switched')
+  // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
+  if (typed || !isSame || tokens < limits.tokens) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
   askedAt = Date.now()
   phase = 'asked'
@@ -340,8 +340,8 @@ async function tick($: any) {
   try {
     const now = Date.now()
     if (phase === 'idle') {
-      // While the user's /clear runs, the figures are still those of the old conversation.
-      if (isTypedClear || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
+      // While the user's /clear, /compact or /resume runs, the figures are still those of the old conversation.
+      if (typed || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < retryAt || seq === seqAtHold || now - lastActivity < QUIET_MS) return
       if (!(await held($)) && !isMainTurn) await ask($)
     } else if (phase === 'asked') {
       if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
@@ -445,20 +445,27 @@ export const register: Register = on => {
     }
     return { text: `auto-clear is ${isOn ? 'on' : 'off'}${stopped && ` (STOPPED itself: ${stopped}; "/auto-clear on" starts it again)`}${isOn && !isArmed ? ' (waits until the context was below the limit)' : ''}: ${Math.round(tokens / 1000)}k of ${limits.tokens / 1000}k tokens, ${phase}.\n${record}` }
   })
-  on('command.run', { command: 'clear' }, async ($, e, next) => {
+  on('command.run', { command: ['clear', 'compact', 'resume'] }, async ($, e, next) => {
     if (e.origin.kind === 'plugin') return next(e)
-    isTypedClear = true
-    if (!isPast()) reset($, 0, 'cancelled', 'you typed /clear')
+    typed = e.command
+    if (!isPast()) reset($, 0, 'cancelled', `you typed /${e.command}`)
     try {
       return await next(e)
     } finally {
-      isTypedClear = false
+      typed = ''
+      lastActivity = Date.now()
     }
+  })
+  // No turn ends after a typed /compact, so the old figure would stay and ask for a clear of the small conversation.
+  on('session.compact', async ($, e, next) => {
+    const r = await next(e)
+    if (!e.agentId && e.trigger !== 'precompute' && r.skip === undefined) tokens = r.tokensAfter ?? 0
+    return r
   })
 
   on('session.load', async ($, e, next) => {
     // Only our own pending clear: not the user's /clear, /resume or rewind.
-    if (isPending && !isTypedClear && !e.id && !e.messages?.length) { // a clear comes with messages: []
+    if (isPending && typed !== 'clear' && !e.id && !e.messages?.length) { // a clear comes with messages: []
       const a = cur
       if (a && last) {
         a.loopsBefore = await toLoops(last.loops, hookLoops)
@@ -474,7 +481,7 @@ export const register: Register = on => {
       a!.checks.status = checkStatus(before, await text())
     }
     return next(e)
-  }).catch(($, e, next) => (isPending && !isTypedClear && !next.called ? { skip: `auto-clear: ${refused = 'its check failed'}` } : next(e)))
+  }).catch(($, e, next) => (isPending && typed !== 'clear' && !next.called ? { skip: `auto-clear: ${refused = 'its check failed'}` } : next(e)))
 
   on('session.end', ($, e, next) => {
     lost($, 'the session ended before /handoff did', 'unknown')
