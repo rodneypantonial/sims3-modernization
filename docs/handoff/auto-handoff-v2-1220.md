@@ -95,10 +95,12 @@ Judged by the replies, CronList and the state files. a1 and b1 are void: Haiku d
 - **A, `--resume`** (a3, a5, old text): the loop was **running again** with the same id (CronList and `session_crons`), but the start text said NOT RUNNING.
   The model noticed the conflict through CronList and made no second loop. Fixed: on `source: resume` the text says that the loops may be restored and that
   CronList decides. The first Stop corrects the files. Self-check group "12 --resume may have restored the loops" fails when the fix is reverted.
+  Rerun with the new text: a6, with `--continue`. The loop was restored, the model said it is live and must not be created again, /handoff made no second one.
 - **B, second terminal** (b2, b3): the loop was not in the new session's state, not offered, not recreated; CronList there stayed empty and the first terminal
   kept its loop. /handoff as first turn (b3) read only its own file. In b2, asked "anything from before?", the model also read the other file through the
   index and mentioned that loop as belonging to another process.
 - **C, running loop stopped by the user** (c1), then /clear, then kill and plain start: not offered, not recreated, also not by /handoff.
+- **C, the same but restarted with `--resume`** (c3): the stopped loop did not come back.
 - **C, lost loop stopped by the user** (c2), then the same steps: same result. "Stop it for good" was enough for the model to call CronDelete. Error text:
   `<tool_use_error>No scheduled job with id 'f6191b6d'</tool_use_error>` (`is_error: true`). The next Stop removed the loop from the state.
 ## Next steps
