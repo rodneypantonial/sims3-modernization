@@ -252864,10 +252864,29 @@
     "id": "privacyshoo-household-force",
     "bug": "GenericPrivacySituation.ClearRoom waits the whole 7 sim-min (kWaitBetweenShooAttempts) for a Sim on the shoo list whose current interaction already aims outside the room: it is put on the list without the exit callback, so the wait does not end when the room is empty (docs/686 §51). Dalexlol #1134 names privacyshoo for a household run first (base off).",
     "fix": "ts3fixes PrivacyShoo.cs: privacyshoo + privacyshoohh (both default off), privacyshoolog, docs/686 §51",
-    "save": "Sunset Valley new game: the Bunch house (the default active household; ToiletCheap and ToiletModerate on one lot, as lineswitch-force)",
-    "note": "UNVERIFIED (2026-12-15, offline only, never run). Jack uses the moderate toilet, is cancelled after 8 s and sent to the cheap toilet (heading out of the room); at once Lisa uses the moderate toilet, so her ClearRoom shoos Jack while his interaction aims outside the room. privacyshoolog writes one 'privacyshoo:' line per ClearRoom in both arms. If both toilets are in one room Jack is not heading out: the off arm then shows 'room clear while waiting 0.00' and the run is N/A (not triggered), not FAIL. Household Sims, so privacyshoohh is the switch under test.",
+    "save": "Baseline-SV-Spring or any Sunset Valley save with the Bunch house (switch_household Bunch first; ToiletCheap and ToiletModerate on one lot, as lineswitch-force)",
+    "note": "UNVERIFIED (2026-12-15 offline; first EA run rest2-1220 FAILED as a hollow setup: no switch to the Bunches, the toilet target resolved near the Keatons; 12-20 switch_household + setup_sims added, still unrun). Jack uses the moderate toilet, is cancelled after 8 s and sent to the cheap toilet (heading out of the room); at once Lisa uses the moderate toilet, so her ClearRoom shoos Jack while his interaction aims outside the room. privacyshoolog writes one 'privacyshoo:' line per ClearRoom in both arms. If both toilets are in one room Jack is not heading out: the off arm then shows 'room clear while waiting 0.00' and the run is N/A (not triggered), not FAIL. Household Sims, so privacyshoohh is the switch under test.",
     "expect": "off arm: a 'privacyshoo: Lisa Bunch (household) ...' line with about 7 sim-min to the outcome, 'room clear while waiting' > 0 and 'ended by us 0'. on arm: the same line with 'ended by us 1' (or more) and fewer sim-min to the outcome; nobody moved or cancelled by us; 0 script errors.",
     "steps": [
+      {
+        "cmd": "set_aging",
+        "args": {
+          "enabled": false
+        },
+        "note": "aging off before the clock moves (Lisa Bunch has her birthday on day 15, as lineswitch-force-defaults)",
+        "waitS": 1,
+        "max": 300,
+        "setup": true
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Bunch"
+        },
+        "note": "Edit Town: Change Active Household to the Bunches (Baseline-SV-Spring starts on the Keatons: rest2-1220 FAIL, @type:ToiletModerate resolved near the selected Keaton, Jack Bunch had no Use there)",
+        "waitS": 30,
+        "max": 300
+      },
       {
         "cmd": "clock_hour",
         "args": {
@@ -252888,6 +252907,22 @@
         "waitS": 1,
         "max": 300,
         "setup": true
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Jack Bunch"
+          ],
+          "lot": "home",
+          "near": "ToiletCheap",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "note": "Jack at home by the cheap toilet (Teleport Me Here; rest2-1220 he was out visiting the Wainwrights), so the moderate toilet is a short walk into another room; fails loudly when the home lot has no ToiletCheap",
+        "waitS": 8,
+        "max": 300
       },
       {
         "cmd": "set_speed",
@@ -252987,6 +253022,22 @@
           "interaction": "use"
         },
         "note": "off: Jack heads out to the cheap toilet",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Lisa Bunch"
+          ],
+          "lot": "home",
+          "near": "ToiletModerate",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "note": "off: Lisa stands at the moderate toilet (Teleport Me Here, queue cancelled, bladder kept) so her ClearRoom starts while Jack is still heading out of the room",
         "waitS": 0,
         "max": 300
       },
@@ -253097,6 +253148,22 @@
           "interaction": "use"
         },
         "note": "on: Jack heads out to the cheap toilet",
+        "waitS": 0,
+        "max": 300
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "Lisa Bunch"
+          ],
+          "lot": "home",
+          "near": "ToiletModerate",
+          "motives": false,
+          "moodlets": false,
+          "autonomy": false
+        },
+        "note": "on: Lisa stands at the moderate toilet (Teleport Me Here, queue cancelled, bladder kept) so her ClearRoom starts while Jack is still heading out of the room",
         "waitS": 0,
         "max": 300
       },
