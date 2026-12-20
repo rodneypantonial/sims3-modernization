@@ -35,7 +35,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWalkStyleComparer value="True" />
     <kVirtualHomeShortcut value="True" />
     <kNoRouteFailWalkOffscreen value="True" />
-    <kNoTraitTips value="False" />
+    <kNoTraitTips value="True" />
     <kStuckWatchdog value="True" />
     <kStuckWatchdogIdle value="True" />
     <kStuckWatchdogOcean value="True" />
@@ -722,10 +722,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMermaidTimerHh value="False" />
     <kZombieGoHomeHh value="False" />
     <kBrainFreezeChance value="False" />
-    <kMarryMoveFunds value="False" />
-    <kMarryMoveFundsHh value="False" />
-    <kMoveShareGiver value="False" />
-    <kMoveShareGiverHh value="False" />
+    <kMarryMoveFunds value="True" />
+    <kMarryMoveFundsHh value="True" />
+    <kMoveShareGiver value="True" />
+    <kMoveShareGiverHh value="True" />
     <kInLawMarriedOnly value="False" />
     <kInLawMarriedOnlyHh value="False" />
     <kNewbornParentLtr value="False" />

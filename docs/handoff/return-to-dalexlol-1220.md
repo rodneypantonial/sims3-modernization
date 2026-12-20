@@ -6,7 +6,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kBasementGreetHh`: missing an off and on result. What we have: no off and on result: the case was not built in a game run, or only an offline check exists (our own test is cancelled, Rodney 2026-12-20).
 
 ## PR #1085
-- `kNoTraitTips`: missing an off and on result. What we have: arm check only: hooks load and switches flip, no effect test: repro notraittips-check PASS 2.6 min (arm check).
 
 ## PR #1087
 - `kSocialRuleTies` (and `kSocialRuleTiesHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
@@ -69,8 +68,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kTraitLearnEmpty` (and `kTraitLearnEmptyHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 
 ## PR #1109
-- `kMarryMoveFunds` (and `kMarryMoveFundsHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kMoveShareGiver` (and `kMoveShareGiverHh`): missing an off and on result. What we have: no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass.
 - `kInLawMarriedOnly` (and `kInLawMarriedOnlyHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 - `kNewbornParentLtr` (and `kNewbornParentLtrHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kPaparazziZeroWeight` (and `kPaparazziZeroWeightHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.

@@ -1,8 +1,8 @@
 {
   "about": "Dalexlol new switches v0.3.5 (3840738f7c) to candidate c3b4b3e957: final keep or return list by Rodney's rule of 2026-12-20 (no recorded off-bad and on-good result = RETURN = default OFF, code stays in; twin follows base; contributors provide the evidence). KEEP-REPRO results are contributor-reported (his runs and builds); the source of his forced repro is not in this repo, so we did not check it. 'was' = class before the recheck.",
   "counts": {
-    "KEEP-REPRO": 66,
-    "RETURN": 156,
+    "KEEP-REPRO": 71,
+    "RETURN": 151,
     "KEEP-OURS": 2,
     "KEEP-TUNING": 2
   },
@@ -33,10 +33,11 @@
       "pr": 1085,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "arm check only: hooks load and switches flip, no effect test: repro notraittips-check PASS 2.6 min (arm check)",
+      "class": "KEEP-REPRO",
+      "basis": "contributor repro notraittips-check (queue ntt-1213b, 12-13), EA's own TraitTipsManager.ShowTraitTip called on and off in one load: PASS; the repro only passes when off=EA marks the tip as shown, on=not shown (PR gives PASS, not the printed values)",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1085",
-      "v035": "new"
+      "v035": "new",
+      "was": "RETURN"
     },
     {
       "switch": "kSimbotWaterGate",
@@ -1589,40 +1590,44 @@
       "pr": 1109,
       "base": null,
       "householdTwin": "kMarryMoveFundsHh",
-      "class": "RETURN",
-      "basis": "forced probe calls only the decision step (path=helper); hook path not run",
+      "class": "KEEP-REPRO",
+      "basis": "contributor probe in familyfix-check, EA's own GetHouseholdFunds on EA's marriage model: off=56,660 destroyed on=0 destroyed (ok=True on the final commit); the move itself is not carried out",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1109#issuecomment-7867401115",
-      "v035": "new"
+      "v035": "new",
+      "was": "RETURN"
     },
     {
       "switch": "kMarryMoveFundsHh",
       "pr": 1109,
       "base": "kMarryMoveFunds",
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "twin follows base kMarryMoveFunds: forced probe calls only the decision step (path=helper); hook path not run",
+      "class": "KEEP-REPRO",
+      "basis": "contributor probe in familyfix-check, EA's own GetHouseholdFunds on EA's marriage model: off=56,660 destroyed on=0 destroyed (ok=True on the final commit); the move itself is not carried out (twin, switched with the base in the same probe)",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1109#issuecomment-7867401115",
-      "v035": "new"
+      "v035": "new",
+      "was": "RETURN"
     },
     {
       "switch": "kMoveShareGiver",
       "pr": 1109,
       "base": null,
       "householdTwin": "kMoveShareGiverHh",
-      "class": "RETURN",
-      "basis": "no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+      "class": "KEEP-REPRO",
+      "basis": "contributor probe in familyfix-check, EA's own GetHouseholdFunds on EA's Ask to Move In model: off=3,306 created on=0 (ok=True); the move itself is not carried out",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1109",
-      "v035": "new"
+      "v035": "new",
+      "was": "RETURN"
     },
     {
       "switch": "kMoveShareGiverHh",
       "pr": 1109,
       "base": "kMoveShareGiver",
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass",
+      "class": "KEEP-REPRO",
+      "basis": "contributor probe in familyfix-check, EA's own GetHouseholdFunds on EA's Ask to Move In model: off=3,306 created on=0 (ok=True); the move itself is not carried out (twin, switched with the base in the same probe)",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1109",
-      "v035": "new"
+      "v035": "new",
+      "was": "RETURN"
     },
     {
       "switch": "kInLawMarriedOnly",
