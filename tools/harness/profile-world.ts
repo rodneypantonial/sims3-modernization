@@ -90,6 +90,7 @@ import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeN
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
+import { fireWatch } from './fire-watch.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { captureHang, clockStep, devicePauseStep, hangDir, stuckRunning, watchGame } from './game-alive.ts';
@@ -592,6 +593,7 @@ const reproStep = async (s: any) => {
   const call = () => s.cmd === 'native_set' ? nativeSet(s.args)
     : s.cmd === 'native_mark' || s.cmd === 'native_check' ? nativeWindowStep(s, () => get('native'), nativeMarks)
     : s.cmd === 'value_mark' || s.cmd === 'value_check' ? valueWindowStep(s, { log: () => readFileSync(NLOG, 'latin1'), ag }, valueMarks)
+    : s.cmd === 'fire_watch' ? fireWatch(s.args, { ag, sleep, now: Date.now }) // docs/1055: one round's per-Sim watch (fire-watch.ts)
     : s.cmd === 'gif_begin' || s.cmd === 'gif_label' || s.cmd === 'gif_end' ? gifStep(s)
     // spawn_sims builds N Sims in one sim-thread call: 3-6 s at count 10, 8.1 s under load (bp-hhtoo-off 2026-11-16), past the 8 s default
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
