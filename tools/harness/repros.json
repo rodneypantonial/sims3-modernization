@@ -228995,9 +228995,21 @@
         },
         "waitS": 1,
         "max": 4000,
-        "mustMatch": "(cases [1-9][0-9]*.*(near walks [1-9]|normal place [1-9]|clip walks [1-9]|snaps [1-9]|put out after [1-9])|react plans repaired [1-9]).*errors 0;",
-        "hollow": "the fix never acted in the on rounds (no case handled): not a fix result",
-        "note": "proof line: the fix acted (on rounds) and 0 errors"
+        "mustMatch": "react plans repaired [1-9].*errors 0;",
+        "hollow": "the REACT half never acted (no ReactToFire plan repaired): not a fix result",
+        "note": "proof line REACT half: a ReactToFire plan was repaired (FcrPlanHook) and 0 errors. PASS proves this half only"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FireClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "waitS": 1,
+        "max": 4000,
+        "note": "RemoveFire half (informational, never fails): tested only when 'cases' above is 1 or more; 'cases 0' = RemoveFire half NOT tested (needs a fire with no fire department called)"
       },
       {
         "cmd": "start_room_fire",
