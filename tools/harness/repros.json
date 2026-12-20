@@ -378884,10 +378884,10 @@
       {
         "cmd": "test_env",
         "args": {
-          "hour": 0
+          "hour": 23
         },
         "waitS": 3,
-        "note": "clock to 0:00 the next day right after Play, paused, before the first running frame hands the venue lot: run 1 (2026-12-20) handed it at 8:00 and its re-cloud was refused at once with festival window (markers=1 sub=kEP8_Festival), so it never waited at the save. test_env is a Live step (gameplay-preconditions.csv). Realistic mode: only a winter save changes season"
+        "note": "clock to 23:00 of day 0 right after Play, paused, before the first running frame hands the venue lot: run 1 (2026-12-20) handed it at 8:00 and its re-cloud was refused with festival window (markers=1 sub=kEP8_Festival); run 2 jumped to 0:00 of day 1, outside the window, but the marker still held the day-0 Construction set (season=5 target=2 kick=1, vanilla kicks at 3:00), so a kick was pending. 23:00 of day 0 is past the window close (23) and still day 0 (target = Construction = the marker season, no kick). test_env is a Live step (gameplay-preconditions.csv). Realistic mode: only a winter save changes season"
       },
       {
         "cmd": "reflect_call",

@@ -1,5 +1,10 @@
 # Handoff: worldquit-reset2-1220 (2026-12-20)
 
+## Fourth agent (2026-12-20, lenovo triage of reset2 09:25)
+- Verdict HOLLOW (repro): `festival-state: ... season=5 target=2 kick=1 venue=ConstructionFestival window=0 ... hour=0.01`. The 0:00 jump crossed into day 1: the marker still held the day-0 Construction set and EA now targets the season (kick pending until vanilla 3:00), so the window=0 kick=0 gate failed in 20 s.
+- Fix on bugfix/worldquit-reset3-1220: test_env hour 23 (day 0, past the 8-23 window close, target = Construction = marker season, no kick). Rerun queue tools/harness/queues/clouding-worldquit-reset-rerun3-1220.json, builds reused, dry run 0.
+- Unproven: a festival notice alarm made overdue by the 15-hour jump; the recloud-poll gate reports it as hollow. Midnight comes ~1 real minute after Play at normal speed: the hand runs on the first frames, so it lands before.
+
 ## Third agent (2026-12-20)
 - aa5448f60 (test_env Live;Map in gameplay-preconditions.csv) reverted: shared checks are not relaxed. The repro now pauses right after picker_play, jumps the clock (test_env hour 0) in live mode, gates on festival-state window=0 kick=0, then runs at normal speed for the hand. Frames between live and the pause could still hand at 8:00; the recloud-poll gate reports that as hollow. realism --self-check ok, fix-repro-check ok, dry run exit 0.
 
