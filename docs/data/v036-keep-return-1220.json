@@ -3,10 +3,11 @@
  "counts": {
   "KEEP-REPRO": 77,
   "PENDING": 13,
-  "RETURN": 82,
+  "RETURN": 80,
   "KEEP-COUNTER": 27,
   "BORDERLINE": 25,
-  "KEEP-OURS": 2
+  "KEEP-OURS": 2,
+  "KEEP-TUNING": 2
  },
  "rows": [
   {
@@ -1774,8 +1775,8 @@
    "pr": 1123,
    "base": null,
    "householdTwin": null,
-   "class": "RETURN",
-   "basis": "no in-game result: PR text and commits name the values; no check varies them",
+   "class": "KEEP-TUNING",
+   "basis": "numeric tuning value of kMoveFinish (kept), not an on/off switch; nothing to turn off",
    "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1123",
    "v035": "new"
   },
@@ -1784,8 +1785,8 @@
    "pr": 1123,
    "base": null,
    "householdTwin": null,
-   "class": "RETURN",
-   "basis": "no in-game result: PR text and commits name the values; no check varies them",
+   "class": "KEEP-TUNING",
+   "basis": "numeric tuning value of kMoveFinish (kept), not an on/off switch; nothing to turn off",
    "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1123",
    "v035": "new"
   },
