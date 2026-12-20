@@ -10597,3 +10597,9 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 | I-869-2 | handoff clouding-gap-forced | The Sim fields and collections of the visit and its child states, `mForcedInteractions`, its interactions and its walk style requests name every Sim that `Exit` touches | static read: field list of the types in the same DLL; the callers behind desires and `OnExit` of other DLLs not read | live call with household Sims elsewhere, household state before and after | household state equal | a household Sim changed | static only, live check open |
 | I-869-3 | handoff clouding-gap-forced | `NpcParty` cleanup refreshes the active household's map tags and closes the player's invitations, so the command never ends a party | static read: IL of `NpcParty` cleanup | none (refused in code) | n/a | n/a | static only, live check open |
 | I-869-4 | handoff clouding-gap-forced | A guest still on the lot gets a new visit at its next room or lot change (`VisitSituation.Create`) | static read: IL of `Sim.LotChanged` and `Sim.RoomChanged` | live polls after the clear | `listed` 0 and `guests_on_lot` 0 on every poll | a visit comes back with the guest gone | static only, live check open |
+
+## 874. RecordSkip reconcile (2026-12-20, docs/handoff/recskip-reconcile-1220.md)
+
+- [inferred] The picker of the 1219 census dropped the children of skipped parents at load (their create fails without the parent): seen as census differs; the `pickold` arm of queue clouding-recskip-reconcile-1220 proves it (expects `recskip: orphan` lines).
+- [inferred] A record dead in a vanilla load stays dead; the vanilla-dead list is taken at the measuring load, so a play delete before the first managed census could be resurrected (pre-mortem, handoff).
+- [verified] Above 2048 lots a lot past the reconcile table is not judged: it logs `save-unchecked` (code read, clouded-recskip.inl RkReconcileLot).
