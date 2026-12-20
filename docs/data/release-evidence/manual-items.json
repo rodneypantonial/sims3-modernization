@@ -1,6 +1,4 @@
 {
- "items": [
-  { "release": "v0.3.6", "id": "pr1178-buffgrid", "title": "PR #1178 buff panel fix: code changed, defaults did not (kBuffGridTick, kBuffGridReuse)", "pr": 1178, "author": "alexvixell35-stack", "names": ["kBuffGridTick", "kBuffGridReuse"], "commits": ["335af11247"] }
- ],
+ "items": [],
  "ignoreCommits": []
 }
