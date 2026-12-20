@@ -328195,6 +328195,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 1,
           "lots": [
             "7787005350115304416",
             "7787005354150203744"
@@ -328202,6 +328203,19 @@
           "seconds": 240
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328196",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
       },
       {
         "cmd": "set_speed",
@@ -328256,6 +328270,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 1,
           "lots": [
             "7787005350115304416",
             "7787005354150203104"
@@ -328263,6 +328278,19 @@
           "seconds": 240
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328257",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
       },
       {
         "cmd": "set_speed",
@@ -328435,6 +328463,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 2,
           "lots": [
             "7787005350115304416",
             "7787005354150203744"
@@ -328444,10 +328473,40 @@
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328436",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
         }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "slot_take forced fewer than 2 held takes for one venue lot (no vacant lot outside the feed qualified, or the venue lot was not retried); see slot_take status fail",
+        "args": {
+          "name": "held328436",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same",
+          "atLeast": 2,
+          "untilS": 240
+        },
+        "note": "slot_take status: the same venue lot lost its answer to a held job 2 time(s); a lot that qualifies is vacant, outside the feed and not refused"
       },
       {
         "cmd": "game_state",
@@ -328487,6 +328546,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 2,
           "lots": [
             "7787005350115304416",
             "7787005354150203104"
@@ -328496,10 +328556,40 @@
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
       {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328488",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "normal"
         }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "slot_take forced fewer than 2 held takes for one venue lot (no vacant lot outside the feed qualified, or the venue lot was not retried); see slot_take status fail",
+        "args": {
+          "name": "held328488",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same",
+          "atLeast": 2,
+          "untilS": 240
+        },
+        "note": "slot_take status: the same venue lot lost its answer to a held job 2 time(s); a lot that qualifies is vacant, outside the feed and not refused"
       },
       {
         "cmd": "value_check",
@@ -328888,6 +328978,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 1,
           "lots": [
             "7787005350115304416",
             "7787005354150203744"
@@ -328895,6 +328986,19 @@
           "seconds": 240
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328889",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
       },
       {
         "cmd": "set_speed",
@@ -328949,6 +329053,7 @@
       {
         "cmd": "slot_take",
         "args": {
+          "pick": 1,
           "lots": [
             "7787005350115304416",
             "7787005354150203104"
@@ -328956,6 +329061,19 @@
           "seconds": 240
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328950",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
       },
       {
         "cmd": "set_speed",
