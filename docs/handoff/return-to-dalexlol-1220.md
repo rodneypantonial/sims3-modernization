@@ -1,5 +1,7 @@
 # Return to Dalexlol, v0.3.6 (draft, not posted)
 
+Update 2026-12-20: twelve switches were taken off this list (kLunacyChance, kLovesToSwimScuba, kCareerCloneFresh, kIngrPickFirst, kRegisterAdultOnly, kIceCreamVeg, kBarCrepes, kTofuPrep, kVenueCostFix, kBananaNectar, kNeverSpoil, kAdultOnlyTypo, household twins with them). Their PRs (#1088, #1102, #1112, #1124) record an in-game PASS with the switch off and on (contributor-reported), so they stay ON. The reason given for returning them was wrong.
+
 Thank you for all of these. In v0.3.6 a new fix stays on only when there is a recorded result that is bad with the switch off and good with it on. The switches below ship OFF; the code stays in, and they can go on in a later release once proven. We no longer run these tests ourselves: please send the evidence with the fix. What we need is a repro that runs EA's own method through the hook, in the game, with the switch off and then on, and shows the changed result. Household twins follow their base switch.
 
 ## PR #1017
@@ -15,7 +17,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kConsignSkillCurve` (and `kConsignSkillCurveHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 - `kStudyBuffBonus` (and `kStudyBuffBonusHh`): missing an off and on result. What we have: no off and on result: the case was not built in a game run, or only an offline check exists (our own test is cancelled, Rodney 2026-12-20).
 - `kGeniusIqBoost` (and `kGeniusIqBoostHh`): missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
-- `kLunacyChance` (and `kLunacyChanceHh`): missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
 
 ## PR #1089
 - `kSimbotWaterGate` (and `kSimbotWaterGateHh`): missing an off and on result. What we have: his probe could not build the case: forced probe ran but could not build the case: Bridgeport has no non-player SimBot, and the mermaid line could not be set up.
@@ -33,7 +34,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 ## PR #1102
 - `kTraitInheritWeight` (and `kTraitInheritWeightHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kTraitRandomWeight`: missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
-- `kLovesToSwimScuba` (and `kLovesToSwimScubaHh`): missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
 - `kTraitRollConflicts` (and `kTraitRollConflictsHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kHydrophobicPetPuddle` (and `kHydrophobicPetPuddleHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 
@@ -87,7 +87,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kLifeSpanText`: missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 
 ## PR #1112
-- `kCareerCloneFresh` (and `kCareerCloneFreshHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kReportsAlarmKeep` (and `kReportsAlarmKeepHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kXpLossBuffs` (and `kXpLossBuffsHh`): missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
 - `kOvermaxGoal` (and `kOvermaxGoalHh`): missing an off and on result. What we have: arm check only: hooks load and switches flip, no effect test: PR text names the switch; only an arm check and soaks with 0 errors, no check line for it.
@@ -121,15 +120,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kMoveFinish`: missing an off and on result. What we have: the teleport was queued and then cancelled, so no run shows the movers on the new lot with the switch on.
 
 ## PR #1124
-- `kIceCreamVeg`: missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
-- `kBarCrepes`: missing an off and on result. What we have: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register.
-- `kTofuPrep`: missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kVenueCostFix`: missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
-- `kBananaNectar`: missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
-- `kNeverSpoil`: missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
-- `kAdultOnlyTypo`: missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kIngrPickFirst` (and `kIngrPickFirstHh`): missing an off and on result. What we have: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register.
-- `kRegisterAdultOnly` (and `kRegisterAdultOnlyHh`): missing an off and on result. What we have: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register.
 - `kPutAwayDestroy` (and `kPutAwayDestroyHh`): missing an off and on result. What we have: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register.
 
 ## PR #1127

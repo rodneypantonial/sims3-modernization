@@ -1,8 +1,8 @@
 {
-  "about": "Dalexlol new switches v0.3.5 (3840738f7c) to candidate c3b4b3e957: final keep or return list by Rodney's rule of 2026-12-20 (no recorded off-bad and on-good result = RETURN = default OFF, code stays in; twin follows base; contributors provide the evidence). KEEP-REPRO results are contributor-reported (his runs and builds); the source of his forced repro is not in this repo, so we did not check it. 'was' = class before the recheck.",
+  "about": "Dalexlol new switches v0.3.5 (3840738f7c) to candidate c3b4b3e957: final keep or return list by Rodney's rule of 2026-12-20 (no recorded off-bad and on-good result = RETURN = default OFF, code stays in; twin follows base; contributors provide the evidence). KEEP-REPRO results are contributor-reported (his runs and builds); the source of his forced repro is not in this repo, so we did not check it. 'was' = class before the recheck. UPDATE 2026-12-20 (Rodney): the 12 switches with restoredOn are back ON (class KEEP-REPRO, proof contributor-reported in the PRs: #1088 kLunacyChance, #1102 kLovesToSwimScuba, #1112 kCareerCloneFresh, #1124 the other nine); their household twins follow.",
   "counts": {
-    "KEEP-REPRO": 71,
-    "RETURN": 151,
+    "KEEP-REPRO": 83,
+    "RETURN": 139,
     "KEEP-OURS": 2,
     "KEEP-TUNING": 2
   },
@@ -696,11 +696,13 @@
       "pr": 1112,
       "base": null,
       "householdTwin": "kCareerCloneFreshHh",
-      "class": "RETURN",
-      "basis": "counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak)",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1112, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak)",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1112#issuecomment-7803492019",
       "v035": "new",
-      "was": "KEEP-COUNTER"
+      "was": "KEEP-COUNTER",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kCareerCloneFreshHh",
@@ -1139,11 +1141,13 @@
       "pr": 1102,
       "base": null,
       "householdTwin": "kLovesToSwimScubaHh",
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1102, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1102#issuecomment-7868060884",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kLovesToSwimScubaHh",
@@ -1365,86 +1369,102 @@
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7802788581",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kBarCrepes",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7715015983",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kTofuPrep",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced probe calls only the decision step (path=helper); hook path not run",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced probe calls only the decision step (path=helper); hook path not run",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7803434905",
-      "v035": "new"
+      "v035": "new",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kVenueCostFix",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7802788581",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kBananaNectar",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7802788581",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kNeverSpoil",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7802788581",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kAdultOnlyTypo",
       "pr": 1124,
       "base": null,
       "householdTwin": null,
-      "class": "RETURN",
-      "basis": "forced probe calls only the decision step (path=helper); hook path not run",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced probe calls only the decision step (path=helper); hook path not run",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7868060127",
-      "v035": "new"
+      "v035": "new",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kIngrPickFirst",
       "pr": 1124,
       "base": null,
       "householdTwin": "kIngrPickFirstHh",
-      "class": "RETURN",
-      "basis": "decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7715015983",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kIngrPickFirstHh",
@@ -1462,11 +1482,13 @@
       "pr": 1124,
       "base": null,
       "householdTwin": "kRegisterAdultOnlyHh",
-      "class": "RETURN",
-      "basis": "decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1124, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: decision-step record: forced off/on probes PASS at the decision step: barcrepes on loaded bar menus (data fix, no off arm), ingrpickfirst (potato bought off, not bought on), register",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1124#issuecomment-7715015983",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kRegisterAdultOnlyHh",
@@ -2119,11 +2141,13 @@
       "pr": 1088,
       "base": null,
       "householdTwin": "kLunacyChanceHh",
-      "class": "RETURN",
-      "basis": "forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
+      "class": "KEEP-REPRO",
+      "basis": "contributor-reported in-game PASS with the switch off and on (PR #1088, transcribed, not re-run by us); Rodney 2026-12-20: back ON (the earlier return reason was wrong). Before: forced off/on probe PASS but report does not say whether it ran the hook or only the helper",
       "source": "https://github.com/rodneypantonial/sims3-modernization/pull/1088#issuecomment-7803124595",
       "v035": "new",
-      "was": "BORDERLINE"
+      "was": "BORDERLINE",
+      "was2": "RETURN",
+      "restoredOn": "2026-12-20"
     },
     {
       "switch": "kLunacyChanceHh",
