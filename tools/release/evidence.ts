@@ -1,6 +1,6 @@
 // Release test-evidence gate (docs/RELEASE.md "Test evidence"; handoff docs/handoff/release-evidence-1220.md).
 // For every fix that changed between two releases: who made it, which PR, how it was tested, tested build, stale flag.
-//   node tools/release/evidence.ts --list <prev tag> <release commit>      changed switches (default diff only)
+//   node tools/release/evidence.ts --list <prev tag> <release commit>      new fixes (default diff), then older fixes whose code changed
 //   node tools/release/evidence.ts --check <tag> [prev] [rel] [--full]      exit 1 + short list of what is missing
 //   node tools/release/evidence.ts --write-notes <tag> [prev] [rel]         Tested section (markdown, stdout)
 //   node tools/release/evidence.ts --collect <tag> <queue[=build sha]>...   our verdicts from `verdict.ts --json` into <tag>-ours.json
@@ -10,7 +10,8 @@
 // --list cannot see, ignored commits), acceptances.json (explicit human acceptance of an untested fix; agents never add entries), ranges.json
 // ({<tag>: {prev, rel}}; prev/rel args override). Statuses best to worst: ours (a PASS row of ours, full situation), contrib-in-game,
 // decision-step (only the fix's decision step was forced), offline, none. Only ours and contrib-in-game pass on their own; the rest need an
-// acceptance. A stale flag (evidence build older than the last commit that mentions the fix) blocks; "unknown" build is shown, not blocking.
+// acceptance. Every fix is in one of two groups with its own counts: new (its default differs between the two releases, or a manual item) and older
+// (same default, changed code). Both groups block --check. A stale flag (evidence build older than the last commit that mentions the fix) blocks; "unknown" build is shown, not blocking.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -56,19 +57,25 @@ export type Acceptance = { ids: string[]; by: string; date: string; reason: stri
 export type Commit = { sha: string; author: string; subject: string; tokens: Set<string> };
 export type Inputs = { tag: string; switches: { id: string; from: string | null; to: string | null }[]; commits: Commit[]; net: Net; contributor: Contrib[]; ours: OurRow[]; manual: Manual;
   proofs: Proof[]; acceptances: Acceptance[]; changedSince: (sha: string) => Set<string> | null };
-export type Row = { baseOnly?: boolean; id: string; author: string; pr: string; manual: boolean; status: Status; build: string | null; stale: 'yes' | 'unknown' | 'no'; accepted: boolean; why: string[] };
+export type Group = 'new' | 'older';
+const GROUPS: [Group, string][] = [['new', 'new fixes'], ['older', 'older fixes with changed code']];
+export type Row = { group: Group; baseOnly?: boolean; id: string; author: string; pr: string; manual: boolean; status: Status; build: string | null; stale: 'yes' | 'unknown' | 'no'; accepted: boolean; why: string[] };
 
 export const norm = (s: string) => s.replace(/^\[.*\]\s*/, '').replace(/^k(?=[A-Z])/, '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/household/g, 'hh');
 const keyName = (id: string) => id.replace(/^\[.*\]\s*/, '');
 const isSha = (b: string | null): b is string => !!b && /^[0-9a-f]{7,40}$/.test(b);
 const CONTRIB_STATUS: Record<string, Status> = { 'in-game': 'contrib-in-game', 'decision-step': 'decision-step', offline: 'offline' };
 
+// fixes hit by the net diff whose default did not change
+export function olderFixes(switches: { id: string }[], net: Net) {
+  const listed = new Set(switches.map(s => norm(s.id)));
+  return [...net.on].filter(([k]) => !listed.has(k)).map(([, v]) => v);
+}
 export function evaluate(i: Inputs) {
-  const listed = new Set(i.switches.map(s => norm(s.id)));
   const items = [
-    ...i.switches.map(s => ({ id: s.id, names: [s.id], manual: false as boolean, pr: undefined as number | undefined, author: undefined as string | undefined })),
-    ...[...i.net.on].filter(([k]) => !listed.has(k)).map(([, v]) => ({ id: v.id, names: [v.id], manual: false as boolean, pr: undefined as number | undefined, author: undefined as string | undefined })),
-    ...i.manual.items.map(m => ({ id: m.id, names: m.names, manual: true as boolean, pr: m.pr, author: m.author })),
+    ...i.switches.map(s => ({ group: 'new' as Group, id: s.id, names: [s.id], manual: false as boolean, pr: undefined as number | undefined, author: undefined as string | undefined })),
+    ...olderFixes(i.switches, i.net).map(v => ({ group: 'older' as Group, id: v.id, names: [v.id], manual: false as boolean, pr: undefined as number | undefined, author: undefined as string | undefined })),
+    ...i.manual.items.map(m => ({ group: 'new' as Group, id: m.id, names: m.names, manual: true as boolean, pr: m.pr, author: m.author })),
   ];
   const problems: string[] = [];
   const rows: Row[] = items.map(it => {
@@ -97,11 +104,14 @@ export function evaluate(i: Inputs) {
     const ok = (SELF_PASSING.includes(best.st) && stale !== 'yes') || accepted;
     const why = [best.why, ...cands.slice(1, 3).map(c => c.why)];
     if (!ok && stale === 'yes') why.push('hunks of this fix changed after the evidence build');
-    return { baseOnly, id: it.id, author: it.author ?? contribAuthor ?? intro?.author ?? '?', pr: pr ? `#${pr}` : '?', manual: it.manual, status: best.st, build: best.build, stale, accepted, why,
+    return { group: it.group, baseOnly, id: it.id, author: it.author ?? contribAuthor ?? intro?.author ?? '?', pr: pr ? `#${pr}` : '?', manual: it.manual, status: best.st, build: best.build, stale, accepted, why,
       ok } as Row & { ok: boolean };
   });
   const bad = (rows as (Row & { ok: boolean })[]).filter(r => !r.ok);
-  if (bad.length) problems.push(`${bad.length} fixes without an accepted status: ${RANK.map(s => `${bad.filter(r => r.status === s).length} ${LABEL[s]}`).filter(x => !x.startsWith('0')).join(', ')}`);
+  for (const [g, name] of GROUPS) {
+    const b = bad.filter(r => r.group === g);
+    if (b.length) problems.push(`${b.length} ${name} without an accepted status: ${RANK.map(s => [b.filter(r => r.status === s).length, LABEL[s]] as const).filter(x => x[0]).map(x => x.join(' ')).join(', ')}`);
+  }
   const openProofs = i.proofs.filter(p => p.state !== 'done' || !p.verdict);
   for (const p of openProofs) problems.push(`open proof: ${p.id} (${p.title})`);
   const net = i.net, nd = net.dropped;
@@ -198,6 +208,12 @@ export function distinctIni(ini: Record<string, string>): Record<string, string>
   return Object.fromEntries(Object.entries(ini).filter(([k]) => norm(keyName(k)).length >= 8 && cnt.get(norm(keyName(k))) === 1).map(([k, v]) => [keyName(k), v]));
 }
 const swAt = (ref: string) => ({ ...tunables(show(ref, 'tools/setup/build-fixes.ts')), ...distinctIni(iniKeys(show(ref, 'native/ts3native/ts3native.ini'))) });
+// on/off as shipped at rel; switches only in the base (removed) count as off here, --list reports them
+function releaseSw(prev: string, rel: string): SwInfo {
+  const sw = swInfo([swAt(rel)]);
+  for (const k of Object.keys(swAt(prev))) { const n = norm(k); if (n && !sw.has(n)) sw.set(n, { id: keyName(k), on: false }); }
+  return sw;
+}
 function netDiff(base: string, rel: string, sw: SwInfo): Net {
   const memo = new Map<string, string[]>(), named = namedSwitches(sw, new Map());
   const fileRefs = (f: string) => { let v = memo.get(f); if (!v) { try { v = named(show(rel, f)); } catch { v = []; } memo.set(f, v); } return v; };
@@ -215,9 +231,7 @@ export function gather(tag: string, prevArg?: string, relArg?: string): Inputs {
   const contributor = loadContributor(tag);
   const map = load<MapEntry[]>(`${tag}-ours-map.json`, []);
   const ours = applyMap(load<{ rows: OurRow[] }>(`${tag}-ours.json`).rows, map);
-  // on/off as shipped at rel; switches only in the base (removed) count as off here, --list reports them
-  const sw = swInfo([swAt(rel)]);
-  for (const k of Object.keys(swAt(prev))) { const n = norm(k); if (n && !sw.has(n)) sw.set(n, { id: keyName(k), on: false }); }
+  const sw = releaseSw(prev, rel);
   const since = new Map<string, Set<string> | null>();
   const changedSince = (sha: string) => {
     if (!since.has(sha)) { let r: Set<string> | null = null; try { r = new Set(netDiff(sha, rel, sw).on.keys()); } catch { /* unknown commit */ } since.set(sha, r); }
@@ -230,13 +244,17 @@ export function gather(tag: string, prevArg?: string, relArg?: string): Inputs {
 
 // ---- outputs ----
 export function report(r: ReturnType<typeof evaluate>, full: boolean) {
-  const cnt = RANK.map(s => `${r.rows.filter(x => x.status === s).length} ${LABEL[s]}`).join(', ');
-  const lines = [r.netNote, `${r.rows.length} fixes: ${cnt}; ${r.rows.filter(x => x.stale === 'yes').length} stale, ${r.rows.filter(x => x.stale === 'unknown').length} build unknown, ${r.rows.filter(x => x.accepted).length} accepted by record`];
+  const cnt = (name: string, x: Row[]) => `${x.length} ${name}: ${RANK.map(s => `${x.filter(y => y.status === s).length} ${LABEL[s]}`).join(', ')}; ${x.filter(y => y.stale === 'yes').length} stale, ${x.filter(y => y.stale === 'unknown').length} build unknown, ${x.filter(y => y.accepted).length} accepted by record`;
+  const lines = [r.netNote, cnt('fixes', r.rows), ...GROUPS.map(([g, name]) => '  ' + cnt(name, r.rows.filter(x => x.group === g)))];
   if (!r.problems.length) return lines.concat('evidence check PASS').join('\n');
   lines.push(...r.problems.map(p => 'MISSING: ' + p));
   const cap = full ? Infinity : 12;
-  lines.push(...r.bad.slice(0, cap).map(x => `  ${x.id}  ${x.pr}  ${x.author}  ${LABEL[x.status]}${x.stale === 'yes' ? ' STALE' : x.stale === 'unknown' ? ' build unknown' : ''}  (${x.why[0]})`));
-  if (r.bad.length > cap) lines.push(`  ... ${r.bad.length - cap} more (--full)`);
+  for (const [g, name] of GROUPS) {
+    const b = r.bad.filter(x => x.group === g);
+    if (b.length) lines.push(`${name}:`);
+    lines.push(...b.slice(0, cap).map(x => `  ${x.id}  ${x.pr}  ${x.author}  ${LABEL[x.status]}${x.stale === 'yes' ? ' STALE' : x.stale === 'unknown' ? ' build unknown' : ''}  (${x.why[0]})`));
+    if (b.length > cap) lines.push(`  ... ${b.length - cap} more (--full)`);
+  }
   const g = new Map<string, { hunks: number; lines: number }>();
   for (const h of r.unattributed) { const p = g.get(h.file) ?? { hunks: 0, lines: 0 }; g.set(h.file, { hunks: p.hunks + 1, lines: p.lines + h.lines }); }
   const gl = [...g].sort((a, b) => b[1].lines - a[1].lines);
@@ -245,17 +263,18 @@ export function report(r: ReturnType<typeof evaluate>, full: boolean) {
   return lines.join('\n');
 }
 export function notes(r: ReturnType<typeof evaluate>, proofs: Proof[], acc: Acceptance[]) {
-  const grp = (s: Status, head: string) => {
-    const x = r.rows.filter(y => y.status === s);
+  const grp = (g: Group, s: Status, head: string) => {
+    const x = r.rows.filter(y => y.group === g && y.status === s);
     return x.length ? [`**${head}** (${x.length}): ${x.map(y => `${y.id} (${y.pr}, ${y.author}${y.baseOnly ? ', covered by base entry only' : ''}${y.stale === 'yes' ? ', stale' : y.stale === 'unknown' ? ', build unknown' : ''})`).join(', ')}`, ''] : [];
   };
   return ['### Tested', '',
-    ...grp('ours', 'Tested by us in the full situation (queue verdict PASS)'),
-    ...grp('contrib-in-game', 'Contributor, in game (their own build)'),
-    ...grp('decision-step', 'Contributor, only the fix\'s decision step was forced (not the whole situation)'),
-    ...grp('ran-on', 'Ran with the switch on, effect not asserted (not a test)'),
-    ...grp('offline', 'Offline checks only'),
-    ...grp('none', 'No test'),
+    ...GROUPS.flatMap(([g, name]) => r.rows.some(y => y.group === g) ? [`#### ${name[0].toUpperCase()}${name.slice(1)} (${r.rows.filter(y => y.group === g).length})`, '',
+      ...grp(g, 'ours', 'Tested by us in the full situation (queue verdict PASS)'),
+      ...grp(g, 'contrib-in-game', 'Contributor, in game (their own build)'),
+      ...grp(g, 'decision-step', 'Contributor, only the fix\'s decision step was forced (not the whole situation)'),
+      ...grp(g, 'ran-on', 'Ran with the switch on, effect not asserted (not a test)'),
+      ...grp(g, 'offline', 'Offline checks only'),
+      ...grp(g, 'none', 'No test')] : []),
     ...(acc.length ? ['**Accepted without a passing test (recorded):** ' + acc.map(a => `${a.ids.join(', ')} (${a.by}, ${a.date}: ${a.reason})`).join('; '), ''] : []),
     ...(proofs.length ? ['**Required proofs:**', ...proofs.map(p => `- ${p.id}: ${p.state === 'done' && p.verdict ? p.verdict + (p.source ? ` (${p.source})` : '') : 'OPEN'}`), ''] : []),
   ].join('\n');
@@ -280,7 +299,9 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
     else if (cmd === '--list' && pos[0] && pos[1]) {
       const rows = listChanged(pos[0], pos[1]);
       for (const r of rows) console.log(`${r.id}\t${r.from ?? 'new'}\t${r.to ?? 'removed'}`);
-      console.log(`${rows.length} switches`);
+      const older = olderFixes(rows, netDiff(pos[0], pos[1], releaseSw(pos[0], pos[1])));
+      for (const o of older) console.log(`${o.id}\tolder\t${o.hunks} hunks${o.fileLevel ? ' (file level)' : ''}`);
+      console.log(`${rows.length} new fixes (default changed), ${older.length} older fixes with changed code`);
     } else if (cmd === '--check' && pos[0]) {
       const i = gather(pos[0], pos[1], pos[2]), r = evaluate(i);
       console.log(report(r, rest.includes('--full')));
@@ -308,7 +329,7 @@ function selfTest() {
   const base = (): Inputs => ({ tag: 't', switches: [{ id: 'kFooBar', from: 'False', to: 'True' }], commits: [cm('bbbbbbb1', 'rodney', 'fix again', 'kFooBar'), cm('aaaaaaa1', 'dal', 'add foo (#5)', 'kFooBar')],
     contributor: [], ours: [], manual: { items: [] }, proofs: [], acceptances: [], net: noNet(), changedSince: () => new Set() });
   const probs = (i: Inputs) => evaluate(i).problems.join('|');
-  assert.equal(probs(base()).includes('1 fixes without an accepted status'), true, 'no evidence: refused');
+  assert.equal(probs(base()).includes('1 new fixes without an accepted status'), true, 'no evidence: refused');
   assert.equal(evaluate(base()).rows[0].pr, '#5');
   assert.equal(evaluate(base()).rows[0].author, 'dal', 'author = commit that introduced it');
   // contributor evidence
@@ -379,6 +400,13 @@ function selfTest() {
   // a hit net item needs evidence; unattributed hunks refuse the check
   const nn = { ...noNet(), on: new Map([['buffgridtick', { id: 'kBuffGridTick', hunks: 1, fileLevel: false }]]) };
   assert.equal(evaluate({ ...base(), contributor: [c('in-game')], net: nn }).rows.some(r => r.id === 'kBuffGridTick' && r.status === 'none'), true, 'net item listed without evidence');
+  // new and older fixes: own counts, both block
+  const two = evaluate({ ...base(), net: nn });
+  assert.deepEqual(two.rows.map(r => [r.id, r.group]), [['kFooBar', 'new'], ['kBuffGridTick', 'older']]);
+  assert.match(two.problems.join('|'), /1 new fixes without .*\|1 older fixes with changed code without /, 'older fixes block on their own line');
+  assert.match(probs({ ...base(), contributor: [c('in-game')], net: nn }), /^1 older fixes/, 'older alone still blocks');
+  assert.match(report(two, false), /2 fixes: [^]*1 new fixes: [^]*1 older fixes with changed code: /);
+  assert.match(notes(two, [], []), /#### New fixes \(1\)[^]*kFooBar[^]*#### Older fixes with changed code \(1\)[^]*kBuffGridTick/);
   assert.match(probs({ ...base(), contributor: [c('in-game')], net: { ...noNet(), unattributed: [{ file: 'a/None.cs', head: '', lines: 4 }] } }), /1 changed hunks \(4 lines\) in 1 files/);
   // ours-map
   const mr = applyMap([{ queue: 'q', job: 'j', kind: 'PASS', fixes: ['fam'], build: 'old' }, { queue: 'q', job: 'k', kind: 'PASS', fixes: ['x'], build: null }],
