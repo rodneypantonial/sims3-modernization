@@ -220174,7 +220174,11 @@
           ],
           "everyS": 2,
           "maxS": 330,
-          "progress": {"cmd": "game_state", "path": "sub_state", "maxS": 150}
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -220373,7 +220377,13 @@
           ],
           "everyS": 2,
           "maxS": 90,
-          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 85}
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -220505,7 +220515,13 @@
           ],
           "everyS": 5,
           "maxS": 120,
-          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud"}, "maxS": 100}
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 100
+          }
         },
         "soft": true
       },
@@ -328336,7 +328352,7 @@
     "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
     "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
     "save": "menu",
-    "note": "CONTROL copy for rc1219d (no 9580 counter): round 2 value_check fails plain (expectFail), no hollow key. New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot.",
+    "note": "CONTROL copy for rc1219d (no 9580 counter): round 2 value_check fails plain (expectFail), no hollow key. New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot. 2026-12-20: the two held-take value_checks of the control are waits (a hollow there ended the job before the old code could lose the answer).",
     "expect": "9580 rises in both rounds, else HOLLOW; each forced lot logs 'out' or its own refusal; never 'answer lost to' and never an answer that names another lot; no crash, scriptErrorsMax 0. Central Park itself may stay in with its own refusal.",
     "steps": [
       {
@@ -328492,21 +328508,10 @@
         }
       },
       {
-        "cmd": "value_check",
-        "hollow": "slot_take forced fewer than 2 held takes for one venue lot (no vacant lot outside the feed qualified, or the venue lot was not retried); see slot_take status fail",
-        "args": {
-          "name": "held328436",
-          "agent": {
-            "cmd": "slot_take",
-            "args": {
-              "status": true
-            }
-          },
-          "path": "same",
-          "atLeast": 2,
-          "untilS": 240
-        },
-        "note": "slot_take status: the same venue lot lost its answer to a held job 2 time(s); a lot that qualifies is vacant, outside the feed and not refused"
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy: wait out the take window instead of requiring 2 held takes (old code: a venue lot that goes out on the first take is never retried, so 2 cannot be forced; the proof is the answer-lost line)"
       },
       {
         "cmd": "game_state",
@@ -328575,21 +328580,10 @@
         }
       },
       {
-        "cmd": "value_check",
-        "hollow": "slot_take forced fewer than 2 held takes for one venue lot (no vacant lot outside the feed qualified, or the venue lot was not retried); see slot_take status fail",
-        "args": {
-          "name": "held328488",
-          "agent": {
-            "cmd": "slot_take",
-            "args": {
-              "status": true
-            }
-          },
-          "path": "same",
-          "atLeast": 2,
-          "untilS": 240
-        },
-        "note": "slot_take status: the same venue lot lost its answer to a held job 2 time(s); a lot that qualifies is vacant, outside the feed and not refused"
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy: wait out the take window instead of requiring 2 held takes (old code: a venue lot that goes out on the first take is never retried, so 2 cannot be forced; the proof is the answer-lost line)"
       },
       {
         "cmd": "value_check",
@@ -349662,8 +349656,25 @@
       }
     ],
     "regexCases": {
-      "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ": {"match":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=3 refused=0"],"noMatch":["clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=0 refused=2","clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)"]},
-      " left=0 pending=0 held=[1-9][0-9]* .*lift=True": {"match":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=0 hhnear=0 lift=True"],"noMatch":["clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=1 pending=0 held=2 simson=1 refers=0 hhnear=0 lift=False","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=0 simson=0 refers=0 hhnear=0 lift=True","clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=1 hhnear=0 lift=False"]},
+      "^clouded-desim: npchome-fartake lot=0x[0-9A-F]{16} taken=[1-9][0-9]* ": {
+        "match": [
+          "clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=3 refused=0"
+        ],
+        "noMatch": [
+          "clouded-desim: npchome-fartake lot=0x00000000000A1B2C taken=0 refused=2",
+          "clouded-desim: npchome-fartake none (no NPC home past R_far with only eligible Sims)"
+        ]
+      },
+      " left=0 pending=0 held=[1-9][0-9]* .*lift=True": {
+        "match": [
+          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=0 hhnear=0 lift=True"
+        ],
+        "noMatch": [
+          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=1 pending=0 held=2 simson=1 refers=0 hhnear=0 lift=False",
+          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=0 simson=0 refers=0 hhnear=0 lift=True",
+          "clouded-desim: npchome-fartake-poll lot=0x00000000000A1B2C left=0 pending=0 held=3 simson=0 refers=1 hhnear=0 lift=False"
+        ]
+      },
       "cloudedborn: status left (?:[1-9][0-9]* marks [0-9]+ ok [0-9]+|0 marks [0-9]+ ok [1-9][0-9]*) .* holds [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 11 failed 0 refills 0 forced 0 manifests 0 unknown 0 differs 0 sitpending 0 checks 0 deferred 0 holds 1 heldpost 22 loadnow 0 savefail 0",
