@@ -4,7 +4,7 @@ DONE (commit "WIP homewake"): game-copy junction made; E3 fix merged (819d95af0,
 homewake fix written: `HomeInWake(..., wasOut)`, FarTake.cs `sUhHomeOut` (set when CbIndex(hid)>=0 while held, removed on the real
 wake, at record drop FarSimT4.cs:127, UhReset), counter 9587 `kUhWakeHomeNoOut` (reserved fixes-9587, registry.md; frame count of
 skipped wakes, shown as `wake-home=<on>/<n>/noout<m>` in the far state line), selftest case + mutant "only after the home was out".
-`node tools/selftest/unloaddesim/run.ts` passes; `--mutate` was started, result NOT read (rerun it).
+`node tools/selftest/unloaddesim/run.ts` passes; `--mutate` exit 0 (all killed).
 
 NOT DONE: destroy-gate picked-by-id fix; festival rule `season=[1-4]` -> `[1-5]` in the `festival-out` logRequire + regexCase
 (Alienware: second festival-out had season=5 venue=ConstructionFestival); claims-tied control lot must be away from the household
