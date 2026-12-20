@@ -1,3 +1,24 @@
+# gap2 rerun5: agent 5 stopped at context cap (2026-12-20)
+
+DONE (repros.json only, commit "repro edits"): far-away-sv: 9 NPC homes (added 0x6C11001D738A2AE0, 0x6C11001C59069580, 0x6C11001B93EA3970:
+NPC home, born_all_levers=y in docs/data/clouded-holders-matrix-1205.csv), 9 rotated pre-gate recloud_free steps ("N of 9"), re-ask step lists
+the same 9; `node tools/selftest/farawayhomes/run.ts` ok. rerun4 hollow cause: 3 homes refused by situation_clear "lot: unknown scope (no
+household)" (Buster Clavell's GroupingSituation at Central Park; correct refusal), 2890 paged back in (guard-E3).
+CLAIMS-TIED control: guard CORRECT [inferred], not weakened. farnpc accepted ...2890 at 02:37:26 (UhHomeRefusal -> RcPickOk -> RecloudDecide,
+kHouseholdNear passed); control at 02:38:01 refused `near a household Sim` (CldNear: any hh.AllActors < 250 m of the lot rectangle,
+CloudedCensus.cs:50/398). Household = Nick, Vita, Holly Alto (autonomy off); positions are cut in the queue log line, so who moved is
+unknown; likely the Monday 06:00 work/school carpool [inferred, add to docs/51]. Repro far-claims-tied-sv: step 12 clock Saturday 06:00,
+new step 21 household_where before the control, control recloud_free maxS 60 -> 180 (kHouseholdNear is transient, sStRcTransient).
+The control must stay the same lot (tie cleared on it), so no other lot is picked. If rerun5 refuses again: log hh positions + CldDist.
+NOT DONE: queue clouding-gap2-rerun5-1220.json (copy rerun4; gateBranch bugfix/gap2-rerun5-1220; festival-out `season=[1-4]` -> `[1-5]` in
+regexCases (line ~737) and gap2-festival logRequire, add regexCase match `ts3fixes: cloudedborn: festival-out lot=0x7D6F001A00D62480
+season=5 venue=ConstructionFestival open=8 close=23`; logForbid on all 4 jobs `^ts3fixes: farsimt4: golive sim=.* kind=3
+wakes=([6-9]|[0-9]{2,}) held=0min`: 0 + regexCase per the agent 4 entry; claims-tied keeps unloaddesimhomewake ON; repin
+fixesPackage/agent to the new builds), agent + EA ts3fixes build (TS3_REF_DIR + TS3_BUILD_DIR absolute, game-copy/assemblies-ea169),
+builds.ts add, refs-resolve-check 0, fix-ledger line, docs/405 §24, docs/51 (carpool inference), PLAN line, dry run exit 0,
+selftest-all (also tools/selftest/reprostep/run.ts, not run after this edit), gate (stamp probe-out/gate/bugfix__gap2-rerun5-1220.json in
+the main repo), push, chain, autoshare, rc4-ea-handoff top line, PR #3.
+
 # gap2 rerun5: agent 4 stopped at context cap (2026-12-20)
 
 DONE: destroy-gate picked-by-id (mods/ts3agent/src/plugin/Handlers/ReproHandlers.cs NpcHomeRecloud: `sNpcChosen` set in NpcChoose; phases
