@@ -2832,6 +2832,7 @@ namespace Ts3Fixes
             else if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
             if (kept) sRcNpcPick = id;
+            if (op.StartsWith("recloud-kind:")) StRcHarnessKeep(id);
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id, true);   // docs/370 §114: the drop goes on in RcStep slices
         }
