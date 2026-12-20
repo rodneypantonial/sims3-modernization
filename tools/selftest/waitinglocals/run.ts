@@ -34,12 +34,12 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   const cv = r.violations.filter((v) => v.includes('Planted::BadClosure(')).join('\n');
   const ct = /local (\S+<>c__DisplayClass\S*) \(closure/.exec(cv)?.[1];
   if (!ct) fail('closure type of BadClosure not found: ' + cv);
-  const shifted = ct!.replace(/DisplayClass\d+/, 'DisplayClass9999');
+  const shifted = ct!.replace(/DisplayClass[0-9a-f]+/, 'DisplayClass9999');
   const p = ' # fixture: proof that this frame is never saved asleep';
   const hits = (txt: string) => check(pa, txt).violations.some((v) => v.includes('Planted::BadClosure(') && v.includes('(closure'));
   if (hits('allow Ts3Fixes.Planted::BadClosure ' + shifted + p)) fail('a shifted closure number must still match its allow line');
   if (!hits('allow Ts3Fixes.Planted::BadDelegate ' + ct + p)) fail('a closure in another method must not match');
-  if (stableType('A+<>c__DisplayClass12_3') !== stableType('A+<>c__DisplayClass7')) fail('stableType');
+  if (stableType('A+<>c__DisplayClass12_3') !== stableType('A+<>c__DisplayClass7') || stableType('A+<>c__DisplayClass3eb') !== stableType('A+<>c__DisplayClass3c0')) fail('stableType');
 }
 
 // Sleep triage (tools/waiting-hook-sleep.ts) on a synthetic callgraph: direct sleep, sleep through an override, no sleep, unresolved call.

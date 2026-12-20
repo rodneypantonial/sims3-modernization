@@ -61,7 +61,7 @@ check(puts === putsInStart && puts >= 7, `BlockedUse.cs: ${puts} Put calls, ${pu
 for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);
 // RunHook
-const vi = fx.indexOf("VisitTripBegin(actor, Target");
+const vi = fx.indexOf("SaveHold.Put(VisitTripBegin(actor, Target");  // the live body; the frozen RunHook_v035 above it also calls VisitTripBegin
 const run = fx.slice(fx.lastIndexOf("public bool RunHook()", vi), fx.indexOf("return VisitTail(", vi));
 const vt = body(fx, 'VisitTail', /\n\s+bool VisitTail\(/) ?? '';
 check(run.length > 0 && !/\bVwfTrip\b/.test(run) && /SaveHold\.Put\(/.test(run) && /finally/.test(run), 'RunHook: token only, finally');

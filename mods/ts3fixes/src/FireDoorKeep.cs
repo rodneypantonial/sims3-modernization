@@ -126,6 +126,18 @@ namespace Ts3Fixes
                 catch (Exception) { SaveHold.Drop(h); throw; }  // as before: a throwing cleanup keeps no door decision
                 FdkPost((object)this as FireFightingJob, h);
             }
+
+            public void CleanHook_v035()
+            {
+                FireFightingJob job = (object)this as FireFightingJob;
+                Dictionary<Door, FdkState> pre = null;
+                try { pre = FdkRead(job); }
+                catch (Exception) { PatchCounters()[2190]++; }
+                CleanOrig();
+                if (pre == null) return;
+                try { FdkCleanUp(job, pre); }
+                catch (Exception) { PatchCounters()[2190]++; }
+            }
             static long FdkPre(FireFightingJob job)
             {
                 try { return SaveHold.Put(FdkRead(job)); }

@@ -216,7 +216,7 @@ export function parseAllow(txt: string): { allow: { id: string; type: string; re
   return { allow, errors };
 }
 /** The compiler numbers closure classes per module (<>c__DisplayClass395), so the number moves whenever other code changes: match closures by outer class + method, not by number. */
-export const stableType = (t: string) => t.replace(/<>c__DisplayClass\d+(_\d+)?/g, '<>c__DisplayClass*');
+export const stableType = (t: string) => t.replace(/<>c__DisplayClass[0-9a-f]+(_\d+)?/g, '<>c__DisplayClass*');
 export type Result = { checked: Method[]; violations: string[]; allowed: string[]; known: string[]; bad: Set<string> };
 /** Discovery + type rule + allow list. A violation is a finding no allow line covers; an allow line that matches nothing is one too. */
 export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result {

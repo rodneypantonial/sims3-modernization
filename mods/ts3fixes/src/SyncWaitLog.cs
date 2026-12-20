@@ -109,6 +109,17 @@ namespace Ts3Fixes
                 SwCheckEnd(h, t0);  // a token lost over a load: this one check is not counted
                 return r;
             }
+
+            public static InteractionTestResult CheckHook_v035(string social, Sim actor, Sim target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback, bool bAllowOnToddlers, bool interactionHasAlreadyStarted)
+            {
+                int at = actor != null ? SwFind(actor) : -1;
+                if (at < 0) return CheckOrig(social, actor, target, isAutonomous, ref greyedOutTooltipCallback, bAllowOnToddlers, interactionHasAlreadyStarted);
+                SwStat st = sSwStats[at];
+                uint t0 = SrcNowUs();
+                InteractionTestResult r = CheckOrig(social, actor, target, isAutonomous, ref greyedOutTooltipCallback, bAllowOnToddlers, interactionHasAlreadyStarted);
+                st.Checks++; st.CheckUs += unchecked(SrcNowUs() - t0);
+                return r;
+            }
             static long SwCheckBegin(Sim actor)
             {
                 int at = actor != null ? SwFind(actor) : -1;

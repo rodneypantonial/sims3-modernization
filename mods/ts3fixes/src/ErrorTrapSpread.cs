@@ -267,6 +267,14 @@ namespace Ts3Fixes
                 EtStart(log, debugLog, checkDestroyed, mode);
                 EtSleep(NotLiveOrGone); // the dereference controllers start in a fresh tick
             }
+
+            public static void CheckHook_v035(object log, object debugLog, bool checkDestroyed)
+            {
+                OverwatchSpreadCore.Mode mode = EtMode();
+                if (mode != OverwatchSpreadCore.Mode.Ours) { EtRun(log, debugLog, checkDestroyed, mode); return; }
+                Simulator.AddObject(new LoopTask(delegate { EtRun(log, debugLog, checkDestroyed, mode); }));
+                EtSleep(NotLiveOrGone); // the dereference controllers start in a fresh tick
+            }
             // The closure lives in this helper's frame, which has returned before CheckHook sleeps (a closure in a sleeping frame cannot be saved).
             static void EtStart(object log, object debugLog, bool checkDestroyed, OverwatchSpreadCore.Mode mode)
             {
