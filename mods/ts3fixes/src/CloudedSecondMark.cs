@@ -169,6 +169,9 @@ namespace Ts3Fixes
                 + " done=" + (!sCb2Pending && sCb2Feed.Count == 0 && sCb2FeedLot == 0);
         }
 
+        // rerun7: the feed's running op (RcOutIter slices its walk for it, CloudedCore.RecloudSlicedWalk)
+        static bool Cb2Feeding(ulong id) { return id != 0 && id == sCb2FeedLot; }
+
         // §187 feed step: one candidate per §75 re-cloud op (the harness op path, so RcOut / RecloudDecide / slicing / retries are
         // the re-cloud's own); the next starts when the op answered. A harness op that runs first is waited for, never replaced.
         static string sCb2Why;   // race test diag: the last feed-wait line (one line per change)
@@ -208,10 +211,11 @@ namespace Ts3Fixes
             sCb2YieldAt = 0;
             ulong id = sCb2Feed[0];
             sCb2Feed.RemoveAt(0);
+            sCb2FeedLot = id;   // set before the op: its first drive (inside RcHarness) reaches the sliced-walk choice (Cb2Feeding)
             string r = RcHarness("recloud:0x" + id.ToString("X16"));
-            if (r != null && r.StartsWith("recloud: begun")) sCb2FeedLot = id;
-            else
+            if (!(r != null && r.StartsWith("recloud: begun")))
             {
+                sCb2FeedLot = 0;
                 sRcKeepWant.Remove(id);
                 CbDiag("cloudedborn: born-second-pass recloud lot=0x" + id.ToString("X16") + " answer " + r);
                 if (sCb2Feed.Count == 0) CbDiag("cloudedborn: born-second-pass feed done");
