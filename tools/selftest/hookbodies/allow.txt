@@ -55,3 +55,10 @@ ScChairHook.RouteHook#locals  local types changed (see ScChairHook.RouteHook abo
 ScStoolHook.RouteHook#locals  local types changed (see ScStoolHook.RouteHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 VenuePickHook.PickHook#locals  local types changed (see VenuePickHook.PickHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 VenuePickHook.FindHook#locals  local types changed (see VenuePickHook.FindHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
+# v0.3.5 -> v0.3.6 save stack group G4 (2026-12-20): the ghost line goes into SaveHold (a token in the frame instead of a UfGhostLine), same plans and counters
+RouteBackoffHook.UfPre  G4: ghost line held as a SaveHold token across UfHold; a v0.3.5 Sim asleep in the old frame (UfGhostLine local, which is itself the fault: the task fails to save and the Sim resets at load) restarts once in the new body, as it would be reset anyway
+RouteBackoffHook.UfArrive  as UfPre
+RouteBackoffHook.UfGhostCut  as UfPre
+RouteBackoffHook.UfPre#locals  as UfPre: the ghost-line local becomes a long token; a v0.3.5 frame (UfGhostLine local) is the fault being fixed and restarts once
+RouteBackoffHook.UfArrive#locals  as UfPre#locals
+RouteBackoffHook.UfGhostCut#locals  as UfPre#locals
