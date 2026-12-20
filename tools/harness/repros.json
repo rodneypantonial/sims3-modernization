@@ -373874,6 +373874,37 @@
         "note": "the community lot under the visitor is dropped: the page-in of its home asked inside our drop waits; expectLog = early FAIL (read HOLLOW per the note) when no src=ourdestroy line after 60 s"
       },
       {
+        "cmd": "patches",
+        "args": {
+          "dgprobetest": true
+        },
+        "waitS": 1,
+        "note": "gap2-rerun7 FORCED (docs/405 §26): test switch dgprobetest on (default off, not in the shipped ini); the visitor path is HOLLOW by design since docs/370 §42"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:{{homeLot}}",
+          "accept": "^recloud: (recloud out lot=0x[0-9A-F]{16}|REFUSED lot 0x[0-9A-F]{16} is clouded already)",
+          "maxS": 180
+        },
+        "max": 240,
+        "note": "the NPC home is clouded (again) before the probe"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "destroygate-probe:{{homeLot}}"
+          ]
+        },
+        "waitS": 10,
+          "mustMatch": "^destroygate-probe: asked lot=0x[0-9A-F]{16} in-now=0 depth=[1-9][0-9]* src=ourdestroy$",
+        "note": "FORCED: the NPC home page-in asked inside CbDestroyEnter/Leave must wait for CbStep (native-defer src=ourdestroy, counter 6271 +1); household and unknown scope refused in code"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
