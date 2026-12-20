@@ -852,7 +852,7 @@
     },
     {
       "id": "dalexlol-1087-offon",
-      "status": "verified",
+      "status": "unverified",
       "on": {
         "tunables": {
           "kSocialRuleTies": "True"
@@ -868,7 +868,7 @@
         "docs/2023-social-reply-rules.md",
         "#1087 comment 7683206217 https://github.com/rodneypantonial/sims3-modernization/pull/1087#issuecomment-7683206217"
       ],
-      "reason": "Contributor-reported (Dalexlol, PR #1087), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (socialruleties; lines and runs in the evidence page). No queue result file of ours. The repro is in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\""
+      "reason": "Contributor-reported (Dalexlol, PR #1087), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (socialruleties; lines and runs in the evidence page). No queue result file of ours. The repro is in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\" v0.3.6 2026-12-20: switch(es) class RETURN (no recorded off-bad/on-good result, docs/data/v036-keep-return-1220.json), default OFF, not verified."
     },
     {
       "id": "dalexlol-1087-on",
@@ -896,7 +896,7 @@
     },
     {
       "id": "dalexlol-1088-offon",
-      "status": "verified",
+      "status": "unverified",
       "on": {
         "tunables": {
           "kConsignSkillCurve": "True",
@@ -914,7 +914,7 @@
         "docs/2024-dead-tuning-fixes.md",
         "#1088 comment 7683210718 https://github.com/rodneypantonial/sims3-modernization/pull/1088#issuecomment-7683210718"
       ],
-      "reason": "Contributor-reported (Dalexlol, PR #1088), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (consignskillcurve, consignskillcurvehh; lines and runs in the evidence page). No queue result file of ours. The repro is in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\""
+      "reason": "Contributor-reported (Dalexlol, PR #1088), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (consignskillcurve, consignskillcurvehh; lines and runs in the evidence page). No queue result file of ours. The repro is in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\" v0.3.6 2026-12-20: switch(es) class RETURN (no recorded off-bad/on-good result, docs/data/v036-keep-return-1220.json), default OFF, not verified."
     },
     {
       "id": "dalexlol-1088-on",
@@ -1674,7 +1674,6 @@
           "kGiftPileEmpty": "True",
           "kSnowDayOff": "True",
           "kSnowballHitChance": "True",
-          "kInsideOutsideSpam": "True",
           "kVaccinationFill": "True"
         }
       },
@@ -1685,7 +1684,6 @@
           "kGiftPileEmpty": "False",
           "kSnowDayOff": "False",
           "kSnowballHitChance": "False",
-          "kInsideOutsideSpam": "False",
           "kVaccinationFill": "False"
         }
       },
@@ -1694,7 +1692,7 @@
         "docs/2045-seasons-fixes.md",
         "#1119 comment 7715011465 https://github.com/rodneypantonial/sims3-modernization/pull/1119#issuecomment-7715011465"
       ],
-      "reason": "Contributor-reported (Dalexlol, PR #1119), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (giftpileempty, insideoutsidespam, kissboothpay, lovetesteroccult, snowballhitchance, snowdayoff, vaccinationfill; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\""
+      "reason": "Contributor-reported (Dalexlol, PR #1119), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (giftpileempty, insideoutsidespam, kissboothpay, lovetesteroccult, snowballhitchance, snowdayoff, vaccinationfill; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\" Removed from this entry (RETURN, default OFF): kInsideOutsideSpam."
     },
     {
       "id": "dalexlol-1119-on",
@@ -1824,14 +1822,12 @@
       "status": "verified",
       "on": {
         "tunables": {
-          "kMoveFinish": "True",
           "kMoveReachGuard": "True",
           "kMoveFlagKeep": "True"
         }
       },
       "off": {
         "tunables": {
-          "kMoveFinish": "False",
           "kMoveReachGuard": "False",
           "kMoveFlagKeep": "False"
         }
@@ -1841,7 +1837,7 @@
         "docs/2048-household-move-hangs.md",
         "#1123 comment 7715014381 https://github.com/rodneypantonial/sims3-modernization/pull/1123#issuecomment-7715014381"
       ],
-      "reason": "Contributor-reported (Dalexlol, PR #1123), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (movefinish, moveflagkeep, movereachguard; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\""
+      "reason": "Contributor-reported (Dalexlol, PR #1123), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (movefinish, moveflagkeep, movereachguard; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\" Removed from this entry (RETURN, default OFF): kMoveFinish."
     },
     {
       "id": "dalexlol-1123-on",
@@ -1962,9 +1958,7 @@
           "kTripBillsMerge": "True",
           "kMidlifeTripMerge": "True",
           "kLastTripTime": "True",
-          "kTripCostReset": "True",
-          "kDyingTripEnd": "True",
-          "kPortalBoarding": "True"
+          "kTripCostReset": "True"
         }
       },
       "off": {
@@ -1974,9 +1968,7 @@
           "kTripBillsMerge": "False",
           "kMidlifeTripMerge": "False",
           "kLastTripTime": "False",
-          "kTripCostReset": "False",
-          "kDyingTripEnd": "False",
-          "kPortalBoarding": "False"
+          "kTripCostReset": "False"
         }
       },
       "evidence": [
@@ -1985,7 +1977,7 @@
         "#1127 comment 7716694812 https://github.com/rodneypantonial/sims3-modernization/pull/1127#issuecomment-7716694812",
         "#1127 body https://github.com/rodneypantonial/sims3-modernization/pull/1127"
       ],
-      "reason": "Contributor-reported (Dalexlol, PR #1127), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (dyingtripend, earlydepcap, lasttriptime, midlifetripmerge, portalboarding, tripbillsmerge, tripcostreset, vachomerezone; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\""
+      "reason": "Contributor-reported (Dalexlol, PR #1127), transcribed from his PR text, not re-run by us: in-game off/on outcome checks PASS in his harness (dyingtripend, earlydepcap, lasttriptime, midlifetripmerge, portalboarding, tripbillsmerge, tripcostreset, vachomerezone; lines and runs in the evidence page). No queue result file of ours. His forced repro bp-forced-1214 is not in tools/harness/repros.json. Master default ON (his PR default). Rodney 2026-12-16: \"Turn them back on.\"; standing rule \"Do not turn off features when they are already on.\" Removed from this entry (RETURN, default OFF): kDyingTripEnd, kPortalBoarding."
     },
     {
       "id": "dalexlol-1128-offon",
