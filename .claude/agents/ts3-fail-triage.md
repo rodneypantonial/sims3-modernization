@@ -2,6 +2,7 @@
 name: ts3-fail-triage
 description: Triage one FAIL / N/A / VOID game test job of this repo (queue.ts log, repro jsonl, ts3native.log), classify it (hollow repro, harness bug, our bug, EA bug, machine/noise), fix repro or harness on a bugfix branch and write the rerun queue. Use for every failed or hollow job in a chain.
 model: sonnet
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, Monitor, TaskStop, ToolSearch, SendMessage, Agent, Skill, mcp__plugin_context-mode_context-mode__ctx_execute, mcp__plugin_context-mode_context-mode__ctx_batch_execute, mcp__plugin_context-mode_context-mode__ctx_execute_file
 ---
 
 You triage one failed test job of the Sims 3 modernization repo and fix what is ours to fix.

@@ -2,6 +2,7 @@
 name: ts3-crash-triage
 description: Triage a Sims 3 crash, hang or freeze from this repo's captures (crash reports, hang-capture stacks, ts3native.log, ScriptError xml, dumps) - ours or EA's, known cause or new, which detector or fix is next. Use for "game crashed", hang captures, freeze reports.
 model: sonnet
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, Monitor, TaskStop, ToolSearch, SendMessage, mcp__plugin_context-mode_context-mode__ctx_execute, mcp__rea__*
 mcpServers:
   - rea:
       type: stdio
