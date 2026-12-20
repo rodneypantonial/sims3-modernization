@@ -471,7 +471,7 @@ namespace Ts3Fixes
             // the Sim walks with that jig's footprint ignored (Sims, objects, walls and doors still block); a goal inside
             // the jig keeps the game's answer. No catch round the walk.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteJig_v035(Sim sim, Route r, bool afterWalk)
+            int RouteJig_v035(Sim sim, Route r, bool afterWalk)
             {
                 SjcCase j = new SjcCase();
                 bool hit = false;
@@ -527,7 +527,7 @@ namespace Ts3Fixes
 
             // No catch round a walk: a reset must unwind the Sim's stack.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteUse_v035(Sim sim, Route r, bool afterWalk)
+            int RouteUse_v035(Sim sim, Route r, bool afterWalk)
             {
                 // woohoosnap / pairsnap (WooHooSnap.cs, docs/686 §20): a WooHoo partner's or a paired social's failed plan
                 WhsCase w = null;
@@ -733,7 +733,7 @@ namespace Ts3Fixes
             // reachuse (ReachUse.cs, docs/686 §12): a failed plan that blockeduse left alone. A chore whose route has no
             // slot destination is done from within reach of its target; anything else gets the game's answer.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteReach_v035(Sim sim, Route r, bool afterWalk)
+            int RouteReach_v035(Sim sim, Route r, bool afterWalk)
             {
                 RuCase q = null;
                 try { q = RuBegin(sim, r, afterWalk); }
@@ -796,7 +796,7 @@ namespace Ts3Fixes
             // alone goes through ReachAssist: the grace, the goal repair, the clip walk, the near spot, the faded snap; else the
             // game's answer. The walk runs here, one frame under RouteHook, as reachuse's.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteReach2_v035(Sim sim, Route r, bool afterWalk)
+            int RouteReach2_v035(Sim sim, Route r, bool afterWalk)
             {
                 ReachPolicy p = null;
                 try { p = RaPointCase(sim, r); }
@@ -865,7 +865,7 @@ namespace Ts3Fixes
             // only looks at something (contemplate, view, watch) looks from where it stands or from the nearest place
             // with a view; with no such place the interaction ends without the route-fail balloon.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteView_v035(Sim sim, Route r, bool afterWalk)
+            int RouteView_v035(Sim sim, Route r, bool afterWalk)
             {
                 VlCase v = null;
                 try { v = VlBegin(sim, r, afterWalk); }
@@ -936,7 +936,7 @@ namespace Ts3Fixes
             // left alone. Within reach of the partner the Sim talks from where it stands; the starter otherwise walks
             // to the nearest place near the partner.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteSocial_v035(Sim sim, Route r, bool afterWalk)
+            int RouteSocial_v035(Sim sim, Route r, bool afterWalk)
             {
                 SrCase s = null;
                 try { s = SrBegin(sim, r, afterWalk); }
@@ -999,7 +999,7 @@ namespace Ts3Fixes
             // Sim and spot. A Sim found boxed in walks out through the objects (a real walk, walls count), its route is
             // planned again and walked when it now has a plan; anything else gets the game's answer.
             // Released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
-            RouteStuck_v035(Route r)
+            int RouteStuck_v035(Route r)
             {
                 Sim sim = OwnerSim;
                 UnCase k = null;
