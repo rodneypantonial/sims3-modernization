@@ -347,3 +347,21 @@ reachmemofirehh
 #   vampcuretrait vampcuretraithh curebite curebitehh brainfreezechance
 # PR #1117 / #1123 moves: automovelotpickhh and kickoutofflot (+hh) off on purpose (kickoutofflot: whether EA's MoveActiveSimsToNPCLot places Sims without a walk was not read, teleport open); movefinishhh: with the base switch it teleports household movers more than 15 m from the new lot to its mailbox; moveflagkeep: a stuck second group would keep the global move flag set, never run in game, no in-game proof:
 #   automovelotpickhh kickoutofflot kickoutofflothh movefinishhh moveflagkeep
+# v0.3.6 candidate: switches returned to their contributor, default OFF (docs/data/v036-keep-return-1220.json)
+#   simbotwatergate simbotwatergatehh hydrophobicwaterplay hydrophobicwaterplayhh mermaidhydrophobic firecliphh dyingtripend portalboarding
+#   ltrgainloss ltrgainlosshh kissmakeupliking kissmakeuplikinghh petbffactor petbffactorhh stcdecayoffender stcdecayoffenderhh
+#   contextswitchfun contextswitchfunhh petbonushuman petbonushumanhh consignfeedbackscale consignfeedbackscalehh hecklefailscale hecklefailscalehh
+#   ufogemweights ufogemweightshh horsethoughtballoon horsethoughtballoonhh evilfirelaugh evilfirelaughhh dancetargetexit dancetargetexithh
+#   interviewanims interviewanimshh mournguard mournguardhh heartbrokentravel heartbrokentravelhh saaallgroups saaallgroupshh
+#   akttfix akttfixhh juicedromance juicedromancehh frankentopicbot frankentopicbothh ltwcashcount bsltwguard
+#   bsltwguardhh ltwretest ltwretesthh ltwrecurse ltwcountnull ltwcareerhighest ltwcareerhighesthh resurrectmarryable
+#   resurrectmarryablehh twingenderdraw twingenderdrawhh lifefruitextend lifefruitextendhh supervampelder supervampelderhh petaginground
+#   petagingroundhh lifespantext reportsalarmkeep reportsalarmkeephh xplossbuffs xplossbuffshh overmaxgoal overmaxgoalhh
+#   embezzleclamp embezzleclamphh horsethrowrider horsemountltr horsemountltrhh horsesleepspot horsesleepspothh shoostrayroute
+#   shoostrayroutehh littledoggreet littledoggreethh littledoggrowl littledoggrowlhh litterboxnausea litterboxnauseahh feedtreatskittish
+#   feedtreatskittishhh lazyracing lazyracinghh insideoutsidespam insideoutsidespamhh traitinheritweight traitinheritweighthh traitrandomweight
+#   traitrollconflicts traitrollconflictshh hydrophobicpetpuddle hydrophobicpetpuddlehh vegretchtest vegretchtesthh putawaydestroy putawaydestroyhh
+#   zombieflagswap zombieflagswaphh werewolfvoice werewolfvoicehh mermaidtimer mermaidtimerhh zombiegohomehh inlawmarriedonly
+#   inlawmarriedonlyhh newbornparentltr newbornparentltrhh paparazzizeroweight paparazzizeroweighthh boardingmovein boardingmoveinhh automovelotpick
+#   movefinish socialruleties socialruletieshh socialdesiretarget socialdesiretargethh traitlearnempty traitlearnemptyhh mausoleumghostguard
+#   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
