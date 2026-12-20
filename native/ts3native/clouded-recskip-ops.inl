@@ -190,7 +190,7 @@ static int RkSaveCheckAll(RkLiveFn live) {
         g_rkSaveLot[g_rkSaveLotN] = g_rkRecLot[i], g_rkSaveBefore[g_rkSaveLotN++] = lv;
         if (!miss) continue;
         InterlockedIncrement(&g_rkSaveShort);
-        if (g_rkShortN < 64) g_rkShortLot[g_rkShortN++] = g_rkRecLot[i];
+        RkAddShort(g_rkRecLot[i]);
         Log("clouded: recskip: save-short lot=0x%016I64X missing=%d first=0x%016I64X,0x%016I64X,0x%016I64X,0x%016I64X", g_rkRecLot[i], miss, first[0], first[1], first[2], first[3]);
     }
     Log("clouded: recskip: save-check lots=%d short=%d recskip_save_short=%ld orphans=%ld", g_rkSaveLotN, g_rkShortN, (long)g_rkSaveShort, (long)g_rkOrphans);

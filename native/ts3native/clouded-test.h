@@ -511,6 +511,13 @@ static void TestClouded() {
         assert(RkShortLot(7, fn, first, 2, &lv) == 0 && lv == 2);
         memset(g_rkRowSt, 0, sizeof g_rkRowSt);  // a lot never reconciled: the dead row is lost
         assert(RkShortLot(7, fn, first, 2, &lv) == 1 && first[0] == 0xA1);
+        g_rkShortN = 0;
+        bool allShort = true;
+        for (int q = 0; q < 100; q++) allShort &= RkAddShort(0x1000 + q);  // more than 64 short lots all reach the guard list
+        assert(allShort && g_rkShortN == 100 && g_rkShortLot[0] == 0x1000 && g_rkShortLot[99] == 0x1063);
+        g_rkShortN = RK_LOTS;
+        assert(!RkAddShort(1) && g_rkShortN == RK_LOTS);  // the list ends only at the lot table's own size
+        g_rkShortN = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
         const char* ck = "# 1234 5678\nk 1\ns 7 a1\nd 7 a3\n";
         bool cl = false;

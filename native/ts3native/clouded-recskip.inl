@@ -137,8 +137,9 @@ static volatile LONG g_rkOrphans, g_rkSaveShort;
 // lots a save check covers (the pick lots and every reconciled lot), what was live before the write, the short ones of this check
 static ClU64 g_rkSaveLot[RK_LOTS];
 static int g_rkSaveBefore[RK_LOTS], g_rkSaveLotN;
-static ClU64 g_rkShortLot[64];
+static ClU64 g_rkShortLot[RK_LOTS];   // one slot per judged lot: no short lot is left out of the guard
 static int g_rkShortN;
+static bool RkAddShort(ClU64 lot) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortLot[g_rkShortN++] = lot; return true; }
 static bool g_rkChecked;  // the managed barrier ran RkSaveCheckAll for this save (RkSavePre does not repeat it)
 typedef bool (*RkLiveFn)(ClU64 lot, ClU64 obj);
 static bool RkRecDone(ClU64 lot) {

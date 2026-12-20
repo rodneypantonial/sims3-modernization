@@ -46,6 +46,7 @@ namespace Ts3Fixes
 
         // before the write (CloudedSaveBarrier write delegate): reconcile, page in and judge natively; every short lot goes to the save guard
         // (refused once for a game save, then written after a copy; a travel save only logs)
+        static readonly List<ulong> sRsShortIds = new List<ulong>();   // shortcut: kept over a world quit (a stale id has no asked entry, so it only matters while one lot is asked)
         static void RsSaveCheck()
         {
             try
@@ -56,7 +57,10 @@ namespace Ts3Fixes
                 {
                     ulong id = ((ulong)(uint)RecSkipNative.Pick(14, 0, 0, (uint)i, 0) << 32) | (uint)RecSkipNative.Pick(13, 0, 0, (uint)i, 0);
                     SgNoScript(id, "record skip: records of the lot are missing, see recskip: save-short");
+                    if (!sRsShortIds.Contains(id)) sRsShortIds.Add(id);
                 }
+                // one refusal for all short lots together: a lot found short after the player was asked is already asked
+                CloudedSaveGuardCore.AskedTogether(sRsShortIds, sSgNoScriptAsked);
             }
             catch (Exception x) { ShortcutLog("recskip: save check threw " + x.GetType().Name + ": " + x.Message); }
         }

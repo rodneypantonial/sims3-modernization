@@ -381954,5 +381954,1362 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-recskip-sv-smoke",
+    "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
+    "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-20). smoke: measure, reference save, pick; checks the switch, the index and the pick files",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+          "value": true
+        },
+        "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RkRef-smoke"
+        },
+        "waitS": 60,
+        "note": "reference save, every record live (the measuring load of the world file, nothing skipped): what a vanilla load reads"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "RkRef-smoke",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$",
+        "note": "objects per lot of the reference save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "switch, rows and pick written: smoke ends here (no second load)"
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-recskip-sv-pickold",
+    "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
+    "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-20). pickold: the old picker (parents allowed, still closed) must lose children of skipped parents at load; the reconcile puts them back (recskip: orphan), the saved file equals the reference",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+          "value": true
+        },
+        "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RkRef-pickold"
+        },
+        "waitS": 60,
+        "note": "reference save, every record live (the measuring load of the world file, nothing skipped): what a vanilla load reads"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "RkRef-pickold",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$",
+        "note": "objects per lot of the reference save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pickold"
+          ]
+        },
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world file: the picked records are seeked over at load, never created"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9][0-9]* skipped [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record was skipped at the second load"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census = vanilla minus skipped on each picked lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the page-in settled: differs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pageout"
+          ]
+        },
+        "waitS": 5,
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "outstanding 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedRecSkip-sv-pickold"
+        },
+        "note": "save with every record live (RkSavePre pages in anything still out)",
+        "waitS": 60
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedRecSkip-sv-pickold",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "same": "ref"
+        },
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
+        "note": "the saved file holds every object of the reference save (nothing lost to the skip)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot ref objects=41022 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot ref objects=0 lots=134 empty=7"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=41022 of 41022 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-recskip-sv-fixed",
+    "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
+    "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-20). fixed picker plus reconcile: no orphan, no short lot at the save, the saved file equals the reference",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+          "value": true
+        },
+        "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RkRef-fixed"
+        },
+        "waitS": 60,
+        "note": "reference save, every record live (the measuring load of the world file, nothing skipped): what a vanilla load reads"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "RkRef-fixed",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$",
+        "note": "objects per lot of the reference save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world file: the picked records are seeked over at load, never created"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9][0-9]* skipped [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record was skipped at the second load"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census = vanilla minus skipped on each picked lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the page-in settled: differs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pageout"
+          ]
+        },
+        "waitS": 5,
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "outstanding 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedRecSkip-sv-fixed"
+        },
+        "note": "save with every record live (RkSavePre pages in anything still out)",
+        "waitS": 60
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "CloudedRecSkip-sv-fixed",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "same": "ref"
+        },
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
+        "note": "the saved file holds every object of the reference save (nothing lost to the skip)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot ref objects=41022 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot ref objects=0 lots=134 empty=7"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=41022 of 41022 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      }
+    }
+  },
+  {
+    "id": "clouded-recskip-sv-playdel",
+    "bug": "docs/370 sec. 57: per-record skip (index, seek-skip at load, subset page-in / page-out), Sunset Valley.world",
+    "fix": "ts3native clouded-recskip.inl ([Clouded] RecordSkip) + ts3fixes CloudedRecSkip.cs (kCloudedRecordSkip)",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-20). play deletes a record object after the reconcile: it must stay deleted in the saved file, no save-short",
+    "expect": "index-written; pick lots=3 rabbithole=True; census differs 0 after load, after pagein, after pageout+pagein",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+          "value": true
+        },
+        "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the set",
+        "note": "switch read-back after the set"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "index rows > 0 after the measuring load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record rows after the measuring load"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RkRef-playdel"
+        },
+        "waitS": 60,
+        "note": "reference save, every record live (the measuring load of the world file, nothing skipped): what a vanilla load reads"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "RkRef-playdel",
+          "world": "Sunset Valley",
+          "lot": "all",
+          "label": "ref"
+        },
+        "mustMatch": "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$",
+        "note": "objects per lot of the reference save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pick"
+          ]
+        },
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2 from the same .world file: the picked records are seeked over at load, never created"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_get",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+        },
+        "mustMatch": "^true$",
+        "hollow": "kCloudedRecordSkip is off after the last world load",
+        "note": "switch read-back after the last world load",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+            "args": [
+              "status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recskip: status rows [1-9][0-9]* skipped [1-9]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "hollow": "no record was skipped at the second load"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "skipped > 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census = vanilla minus skipped on each picked lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after the page-in settled: differs 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "playdelete"
+          ]
+        },
+        "note": "the player deletes one record object of a picked lot (never recorded out); no census after it",
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "outstanding 0"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedRecSkip-sv-playdel"
+        },
+        "note": "save with every record live (RkSavePre pages in anything still out)",
+        "waitS": 60
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "lot": "all",
+          "same": "ref",
+          "name": "CloudedRecSkip-sv-playdel",
+          "world": "Sunset Valley"
+        },
+        "expectError": "same=NO",
+        "note": "the saved file is what a mod-off load reads: the object the player deleted stays deleted (fewer in that lot), nothing else lost"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      }
+    ],
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "recskip: status rows [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
+        "match": [
+          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
+        ],
+        "noMatch": [
+          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
+        ]
+      },
+      "^save_lot ref objects=[1-9]\\d* lots=134 empty=[0-7]$": {
+        "match": [
+          "save_lot ref objects=41022 lots=134 empty=7"
+        ],
+        "noMatch": [
+          "save_lot ref objects=0 lots=134 empty=7"
+        ]
+      },
+      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
+        "match": [
+          "save_lot same=yes objects=41022 of 41022 more=0"
+        ],
+        "noMatch": [
+          "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
+        ]
+      }
+    }
   }
 ]

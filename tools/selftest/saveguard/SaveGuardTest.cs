@@ -177,6 +177,14 @@ namespace Ts3Fixes
             Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
             Ok(CloudedSaveGuardCore.Refuses(true, false, true, false, false) && !CloudedSaveGuardCore.Refuses(true, false, true, true, true) && !CloudedSaveGuardCore.Refuses(true, false, true, true, false) && !CloudedSaveGuardCore.Refuses(true, true, true, false, false), "household or unknown scope: checked, refused once, never for good, travel only logs");
             Ok(!CloudedSaveGuardCore.NoScriptRefuses(true, CloudedSaveGuardCore.kGame, false) && !CloudedSaveGuardCore.NoScriptRefuses(true, CloudedSaveGuardCore.kBackground, false) && CloudedSaveGuardCore.NoScriptRefuses(false, CloudedSaveGuardCore.kGame, false) && !CloudedSaveGuardCore.NoScriptRefuses(false, CloudedSaveGuardCore.kGame, true), "no scripts: a travel save or town move (ignored) is never refused, a player save that has not asked is");
+            {   // record skip: several short lots, one refusal in all
+                List<ulong> ids = new List<ulong>(); ids.Add(1); ids.Add(2); ids.Add(3);
+                Dictionary<ulong, int> ask = new Dictionary<ulong, int>();
+                CloudedSaveGuardCore.AskedTogether(ids, ask);
+                bool none = ask.Count == 0;   // nobody asked yet: the first save asks once for all
+                ask[2] = 5; CloudedSaveGuardCore.AskedTogether(ids, ask);
+                Ok(none && ask.Count == 3 && ask[1] == 0 && ask[3] == 0 && ask[2] == 5, "record skip: one refusal for all short lots, later ones count as asked");
+            }
             Ok(!CloudedSaveGuardCore.Refuses(true, false, false, true, false) && CloudedSaveGuardCore.Refuses(true, false, false, true, true), "asked before: only the setting refuses again");
             Ok(CloudedSaveGuardCore.Kind(Ls("A.B", "Sims3.Gameplay.Visa.MovingWorldUtil.SaveGameForWorldMove")) == CloudedSaveGuardCore.kMove && CloudedSaveGuardCore.Kind(Ls("X.Passport.SaveWhenModalExits")) == CloudedSaveGuardCore.kBackground
                 && CloudedSaveGuardCore.Kind(Ls("Sims3.Gameplay.Core.AutoSave.Simulate")) == CloudedSaveGuardCore.kBackground && CloudedSaveGuardCore.Kind(Ls("A.B")) == "save", "kind");
