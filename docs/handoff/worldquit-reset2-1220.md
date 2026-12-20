@@ -17,3 +17,9 @@ Branch bugfix/worldquit-reset2-1220 (from dev/bugfix/lotlimit-takeout-1220 @1a08
 ## Unproven
 - test_env/AddOneHour in the family picker (no live-mode gate on test_env, but never used before Play); if it throws, move the jump after Play with the speed paused.
 - A pending festival notice (FestivalTNS) also refuses; festival-state does not show it; the new recloud-poll gate reports it as hollow.
+
+## Finish status (2026-12-20 PM, second agent)
+- Gate with --base 75a37317a is the wrong base (79 commits, inherited mods/ files raise a builds.json FAIL): use `--base 1a0828d4e` (real parent) for selftest-all and gate-check.
+- The "1 fail" in the selftest stamp was `tools/harness/realism.ts --self-check`: `clouding-worldquit-reset-sv: step 3 test_env in Map (valid: Live)`. Fixed in aa5448f60 (gameplay-preconditions.csv test_env states Live;Map; realism self-check ok). Unproven in game: if the agent refuses test_env in the picker, move the jump after picker_play with speed paused, and move the festival-state gate step with it.
+- Keepkinds timeout fix cherry-picked (e11115522 from d3621bac8, touches only tools/selftest/keepkinds/run.ts). Other timeouts seen under load alone: cloudedhouseboats, cloudedidentity, pr-preflight (passed alone on rerun).
+- Still to do, in order: wait for the heavy-turn lock (C:\ts3wt\_selftest-logs\heavy-turn.lock, create with openSync 'wx', lane+pid, unlink after the gate), `node tools/selftest-all.ts --base 1a0828d4e` (own process killed mid-run, no valid stamp for this tip), `gate-check --branch bugfix/worldquit-reset2-1220 --base 1a0828d4e` with timeout 5400 and output to a log, confirm probe-out/gate/bugfix__worldquit-reset2-1220.json has the tip sha, push (token helper), chain start --after <tail>, autoshare (copy chain-autoshare-gap2r4.ts to a unique folder, pass the real chain pid from the chain json, check alive and no post), rc4-ea-handoff.md top line, PR #3 note.
