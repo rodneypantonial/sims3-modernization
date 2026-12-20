@@ -252,3 +252,32 @@ All runs: 2.1.353, Haiku, mode `acceptEdits`, 10 s window, scratch folder, fake 
 
 Not proven: the trim timing out or `node` missing (read only); a write to `STATUS.md` in the instant between the last compare and the rename is lost; `autolate` was not rerun with the trim;
 Ubuntu and macOS; the mod with its trim in the main checkout. `tools/selftest-all.ts` does not scan `.claude/mods`, so the self-check runs only by hand. Case 10 is still open. NOT ready to install.
+
+## State 9: hook v2 reader built, NOT yet run live (ninth agent, stopped at the context limit)
+**NOT ready to install.** Local master 56ec2964d6 is merged in, without conflicts (the handoff skill and `docs/index.md` merged automatically).
+
+Built:
+- `hookState()` reads hook v2: every index line of this session id in `memory/auto-handoff.md`, then the newest matching `auto-handoff/<key>.json` (after `--resume`
+  two processes can have the same id). It wants `session` = own id, `savedAt` not older than the request and the start of the last main Stop, `liveAt` = `savedAt`, and the md with the same `savedAt:`.
+- `paths().state` is gone. What State 2 and 3 say about `auto-handoff-state.json` no longer holds.
+- Driver: the stub hook writes the v2 files, `autobad` and `autonohook` spoil those, and the new scenario `autoreal` is case 10: it copies the real hook and the real skill from `REPO`
+  and also wires PostToolUse. The probe logs `tokens` at each main `turn.complete`. None of these changes has been run.
+
+Checked: 2 unit tests pass, `claude plugin validate` passes with warnings (not read). **Not run: `tsc`, every live scenario on this code.** All older live passes were on the v1 reader.
+
+Second clear in `autocross`: **not settled.** The State 6 run recorded no token counts, so it cannot show whether the context was below the limit in between.
+Found by reading: `session.end` sets `tokens` to 0, and `context.tokens` is left out until a response reported it [docs], so a turn that ended without a figure counted as
+"below the limit" and armed the mod again. That would be a false repeat. Fixed: an unknown figure no longer arms it. No run has shown the fault or the fix.
+
+Real `STATUS.md` (copy, 10,174 bytes, 4 blocks under `## Now`):
+- Default limit: nothing to do, exit 0; the layout is not parsed below the limit. With limit 8000: accepted, 3 of 4 blocks moved, nothing lost (compared byte by byte).
+- **Risk:** its headings read `### TOPIC, ~14:50 PHT 12-20`, not `### YYYY-MM-DD HH:MM UTC, topic`, so the newest-first check sees no times and passes. The last block (14:50) is the newest
+  by its heading and would be archived first. Either write the blocks as in `docs/STATUS-template.md`, or make the trim refuse blocks without a template time (not done).
+
+Next, in this order (one scenario at a time, low priority, output to a file):
+1. Copy `tools/claude-clear-probe` and `.claude/mods` to a scratch folder as in State 3, `npm i`, `tsc` on mod and probe.
+2. `REPO=<this worktree> MODE=acceptEdits node drive.ts autoreal <new-run-folder>`, twice. Want: one clear, same loop id and full prompt in the state after it, no second loop, agent named.
+   The real skill may use tools that ask for permission in this mode (ListAgents, an Agent start); a prompt there is a finding, not a pass.
+3. `autocross`: in `probe.log`, the handoff turn after clear 1 must show `tokens` below 64000 and the turn before clear 2 above it.
+4. `autobad` and `autonohook` with the v2 stub, then `auto` once.
+5. Decide the `STATUS.md` heading risk above. Pipe the handoff turn's Read, Write and Edit calls through the orchestrator guard (never done).

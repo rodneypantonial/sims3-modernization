@@ -74,7 +74,7 @@ export const register: Register = on => {
   on('ui.key', { component: 'Prompt', key: 'escape' }, ($, e, next) => { void log($, 'ui.key', e); return next(e) })
   on('prompt.submit', ($, e, next) => { void log($, 'prompt.submit', { origin: e.origin, text: String(e.text).slice(0, 300) }); return next(e) })
   on('turn.start', ($, e, next) => { void log($, 'turn.start', { agentId: e.agentId, text: String(e.text).slice(0, 300) }); return next(e) })
-  on('turn.complete', ($, e, next) => { void log($, 'turn.complete', { agentId: e.agentId, reason: (e as any).reason, answer: String((e as any).answer).slice(0, 200) }); return next(e) })
+  on('turn.complete', async ($, e, next) => { void log($, 'turn.complete', { tokens: e.agentId ? undefined : (await $.session.usage()).context?.tokens, agentId: e.agentId, reason: (e as any).reason, answer: String((e as any).answer).slice(0, 200) }); return next(e) })
   on('classic.Stop', ($, e, next) => { void log($, 'classic.Stop', { id: e.session_id, crons: (e as any).session_crons, tasks: (e as any).background_tasks }); return next(e) })
   on('classic.SessionStart', ($, e, next) => { void log($, 'classic.SessionStart', { source: e.source, id: e.session_id }); return next(e) })
 }

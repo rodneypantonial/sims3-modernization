@@ -9,7 +9,7 @@ const MAX_FAILS = 3
 
 type Job = { id: string; what: string }
 type Phase = 'idle' | 'asked' | 'verify' | 'countdown' | 'clearing' | 'resuming'
-type Paths = { memory: string; live: string; prev: string; state: string; index: string }
+type Paths = { memory: string; live: string; prev: string; hook: string; index: string }
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
@@ -30,6 +30,7 @@ let seqAtHold = -1 // after HOLD, ask again only once something happened
 let isOwnPrompt = false
 let ownTurn = ''
 let askedAt = 0
+let stopAt = 0 // start of the last main Stop: the hook's save must not be older
 let marker = ''
 let sessionId = ''
 let jobs: Job[] | null = null // null: not reported, so not known
@@ -55,7 +56,7 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
 
 async function paths($: any): Promise<Paths> {
   const dir = `${String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')}/memory`
-  return { memory: dir, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, state: `${dir}/auto-handoff-state.json`, index: `${dir}/MEMORY.md` }
+  return { memory: dir, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, hook: `${dir}/auto-handoff.md`, index: `${dir}/MEMORY.md` }
 }
 async function read($: any, file: string): Promise<string> {
   return (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
@@ -82,14 +83,27 @@ function fail($: any, why: string) {
   if (fails >= MAX_FAILS) isArmed = false
   tell($, `NOT cleared, ${why}. ${isArmed ? 'Will try again later.' : 'Giving up for now: write a handoff and /clear yourself, or type /auto-clear on.'}`)
 }
+/** Files of this session in the hook's index (docs/handoff/auto-handoff-v2-1220.md, "Interface for the auto-clear mod"). */
+export function hookKeys(index: string, id: string): string[] {
+  return [...index.matchAll(/^- session (\S+) pid \d+ savedAt \S+: auto-handoff\/([\w-]+)\.md /gm)].filter(m => m[1] === id).map(m => m[2]!)
+}
 /** The hook's saved state belongs to this session; `since`: and was saved after that time. */
 async function hookState($: any, since = 0): Promise<string> {
   const p = await paths($)
-  const raw = await read($, p.state)
-  if (!raw) return 'the auto-handoff hook has saved nothing'
-  const s = JSON.parse(raw)
-  if (s?.owner?.session !== (await $.session.id())) return 'the saved auto-handoff belongs to another session'
-  return Date.parse(s.at) >= since ? '' : 'the auto-handoff hook has not saved this turn'
+  const id = await $.session.id()
+  // The index only names the files: another session may rewrite it from an older read. After --resume two processes can have this session id.
+  const keys = hookKeys(await read($, p.hook), id)
+  let best: { key: string; savedAt: string; liveAt: number } | undefined
+  for (const key of keys) {
+    const raw = await read($, `${p.memory}/auto-handoff/${key}.json`)
+    const s = raw && JSON.parse(raw)
+    if (s && s.session === id && (!best || s.savedAt > best.savedAt)) best = { key, savedAt: s.savedAt, liveAt: s.liveAt }
+  }
+  if (!best) return 'the auto-handoff hook has saved nothing for this session'
+  const at = Date.parse(best.savedAt)
+  if (!(at >= since)) return 'the auto-handoff hook has not saved this turn'
+  if (since && best.liveAt !== at) return 'the auto-handoff hook could not confirm the running loops and agents'
+  return (await read($, `${p.memory}/auto-handoff/${best.key}.md`)).includes(`\nsavedAt: ${best.savedAt}\n`) ? '' : 'the auto-handoff file is not complete'
 }
 /** Someone is here or something waits: hold, the handoff stays good. */
 async function held($: any): Promise<string> {
@@ -111,7 +125,7 @@ async function unsafe($: any): Promise<string> {
   const gaps = lacks(await read($, p.live), marker, jobs)
   if (gaps.length) return `the handoff lacks ${gaps.join(', ')}`
   if (!(await read($, p.index)).includes('handoff-live.md')) return 'MEMORY.md does not point to handoff-live.md'
-  const hook = await hookState($, askedAt)
+  const hook = await hookState($, Math.max(askedAt, stopAt))
   if (hook) return hook
   // Again after the awaits above: a turn may have started meanwhile.
   return isMainTurn || seq !== seqAtSave ? 'a turn started' : ''
@@ -356,6 +370,7 @@ export const register: Register = on => {
   })
   on('classic.Stop', ($, e, next) => {
     if (!e.agent_id) {
+      stopAt = Date.now()
       const crons = e.session_crons
       const tasks = e.background_tasks
       jobs = crons && tasks
@@ -370,8 +385,9 @@ export const register: Register = on => {
     isMainTurn = false
     lastActivity = Date.now()
     if (phase === 'resuming') deadline = lastActivity + 60_000 // /handoff may have waited for this turn
-    tokens = (await $.session.usage()).context?.tokens ?? tokens
-    if (tokens < limits.tokens) {
+    const used = (await $.session.usage()).context?.tokens // left out until a response reported it: unknown is not "below the limit"
+    tokens = used ?? tokens
+    if (used !== undefined && used < limits.tokens) {
       isArmed = true
       fails = 0
     }

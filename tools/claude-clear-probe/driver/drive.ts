@@ -22,15 +22,24 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(C
 const isAuto = scenario.startsWith('auto')
 const memory = join(homedir(), '.claude/projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'memory')
 if (isAuto) {
-  const hook = `import { readFileSync, writeFileSync } from 'node:fs'
+  const hook = `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 const e = JSON.parse(readFileSync(0, 'utf8'))
-if (!e.agent_id && e.hook_event_name !== 'SessionEnd') writeFileSync(join(dirname(e.transcript_path), 'memory/auto-handoff-state.json'), JSON.stringify({ owner: { session: e.session_id }, at: new Date().toISOString() }))
+if (!e.agent_id && !/SessionEnd|PostToolUse/.test(e.hook_event_name)) {
+  const mem = join(dirname(e.transcript_path), 'memory'), now = new Date(), savedAt = now.toISOString()
+  mkdirSync(join(mem, 'auto-handoff'), { recursive: true })
+  writeFileSync(join(mem, 'auto-handoff/1-1.md'), '---\\nsession: ' + e.session_id + '\\nsavedAt: ' + savedAt + '\\n---\\n')
+  writeFileSync(join(mem, 'auto-handoff/1-1.json'), JSON.stringify({ session: e.session_id, savedAt, liveAt: +now }))
+  writeFileSync(join(mem, 'auto-handoff.md'), '- session ' + e.session_id + ' pid 1 savedAt ' + savedAt + ': auto-handoff/1-1.md (0 loops)\\n')
+}
 `
   mkdirSync(join(cwd, '.claude/hooks'), { recursive: true })
-  writeFileSync(join(cwd, '.claude/hooks/auto-handoff.ts'), hook)
+  writeFileSync(join(cwd, '.claude/hooks/auto-handoff.ts'), scenario === 'autoreal' ? readFileSync(join(process.env.REPO!, '.claude/hooks/auto-handoff.ts')) : hook)
+  // autoreal: the real hook v2 and the real skill, copied; the hook takes its memory folder from where it lies
+  const repo = process.env.REPO ?? ''
+  if (scenario === 'autoreal') cpSync(join(repo, '.claude/skills/handoff/SKILL.md'), join(cwd, '.claude/skills/handoff/SKILL.md'))
   const run = [{ hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/auto-handoff.ts"', timeout: 20 }] }]
-  writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify({ hooks: { Stop: run, SessionEnd: run, SessionStart: run } }))
+  writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify({ hooks: { Stop: run, SessionEnd: run, SessionStart: run, PostToolUse: run.map(r => ({ matcher: 'CronCreate|CronDelete|ScheduleWakeup|Agent', ...r })) } }))
   execFileSync('git', ['init', '-q'], { cwd })
   mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, 'MEMORY.md'), '- [Old](old.md) fact\n')
   // 1000 tokens: every session is over the limit, the new one after the clear too
@@ -109,6 +118,18 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     say(`screen:\n${screen()}`)
     const live = join(memory, 'handoff-live.md')
     say(`handoff-live.md:\n${existsSync(live) ? readFileSync(live, 'utf8') : 'MISSING'}\nMEMORY.md:\n${readFileSync(join(memory, 'MEMORY.md'), 'utf8')}`)
+  },
+  // Case 10: real hook, real handoff skill, a loop and a running agent
+  async autoreal() {
+    const states = () => readdirSync(join(memory, 'auto-handoff')).filter(f => f.endsWith('.json')).map(f => readFileSync(join(memory, 'auto-handoff', f), 'utf8'))
+    await type('Use CronCreate (load it with ToolSearch if needed) once: cron "7 3 * * *", recurring true, prompt "CRON-PROBE". Then: ' + agentPrompt(90))
+    if (!(await until('cleared', () => clears() > 0, 200))) return shot()
+    await until('handoff turn done', () => { const r = rows(); return r.slice(r.findLastIndex(x => x.what === 'session.end') + 1).some(x => x.what === 'turn.complete' && !x.data.agentId) }, 180)
+    await sleep(60000); shot()
+    await ask('Call CronList. Reply with the id and prompt of every loop it shows, and name the background agent from before the clear.')
+    say(`clears ${clears()} (want 1), lost notice ${/handoff did not run/.test(screen())} (want false)`)
+    for (const s of states()) { const j = JSON.parse(s); say(`state: session ${j.session} savedAt ${j.savedAt} live ${j.liveAt === Date.parse(j.savedAt)} loops ${JSON.stringify(j.loops.map((l: any) => [l.id, l.prompt]))} lost ${j.lostLoops.length} agents ${j.agents.length}`) }
+    say(`handoff-live.md:\n${readFileSync(join(memory, 'handoff-live.md'), 'utf8')}`)
   },
   // A draft holds the countdown; a prompt after the last check is caught by the veto
   async autoveto() {
@@ -205,12 +226,12 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   },
   // The saved handoff is broken in the window: file gone, then from another session, then the hook's state from another session
   async autobad() {
-    const live = join(memory, 'handoff-live.md'), state = join(memory, 'auto-handoff-state.json')
+    const live = join(memory, 'handoff-live.md'), state = join(memory, 'auto-handoff/1-1.json')
     await turn('Reply OK.')
     for (const [what, spoil] of Object.entries({
       'handoff gone': () => renameSync(live, live + '.gone'),
       'handoff of another session': () => writeFileSync(live, readFileSync(live, 'utf8').replace(/^.*auto-clear .*$/m, 'auto-clear 00000000-0000 zzz')),
-      'hook state of another session': () => { const s = JSON.parse(readFileSync(state, 'utf8')); s.owner.session = '00000000-0000'; writeFileSync(state, JSON.stringify(s)) },
+      'hook state of another session': () => { const s = JSON.parse(readFileSync(state, 'utf8')); s.session = '00000000-0000'; writeFileSync(state, JSON.stringify(s)) },
     })) {
       const n = readies() - (what === 'handoff gone' ? 1 : 0)
       await until('next handoff', () => readies() > n, 120); await window()
@@ -219,7 +240,7 @@ const scenarios: Record<string, () => Promise<unknown>> = {
   },
   // No hook at all; then a hook that stops saving
   async autonohook() {
-    const state = join(memory, 'auto-handoff-state.json'), hook = join(cwd, '.claude/hooks/auto-handoff.ts')
+    const state = join(memory, 'auto-handoff/1-1.json'), hook = join(cwd, '.claude/hooks/auto-handoff.ts')
     const real = readFileSync(hook, 'utf8'); writeFileSync(hook, '')
     if (existsSync(state)) renameSync(state, state + '.gone')
     await turn('Reply OK.'); await sleep(15000)
