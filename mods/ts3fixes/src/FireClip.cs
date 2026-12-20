@@ -7,6 +7,8 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.Objects.Alchemy;
 using Sims3.Gameplay.Objects.FireFightingObjects;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
@@ -352,10 +354,15 @@ namespace Ts3Fixes
             // never on a burning tile, never along a line over a burning tile), where the broadcaster lets go. A Sim who goes on to
             // put out keeps the ring. No flee place: EA's plan stays as it is (a failed plan: no panic, as with the switch off).
             Vector3 at = actor.Position, g = t.Position;
-            bool puts = FcrPutsOut(actor, ii.Target as FireSource, t);
+            bool puts;
+            try { puts = FcrPutsOut(actor, ii.Target as FireSource, t, lot); }
+            catch (ResetException) { throw; }
+            catch (Exception e) { FcpError(e); return; }  // a condition we cannot read: EA's plan stays
             if (ea)
             {
                 if (puts || actor.HasTrait(TraitNames.Coward) || actor.SimDescription.IsMummy) return;  // EA's coward / mummy flow follows its own walk
+                float rad = FireClipCore.FleeMin((ii.Target as FireSource) != null ? ((FireSource)ii.Target).BroadcastRadius() : 0f);
+                if (!FireClipCore.NeedsFlee(BuFlat(r.PlanResult.mDestination, g), rad)) return;  // EA's place is already beyond the radius: no probe plan (19-112 ms)
                 FcrFlee(ii, actor, r, t, lot, at, g, true, c);
                 return;
             }
@@ -386,21 +393,34 @@ namespace Ts3Fixes
                 float[] fx = new float[fires.Length], fz = new float[fires.Length];
                 for (int i = 0; i < fires.Length; i++) { bool live = fires[i] != null && !fires[i].HasBeenDestroyed; fx[i] = live ? fires[i].Position.x : float.MaxValue; fz[i] = live ? fires[i].Position.z : float.MaxValue; }
                 if (FireClipCore.FleeOk(BuFlat(to, g), min, from, FcpOnFireTile(fires, to))
-                    && !FireClipCore.PathNearFire(at.x, at.z, to.x, to.z, fx, fz, FireClipCore.kFlamePathR))
+                    && !FireClipCore.PathNearFire(at.x, at.z, to.x, to.z, fx, fz, FireClipCore.kFlamePathR)
+                    && (!ea || probe.PlanToPoint(to).Succeeded()))  // ea: the place is proved on the probe before EA's route is touched
                 {
-                    if (r.PlanToPoint(to).Succeeded())
+                    int step = FireClipCore.ReplanStep(ea, r.PlanToPoint(to).Succeeded());
+                    if (step == FireClipCore.kReplanFled)
                     { c[kFcrRepaired]++; c[kFcrFlee]++; FcpLine(BuWho(actor) + " " + actor.FullName + " react: flee to " + BuAt(to) + ", " + BuFlat(to, g).ToString("0.0") + " m from the fire (was " + from.ToString("0.0") + ", min " + min.ToString("0.0") + (ea ? ", over EA's own plan" : "") + ")"); return; }
-                    if (ea) r.PlanToPointRadialRange(g, 1.5f, 3f, RouteDistancePreference.NoPreference, RouteOrientationPreference.TowardsObject, lot.LotId, new int[1] { t.RoomId });  // EA's own first plan back
+                    if (step == FireClipCore.kReplanRestore) FcrReplayEa(r, t, g, lot);
                 }
             }
             c[kFcrStay]++;  // 7982 now: no flee place, EA's plan left as it is
             FcpLine(BuWho(actor) + " " + actor.FullName + " react: no flee place, EA's plan left as it is (min " + min.ToString("0.0") + " m)");
         }
 
-        // Who goes on to put the fire out after the walk: ReactToFire.DoHumanReactions / TryToExtinguishFire (decompiled), condition by
-        // condition, in FireClipCore.PutsOut. Not modelled: the ice-blast test (a Sim with that power also pushes a put-out), and a
-        // burning Sim being helped; both only make a Sim flee that EA would have sent on.
-        static bool FcrPutsOut(Sim a, FireSource fs, IGameObject t)
+        // EA's own two PlanToNearestFire calls again, after a failed re-plan of ours replaced its route; the result is checked and counted.
+        static void FcrReplayEa(Route r, IGameObject t, Vector3 g, Lot lot)
+        {
+            bool ok = r.PlanToPointRadialRange(g, 1.5f, 3f, RouteDistancePreference.NoPreference, RouteOrientationPreference.TowardsObject, lot.LotId, new int[1] { t.RoomId }).Succeeded();
+            if (!ok)
+            {
+                r.AddObjectToIgnoreForRoute(t.ObjectId);
+                ok = r.PlanToPointRadialRange(g, 0f, 3f, RouteDistancePreference.PreferFurthestFromRouteDestination, RouteOrientationPreference.TowardsObject, lot.LotId, new int[1] { t.RoomId }).Succeeded();
+            }
+            if (!ok) FcpLine("react: EA's plan could not be restored after a failed flee re-plan");
+        }
+
+        // Who goes on to act on the fire after the walk: ReactToFire.DoHumanReactions / TryToExtinguishFire (decompiled), condition by
+        // condition, in FireClipCore.PutsOut, incl. the ice-blast test (the game's own Test) and helping a burning Sim.
+        static bool FcrPutsOut(Sim a, FireSource fs, IGameObject t, Lot lot)
         {
             bool emergency = fs != null && fs.EmergencyFireType != Sims3.Gameplay.Controllers.FireManager.FireSituationTypes.None;
             bool svc = (a.Service != null && (a.Service.ServiceType == ServiceType.Repoman || a.Service.ServiceType == ServiceType.Burglar)) || a.SimDescription.IsMummy;
@@ -408,7 +428,18 @@ namespace Ts3Fixes
             if (!emergency && a.BuffManager.HasElement(BuffNames.SomeoneToWatchOverMe) && a.LotCurrent != null)
                 foreach (Sim o in a.LotCurrent.GetSims()) if (o != a && o.BuffManager.HasElement(BuffNames.PromiseToProtect)) protector = true;
             bool power = a.TraitManager.HasElement(TraitNames.Daredevil) || a.TraitManager.HasElement(TraitNames.ImmuneToFire) || a.BuffManager.HasAnyElement(BuffNames.OddlyPowerful, BuffNames.Blizzard);
-            return FireClipCore.PutsOut(emergency, a.IsActiveFirefighter, a.IsSelectable, t is Fire, svc, a.IsBrave, protector, power);
+            bool ice = false, burning = false;
+            if (!emergency && !svc)
+            {
+                if (t is Fire)
+                {
+                    InteractionInstanceParameters ip = new InteractionInstanceParameters(new InteractionObjectPair(MagicWand.CastIceBlastTerrain.Singleton, t), a, new InteractionPriority(InteractionPriorityLevel.Fire, 5f), false, true);
+                    GreyedOutTooltipCallback cb = null;
+                    ice = InteractionDefinitionUtilities.IsPass(MagicWand.CastIceBlastTerrain.Singleton.Test(ref ip, ref cb));
+                }
+                else burning = lot.GetObjects<Sim>(FirefighterSituation.IsSimOnFireAndNotBeingHelped).Count > 0;
+            }
+            return FireClipCore.PutsOut(emergency, a.IsActiveFirefighter, a.IsSelectable, t is Fire, svc, a.IsBrave, protector, power, ice, burning);
         }
 
         public static object FireClipCheck(string what)

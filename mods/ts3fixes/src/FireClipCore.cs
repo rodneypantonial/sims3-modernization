@@ -84,16 +84,26 @@ namespace Ts3Fixes
             return !onFireTile && destFlat + kFleeSlack >= min && destFlat + 0.01f >= fromFlat;
         }
 
-        // Who goes on to put the fire out (ReactToFire.DoHumanReactions / TryToExtinguishFire, decompiled). Emergency fire: only a
-        // selectable active firefighter (it returns TryToExtinguishFire before the walk); everybody else panics. Otherwise: not a
-        // repoman / burglar / mummy, the target is a Fire, and brave, active firefighter, protector (SomeoneToWatchOverMe with another
-        // Sim on the lot who has PromiseToProtect) or a power (daredevil, immune, oddly powerful, blizzard).
-        public static bool PutsOut(bool emergency, bool activeFf, bool selectable, bool isFire, bool noPutOut, bool brave, bool protector, bool power)
+        // Who goes on to act on the fire after the walk instead of panicking (ReactToFire.DoHumanReactions / TryToExtinguishFire, decompiled).
+        // Emergency fire: only a selectable active firefighter (it returns TryToExtinguishFire before the walk); everybody else panics.
+        // Otherwise: not a repoman / burglar / mummy, then (target is a Fire) the ice-blast test passes (the game's own Test), or brave,
+        // active firefighter, protector (SomeoneToWatchOverMe with another Sim on the lot who has PromiseToProtect) or a power (daredevil,
+        // immune, oddly powerful, blizzard); (target is a burning Sim, no Fire left) brave / firefighter / protector helps a burning Sim
+        // nobody is helping (burningSim).
+        public static bool PutsOut(bool emergency, bool activeFf, bool selectable, bool isFire, bool noPutOut, bool brave, bool protector, bool power, bool iceBlast, bool burningSim)
         {
             if (emergency) return activeFf && selectable;
-            if (noPutOut || !isFire) return false;
-            return brave || activeFf || protector || power;
+            if (noPutOut) return false;
+            if (!isFire) return (brave || activeFf || protector) && burningSim;
+            return brave || activeFf || protector || power || iceBlast;
         }
+
+        // After the flee route was planned on EA's route: fled; or it failed, and EA's own plan (ea mode) must be put back, never left failed.
+        public const int kReplanKeep = 0, kReplanFled = 1, kReplanRestore = 2;
+        public static int ReplanStep(bool ea, bool replanOk) { return replanOk ? kReplanFled : (ea ? kReplanRestore : kReplanKeep); }
+
+        // ea mode: the flee is tried only when EA's own plan leaves the Sim inside the panic radius (its destination closer than min).
+        public static bool NeedsFlee(float eaDestFlat, float min) { return eaDestFlat + kFleeSlack < min; }
 
         // Fire has no footprint (FireSource.OnCreation disables it), so the planner may route over a burning tile. Cheap guard on the
         // straight line from the Sim (a, flat) to the flee place (b): a burning tile within r of the line, and not already within r of
