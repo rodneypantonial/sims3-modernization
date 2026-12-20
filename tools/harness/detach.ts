@@ -36,7 +36,7 @@ else {
     c.on('exit', code => { closeSync(fd); process.exit(code ?? 1); });
   } else if (process.platform !== 'win32') {
     const fd = openSync(out, 'a');
-    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], detached: true });
+    const c = spawn(cmd[0], cmd.slice(1), { cwd, stdio: ['ignore', fd, fd], detached: true, windowsHide: true });
     c.on('error', e => { console.error(String(e)); process.exit(1); });
     c.on('spawn', () => { console.log(c.pid); c.unref(); closeSync(fd); });
   } else {
