@@ -154,6 +154,9 @@ if (process.argv[1]?.endsWith('fire-round-report.ts')) {
     // mutant: ["never arose is HOLLOW", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 0", "off.would <= 0 && on.would <= 0 && off.stuck.total <= 99999"]
     const calm = job(mk(34, { stuck: 0, rep: 0 }, { stuck: 0, would: 0 })); calm.rounds.forEach(r => { r.stuckS = 0; });
     assert.match(judge(calm.rounds).verdict, /^HOLLOW \(no Sim stuck/);
+    // the case arose in the off arm only (stuck there, none on): not HOLLOW
+    const offOnly = job(mk(34, { stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 0 })); offOnly.rounds.filter(r => r.arm === 'on').forEach(r => { r.stuckS = 0; });
+    assert.doesNotMatch(judge(offOnly.rounds).verdict, /^HOLLOW/);
     const nod = job(mk(34, { stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 })); nod.rounds.forEach(r => (r.haveD = false)); assert.match(judge(nod.rounds).verdict, /^HOLLOW \(no Sim distance/);
     const same = big({ stuck: 3, rep: 1, rm: 1 }, { stuck: 3, would: 1 });
     assert.match(same.verdict, /^NOT WORSE/); assert.equal(same.flags.length, 0);
