@@ -329466,7 +329466,7 @@
           "everyS": 5,
           "maxS": 600,
           "hollow": "the venue re-cloud handed again after the save gave no answer in 600 s",
-          "progress": {"cmd": "native_log", "args": {"match": "recloud stage=census lot=0x7D6F001A00D62480"}, "maxS": 180}
+          "progress": {"cmd": "native_log", "args": {"match": "^ts3fixes: recloud stage=census lot=0x[0-9A-F]{16} "}, "maxS": 180}
         },
         "note": "the venue re-cloud handed again after the save answers first (rerun5: 19 retries on the busy park, its slot test kept2 ran while it still held the ep-venue queue and saw no change); out or the lot's own refusal, both after the save cut"
       },
