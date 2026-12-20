@@ -24,3 +24,5 @@ Record every active loop (cron, exact prompt, job id, end condition) at the top 
 STATUS.md holds ONLY the latest handoff. `## Now` holds ONE block `### YYYY-MM-DD HH:MM UTC, topic`. A new handoff REPLACES it, never adds a block above it. Copy the old file to `.claude/status-archive-<MMDD>-<HHMM>.md` first (never `git add` it). Limit 12 KB; keep the three `## ` sections (Standing, Now, After v0.3.6).
 
 `handoff-live.md` does not repeat STATUS.md. It holds only the auto-clear first line, active loops, running agents, half-done steps and the newest decisions not yet in STATUS.md, at most 4 KB.
+
+The auto-clear mod (`.claude/mods/auto-clear`) may move old `### ` blocks of `## Now` to `.claude/status-archive-<time>.md` when STATUS.md is over 20 KB; with the single-block rule above it has nothing to move.
