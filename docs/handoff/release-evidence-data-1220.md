@@ -23,5 +23,12 @@ Listed contributor switches with no entry before: added as `unclear` (PR from co
 - (a) v036-steam-v036rc4b-1219: smoke FAIL (forbidden-log rule), NPC stall venue HOLLOW. Rerun queue v036-steam-v036rc4b-rerun1-1220 (both jobs; pin v036rc4b-steam167, asi commit 06be150f13, merge/v036rc4-1219). verdict.ts: VOID, two same-date results files (worktrees bugfix-npcstall-venue-arrive-1220, bugfix-v036-rc4-smoke-rule-1220); reading by path refused by the log guard. VERDICT UNKNOWN.
 - (b) v036-fireclip-rounds-1220: pin v036rc5d-steam167 (merge/v036rc5d-1220, asi commit 0e0ae8587e; fixes package rc5c + review fixes a3c773b80a). Job 1 PASS.
 
+## Pass 2 (rescue, 2026-12-20)
+- Counts: 140 entries: decision-step 61, in-game 39, n/a-result 9, none 14, unclear 14, offline 3.
+- The 27 earlier "unclear" switches: PR confirmed from PR text and comments, all by the contributor, none ours. Corrected PR: mermaidhydrophobic #1089 (n/a-result, with simbotwatergate), horsethoughtballoon #1103, frankentopicbot #1105, overmaxgoal #1112. barcrepes, ingrpickfirst, registeradultonly, putawaydestroy (#1124): decision-step. ltwcashcount, ltwrecurse, ltwcountnull, ltwcareerhighest (#1106): none (no wish event in the soak). Still unclear (PR named, no check line): hecklefailscale, horsethoughtballoon, dancetargetexit, mournguard, frankentopicbot, petaginground, overmaxgoal, horse*, shoostrayroute, litterboxnausea, lazyracing, movesharegiver, zombiegohomehh, movefinishminutes, movefinishnearmeters.
+- #992 shipped in v0.3.4 (CHANGELOG v0.3.4). The "Fix #9xx" commits of 12-10 are v0.3.4 RC work; their switches (kSafeSpotRadius, kFireClip, kReachUse2, kStairAdj, kBathTwin, kShoreMemo) exist in the v0.3.5 tag and in the candidate, so nothing new in v0.3.6: no entries. #1048: not found in CHANGELOG or commit subjects; not checked, left out.
+- CHANGELOG #1013 line in the v0.3.5 section restored to the published text. It says checked in the game; our data says decision-step, so it overstates, but it was the published claim.
+- couchpotatojog and vampcuretrait default OFF in the candidate (Instantiator.cs): not named in the Tested text. evilfirelaugh and studybuffbonus are ON: named.
+
 ## Unresolved
-Rerun verdict (a); #992, #1048; 15 unclear entries; release-notes Tested wording (the shell dropped four switch names, check docs/release-notes/v0.3.6.md "Not seen working"); rc5d and EA app results still TO-FILL.
+Rerun verdict (a); #1048; 14 unclear entries; rc5d and EA app results still TO-FILL; fire half of the save fix and privacyshoo EA result PENDING.
