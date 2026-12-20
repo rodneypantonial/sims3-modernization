@@ -28,7 +28,7 @@
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
         "^ts3fixes: settings on: (.*, )?kBuffGridTick(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kBuffGridReuse(, |$)": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": 1
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -118,19 +118,19 @@
         },
         "savefail_ours [1-9]": {
           "match": [
-            "savefail: savefail_ours 1 savefail_game 0 (session: ours 1 game 0)",
-            "savefail: savefail_ours 12 savefail_game 3 (session: ours 12 game 3)"
+            "savefail: savefail_ours 1 savefail_game 0 savefail_unknown 0 (session: ours 1 game 0 unknown 0)",
+            "savefail: savefail_ours 12 savefail_game 3 savefail_unknown 0 (session: ours 12 game 3 unknown 0)"
           ],
           "noMatch": [
-            "savefail: savefail_ours 0 savefail_game 4 (session: ours 0 game 4)",
+            "savefail: savefail_ours 0 savefail_game 4 savefail_unknown 0 (session: ours 0 game 4 unknown 0)",
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",
-            "savefail: savefail_ours 0 savefail_game 1 (session: ours 10 game 1)"
+            "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": {
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
-            "savefail: savefail_ours 0 savefail_game 0 (session: ours 0 game 0)",
-            "savefail: savefail_ours 2 savefail_game 1 (session: ours 2 game 1)"
+            "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
+            "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
           "noMatch": [
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",
@@ -164,7 +164,7 @@
       "scriptErrorsMax": 0,
       "logRequire": {
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": 3
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 3
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -193,19 +193,19 @@
         },
         "savefail_ours [1-9]": {
           "match": [
-            "savefail: savefail_ours 1 savefail_game 0 (session: ours 1 game 0)",
-            "savefail: savefail_ours 12 savefail_game 3 (session: ours 12 game 3)"
+            "savefail: savefail_ours 1 savefail_game 0 savefail_unknown 0 (session: ours 1 game 0 unknown 0)",
+            "savefail: savefail_ours 12 savefail_game 3 savefail_unknown 0 (session: ours 12 game 3 unknown 0)"
           ],
           "noMatch": [
-            "savefail: savefail_ours 0 savefail_game 4 (session: ours 0 game 4)",
+            "savefail: savefail_ours 0 savefail_game 4 savefail_unknown 0 (session: ours 0 game 4 unknown 0)",
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",
-            "savefail: savefail_ours 0 savefail_game 1 (session: ours 10 game 1)"
+            "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": {
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
-            "savefail: savefail_ours 0 savefail_game 0 (session: ours 0 game 0)",
-            "savefail: savefail_ours 2 savefail_game 1 (session: ours 2 game 1)"
+            "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
+            "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
           "noMatch": [
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",
@@ -236,7 +236,7 @@
         "^ts3native 0[.]36[.]372-v036rc4 ": 1,
         "^ts3fixes: settings on: .*kBuffGridTick(, |$)": 1,
         "^ts3fixes: settings on: .*kBuffGridReuse(, |$)": 1,
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": 30
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 30
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -328,19 +328,19 @@
         },
         "savefail_ours [1-9]": {
           "match": [
-            "savefail: savefail_ours 1 savefail_game 0 (session: ours 1 game 0)",
-            "savefail: savefail_ours 12 savefail_game 3 (session: ours 12 game 3)"
+            "savefail: savefail_ours 1 savefail_game 0 savefail_unknown 0 (session: ours 1 game 0 unknown 0)",
+            "savefail: savefail_ours 12 savefail_game 3 savefail_unknown 0 (session: ours 12 game 3 unknown 0)"
           ],
           "noMatch": [
-            "savefail: savefail_ours 0 savefail_game 4 (session: ours 0 game 4)",
+            "savefail: savefail_ours 0 savefail_game 4 savefail_unknown 0 (session: ours 0 game 4 unknown 0)",
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",
-            "savefail: savefail_ours 0 savefail_game 1 (session: ours 10 game 1)"
+            "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
           ]
         },
-        "^savefail: savefail_ours \\d+ savefail_game \\d+ ": {
+        "^savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
           "match": [
-            "savefail: savefail_ours 0 savefail_game 0 (session: ours 0 game 0)",
-            "savefail: savefail_ours 2 savefail_game 1 (session: ours 2 game 1)"
+            "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
+            "savefail: savefail_ours 2 savefail_game 1 savefail_unknown 0 (session: ours 2 game 1 unknown 0)"
           ],
           "noMatch": [
             "savefail: task=1 scope=other ours=yes why=method frames=A>B",

@@ -188,32 +188,33 @@ namespace Ts3Fixes
         // is classed ours (a hook method or a value of this assembly is on its stack) or the game's own, and logged with its
         // frames. One line per save, also with 0 and 0, so a test can prove the detector ran. Counters: static, no registry slot.
         const int kSfLines = 50, kSfFrames = 12, kSfName = 80, kSfScan = 64, kSfLine = 700;  // task lines per session, frames / name / values scanned / line length
-        static int sSfLines, sSfOursAll, sSfGameAll;
+        static int sSfLines, sSfOursAll, sSfGameAll, sSfUnkAll;
 
         sealed class SfWatch
         {
-            public int Ours, Game;
+            public int Ours, Game, Unk;  // Unk: frames could not be read, counted apart from the game's
             // Never throws into the save.
             public void OnFail(ulong id, string message)
             {
                 try
                 {
                     string line;
-                    bool ours = SfClassify(id, out line);
-                    if (ours) { Ours++; sSfOursAll++; } else { Game++; sSfGameAll++; }
+                    bool unk;
+                    bool ours = SfClassify(id, out line, out unk);
+                    if (ours) { Ours++; sSfOursAll++; } else if (unk) { Unk++; sSfUnkAll++; } else { Game++; sSfGameAll++; }
                     if (sSfLines < kSfLines) { sSfLines++; DiagLine(line); }
                 }
-                catch (Exception) { Game++; }
+                catch (Exception) { Unk++; sSfUnkAll++; }
             }
 
             public void Log()
             {
-                try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " (session: ours " + sSfOursAll + " game " + sSfGameAll + ")"); }
+                try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " savefail_unknown " + Unk + " (session: ours " + sSfOursAll + " game " + sSfGameAll + " unknown " + sSfUnkAll + ")"); }
                 catch (Exception) { }  // the save itself is done
             }
         }
 
-        static bool SfClassify(ulong id, out string line)
+        static bool SfClassify(ulong id, out string line, out bool unreadable)
         {
             string why = null, names = "?", scope = "unknown", sim = "?";
             TaskFrame[] fs = null;
@@ -244,6 +245,7 @@ namespace Ts3Fixes
             }
             line = "savefail: task=" + id.ToString("x") + " scope=" + scope + " sim=" + sim + " ours=" + (why == null ? "no" : "yes") + " why=" + (why ?? (fs == null ? "unreadable" : "none")) + " frames=" + names;
             if (line.Length > kSfLine) line = line.Substring(0, kSfLine);
+            unreadable = fs == null;
             return why != null;
         }
 

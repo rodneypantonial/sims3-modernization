@@ -365,17 +365,17 @@ namespace Ts3Fixes
             bool on = sOn; sOn = false;
             Set(Plain(1), Plain(2));
             string today = Ea();
-            sFail.Clear(); sSfOursAll = sSfGameAll = sSfLines = 0;
-            Ok(Save() == today && sFail.Count == 1 && Sf() == "savefail: savefail_ours 0 savefail_game 0 (session: ours 0 game 0)", "no failure: line " + Sf());
+            sFail.Clear(); sSfOursAll = sSfGameAll = sSfUnkAll = sSfLines = 0;
+            Ok(Save() == today && sFail.Count == 1 && Sf() == "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)", "no failure: line " + Sf());
             Ok(sCol.Listeners == 0, "listener left behind after a save");
             // a game task (frames and values of the game) and tasks of ours (a hook frame, a value of ours in a field)
             Set(Plain(1), Walk(2, true), Wait(3, false, new Mine(), 5), Wait(4, false, "who", 5));
             string want = Ea();
-            sFail.Clear(); sSfOursAll = sSfGameAll = 0;
+            sFail.Clear(); sSfOursAll = sSfGameAll = sSfUnkAll = 0;
             FastStreamWriter w = new FastStreamWriter(); sOut = new Out(w.Out); sCol = new SmWriteHook(); sCol.Fail.AddRange(new ulong[] { 1, 2, 3, 4 });
             sCol.WriteHook(w, sOut);
             Ok(string.Join("\n", w.Out.ToArray()) == want, "save changed by the detector");
-            Ok(sFail.Count == 5 && sFail[4] == "savefail: savefail_ours 2 savefail_game 2 (session: ours 2 game 2)", "split: " + string.Join(" | ", sFail.ToArray()));
+            Ok(sFail.Count == 5 && sFail[4] == "savefail: savefail_ours 2 savefail_game 2 savefail_unknown 0 (session: ours 2 game 2 unknown 0)", "split: " + string.Join(" | ", sFail.ToArray()));
             Ok(sFail[0].Contains("task=1 ") && sFail[0].Contains("ours=no why=none") && sFail[0].Contains("frames=Sim::Loop>"), "game task: " + sFail[0]);
             Ok(sFail[1].Contains("ours=yes why=method") && sFail[1].Contains("BuRouteHook::Orig"), "hook frame: " + sFail[1]);
             Ok(sFail[2].Contains("ours=yes why=field"), "value of ours: " + sFail[2]);
@@ -383,12 +383,12 @@ namespace Ts3Fixes
             Ok(sCol.Listeners == 0 && Clean(), "listener or state left behind");
             // the handler cannot read the task, or its log throws: the save is complete and the task counts as the game's
             Set(Plain(1), Plain(2)); want = Ea();
-            sFail.Clear(); sSfOursAll = sSfGameAll = 0;
+            sFail.Clear(); sSfOursAll = sSfGameAll = sSfUnkAll = 0;
             w = new FastStreamWriter(); sOut = new Out(w.Out); sCol = new SmWriteHook(); sCol.Fail.Add(1);
             sCol.Between = delegate { TaskControl.ThrowContext = 1; };  // after task 1 is written, before the event: the handler cannot read it
             sCol.WriteHook(w, sOut);
             TaskControl.ThrowContext = 0;
-            Ok(sFail.Count == 2 && sFail[0].Contains("why=unreadable") && sFail[1].Contains("savefail_game 1"), "unreadable task: " + string.Join(" | ", sFail.ToArray()));
+            Ok(sFail.Count == 2 && sFail[0].Contains("why=unreadable") && sFail[1].Contains("savefail_unknown 1") && sFail[1].Contains("savefail_game 0"), "unreadable task: " + string.Join(" | ", sFail.ToArray()));
             sLogThrows = true;
             w = new FastStreamWriter(); sOut = new Out(w.Out); sCol = new SmWriteHook(); sCol.Fail.Add(1);
             sCol.WriteHook(w, sOut);
@@ -403,7 +403,7 @@ namespace Ts3Fixes
             sFail.Clear(); SaveStackMap.Refused = 1;
             w = new FastStreamWriter(); sOut = new Out(w.Out); sCol = new SmWriteHook(); sCol.Fail.Add(1); sCol.WriteHook(w, sOut);
             SaveStackMap.Refused = 0;
-            Ok(sFail.Count == 2 && sFail[0].Contains("why=unreadable") && sFail[1].Contains("savefail_game 1"), "refused swap: " + string.Join(" | ", sFail.ToArray()));
+            Ok(sFail.Count == 2 && sFail[0].Contains("why=unreadable") && sFail[1].Contains("savefail_unknown 1") && sFail[1].Contains("savefail_game 0"), "refused swap: " + string.Join(" | ", sFail.ToArray()));
             // the lines are capped per session
             sFail.Clear(); sSfLines = 50;
             w = new FastStreamWriter(); sOut = new Out(w.Out); sCol = new SmWriteHook(); sCol.Fail.Add(1); sCol.WriteHook(w, sOut);
