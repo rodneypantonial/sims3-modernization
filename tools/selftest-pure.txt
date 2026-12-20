@@ -491,6 +491,7 @@ tools/harness/story-day.ts PURE-TRAP
 tools/harness/story-lint.ts PURE
 tools/harness/story-report.ts PURE
 tools/harness/stuck-rule.ts PURE-TRAP
+tools/harness/gen-fire-rounds.ts PURE
 tools/harness/tests-be.ts PURE-TRAP
 tools/harness/vanilla-steps.ts PURE-TRAP
 tools/harness/vanilla.ts PURE
