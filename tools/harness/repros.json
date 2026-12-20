@@ -379539,7 +379539,12 @@
             "pickold"
           ]
         },
-        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot; the answer names the picked lots (ids=), kept as {{picked}} for the save compare",
+        "keep": {
+          "picked": ""
+        },
+        "mustMatch": "^recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9][0-9]* ids=0x[0-9A-F]{16},0x[0-9A-F]{16},0x[0-9A-F]{16}$",
+        "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
       },
       {
         "cmd": "main_menu",
@@ -379647,7 +379652,9 @@
             "census"
           ]
         },
-        "note": "census = vanilla minus skipped on each picked lot"
+        "note": "census = vanilla minus skipped on each picked lot",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 13)"
       },
       {
         "cmd": "reflect_call",
@@ -379658,7 +379665,9 @@
           ]
         },
         "waitS": 5,
-        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "recskip page-in refused or failed (fail>=1, rc<0) or created nothing"
       },
       {
         "cmd": "reflect_call",
@@ -379668,7 +379677,9 @@
             "census"
           ]
         },
-        "note": "census after the page-in settled: differs 0"
+        "note": "census after the page-in settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 15)"
       },
       {
         "cmd": "reflect_call",
@@ -379679,7 +379690,9 @@
           ]
         },
         "waitS": 5,
-        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1; no page-in in the same call (r1 fix2: paged in the same tick as the destroy, census after missed it). 5 s settle for the destroy",
+        "mustMatch": "^recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1$",
+        "hollow": "pageout destroyed nothing or the record was refused (rc != 1)"
       },
       {
         "cmd": "reflect_call",
@@ -379689,7 +379702,34 @@
             "census"
           ]
         },
-        "note": "census after pageout + pagein settled: differs 0"
+        "note": "census after the destroy settled: vanilla minus 1 = equal",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs after pageout (step 17)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the paged-out record back in (5 s settle: created objects join the lot list a tick later)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "the page-in after pageout was refused or failed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 19)"
       },
       {
         "cmd": "reflect_call",
@@ -379699,7 +379739,9 @@
             "status"
           ]
         },
-        "note": "outstanding 0"
+        "note": "outstanding 0",
+        "mustMatch": "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ",
+        "hollow": "records still outstanding after pageout + pagein"
       },
       {
         "cmd": "save_game",
@@ -379715,10 +379757,11 @@
           "name": "CloudedRecSkip-sv-pickold",
           "world": "Sunset Valley",
           "lot": "all",
-          "same": "ref"
+          "same": "ref",
+          "only": "{{picked}}"
         },
         "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
-        "note": "the saved file holds every object of the reference save (nothing lost to the skip)"
+        "note": "the saved file holds every object of the reference save on the picked lots (only=: the two games are separate new games from the .world file, unpicked lots drift; the native save-check short=0 covers the records)"
       },
       {
         "cmd": "main_menu",
@@ -379931,7 +379974,12 @@
             "pick"
           ]
         },
-        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot; the answer names the picked lots (ids=), kept as {{picked}} for the save compare",
+        "keep": {
+          "picked": ""
+        },
+        "mustMatch": "^recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9][0-9]* ids=0x[0-9A-F]{16},0x[0-9A-F]{16},0x[0-9A-F]{16}$",
+        "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
       },
       {
         "cmd": "main_menu",
@@ -380039,7 +380087,9 @@
             "census"
           ]
         },
-        "note": "census = vanilla minus skipped on each picked lot"
+        "note": "census = vanilla minus skipped on each picked lot",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 13)"
       },
       {
         "cmd": "reflect_call",
@@ -380050,7 +380100,9 @@
           ]
         },
         "waitS": 5,
-        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "recskip page-in refused or failed (fail>=1, rc<0) or created nothing"
       },
       {
         "cmd": "reflect_call",
@@ -380060,7 +380112,9 @@
             "census"
           ]
         },
-        "note": "census after the page-in settled: differs 0"
+        "note": "census after the page-in settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 15)"
       },
       {
         "cmd": "reflect_call",
@@ -380071,7 +380125,9 @@
           ]
         },
         "waitS": 5,
-        "note": "one object destroyed + recorded, census inline = vanilla minus 1, paged back in (5 s settle)"
+        "note": "one object destroyed + recorded, census inline = vanilla minus 1; no page-in in the same call (r1 fix2: paged in the same tick as the destroy, census after missed it). 5 s settle for the destroy",
+        "mustMatch": "^recskip: pageout lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+ rc=1$",
+        "hollow": "pageout destroyed nothing or the record was refused (rc != 1)"
       },
       {
         "cmd": "reflect_call",
@@ -380081,7 +380137,34 @@
             "census"
           ]
         },
-        "note": "census after pageout + pagein settled: differs 0"
+        "note": "census after the destroy settled: vanilla minus 1 = equal",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs after pageout (step 17)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "pagein"
+          ]
+        },
+        "waitS": 5,
+        "note": "page the paged-out record back in (5 s settle: created objects join the lot list a tick later)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "the page-in after pageout was refused or failed"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "census after pageout + pagein settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 19)"
       },
       {
         "cmd": "reflect_call",
@@ -380091,7 +380174,9 @@
             "status"
           ]
         },
-        "note": "outstanding 0"
+        "note": "outstanding 0",
+        "mustMatch": "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ",
+        "hollow": "records still outstanding after pageout + pagein"
       },
       {
         "cmd": "save_game",
@@ -380107,10 +380192,11 @@
           "name": "CloudedRecSkip-sv-fixed",
           "world": "Sunset Valley",
           "lot": "all",
-          "same": "ref"
+          "same": "ref",
+          "only": "{{picked}}"
         },
         "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$",
-        "note": "the saved file holds every object of the reference save (nothing lost to the skip)"
+        "note": "the saved file holds every object of the reference save on the picked lots (only=: the two games are separate new games from the .world file, unpicked lots drift; the native save-check short=0 covers the records)"
       },
       {
         "cmd": "main_menu",
@@ -380323,7 +380409,12 @@
             "pick"
           ]
         },
-        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot"
+        "note": "3 community lots, one with a rabbit hole (never the rabbit hole object itself): every other record object skipped next load; vanilla census per lot; the answer names the picked lots (ids=), kept as {{picked}} for the save compare",
+        "keep": {
+          "picked": ""
+        },
+        "mustMatch": "^recskip: pick lots=3 skips=[1-9][0-9]* rabbithole=True written=[1-9][0-9]* ids=0x[0-9A-F]{16},0x[0-9A-F]{16},0x[0-9A-F]{16}$",
+        "hollow": "the picker found no 3 lots (one with a rabbit hole) or wrote no rows"
       },
       {
         "cmd": "main_menu",
@@ -380431,7 +380522,9 @@
             "census"
           ]
         },
-        "note": "census = vanilla minus skipped on each picked lot"
+        "note": "census = vanilla minus skipped on each picked lot",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 15)"
       },
       {
         "cmd": "reflect_call",
@@ -380442,7 +380535,9 @@
           ]
         },
         "waitS": 5,
-        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)"
+        "note": "page the skipped subset in; the created objects join the lot list a tick later (5 s settle)",
+        "mustMatch": "^recskip: pagein lots=[1-9][0-9]* created=[1-9][0-9]* fail=0$",
+        "hollow": "recskip page-in refused or failed (fail>=1, rc<0) or created nothing"
       },
       {
         "cmd": "reflect_call",
@@ -380452,7 +380547,9 @@
             "census"
           ]
         },
-        "note": "census after the page-in settled: differs 0"
+        "note": "census after the page-in settled: differs 0",
+        "mustMatch": "^recskip: census lots=[1-9][0-9]* equal=[1-9][0-9]* differs=0$",
+        "hollow": "census differs on a picked lot (step 17)"
       },
       {
         "cmd": "reflect_call",
@@ -380463,7 +380560,12 @@
           ]
         },
         "note": "the player deletes one record object of a picked lot (never recorded out); no census after it",
-        "waitS": 5
+        "waitS": 5,
+        "mustMatch": "^recskip: playdelete lot=0x[0-9A-F]{16} obj=0x[0-9A-F]{16} class \\S+$",
+        "hollow": "playdelete found no record object to delete",
+        "keep": {
+          "deleted": ""
+        }
       },
       {
         "cmd": "reflect_call",
@@ -380473,7 +380575,9 @@
             "status"
           ]
         },
-        "note": "outstanding 0"
+        "note": "outstanding 0",
+        "mustMatch": "^recskip: status rows [1-9][0-9]* skipped [0-9]+ outstanding 0 ",
+        "hollow": "records still outstanding after the page-in and the play delete"
       },
       {
         "cmd": "save_game",
@@ -380486,13 +380590,27 @@
       {
         "cmd": "save_lot",
         "args": {
+          "name": "CloudedRecSkip-sv-playdel",
+          "world": "Sunset Valley",
           "lot": "all",
           "same": "ref",
+          "only": "{{picked}}",
+          "except": "{{deleted}}"
+        },
+        "mustMatch": "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=",
+        "note": "the picked lots other than the play-delete lot keep every object of the reference save (nothing lost to the skip)"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
           "name": "CloudedRecSkip-sv-playdel",
-          "world": "Sunset Valley"
+          "world": "Sunset Valley",
+          "lot": "all",
+          "same": "ref",
+          "only": "{{deleted}}"
         },
         "expectError": "same=NO",
-        "note": "the saved file is what a mod-off load reads: the object the player deleted stays deleted (fewer in that lot), nothing else lost"
+        "note": "the play-delete lot alone (only= its id from {{deleted}}): fewer than the reference, the deleted object stays deleted in what a mod-off load reads"
       },
       {
         "cmd": "main_menu",

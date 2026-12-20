@@ -150,6 +150,7 @@ namespace Ts3Fixes
             RecSkipNative.Pick(11, 0, 0, 0, 0);   // the picker declares the list closed
             int picked = 0, skips = 0;
             bool rabbit = false;
+            string ids = "";   // the harness compares only these lots in the save (repro keep "picked", lot-check only=)
             foreach (Lot l in LotManager.AllLots)
             {
                 if (picked >= 3) break;
@@ -172,10 +173,11 @@ namespace Ts3Fixes
                 skips += k;
                 picked++;
                 rabbit |= hasRh;
+                ids += (ids.Length > 0 ? "," : "") + "0x" + lot.ToString("X16");
                 DiagLine("recskip: pick lot=0x" + lot.ToString("X16") + " objects=" + count + " skip=" + k + (hasRh ? " rabbithole" : ""));
             }
             int rows = RecSkipNative.Pick(2, 0, 0, 0, 0);
-            string r = "recskip: pick lots=" + picked + " skips=" + skips + " rabbithole=" + rabbit + " written=" + rows;
+            string r = "recskip: pick lots=" + picked + " skips=" + skips + " rabbithole=" + rabbit + " written=" + rows + " ids=" + ids;
             DiagLine(r);
             return r;
         }

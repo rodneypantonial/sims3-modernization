@@ -8,7 +8,44 @@ Claim posted on PR #3 (issuecomment-7881481209). Source triage: `docs/handoff/re
   PLAN.md by tools/agent-merge.cjs; builds.json by tools/merge-driver.ts after normalizing one reconcile row that was out of
   the saveDb format (2432 rows). Native files (clouded.cpp, clouded-recskip-ops.inl) and CloudedRecSkip.cs auto-merged: NOT compiled yet.
 
-## Still to do (in order)
+## Done 12-20 (second agent, WIP commit at the context cap)
+- Step 1: census3 steps 13-20 of clouded-recskip-sv copied into pickold and fixed (now 26 steps); playdel steps 15-17 got the
+  census2 mustMatches, step 19 status outstanding 0.
+- Step 2: RsPick answer ends ` ids=0x..,0x..,0x..` (CloudedRecSkip.cs, NOT compiled); pick step (9) keeps `{{picked}}` and
+  mustMatches the ids; lot-check.ts `only` / `except` args (every 0x+16 hex in the text; both sides filtered, totals recomputed),
+  5 self-test cases (drift on an unpicked lot dropped, picked 41->34 still fails, deleted lot alone, picked minus deleted,
+  only without ids = error); `lot-check.ts --self-test` ok. Final save_lot of pickold/fixed: `only:"{{picked}}"`.
+- Step 3: playdelete step mustMatch `^recskip: playdelete lot=0x.. obj=0x.. class \S+# recskip-reconcile2-1220 handoff (WIP, stopped at the context cap)
+
+Branch `bugfix/recskip-reconcile2-1220`, worktree `C:\ts3wt\recskip-reconcile2-1220`, base `test/ea-recskip-reconcile-1220` @3ca7d93e7.
+Claim posted on PR #3 (issuecomment-7881481209). Source triage: `docs/handoff/recskip-rec-triage-1220.md` on `bugfix/recskip-rec-triage-1220`.
+
+## Done
+- Merged `bugfix/recskip-census3-1220` @5e39aae92 (contains census2 ee43e7aec and lotlimit-takeout 1a0828d4e; none were ancestors).
+  PLAN.md by tools/agent-merge.cjs; builds.json by tools/merge-driver.ts after normalizing one reconcile row that was out of
+  the saveDb format (2432 rows). Native files (clouded.cpp, clouded-recskip-ops.inl) and CloudedRecSkip.cs auto-merged: NOT compiled yet.
+
+, keep `{{deleted}}` (whole line; its obj id
+  is no lot key, harmless). save_lot split: (a) only picked, except deleted, mustMatch same=yes; (b) only deleted, expectError
+  same=NO (expectError is a plain substring and not filled; with only= the deleted lot is the only lot that can be fewer, so no fill needed).
+  Old run: playdelete hit 0x7D6F0014C9E07310 and the save had it 11->10 (exact n-1).
+- 41->34 verdict (from aw-recskip-reconcile-1220 logs): drift-consistent, NOT proven loss. cloudedborn marks the lot
+  objects=26 random=15/4/16 in the three game-1 loads (pickold/fixed/playdel) and cloudedcensus 41/30/42 = 26 stable + random.
+  Game 2 of pickold: records 18/18 after page-in (2 orphans were record children, paged back), so 34 = 18 records + 16 non-record
+  = 8 stable non-record + 8 random, inside the 4..16 random range seen with nothing skipped. Not provable as drift either: no
+  game-2 random count is logged. The picked-only compare WILL flag this lot again when game 1 rolls more random spawns
+  (fixed run game 1 had only 4): expect a flaky pickold; to settle, log per-lot random count in game 2 or compare stable classes.
+
+## Still open (next agent)
+- Queue: copy clouding-recskip-reconcile-1220-ea.json to clouding-recskip-reconcile2-rerun1-1220-ea.json, jobs pickold/fixed/playdel
+  only; logForbid: drop `clouded: create-fail lot=` and take fix3's three regexes (live=1 anywhere, live=0 on picked lots, page-in rc=-)
+  BUT fix3's live=0 regex hardcodes 0x7D6F0014C9E07310|090800218A79BDF0|6C1100229223EE50; pickold's 3rd lot is 0x7D6F0019FAF78910:
+  add it. Keep the rec queue's save-check forbids. logRequire: version line of the new build, pick regex stays (unanchored).
+  regexCases for the new version line and changed forbids (real matching + non-matching lines from the 1220 logs).
+- Build: native + ts3fixes EA 1.69 (portable MSVC, never clang-cl); ts3agent unchanged (agent package stays
+  recskip-reconcile-1220-ea169). builds.json rows naming this branch; fix-ledger row.
+
+## Old list (steps 1-3 done above)
 1. Repros `clouded-recskip-sv-pickold` / `-fixed` / `-playdel` (repros.json): they still carry the pre-census3 layout. Copy steps
    13-20 of `clouded-recskip-sv` (census3: mustMatch on census/pagein/status, pageout without inline page-in, then census,
    pagein, census, status outstanding 0) into pickold and fixed; playdel takes the census2 mustMatches on steps 13-17.
