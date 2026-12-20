@@ -1309,6 +1309,7 @@ static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DW
 static int ClRemapCount();  // pairs so far, after the id reserve
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
 static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
+static int g_rkStepN;      // §57.9: records RkBefore stepped over on purpose; the create-fail logs leave them out (they ate the 20-line cap)
 static int g_clBesideRows, g_clBesideDropped;  // parent rows handed to such objects, and those of them dropped before the resolve
 static bool g_clBesideOn;  // the create site is ours and the edition is verified (ClBesideArm), so such a record can be skipped
 static void ClTwinLinkDrop(ClU64 fresh);
@@ -1317,7 +1318,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const Fn ea = (Fn)(uintptr_t)CL_CREATE_FN;
     const ClU64 id = lo | (ClU64)hi << 32;
     int start = -1, rs = 0;
-    if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return 0;  // §57: stepped over, never created
+    if (g_rkMode && (rs = RkBefore(svc, a1, id, (u8*)(uintptr_t)a10, &start)) == 1) return g_rkStepN++, 0;  // §57: stepped over, never created
     int act = 0;
     if (g_clGate) {
         const bool clouds = ClCloudsHere(g_clGate, g_clGateLot, id);  // docs/1003: a kept id beats the cloud list on a page-in (merge 1212)
@@ -1348,9 +1349,9 @@ static DWORD __fastcall ClCreateGate(DWORD svc, DWORD, DWORD a1, DWORD a2, DWORD
         const DWORD v[12] = {svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11};
         return ClSlCall(CL_SL_CREATE, v, 12);
     }
-    const int skipped = g_clBesideN;
+    const int skipped = g_clBesideN, stepped = g_rkStepN;
     const DWORD r = ClCreateBody(svc, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
-    if (!r && g_clReq && g_clBesideN == skipped) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
+    if (!r && g_clReq && g_clBesideN == skipped && g_rkStepN == stepped) ClCreateFailLog("clouded: create-fail", g_clReq, svc, lo, hi, a10);  // one-call page-in: compares with the sliced path's line
     return r;
 }
 // docs/394 §15: ObjectService_WriteToStream 0x939220, only call in the lot writer 0xC6F520 at 0xC6F9B4 (thiscall, 3 args, ret 0xC, al 0 =

@@ -3044,6 +3044,16 @@ all live. Load ms: the `recskip open ... layer-ms=` line of game 1 vs game 2; th
 
 **Fix 2026-12-20 (branch `bugfix/recskip-census-1220`, NOT RUN):** the pick never skips a record that is the Parent of another lot object (slotted via `GetContainedObjectList(GetContainmentSlots())` or attached without a containment slot): a skipped parent left its children's records created at load without it and dropped (`clouded: create-fail lot=`, bistro candles, plant fruit) and no page-in brought them back [verified: 4 create-fail ids on the gapb2-recordskip-r2 log]. Census after a page-in is a later repro step (5 s settle): the created objects join the lot list a tick later [inferred]. Queue `clouding-recskip-fix-1220.json` (create-fail forbidden, census differs 0 x4).
 
+### 57.9 RecordSkip page-in rc=-6, step-overs logged as create-fail (2026-12-20, branch `bugfix/recskip-census2-1220`, built 0.36.370-rk1220a, NOT RUN)
+
+Triage of `recskip-fix-r1` (clouding-recskip-fix-1220) [verified, log l.3551-3713 + source]:
+
+- **`recskip: pagein lot=0x7D6F0014C9E07310 rc=-6` (`created=0 fail=1`, status `outstanding 1`):** the `pageout` step's page-in ran while the sliced born page-in of lot 0x0908002170D57180 was in flight (begin l.3551, done l.3713). A sliced page-in keeps `g_clReq` across frames and `RkPageInImpl` tested `g_clReq` alone, so it returned -6; a failed open was -6 too. Not RecordSkip logic. **Fix:** the page-in first finishes the sliced page-in (`if (!ClSlOnFiber()) ClSlFlush("recskip page-in")`, as `ClThunk` does), then the shared `ClPageInBusy()` (also covers an open page-out); a failed `ClOpen` is now **-7**. Cost: the flush can cost one frame when a sliced page-in is in flight.
+- **18x `clouded: create-fail ... live=1 report=0`:** intended step-overs (`RkBefore` returns 1 for a live record that is not wanted; `ClCreateBody` returns 0, `ClCreateGate` logged any 0 during `g_clReq`). New counter `g_rkStepN` is bumped on that step-over; `ClCreateGate` and the sliced `CL_SL_CREATE` path no longer log or count it as create-fail. Log-only change.
+- **20-lines-per-session cap of `ClCreateFailLog`:** step-over lines ate the cap (lot EE50 lost 13 lines), hiding real fails; with step-overs out the cap holds only real fails. A session with more than 20 real fails still hides the rest: `[Clouded] Verbose` lifts the cap.
+- The lot-limit `queued-take-out ... end=refused` of the same job is the world-quit reset bug fixed by `bugfix/lotlimit-takeout-1220` (merged here). The EA hospital `lot=0x6C1100229223EE60 live=0 report=0` is EA's clean "no object" (R1), baseline, not RecordSkip.
+- Repro `clouded-recskip-sv` now fails on a refused page-in (`created=0 fail=1`), a census that differs after pagein / pageout+pagein, or `outstanding` above 0. Queue `clouding-recskip-fix2-1220` (RecordSkip=1 in the job ini only; default stays 0).
+
 ## 58. First page-in at Play refused rc=-7 on every vacant lot; a lag now settles uncounted (2026-12-05, static, built, NOT RUN)
 
 Logs: `recloud-rc1i-1204-...-sv-recloud-rc1i-2330-ts3native.log` (re-cloud line) and `clouded-p2-rerun19-1205-...-sv-clouded-p2-2113`

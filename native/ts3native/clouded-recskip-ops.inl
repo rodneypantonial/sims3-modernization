@@ -144,9 +144,12 @@ static int RkPageInImpl(ClU64 id, const ClU64* ids, int n) {
     if (!g_rkWantN) return 0;
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
-    if (g_clReq) return -6;
+    // docs/370 §57.9: a sliced born page-in keeps g_clReq across frames; finish it first as a lot load does (ClThunk), then the
+    // shared busy test (g_clReq alone missed an open page-out). r1 1220: the pageout repro step hit -6 while one was in flight.
+    if (!ClSlOnFiber()) ClSlFlush("recskip page-in");
+    if (ClPageInBusy()) return -6;  // still busy (refused flush, nested load, page-out open): the caller retries
     const DWORD pkg = ClOpen(g_rkFor);
-    if (!pkg) return -6;
+    if (!pkg) return -7;  // the world file did not open (was -6 too: busy and open failure were one code)
     const LONG before = g_rkPagedIn;
     u8 ctxOk = 0;
     int err = 0;
