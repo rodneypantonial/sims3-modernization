@@ -57,13 +57,29 @@ if (scenario === 'autodefaults') for (const k of ['AUTO_CLEAR_TOKENS', 'AUTO_CLE
 if (scenario === 'autopermlate') env.AUTO_CLEAR_WINDOW_MS = '30000' // the prompt must come inside the window
 if (scenario === 'autocross') env.AUTO_CLEAR_TOKENS = process.env.LIMIT ?? '64000' // above a fresh session, below one that read big.txt
 if (scenario === 'autowindow') delete env.AUTO_CLEAR_WINDOW_MS
+if (scenario === 'autopauseclear') { // the old conversation must still be there when the retry pause of 20 s ends
+  writeFileSync(join(cwd, 'slow-end.cjs'), "setTimeout(() => require('fs').writeFileSync('slow-end-ran', ''), 28000)\n")
+  const settings = JSON.parse(readFileSync(join(cwd, '.claude/settings.json'), 'utf8'))
+  settings.hooks.SessionEnd.push({ hooks: [{ type: 'command', command: 'node slow-end.cjs', timeout: 45 }] })
+  writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify(settings))
+  env.CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS = '45000'
+}
+if (scenario === 'autopausecompact') Object.assign(env, { AUTO_CLEAR_TOKENS: process.env.LIMIT ?? '64000', AUTO_CLEAR_RETRY_MS: '8000' })
+if (scenario === 'autolateshell') writeFileSync(join(cwd, 'wait.cjs'), "const fs=require('fs'),a=process.argv[2];if(a==='asked'){const i=setInterval(()=>{if(fs.existsSync('asked')){clearInterval(i);console.log('asked')}},200)}else setTimeout(()=>{console.log('waited',a);fs.writeFileSync('waited-'+a,'')},a*1000)\n")
+if (scenario === 'autoswap') { // installed as in the main checkout: a local marketplace read in place
+  cpSync(resolve(import.meta.dirname, '../../../.claude/mods/auto-clear'), join(cwd, 'market/auto-clear'), { recursive: true })
+  mkdirSync(join(cwd, 'market/.claude-plugin'))
+  writeFileSync(join(cwd, 'market/.claude-plugin/marketplace.json'), JSON.stringify({ name: 'ts3-swap-probe', owner: { name: 'local' }, plugins: [{ name: 'auto-clear', source: './auto-clear', description: 'probe' }] }))
+  writeFileSync(join(cwd, '.claude/settings.local.json'), JSON.stringify({ enabledPlugins: { 'auto-clear@ts3-swap-probe': true }, extraKnownMarketplaces: { 'ts3-swap-probe': { source: { source: 'directory', path: join(cwd, 'market') } } } }))
+  env.AUTO_CLEAR_TOKENS = '900000' // it must only answer its status
+}
 const term = new Terminal({ cols: 140, rows: 45, allowProposedApi: true })
 const t0 = Date.now()
 const say = (s: string) => console.log(`[${new Date().toISOString().slice(11, 23)}] ${s}`)
 const start = (extra: string[]) => {
   const p = pty.spawn(execFileSync('where', ['claude'], { encoding: 'utf8' }).split(/\r?\n/)[0],
     ['--model', 'haiku', '--strict-mcp-config', '--permission-mode', process.env.MODE ?? 'default', '--debug-file', join(cwd, 'debug.log'),
-      '--allowedTools', 'Bash(node wait.cjs:*)', 'Agent', 'CronCreate', 'CronList', ...(isAuto ? ['--plugin-dir', resolve(import.meta.dirname, '../../../.claude/mods/auto-clear')] : []), ...extra],
+      '--allowedTools', 'Bash(node wait.cjs:*)', 'Agent', 'CronCreate', 'CronList', ...(isAuto && scenario !== 'autoswap' ? ['--plugin-dir', resolve(import.meta.dirname, '../../../.claude/mods/auto-clear')] : []), ...extra],
     { cwd, env, cols: 140, rows: 45, name: 'xterm-256color' })
   p.onData((d: string) => term.write(d))
   term.onData((d: string) => p.write(d)) // answers to terminal queries
@@ -228,6 +244,41 @@ const scenarios: Record<string, () => Promise<unknown>> = {
     await ask('/auto-clear on', false); await window(); await ask('/auto-clear off', false); await none('off')
     await ask('/auto-clear on', false) // the store is shared by all sessions of this user
   },
+  // Seen live: /clear typed in the retry pause of a postponed attempt, and the next request landed in the new conversation
+  async autopauseclear() {
+    await turn('Reply OK.'); await postponed(); const n = asks()
+    await type('/clear'); await until('typed clear ran', () => clears() > 0, 60)
+    say(`slow hook ran ${existsSync(join(cwd, 'slow-end-ran'))} (want true)`)
+    await sleep(25000); say(`asks since /clear ${asks() - n} (want 0), clears ${clears()} (want 1), clear calls by the mod ${calls()} (want 0)`); shot()
+  },
+  async autopausecompact() {
+    writeFileSync(join(cwd, 'big.txt'), Array.from({ length: 900 }, (_, i) => `line ${i} ${(i * 7919).toString(36)} ${(i * 104729).toString(36)}`).join('\n'))
+    await turn('Read the file big.txt with the Read tool. Reply OK.'); await postponed(); const n = asks()
+    await type('/compact'); await until('compacted', () => /Compacted/i.test(screen()), 120)
+    await sleep(25000); say(`asks since /compact ${asks() - n} (want 0), clears ${clears()} (want 0)`); await ask('/auto-clear status', false)
+  },
+  // An agent starts a shell after the request named the live tasks: the mod adds its id, and the clear goes ahead
+  async autolateshell() {
+    await type('Call the Agent tool once with run_in_background true, subagent_type general-purpose, description "probe-agent", prompt "Make these three Bash calls one after the other, no other text. 1: node wait.cjs asked (foreground, timeout 120000). 2: node wait.cjs 150 with run_in_background true. 3: node wait.cjs 100 (foreground, timeout 120000). Then reply AGENT-DONE." Then end your turn at once with the word LAUNCHED. Do not wait for it.')
+    await until('asked', () => asks() > 0, 120); writeFileSync(join(cwd, 'asked'), '')
+    await until('cleared', () => clears() > 0, 120); await until('handoff turn done', () => count('turn.complete', d => /HANDOFF-RAN/.test(d.answer)) > 0, 60)
+    const text = readFileSync(join(memory, 'handoff-live.md'), 'utf8')
+    say(`clears ${clears()} (want 1), asks ${asks()} (want 1), late line ${/started while this file was written/.test(text)} (want true; false: VOID)`)
+    await sleep(3000); say(`handoff-live.md:\n${text}\nattempts.json:\n${readFileSync(record, 'utf8')}`); shot()
+  },
+  // Does a running session take a changed copy of an installed plugin?
+  async autoswap() {
+    const file = join(cwd, 'market/auto-clear/hooks/auto-clear.ts')
+    const check = async (what: string) => { await type('/auto-clear status'); await sleep(2500); const all = screen(); say(`${what}: new copy ${/SWAPPED/.test(all)}`); shot(); await type('/clear'); await sleep(5000) }
+    await turn('Reply OK.'); await check('before')
+    writeFileSync(file, readFileSync(file, 'utf8').replace("on('command.run', { command: 'auto-clear' }, async ($, e) => {", "on('command.run', { command: 'auto-clear' }, async ($, e) => {\n    if (e) return { text: 'SWAPPED' }"))
+    say(`file changed ${/SWAPPED/.test(readFileSync(file, 'utf8'))} (want true)`)
+    await sleep(20000); await check('20 s after the change')
+    await turn('Reply OK.'); await check('after a turn and a /clear')
+    try { execFileSync('claude', ['-p', '--model', 'haiku', 'Reply OK'], { cwd, env, timeout: 60000, stdio: 'ignore', windowsHide: true, shell: true }) } catch (err) { say(String(err).slice(0, 100)) }
+    await sleep(5000); await check('after a second session in the folder')
+    await type('/reload-plugins'); await sleep(8000); shot(); await check('after /reload-plugins')
+  },
   // STATUS.md over 20 KB: trimmed by the clear; then a layout the trim refuses, where the clear must still run
   async autotrim() {
     fakeStatus('## Standing'); await turn('Reply OK.'); await window(); const old = readStatus()
@@ -358,6 +409,12 @@ const readies = () => count('turn.complete', d => !d.agentId && /READY/.test(d.a
 const holds = () => count('turn.complete', d => !d.agentId && /HOLD/.test(d.answer))
 /** Throws without one: what follows would prove nothing. */
 const window = async () => { if (!(await until('window', () => /auto-clear in \d+ s/.test(screen()), 120))) throw new Error('VOID: no countdown') }
+/** A message into the handoff turn postpones the attempt; the retry pause begins. */
+const postponed = async () => {
+  await until('asked', () => asks() > 0, 60); await type('Reply with the word PONG.')
+  if (!(await until('postponed', () => /the session is in use/.test(existsSync(record) ? readFileSync(record, 'utf8') : ''), 90))) throw new Error('VOID: not postponed')
+  await until('idle', () => count('turn.complete', d => !d.agentId) >= count('turn.start', d => !d.agentId), 30)
+}
 /** Notifications with this text since the last clear. */
 const notes = (text: string) => { const all = rows(); return all.slice(all.findLastIndex(r => r.what === 'session.end') + 1).filter(r => r.what === 'turn.start' && !r.data.agentId && r.data.text.includes(text)).length }
 const shot = () => say(`screen:\n${screen().split('\n').slice(-22).join('\n')}`)
