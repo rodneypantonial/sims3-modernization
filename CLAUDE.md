@@ -35,7 +35,7 @@ Make The Sims 3 run well on modern hardware: fewer crashes (Error 12, crash on s
 - Always relevant: `PLAN.md` (resume here), `docs/04-re-findings.md` (verified findings), `docs/51` (inference ledger), `docs/registry.md` (counter slots), `CONTRIBUTING.md`, `docs/23-ideas-and-roadmap.md`.
 
 ## Working style
-- **The main agent is only the orchestrator:** it hands work off to sub-agents as much as possible (triage, static analysis, fixes, builds, merges, syncs, releases, queue and doc work) and does the work itself only when a sub-agent cannot (`AGENTS.md` Rules, "Main agent orchestrates").
+- **The main agent is only the orchestrator:** it hands work off to sub-agents as much as possible (triage, static analysis, fixes, builds, merges, syncs, releases, queue and doc work) and does the work itself only when a sub-agent cannot (`AGENTS.md` Rules, "Main agent orchestrates"). Small jobs (Rodney 2026-12-20): the main agent does a job itself when it takes about 3 calls and about 5 KB of output (a short doc, status and verdict commands, a capped `git diff`, a small doc edit and its commit); an agent is for more than that (reading across many files, triage, RE, code, builds, gates, merges, pushes).
 - **Token discipline (always):** one task per fresh agent with a handoff (stop past ~120k context), no agent waits on a game job (`chain.ts` runs queues, `verdict.ts` reads them, agents only for FAIL/HOLLOW), Sonnet for mechanical work and Opus only for RE/root cause/design, one final report per agent (`AGENTS.md` Rules, "Token discipline").
 - Rodney wants every avenue tried, including binary patches and DLL hooks.
 - Mark claims as verified, community-reported, or inferred, and confirm inferred ones in the disassembly or by measurement.
