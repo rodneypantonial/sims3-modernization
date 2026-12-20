@@ -87,3 +87,5 @@ function main(): void {
 }
 
 if (import.meta.main) main();
+// mutant: ["failed task value changed", "if (v === 0) failed.push(k)", "if (v === 1) failed.push(k)"]
+// mutant: ["negative counted as saved", "else if (v < 0) neg++", "else if (v < 0) pos++"]

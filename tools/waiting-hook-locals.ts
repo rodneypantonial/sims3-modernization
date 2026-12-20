@@ -71,3 +71,8 @@ if (process.argv[1]?.endsWith('waiting-hook-locals.ts')) {
     console.log(v.length ? `${v.length} violation(s)` : 'ok'); process.exit(v.length ? 1 : 0);
   }
 }
+// mutant: ["own class allowed", "(^|[<,])Ts3Fixes\\.", "(^|[<,])Ts3FixesX\\."]
+// mutant: ["delegate allowed", "(Predicate|Func|", "(PredicateX|Func|"]
+// mutant: ["enumerator allowed", "/Enumerator/.test(t)", "/EnumeratorX/.test(t)"]
+// mutant: ["allow lines dropped", "if (m) allow.push", "if (false) allow.push"]
+// mutant: ["comments kept", "raw.replace(/#.*/, '')", "raw"]

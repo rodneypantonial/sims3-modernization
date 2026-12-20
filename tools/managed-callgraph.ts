@@ -1340,3 +1340,7 @@ else if (cmd === 'hostdata') {
 } else if (cmd === 'bindkeys') {
   for (const k of bindKeys()) console.log(`${k.hash}\t${k.id}\t${k.key}`);
 } else if (cmd !== 'lib') console.log('usage: build | query <method>... | def <type>... | callers <method> | overrides <method>... | subtypes <type>... | dispatch [--csv out] | hostdata [--out f] | bindkeys | --self-check');
+// mutant: ["2-byte form dropped", "(x & 0xc0) === 0x80", "(x & 0xc0) === 0x81"]
+// mutant: ["4-byte shift", "(b[p + 2] << 8)", "(b[p + 2] << 7)"]
+// mutant: ["switch table skipped", "p += 4 + 4 * b.readUInt32LE(p)", "p += 4"]
+// mutant: ["token size", "out.push({ op, tok: b.readUInt32LE(p), at }); p += 4;", "out.push({ op, tok: b.readUInt32LE(p), at }); p += 3;"]
