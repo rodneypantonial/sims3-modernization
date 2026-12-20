@@ -10598,6 +10598,12 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 | I-869-3 | handoff clouding-gap-forced | `NpcParty` cleanup refreshes the active household's map tags and closes the player's invitations, so the command never ends a party | static read: IL of `NpcParty` cleanup | none (refused in code) | n/a | n/a | static only, live check open |
 | I-869-4 | handoff clouding-gap-forced | A guest still on the lot gets a new visit at its next room or lot change (`VisitSituation.Create`) | static read: IL of `Sim.LotChanged` and `Sim.RoomChanged` | live polls after the clear | `listed` 0 and `guests_on_lot` 0 on every poll | a visit comes back with the guest gone | static only, live check open |
 
+## 872. gap2 rerun5: claims-tied control refused near a household Sim (2026-12-20, docs/405 §24; built, NOT RUN)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-872-1 | 405 §24 | The rerun4 claims-tied control (lot ...2890) was refused `near a household Sim` because a household Sim (Nick, Vita or Holly Alto, autonomy off) moved within 250 m of the lot, likely the Monday 06:00 work/school carpool; the guard (CldNear, CloudedCensus.cs:50/398) is correct | farnpc accepted ...2890 at 02:37:26 (kHouseholdNear passed), control refused at 02:38:01; household positions cut in the queue log line, so who moved is unknown | gap2-claims-tied rerun5 (clock Saturday 06:00, household_where step 21, control maxS 180) | control takes ...2890 with no `near a household Sim` refusal | refused again with household_where showing no household Sim within 250 m | inferred |
+
 ## 871. Held far Sim without placeholder and its home page-in (2026-12-20, docs/405 §23; built, NOT RUN)
 
 | Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
