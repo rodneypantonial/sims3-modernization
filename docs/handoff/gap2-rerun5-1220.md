@@ -1,3 +1,13 @@
+# gap2 rerun5: agent 6, builds + queue done (2026-12-20)
+
+DONE (commit d529f9588): reprostep selftest ok; EA builds ts3fixes.package.gap2-rerun5-1220-ea169 + ts3agent.package.gap2-rerun5-1220-ea169
+(build dir build-r5/, copies in game-copy/), builds.ts add (lineage gap2-rerun5-ea169), refs-resolve-check 0/0/0/0 vs assemblies-ea169 (plugin:
+`--src mods/ts3agent/src --game game-copy/assemblies-ea169 <dir with Ts3Agent.dll>`; without --src it flags a ts3fixes source line, false positive).
+Queue clouding-gap2-rerun5-1220 (4 jobs): gateBranch lane, new pins, festival season=[1-5] + regexCase, golive wakes>=6 held=0min forbid + regexCases,
+claims-tied unloaddesimhomewake unchanged; dry run exit 0 (WARNs only: runtime-joined formats, as rerun4). fix-ledger, docs/51 §872, docs/405 §24, PLAN.
+LEFT: selftest-all (TS3_REF_DIR=<wt>\game-copy\assemblies-ea169), gate (confirm stamp main repo probe-out/gate/bugfix__gap2-rerun5-1220.json),
+push, chain, autoshare, rc4-ea-handoff top line, PR #3. build-r5/ is untracked scratch output (not committed).
+
 # gap2 rerun5: agent 5 stopped at context cap (2026-12-20)
 
 DONE (repros.json only, commit "repro edits"): far-away-sv: 9 NPC homes (added 0x6C11001D738A2AE0, 0x6C11001C59069580, 0x6C11001B93EA3970:
