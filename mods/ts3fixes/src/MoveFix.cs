@@ -260,6 +260,44 @@ namespace Ts3Fixes
             return true;
         }
 
+        // ---- save-safe frame of MvfModelHook.ApplyHook (SaveHold, docs/1016 §20): Apply sleeps, so the frame keeps a token, not the MvfCtx.
+        sealed class MvfSlot { public MvfCtx C, Prev; }
+
+        static long MvfApplyStart(object self, Household src, Dictionary<ISimDescription, bool> srcList, Dictionary<ISimDescription, bool> tgtList, Lot tgtLot,
+            bool autoMove, bool srcActive, bool sell)
+        {
+            MvfSlot k = new MvfSlot();
+            try { k.C = MvfBegin(self, src, srcList, tgtList, tgtLot, autoMove, srcActive, sell); }
+            catch (Exception) { sMvfErrors++; k.C = null; }
+            return SaveHold.Put(k);
+        }
+        static bool MvfApplyHas(long h) { MvfSlot k = SaveHold.Get<MvfSlot>(h); return k != null && k.C != null; }
+        static void MvfApplyEnter(long h)
+        {
+            MvfSlot k = SaveHold.Get<MvfSlot>(h);
+            if (k == null) return;
+            k.Prev = sMvfCtx;
+            if (k.C != null) sMvfCtx = k.C;
+        }
+        // finally path: restores the context (a token lost to a load: the context is gone with the old process state, clear it); a failed Apply drops the token
+        static void MvfApplyLeave(long h, bool ok)
+        {
+            MvfSlot k = SaveHold.Get<MvfSlot>(h);
+            sMvfCtx = k != null ? k.Prev : null;
+            if (!ok) SaveHold.Drop(h);
+        }
+        static void MvfApplyKick(long h)
+        {
+            try
+            {
+                MvfSlot k = SaveHold.Get<MvfSlot>(h);
+                if (k != null && k.C != null) MvfKickOut(k.C);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sMvfErrors++; }
+            finally { SaveHold.Drop(h); }
+        }
+
         // ---- hooks -----------------------------------------------------------------------------------------------------
         // Derives from EA's base class for its protected fields; `this` is the GameplayMovingModel.
         public class MvfModelHook : GameEntryMovingModel
@@ -267,17 +305,18 @@ namespace Ts3Fixes
             public void ApplyHook()
             {
                 object self = this;
-                MvfCtx prev = sMvfCtx, c = null;
-                try { c = MvfBegin(self, mSourceHousehold, mSourceSimList, mTargetSimList, mTargetLot, mAutoMove, mSourceHouseholdActive, mSellHome && SourceIsActiveHousehold()); }
-                catch (Exception) { sMvfErrors++; c = null; }
-                try { if (c != null && mSellHome && SourceIsActiveHousehold() && MvfKeepBio(mTargetHouseholdDescription, mSourceHouseholdDescription)) mTargetHouseholdDescription = mSourceHouseholdDescription; }
-                catch (Exception) { sMvfErrors++; }
-                if (c != null) sMvfCtx = c;
-                try { MvfApplyOrig(); }
-                finally { sMvfCtx = prev; }
-                try { if (c != null) MvfKickOut(c); }
-                catch (ResetException) { throw; }
-                catch (Exception) { sMvfErrors++; }
+                long h = MvfApplyStart(self, mSourceHousehold, mSourceSimList, mTargetSimList, mTargetLot, mAutoMove, mSourceHouseholdActive, mSellHome && SourceIsActiveHousehold());
+                bool ok = false;
+                try
+                {
+                    try { if (MvfApplyHas(h) && mSellHome && SourceIsActiveHousehold() && MvfKeepBio(mTargetHouseholdDescription, mSourceHouseholdDescription)) mTargetHouseholdDescription = mSourceHouseholdDescription; }
+                    catch (Exception) { sMvfErrors++; }
+                    MvfApplyEnter(h);
+                    MvfApplyOrig();
+                    ok = true;
+                }
+                finally { MvfApplyLeave(h, ok); }
+                MvfApplyKick(h);
             }
             public void MvfApplyOrig() { } // receives GameplayMovingModel.Apply's original header
 
