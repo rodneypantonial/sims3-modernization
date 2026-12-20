@@ -745,7 +745,7 @@ async function selfCheck() {
   const lk = mkdtempSync(join(tmpdir(), 'selftest-all-lk-'));
   try {
     const me = (extra: string[], env: Record<string, string>, only = 'tools/registry.ts') => new Promise<{ code: number | null; out: string }>(res => {
-      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', '--no-compile', '--timing', ...extra], { cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
+      const c = track(spawn(process.execPath, [join(ROOT, 'tools', 'selftest-all.ts'), '--only', only, '--no-pure', '--no-compile', '--timing', ...extra], { windowsHide: true, cwd: ROOT, env: { ...CHILD_ENV, SELFTEST_SHARED_DIR: lk, ...env } }));   // tracked: a failing ok() exits, the exit handler kills the tree
       let out = ''; c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => res({ code, out }));
     });
     const holder = JSON.stringify({ pid: process.pid, worktree: 'selfcheck-holder', check: 'x', start: new Date().toISOString() });
@@ -807,9 +807,9 @@ async function selfCheck() {
     ok(/^SELFTEST-CLOCK: pure test used the clock: Date\.now/m.test(tc.out), `trap in a child process: ${tc.out.slice(0, 200)}`);
     // a child spawned with a from-scratch env (no NODE_OPTIONS) is trapped too: spawnSync, execFileSync and async spawn
     const fresh = (how: string) => `const cp = require('node:child_process'); const o = { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, stdio: 'ignore' }; ${how}`;
-    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
-    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
-    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], o)`)], 30, { trap: true });
+    const fs1 = await run(['-e', fresh(`cp.spawnSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
+    const fs2 = await run(['-e', fresh(`cp.execFileSync(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
+    const fs3 = await run(['-e', fresh(`cp.spawn(process.execPath, ['-e', 'Date.now()'], { ...(o) })`)], 30, { trap: true });
     ok([fs1, fs2, fs3].every(r => /^SELFTEST-CLOCK: .*Date\.now/m.test(r.out)), `trap survives a fresh child env: ${[fs1, fs2, fs3].map(r => r.out.slice(0, 60)).join(' | ')}`);
     ok(!/SELFTEST-CLOCK/.test(tn.out) && !/SELFTEST-CLOCK/.test(tp.out), `no clock / no trap: no hit (${tn.out.slice(0, 100)} | ${tp.out.slice(0, 100)})`);
   } finally { rmSync(lk, { recursive: true, force: true }); }
@@ -1087,7 +1087,7 @@ async function main() {
   for (const f of unlisted) console.log(`  UNLISTED ${f}`);
   console.log(`total ${((Date.now() - t0) / 1000).toFixed(1)} s (own run ${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   try {
-    const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).trim();
+    const git = (...a: string[]) => execFileSync('git', ['-C', ROOT, ...a], { windowsHide: true, encoding: 'utf8' }).trim();
     writeStamp(sharedDir(ROOT), { sha: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), worktree: ROOT.replaceAll('\\', '/').split('/').pop()!, mode: values.changed || values.failed ? 'changed' : values.only?.length ? 'only' : carry ? 'carried' : 'full', ...(incremental ? { scope: 'incremental' as const, baseSha: scopeInfo?.baseSha } : {}), carriedFrom: carry?.from, base: values.changed || values.failed ? base : undefined, dirty: git('status', '--porcelain', '--untracked-files=no') !== '', ci: !!values.ci, pass: counts.PASS, fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, skip: counts.SKIP, failed: notPass, durationS: Math.round((Date.now() - t1) / 1000), pureViolations: clockUse, pureN: nPure, slowN: nSlow, timingN: checks.length - nPure - nSlow, timing: deferred.length ? 'deferred' : 'run', deferred, at: new Date().toISOString(), selected: sel.length });
   } catch { /* no git: no stamp */ }
   // a carried stamp counts the carried checks as PASS (each passed on the ancestor tree, none can see the diff) and lists the reruns

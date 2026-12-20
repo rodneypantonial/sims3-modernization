@@ -72,7 +72,7 @@ export async function scan(path: string): Promise<Scan> {
 }
 
 function git(cwd: string, args: string[]): string {
-  try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+  try { return execFileSync('git', args, { windowsHide: true, cwd, encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 }
 
 export function render(s: Scan, g: { branch: string; head: string; worktrees: number; recent: string[] }, now = new Date()): string {

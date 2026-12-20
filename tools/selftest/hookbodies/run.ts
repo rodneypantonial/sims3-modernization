@@ -377,7 +377,7 @@ export function parseAllow(text: string, ref?: string): Map<string, string> {
 }
 
 function git(args: string[], input?: string): string {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', input, maxBuffer: 512 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
+  return execFileSync('git', args, { windowsHide: true, cwd: ROOT, encoding: 'utf8', input, maxBuffer: 512 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'] });
 }
 
 function baseSources(ref: string): string[] {
