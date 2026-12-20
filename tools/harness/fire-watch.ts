@@ -53,7 +53,7 @@ export async function fireWatch(a: FwArgs, io: FwIO): Promise<{ ok: true; result
     ticks.push(tk); n++;
     if (io.now() - t0 >= maxMs) break;
     if (outAt(ticks, settle) !== null) break;
-    await io.sleep(every);
+    await io.sleep(every); // selftest-pure-ok: injected io.sleep, not the clock
   }
   return { ok: true, result: { round: a.round, arm: a.arm, phase: a.phase ?? 'watch', outAt: outAt(ticks, settle), capped: outAt(ticks, settle) === null && a.phase !== 'start', ticks } };
 }
