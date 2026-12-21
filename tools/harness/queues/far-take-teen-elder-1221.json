@@ -6,6 +6,44 @@
   "rewind": "off",
   "independentJobs": true,
   "regexCases": {
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedA, kCloudedSaveComplete, kCloudedZ",
+        "ts3fixes: settings on: kCloudedSaveComplete"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedSaveCompleteX, kCloudedZ",
+        "ts3fixes: settings on: kCloudedBornUrns"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ",
+        "ts3fixes: settings on: kCloudedRecloud"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloudX, kCloudedZ",
+        "ts3fixes: settings on: kCloudedBornUrns"
+      ]
+    },
+    "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": {
+      "match": [
+        "save-report: kind=game carried=0 pagedin=3 sims=90>90 r=0",
+        "save-report: kind=game carried=12 pagedin=0 sims=90>90 r=0"
+      ],
+      "noMatch": [
+        "save-report: kind=game carried=0 pagedin=0 sims=90>90 r=0"
+      ]
+    },
+    "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": {
+      "match": [
+        "save-barrier: native net fired n=1 (a barrier bug",
+        "recloud: FAIL threw NullReferenceException: x"
+      ],
+      "noMatch": [
+        "recloud: recloud out lot=0x7D6F001A00D62480 objects=251"
+      ]
+    },
     "cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: ": {
       "match": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: a Sim uses Chair: npc (retry)"
