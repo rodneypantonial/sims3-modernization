@@ -37,6 +37,8 @@ export type Record_ = { feature: string; kind: string; result: 'proven' | 'not-p
 
 // ---------------------------------------------------------------- gain declaration
 const NEED: Record<Gain['kind'], string[]> = { counter: ['counter'], crash: ['repro'], memory: ['metric'], timing: ['metric'], offload: ['metric'], none: ['why'] };
+// mutant: ["unknown gain kind passes", "if (!NEED[g.kind]) return [`unknown gain kind", "if (false) return [`unknown gain kind"]
+// mutant: ["missing gain field passes", ".filter(k => !(g as any)[k])", ".filter(k => false)"]
 export function gainProblems(g: Gain | undefined): string[] {
   if (!g) return ['no gain'];
   if (!NEED[g.kind]) return [`unknown gain kind ${g.kind}`];
@@ -44,7 +46,11 @@ export function gainProblems(g: Gain | undefined): string[] {
 }
 
 // ---------------------------------------------------------------- judges (pure)
+// mutant: ["median off by one", "return s.length % 2 ? s[m] :", "return s.length % 2 ? s[m - 1] :"]
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// mutant: ["counter >= off by one", "m[2] === '>=' ? v >= x", "m[2] === '>=' ? v > x"]
+// mutant: ["counter <= inverted", ": m[2] === '<=' ? v <= x", ": m[2] === '<=' ? v >= x"]
+// mutant: ["bad clause accepted", "if (!m) throw new Error(`bad counter clause", "if (!m) continue; if (false) throw new Error(`bad counter clause"]
 export function evalRequire(expr: string, c: Record<string, number>, n = 1): { ok: boolean; zeroable: string[] } {
   let ok = true; const zeroable: string[] = [];
   for (const cl of expr.replace(/\{n\}/g, String(n)).split(',')) {
@@ -57,6 +63,25 @@ export function evalRequire(expr: string, c: Record<string, number>, n = 1): { o
   return { ok, zeroable };
 }
 export type Judged = { result: 'proven' | 'not-proven'; why: string };
+// mutant: ["incomplete gain judged", "if (bad.length) return { result: 'not-proven', why: `gain incomplete", "if (false) return { result: 'not-proven', why: `gain incomplete"]
+// mutant: ["gain kind none proven", "if (g.kind === 'none') return no(", "if (false) return no("]
+// mutant: ["no on-run proven", "if (!on.length) return no('no on-run');", "if (false) return no('no on-run');"]
+// mutant: ["on-run counters not checked", "if (!evalRequire(g.counter!, x.counters ?? {}, g.min ?? 1).ok) return", "if (false) return"]
+// mutant: ["offZero ignored", "if (g.offZero) for", "if (false) for"]
+// mutant: ["crash never-bit inverted", "if (!off.some(x => x.result !== 'pass'))", "if (off.some(x => x.result !== 'pass'))"]
+// mutant: ["crash cleanRuns off by one", "if (on.length < need ||", "if (on.length < need - 1 ||"]
+// mutant: ["crash failing on-run allowed", "|| on.some(x => x.result !== 'pass')) return no(`need", ") return no(`need"]
+// mutant: ["one ABBA pair enough", "if (pairs.length < 2)", "if (pairs.length < 1)"]
+// mutant: ["offload moved not needed", "if (!r.moved) return no(", "if (false) return no("]
+// mutant: ["offload loss inverted", "return loss <= (g.maxLossPct ?? 2) ?", "return loss > (g.maxLossPct ?? 2) ?"]
+// mutant: ["offload loss boundary off by one", "return loss <= (g.maxLossPct ?? 2) ?", "return loss < (g.maxLossPct ?? 2) ?"]
+// mutant: ["same sign not needed", "if (!d.every(x => x < 0))", "if (!d.some(x => x < 0))"]
+// mutant: ["zero delta counts as a gain", "if (!d.every(x => x < 0))", "if (!d.every(x => x <= 0))"]
+// mutant: ["memory minDelta ignored", "g.kind === 'memory' ? (g.minDelta ?? (", "g.kind === 'memory' ? (undefined ?? ("]
+// mutant: ["timing minDeltaPct ignored", "(g.minDeltaPct ?? 0) * median(offs) / 100 || 2 * spread", "2 * spread"]
+// mutant: ["memory without floor judged", "if (floor === undefined) return no(", "if (false) return no("]
+// mutant: ["floor boundary off by one", "return -md > floor ?", "return -md >= floor ?"]
+// mutant: ["delta sign inverted", "return -md > floor ?", "return md > floor ?"]
 export function judgeGain(g: Gain, r: Runs): Judged {
   const bad = gainProblems(g); if (bad.length) return { result: 'not-proven', why: `gain incomplete: ${bad.join(', ')}` };
   const no = (why: string): Judged => ({ result: 'not-proven', why });
@@ -98,6 +123,15 @@ const buildOf = (name: string) => (JSON.parse(readFileSync(join(ROOT, 'docs', 'd
 // ---------------------------------------------------------------- carry (item B)
 export type CarryIn = { map: FeatureMap; feature: string; files: string[]; added: string[]; sharedLines: string[]; depFiles: string[]; sameCommit?: boolean; sameDigest?: boolean };
 export type CarryOut = { verdict: 'CARRY' | 'CARRIED-WITH-DEP-CHANGE' | 'NO-CARRY'; why: string };
+// mutant: ["carry with no map entry", "if (!f) return { verdict: 'NO-CARRY', why: 'no map entry", "if (false) return { verdict: 'NO-CARRY', why: 'no map entry"]
+// mutant: ["carry with no gain", "if (gainProblems(f.gain as Gain | undefined).includes('no gain')) return", "if (false) return"]
+// mutant: ["same commit always", "if (i.sameCommit) return", "if (true) return"]
+// mutant: ["digest carries native features", "if (i.sameDigest && !f.native?.length && f.paths", "if (i.sameDigest && f.paths"]
+// mutant: ["digest carries any path", "&& f.paths.every(p => p.startsWith('mods/ts3fixes/'))) return", ") return"]
+// mutant: ["carry when feature code changed", "if (hit) return { verdict: 'NO-CARRY'", "if (false) return { verdict: 'NO-CARRY'"]
+// mutant: ["shared lines ignored", "changedFeatures(i.map, i.files, i.sharedLines)", "changedFeatures(i.map, i.files, [])"]
+// mutant: ["added files ignored", "if (add.length) return", "if (false) return"]
+// mutant: ["missing deps check", "if (dep.length) return { verdict: 'CARRIED-WITH-DEP-CHANGE'", "if (false) return { verdict: 'CARRIED-WITH-DEP-CHANGE'"]
 export function carryCheck(i: CarryIn): CarryOut {
   const f = i.map.features[i.feature];
   if (!f) return { verdict: 'NO-CARRY', why: 'no map entry (fail closed)' };
@@ -118,6 +152,9 @@ function resolveRevOrBuild(x: string): { rev: string; digest?: string; name: str
   if (b) { if (!b.commit) throw new Error(`build ${x} has no commit`); return { rev: b.commit, digest: b.srcDigest, name: x }; }
   return { rev: x, name: x };
 }
+// mutant: ["carryRange drops deps", "sharedLines, depFiles: files,", "sharedLines, depFiles: [],"]
+// mutant: ["carryRange same commit always", "sameCommit: A === B", "sameCommit: true"]
+// mutant: ["digest match without digests", "sameDigest: !!a.digest && a.digest === b.digest", "sameDigest: a.digest === b.digest"]
 export function carryRange(map: FeatureMap, feature: string, from: string, to: string): CarryOut {
   const a = resolveRevOrBuild(from), b = resolveRevOrBuild(to), A = git('rev-parse', a.rev).trim(), B = git('rev-parse', b.rev).trim();
   const range = `${A}..${B}`, files = git('diff', '--name-only', range).split('\n').filter(Boolean);
@@ -128,6 +165,10 @@ export function carryRange(map: FeatureMap, feature: string, from: string, to: s
 
 // ---------------------------------------------------------------- check
 export type Finding = { level: 'FAIL' | 'WARN'; msg: string };
+// mutant: ["no gain only WARN", "if (p.includes('no gain')) F(`feature", "if (p.includes('no gain')) W(`feature"]
+// mutant: ["map-less verified id passes", "if (!o.map.features[s.id]) { F(", "if (false) { F("]
+// mutant: ["verified not-proven passes", "else if (r.result !== 'proven') F(", "else if (false) F("]
+// mutant: ["baseline ratchet open", "if (!mapped.has(k) && !o.baseline.includes(k)) F(", "if (false) F("]
 export function checkAll(o: { map: FeatureMap; verified: any[]; records: Record<string, Record_ | undefined>; defaultOff: string[]; baseline: string[] }): Finding[] {
   const out: Finding[] = [], F = (msg: string) => out.push({ level: 'FAIL', msg }), W = (msg: string) => out.push({ level: 'WARN', msg });
   for (const [id, f] of Object.entries(o.map.features)) {
@@ -152,6 +193,8 @@ export function addedSwitches(instDiff: string, iniDiff: string): string[] {
   const k = [...iniDiff.matchAll(/^\+\s*(\w+)\s*=/gm)].map(m => m[1]);
   return [...t, ...k];
 }
+// mutant: ["unproven new switch passes", "if (!r || r.result !== 'proven') out.push", "if (r && r.result !== 'proven') out.push"]
+// mutant: ["unmapped new switch passes", "if (!hit) { out.push(", "if (!hit) { continue; out.push("]
 export function diffNeeds(map: FeatureMap, names: string[], records: Record<string, Record_ | undefined>): string[] {
   const out: string[] = [];
   for (const n of names) {
@@ -166,6 +209,20 @@ export function diffNeeds(map: FeatureMap, names: string[], records: Record<stri
 // ---------------------------------------------------------------- cli
 function records(map: FeatureMap) { return Object.fromEntries(Object.keys(map.features).map(f => [f, loadRecord(f)])); }
 function arg(a: string[], k: string) { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; }
+// mutant: ["check exit flipped", "process.exit(fails || (a.includes('--strict') && f.length) ? 1 : 0);", "process.exit(fails || (a.includes('--strict') && f.length) ? 0 : 1);"]
+// mutant: ["check --strict ignored", "(a.includes('--strict') && f.length)", "(false && f.length)"]
+// mutant: ["carry with no record", "if (!rec || rec.result !== 'proven') { console.log(`NO-CARRY", "if (rec && rec.result !== 'proven') { console.log(`NO-CARRY"]
+// mutant: ["carry with a not-proven record", "if (!rec || rec.result !== 'proven') { console.log(`NO-CARRY", "if (!rec) { console.log(`NO-CARRY"]
+// mutant: ["NO-CARRY record exit 0", "'no proven record'}`); process.exit(1); }", "'no proven record'}`); process.exit(0); }"]
+// mutant: ["carry exit flipped", "process.exit(c.verdict === 'NO-CARRY' ? 1 : 0);", "process.exit(c.verdict === 'NO-CARRY' ? 0 : 1);"]
+// mutant: ["no-deps WARN dropped", "!(map.features[feat] as any)?.deps ? ' (WARN", "false ? ' (WARN"]
+// mutant: ["carry writes a NO-CARRY", "if (c.verdict !== 'NO-CARRY' && rec && a.includes('--write'))", "if (rec && a.includes('--write'))"]
+// mutant: ["sync takes a not-proven record", "if (!rec || rec.result !== 'proven' || s.status === 'blocked'", "if (!rec || s.status === 'blocked'"]
+// mutant: ["sync touches blocked", "|| s.status === 'blocked' || s.status === 'verified') continue;", "|| s.status === 'verified') continue;"]
+// mutant: ["sync not skipping records without build/commit", "if (!rec.build && !rec.commit) {", "if (false) {"]
+// mutant: ["sync verifies NO-CARRY", "if (c.verdict === 'CARRY') { s.status = 'verified'", "if (true) { s.status = 'verified'"]
+// mutant: ["sync verifies a dep change", "if (c.verdict === 'CARRY') { s.status = 'verified'", "if (c.verdict !== 'NO-CARRY') { s.status = 'verified'"]
+// mutant: ["sync dry run writes", "if (a.includes('--write') && n) writeFileSync(VERIFIED", "if (n) writeFileSync(VERIFIED"]
 async function main(a: string[]) {
   const cmd = a[0], map = loadMap();
   if (cmd === 'check') {
@@ -294,7 +351,73 @@ function selfTest() {
   assert.equal(diffNeeds(map, ['kNew'], {}).length, 1);
   assert.match(diffNeeds(map, ['kX'], {})[0], /returned OFF/);
   assert.equal(diffNeeds(map, ['kX'], { x: rec('proven') }).length, 0);
+  // boundaries and paths the mutation run (2026-12-21) found unguarded
+  assert.deepEqual(gainProblems({ kind: 'bogus' as any }), ['unknown gain kind bogus']);
+  assert.equal(judgeGain({ kind: 'none', why: 'x' }, ab([90, 90], [100, 100])).result, 'not-proven');      // none never proven, even with a gain in the numbers
+  assert.equal(judgeGain(o, { ...ab([102, 102], [100, 100]), moved: true }).result, 'proven');            // a loss of exactly maxLossPct is allowed
+  assert.equal(judgeGain(o, { ...ab([100, 103, 110], [100, 100, 100]), moved: true }).result, 'not-proven');   // odd count: median = middle delta (3%)
+  assert.equal(judgeGain(m, ab([90, 100, 90], [100, 100, 100])).result, 'not-proven');                    // a 0 pair is no improvement
+  assert.equal(judgeGain({ kind: 'memory', metric: 'x', minDelta: 5 }, ab([90, 91], [100, 100])).result, 'proven');
+  assert.equal(judgeGain({ kind: 'memory', metric: 'x', minDelta: 10 }, ab([90, 90], [100, 100])).result, 'not-proven');   // at the floor is not beyond it
+  const map2: FeatureMap = { ...map, features: { ...map.features, fxn: { what: 'g', paths: ['mods/ts3fixes/src/G.cs'], native: ['g'], rare: [], gain: { kind: 'counter', counter: 'c>=1' } } as any } };
+  assert.equal(carryCheck({ ...ci({ files: ['mods/ts3fixes/src/G.cs'], sameDigest: true }), map: map2, feature: 'fxn' }).verdict, 'NO-CARRY');   // digest skips native parts
+  assert.match(diffNeeds({ ...map, features: { x: map.features.x } }, ['kNew'], {})[0], /no feature map entry/);
+  cliSelfTest();
   console.log('switch-evidence self-test ok');
+}
+
+// CLI end to end in a throwaway git repo: carry / sync / check verdicts, exit codes and what they write. This file is copied into
+// <tmp>/tools (so a mutant under test is the copy), release-check.ts is re-exported from the real tree; history c1 -> c2 changes
+// n/x.cpp, the deps file n/helper.cpp and the ts3fixes file of fx. No clock: carry --write runs only on a NO-CARRY.
+function cliSelfTest() {
+  const fs = process.getBuiltinModule('node:fs'), cp = process.getBuiltinModule('node:child_process'), os = process.getBuiltinModule('node:os'), url = process.getBuiltinModule('node:url');
+  const T = fs.mkdtempSync(join(os.tmpdir(), 'swev-'));
+  try {
+    const w = (p: string, t: string) => { fs.mkdirSync(join(T, p, '..'), { recursive: true }); fs.writeFileSync(join(T, p), t); };
+    const g = (...x: string[]) => cp.execFileSync('git', ['-C', T, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', '-c', 'init.defaultBranch=main', ...x], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    w('package.json', '{"type":"module"}\n');
+    w('tools/switch-evidence.ts', readFileSync(import.meta.filename, 'utf8'));
+    w('tools/release-check.ts', `export * from ${JSON.stringify(url.pathToFileURL(join(ROOT, 'tools', 'release-check.ts')).href)};\n`);
+    for (const f of ['n/x.cpp', 'n/y.cpp', 'n/d.cpp', 'n/helper.cpp', 'n/q.cpp', 'n/nb.cpp', 'n/yb.cpp', 'n/norec.cpp', 'mods/ts3fixes/src/F.cs']) w(f, 'v1\n');
+    g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'c1'); const c1 = g('rev-parse', 'HEAD');
+    for (const f of ['n/x.cpp', 'n/helper.cpp', 'mods/ts3fixes/src/F.cs']) w(f, 'v2\n');
+    g('commit', '-q', '-a', '-m', 'c2');
+    const cnt = { kind: 'counter', counter: 'c>=1' }, feat = (p: string, extra = {}) => ({ what: p, paths: [`n/${p}.cpp`], rare: [], gain: cnt, ...extra });
+    const fmap = { releases: {}, shared: [], groups: {}, features: { x: feat('x', { deps: ['n/helper.cpp'] }), y: feat('y'), d: feat('d', { deps: ['n/helper.cpp'] }), q: feat('q'), nb: feat('nb'),
+      yb: feat('yb'), norec: feat('norec'), fx: { what: 'fx', paths: ['mods/ts3fixes/src/F.cs'], rare: [], gain: cnt }, inc: { what: 'i', paths: [], rare: [], gain: { kind: 'timing' } } } };
+    w('tools/harness/feature-repros.json', JSON.stringify(fmap));
+    w('docs/data/builds.json', JSON.stringify({ builds: [{ name: 'b1', commit: c1 }] }));
+    const R = (f: string, result: string, extra: object = { build: 'b1' }) => w(`docs/data/evidence/${f}.json`, JSON.stringify({ feature: f, kind: 'counter', result, why: '', time: '', ...extra }));
+    for (const f of ['x', 'y', 'd', 'fx', 'yb']) R(f, 'proven');
+    R('q', 'not-proven'); R('nb', 'proven', {});
+    w('docs/data/verified-switches.json', JSON.stringify({ switches: [...['x', 'y', 'd', 'fx', 'q', 'nb', 'norec'].map(id => ({ id, status: 'unverified' })), { id: 'yb', status: 'blocked' }] }));
+    w('mods/ts3fixes/src/Instantiator.cs', '// no tunables\n');
+    const cli = (...x: string[]) => { const r = cp.spawnSync(process.execPath, [join(T, 'tools', 'switch-evidence.ts'), ...x], { cwd: T, encoding: 'utf8', windowsHide: true }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+    const has = (r: { code: number | null; out: string }, code: number, re: RegExp, what: string) => assert.ok(r.code === code && re.test(r.out), `${what}: exit ${r.code}: ${r.out.slice(-600)}`);
+    // carry
+    has(cli('carry', 'norec', '--to', 'HEAD', '--from', c1), 1, /^NO-CARRY norec: no proven record/m, 'carry with no record = NO-CARRY exit 1');
+    has(cli('carry', 'q', '--to', 'HEAD'), 1, /^NO-CARRY q: record is not-proven/m, 'carry with a not-proven record = NO-CARRY exit 1');
+    has(cli('carry', 'x', '--to', 'HEAD'), 1, /^NO-CARRY x: changed: n\/x\.cpp/m, 'feature code changed = NO-CARRY exit 1');
+    has(cli('carry', 'y', '--to', 'HEAD'), 0, /^CARRY y: .*WARN: feature has no deps list/m, 'unchanged = CARRY exit 0, no deps list warned');
+    has(cli('carry', 'd', '--to', 'HEAD'), 0, /^CARRIED-WITH-DEP-CHANGE d: dep changed: n\/helper\.cpp/m, 'deps file changed = CARRIED-WITH-DEP-CHANGE exit 0');
+    has(cli('carry', 'fx', '--to', 'HEAD'), 1, /^NO-CARRY fx: changed/m, 'ts3fixes feature changed, builds without srcDigest = NO-CARRY');
+    const X = join(T, 'docs/data/evidence/x.json'), x0 = readFileSync(X, 'utf8');
+    has(cli('carry', 'x', '--to', 'HEAD', '--write'), 1, /^NO-CARRY x/m, 'carry --write on a NO-CARRY');
+    assert.equal(readFileSync(X, 'utf8'), x0, 'a NO-CARRY never writes the record');
+    // sync
+    const V = join(T, 'docs/data/verified-switches.json'), v0 = readFileSync(V, 'utf8');
+    has(cli('sync'), 0, /^sync: 1 to verified \(dry run\)/m, 'sync dry run');
+    assert.equal(readFileSync(V, 'utf8'), v0, 'a dry-run sync does not write');
+    const s = cli('sync', '--write');
+    has(s, 0, /^nb: record has no build or commit, cannot carry/m, 'sync skips a record without build/commit');
+    const st = Object.fromEntries(JSON.parse(readFileSync(V, 'utf8')).switches.map((x: any) => [x.id, x.status]));
+    assert.deepEqual(st, { x: 'unverified', y: 'verified', d: 'unverified', fx: 'unverified', q: 'unverified', nb: 'unverified', norec: 'unverified', yb: 'blocked' }, `sync --write: ${s.out}`);
+    // check
+    has(cli('check'), 0, /^switch-evidence check: 0 FAIL, 1 WARN/m, 'check with WARNs only = exit 0');
+    has(cli('check', '--strict'), 1, /^WARN feature inc: gain\.metric missing/m, 'check --strict with a WARN = exit 1');
+    w('tools/harness/feature-repros.json', JSON.stringify({ ...fmap, features: { ...fmap.features, nog: { what: 'n', paths: [], rare: [] } } }));
+    has(cli('check'), 1, /^FAIL feature nog: no gain declaration/m, 'check with a FAIL = exit 1');
+  } finally { fs.rmSync(T, { recursive: true, force: true }); }
 }
 
 if (import.meta.main) { const a = process.argv.slice(2); if (a.includes('--self-test') || a.includes('--self-check')) selfTest(); else main(a); }
