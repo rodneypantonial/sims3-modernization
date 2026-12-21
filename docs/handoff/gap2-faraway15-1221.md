@@ -1,47 +1,42 @@
 # Handoff gap2-faraway15-1221 (2026-12-21, EA laptop)
 
-WIP, not proven: no completed selftest, no gate, nothing pushed, no chain, no PR #3 post.
+Rerun14 causes are read from its logs. A is changed in the repro (not run in a game), B is a mod problem and NOT fixed.
+No selftest-all, mutants, gate, push, chain, propagate or PR #3 post yet.
 
-Rerun14 HOLLOW at 13:42:01 in a recloud_free step. Verified in code: the refusal comes from the agent test command `situation_clear`
-(SituationClearHandlers.cs: `lot.Household == null`), not from ts3fixes. The lot it refuses is the lot of the blocking NPC's situation,
-not the home. The text "unknown scope" there means only "no household on the lot". The command ends VisitSituation only.
-Inferred: the blocker is a GoHereWithSituation on a community lot, as in the 12-19 line in the recloud-free.ts self-check.
-The rerun14 situation type and `found` were NOT read (log-lines.ts hourly limit).
+## Cause A: repro (verified in the log)
+`recloud refused lot=0x6C11001C82372890: a Sim a running situation names routes to the lot: sim=Buster Clavell route=near (retry) |
+GroupingSituation {"errors":0,"lot":"28 Hour Wellness Gym",...,"found":0`
+- Type GroupingSituation, not GoHereWithSituation (that was the earlier guess). `found` is 0 in every line shown (output capped at 40).
+  The refusal text (no household on the lot) is from the first handoff; the 900/300 character cut hid it here.
+- He blocked all six homes of the list, 13:40:12 to 13:40:54, so another home does not help. The repro must stop his route.
+- recloud-free.ts: cancel his queue (never a household name), 2x per home, then rotate. The wait after a cancel is now 1 s, not 6 s:
+  the situation runs on and may push a new route, and the 5 s keep memo is only read for a Sim that still routes.
+- Not proven: that he stops routing long enough. If rerun15 still shows him, the repro has to end the GroupingSituation (agent handler,
+  new agent build; refuse when a participant is household, selected or unknown scope).
+- Open: one route "crosses" all six homes. RtCrossesOp also holds on an unreadable route (RtHeld), and its reason is not logged for
+  this op. Cheap next step: add `held=` + sRtHeld to the DhKeeps refusal, CloudedRecloud.cs:839 (the trigger line already has it).
 
-Change: recloud-free.ts cancels the queue of the routing non-household NPC (2x per home), then rotates. Only when `found` is 0 and
-the only refusal is "lot: unknown scope (no household)". recloud-free.ts --self-check OK. Queue clouding-gap2-rerun15-faraway-1221
-(same pins as rerun14, gateWaived), dry run printed its plan.
+## Cause B: our mod (line and passes verified, mechanism inferred from code)
+`lot-limit: queued-take-out lot=0x6C11001AF257C5D0 ms=67607 limit-ms=60000 end=refused`, next line `recloud retries=5 waited-ms=67607`
+- Fed by born-second-pass. Each try is about 10 s (`stage=facts objects=175 ms=10311.2`, then `ms=10378.8`): the sliced walk, CloudedRecloud.cs:1456.
+- Try 1 cancels Jovan Vargas, try 2 Cornelia Goth, each answers "route cancel in flight 1 (retry)". Later tries were past the 40-line cap.
+- RcStep (CloudedRecloud.cs:2780) counts walk time as waiting, so 60 s is about 5 tries, and each try finds another passing NPC.
+- The end is safe: the lot stays loaded. It costs repeated walks, cancelled NPC queues and a held slot. Not noise; allow rule unchanged.
 
-Next:
-1. `node tools/harness/log-lines.ts --job gap2-far-away --match "recloud_free blocked"`: if rerun14 has found >= 1, this change does
-   not fire and the condition must change first.
-2. Same tool, `--match "lot-limit:"`: rerun14 ALSO failed on one never-allowed `lot-limit:` line (not needed-load). Cause unknown, not
-   covered by this change, and it can fail rerun15 again. RtCrossesOp (7689d3859) was aimed at one such line in rerun13.
-3. One `node tools/selftest-all.ts --max-hours 3` on the final tree, 0 FAIL. The earlier run was stopped before any result.
-4. Push to dev with notes, chain from the main checkout --after gapa2-lights11-1221 (or the cancel-first-rerun3 chain if it exists
-   by then; only its worktree bugfix/cancel-first-rerun3-1221 was seen), propagate.ts add, PR #3 post.
+### Fix design (not built)
+1. CloudedRecloud.cs:1556: when RcRouteClear answers "route cancel in flight", do not end the try. Leave the try/catch block, then
+   `yield return false` and call RcRouteClear again each step until it answers null or another refusal, at most kRtCeilingUs (2 s,
+   RecloudCore.cs:918) plus one step. RouteStep then clears a near route or fades a reach route with no new walk.
+2. After that wait run RcStale(id, vector, swGen) and the household check again. A changed lot or household scope refuses as now.
+   Check first: sRcRouters is filled in RcFacts (CloudedRecloud.cs:455-468); a Sim that starts routing during the 2 s is not in it.
+   Rebuild the routers without the full walk, or show that the later end checks catch it.
+3. Only for the stepped (sliced) path; the one-call path keeps the retry. "desim in flight" keeps the 60 s retry.
+4. Switch: new, default on, for example `cloudedrecloudroutewait`. Off = today's retry. Counters: waits, waits that cleared, waits that
+   ended in a refusal (reserve slots in docs/registry.md first).
+5. Tests: recloudtrigger shape check + mutants (no stale check after the wait, no 2 s bound), householdexempt site pin, docs/416 8c with
+   static review and pre-mortem. Do not raise kRetryMs and do not allow the line in the queue.
 
-Base: d5f6ff605 (three commits after 32be3f68f, not on dev when checked).
-
-## Agent 2 (2026-12-21 22:36, context cap): static checks only, no code change
-Replaces the open points above:
-- The rerun14 logs are NOT in the main probe-out/queue. log-lines.ts without `--dir` reads 0 files there, and that is not "0 lines".
-  One combined query from the main checkout (30 calls per hour shared by all agents, limit was still full; first slot about 22:42):
-  `node tools/harness/log-lines.ts --dir .claude/worktrees/gap2-faraway14-1221/probe-out/queue --job gap2-far-away --match "recloud_free (blocked|cleared|transient|tied)|lot-limit:|recloud retries="`
-  It answers both open causes: `found` and `listed_types` of the blocker, and the kind, lot and ms of the lot-limit line.
-- Still unknown: both rerun14 causes. The GoHereWithSituation blocker stays inferred.
-- Verified: HEAD contains 7689d3859, 32be3f68f and d5f6ff605. rerun14 and rerun15 pin ts3fixes.package.gap2-faraway14-1221-ea169,
-  registered by the faraway14 lane as the build of 7689d3859. The pinReason text still names rerun7b (old text, not the pin).
-- Verified in code: the forbidden regex also matches `load` (over 15 s of live page-in, CloudedSliced.cs SpiStep), `take-out`,
-  `play-load` and `queued-take-out` (60 s of "in flight" answers, CloudedRecloud.cs RcStep). Read the kind before choosing a fix:
-  `queued-take-out`: read the `recloud route-cancel` / `refused` lines of that lot next.
-  `load`: compare gapb-liveness-farwake4-1220.md (noise) and gap2-rerun7-1220.md (our bug); rerun14 was marked noise high.
-- Verified in code: DhKeeps refuses while a situation names the Sim and its route is near. The queue cancel can end the route, it does
-  not end the situation, which may push a new route. Only a game run can prove it.
-- Gate: base 32be3f68f is an ancestor and has a gate note (refs/notes/gates). d5f6ff605 has none. The branch has no PLAN.md line and
-  no fix-ledger line for this fix yet; gate check 3 wants both.
-- The selftest scope guard refused `gate-check.ts --run-mutants tools/harness/recloud-free.ts` for this agent type. Not run.
-  The two new `// mutant:` lines have no record: ts3-merger on a fold branch, or Rodney decides.
-- recloud-free.ts --self-check OK. Not done: selftest-all, gate, push, chain, propagate, PR #3 post.
-- Chains seen 22:30: gapa2-timestatue7-rerun7-1221 (pid 25112), then gapa2-lights11-1221 (pid 29684). Check track.ts again.
-- Plain `git fetch dev` says "Repository not found": use the credential helper form.
+## Next
+1. Lane builder: cause B, new ts3fixes build, repin rerun15. The current pin (gap2-faraway14-1221-ea169) can fail on B again.
+2. ts3-merger: selftest-all, mutants of recloud-free.ts, gate, push, chain, propagate.ts, PR #3 post.
+Base 32be3f68f is gated; d5f6ff605 has no gate note. Logs: log-lines.ts needs `--dir .claude/worktrees/gap2-faraway14-1221/probe-out/queue`.

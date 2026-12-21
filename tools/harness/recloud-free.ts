@@ -10,8 +10,8 @@
 //   "recloud: REFUSED busy with X" (another re-cloud holds the single slot): wait 1 s and ask again until maxS, then hollow naming X.
 //   A clear situation_clear refuses (the blocker's lot or Sim is household or unknown scope) on a "recloud:a,b,.." list: that home goes
 //   last and the next one is asked, each home once; a single lot, or every home refused, is hollow naming each refusal.
-//   Except a routing NPC whose situation is no visit on a lot without household (GoHereWithSituation on a community lot, line of
-//   12-19): situation_clear has nothing to end, so its queue is cancelled (never a household_where name), 2x per home, then rotate.
+//   Except a routing NPC whose situation is no visit on a lot without household (GoHereWithSituation or GroupingSituation on a
+//   community lot, lines of 12-19 and 12-21): situation_clear has nothing to end, so its queue is cancelled (never a household_where name), 2x per home, then rotate.
 //   clearKept (a control step, after the tie under test is cleared): "a household lives here (desim kept: keep X; ...)" where X's
 //   last "desimrefs: kept" line names a situation is cleared as a route blocker (X's visit, situation_clear refuses household);
 //   without clearKept that refusal is the answer under test (gap2-claims-tied 12-19: Erin's visit kept host Jamie Jolina).
@@ -122,7 +122,7 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
         const r = `situation_clear refused: ${JSON.stringify(p.result.refused_why)} ${JSON.stringify(p.result.errors_what)}`;
         const lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1];
         // a routing NPC whose situation is no visit and sits on a lot nobody lives on (gap2-far-away 12-19: GoHereWithSituation on
-        // a community lot; rerun14 12-21 had the same refusal, its situation type was not read): situation_clear has nothing to end, so its queue is cancelled like a tied
+        // a community lot; rerun14 12-21: GroupingSituation at a gym, found 0, one Sim blocked all homes): situation_clear has nothing to end, so its queue is cancelled like a tied
         // Sim's and the home asked again, CANCEL_TRIES per home, then it goes last. A household name is never cancelled.
         const noHh = ROUTES.test(last) && p.result.found === 0 && p.result.errors === 0 && p.result.refused_why?.every((w: string) => w === 'lot: unknown scope (no household)');
         // mutant: ["a routing NPC on a community lot is never cancelled", "noHh && (cancels.get(lot!) ?? 0) < CANCEL_TRIES", "false"]
@@ -134,7 +134,8 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
           if (!c?.ok) return hollow(`${last}; cancel_interactions: ${c?.error}`);
           cancels.set(lot!, (cancels.get(lot!) ?? 0) + 1);
           io.out(`recloud_free routing: ${last} | ${at.type} on a lot without household, queue cancelled (${cancels.get(lot!)})`);
-          await io.sleep(KEEP_MEMO_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
+          // the situation runs on and may push a new route: ask soon. The keep memo is read only for a Sim that still routes
+          await io.sleep(PARTY_MS); // selftest-pure-ok: injected clock, the self-check passes a fake one
           continue;
         }
         if (!lot || !rotate(lot, r)) return hollow(skipped.length ? `every home blocked: ${[...skipped, `${lot} ${r}`].join('; ')}` : r);
@@ -214,6 +215,10 @@ async function selfCheck() {
   const cancelled = (c: any[]) => c.filter(k => !('poll' in k) && !('lot' in k));
   x = await run([goHere, out2], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
   assert.equal(x.r.result, out2, 'the routing NPC stopped: the home goes out'); assert.deepEqual(cancelled(x.calls), [{ sim: 'Miraj Alvi' }]); assert.ok(x.calls.every(c => c.poll || !('lot' in c)), 'no situation ended');
+  // real lines, gap2-far-away rerun14 12-21: a group outing at a gym, found 0; asked again before the group pushes a new route
+  const buster = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Buster Clavell route=near (retry)`, keptB = 'ts3fixes: desimrefs: kept sim=Buster Clavell situation=GroupingSituation lot=0x6C11001D27D24720 home=0\n';
+  x = await run([buster, out], { op: `recloud:${L},${L2}`, log: keptB, clear: { ...comm, listed_types: ['GroupingSituation'] }, accept: any });
+  assert.equal(x.r.result, out); assert.deepEqual(cancelled(x.calls), [{ sim: 'Buster Clavell' }]); assert.ok(x.asked[1] - x.asked[0] < 5000, 'asked again soon after the cancel');
   x = await run([goHere], { op: `recloud:${L},${L2}`, log: keptG, clear: comm, accept: any });
   assert.match(x.r.error!, /^hollow: every home blocked: 0x6C11001CBF267060 situation_clear refused: \["lot: unknown scope \(no household\)"\]/); assert.equal(x.ops.length, 4, 'two cancels, then each home once'); assert.equal(cancelled(x.calls).length, 2);
   x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'one lot: no other home'); assert.equal(cancelled(x.calls).length, 2);
