@@ -30,3 +30,10 @@ State: code done, compiles for EA169, unloaddesim selftest and mutants green. No
 
 ## Gate base
 203c6529e is gated; 84e918d3f (faraway15) was not when the first handoff was written.
+
+## Done 2026-12-22 (fourth pass, mechanical part)
+- recloud selftest full: 203/203 mutants, wiring 44; two pins updated for RcOutTry (b25287b4c): the one-call-op regex and the queued-take-out mutation (it now replaces the LimitHit text; before, it hit the new UhRefused LimitLot call and was not caught). Same checks. recloudtrigger 184 killed, householdexempt 139/139.
+- Package ts3fixes.package.far-claims-tied-rerun13-1222-ea169 sha256 eb3f2ddf73b9bd088e1e98c94e5eec8edc8dde6812f379246f74dbfe7d51de25, 0 unresolved (EA169 and default refs), builds.json row (lineage bugfix-far-claims-tied-wake-1221, not repinned).
+- Queue tools/harness/queues/far-claims-tied-rerun13-1222.json (gateBranch this branch): dry run and test-audit clean; the 3 regex WARN lines (search budget) are the same as rerun12. Counters 9678/9679 and the refusal-release line are in the note as reported values only (no queue key for non-required values). Step 23 asks the tied lot again: refused for 10 min only if step 18 released takes of that lot (none expected).
+- Docs: docs/405 §30, docs/51 I-871-3/4, PLAN.md, fix ledger, mutation records. In-game unproven; class FFD200F68991EE10 unknown; 5 min real-time stale rule is a known limit.
+- Left: merger (selftest-all, gate --base 203c6529e, push, fold, chain). Runs alive: none. The old waitfor/monitor watchers have ended.
