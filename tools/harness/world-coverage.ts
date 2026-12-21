@@ -187,14 +187,15 @@ export function gather(root: string, o: { queues?: string[]; withQueues?: string
   const scanSrc = join(root, 'tools', 'clouded-world-scan.ts');
   const rules = existsSync(scanSrc) ? ruleFeatures(readFileSync(scanSrc, 'utf8')) : [];
   const qdir = join(root, 'tools', 'harness', 'queues');
-  const qids = [...new Set([...(o.queues?.length ? o.queues : defaultQueues(existsSync(qdir) ? readdirSync(qdir) : [])), ...(o.withQueues ?? [])])].sort();   // --with: coverage is a set property, a queue under audit joins the set
+  const qids = [...new Set([...(o.queues?.length ? o.queues : defaultQueues([qdir, join(qdir, 'archive')].flatMap(d => existsSync(d) ? readdirSync(d) : []))), ...(o.withQueues ?? [])])].sort();   // --with: coverage is a set property, a queue under audit joins the set
   const reproPath = join(root, 'tools', 'harness', 'repros.json');
   const repros: any[] = existsSync(reproPath) ? readJson(reproPath) : [];
-  const queues = qids.filter(q => existsSync(join(qdir, q + '.json'))).map(q => ({ id: q, jobs: readJson(join(qdir, q + '.json')).jobs ?? [] }));
+  const qfile = (q: string) => [join(qdir, q + '.json'), join(qdir, 'archive', q + '.json')].find(existsSync) ?? '';   // finished queues live in archive/
+  const queues = qids.filter(q => qfile(q)).map(q => ({ id: q, jobs: readJson(qfile(q)).jobs ?? [] }));
   const cfgPath = join(data, 'world-coverage-config.json');
   const mech: Mech = existsSync(cfgPath) ? (readJson(cfgPath).mechanics ?? {}) : {};
   const ids = new Set<string>(repros.map(r => r.id));
-  const known = (id: string) => ids.has(id) || existsSync(join(qdir, id + '.json'));
+  const known = (id: string) => ids.has(id) || !!qfile(id);
   return { scans: scans.map(p => p.slice(root.length + 1).replace(/\\/g, '/')), queues: qids, table: buildTable(rows, !!o.gapClasses), rules, swept: sweptOf(queues, sweepWorlds(repros)), mech, known };
 }
 
