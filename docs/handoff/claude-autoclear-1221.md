@@ -42,7 +42,7 @@ rodneypantonial/claude-autoclear (public, free name). Stop at ~110k tokens with 
 ## Static review (2026-12-21, ts3-rule-reviewer, [verified] by reading the diff and a dry export)
 PASS at 899cf23300; three minors fixed in the next commit (unmeasured price wording in README and trim-context skill, a private path in a hook comment that ships). Export: guard 0 hits, 6 checks ok, `claude plugin test` 39/39 on the exported session-handoff tree.
 
-## Pre-mortem
+## Pre-mortem list (pre-mortem)
 - A later source edit leaks a project word into a shipped file: export refuses on any guard or BANNED hit and names file and kind, never the text.
 - Hooks change behaviour in the Sims repo: config defaults equal the old values; the size guard enforces only when .claude/claude-autoclear.json exists.
 - Public repo drifts from source: it is regenerated only by tools/export-plugins.ts --push; hand edits are overwritten.
