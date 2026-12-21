@@ -283706,10 +283706,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 0
+          "hour": 0,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "0:00 the next day again: EA's kick can run late (hour 1.49 after the first jump), ChangeSeason then re-arms the FestivalTNS alarm and the lot answers festival notice pending; this day's 8:00 notice and window pass"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). 0:00 the next day again: EA's kick can run late (hour 1.49 after the first jump), ChangeSeason then re-arms the FestivalTNS alarm and the lot answers festival notice pending; this day's 8:00 notice and window pass"
       },
       {
         "cmd": "test_env",
@@ -283717,10 +283718,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 3
+          "hour": 3,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
         "cmd": "test_env",
@@ -283728,10 +283730,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 23
+          "hour": 23,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
@@ -283951,10 +283954,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 0
+          "hour": 0,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "clock to 0:00 next day (notice and open hours past)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). clock to 0:00 next day (notice and open hours past)"
       },
       {
         "cmd": "test_env",
@@ -283962,10 +283966,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 0
+          "hour": 0,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
       },
       {
         "cmd": "test_env",
@@ -283973,10 +283978,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 3
+          "hour": 3,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
         "cmd": "test_env",
@@ -283984,10 +283990,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 23
+          "hour": 23,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
@@ -284036,10 +284043,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 12
+          "hour": 12,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). clock to 12:00: inside the festival window (fix arm: festival-due ... window pages the lot in at the lead hour)"
       },
       {
         "cmd": "reflect_call",
@@ -284077,10 +284085,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 0
+          "hour": 0,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "clock to 0:00 next day"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). clock to 0:00 next day"
       },
       {
         "cmd": "test_env",
@@ -284088,10 +284097,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 0
+          "hour": 0,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
       },
       {
         "cmd": "test_env",
@@ -284099,10 +284109,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 3
+          "hour": 3,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
       },
       {
         "cmd": "test_env",
@@ -284110,10 +284121,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 23
+          "hour": 23,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
+        "note": "gap2-rerun12: season keep (an hour-only fixed test_env forces summer and restarts the season: day 0 targets Construction, kick pending again at 0:00, rerun10 HOLLOW). gap2-rerun8b: clock to ~23:36, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA 3:00 kick re-arms the FestivalTNS notice (rerun7: recloud refused festival notice pending); after the close the notice has fired and the window is shut. test_env hour like the 3:00 jump (venue_hours jump failed in rerun8: Central Park has no Lot.GetHoursOfOperation, festival hours come from the festival marker)"
       },
       {
         "cmd": "reflect_call",
