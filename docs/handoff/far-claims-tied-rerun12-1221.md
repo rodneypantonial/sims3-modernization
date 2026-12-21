@@ -1,13 +1,11 @@
-# far-claims-tied rerun12 handoff (2026-12-21)
+# far-claims-tied rerun12 handoff (2026-12-21, second update)
 
-Done (WIP commit on bugfix/far-claims-tied-wake-1221): rerun11 HOLLOW root cause and fix, docs/405 §29.
-- UnloadDesimCore.VisitorOut + 3 selftest cases; FarTake sUhFrom (take lot) replaces sUhHomeOut at the take; FarSimT4 Ft4Frame sets wasOut once CbIndex(from) >= 0; source pin in tools/selftest/unloaddesim/run.ts.
-- `node tools/selftest/unloaddesim/run.ts` pass (124 checks). `--mutate`: 115 killed in the first run; the full run was not read to the end: rerun it and record with gate-check --record-mutation.
+Done on bugfix/far-claims-tied-wake-1221 (pushed to dev):
+- 832c2cc11: visitor-out fix (docs/405 §29).
+- 18e46c702: ts3fixes `ts3fixes.package.claims-tied-visitor-1221-ea169` (sha256 0f9f441b50e3..., tuning d4546417f53c, EA 1.69 refs, staged in game-copy), registered with lineage bugfix-far-claims-tied-wake-1221 (auto-repin: 0 queues moved). Queue tools/harness/queues/far-claims-tied-rerun12-1221.json (dry run clean; repro far-claims-tied-sv turns unloaddesimhomewake ON, logRequire reads wake-home=True; gateWaived removed). Fix-ledger row, docs/405 §29 header, PLAN line 1.
+- selftest-all incremental: 217 PASS, 0 FAIL (73 TIMING deferred). Mutants unloaddesim: 115 killed, 0 survived, recorded with gate-check --record-mutation.
 
-Open (next agent):
-1. Build ts3fixes for EA 1.69 like 28824759c; register `ts3fixes.package.claims-tied-visitor-1221-ea169` with `builds.ts register --lineage bugfix-far-claims-tied-wake-1221`; stage in game-copy.
-2. Queue tools/harness/queues/far-claims-tied-rerun12-1221.json: copy rerun11, repin fixesPackage, gateBranch; dry-run.
-3. fix-ledger row; `node tools/selftest-all.ts` 0 FAIL.
-4. `node <main>/tools/harness/gate-check.ts --branch bugfix/far-claims-tied-wake-1221 --base 0ccaaf3c5`.
-5. Push to dev; chain.ts start far-claims-tied-rerun12-1221 --after <newest probe-out/queue/chain-*.log>; one autoshare (pattern C:\ts3wt\_selftest-logs\start-slot4-1221g.cjs).
-6. PR #3 comment (rodneypantonial/sims3-modernization-dev issue 3): cause + fix + rerun12.
+Open:
+1. gate-check: first run hit my own 25 min timeout while waiting for the shared selftest lock (gate-check gap2-rerun7-1220 held it). Rerun started detached, log probe-out/claims-visitor-gate2.log (main checkout). Read its verdict; never restart while it runs (exit 4).
+2. On PASS: `node tools/harness/chain.ts start far-claims-tied-rerun12-1221 --after gap2-faraway-rerun12-1221 --after gapa2-timestatue7-rerun5-1221 tools/harness/queues/far-claims-tied-rerun12-1221.json` from this worktree (check first for a newer chain, e.g. a savematrix rerun), plus one autoshare (pattern C:\ts3wt\_selftest-logs\start-slot4-1221g.cjs).
+3. PR #3 comment (rodneypantonial/sims3-modernization-dev issue 3, GH_TOKEN="$PERSONAL_GITHUB_TOKEN"): cause + fix + rerun12.
