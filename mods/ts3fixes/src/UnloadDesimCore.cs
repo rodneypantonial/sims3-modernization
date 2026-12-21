@@ -128,6 +128,11 @@ namespace Ts3Fixes
         // waits for a real out -> in (rerun5 loop guard).
         // mutant: ["home wake: a take from the home itself counts as out","return homeId != 0 && fromId != homeId;","return homeId != 0;"]
         public static bool VisitorTake(ulong homeId, ulong fromId) { return homeId != 0 && fromId != homeId; }
+        // gap2-rerun12 (claims-tied rerun11 12-21: Gus Hart taken as a visitor from a lot whose re-cloud was still in flight, woken
+        // the next frame at his home, walked back, and his arrival cancelled the re-cloud: first-arrive-deferred): a visitor take
+        // counts as "was out" only once the lot it was taken from is out (clouded), not at the take.
+        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut;","return visitor;"]
+        public static bool VisitorOut(bool visitor, bool fromOut) { return visitor && fromOut; }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the

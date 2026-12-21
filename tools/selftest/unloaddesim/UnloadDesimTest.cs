@@ -294,6 +294,9 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
         Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
         Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");
+        Eq(false, UnloadDesimCore.VisitorOut(true, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
+        Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
+        Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

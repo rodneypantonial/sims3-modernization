@@ -45,6 +45,7 @@ namespace Ts3Fixes
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
         static readonly Dictionary<ulong, bool> sUhHomeOut = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib/System   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
+        static readonly Dictionary<ulong, ulong> sUhFrom = new Dictionary<ulong, ulong>();   // gap2-rerun12: held visitor takes -> the lot taken from (counts as out once that lot is out)
 
         static bool UhOn() { return UhGate() == 0; }
 
@@ -216,7 +217,7 @@ namespace Ts3Fixes
                         ulong from = t.L != null ? t.L.LotId : t.Lot;
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
-                        if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhHomeOut[t.Id] = true;   // gap2-rerun7: unloaddesimhomewake may wake it once its home is in
+                        if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;   // gap2-rerun7/12: unloaddesimhomewake may wake it once the take lot is out and its home is in
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);
@@ -237,6 +238,7 @@ namespace Ts3Fixes
             sUhTakes.Clear();
             sUhNoPh.Clear();
             sUhHomeOut.Clear();
+            sUhFrom.Clear();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }

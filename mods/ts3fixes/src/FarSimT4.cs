@@ -124,7 +124,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id);
             }
         }
 
@@ -266,6 +266,8 @@ namespace Ts3Fixes
                         ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
                         bool hOut = hid != 0 && CbIndex(hid) >= 0;
                         if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
+                        ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
+                        if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }
                         if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
                         else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                     }
@@ -273,7 +275,7 @@ namespace Ts3Fixes
                     if (k < 0 || (k == T4.KNear && !near)) continue;
                     if (k == T4.KNear) { near = false; sFt4NearUs = us; }
                     if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
-                    if (hw) { sUhHomeOut.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
+                    if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                 }
