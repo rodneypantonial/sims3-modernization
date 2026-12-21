@@ -11,7 +11,7 @@
 // label keeps the counts. same: no name may be fewer than under that label (more is only reported: the game went on). lost (a control): answers
 // "lost=yes" when under half of the labelled objects are left, else "lost=no"; the repro judges it with mustMatch.
 //   node tools/harness/lot-check.ts --self-test
-// mutant: ["a missing object passes", "const miss = fewer(was, now),", "const miss: string[] = [],"]
+// mutant: ["a missing object passes", "const miss = fewer(wasF, nowF),", "const miss: string[] = [],"]
 // mutant: ["an empty lot not counted", "filter(n => !n).length", "filter(n => n < 0).length"]
 // mutant: ["a second mailbox on a lot passes", "dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];", "dup: [string, number][] = [];"]
 // mutant: ["a mailbox without its script passes", "const lost = pairs ? Object.keys(now.names).filter(k => k.endsWith(NO_SCRIPT)) : [];", "const lost: string[] = [];"]
