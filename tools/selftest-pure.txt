@@ -242,6 +242,8 @@ tools/x86-len.ts
 .claude/hooks/night-ask-guard.ts SLOW
 .claude/hooks/night-window.ts PURE
 .claude/hooks/selftest-scope-guard.ts PURE
+.claude/hooks/rule-review-stamp.ts PURE
+tools/hh-lint.ts PURE
 tools/apex-address-map.ts SLOW
 tools/autonomy-entry-list.ts SLOW
 tools/autonomy-tier2.ts SLOW

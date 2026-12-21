@@ -158,6 +158,11 @@
             "type": "command",
             "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/ledger-row-stop.ts\"",
             "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/rule-review-stamp.ts\"",
+            "timeout": 10
           }
         ]
       }
@@ -169,6 +174,17 @@
           {
             "type": "command",
             "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/auto-handoff.ts\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/rule-review-stamp.ts\"",
             "timeout": 10
           }
         ]

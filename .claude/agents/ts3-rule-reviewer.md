@@ -35,3 +35,5 @@ Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 le
 - New index/cache/map/list is leak-free and size-counted; no fixed-size arrays tied to a 2048 m world.
 - New periodic or event code does no sim-state work while paused, in CAS, Buy/Build, Edit Town, load screens or the menu.
 - No extra data stored in saves; a fix for bad saved state has a load-time cleanup.
+## Verdict line (merge gate, rules-to-code L7)
+Your LAST line is exactly `VERDICT: PASS sha=<head sha you reviewed>` (no BLOCKER/MAJOR finding) or `VERDICT: FAIL sha=<head sha>`. `.claude/hooks/rule-review-stamp.ts` records it as `probe-out/gate/<sha>.review.json`; `gate-check.ts --full-timing` row `review` needs a PASS for the branch head.
