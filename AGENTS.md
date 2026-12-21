@@ -7,6 +7,7 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 1. `PLAN.md`: "Resume here" (state, results, open items) and "Next, in order". It is the source of truth; docs can be older.
 2. `CLAUDE.md`: goal, hard constraints (32-bit exe, single-threaded sim), tooling.
 3. The doc for the area you touch (`docs/04-re-findings.md` for findings, `docs/15-native-patches.md` for ts3native, `mods/ts3fixes/README.md` for the player mod, `docs/TESTING.md` before any game run, `docs/BUILD.md` before building).
+4. Claude Code: set up the claude-autoclear plugins first, see `docs/CONTRIBUTING-AGENTS.md` ("Claude Code setup").
 
 ## Rules
 - **Detached long-running work goes through `node tools/harness/detach.ts --out <file> [--cwd <dir>] -- <cmd> [args...]`** (outside the claude process tree, hidden window, prints the pid); the hook `.claude/hooks/selftest-scope-guard.ts` refuses a bare `Win32_Process` Create or `Start-Process` without a hidden window. Detached children get `GH_TOKEN` = `PERSONAL_GITHUB_TOKEN` (read from the user registry when the WMI env lacks it; `GITHUB_TOKEN` is dropped, never the PostNord token), so scripts that push to `dev` or post to PR #3 can be detached (Rodney 2026-12-20).

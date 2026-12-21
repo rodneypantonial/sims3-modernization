@@ -57,7 +57,7 @@
       ],
       [
         "agent scratch folder",
-        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news|selftest-scope-guard|no-switch-off|night-window|chain-attention|ledger-row-stop|config)\\.ts$)"
+        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|pr3-news|selftest-scope-guard|no-switch-off|night-window|chain-attention|ledger-row-stop|config)\\.ts$)"
       ]
     ]
   },
@@ -264,6 +264,30 @@
         [
           ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
           ""
+        ],
+        [
+          "\\r?\\n    \"SessionEnd\": \\[[^]*?\\r?\\n    \\],",
+          ""
+        ],
+        [
+          "\\r?\\n    \"PostToolUse\": \\[[^]*?\\r?\\n    \\],",
+          ""
+        ],
+        [
+          ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"Write\\|Edit\\|Bash\\|PowerShell\",\\r?\\n        \"hooks\": \\[\\r?\\n          \\{[^}]*handoff-size-guard[^}]*\\}\\r?\\n        \\]\\r?\\n      \\}",
+          ""
+        ],
+        [
+          "\\{\\r?\\n *\"type\": \"command\",\\r?\\n *\"command\": \"[^\\n]*auto-handoff[^\\n]*\\r?\\n *\"timeout\": \\d+\\r?\\n *\\},\\r?\\n *",
+          ""
+        ],
+        [
+          "\"ts3-local\": \\{\\r?\\n      \"source\": \\{[^}]*\\}\\r?\\n    \\}",
+          "\"claude-autoclear\": {\n      \"source\": {\n        \"source\": \"github\",\n        \"repo\": \"rodneypantonial/claude-autoclear\"\n      }\n    }"
+        ],
+        [
+          "\"auto-clear@ts3-local\": true",
+          "\"session-handoff@claude-autoclear\": true,\n    \"context-trim@claude-autoclear\": true,\n    \"lean-agent@claude-autoclear\": true"
         ]
       ]
     },
@@ -272,6 +296,10 @@
       "replace": [
         [
           "^ *'[.]claude/hooks/night-ask-guard[.]ts': \\['--self-check'\\],\\r?\\n",
+          ""
+        ],
+        [
+          "^ *'[.]claude/hooks/auto-handoff[.]ts': \\['--self-check'\\],\\r?\\n",
           ""
         ]
       ]
@@ -303,6 +331,10 @@
       "replace": [
         [
           "^tools/ci/.*\\r?\\n",
+          ""
+        ],
+        [
+          "^[.]claude/hooks/auto-handoff[.]ts SLOW\\r?\\n",
           ""
         ]
       ]

@@ -9,6 +9,7 @@ Read first: `CLAUDE.md` (constraints and tooling), `PLAN.md` ("Resume here" and 
 - Windows 10/11, The Sims 3 Steam edition patched to 1.67. Expansions and stuff packs help (most findings are on Bridgeport, Sunset Valley and Isla Paradiso).
 - Node.js >= 22.18 (scripts run as `node script.ts`, no build step, no npm dependencies).
 - Python 3 with Frida 17 (`pip install frida frida-tools`) for the probe (`tools/probe/ts3probe.py`).
+- Claude Code users: install the claude-autoclear plugins, see `docs/CONTRIBUTING-AGENTS.md` ("Claude Code setup").
 - .NET Framework `csc.exe` (ships with Windows) for `tools/setup/build-fixes.ts` and `tools/harness/build-agent.ts`.
 - Visual Studio 2022 C++ build tools for `native/ts3native/build.cmd` (edit the `vcvars32.bat` path if your edition is not Professional).
 - Optional: Ghidra (`tools/ghidra/run-headless.sh`), x32dbg, REA.
