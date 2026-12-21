@@ -2,7 +2,7 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
-## v0.3.6 (TO-FILL date, contributor release)
+## v0.3.6 (2026-12-21, contributor release)
 
 A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests with fixes for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes that used to skip your own Sims now work for them too. Lot clouding is in the code and stays off. There is no new speed number; the table in the README is from v0.3.1. **Many of the new fixes have no in-game test yet:** see "Tested" below for which ones do.
 
@@ -58,12 +58,12 @@ Most of these also cover your household. The setting names are in the developer 
 - **Dalexlol's checks are their own reports on their own build.** Many of them only forced the fix's decision (with the switch off, then on) and did not play the whole situation. For about half of their smaller fixes (social, food, travel, dating, service and wish fixes) that is all we have.
 - **Seen working in the game:** many of the walking and routing fixes (around furniture, doors, stairs and plants), the mood panel, bunk beds and moving.
 - **Not seen working in the game by anyone:** Evil Sims laughing at fires (`kEvilFireLaugh`), the study buff bonus (`kStudyBuffBonus`), the lifetime wish fixes, the boarding-school, lot-pick and carpool moves, the mausoleum ghost fix, six more wish fixes (tested without the game only), the fire half of the door fix, the fire memory for NPCs, the dish and puddle memory, the service worker walk-off, and the household variants of several fixes. A fix tested without the game may do nothing in the game.
-- **Saving:** per 30 saves, 3 saves failed to finish without mods, 16 with v0.3.5 and 18 with an earlier build of this release; the cause is known (see Known issues). The fire half of the save fix: **PENDING**, not tested in the game yet.
+- **Saving:** per 30 saves, 3 saves failed to finish without mods, 16 with v0.3.5 and 18 with an earlier build of this release; the cause is known (see Known issues). The fire half of the save fix: Not tested in v0.3.6.
 - **Save tests on the final build (Steam 1.67, build `v036rc5d`, repo c3b4b3e957, queue `srm3-rc5d-1220`, 2026-12-20):** the full save matrix passed (saving over, back-to-back, unpaused, in build mode, counters; then a reload with all save changes off, one case, passed). Its second reload (all on) is not in the result line, so it is not claimed. The start-and-play smoke test on the same build also passed.
 - **Unfinished saves on `v036rc5d`:** 30 saves were written (job `srm3-sf-rc5-steam`, PASS only means the 30 saves were written). The game-side counter found 0 failed tasks of ours and 0 of the game's in them, and 3 saves with a failed task of unknown origin. The offline scan of the 30 saves (`srm3-scan.ts`, the measure behind the "3 / 16 / 18 of 30" numbers) was not kept, so there is **PENDING** no like-for-like number. A later scan of the 30 saves (2026-12-20 19:53 PHT, kept as `probe-out/keep/srm3-scan-rc5d-1220.out`) found 3 of 30 with one failed task each (fix-05, fix-07, fix-09). The 30 saves in `game-copy/harness-saves` have file times 13:27:48 to 13:37:20 PHT on 2026-12-20, inside the `srm3-rc5d-1220` run (13:06:40 to 13:40:52 PHT) and after the rc5 run (queue log ended 11:05), so they come from the final candidate by file time. The scan tool's saves folder is not recorded in the output, so that the scan read these 30 files is inferred. Do not read this as "fixed".
 - **Fire put-out reach (`kFireClip`, `kFireClipHh`) and the NPC stall end (`kNpcStallEnd`): not tested.** The two fire-rounds jobs on `v036rc5d` ran and passed, and the fix's code ran (its counters rose), but "passed" only means the rounds ran. The round report (`fire-round-report.ts`) could not be produced: no round data was kept, and run on the saved summaries it says INSUFFICIENT (0 rounds). So there is no on-versus-off result. `kNpcStallEnd` was only read back as on.
-EA app 1.69.47: **TO-FILL** no result yet for the final build. The Privacy-door "shoo" fix (`privacyshoo`) on the EA app: **PENDING**, no result yet.
-- Automatic tests without the game: 634 passed, 0 failed.
+EA app 1.69.47: final EA proof PASS (smoke-ea and showerpeeplan-ea on set `v036final3-1221-ea169`, run on the Lenovo). The Privacy-door "shoo" fix (`privacyshoo`) on the EA app: **PENDING**, no result yet.
+- Automatic tests without the game: 603 passed, 0 failed.
 
 ### Known issues
 
