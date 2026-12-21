@@ -75,3 +75,11 @@ Differs from the design above: `RcRouteClear` is not called again, so there is n
    repro-only and no longer holds: remove it), dry run.
 4. ts3-merger: selftest-all, mutants of recloud-free.ts, gate, push, chain, propagate.ts, PR #3 post.
 Base 32be3f68f is gated; d5f6ff605 has no gate note. Logs: log-lines.ts needs `--dir .claude/worktrees/gap2-faraway14-1221/probe-out/queue`.
+
+## Done after that (2026-12-21, night): replaces the "NOT green" list and "Next" 1-3
+- recloud: the 10th `if (stepped` guard was not lost; 7452da07f moved it into `CloudedCore.RecloudSlicedWalk(stepped, ..)` on purpose. The check
+  now wants 9 plus that call. 203 of 203 mutants caught, the 5 route-wait ones included.
+- recloudtrigger 184 mutants, 0 survived. householdexempt 591 sites, 139 of 139, with the counters in.
+- docs/416 sec. 8c, PLAN.md, fix ledger. ts3fixes.package.gap2-faraway15-1221-ea169 (c0e74178) staged and registered; rerun15 is pinned
+  to it, `gateWaived` removed, dry run ok.
+- Left for the ts3-merger: Next 4. The queue needs the gate record before it runs.
