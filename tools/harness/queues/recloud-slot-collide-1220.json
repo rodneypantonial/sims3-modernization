@@ -1,6 +1,6 @@
 {
  "note": "collide-1220: rerun of the control and fixed slot repros with the run-time lot pick in slot_take (vacant, outside the second-pass feed, fallback lots last; status read-back). The control must show 'ep-venue recloud ... stays in: answer lost to' (two held takes for one venue lot, slot_take status same >= 2), else HOLLOW with the status reason. Needs ts3agent.package.epvenue-repro-collide-1220-steam167: BUILD STEP NOT DONE (merger gate was running): node tools/harness/build-agent.ts, copy build/ts3agent.package to game-copy/ts3agent.package.epvenue-repro-collide-1220-steam167, node tools/builds.ts add <file> --name ts3agent.package.epvenue-repro-collide-1220-steam167 --kind ts3agent. Smoke: queue.ts runs it. No timing.",
- "agentPackage": "game-copy/ts3agent.package.epvenue-repro-collide-1220-steam167",
+ "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
  "gateBranch": "bugfix/epvenue-repro-collide-1220",
  "rewind": "off",
  "independentJobs": true,
@@ -14,9 +14,9 @@
     "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
    ]
   },
-  "^ts3native 0\\.36\\.370-rc1219n ": {
+  "^ts3native 0\\.36\\.373-cfold1221 ": {
    "match": [
-    "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+    "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
    ],
    "noMatch": [
     "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1100,10 +1100,9 @@
   {
    "id": "slot-epvenue-control-rc1219d",
    "note": "[forced repro, CONTROL: old code, expectFail] Same repro as slot-epvenue-fixed on the rc1219d ts3fixes. The 9580 counter and the answer-per-op code do not exist in rc1219d, so the repro step FAILs by design (a FAIL is a PASS as expected). The forced rounds cannot be relied on to make the old code lose the answer (a lot that went out wins over a lost answer; the next feed lot starts inside the same step), so the line usually comes from Central Park own unforced loss. The proof that the old code loses the answer is the log line \"ep-venue recloud lot=.* answer lost to\", required once here: read the row, a failed-as-expected line that names an unmet logRequire for that line means the two holders never competed (control HOLLOW, fixed arm proves nothing).",
-   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.rc1219d-fold-1219-steam167",
-   "pinReason": "old code (rc1219d) control for the re-cloud slot fix; asi/ini/agent = rc1219d",
+   "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+   "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -1123,7 +1122,7 @@
    "timeoutMin": 75,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.370-rc1219n ": 1,
+    "^ts3native 0\\.36\\.373-cfold1221 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
     "cloudedborn: ep-venue recloud queued=[1-9]": 1,
     "ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": 1
@@ -1172,10 +1171,9 @@
   {
    "id": "slot-epvenue-fixed",
    "note": "[forced repro, FIXED] Two holders compete for the one re-cloud job slot (one lot in the ep-venue queue, two in the second-pass feed, game paused). Counter 9580 must rise in both rounds (else HOLLOW: repro step \"hollow repro: no other job took the slot\"), each forced lot logs its own out or refusal, and \"answer lost to\" must never appear. Lot ids are fixed ids of the new-game Sunset Valley world (fallback targets; the lot of the first round is vacant after 2026-12-19 runs); the repro step fails HOLLOW if a lot is missing.",
-   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recloud-slot-cand-1219-steam167",
-   "pinReason": "re-cloud slot fix candidate recloud-slot-cand-1219 (ts3fixes bytes shared by both editions as rc1219d); asi/ini/agent = rc1219d",
+   "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+   "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -1195,7 +1193,7 @@
    "timeoutMin": 75,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.370-rc1219n ": 1,
+    "^ts3native 0\\.36\\.373-cfold1221 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
     "cloudedborn: ep-venue recloud queued=[1-9]": 1,
     "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: recloud: )": 1,

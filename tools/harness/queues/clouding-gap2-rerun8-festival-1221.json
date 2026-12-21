@@ -1,6 +1,6 @@
 {
   "note": "Rerun 8 of gap2-festival only (clouding-gap2-rerun7-1220 job gap2-festival HOLLOW: EA 3:00 kick re-armed FestivalTNS, recloud refused festival notice pending). Repro clouded-festival-sv jumps to the festival close +5 min (venue_hours jump close) before each re-cloud. Same pins as rerun7 (repro-only change). Other rerun7 non-PASS jobs (claims-tied, far-away) triaged separately. Was: Rerun 7 of gap2 (clouding-gap2-rerun6-1220), lane bugfix/gap2-rerun7-1220, docs/405 §26: destroy-gate forced repro (harness op destroygate-probe, test switch dgprobetest set only by the repro patches step, read back by a bad-lot probe step that must answer REFUSED bad lot, not REFUSED test switch of",
-  "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "gateBranch": "bugfix/gap2-rerun7-1220",
   "edition": "ea",
   "rewind": "off",
@@ -14,9 +14,9 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
       ]
     },
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1034,10 +1034,9 @@
     {
       "id": "gap2-festival",
       "note": "Rerun 8: Rerun 7. [forced repro] kCloudedFestivalLots: first game run of repro clouded-festival-sv. Own log lines required as in clouded-festival-followups-1209. HOLLOW if they never appear.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.gap2-rerun7b-1220-ea169",
-      "pinReason": "ts3fixes gap2-rerun7b-1220-ea169 + agent gap2-rerun7-1220-ea169 (EA 1.69 refs): destroygate-probe op (test switch dgprobetest, off unless the destroy-gate repro patches it), claims-tied lot-limit perf fix, tied-where wording; agent TestEnv season keep. Was: ts3fixes + agent gap2-rerun5-1220-ea169 (EA 1.69 refs): homewake wasOut (9587), destroy-gate picked-by-id; ts3fixes gap2-rerun4b-1220-ea169 + agent gap2-rerun4-1220-ea169 (EA 1.69 refs; 4b = catchupplace Fixes.Bind gate fix): recloud-would op, unloaddesimhomewake (off unless the repro patches it); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1057,7 +1056,7 @@
       "timeoutMin": 60,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
         "^ts3fixes: cloudedborn: festival-out lot=0x[0-9A-F]{16} season=[1-5] venue=\\w+Festival open=": 3,
         "^ts3fixes: cloudedborn: festival-due lot=0x[0-9A-F]{16} kick hour=": 2,

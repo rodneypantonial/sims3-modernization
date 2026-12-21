@@ -1,6 +1,6 @@
 {
   "note": "claims-tied only, rerun 12 (12-21): visitor take counts out only once its take lot is out (sUhFrom, UnloadDesimCore.VisitorOut, unloaddesimhomewake ON via repro patch)",
-  "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "gateBranch": "bugfix/far-claims-tied-wake-1221",
   "edition": "ea",
   "rewind": "off",
@@ -14,9 +14,9 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
       ]
     },
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1034,10 +1034,9 @@
     {
       "id": "gap2-claims-tied",
       "note": "Rerun 12 after HOLLOW rerun11 (Gus Hart visitor take woken at home while the take-lot re-cloud was in flight; his arrival cancelled it). Fix docs/405 §29. [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen; unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (logRequire), counter 9584 > 0 by far-wake-home (docs/51 I-871-1). HOLLOW if the own log lines never appear.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.claims-tied-visitor-1221-ea169",
-      "pinReason": "ts3fixes claims-tied-visitor-1221-ea169 (bugfix/far-claims-tied-wake-1221): rerun11 fix, visitor take wakes only once its take lot is out",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1057,7 +1056,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kFarRebuildUnseen(, |$)": 1,

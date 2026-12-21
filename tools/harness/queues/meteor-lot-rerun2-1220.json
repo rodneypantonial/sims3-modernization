@@ -4,13 +4,13 @@
   "rewind": "off",
   "rewindReason": "each repro quits to the main menu and loads the world a second time (mark game, then born game): no rewind snapshot covers both loads",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.meteor-lot-1219b",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "edition": "steam",
   "regexCases": {
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n (x86) loaded",
-        "ts3native 0.36.370-rc1219n 2026-12-11 17:40:00"
+        "ts3native 0.36.373-cfold1221 (x86) loaded",
+        "ts3native 0.36.373-cfold1221 2026-12-11 17:40:00"
       ],
       "noMatch": [
         "ts3native 0.36.337-cc1208wrc7 (x86) loaded",
@@ -294,10 +294,9 @@
       "needs": [
         "cloudableLots"
       ],
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-steam167",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.meteor-evr-quit-1220-steam167",
-      "pinReason": "rc1219d Steam code + world-quit reset of the EP-venue re-cloud state (meteor-evr-quit-1220)",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -321,7 +320,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,

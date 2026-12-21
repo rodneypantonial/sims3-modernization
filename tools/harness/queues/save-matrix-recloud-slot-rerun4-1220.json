@@ -1,14 +1,14 @@
 {
   "note": "save-matrix-recloud-slot-rerun4-1220 (lane savematrix-slot3-1220): rerun of the 2 HOLLOW jobs of save-matrix-recloud-slot-rerun3-1219. Pins as rerun3 (no mod change, same packages). Repro/harness fixes: travel recloud_free asks a single-lot route=near (retry) blocker again each second until maxS (rerun3: Agnes Crumplebottom GoHereWithSituation on no lot after vacate_home, situation_clear refused unknown scope at 9 s); ep-venue page_files mark moved to just before the quit (rerun3: mark ran paused right after Play, 0 pages).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.savematrix-slot2-1219-ea169",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "gateBranch": "bugfix/savematrix-slot3-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -456,9 +456,9 @@
     {
       "id": "sv-travel-in-recloud-slot",
       "note": "[est 22 min] Travel save in the middle of a re-cloud drop: the home world file holds the whole lot.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.gap2-rerun2-1219-ea169",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -479,7 +479,7 @@
         "repro": "clouded-travel-during-pageout-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=(travel|save)\\b": 1,
@@ -532,15 +532,14 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "ts3fixes of lane gap2-rerun2-fixes-1219 (EA 1.69 refs, reused by gap2-faraway-1219 and savematrix-slot-1219, no rebuild); agent, asi and ini as rerun1; agent savematrix-slot2-1219-ea169 reused by savematrix-slot3-1220 (no rebuild)",
       "rerunOf": "save-matrix-recloud-slot-rerun3-1219 sv-travel-in-recloud-slot (hollow: recloud_free ended at once on situation_clear refused for blocker Agnes Crumplebottom, lot-less situation after vacate_home; recloud-free.ts now retries route=near (retry) blockers on a single-lot op up to maxS 240)"
     },
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.gap2-rerun2-1219-ea169",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -561,7 +560,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": 1,
@@ -619,7 +618,6 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "ts3fixes of lane gap2-rerun2-fixes-1219 (EA 1.69 refs, reused by gap2-faraway-1219 and savematrix-slot-1219, no rebuild); agent, asi and ini as rerun1; agent savematrix-slot2-1219-ea169 reused by savematrix-slot3-1220 (no rebuild)",
       "rerunOf": "save-matrix-recloud-slot-rerun3-1219 sv-save-epvenue-pending-slot (hollow: page_files mark ran paused right after Play before any re-cloud wrote a page; mark moved to just before main_menu)"
     }
   ]

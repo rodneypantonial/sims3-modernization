@@ -1,14 +1,14 @@
 {
   "note": "save-matrix-recloud-slot-rerun6-1220 (lane savematrix-slot4-1220): rerun5 HOLLOW: the EpSaveCut fix worked (\"cut by the save, handed again after it\"), but the re-handed busy park retried 19x and ended on its own refusal \"a Sim is on the lot\"; meanwhile slot test kept2 saw no change. Repro now waits (log_match, 600 s) for the park answer before the slot tests; logRequire takes out or the lot's own refusal and requires the cut line.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.savematrix-slot2-1219-ea169",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -474,9 +474,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.savematrix-slot4-1220-ea169",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -497,7 +497,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,
@@ -557,7 +557,6 @@
       "scriptErrorsReport": [
         "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
       ],
-      "pinReason": "ts3fixes of lane savematrix-slot4-1220 (EA 1.69 refs, EpSaveCut fix); agent, asi and ini as rerun4",
       "rerunOf": "save-matrix-recloud-slot-rerun5-1220 sv-save-epvenue-pending-slot (HOLLOW: kept2 no change while the re-handed park retried; out not reached on a busy venue)"
     }
   ]

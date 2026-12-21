@@ -1,14 +1,14 @@
 {
   "note": "RERUN of clouding-worldquit-reset2-1220 (2026-12-20 09:25 HOLLOW: the 0:00 jump left day 0, the festival marker still held the Construction set, season=5 target=2 kick=1 until vanilla 3:00). Repro clouding-worldquit-reset-sv now jumps to 23:00 of day 0 (past the 8-23 window, still day 0, no kick). Branch bugfix/worldquit-reset3-1220, builds reused (repro-only change). Correctness check of lane bugfix/lotlimit-takeout-1220: per-world re-cloud state (EP-venue queue and its in-flight lot, lot-limit take-outs) resets at world quit, repro clouding-worldquit-reset-sv (save, quit, load in one game session). EA 1.69, correctness only. Not in rc4.",
-  "agentPackage": "game-copy/ts3agent.package.gap2-rerun3-1219-ea169",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
   "gateBranch": "bugfix/lotlimit-takeout-1220",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
   "regexCases": {
-    "^ts3native 0\\.36\\.370-rc1219n ": {
+    "^ts3native 0\\.36\\.373-cfold1221 ": {
       "match": [
-        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -308,10 +308,9 @@
     {
       "id": "worldquit-reset3",
       "note": "[forced repro] [est 20 min] Per-world re-cloud state resets at world quit (docs/405 §10.1, EvrReset + audit resets): session 1 new game SV hands the EP venue lot (6272) and saves and quits while its re-cloud waits; session 2 loads that save, in-play trigger off, 6272 must not rise in 150 s. HOLLOW when the lot was never handed or its re-cloud ended before the save. queue.ts logForbid is per line (no session-2 window), so the session-2 check is the 6272 value_check in the repro. No mark skipped world logRequire: CloudedBorn.cs logs it only when the save load reads 0 manifest lots (n == 0), and session 1 writes a manifest; the repro load_save step (until LiveModeState) is the session-2 marker.",
-      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.lotlimit-takeout-1220-ea169",
-      "pinReason": "ts3fixes of lane lotlimit-takeout-1220 (EvrReset + per-world resets at world quit, EA 1.69 refs, sha256 fdde67d0...); agent gap2-rerun3-1219-ea169, asi and ini rc1219d-fold-1219-ea169 (native source unchanged); reused by clouding-worldquit-reset2-1220 and clouding-worldquit-reset-rerun3-1220 (repro-only change)",
+      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -334,7 +333,7 @@
       "timeoutMin": 60,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud queued=[1-9]": 1
       },
