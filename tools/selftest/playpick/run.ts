@@ -1,0 +1,59 @@
+// Offline self-check of the Play-pick decisions (mods/ts3fixes/src/CloudedPlayPickCore.cs, RC 12-19 lane B bug 1) + wiring by source text + mutants.
+// Windows (.NET Framework csc).   node tools/selftest/playpick/run.ts
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const test = join(import.meta.dirname, 'PlayPickTest.cs');
+const exe = join(out, 'playpick-test.exe');
+execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, join(SRC, 'CloudedPlayPickCore.cs')], { stdio: 'inherit' });
+execFileSync(exe, [], { stdio: 'inherit' });
+
+const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
+const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+const trace = rd('PlayTrace.cs'), shell = rd('CloudedPlayPick.cs'), inst = rd('Instantiator.cs');
+if (!inst.includes('[Tunable] public static bool kCloudedPlayPick = true;')) fail('kCloudedPlayPick must exist, default on');
+const hook = trace.slice(trace.indexOf('public void PlayExistingHook'), trace.indexOf('public void PlayExistingOrig'));
+if (!(hook.indexOf('PlayPickPageIn(lotId, delegate') > 0 && hook.indexOf('PlayPickPageIn(lotId, delegate') < hook.indexOf('PlayExistingOrig(lotId);'))) fail('PlayExistingOrig must run inside the pick (play delegate)');
+if (/PlayExistingOrig\(lotId\);[\s\S]*PlayExistingOrig\(lotId\);/.test(hook.slice(0, hook.lastIndexOf('public')))) fail('PlayExistingOrig called twice');
+if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.KScope)') || !shell.includes('UdRsMake(d, lot, 1)')) fail('page-in and rebuild paths');
+if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0')) fail('eligibility from the shared core');
+if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
+// the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
+if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
+if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen == sPpGen && !GameStates.IsWorldShuttingDown) play();')) fail('play runs exactly once (inline or after the wait), not after a newer press');
+if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
+const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
+if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
+
+const core = rd('CloudedPlayPickCore.cs');
+const mutants: [string, string, string][] = [
+  ['has Sim still acted on', 'if (hasSim) return kNone;', ''],
+  ['far held not woken', 'if (farHeld) return kWake;', ''],
+  ['not eligible still made', 'return eligible ? kMake : kNone;', 'return kMake;'],
+  ['eligible never made', 'return eligible ? kMake : kNone;', 'return kNone;'],
+  ['second make after wake', 'return !hasSim && eligible; }\n\n        // Sims we owed', 'return eligible; }\n\n        // Sims we owed'],
+  ['away owed', 'public static bool Owed(bool hasSim, bool eligible) { return !hasSim && eligible; }', 'public static bool Owed(bool hasSim, bool eligible) { return !hasSim; }'],
+  ['switch ignored', 'return sw && cloudedBorn', 'return cloudedBorn'],
+  ['native live ignored', '&& live && lot', '&& lot'],
+  ['lot ignored', '&& live && lot;', '&& live;'],
+  ['born flag swapped', '" born=" + (born ? 1 : 0)', '" born=" + (born ? 0 : 1)'],
+  ['wait ignores born', 'return born && elapsedMs < kCeilingMs;', 'return elapsedMs < kCeilingMs;'],
+  ['wait no ceiling', 'return born && elapsedMs < kCeilingMs;', 'return born;'],
+  ['ceiling off by one', 'elapsedMs < kCeilingMs;', 'elapsedMs <= kCeilingMs;'],
+  ['left dropped', '" left=" + left', '" left=0"'],
+];
+let killed = 0;
+for (const [name, from, to] of mutants) {
+  if (!core.includes(from)) fail('mutant anchor missing: ' + name);
+  const mf = join(out, 'CloudedPlayPickCore.mutant.cs'), me = join(out, 'playpick-mutant.exe');
+  writeFileSync(mf, core.replace(from, to));
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf], { stdio: 'ignore' });
+  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+}
+if (killed !== mutants.length) process.exit(1);
+console.log(`mutations killed ${killed}/${mutants.length}`);

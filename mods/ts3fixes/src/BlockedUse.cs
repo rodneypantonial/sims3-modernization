@@ -412,6 +412,31 @@ namespace Ts3Fixes
                     // here, not in a helper that runs the body: a helper frame under every walk hit the 63-frame interpreter
                     // limit (docs/130 §11, v0.3.3 gate 2026-12-03).
                     AlwBefore(OwnerSim, r);
+                    if (TgRouteStart(OwnerSim, r)) return false;   // docs/370 §136 far arm (unloaddesimfar): a route to a clouded lot, taken before the walk
+                    SpiRouteHook(OwnerSim, r);   // docs/384 P3: household route to a clouded / loading lot (kCloudedPageInEta, default off)
+                    if (RouteOrig(r)) return true;
+                    s = RouteEnded(r);
+                }
+                if (s == kStOrig) return RouteOrig(r);
+                if (s != kStQuiet) return s == kStYes;
+                bool show = r.DoRouteFail;  // viewlenient: the game's answer for a failed plan, its balloon switched off
+                r.DoRouteFail = false;
+                try { return RouteOrig(r); }
+                finally { r.DoRouteFail = show; }
+            }
+            // v0.3.5 body of RouteHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            public bool RouteHook_v035(Route r)
+            {
+                if (r == null) return RouteOrig(r);
+                if (r.PlanResult.mType != RoutePlanResultType.Succeeded) PrxPlanFailed(OwnerSim, r);  // petrelax (PetRelax.cs) may plan again
+                int s;
+                if (r.PlanResult.mType != RoutePlanResultType.Succeeded) s = RouteBlocked(r, false);
+                else
+                {
+                    // alibiwalk (AlibiWalk.cs, docs/691): an unseen NPC's long walk cut to its tail first, off by default. Called
+                    // here, not in a helper that runs the body: a helper frame under every walk hit the 63-frame interpreter
+                    // limit (docs/130 §11, v0.3.3 gate 2026-12-03).
+                    AlwBefore(OwnerSim, r);
                     if (RouteOrig(r)) return true;
                     s = RouteEnded(r);
                 }

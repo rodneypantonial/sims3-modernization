@@ -2,6 +2,20 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v4.0.0 (2026-12-19, clouding release)
+
+Lot clouding is on by default in this release. Status: release candidate. The in-game test chain for this exact build is not finished, so nothing below is marked verified, and there is no new speed or memory number (the README table is still from v0.3.1).
+
+- **Lot clouding.** Lots that are far from where you play are stored away while nobody looks at them and brought back when a Sim, you or a trip needs them. Lots in a new world load as stored-away lots and come in one by one after the loading screen. The aim is a shorter load and less memory in a big world (`docs/370`; not measured on this build). A household Sim whose route crosses a stored-away lot gets that lot brought in, instead of the lot being walled off.
+- **Sims of stored-away lots.** The residents of a stored-away lot can still be found for visits, parties, opportunities and event crowds without bringing the whole lot in (far Sims). Sims whose home was stored away are made again before every save, so the save keeps them.
+- **Saves and travel.** Fixes for the far-Sim save faults (placeholder records, saves with no active household, evicted households) and for saving after travel while lots are stored away.
+- **Coming back from storage.** A planted seed is no longer destroyed when its lot comes back; "Play" on an object of a stored-away lot waits for the lot instead of failing; a wall speaker keeps its stereo effect after a save and reload. Census runs compare a lot before and after storage; they are not yet run on this build.
+- **Mod compatibility.** NRaas ErrorTrap deletes nothing while lots are stored away.
+- **Crash guards.** Hooks of ours that are registered only on some setups now have a trap, so a missing hook no longer ends in a jump to address 0 on the EA app.
+- **Waits that never end.** Waits on our own helper tasks (travel hold, play wait) look the task up the safe way, so a finished task is no longer taken for a running one.
+
+- **Stuck Sims and your household (`kNpcStallEnd`).** The fix that ends an activity a Sim has been stuck in for 3 sim-hours no longer cuts your own Sims' work from home or painting. An activity you ordered is never ended; one your Sim started alone ends only after 12 sim-hours in one spot. Other Sims stay at 3 sim-hours.
+
 ## v0.3.5 (2026-12-15, contributor release)
 
 A contributor release on top of v0.3.4, with two fixes for our own bugs: children go to school again, and plants and food keep going after you remove the mod. The contributor fixes that are on have in-game proof: a check that shows the bug with the switch off and gone with it on, or a normal run where the fix did its work. There are three exceptions. For five service and moodlet fixes, that check did not record whether it ran on a played household. Six of the wish fixes are tested offline only. In the travel fix, only the Power Nap case was seen in the game. Other fixes without that proof ship off. The lot clouding code still ships off. There is no new speed number in this release; the table in the README is from v0.3.1.

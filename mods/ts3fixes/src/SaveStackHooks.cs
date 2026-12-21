@@ -107,7 +107,10 @@ namespace Ts3Fixes
             // vhomewalk); GoHomeHook's HgrRun is houseboatgangwayrescue (never IsPlayerSim), VirtualHomeHook's VfwLeave forgets
             // vhomefadewalk's memo (cleared at world quit). A stack is mapped only after the request was handed to the interaction
             // at the save's start (WalkHand.cs), so EA's Cleanup releases it; else "hook holds a change" (SmWalkFree)
-            typeof(GoHomeHook), typeof(VirtualHomeHook)
+            typeof(GoHomeHook), typeof(VirtualHomeHook),
+            // the venue gate (R12, docs/370 sec. 237 PROPOSED): a refusal returns before the body; the pass branch ends
+            // `return TestOrig(ii)` / `return InsertOrig(entry, index)`, nothing after the body (its page-in and flush run before it)
+            typeof(VnTestGate), typeof(VnQueue)
         };
 
         // Of those, the hooks whose helpers between the hook and the game's body pass the hook's own arguments on and return the

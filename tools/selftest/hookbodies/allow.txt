@@ -11,6 +11,134 @@ SwPetAdoptHook.InitHook@v0.3.4  as SwAbuseHook.InitHook
 SwPutUpHook.InitHook@v0.3.4  as SwAbuseHook.InitHook
 SlResetHook.ResetHook#locals@v0.3.4  its old frames are lost anyway (see SlResetHook.ResetHook): no frame of v0.3.4 resumes in the new body
 VnInst.RunOrig@v0.3.4  v0.3.4's RunOrig was the stub of InteractionInstance.RunInteractionWithoutCleanup: its own body never ran, its saved frame carries the game's IL checksum, which the same-named method here does not have, so savedstacks resumes it in the game's method (ApplyCloudedVenues adds that to sStubs, switch or not; docs/1016; the hook frame lands in VnInst.RunInteractionWithoutCleanup, tools/selftest/savedlanding); reviewed 2026-12-15
+VnRun.RunningHook  R12 (docs/370 sec. 237 PROPOSED): VnDest became VgRun (the page-in plus the frozen / sliced flush); InteractionQueue.PushRunningInteraction has no path to a yield (docs/data/swap-stack-audit.csv row VnRun.RunningHook), so no saved Sim stack holds this frame and no old frame needs the released body [inferred from the call graph row]; added 2026-12-15 on redemptor/venue-gate-1216, for maintainer review
+VnImmediate.EnteredHook  as VnRun.RunningHook (get_StandardEntryCalled, audit row VnImmediate.EnteredHook: no path to a yield)
+# v0.3.5 -> clouding-1216-main (reviewed 2026-12-16, docs/1021-old-hook-bodies.md §5; the yielding ones keep their released body as <Method>_v035):
+MtHooks.ResetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.ResetOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.AddSupHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AddSupOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.TargetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.TargetOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.GuidHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.GuidOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.LotIdHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.LotIdOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.CustomHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.CustomOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.PosHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.PosOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.AlwaysHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AlwaysOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AddrOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.IconHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.IconOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.IconsHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.IconsOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtHooks.WinHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.WinOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.LotIdHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.LotIdOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.NameHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.NameOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.AddrOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.HoursHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.HoursOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.GlowHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.GlowOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+MtShellHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
+BDlHook.RemoveHook@v0.3.5  Household.Remove is synchronous bookkeeping; the v0.3.5 body calls nothing that yields
+BSpAcquireHook.AcquireHook@v0.3.5  CareerManager.AcquireOccupation is synchronous; nothing in the v0.3.5 body yields
+BDvHook.DisposeHook@v0.3.5  Household.Dispose is synchronous; nothing in the v0.3.5 body yields
+CbLotHook.MoveInHook@v0.3.5  Lot.MoveIn and CbFirst (native page-in) never yield; v0.3.5 clouded code sleeps only in CbSaveFlush, RcSavePageInOne, RhHhWaitBound, CbTask
+CbLotHook.MoveOutHook@v0.3.5  as CbLotHook.MoveInHook (Lot.MoveOut)
+CbHooks.WbCompleteHook@v0.3.5  WorldBuilderData.StartupComplete runs at world load, before any Sim task; does not yield
+CbEpVenueHook.RequiredHook@v0.3.5  InWorldSubState.PlaceRequiredEPVenues: world load state code, no Sim task, does not yield
+CdHooks.CreateHook@v0.3.5  Simulator.CreateObject is a native call; managed code under it has no yielding context
+CdHooks.CloneHook@v0.3.5  Objects.Clone is a native call; managed code under it has no yielding context
+RhHook.FixHook@v0.3.5  CareerManager.OnLoadFixup runs at world load; does not yield
+RhHhSchoolHook.AssignHook@v0.3.5  SimDescription.AssignSchool is synchronous; v0.3.5 lend (RhHhParkedOcc) does not yield
+RhHhCarpoolHook.EndHook@v0.3.5  property getter (Career.CarpoolLotEndLocation): does not yield
+RhHhCareerHook.LeaveHook@v0.3.5  Career.LeaveJobNow is synchronous; v0.3.5 RhHhLend/Unlend do not yield (RhHhWaitBound only from interaction Runs)
+RhHhSchoolLeaveHook.LeaveHook@v0.3.5  as RhHhCareerHook.LeaveHook (School.LeaveJobNow)
+RhHhManagerHook.JobHook@v0.3.5  CareerManager.AssignJob is synchronous; RhHhLendFor does not yield
+RhHhManagerHook.SchoolHook@v0.3.5  CareerManager.AssignSchool is synchronous; RhHhLendFor does not yield
+RhLiveQueryHook.GetObjectsHook@v0.3.5  Queries.GetObjects is a native query; does not yield
+RhLiveLocHook.LocHook@v0.3.5  property getter (Career.Locations): does not yield
+RhqHelperHook.OfTypeHook@v0.3.5  RabbitHole.GetRabbitHolesOfType is a synchronous query; does not yield
+VnQueue.InsertHook@v0.3.5  InteractionQueue.InsertInteraction is synchronous; v0.3.5 VnDest does not yield
+VnService.CreateHook@v0.3.5  Service.CreateSituation is synchronous; v0.3.5 VnDest does not yield
+VnSim.SetLotHook@v0.3.5  runs inside EA's native lot-membership event (docs/370 §203): no yielding context
+CbStoneHook.SpawnHook@v0.3.5  WeatherStone.TrySpawnWeatherStone and CbStoneSpawn are synchronous; nothing yields
+CwtHook.PassHook@v0.3.5  CauseEffectService.PostFutureWorldLoadProcess runs at world load; does not yield
+DrPlDestroyHook.DestroyHook@v0.3.5  GameObject.Destroy is synchronous; does not yield
+DoorGenHouseholdHook.AddHook@v0.3.5  Household.Add is synchronous; does not yield
+LeaveJobDisposeHook.LeaveHook@v0.3.5  Career.LeaveJob is synchronous; does not yield
+EtdHook.PerformHook@v0.3.5  ErrorTrap dereference Perform is a synchronous scan; does not yield
+FhAlarmHook.SimHook@v0.3.5  AlarmManager.Simulate: alarm callbacks run without a yielding context [inferred]; nothing in the body yields
+FoLotHook.ReactHook@v0.3.5  Lot.UpdateReactions is a synchronous per-lot update; does not yield
+FoLotHook.DoorHook@v0.3.5  Lot.UpdateDoorPrivacy is synchronous; does not yield
+FtaHook.AdultTestHook@v0.3.5  FieldTripSituation.FindRandomAdultTest is a predicate; does not yield
+FtaHook.BringHook@v0.3.5  FieldTripSituation.BringAdultToSchool only pushes interactions; does not yield
+FtaHook.CarpoolHook@v0.3.5  FieldTripSituation.TriggerCarpoolHome is synchronous; does not yield
+SpawnFixHook.TrySpawnHook@v0.3.5  ObjectSpawner.TrySpawnObject (alarm-driven) is synchronous; does not yield
+IpCowHook.CowHook@v0.3.5  object creation is a native call; managed code under it has no yielding context
+IpSimHook.CreHook@v0.3.5  Sim.OnCreation runs under native object creation: no yielding context
+IpSimHook.StartHook@v0.3.5  Sim.OnStartup runs under native object creation: no yielding context
+MopFloorHook.MoppableHook@v0.3.5  Sim.MopFloor.IsLocationMoppableBySim is a predicate; does not yield
+PlayHooks.PlayExistingHook@v0.3.5  PlayFlowModel.PlayExisting: UI play flow before live mode, no Sim task, no save possible
+PlayHooks.PlayBinHook@v0.3.5  as PlayHooks.PlayExistingHook (PlayBinHousehold)
+QwAddHook.AddedHook@v0.3.5  InteractionInstance.OnAddedToQueue is synchronous; does not yield
+WildflowerTaskHook.GrowHook@v0.3.5  Wildflower.OnGrowWildflowersOnLot is an alarm callback; the sliced placement runs in its own LoopTask closure, not this frame
+SeasonImposterHook.RegenHook@v0.3.5  World.RegenImposter is native; does not yield
+SpkPlaceHook.PlaceHook@v0.3.5  ObjectSpawner.TryPlaceSpawnedObjectInWorld (FGL placement) is synchronous; does not yield
+UdDescHook.PosHook@v0.3.5  SimDescription.Instantiate runs under native object creation; BeforeEnter does not yield
+UdHooks.GoHomeHook@v0.3.5  Sim.MakeSimGoHome only pushes the go-home interaction; does not yield
+RouteBackoffHook.BtWho@v0.3.5  pure check (boat scope), calls nothing that yields
+RouteBackoffHook.BtStart@v0.3.5  PlanOrig/PlanFromPointOrig (native plan) and PlaceSim do not yield
+RouteBackoffHook.AsyncEligible@v0.3.5  pure check; does not yield
+SteadyGigHook.MissedHook#locals@v0.3.5  false match: local j is EA's Sims3.Gameplay.Careers.Job, not the new FarCareerCore.Job struct; body unchanged, frames land as before
+CbHooks.WbCompleteHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+CbEpVenueHook.RequiredHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.ResetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.AddSupHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.TargetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.FilterHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.AlwaysHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHook.FixHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHhSchoolHook.AssignHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHhCareerHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHhSchoolLeaveHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHhManagerHook.JobHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHhManagerHook.SchoolHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+VnQueue.InsertHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+VnSim.SetLotHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+CbStoneHook.SpawnHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+CwtHook.PassHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+DrPlDestroyHook.DestroyHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+EtdHook.PerformHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+FoLotHook.DoorHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+IpCowHook.CowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+WildflowerTaskHook.GrowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+UdDescHook.PosHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+UdHooks.GoHomeHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
 # Household exemption audit (docs/1024, reviewed 2026-12-17): each body below only dropped or narrowed a household / selected / unknown-scope exemption (the lane's own diff); a Sim asleep in it restarts once on first load after the update, same as any changed hook body [inferred]
 CfmHook.CarpetHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 PrHook.RouteHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load

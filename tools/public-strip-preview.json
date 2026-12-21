@@ -1,5 +1,5 @@
 {
-  "why": "Second strip list for a review branch (publish-public.ts sync --branch-only --strip-extra tools/public-strip-preview.json): build output, logs, run results and handoffs that are not on the public repo yet stay off, and so do the working notes of the save-removal tests (docs/1016, 1017, 1019 and the lines that point to them). Every rule must match something or the publish stops; banned checks that nothing of the notes is left. Private: removed by tools/public-strip.json.",
+  "why": "Second strip list for a review branch (publish-public.ts sync --branch-only --strip-extra tools/public-strip-preview.json): build output, logs, run results and handoffs that are not on the public repo yet stay off, and so do the working notes of the save-removal tests (docs/1016, 1017, 1019 and the lines that point to them). Every rule must match something or the publish stops; banned checks that nothing of the notes is left. Private: removed by tools/public-strip.json. The edits drop references to the private dev repo.",
   "removeNew": [
     "^docs/handoff/",
     "^docs/archive/handoff/",
@@ -7,28 +7,102 @@
     "^docs/101[679]-",
     "^tools/harness/queues/(archive/)?save-removal-",
     "^tools/harness/queues/(plant-alarm-repair-1214|save-matrix-v035-saves)-",
-    "^tools/harness/save-removal-verdict[.]ts$"
+    "^tools/harness/save-removal-verdict[.]ts$",
+    "^native/ts3native/build-.*[.]log$",
+    "^build-agent"
   ],
   "banned": "docs/101[679]-|mod-removal save test",
   "edits": [
     {
       "file": "PLAN.md",
       "replace": [
-        ["^- 2026-12-14 \\(branch `test/save-removal-1214`.*\\r?\\n", ""],
-        ["^- Save names and saved alarms \\(2026-12-14.*\\r?\\n", ""],
-        ["^- v0[.]3[.]5 candidate with both save fixes .*\\r?\\n", ""]
+        [
+          "^- 2026-12-14 \\(branch `test/save-removal-1214`.*\\r?\\n",
+          ""
+        ],
+        [
+          "^- Save names and saved alarms \\(2026-12-14.*\\r?\\n",
+          ""
+        ],
+        [
+          "^- v0[.]3[.]5 candidate with both save fixes .*\\r?\\n",
+          ""
+        ]
       ]
     },
-    { "file": "tools/selftest-pure.txt", "replace": [["^tools/harness/save-removal-verdict[.]ts PURE\\r?\\n", ""]] },
-    { "file": "docs/index.md", "replace": [["^- `docs/101[679]-.*\\r?\\n", ""]] },
-    { "file": "docs/index-by-area.md", "replace": [["^- \\[101[679]-.*\\r?\\n", ""]] },
-    { "file": "docs/data/fix-ledger.jsonl", "replace": [["^\\{\"at\":\"2026-12-14.*docs/101[679]\\b.*\\r?\\n?", ""]] },
+    {
+      "file": "tools/selftest-pure.txt",
+      "replace": [
+        [
+          "^tools/harness/save-removal-verdict[.]ts PURE\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index.md",
+      "replace": [
+        [
+          "^- `docs/101[679]-.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/index-by-area.md",
+      "replace": [
+        [
+          "^- \\[101[679]-.*\\r?\\n",
+          ""
+        ]
+      ]
+    },
+    {
+      "file": "docs/data/fix-ledger.jsonl",
+      "replace": [
+        [
+          "^\\{\"at\":\"2026-12-14.*docs/101[679]\\b.*\\r?\\n?",
+          ""
+        ]
+      ]
+    },
     {
       "file": "docs/data/builds.json",
       "replace": [
-        ["saved timers, plant repair, the venue hook off the saved Sim stacks and", "the save fixes and"],
-        ["save names and saved alarms, social worker wait", "save fixes"],
-        ["copied for the mod-removal save test", "copied for a save test"]
+        [
+          "saved timers, plant repair, the venue hook off the saved Sim stacks and",
+          "the save fixes and"
+        ],
+        [
+          "save names and saved alarms, social worker wait",
+          "save fixes"
+        ],
+        [
+          "copied for the mod-removal save test",
+          "copied for a save test"
+        ]
+      ]
+    },
+    {
+      "match": "^(docs/(370|384|67)-.*[.]md|tools/harness/repros[.]json)$",
+      "replace": [
+        [
+          "dev PR #3 report",
+          "internal report"
+        ],
+        [
+          "dev PR #3",
+          "internal note"
+        ]
+      ]
+    },
+    {
+      "file": ".claude/hooks/orchestrator-guard.ts",
+      "replace": [
+        [
+          "--repo postnord-group/x",
+          "--repo other-group/x"
+        ]
       ]
     }
   ]

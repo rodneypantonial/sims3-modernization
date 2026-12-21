@@ -325,6 +325,36 @@ namespace Ts3Fixes
         {
             public Slot ExitHook(Sim a, Slot slotToUse, Sim horse, SimRabbitHoleState state, bool skipWait)
             {
+                RkExit(this, a);   // docs/1003 (its own switch, [Clouded] RabbitHoleCloud): a seen paged-out lot pages in before the walk-out
+                // off: the game's body alone, nothing asked
+                if (skipWait || sCpMissing.Length > 0 || !ShortcutOn("crowdport")) return ExitOrig(a, slotToUse, horse, state, skipWait);
+                int d = CrowdPortCore.kNone;
+                RabbitHole rh = null;
+                bool eaSkip = false;
+                try
+                {
+                    rh = RabbitHoleProxy;
+                    eaSkip = a == null || CanSimSkipExitWait(a);
+                    if (!eaSkip)
+                    {
+                        int[] c = PatchCounters();
+                        c[kCpOutWaits]++;
+                        bool plain = horse == null && state == SimRabbitHoleState.Standing && a.IsHuman;
+                        d = rh == null || RabbitHoleTuning == null ? CrowdPortCore.kNone : CrowdPortCore.RhOut(true, false, CpScope(a), plain);
+                        if (d == CrowdPortCore.kExempt) c[kCpExempt]++;
+                        else if (d == CrowdPortCore.kNone && !plain) c[kCpNotPlain]++;
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception ex) { CpError(3, ex); d = CrowdPortCore.kNone; eaSkip = false; }
+                if (eaSkip) return ExitOrig(a, slotToUse, horse, state, true);  // the game's answer, asked once
+                if (d != CrowdPortCore.kGo) return ExitOrig(a, slotToUse, horse, state, false);
+                CpExitWait(this, rh, a);
+                return ExitOrig(a, slotToUse, horse, state, true);
+            }
+            // v0.3.5 body of ExitHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
+            public Slot ExitHook_v035(Sim a, Slot slotToUse, Sim horse, SimRabbitHoleState state, bool skipWait)
+            {
                 // off: the game's body alone, nothing asked
                 if (skipWait || sCpMissing.Length > 0 || !ShortcutOn("crowdport")) return ExitOrig(a, slotToUse, horse, state, skipWait);
                 int d = CrowdPortCore.kNone;

@@ -64,6 +64,9 @@ namespace Ts3Fixes
         // reviewed in docs/1016 §15: mapped only when the walk style was handed to the interaction (WalkHand.cs SmWalkFree)
         public class GoHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class VirtualHomeHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        // R12 venue gate (CloudedVenueGate.cs, CloudedVenues.cs): nothing after the body
+        public class VnTestGate { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
+        public class VnQueue { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         // Not reviewed (docs/1016 §13.4, §14): a stack under them stays as today.
         public class SlrSlotsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
         public class SlrPartsHook { public bool Orig(object who) { return true; } public bool Helper(object who) { return true; } }
@@ -420,7 +423,7 @@ namespace Ts3Fixes
                 typeof(VisitCommunityLotHook), typeof(VclSubHook0), typeof(VclSubHook1), typeof(VclSubHook2), typeof(VclSubHook3), typeof(VclSubHook4),
                 typeof(VclSubHook5), typeof(BouncerRunHook), typeof(VehicleLegHook), typeof(VlGetInCarHook), typeof(PpcHook), typeof(SvcRunHook),
                 typeof(SncPlayHook), typeof(PrHook), typeof(SwStepHook), typeof(CpExitHook), typeof(RheEnterHook), typeof(CbTruckHook),
-                typeof(IceCreamHook), typeof(DanceFloorDiagHook), typeof(EpkApproachHook) };
+                typeof(IceCreamHook), typeof(DanceFloorDiagHook), typeof(EpkApproachHook), typeof(VnTestGate), typeof(VnQueue) };
             Type[] not = { typeof(SlrSlotsHook), typeof(SlrPartsHook), typeof(RouteBackoffHook) };
             foreach (Type h in listed)
             {
