@@ -11,6 +11,8 @@ const { Terminal } = require('@xterm/headless')
 
 const [scenario, dir] = process.argv.slice(2)
 const cwd = resolve(dir)
+// mutant: ["existing run folder accepted", "if (existsSync(cwd)) throw", "if (false) throw"]
+// mutant: ["folder error message changed", "exists: give a new folder", "exists"]
 if (existsSync(cwd)) throw new Error(`${cwd} exists: give a new folder`)
 const mod = join(dirname(import.meta.dirname), 'mod')
 mkdirSync(join(cwd, '.claude/skills/handoff'), { recursive: true })

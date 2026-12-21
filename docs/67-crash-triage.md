@@ -1797,3 +1797,15 @@ Dump + ts3native.log of job `rc1219-C-mbxguid-fold-ea` (build `0.36.369-rc1219m`
 - Fix: the test also accepts `Sims3Launcher.exe` (not `Sims3LauncherW.exe`), plus a load-time call site `ApplyIcGuard` (SimLoopAdd callback, first Simulate iteration, game host only), idempotent with UtViewerMsg and UtbPump. No managed guard added: native registration now precedes every world load [inferred: the sim loop already ticked 1 min before the crash in the Lenovo log].
 - Pre-mortem: (1) the sim-loop site refused (bytes differ) leaves the two old call sites; (2) Mono caching target 0 before the first iteration needs a managed call before the first tick, none known; (3) if it still crashes, ScriptError xml / managed frame decides.
 - Static review: stubs are inert (return 0), registered only when the real set will not register; no teleport, fake or save path, so no household exemption site.
+
+
+
+
+
+
+
+
+
+
+
+

@@ -82,17 +82,25 @@ const ARGS: Record<string, string[]> = {
   'tools/dbpf.ts': [],
   'tools/github/create-issues.ts': ['--dry-run'], // validates labels/milestones/issues.json, no gh call
   'tools/harness/fixes-require.ts': [],
+  'tools/harness/fire-round-report.ts': [],    // no args = offline self-check of the result rule
+  'tools/harness/fire-watch.ts': [],           // no args = offline self-check
   'tools/harness/hitch-tasks.ts': [],
   'tools/imposter-count.ts': ['--self-check'],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
+<<<<<<< ours
   'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
   'tools/harness/repro-order-check.ts': ['--self-check'], // scratch names and ledger order of every repro in repros.json
+||||||| base
+=======
+  'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
+>>>>>>> theirs
   'tools/harness/session-reuse.ts': [],
   'tools/harness/story-census.ts': [],
   'tools/harness/story-day.ts': [],
   'tools/harness/story-fuzzer.ts': [],
   'tools/harness/stuck-rule.ts': [],
+  'tools/harness/gen-fire-rounds.ts': ['--check'], // generator selftest, no writes
   'tools/hook-sites.ts': ['--check'],          // own self-check, then every native address must be in docs/68
   'tools/probe/g11-check.mjs': [],
   'tools/probe/vcache-check.mjs': [],
@@ -112,6 +120,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/offload-override-scan.ts': { why: 'game script assemblies and the managed call graph index (its self-check reads both; the index is the one a machine can lack)', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/mod-method-diff.ts': { why: 'game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/eabugs500/run.ts': CSC,
+  'tools/selftest/waitinglocals/run.ts': { why: 'Windows csc + game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/uselist-writers.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/selftest/autlive/run.ts': CSC,
@@ -138,6 +147,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/fireleftover/run.ts': CSC,
   'tools/selftest/aptjobtargets/run.ts': CSC,
   'tools/selftest/firedoorkeep/run.ts': CSC,
+  'tools/selftest/savestackb/run.ts': CSC,
   'tools/selftest/horseshoesolo/run.ts': CSC,
   'tools/selftest/dishpilecap/run.ts': CSC,
   'tools/selftest/npcstallend/run.ts': CSC,
@@ -153,16 +163,38 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/situwatch/run.ts': CSC,
   'tools/selftest/contribfix1210/run.ts': CSC,
   'tools/selftest/ownbugs/run.ts': CSC,
+  'tools/selftest/occultfix/run.ts': CSC,
   'tools/selftest/perfjobmissedlistener/run.ts': CSC,
   'tools/selftest/paparazzicooldown/run.ts': CSC,
+  'tools/selftest/familyfix/run.ts': CSC,
+  'tools/selftest/movefix/run.ts': CSC,
+  'tools/selftest/movehang/run.ts': CSC,
   'tools/selftest/celebrityfans/run.ts': CSC,
   'tools/selftest/picnicexit/run.ts': CSC,
   'tools/selftest/poolfailmemo/run.ts': CSC,
+  'tools/selftest/reactions/run.ts': CSC,
   'tools/selftest/shuffleboardnpccap/run.ts': CSC,
   'tools/selftest/bufffix/run.ts': CSC,
+  'tools/selftest/socialrel/run.ts': CSC,
+  'tools/selftest/ltwfix/run.ts': CSC,
+  'tools/selftest/leftovers/run.ts': CSC,
+  'tools/selftest/lifestagefix/run.ts': CSC,
+  'tools/selftest/careerfix/run.ts': CSC,
+  'tools/selftest/petfix/run.ts': CSC,
+  'tools/selftest/seasonfix1214/run.ts': CSC,
+  'tools/selftest/travelfix1214/run.ts': CSC,
+  'tools/selftest/buffgridtick/run.ts': CSC,
+  'tools/selftest/traitscan/run.ts': CSC,
+  'tools/selftest/foodfix/run.ts': CSC,
+  'tools/selftest/fooddata/run.ts': CSC,
   'tools/selftest/sibhits/run.ts': CSC,
+  'tools/selftest/socialavail/run.ts': CSC,
   'tools/selftest/socialunlinkend/run.ts': CSC,
+  'tools/selftest/socialrules/run.ts': CSC,
+  'tools/selftest/spawnpop/run.ts': CSC,
+  'tools/selftest/straycap/run.ts': CSC,
   'tools/selftest/trashoutsidefallback/run.ts': CSC,
+  'tools/selftest/autonomyfix/run.ts': CSC,
   'tools/selftest/burglarapt/run.ts': CSC,
   'tools/selftest/firenre/run.ts': CSC,
   'tools/selftest/servicefix/run.ts': CSC,
@@ -230,6 +262,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/bookhand/run.ts': CSC,
   'tools/selftest/boxstallwait/run.ts': CSC,
   'tools/selftest/weddingcleanup/run.ts': CSC,
+  'tools/selftest/datingfix/run.ts': CSC,
   'tools/selftest/actdelay/run.ts': CSC,
   'tools/selftest/modsubclass/run.ts': CSC,
   'tools/selftest/csldeferredcatchup/run.ts': CSC,
@@ -284,6 +317,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/keepkinds/run.ts': CSC,
   'tools/selftest/namedwarphold/run.ts': CSC,
   'tools/selftest/maptag/run.ts': CSC,
+  'tools/selftest/mathscan/run.ts': CSC,
   'tools/selftest/rhhousehold/run.ts': CSC,
   'tools/selftest/unloaddesim/run.ts': CSC,
   'tools/selftest/farcareer/run.ts': CSC,
@@ -320,6 +354,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/savenames/run.ts': CSC,
   'tools/selftest/savestackmap/run.ts': CSC,
   'tools/selftest/savestackglue/run.ts': CSC,
+  'tools/selftest/savestacka/run.ts': CSC,
   'tools/selftest/walkhand/run.ts': CSC,
   'tools/selftest/eggstate/run.ts': CSC,
   'tools/selftest/slottake/run.ts': CSC,
@@ -327,6 +362,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/seasonimposter/run.ts': CSC,
   'tools/selftest/compaction/run.ts': CSC,
   'tools/selftest/deadrefs/run.ts': CSC,
+  'tools/selftest/deadtuning/run.ts': CSC,
   'tools/selftest/loopcost/run.ts': CSC,
   'tools/selftest/simdescindex/run.ts': CSC,
   'tools/selftest/outfitwait/run.ts': CSC,
@@ -348,6 +384,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/slicequeue/run.ts': CSC,
   'tools/selftest/menumaven/run.ts': CSC,
   'tools/selftest/minihomelot/run.ts': CSC,
+  'tools/selftest/moneyfix1214/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
   'tools/selftest/epcareer/run.ts': CSC,
   'tools/selftest/compatresolve/run.ts': CSC,
@@ -364,6 +401,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/alibiwalk/run.ts': CSC,
   'tools/selftest/termlenguard/run.ts': CSC,
   'tools/selftest/stab1205/run.ts': CSC,
+  'tools/selftest/savehold/run.ts': CSC,
+  'tools/selftest/savestacke/run.ts': CSC,
   'tools/selftest/cartrip/run.ts': CSC,
   'tools/selftest/elevskip/run.ts': CSC,
   'tools/selftest/elevparked/run.ts': CSC,
@@ -397,6 +436,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/partnerpull/run.ts': CSC,
   'tools/selftest/hourly/run.ts': CSC,
   'tools/selftest/alarmquit/run.ts': CSC,
+  'tools/selftest/simbotwater/run.ts': CSC,
   'tools/selftest/privacyshoo/run.ts': CSC,
   'tools/selftest/readwalk/run.ts': CSC,
   'tools/selftest/sinkfree/run.ts': CSC,
@@ -448,7 +488,20 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
+<<<<<<< ours
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
+||||||| base
+=======
+  'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/facts.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/lab.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/pid.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/probe-hook.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/probe-hook2.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/smoke.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/sum.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/tr.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+>>>>>>> theirs
   'tools/claude-clear-probe/driver/drive.ts': 'live driver of the auto-clear mod: needs a real claude session in a pseudo-console',
   'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',
   'tools/claude-clear-probe/mod/hooks/probe.ts': 'probe mod hook, loaded only inside claude; the mod tests exercise the real mod',
@@ -478,10 +531,21 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/local-re/buildB.ts': 'one-off pilot arm B builder (docs/871); needs graph.json from Ghidra',
   'tools/selftest/householdexempt/sweep.ts': 'library imported by householdexempt/run.ts (its inventory part runs it)',
   'tools/selftest/csc-shim.ts': 'library imported by the C# self-check runners (they exercise it); no entry point',
+  'tools/selftest/src-extract.ts': 'library imported by the C# self-check runners that compile live source (they exercise it); no entry point',
   'tools/il-checksum.ts': 'library (the game IL checksum); tools/selftest/savedlanding and tools/selftest/ssremap exercise it',
   'tools/selftest/alarmcarryshell/modeltest.ts': 'library imported by the model-world runners alarmcarryshell and childplaceholder (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
+<<<<<<< ours
+||||||| base
+  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
+=======
+  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
+  'tools/harness/v036-make-queues.cjs': 'one-off v0.3.6 release script; writes the release queues from their models and queue.ts --dry-run (regexCases) checks its output; needs the built sets',
+  'tools/harness/v036-verify.cjs': 'one-off v0.3.6 release script; read-back of a built set in game-copy (needs the staged files)',
+>>>>>>> theirs
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
+  'tools/waiting-hook-callees.ts': 'report-only CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts runs it on the real dll',
+  'tools/waiting-hook-sleep.ts': 'analysis library plus CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts covers it',
   'tools/autonomy-virtual-closure.ts': ONE_OFF,
   'tools/autshadow-cha-lists.ts': ONE_OFF,
   'tools/autshadow-guard-lists.ts': ONE_OFF,
@@ -572,10 +636,17 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/model/p5-lock-model.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
+<<<<<<< ours
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
   'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
   'tools/selftest/epcensus/run.ts': 360,   // csc per core mutant: 29 core mutants + coverage build (docs/370 §165)
   'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
+||||||| base
+  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+=======
+  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
+  'tools/selftest/waitinglocals/run.ts': 300, // call graph of the real Ts3Fixes.dll + csc fixture: 81 s alone 2026-12-20 (TIMEOUT twice at the 60 s default, retry alone included), x3
+>>>>>>> theirs
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 

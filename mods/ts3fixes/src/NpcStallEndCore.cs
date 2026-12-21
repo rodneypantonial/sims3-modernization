@@ -51,6 +51,18 @@ namespace Ts3Fixes
             return !readable || level >= userDirectedLevel || userDirectedFlag;
         }
 
+        // The head's linked interaction (EA copies the exit reason to it, so a cancel ends the partner's half too): kLinkNone no link,
+        // kLinkNpc the partner is not a player Sim, kLinkPlayer a household, selected or unknown-scope partner, kLinkUnreadable the link or its Sim could not be read.
+        public const int kLinkNone = 0, kLinkNpc = 1, kLinkPlayer = 2, kLinkUnreadable = 3;
+
+        // A player partner makes the case household; the partner's order keeps it (the Sim's own order too when it is household itself).
+        // An unreadable link counts as household and ordered.
+        public static void WithLink(int link, bool linkOrdered, ref bool household, ref bool ordered)
+        {
+            if (link == kLinkUnreadable) { household = true; ordered = true; }
+            else if (link == kLinkPlayer) { ordered = (household && ordered) || linkOrdered; household = true; }
+        }
+
         // One verdict per stalled head interaction. household: household, selected, selectable or unknown scope; ordered: Ordered
         // (only read for a household Sim, where it always wins);
         // busy: routing, in a rabbit hole posture, parented (vehicle, boat, carried), a role Sim, a baby or toddler.

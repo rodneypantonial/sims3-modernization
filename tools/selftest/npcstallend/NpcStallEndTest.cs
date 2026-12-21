@@ -63,6 +63,7 @@ static class NpcStallEndTest
             Check(D(false, 20, k[0], false, false, false) == NpcStallEndCore.kSkipKind, "allowed kind skipped: " + k[0]);
         }
         string catchDef = stalls[0];
+<<<<<<< ours
         // household rule (Rodney 2026-12-19) through the call site's inputs: member, selected Sim, unknown scope
         for (int who = 0; who < 3; who++)
         {
@@ -90,6 +91,57 @@ static class NpcStallEndTest
         Check(D(true, 5, catchDef, false, false, true) == Wait, "household between 3 and 12 h: nothing counted");
         Check(D(true, 20, catchDef, false, false, true) == NpcStallEndCore.kTried, "household second time: no retry");
         Check(D(true, 20, kept[0][0], false, false, false) == NpcStallEndCore.kSkipKind, "household allowed kind: skipped");
+||||||| base
+        // household rule: exempt always wins, at any age of the stall
+        Check(D(true, 20, catchDef, false, false, false) == NpcStallEndCore.kExempt, "household / selected / unknown scope: exempt");
+        Check(D(true, 20, catchDef, true, true, true) == NpcStallEndCore.kExempt, "exempt wins over every other state");
+        Check(D(true, 1, catchDef, false, false, false) == Wait, "exempt below the mark: nothing counted");
+=======
+        // household rule (Rodney 2026-12-19) through the call site's inputs: member, selected Sim, unknown scope
+        for (int who = 0; who < 3; who++)
+        {
+            bool unknown = who == 2, selected = who == 1, member = who == 0;
+            string n = who == 0 ? "household" : who == 1 ? "selected" : "unknown scope";
+            Check(Site(unknown, selected, member, true, 1, false, 3.2) == Wait, n + " autonomous 3.2 h: waits");
+            Check(Site(unknown, selected, member, true, 1, false, 11.9) == Wait, n + " autonomous 11.9 h: waits");
+            Check(Site(unknown, selected, member, true, 1, false, 12.1) == End, n + " autonomous 12.1 h: ends");
+            Check(Site(unknown, selected, member, true, 2, false, 12.1) == End, n + " partner of an autonomous social 12.1 h: ends");
+            Check(Site(unknown, selected, member, true, 2, false, 11.9) == Wait, n + " partner of an autonomous social 11.9 h: waits");
+            foreach (double h in new double[] { 3.2, 12.1, 500 })
+            {
+                Check(Site(unknown, selected, member, true, 3, true, h) != End, n + " ordered " + h + " h: never ends");
+                Check(Site(unknown, selected, member, true, 3, false, h) != End, n + " child of an order (level only) " + h + " h: never ends");
+                Check(Site(unknown, selected, member, true, 1, true, h) != End, n + " order at a lower level (flag only) " + h + " h: never ends");
+                Check(Site(unknown, selected, member, false, 0, true, h) != End, n + " unreadable priority " + h + " h: never ends");
+            }
+        }
+        Check(Site(false, false, false, true, 1, false, 2.9) == Wait, "NPC 2.9 h: waits");
+        Check(Site(false, false, false, true, 1, false, 3.2) == End, "NPC autonomous 3.2 h: ends");
+        Check(Site(false, false, false, true, 3, true, 3.2) == End, "NPC higher priority 3.2 h: ends as before");
+        Check(Site(false, false, false, false, 0, false, 3.2) == End, "NPC unreadable priority 3.2 h: ends as before");
+        Check(NpcStallEndCore.LimitFor(true, 24) == 24 && NpcStallEndCore.LimitFor(true, 3) == 12 && NpcStallEndCore.LimitFor(false, 3) == 3, "limits");
+        Check(D(true, 20, catchDef, true, true, true, true) == NpcStallEndCore.kExempt, "ordered household wins over every other state");
+        Check(D(true, 5, catchDef, false, false, true) == Wait, "household between 3 and 12 h: nothing counted");
+        Check(D(true, 20, catchDef, false, false, true) == NpcStallEndCore.kTried, "household second time: no retry");
+        Check(D(true, 20, kept[0][0], false, false, false) == NpcStallEndCore.kSkipKind, "household allowed kind: skipped");
+        // linked partner (EA copies the exit reason to it): an NPC stalled 20 h with an ordered household partner is kept, with an NPC partner cut, with an unreadable link kept
+        {
+            Func<bool, bool, int, bool, int> L = (selfHh, selfOrd, link, linkOrd) =>
+            {
+                bool hh = selfHh, o = selfOrd;
+                NpcStallEndCore.WithLink(link, linkOrd, ref hh, ref o);
+                return NpcStallEndCore.Decide(hh, o, 20, 3, null, false, false, false);
+            };
+            Check(L(false, false, NpcStallEndCore.kLinkPlayer, true) == NpcStallEndCore.kExempt, "NPC with ordered household partner: kept");
+            Check(L(false, true, NpcStallEndCore.kLinkPlayer, false) == End, "NPC with autonomous household partner: ends (NPC's own order is not the player's)");
+            Check(L(false, false, NpcStallEndCore.kLinkNpc, true) == End, "NPC with NPC partner: still cut");
+            Check(L(false, true, NpcStallEndCore.kLinkNone, false) == End, "NPC without link: still cut");
+            Check(L(false, false, NpcStallEndCore.kLinkUnreadable, false) == NpcStallEndCore.kExempt, "NPC with unreadable link: kept");
+            Check(L(true, true, NpcStallEndCore.kLinkPlayer, false) == NpcStallEndCore.kExempt, "household own order with household partner: kept");
+            Check(L(true, false, NpcStallEndCore.kLinkPlayer, true) == NpcStallEndCore.kExempt, "household partner's order keeps a household Sim's autonomous half");
+            Check(L(false, false, NpcStallEndCore.kLinkPlayer, true) != End && NpcStallEndCore.Decide(true, false, 5, 3, null, false, false, false) == Wait, "household partner: 12 h limit, not 3 h");
+        }
+>>>>>>> theirs
         // busy (routing, rabbit hole, parented, role, baby or toddler) and outfit waits are left alone
         Check(D(false, 20, catchDef, true, false, false) == NpcStallEndCore.kSkipKind, "mid-route or busy: skipped");
         Check(D(false, 20, catchDef, false, true, false) == NpcStallEndCore.kSkipOutfit, "outfit wait: left to outfitwaitend");

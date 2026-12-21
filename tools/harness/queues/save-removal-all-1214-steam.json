@@ -44,6 +44,7 @@
   "jobs": [
     {
       "id": "srm3-make-van-steam",
+      "pinReason": "the agent package this queue was written and verified with (plant-alarm-2-1214); the newer rel set save-stack-map3-1214 is no longer in game-copy, so the pin stays",
       "note": "[est 8 min] reference save without our mod: plants, food, pregnancy",
       "asi": "none",
       "ourMods": false,
@@ -59,6 +60,7 @@
     },
     {
       "id": "srm3-day-van-steam",
+      "pinReason": "the agent package this queue was written and verified with (plant-alarm-2-1214); the newer rel set save-stack-map3-1214 is no longer in game-copy, so the pin stays",
       "note": "[est 8 min] reference: when the food goes bad, pregnancy hour 71, the birth",
       "asi": "none",
       "ourMods": false,
@@ -99,6 +101,7 @@
     },
     {
       "id": "srm3-day-v034-removed-steam",
+      "pinReason": "the agent package this queue was written and verified with (plant-alarm-2-1214); the newer rel set save-stack-map3-1214 is no longer in game-copy, so the pin stays",
       "note": "[est 8 min] v0.3.4 save without our mod: the plant loss must show, the other timers are reported",
       "asi": "none",
       "ourMods": false,
@@ -165,6 +168,7 @@
     },
     {
       "id": "srm3-day-fix-removed-steam",
+      "pinReason": "the agent package this queue was written and verified with (plant-alarm-2-1214); the newer rel set save-stack-map3-1214 is no longer in game-copy, so the pin stays",
       "note": "[est 8 min] fixed save without our mod: nothing missing, nothing late",
       "asi": "none",
       "ourMods": false,
@@ -233,6 +237,7 @@
     },
     {
       "id": "srm3-day-up-removed-steam",
+      "pinReason": "the agent package this queue was written and verified with (plant-alarm-2-1214); the newer rel set save-stack-map3-1214 is no longer in game-copy, so the pin stays",
       "note": "[est 8 min] that save without our mod: nothing missing, nothing late",
       "asi": "none",
       "ourMods": false,

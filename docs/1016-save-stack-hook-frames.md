@@ -610,3 +610,60 @@ EA's own save code does not use the numbers [verified, IL]:
 - **Closure class**: `PersistedClass.ReadEncodedType` resolves a compiler-made class to the only nested class of its outer class whose name starts with `<`. If the outer class has several, `PersistedClass.Init` does not save it at all, in any version.
 
 So renumbering alone loses nothing. What would: a hook class that goes from one closure to two or back, or a method that gets a second lambda. Against v0.3.5 (EA, `bf61e2cb4389`) no class changes its closure count. Against v0.3.4 only `Fixes` itself (never saved, it has over 100) and the social worker classes `Sw*Hook` / `Sw*WaitHook` differ. No saved alarm of ours holds a lambda [source search: ours are `NeverPersisted`]. Not run in a game: a v0.3.5 save with such a frame loaded by this build.
+
+## 19. Hook frames that make a task unsavable (2026-12-20, branch `bugfix/unsavable-frames-rc4-1220`, built, not run in the game)
+
+Handoff with the order of work: `docs/handoff/unsavable-frames-rc4-1220.md`.
+
+### 19.1 Cause
+
+The game saves every sleeping script task with the values on its stack frames. One value it cannot write fails the whole task: the save keeps a failed entry for it, and at every load of that save the Sim is reset [verified in the managed code; the failed entries are measured in saves]. Several hooks of ours held such a value while they waited: a record of our own class, or the compiler's closure class of a lambda. The check is on the value, not on later use, so a local that is no longer needed still fails the task while it holds its object [inferred: no liveness test was seen].
+
+Measured on Steam, saves with at least one failed task: 3 of 30 without mods, 16 of 30 with v0.3.5, 18 of 30 with rc4b. The fault is older than v0.3.6. That these hooks explain the difference is [inferred] from an offline scan of failed saves; the run in 19.6 tests it.
+
+### 19.2 Fix pattern
+
+No object of our own classes in a frame that waits. The record stays in its static table; the waiting frame keeps a flag, primitives and game types. After the wait a helper looks the record up again, and "not there" is a valid answer (after a load, a world change or a cleared table). Closures are created in a helper that returns before the wait. Our types do not get `[Persistable]`: that would write them into saves, and removing the mod would then break them.
+
+### 19.3 Hooks changed
+
+| Place | Held before | Now |
+|---|---|---|
+| `SeatClash.cs` `ScChairHook.RouteHook`, `ScStoolHook.RouteHook` | `ScRun` across the walk | flag; `ScBegin` / `ScEnd` look the run up |
+| `SeatClash.cs` `ScPushHook.PushHook` | `ScRun` across the push wait | flag; `ScPushedAt` looks it up; released body kept as `PushHook_v035` |
+| `SeatClash.cs` `ScTakenEarly` | the other Sim's `ScRun`, an enumerator | lookup in `ScOtherOn` |
+| `NextPlan.cs` `NpPass` | `NpGap` across the game's autonomy pass | `NpPassPre` holds it and returns primitives |
+| `TendSkip.cs` `TcRoute`, `ClipEngine.cs` `CcPlan` | closure of the target test, across the grace sleep | `target` argument and static `CcIsTarget` |
+| `StairDup82.cs` `SwePortalHook.StartHook` | closure of the deadline alarm, across the stair walk | `SweArmDeadline` creates it and returns the handle |
+| `VenuePickTime.cs` `VenuePickHook.PickHook`, `FindHook` | `VpPick` across the game's pick and search | flag; the open pick is found by task |
+
+No switch, tuning value or household rule changes. `BuRouteHook.RouteHook` and `LdsQueueHook.WaitHook` were read and hold only game types, primitives and base library lists; not changed.
+
+### 19.4 Static check `waitinglocals`
+
+`tools/waiting-hook-locals.ts` reads the local signatures in the built `Ts3Fixes.dll`, compiler temporaries included, and fails when a method listed in `tools/selftest/waitinglocals/waiting-hooks.txt` has a local of our own class, a closure, a delegate or an enumerator. `tools/selftest/waitinglocals/run.ts` runs it in the selftest. Limits: it covers only listed methods, so a new hook that waits must be added by hand; it looks at locals, not at arguments or values on the evaluation stack. `--discover` lists every method that calls an `*Orig` method and has such a local (244 rows, most not triaged; many may never wait).
+
+### 19.5 Static review and pre-mortem
+
+Static review (2026-12-20, diff against d928468ec0 read in the source): each helper leaves its table as the old code did on the normal exits. Differences found, all accepted: a pick nested in a pick is closed by the inner one and the outer one finds none; `ScEnd` without a record only releases the seat after a failed walk and skips one statistics row.
+
+Pre-mortem, what could still go wrong:
+
+- Another waiting frame of ours holds an unsavable value and the rate stays high. Known gap: the rule frames under `BuRouteHook` (`RouteBlocked` and its rules, up to three frames deep) are not triaged.
+- A save made by an older version, with a Sim asleep in a changed body, resets that Sim once at load. Only `PushHook` had a common healthy old frame, and its old body is kept.
+- A failed entry that is already in a save stays there; the fix only prevents new ones.
+- A record is gone after the wait (table limit or world load): the seat hold is released on failure, otherwise one statistics row is lost.
+- A later edit brings a closure back through a hidden compiler temporary: the check reads the built DLL for that reason, but only for listed methods.
+
+### 19.6 How the 30-save test is read
+
+Queue `srm3-fixarm-1220`: a smoke job, then `srm3-sf-fix-steam`, 30 saves with the same steps as the earlier arms. The job's own PASS only says that the saves were made. The result is the number of saves with a failed task: `node tools/harness/srm3-scan.ts --prefix SvFail-fix-`.
+
+| Arm | Saves with a failed task |
+|---|---|
+| no mods | 3 of 30 |
+| v0.3.5 | 16 of 30 |
+| rc4b | 18 of 30 |
+| rc4b plus this fix | not run |
+
+Close to 3 of 30: the fix removes our part of the fault. Close to 18 of 30: the cause is elsewhere, start with the `BuRouteHook` rule frames. In between: part of it is fixed; name the hooks on the remaining failed tasks before deciding. With 30 saves a difference of a few saves is chance. Fewer than 30 saves scanned, or a failed smoke job, is no result. Steam only: the EA set is built, without a queue.
