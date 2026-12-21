@@ -58,7 +58,7 @@ test('a shell started during the handoff turn: named in the file, and the clear 
   expect(asked[0]!.includes('shell42')).toBe(false)
 
   await $.turn.start({ turnId: 't2', text: asked[0]! })
-  files.set('/p/memory/handoff-live.md', `# Handoff\n${marker}\n\n## Loops\nnone\n\n## Agents\n- agent77 builds\n\n## Open questions\nnone\n\n## Half-done\nnone\n\n## Next\nwait\n`)
+  files.set('/p/memory/handoff-live.md', `# Handoff\n${marker}\n\n## Loops\nnone\n\n## Agents\n- agent77 builds\n\n## Open questions\nnone\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n`)
   await stop([agent, shell])
   saved()
   await $.turn.complete({ turnId: 't2', reason: 'answer', answer: 'READY' })

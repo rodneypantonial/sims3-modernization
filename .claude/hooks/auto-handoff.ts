@@ -385,13 +385,23 @@ export function newestReadFirst(memDir: string): string {
   } catch { return ''; }
 }
 
+/** Age of the newest handoff and the commits since the sha the mechanical file recorded at save; warns above 24 h. Code only. */
+export function resumeNote(handoff: string, mechanical: string, now = Date.now(), commits = (sha: string) => Number(git(ROOT, ['rev-list', '--count', `${sha}..HEAD`]))): string {
+  let at = 0; let md = '';
+  try { at = statSync(handoff).mtimeMs; } catch { return ''; }
+  try { md = readFileSync(mechanical, 'utf8'); } catch { /* no sha: age only */ }
+  const h = (now - at) / 3600e3; const sha = /^- branch .* @ ([0-9a-f]{4,40})$/m.exec(md)?.[1];
+  const n = sha ? commits(sha) : NaN;
+  return `Handoff age: ${h < 1 ? Math.round(h * 60) + ' min' : h.toFixed(1) + ' h'}${Number.isFinite(n) ? `; ${n} commits on HEAD since it was saved (${sha})` : '; commits since save unknown'}.${h > 24 ? ' WARNING: older than 24 h, verify every fact before acting.' : ''}`;
+}
+
 function startText(mem: string, key: string, s: State, source: string, adopted: number): string {
   const file = join(mem, 'auto-handoff', key + '.md'); const rf = newestReadFirst(mem);
   const line = (l: Loop, before = '') => `- ${before}${title(l)}: ${clean(l.prompt, 100)}`;
   return [
     `Auto-handoff file of this session (${s.session}), the only one /handoff may use here: ${file}${adopted ? `; adopted ${adopted} ended processes` : ''}`,
     ...(source === 'clear' ? ['Session was cleared. Before anything else, read (do not dump them to the user):', `1. ${file} (mechanical: loops, agents, last user messages, git)`,
-      `2. ${rf ? join(mem, rf) : 'the newest READ FIRST handoff listed in MEMORY.md'}`, '3. STATUS.md. Agents listed there may have finished; verify before acting.'] : []),
+      `2. ${rf ? join(mem, rf) : 'the newest READ FIRST handoff listed in MEMORY.md'}`, '3. STATUS.md. Agents listed there may have finished; verify before acting.', resumeNote(rf ? join(mem, rf) : '', file)].filter(Boolean) : []),
     ...(s.loops.length ? ['Loops STILL RUNNING in this claude process (confirm with CronList, do not create them again):', ...s.loops.map((l) => line(l))] : []),
     ...(s.lostLoops.length ? [`Loops of ended claude processes, ${source === 'resume' ? 'which --resume may have restored. Call CronList first: a loop it shows is running, whatever the mark here or in the file says, so do not create it again. Tell the user which ones it does not show' : 'not recreated yet. Tell the user'}. Full prompts and what to do: ${file}`, ...s.lostLoops.map((l) => line(l, lostMark(l, Date.parse(s.savedAt))))] : []),
     ...(s.lostAgents.length ? [`${s.lostAgents.length} agents ended with their claude process; they are listed in ${file}`] : []),
@@ -579,6 +589,15 @@ function selfCheck() {
         fresh(); mkdirSync(mem); writeFileSync(join(mem, 'MEMORY.md'), '- [Auto](auto-handoff.md) READ FIRST\n- [x](./auto-handoff/1-1.md) READ FIRST\n- [New](handoff-9.md) READ FIRST\n');
         assert.equal(newestReadFirst(mem), 'handoff-9.md'); assert.match(run('SessionStart', A, 's1', { source: 'clear' }), /2\. [^\n]*handoff-9\.md/);
       },
+    };
+    cases['resume note: age, drift, 24 h warning'] = () => {
+      const h = join(d, 'age-live.md'); const m = join(d, 'age-md.md');
+      writeFileSync(h, 'x'); writeFileSync(m, '## Git\n- branch master @ abc1234\n');
+      const t = statSync(h).mtimeMs;
+      assert.equal(resumeNote(h, m, t + 5 * 60e3, () => 3), 'Handoff age: 5 min; 3 commits on HEAD since it was saved (abc1234).');
+      assert.match(resumeNote(h, m, t + 30 * 3600e3, () => 0), /30\.0 h; 0 commits.*WARNING: older than 24 h/);
+      assert.match(resumeNote(h, join(d, 'none.md'), t + 3600e3, () => 1), /1\.0 h; commits since save unknown\.$/);
+      assert.equal(resumeNote(join(d, 'none.md'), m), '');
     };
     const broken: string[] = [];
     for (const [name, check] of Object.entries(cases)) try { check(); } catch (e: any) { broken.push(name + ': ' + String(e?.stack).slice(0, 500)); }

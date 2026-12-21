@@ -93,3 +93,7 @@ native/exitdiag/out/
 
 # local words the commit hook refuses (machine names, first name, private world names); see tools/githooks/hook.ts
 private-words.txt
+
+# auto-clear subagent handoff stats (local state; normally under ~/.claude/projects/<project>/auto-clear/)
+handoff-stats.json
+handoff-history.log

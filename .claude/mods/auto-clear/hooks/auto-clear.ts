@@ -1,10 +1,11 @@
 import type { Register } from 'claude-code'
 import { checkAgents, checkLoops, checkStatus, conclude, hash, load, save, summary, toLoops, update } from './record'
 import type { Attempt, Raw, Task } from './record'
+import { decide, isStale, message, type Config, type Stats } from './handoff-cost'
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
 // Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel". Alias: /ac.
-const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
+const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Dead ends', 'Next']
 const TICK_MS = 1000
 const QUIET_MS = 5000 // after a main turn, so a queued prompt or notification goes first
 const MAX_FAILS = 3
@@ -17,7 +18,9 @@ type Paths = { memory: string; record: string; live: string; prev: string; hook:
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
-let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000 }
+let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
+let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
+let idleDoneAt = 0 // lastActivity of the idle period that was already acted on or skipped
 let isOn = false
 let isTicking = false
 let isMainTurn = false
@@ -62,6 +65,19 @@ let resumedAt = 0
 let deleted = new Set<string>() // CronDelete calls since the attempt began
 let fired = new Set<string>() // hashes of the prompts of loops that fired since then
 let ended = new Set<string>() // agents and shells that finished or were stopped on purpose
+let cost: { cfg: Config; stats: Stats | null } | null = null // subagent handoff advice: null = off
+const calls = new Map<string, number>() // tool calls per subagent; shortcut: in memory, a reload of the mod starts them at 0 (advises later)
+const told = new Map<string, { level: string; at: number }>() // last advice per subagent, at its call count
+
+export const IDLE_LATE_MS = 5 * 60_000
+/** Idle handoff before the 1 h prompt cache goes cold. 'late': the timer fired long after its time (laptop asleep), the cache is cold already. */
+export function idleCheck(idleMs: number, ctx: number, idleMin: number, minCtx: number): 'off' | 'wait' | 'small' | 'late' | 'go' {
+  if (!(idleMin > 0)) return 'off'
+  const over = idleMs - idleMin * 60_000
+  if (over < 0) return 'wait'
+  if (over > IDLE_LATE_MS) return 'late'
+  return ctx >= minCtx ? 'go' : 'small'
+}
 
 /** What a saved handoff lacks; empty when it is complete. */
 export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
@@ -146,6 +162,32 @@ async function paths($: any): Promise<Paths> {
   const project = String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')
   const dir = `${project}/memory`
   return { memory: dir, record: `${project}/auto-clear/attempts.json`, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, hook: `${dir}/auto-handoff.md`, index: `${dir}/MEMORY.md` }
+}
+// Loads the cost config and the stats; re-runs handoff-stats.ts in the background when they are older than staleDays.
+async function loadCost($: any) {
+  const cfg: Config = JSON.parse(await read($, `${$.plugin.root}/handoff-cost.json`))
+  const project = (await paths($)).record.replace(/\/auto-clear\/[^/]*$/, '')
+  const file = `${project}/auto-clear/handoff-stats.json`
+  const load = async () => { const t = await read($, file); return t ? JSON.parse(t) as Stats : null }
+  cost = { cfg, stats: await load() }
+  if (!isStale(cost.stats, Date.now(), cfg.staleDays)) return
+  void (async () => { // 30-60 s on thousands of transcripts: never in the hook's way
+    for await (const _ of $.process.spawn({ argv: ['node', `${$.plugin.root}/handoff-stats.ts`, '--project', project] })) { /* output: the history file has it */ }
+    if (cost) cost.stats = await load()
+  })().catch((err: unknown) => $.ui.log(`auto-clear: handoff stats run failed (${String(err).slice(0, 120)})`))
+}
+// The advice for one subagent tool call: O(1), stats from memory, the agent's context from the engine.
+async function advise($: any, agentId: string): Promise<string> {
+  if (!cost || !isOn) return ''
+  const n = (calls.get(agentId) ?? 0) + 1
+  calls.set(agentId, n)
+  const a = ((await $.agent.list()) as { id: string; type: string; tokenCount: number }[]).find(x => x.id === agentId)
+  if (!a) return ''
+  const d = decide(a.tokenCount, a.type, n, cost.stats, cost.cfg)
+  const last = told.get(agentId)
+  if (d.level === 'none' || (d.level === 'advise' && last?.level === 'advise' && n - last.at < cost.cfg.remindEvery)) return ''
+  told.set(agentId, { level: d.level, at: n })
+  return message(d, 'docs/handoff/<task>-<mmdd>.md, or the path your task named')
 }
 async function read($: any, file: string): Promise<string> {
   return (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
@@ -305,7 +347,15 @@ async function trimStatus($: any): Promise<string> {
   }
 }
 
-async function ask($: any) {
+/** A line in the history log beside the stats (local state, outside the repo) and in the UI log. */
+async function note($: any, text: string) {
+  $.ui.log(`auto-clear: ${text}`)
+  try {
+    const f = `${(await paths($)).record.replace(/[^/]*$/, '')}handoff-history.log`
+    await $.fs.write(f, `${await read($, f)}${new Date().toISOString()} ${text}\n`)
+  } catch { /* the UI log has it */ }
+}
+async function ask($: any, isIdle = false) {
   const other = await hookState($)
   if (other) {
     retryAt = hardRetryAt = Date.now() + 60_000
@@ -324,6 +374,7 @@ async function ask($: any) {
     return fail($, `the record of clears cannot be kept (${String(err).slice(0, 120)})`)
   }
   cur = a
+  isIdleRun = isIdle
   deleted = new Set()
   fired = new Set()
   ended = new Set()
@@ -331,7 +382,7 @@ async function ask($: any) {
   if (old) await $.fs.write(p.prev, old)
   const isSame = (await $.session.id()) === sessionId
   // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
-  if (typed || !isSame || tokens < limits.tokens) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
+  if (typed || !isSame || tokens < (isIdle ? limits.idleCtx : limits.tokens)) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
   isHard = tokens >= limits.hard
   if (isHard && isMainTurn) return void end($, 'postponed', 'a turn started')
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
@@ -343,12 +394,12 @@ async function ask($: any) {
   isOwnPrompt = true
   status($, 'auto-clear: saving a handoff')
   const list = jobs === null ? '- not known: call CronList and ListAgents' : jobs.map(j => `- ${j.what}: ${j.id}`).join('\n') || '- none'
-  const text = `The context is nearly full. Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
+  const text = `${isIdle ? 'This session has been idle for a long time and its prompt cache is about to expire.' : 'The context is nearly full.'} Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
 1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). Its first line is exactly:
 ${marker}
-Then these five headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
-Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Next: the next steps in order, and decisions the user made.
+Then these ${HEADINGS.length} headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
+Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Dead ends: attempts that failed and causes ruled out, each with why, so nobody tries them again. Next: the next steps in order, and decisions the user made.
 These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
@@ -438,6 +489,15 @@ async function tick($: any) {
       const isOver = tokens >= limits.hard
       if (held.length) return void (now >= resendAt && !isMainTurn && release($))
       resendAt = 0
+      if (!isOver && tokens < limits.tokens && lastActivity && idleDoneAt !== lastActivity && !typed && !cur && isArmed && !isMainTurn && now >= retryAt) {
+        const r = idleCheck(now - lastActivity, tokens, limits.idleMin, limits.idleCtx)
+        if (r === 'late' || r === 'go') {
+          idleDoneAt = lastActivity
+          if (r === 'late') return void note($, `idle handoff skipped: the timer fired ${Math.round((now - lastActivity) / 60_000)} min after the last activity (asleep?), the cache is cold already`)
+          const hold = await onHold($)
+          if (!hold) return void (await ask($, true))
+        }
+      }
       if (typed || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < (isOver ? hardRetryAt : retryAt) || (!isOver && seq === seqAtHold) || now - lastActivity < QUIET_MS) return
       const hold = await onHold($)
       if (hold && isOver) status($, `auto-clear: over the hard limit, on hold, ${hold}`)
@@ -494,7 +554,7 @@ function isPast() {
 function cancel($: any) {
   if (phase === 'idle' || isPast()) return false
   reset($, 0, 'cancelled', 'cancelled by you')
-  isArmed = false
+  isArmed = isIdleRun // a cancelled idle handoff must not switch the context limit off
   tell($, 'cancelled. "/auto-clear on" starts it again.')
   return true
 }
@@ -507,9 +567,15 @@ export const register: Register = on => {
       tokens: Number(await $.env.get('AUTO_CLEAR_TOKENS')) || limits.tokens,
       hard: Number(await $.env.get('AUTO_CLEAR_HARD_TOKENS')) || limits.hard,
       windowMs: Number(await $.env.get('AUTO_CLEAR_WINDOW_MS')) || limits.windowMs,
+      idleMin: ((await $.env.get('AUTO_CLEAR_IDLE_MIN')) ?? '') === '' ? limits.idleMin : Math.max(0, Number(await $.env.get('AUTO_CLEAR_IDLE_MIN')) || 0), // 0 = off
+      idleCtx: Number(await $.env.get('AUTO_CLEAR_IDLE_CTX')) || limits.idleCtx,
       retryMs: Number(await $.env.get('AUTO_CLEAR_RETRY_MS')) || limits.retryMs,
     }
     isOn = (await $.store.get('off')) !== true
+    lastActivity ||= Date.now()
+    if ((await $.env.get('AUTO_CLEAR_AGENTS')) !== '0') {
+      try { await loadCost($) } catch (err) { cost = null; tell($, `subagent handoff advice is off: ${String(err).slice(0, 120)}`) }
+    }
     try {
       const rec = await load($, (await paths($)).record)
       if (rec.stopped) stop($, rec.stopped.why)
@@ -667,6 +733,10 @@ export const register: Register = on => {
     if (cur && r.deny === undefined && !r.isError) {
       if (tool === 'CronDelete') deleted.add(String(id))
       if (tool === 'TaskStop') ended.add(String(task_id))
+    }
+    if (e.agentId && r.deny === undefined && !r.isError) {
+      const text = await advise($, e.agentId).catch(() => '') // advice only: never fails the call
+      if (text) return { ...r, context: [...(r.context ?? []), text] }
     }
     return r
   })

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { hookKeys, lacks, withLate } from '../hooks/auto-clear'
 
-const full = (over: Record<string, string> = {}) => `auto-clear s1 abc\n` + ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
+const full = (over: Record<string, string> = {}) => `auto-clear s1 abc\n` + ['Loops', 'Agents', 'Open questions', 'Half-done', 'Dead ends', 'Next']
   .map(h => `## ${h}\n${over[h] ?? 'none'}\n`).join('')
 const jobs = [{ id: 'c1', what: 'loop' }]
 
@@ -10,7 +10,8 @@ test('a handoff is complete only with marker, sections and live ids', () => {
   expect(lacks(full(), 'auto-clear s1 abc', jobs)).toEqual(['loop c1'])
   expect(lacks(full(), 'auto-clear s1 xyz', [])).toEqual(['the marker line of this session'])
   expect(lacks(full({ Next: ' ' }), 'auto-clear s1 abc', [])).toEqual(['section "Next"'])
-  expect(lacks('', 'm', []).length).toBe(6)
+  expect(lacks('', 'm', []).length).toBe(7)
+  expect(lacks(full({ 'Dead ends': ' ' }), 'auto-clear s1 abc', [])).toEqual(['section "Dead ends"'])
 })
 
 test('the hook index gives only the files of this session', () => {

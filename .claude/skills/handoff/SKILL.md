@@ -14,3 +14,5 @@ description: Resume work after /clear or in a new session from the saved handoff
 ## Writing a handoff
 
 Record every active loop (cron, exact prompt, job id, end condition) at the top. First copy the old STATUS.md to `.claude/status-archive-<MMDD>-<HHMM>.md` (never `git add`). `.claude/hooks/handoff-size-guard.ts` enforces: STATUS.md <= 12 KB, sections Standing/Now/After v0.3.6, one `###` block under `## Now`; `handoff-live.md` <= 4 KB, only the auto-clear first line, loops, running agents, half-done steps, newest decisions not in STATUS.md.
+
+The auto-clear handoff also needs a required `## Dead ends` section (failed attempts and ruled-out causes, each with why); `handoff-live.md` still obeys the 4 KB cap.
