@@ -182,7 +182,7 @@ for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on
   const stl = between(sl, 'static string SpiStateLine(ulong id)', 'static Dictionary<ulong, bool> SpiVector(');
   if (/\.(Add|Remove|Clear)\(|\+\+|= true|= false/.test(stl.replace(/==|!=/g, ''))) fail('SpiStateLine is read only');
 }
-const qf = join(ROOT, 'tools', 'harness', 'queues', 'clouded-sliced-pagein-1207.json');
+const qf = join(ROOT, 'tools', 'harness', 'queues', 'archive', 'clouded-sliced-pagein-1207.json');
 if (!existsSync(qf)) fail('queue clouded-sliced-pagein-1207 missing');
 else {
   const jobs = JSON.parse(readFileSync(qf, 'utf8')).jobs as { id: string; logRequire?: Record<string, number> }[];

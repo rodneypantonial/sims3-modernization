@@ -54,7 +54,7 @@ const cases: [RegExp, string, boolean][] = [
   [reDone, 'cloudedmodplaced: done lot=0x6C11001C113080A0 objects=5 handlers=2 mode=at-once:household-lot ticks=1 ms-max=0.40 throws=0', true],
 ];
 for (const [re, l, want] of cases) if (re.test(l) !== want) fail(`regex ${re} on "${l}" should be ${want}`);
-const q = readFileSync(join(ROOT, 'tools', 'harness', 'queues', 'clouded-modplaced-1207.json'), 'utf8');
+const q = readFileSync(join(ROOT, 'tools', 'harness', 'queues', 'archive', 'clouded-modplaced-1207.json'), 'utf8');
 for (const re of [reQueued, reDone]) if (!q.includes(JSON.stringify(re.source).slice(1, -1))) fail('queue clouded-modplaced-1207 must check ' + re.source);
 
 if (bad) process.exit(1);

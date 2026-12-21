@@ -75,7 +75,7 @@ const step = between(src('CloudedBorn.cs'), 'static void CbStep(', 'CiGhostTick(
 if (!(step.indexOf('SgStep();') >= 0 && step.indexOf('SgStep();') < step.indexOf('CdStep();'))) fail('CbStep: SgStep before CdStep');
 
 // queue regexes (logRequire / logForbid keys naming spawngate) match the lines the code writes
-const q = join(ROOT, 'tools', 'harness', 'queues', 'clouded-spawngate-1207b.json');
+const q = join(ROOT, 'tools', 'harness', 'queues', 'archive', 'clouded-spawngate-1207b.json');
 if (existsSync(q)) {
   const jobs = JSON.parse(readFileSync(q, 'utf8')).jobs as { id: string; logRequire?: Record<string, number>; logForbid?: Record<string, number> }[];
   let n = 0;
