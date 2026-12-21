@@ -220,21 +220,7 @@ export function triageHook(q: Q, run = (args: string[]) => spawnSync(process.exe
   finally { if (keep === undefined) delete process.env.TS3_REPO; else process.env.TS3_REPO = keep; }
 }
 
-// A detached chain has no console, so every child_process call without windowsHide flashes a new console window on Windows.
-// Returns "file:line" for each spawn/exec call in `src` that lacks windowsHide, unless a `// visible: <reason>` comment sits on its first or last line.
-export function lintHide(src: string, file = ''): string[] {
-  const bad: string[] = [], lines = src.split('\n'), re = /(?<![\w.])(?:(?:cp|child_process)\.)?\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\(/g;
-  for (let m: RegExpExecArray | null; (m = re.exec(src));) {
-    let i = re.lastIndex, d = 1, q = '';
-    for (; i < src.length && d > 0; i++) { const c = src[i]; // shortcut: quote-aware paren match, a regex literal with an unbalanced quote or paren would confuse it; the self-test scans the real files
-      if (q) { if (c === '\\') i++; else if (c === q) q = ''; } else if (c === '\'' || c === '"' || c === '`') q = c; else if (c === '(') d++; else if (c === ')') d--; }
-    if (/windowsHide/.test(src.slice(m.index, i))) continue;
-    const a = src.slice(0, m.index).split('\n').length, b = a + src.slice(m.index, i).split('\n').length - 1;
-    if (/\/\/ visible: \S/.test(lines[a - 1] + (lines[b - 1] ?? ''))) continue;
-    bad.push(`${file}:${a}`);
-  }
-  return bad;
-}
+// No console windows: the windowsHide lint and the preload that hides every child of a detached tree live in hide-spawns.ts.
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--self-test') {

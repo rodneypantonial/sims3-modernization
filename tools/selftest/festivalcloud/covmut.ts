@@ -105,10 +105,10 @@ const EQUIVALENT: Record<string, string> = {};
 function build(tag: string, core: string, withCov: boolean) {
   const c = join(OUT, `core${tag}.cs`), cv = join(OUT, 'cov.cs'), exe = join(OUT, `t${tag}.exe`);
   writeFileSync(c, core); writeFileSync(cv, withCov ? COV : 'namespace Ts3Fixes { }');
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:162,168,219,414', `/out:${exe}`, cv, TEST, c], { stdio: 'ignore' });
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:162,168,219,414', `/out:${exe}`, cv, TEST, c], { windowsHide: true, stdio: 'ignore' });
   return exe;
 }
-function runs(exe: string, env: Record<string, string> = {}) { try { execFileSync(exe, [], { stdio: 'ignore', env: { ...process.env, ...env } }); return true; } catch { return false; } }
+function runs(exe: string, env: Record<string, string> = {}) { try { execFileSync(exe, [], { windowsHide: true, stdio: 'ignore', env: { ...process.env, ...env } }); return true; } catch { return false; } }
 
 let inst = core0;
 for (const [w, a, b] of INST) inst = sub(inst, a, b, w);

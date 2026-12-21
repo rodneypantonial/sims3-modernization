@@ -35,7 +35,7 @@ const coreSrc = readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8');
 const SHARDS = 4;
 const shard = process.argv.find(a => a.startsWith('--shard='))?.slice(8).split('/').map(Number);   // child: [index, count]
 const kids = shard ? [] : Array.from({ length: SHARDS }, (_, k) => new Promise<number>(done =>
-  spawn(process.execPath, [...process.execArgv, import.meta.filename, `--shard=${k}/${SHARDS}`], { stdio: 'inherit' }).on('error', () => done(-1)).on('close', c => done(c ?? -1))));
+  spawn(process.execPath, [...process.execArgv, import.meta.filename, `--shard=${k}/${SHARDS}`], { windowsHide: true, stdio: 'inherit' }).on('error', () => done(-1)).on('close', c => done(c ?? -1))));
 if (!shard) must(run(join(SRC, 'CloudedCore.cs'), join(out, 'keepkinds-test.exe'), false), 'glue scenarios on the real core');
 
 const mutants: [string, string, string][] = [

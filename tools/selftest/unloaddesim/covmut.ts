@@ -40,10 +40,10 @@ function build(tag, core, cloud, test, withCov) {
   const c = join(OUT, `core${tag}.cs`), k = join(OUT, `cloud${tag}.cs`), cv = join(OUT, 'cov.cs'), exe = join(OUT, `t${tag}.exe`);
   writeFileSync(c, core); writeFileSync(k, cloud, 'latin1'); writeFileSync(cv, withCov ? COV : 'namespace Ts3Fixes { }');
   const files = test === 'ud' ? [join(T, 'unloaddesim', 'UnloadDesimTest.cs'), c, k] : [join(T, 'cloudedcensus', 'CloudedCensusTest.cs'), k, c, ...extra];
-  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:162,168,219,414', `/out:${exe}`, cv, ...files], { stdio: 'ignore' });
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:162,168,219,414', `/out:${exe}`, cv, ...files], { windowsHide: true, stdio: 'ignore' });
   return exe;
 }
-function runs(exe, env) { try { execFileSync(exe, [], { stdio: 'ignore', env: { ...process.env, ...env } }); return true; } catch { return false; } }
+function runs(exe, env) { try { execFileSync(exe, [], { windowsHide: true, stdio: 'ignore', env: { ...process.env, ...env } }); return true; } catch { return false; } }
 
 // coverage: both test programs on the instrumented sources
 const ic = instCore(core0), ik = instCloud(cloud0), seen = new Set();
@@ -79,7 +79,7 @@ mc.forEach(([n, w, a, b], i) => {
   let exe;
   try { exe = build(`-m${i}`, core0, sub(cloud0, a, b, n), 'cc', false); } catch (e) { console.log(`compile error (counts killed): ${n}`); killed++; return; }
   // an unbounded loop mutant may hang: bound the run
-  let ok; try { execFileSync(exe, [], { stdio: 'ignore', timeout: 60000 }); ok = true; } catch { ok = false; }
+  let ok; try { execFileSync(exe, [], { windowsHide: true, stdio: 'ignore', timeout: 60000 }); ok = true; } catch { ok = false; }
   console.log(`${ok ? 'SURVIVED' : 'killed'} ${n}`); if (!ok) killed++;
 });
 console.log(`mutations tree chain: ${killed}/${mc.length} killed`);
