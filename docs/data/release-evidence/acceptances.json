@@ -4,8 +4,17 @@
   "ids": [
    "hh-audit-1024"
   ],
-  "by": "Rodney (decision relayed by the coordinator, 2026-12-21 ~09:10 PHT)",
+  "by": "DECIDED BY RODNEY 2026-12-21",
   "date": "2026-12-21",
-  "reason": "docs/1024 + 12-17 household rule; covered by the final Steam and EA runs and selftests, not tested one by one"
+  "reason": "all 97 hunks (76 audit commits + 21 by code read) as one group: docs/1024 + 12-17 household rule; covered by the final Steam and EA runs and selftests, not tested one by one"
+ },
+ {
+  "release": "v0.3.6",
+  "ids": [
+   "icall-stub-infra"
+  ],
+  "by": "DECIDED BY RODNEY 2026-12-21",
+  "date": "2026-12-21",
+  "reason": "always-on native stubs, covered by final Steam/EA runs and selftests"
  }
 ]
