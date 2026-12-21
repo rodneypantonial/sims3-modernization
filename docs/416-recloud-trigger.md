@@ -70,6 +70,22 @@ The near rule is asked only after the job's own walk, so each refusal also froze
   RabbitHoleCloud=1 the trigger cannot take such a lot while one is inside. Fix: skip `RkStays` Sims at the facts and the commit and
   `RkHiddenOn` Sims in the pre-check; first prove that a worker who leaves between facts and commit (`RkExit`) stops the job.
 
+## 8b. Route cross for every re-cloud op (2026-12-21, branch bugfix/gap2-faraway14-1221, NOT RUN)
+gap2-far-away rerun13 (HOLLOW) [verified in its log and the code]: `RcRouteClear` asked `RtCrosses` only when `RtOurs(lot)` (the trigger's
+own op). Born-second-pass and agent `recloud:` ops treated every NPC routing within 250 m as a blocker: one op cancelled 13+ pass-by NPCs
+(`route=near scope=npc cancel=ea`) and hit `lot-limit: queued-take-out ... ms=66611 limit-ms=60000 end=refused`; a situation-kept NPC
+(`DhKeeps`) on a community lot refused 5 homes in a row.
+- `RtCrossesOp(s, lot, ref scan)`: the trigger's op asks its last check as before; any other op takes one `RtScan` of every Sim, bound to
+  the op's lot box, once per `RcRouteClear` call. A scan that throws, a Sim missing from it, a blind route or no box: holds (as before).
+- Household, selected and unknown-scope routers never reach it (`!x.Household`); nobody new is cancelled, faded or moved; fewer NPC cancels.
+- Static review: the diff only widens the pass-by filter to non-trigger ops; every hold path of `RtCrosses(RtMover, box)` is reused; cost one
+  scan per call (same as the trigger's last check, ~ms); switch unchanged (`cloudedrecloudroutecross`, default on).
+- Pre-mortem: an NPC whose route replans onto the lot after the op passes it meets an out lot as on any other day (`CaArrive`); a stale
+  scan cannot be reused across lots (local per call); far-claims-tied ca914df93 changes the same line (`cross`, `RtFeedScan`): at the fold keep
+  this rule, `RtFeedScan` becomes redundant.
+- Tests: tools/selftest/recloudtrigger/run.ts shape check + 3 mutants (scan throw passes, missing Sim passes, other ops ask the stale check);
+  householdexempt sites.json pin updated. Queue clouding-gap2-rerun14-faraway-1221.
+
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are
 only anchors; no household Sim is touched by the trigger itself.

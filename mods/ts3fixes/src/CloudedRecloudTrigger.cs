@@ -523,6 +523,20 @@ namespace Ts3Fixes
             return true;
         }
 
+        // RcRouteClear for an op that is not the trigger's (born second pass, agent recloud:): its own scan of every Sim, bound to the
+        // op's lot, once per call. Before, such an op cancelled every NPC routing within 250 m (gap2-far-away rerun13 12-21: 13 NPCs on
+        // one Sunset Valley lot, 66 s, lot-limit queued-take-out) and a situation-kept one refused every home. Unreadable: holds.
+        static bool RtCrossesOp(Sim s, Lot lot, ref RtMovers scan)
+        {
+            if (RtOurs(lot.LotId)) return RtCrosses(s, lot);
+            if (scan == null)
+            {
+                try { scan = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); float[] b = new float[4]; scan.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null; scan.LotId = lot.LotId; }
+                catch (Exception) { return true; }
+            }
+            RtMover x = scan.L.Find(y => y.S == s);
+            return x == null ? RtHeld("not in the op scan") : !RtFar(x, scan.Box) && RtCrosses(x, scan.Box);
+        }
         // RcRouteClear, in the step of the last check: a Sim that check did not see holds
         static bool RtCrosses(Sim s, Lot lot)
         {

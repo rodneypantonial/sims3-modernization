@@ -824,7 +824,7 @@ namespace Ts3Fixes
         static readonly Dictionary<Sim, bool> sRcRouteFaded = new Dictionary<Sim, bool>();
         static string RcRouteClear(Lot lot)
         {
-            int wait = 0;
+            int wait = 0; RtMovers scan = null;   // the op scan of RtCrossesOp, once per call
             sRcClearLot = lot.LotId;   // docs/370 �136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
             foreach (RcRouter x in sRcRouters)
@@ -834,7 +834,7 @@ namespace Ts3Fixes
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
-                if (RtCrossOn() && RtOurs(lot.LotId) && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
+                if (RtCrossOn() && !x.Household && !x.Reach && !RtCrossesOp(x.S, lot, ref scan)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
                 if (DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): no cancel, no fade
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
