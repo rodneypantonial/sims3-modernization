@@ -690,4 +690,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/team.md` (2026-12-21): who owns what (Apex, Dalexlol, Lenovo, compat policy); private facts in `docs/team-private.md` (stripped from the public repo).
 - `.claude/hooks/memory-guard.ts` (2026-12-21): refuses any memory write except MEMORY.md, handoff-live*.md, auto-handoff*, inbox.md; `--self-check` in selftest-all.
 - `docs/1043-mutation-store.md` (2026-12-21, rules-to-code L6, built, NOT RUN): shared mutation-record store on dev branch `records/mutation` (`tools/harness/mutation-store.ts`), `run-mutants.ts --publish`, `gate-check.ts --run-mutants-missing`, `mutation-plan.ts` near/far + PR #3 request marker, `TS3_ROLE=helper` scope guard; Duet poller step open.
-- `docs/frida-ucrt-readback-1220.md`: Frida attach race ("Unable to resolve strcspn", `TS3_CRT_WAIT_S`, ts3probe `wait_for_crt`) and triage-pack stale-log read-back (STALE-LOG)
+- `docs/1044-frida-ucrt-readback-1220.md`: Frida attach race ("Unable to resolve strcspn", `TS3_CRT_WAIT_S`, ts3probe `wait_for_crt`) and triage-pack stale-log read-back (STALE-LOG)
