@@ -600,6 +600,8 @@ tools/harness/triage-pack.ts TIMING
 tools/imposter-count.ts PURE
 tools/jit-cloudwarm.ts SLOW
 tools/mutate-clouding.ts SLOW
+tools/mutate-clouding-native.ts SLOW
+tools/harness/build-agent.ts SLOW
 tools/native-reentry-audit.ts PURE
 tools/save-lot-records.ts PURE
 tools/save-objs.ts PURE
