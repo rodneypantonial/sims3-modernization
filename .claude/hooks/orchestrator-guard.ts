@@ -37,6 +37,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { isNight } from './night-window.ts';
+import { readUsageFile } from '../../tools/usage-latest.ts';
 
 const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
@@ -52,7 +53,7 @@ const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write d
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; cwd?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null; st?: HState };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -352,7 +353,41 @@ export function capVerdict(input: Input, ctx: Ctx): Verdict {
 //   kind 'refuse' = deny with the message (rule already approved: AGENTS.md "Watch logs with watch.ts", Waiting rule, global no --no-verify,
 //   queues run through chain.ts). kind 'warn' = allow plus a note (not yet approved as a refusal, or the hook cannot see the state).
 // Commands that run git commit are matched with quoted strings and heredoc bodies removed (a message may mention the pattern); raw rows ignore that.
-export type Hygiene = { id: string; rule: number; kind: 'refuse' | 'warn'; re: RegExp; msg: string; raw?: boolean };
+// Injected state for rows with a `when` predicate (rules-to-code L2). Every member may be missing or return null = unknown = the row does not fire (fail open).
+export type HState = {
+  toplevel?: (dir: string) => string | null; mainRoot?: () => string | null; jobRunning?: () => boolean | null; chainOrJob?: () => boolean | null;
+  readFile?: (p: string, cwd: string) => string | null; remoteOwner?: (dir: string) => string | null; prInfo?: (n: string, cwd: string) => { draft: boolean; labels: string[] } | null;
+  incomingHarness?: (cmd: string, dir: string) => boolean | null; holdText?: () => string | null; gateOk?: (dir: string) => boolean | null; exists?: (p: string) => boolean;
+  usage?: () => number | null; laneBuilders?: () => number | null; timingJob?: () => boolean | null; agentModel?: (type: string) => string | null;
+};
+export type HCtx = { cwd: string; st: HState };
+export type Hygiene = { id: string; rule: number; kind: 'refuse' | 'warn'; re: RegExp; msg: string; raw?: boolean; when?: (cmd: string, hc: HCtx) => boolean; note?: (hc: HCtx) => string };
+const OWNER_HANDLE: Record<string, string> = { rodneypantonial: '@rodneypantonial', 'postnord-group': '@rodney-pantonial_postnord' };
+// the directory a git command acts in: its -C <dir>, else the session cwd
+const gitDir = (cmd: string, cwd: string) => { const m = /\bgit\s+(?:-\S+\s+\S+\s+)*?-C\s+("[^"]+"|'[^']+'|\S+)/.exec(cmd); return m ? m[1].replace(/^["']|["']$/g, '') : cwd; };
+const sameDir = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && norm(a).toLowerCase().replace(/\/$/, '') === norm(b).toLowerCase().replace(/\/$/, '');
+const inMain = (cmd: string, hc: HCtx) => { const d = gitDir(cmd, hc.cwd); return sameDir(hc.st.toplevel?.(d), hc.st.mainRoot?.()); };
+const flagVal = (cmd: string, re: RegExp) => re.exec(cmd)?.[1]?.replace(/^["']|["']$/g, '') ?? null;
+// A3: the file named by --body-file must end with the AI line for the repo owner; inline --body / no body on create is refused
+export function prBodyBad(cmd: string, hc: HCtx): boolean {
+  const create = /\bgh\s+pr\s+create\b/.test(cmd), file = flagVal(cmd, /(?:--body-file|\s-F)[=\s]+("[^"]+"|'[^']+'|[^\s;&|]+)/), inline = /(?:\s--body\b|\s-b\s)/.test(cmd);
+  if (!create && !file && !inline) return false; // gh pr edit --add-label etc.
+  if (!file) return true;
+  const owner = hc.st.remoteOwner?.(hc.cwd), h = owner ? OWNER_HANDLE[owner.toLowerCase()] : null, txt = hc.st.readFile?.(file, hc.cwd);
+  if (!h || txt == null) return false; // unknown owner or unreadable file: fail open
+  return (txt.trimEnd().split(/\r?\n/).pop() ?? '') .trim() !== `🤖 Assisted with AI together with ${h}`;
+}
+// F3: the write target of cp/mv/copy/move/Copy-Item/Move-Item/redirect that is a TS3W.exe
+export function ts3wTargets(cmd: string): string[] {
+  const r: string[] = [];
+  for (const seg of cmd.split(/[;&|\n]+/)) {
+    const tk = (seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((x) => x.replace(/^["']|["']$/g, ''));
+    const i = tk.findIndex((x) => /^(?:cp|copy|mv|move|xcopy|robocopy|install|Copy-Item|Move-Item|cpi|mi|ni|New-Item|Set-Content|Out-File)$/i.test(x.replace(/\.exe$/i, '')));
+    if (i >= 0) { const a = tk.slice(i + 1).filter((x) => !/^[-/]/.test(x)); const dst = flagVal(seg, /-(?:Destination|Path)[=\s]+("[^"]+"|'[^']+'|\S+)/i) ?? a[a.length - 1]; if (dst) r.push(dst); }
+    for (const m of seg.matchAll(/>>?\s*("[^"]+"|'[^']+'|[^\s;&|]+)/g)) r.push(m[1].replace(/^["']|["']$/g, ''));
+  }
+  return r.filter((p) => /(?:^|[\\/])TS3W\.exe$/i.test(p));
+}
 export const HYGIENE: Hygiene[] = [
   { id: 'tail-follow', rule: 63, kind: 'refuse', re: /\btail\b[^|;&\n]*\s(?:-[a-zA-Z0-9]*[fF]\b|--follow\b)|\bGet-Content\b[^|\n]*\s-Wait\b/i,
     msg: 'hygiene 63: no tail -f/-F or Get-Content -Wait (orphan watchers). Use: node tools/harness/watch.ts <log> --match "<regex>" --until "<end line>" --timeout 1800' },
@@ -394,8 +429,32 @@ export const HYGIENE: Hygiene[] = [
     msg: 'hygiene: do not delete a worktree by hand (game-copy is a junction: rm follows it). Use node tools/harness/cleanup.ts worktrees --apply --branch <b> or node tools/worktree-clean.ts <path> --yes' },
   { id: 'ci-watch', rule: 0, kind: 'refuse', re: /\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n]*--watch\b/i,
     msg: 'hygiene: never wait on CI (gh run watch / gh pr checks --watch); post the PR comment and go on (Apex coordination is by PR comments)' },
-  { id: 'main-checkout-switch', rule: 77, kind: 'warn', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i,
+  // A6: refused when the command really acts in the main checkout (git rev-parse --show-toplevel of -C dir or cwd == main root)
+  { id: 'main-checkout-switch', rule: 77, kind: 'refuse', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i, when: inMain,
     msg: 'hygiene 77: the main checkout stays on master; run checkout/switch/reset --hard only inside your own worktree (git -C <worktree>)' },
+  // A7: a harness change must not land in the main checkout while a job runs (the running queue reads tools/harness/*)
+  { id: 'harness-merge-live', rule: 0, kind: 'refuse', re: /\bgit\b[^\n]*\b(?:merge(?!-)|pull|cherry-pick|rebase)\b/i, when: (c, hc) => inMain(c, hc) && hc.st.jobRunning?.() === true && hc.st.incomingHarness?.(c, gitDir(c, hc.cwd)) === true,
+    msg: 'hygiene: a job is running (probe-out/queue/job-running) and this merge/pull/cherry-pick/rebase brings changes to tools/harness/ into the main checkout; harness changes merge only between game runs (node tools/harness/track.ts status)' },
+  // A9/A13: never merge a draft PR or one labelled handoff
+  { id: 'pr-merge-gate', rule: 0, kind: 'refuse', re: /\bgh\s+pr\s+merge\b/i, when: (c, hc) => { const n = /\bmerge\s+(?:\S+\s+)*?#?(\d+)\b/.exec(c)?.[1]; const i = n ? hc.st.prInfo?.(n, hc.cwd) : null; return !!i && (i.draft || i.labels.some((l) => /^handoff$/i.test(l))); },
+    msg: 'hygiene: this PR is a draft or labelled handoff; a sub-agent never merges it (Rodney merges, or the ts3-merger on a fold branch)' },
+  // A3: PR text from a file whose last line is the AI line for the repo owner
+  { id: 'pr-body', rule: 0, kind: 'refuse', raw: true, re: /\bgh\s+pr\s+(?:create|edit)\b/i, when: prBodyBad,
+    msg: 'hygiene: gh pr create/edit takes the text from --body-file <file>, and that file ends with the line "🤖 Assisted with AI together with @<owner handle>" (rodneypantonial/* repos: @rodneypantonial)' },
+  // D2: a name kill while a chain or job runs
+  { id: 'name-kill-live', rule: 0, kind: 'refuse', re: /\btaskkill\b[^\n]*\s\/IM\b|\bStop-Process\b[^\n]*\s-Name\b|\b(?:pkill|killall)\b/i, when: (_c, hc) => hc.st.chainOrJob?.() === true,
+    msg: 'hygiene 66: a chain or job runs: never kill by image name (it takes the game or the queue with it). Kill your own PIDs only' },
+  // D14: hold.ts off on a hold Rodney set is his to lift; another hold is lifted with its reason echoed
+  { id: 'hold-off-rodney', rule: 0, kind: 'refuse', re: /\bhold\.ts\s+off\b/i, when: (_c, hc) => /rodney/i.test(hc.st.holdText?.() ?? ''),
+    msg: 'hygiene: this hold was set by Rodney (see probe-out/queue/hold); only he lifts it' },
+  { id: 'hold-off', rule: 0, kind: 'warn', re: /\bhold\.ts\s+off\b/i, when: (_c, hc) => !!hc.st.holdText?.(), note: (hc) => `hold.ts off lifts the hold: ${(hc.st.holdText?.() ?? '').trim().slice(0, 200)}`,
+    msg: 'hold.ts off lifts a queue hold' },
+  // D15: a worktree needs the free-space gate first
+  { id: 'worktree-add-gate', rule: 0, kind: 'refuse', re: /\bgit\b[^\n]*\bworktree\s+add\b/i, when: (c, hc) => hc.st.gateOk?.(gitDir(c, hc.cwd)) === false,
+    msg: 'hygiene: the free-space gate fails (node tools/harness/cleanup.ts gate); free space (ts3-cleanup skill) before git worktree add' },
+  // F3: no write onto TS3W.exe unless TS3W.exe.orig sits next to it
+  { id: 'ts3w-no-orig', rule: 0, kind: 'refuse', raw: true, re: /TS3W\.exe/i, when: (c, hc) => ts3wTargets(c).some((t) => hc.st.exists?.(resolve(hc.cwd, t) + '.orig') === false),
+    msg: 'hygiene: TS3W.exe.orig is missing next to this TS3W.exe: keep the original first (AGENTS.md: always keep TS3W.exe.orig), then patch' },
 ];
 // Logged escape for a refused rule row (not the rule-0 global safety rows): `TS3_HOOK_ALLOW=<id>:<reason> <command>` (bash) or
 // `$env:TS3_HOOK_ALLOW='<id>:<reason>'; ...` (PowerShell). Every use is appended to probe-out/hook-overrides.log for the auditor.
@@ -406,9 +465,10 @@ export function hookAllow(cmd: string): { id: string; reason: string } | null {
 }
 const isGitCommit = (c: string) => /\bgit\b[^\n]*\bcommit\b/.test(c);
 const stripText = (c: string) => c.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, '').replace(/"[^"]*"|'[^']*'/g, '""');
-export function hygieneHits(cmd: string): Hygiene[] {
+export function hygieneHits(cmd: string, hc?: HCtx): Hygiene[] {
   const stripped = isGitCommit(cmd) ? stripText(cmd) : cmd;
-  return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : stripped));
+  // a row with `when` also needs it true when state is given (hc absent = regex only); a throwing predicate = row does not fire
+  return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : stripped) && (!h.when || !hc || (() => { try { return h.when!(cmd, hc); } catch { return false; } })()));
 }
 
 // Delete guard (Rodney 2026-12-13): a sub-agent ran `cd <worktree> && ... > ../../x; rm -f ../../x`; Claude Code could not resolve the path,
@@ -502,14 +562,39 @@ export function ghPersonalHit(cmd: string, o: { cwd: string[]; proj: string[] })
 }
 
 const sessionIsAgent = (i: Input) => !!(i.agent_id || i.agent_type);
+// Agent tool (C4, C5, C10): the model never above the agent's frontmatter for the mechanical types; usage 95% refuses build and fix types, 90% warns;
+// a fifth lane builder, or a build agent while a timing job runs, is refused. Unknown state (missing, null) = allowed.
+const MECH_AGENTS = ['ts3-lean', 'ts3-poster', 'ts3-rule-reviewer', 'ts3-test-auditor'], BUILD_AGENTS = ['ts3-lane-builder', 'ts3-fail-triage', 'ts3-crash-triage', 'ts3-contributor-pr'];
+const MODEL_RANK: Record<string, number> = { haiku: 0, sonnet: 1, opus: 2, fable: 3 };
+export function agentVerdict(input: Input, ctx: Ctx): Verdict | null {
+  const st = ctx.st; if (ctx.off || input.tool_name !== 'Agent' || !st) return null;
+  const ti = input.tool_input ?? {}, type = String(ti.subagent_type ?? '');
+  try {
+    const want = MODEL_RANK[String(ti.model ?? '').toLowerCase()], fm = MODEL_RANK[String(st.agentModel?.(type) ?? '').toLowerCase()];
+    if (MECH_AGENTS.includes(type) && want !== undefined && fm !== undefined && want > fm) return deny(`orchestrator: ${type} runs on ${st.agentModel!(type)} (its frontmatter); a model override above it is refused (Opus only for RE/root cause/design)`);
+    if (!BUILD_AGENTS.includes(type)) return null;
+    const u = st.usage?.();
+    if (typeof u === 'number' && u >= 95) return deny(`orchestrator: weekly usage ${Math.round(u)}% (>= 95): no build or fix agents (${type}); scripts and reviews only`);
+    if (type === 'ts3-lane-builder' && (st.laneBuilders?.() ?? 0) >= 4) return deny('orchestrator: four ts3-lane-builder agents already run (cap of 4 heavy lanes); wait for one to finish');
+    if (st.timingJob?.() === true) return deny(`orchestrator: a timing job runs now: no build agents (${type}) until it ends (they disturb the measurement)`);
+    if (typeof u === 'number' && u >= 90) return { allow: true, note: `weekly usage ${Math.round(u)}% (>= 90): finish and report quickly; build agents stop at 95%` };
+  } catch (e) { process.stderr.write(`orchestrator-guard: agent check failed, allowing: ${(e as Error).message}\n`); }
+  return null;
+}
 export function decide(input: Input, ctx: Ctx): Verdict {
+  const r = agentVerdict(input, ctx); if (r && !r.allow) return r;
+  const v = decideCore(input, ctx);
+  return r?.note && v.allow ? { allow: true, note: [v.note, r.note].filter(Boolean).join(' | ') } : v;
+}
+function decideCore(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
   if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && ctx.env.PERSONAL_GITHUB_TOKEN) { try { const c = String(input.tool_input?.command ?? ''); if (/\bgh\b/.test(c) && ctx.owners && ghPersonalHit(c, ctx.owners(input.cwd ?? process.cwd()))) return deny(GH_REASON); } catch (e) { process.stderr.write(`orchestrator-guard: gh token check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.tool_name === 'Bash' || input.tool_name === 'PowerShell') { try { const r = deleteVerdict(String(input.tool_input?.command ?? ''), ctx.now?.() ?? new Date(), ctx); if (r) return deny(r); } catch (e) { process.stderr.write(`orchestrator-guard: delete check failed, allowing: ${(e as Error).message}\n`); } }
   if (input.agent_id || input.agent_type) {
     const sub = ctx.subCtx(input), n = sub?.n ?? 0, cap = capOf(sub?.model ?? '');
     if (n >= cap) return capVerdict(input, ctx);
-    const hits = input.tool_name === 'Bash' || input.tool_name === 'PowerShell' ? hygieneHits(String(input.tool_input?.command ?? '')) : [];
+    const hc: HCtx = { cwd: input.cwd ?? process.cwd(), st: ctx.st ?? {} }; // no state = every when-row unknown = quiet
+    const hits = input.tool_name === 'Bash' || input.tool_name === 'PowerShell' ? hygieneHits(String(input.tool_input?.command ?? ''), hc) : [];
     const refused = hits.find((h) => h.kind === 'refuse');
     if (refused) {
       const esc = hookAllow(String(input.tool_input?.command ?? ''));
@@ -518,7 +603,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       ctx.override?.(`${new Date().toISOString()}\t${input.agent_id ?? input.agent_type ?? '?'}\t${refused.id}\t${esc.reason}\t${String(input.tool_input?.command ?? '').replace(/\s+/g, ' ').slice(0, 300)}`);
       hits.splice(hits.indexOf(refused), 1, { ...refused, msg: `hygiene ${refused.rule}: ${refused.id} let through by TS3_HOOK_ALLOW (${esc.reason}); logged to probe-out/hook-overrides.log` });
     }
-    const notes = hits.map((h) => h.msg);
+    const notes = hits.map((h) => (h.note && hc ? h.note(hc) : h.msg));
     if (n >= warnOf(sub?.model ?? '')) notes.push(`context ~${Math.round(n / 1000)}k: finish now - commit WIP + handoff (docs/handoff/<lane>.md), then report and stop. Hard cap ${cap / 1000}k.`);
     return notes.length ? { allow: true, note: notes.join(' | ') } : ALLOW;
   }
@@ -604,13 +689,33 @@ const out = (v: Verdict) => {
   if (!v.allow) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: v.reason } }));
 };
 
+function realSt(root: string): HState {
+  const git = (dir: string, ...a: string[]) => { try { return execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', timeout: 8000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+  const main = () => { const c = git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir'); return c ? resolve(c, '..') : null; };
+  const qdir = () => process.env.TS3_QUEUE_DIR ? resolve(process.env.TS3_QUEUE_DIR) : join(main() ?? root, 'probe-out', 'queue');
+  return {
+    toplevel: (d) => git(d, 'rev-parse', '--show-toplevel'), mainRoot: main,
+    jobRunning: () => existsSync(join(qdir(), 'job-running')), chainOrJob: () => existsSync(join(qdir(), 'job-running')) || existsSync(join(qdir(), 'chain-run.lock')),
+    readFile: (p, cwd) => { try { return readFileSync(resolve(cwd, p), 'utf8'); } catch { return null; } },
+    remoteOwner: (d) => { const u = git(d, 'remote', 'get-url', 'origin'); return u ? /github\.com[:/]([^/]+)\//.exec(u)?.[1] ?? null : null; },
+    prInfo: (n, cwd) => { try { const j = JSON.parse(execFileSync('gh', ['pr', 'view', n, '--json', 'isDraft,labels'], { cwd, encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })); return { draft: !!j.isDraft, labels: (j.labels ?? []).map((l: { name: string }) => l.name) }; } catch { return null; } },
+    incomingHarness: (c, d) => { const m = /\bgit\b[^\n]*\b(merge|pull|cherry-pick|rebase)\b((?:\s+[^\s;&|]+)*)/.exec(c); if (!m) return null; const ref = m[1] === 'pull' ? '@{u}' : (m[2].trim().split(/\s+/).filter((x) => x && !x.startsWith('-')).pop() ?? null); if (!ref) return null; const o = git(d, 'diff', '--name-only', `HEAD...${ref}`); return o === null ? null : /^tools\/harness\//m.test(o); },
+    holdText: () => { try { return readFileSync(join(qdir(), 'hold'), 'utf8'); } catch { return null; } },
+    gateOk: (d) => { try { execFileSync(process.execPath, [join(main() ?? d, 'tools', 'harness', 'cleanup.ts'), 'gate'], { timeout: 20000, windowsHide: true, stdio: 'ignore' }); return true; } catch (e) { return (e as { status?: number }).status === 3 ? false : null; } },
+    exists: (p) => existsSync(p),
+    usage: () => { const { u } = readUsageFile(); return u && Date.now() < u.resetsAt ? u.percent : null; },
+    laneBuilders: () => null, timingJob: () => null, // shortcut: no hook-side source for running agents or the running job's timing flag yet; both fail open
+    agentModel: (t) => { try { return /^model:\s*(\w+)/m.exec(readFileSync(join(root, '.claude', 'agents', `${t.replace(/[^\w-]/g, '')}.md`), 'utf8'))?.[1] ?? null; } catch { return null; } },
+  };
+}
+
 function realCtx(): Ctx {
   const root = resolve(import.meta.dirname, '..', '..');
   const dir = join(tmpdir(), 'orchestrator-guard');
   return {
     off: existsSync(join(root, '.claude', 'orchestrator-off')) || (!!process.env.CLAUDE_PROJECT_DIR && existsSync(join(process.env.CLAUDE_PROJECT_DIR, '.claude', 'orchestrator-off'))),
     home: homedir(), tmp: realpathSync.native(tmpdir()), // Windows may give the 8.3 form (C:\Users\ABCDEF~1\...), tool paths use the long one
-    env: process.env, subCtx: subCtxFromInput,
+    env: process.env, subCtx: subCtxFromInput, st: realSt(root),
     owners: (cwd) => { const of = (d: string) => { const r = new Set<string>(); for (const n of ['origin', 'dev']) { try { const u = execFileSync('git', ['-C', d, 'remote', 'get-url', n], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); const m = /github\.com[:/]([^/]+)\//.exec(u); if (m) r.add(m[1]); } catch { /* no such remote */ } } return [...r]; }; return { cwd: of(cwd), proj: of(root) }; },
     override: (l) => { try { const d = join(process.env.CLAUDE_PROJECT_DIR || root, 'probe-out'); mkdirSync(d, { recursive: true }); appendFileSync(join(d, 'hook-overrides.log'), l + '\n'); } catch { /* best effort */ } },
     userPrompt: (i) => { try { if (!i.transcript_path) return null; const f = i.transcript_path, len = statSync(f).size, st = Math.max(0, len - 512 * 1024), fd = openSync(f, 'r'); try { const b = Buffer.alloc(len - st); readSync(fd, b, 0, b.length, st); const ls = b.toString('utf8').split('\n'); for (let k = ls.length - 1; k >= 0; k--) { if (!ls[k].includes('"user"')) continue; try { const e = JSON.parse(ls[k]); if (e.type !== 'user' || e.isSidechain) continue; const c = e.message?.content; const txt = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x: any) => x?.type === 'text').map((x: any) => x.text).join(' ') : ''; if (txt) return txt; } catch { /* partial line */ } } } finally { closeSync(fd); } return null; } catch { return null; } },
@@ -926,8 +1031,8 @@ function selfCheck(): number {
     ['timeout 600 node tools/selftest-all.ts', 'selftest-timeout'], ['timeout 900 node tools/selftest-all.ts --only a', 'selftest-timeout'], ['node tools/selftest-all.ts --max-hours 3', null], ['timeout 30 git status', null],
     ['taskkill /F /IM node.exe', 'name-kill'], ['taskkill /T /F /PID 123', null], ['Stop-Process -Name node', 'name-kill'], ['Stop-Process -Id 4', null], ['pkill node', 'name-kill'], ['killall x', 'name-kill'],
     ['bash -c "nohup bash probe-out/queue/chain-x.sh"', 'launcher-cmdline'],
-    ['git merge -X theirs feat', 'merge-side'], ['git merge -Xours feat', 'merge-side'], ['git checkout --ours', 'merge-side'], ['git checkout --theirs && git add -A', 'merge-side'], ['git config rerere.enabled true', 'merge-side'], ['git -C C:/r/.claude/worktrees/x checkout --ours -- a.txt', null], ['git merge feat', null], ['git config rerere.enabled false', null],
-    ['git worktree remove C:/ts3wt/x', 'worktree-delete'], ['rm -rf C:/ts3wt/x', 'worktree-delete'], ['rm -rf .claude/worktrees/x', 'worktree-delete'], ['Remove-Item -Recurse -Force C:\\ts3wt\\x', 'worktree-delete'], ['git worktree add C:/ts3wt/x', null], ['rm -rf build/out', null], ['node tools/worktree-clean.ts C:/ts3wt/x --yes', null],
+    ['git merge -X theirs feat', 'merge-side'], ['git merge -Xours feat', 'merge-side'], ['git checkout --ours', 'merge-side'], ['git checkout --theirs && git add -A', 'merge-side'], ['git config rerere.enabled true', 'merge-side'], ['git -C C:/r/.claude/worktrees/x checkout --ours -- a.txt', null], ['git merge feat', 'harness-merge-live'], ['git config rerere.enabled false', null],
+    ['git worktree remove C:/ts3wt/x', 'worktree-delete'], ['rm -rf C:/ts3wt/x', 'worktree-delete'], ['rm -rf .claude/worktrees/x', 'worktree-delete'], ['Remove-Item -Recurse -Force C:\\ts3wt\\x', 'worktree-delete'], ['git worktree add C:/ts3wt/x', 'worktree-add-gate'], ['gh pr merge 5', 'pr-merge-gate'], ['gh pr create --title x', 'pr-body'], ['pkill node', 'name-kill-live'], ['node tools/harness/hold.ts off', 'hold-off-rodney'], ['node tools/harness/hold.ts off', 'hold-off'], ['cp x TS3W.exe', 'ts3w-no-orig'], ['rm -rf build/out', null], ['node tools/worktree-clean.ts C:/ts3wt/x --yes', null],
     ['gh run watch 123', 'ci-watch'], ['gh pr checks 5 --watch', 'ci-watch'], ['gh pr checks 5', null], ['gh run view 123', null], ['bash -c "echo hi"', null], ['bash probe-out/queue/chain-x.sh', null],
     ['git checkout master', 'main-checkout-switch'], ['git switch -c x', 'main-checkout-switch'], ['git reset --hard HEAD~1', 'main-checkout-switch'],
     ['git checkout -- file.txt', null], ['git -C C:/r/.claude/worktrees/x checkout master', null], ['git status', null], ['git checkout -b y', 'main-checkout-switch'],
@@ -1011,7 +1116,44 @@ function selfCheck(): number {
   t('gh token decide: prefixed allowed', ghIn('Bash', 'GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh pr list', { PERSONAL_GITHUB_TOKEN: 'x' }).allow);
   t('gh token decide: sub-agent also blocked', !decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command: 'gh pr list' } }, mk({ env: { PERSONAL_GITHUB_TOKEN: 'x' }, owners: () => OW })).allow);
   t('gh token decide: off allows', decide({ agent_id: 'a', tool_name: 'Bash', tool_input: { command: 'gh pr list' } }, mk({ off: true, env: { PERSONAL_GITHUB_TOKEN: 'x' }, owners: () => OW })).allow);
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75} cases)`);
+  // rules-to-code L2 state rows: [command, state, expected refused row id or null]; cwd main = MN, worktree = WT
+  const MN = 'C:/r/main', WT = 'C:/ts3wt/w1', OWNER = '🤖 Assisted with AI together with @rodneypantonial';
+  const files: Record<string, string> = { 'good.md': 'text\n\n' + OWNER + '\n', 'bad.md': 'text\nAssisted with AI\n', 'wrong.md': 'x\n🤖 Assisted with AI together with @someone\n' };
+  const base: HState = { toplevel: (d) => /ts3wt/.test(d) ? WT : MN, mainRoot: () => MN, jobRunning: () => false, chainOrJob: () => false, readFile: (p) => files[p] ?? null, remoteOwner: () => 'rodneypantonial', prInfo: () => ({ draft: false, labels: [] }), incomingHarness: () => false, holdText: () => null, gateOk: () => true, exists: () => true };
+  const stRow = (cmd: string, st: Partial<HState>, cwd = MN) => { const v = decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', cwd, tool_input: { command: cmd } }, mk({ st: { ...base, ...st } })); return v.allow ? null : (HYGIENE.find((h) => h.msg === (v as { reason: string }).reason)?.id ?? 'other'); };
+  const sr: [string, string, Partial<HState>, string | null, string?][] = [
+    ['A6 main refused', 'git checkout master', {}, 'main-checkout-switch'], ['A6 reset hard main refused', 'git reset --hard HEAD~1', {}, 'main-checkout-switch'], ['A6 -C worktree allowed', 'git -C C:/ts3wt/w1 checkout x', {}, null],
+    ['A6 cwd in worktree allowed', 'git checkout x', {}, null, WT], ['A6 -C main from worktree refused', 'git -C C:/r/main switch x', { toplevel: (d) => d === 'C:/r/main' ? MN : WT }, 'main-checkout-switch', WT], ['A6 unknown toplevel fails open', 'git checkout master', { toplevel: () => null }, null],
+    ['A7 refused: job + harness', 'git merge feat', { jobRunning: () => true, incomingHarness: () => true }, 'harness-merge-live'], ['A7 pull refused', 'git pull', { jobRunning: () => true, incomingHarness: () => true }, 'harness-merge-live'], ['A7 no job allowed', 'git merge feat', { incomingHarness: () => true }, null],
+    ['A7 no harness change allowed', 'git merge feat', { jobRunning: () => true }, null], ['A7 worktree allowed', 'git merge feat', { jobRunning: () => true, incomingHarness: () => true }, null, WT], ['A7 unknown diff fails open', 'git merge feat', { jobRunning: () => true, incomingHarness: () => null }, null], ['A7 merge-base is not a merge', 'git merge-base a b', { jobRunning: () => true, incomingHarness: () => true }, null],
+    ['A9 draft refused', 'gh pr merge 7 --squash', { prInfo: () => ({ draft: true, labels: [] }) }, 'pr-merge-gate'], ['A13 handoff label refused', 'gh pr merge 7', { prInfo: () => ({ draft: false, labels: ['Handoff'] }) }, 'pr-merge-gate'], ['A9 ready PR allowed', 'gh pr merge 7', {}, null],
+    ['A9 gh failure fails open', 'gh pr merge 7', { prInfo: () => null }, null], ['A9 no number fails open', 'gh pr merge', { prInfo: () => ({ draft: true, labels: [] }) }, null],
+    ['A3 create without body-file refused', 'gh pr create --title x --body "hi"', {}, 'pr-body'], ['A3 good file allowed', 'gh pr create --title x --body-file good.md', {}, null], ['A3 no AI line refused', 'gh pr create --body-file bad.md', {}, 'pr-body'], ['A3 wrong handle refused', 'gh pr edit 3 --body-file wrong.md', {}, 'pr-body'],
+    ['A3 edit inline body refused', 'gh pr edit 3 --body "x"', {}, 'pr-body'], ['A3 edit label allowed', 'gh pr edit 3 --add-label x', {}, null], ['A3 unreadable file fails open', 'gh pr create --body-file nope.md', {}, null], ['A3 unknown owner fails open', 'gh pr create --body-file bad.md', { remoteOwner: () => null }, null],
+    ['A3 PostNord handle', 'gh pr create --body-file pn.md', { remoteOwner: () => 'postnord-group', readFile: () => 'x\n🤖 Assisted with AI together with @rodney-pantonial_postnord' }, null],
+    ['D2 name kill with chain refused', 'taskkill /F /IM node.exe', { chainOrJob: () => true }, 'name-kill-live'], ['D2 pkill with job refused', 'pkill node', { chainOrJob: () => true }, 'name-kill-live'], ['D2 name kill idle only warns', 'taskkill /F /IM node.exe', {}, null], ['D2 own PID allowed', 'taskkill /T /F /PID 12', { chainOrJob: () => true }, null],
+    ['D14 Rodney hold refused', 'node tools/harness/hold.ts off', { holdText: () => 'build window by Rodney @ 2026-12-21T01:00:00Z owner=C:/r/main' }, 'hold-off-rodney'], ['D14 other hold allowed', 'node tools/harness/hold.ts off', { holdText: () => 'crash build @ 2026-12-21T01:00:00Z' }, null], ['D14 no hold allowed', 'node tools/harness/hold.ts off', {}, null],
+    ['D15 gate fails refused', 'git worktree add C:/ts3wt/n -b x', { gateOk: () => false }, 'worktree-add-gate'], ['D15 gate ok allowed', 'git worktree add C:/ts3wt/n -b x', {}, null], ['D15 gate unknown fails open', 'git worktree add C:/ts3wt/n', { gateOk: () => null }, null], ['D15 worktree list untouched', 'git worktree list', { gateOk: () => false }, null],
+    ['F3 cp without orig refused', 'cp build/TS3W.exe C:/g/Bin/TS3W.exe', { exists: () => false }, 'ts3w-no-orig'], ['F3 redirect refused', 'echo x > C:/g/Bin/TS3W.exe', { exists: () => false }, 'ts3w-no-orig'], ['F3 Copy-Item refused', 'Copy-Item a.exe C:/g/Bin/TS3W.exe -Force', { exists: () => false }, 'ts3w-no-orig'],
+    ['F3 orig present allowed', 'cp build/TS3W.exe C:/g/Bin/TS3W.exe', {}, null], ['F3 reading the exe allowed', 'cp C:/g/Bin/TS3W.exe C:/tmp/copy.exe', { exists: () => false }, null], ['F3 copying to .orig itself allowed', 'cp C:/g/Bin/TS3W.exe C:/g/Bin/TS3W.exe.orig', { exists: () => false }, null], ['F3 sha256 read allowed', 'sha256sum C:/g/Bin/TS3W.exe', { exists: () => false }, null],
+  ];
+  for (const [n, c, st, want, cwd] of sr) t('state row: ' + n, stRow(c, st, cwd) === want);
+  t('state row: throwing state fails open', stRow('git checkout x', { toplevel: () => { throw new Error('x'); } }) === null);
+  t('state row: no state = quiet', decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', tool_input: { command: 'git checkout master' } }, mk()).allow);
+  t('state row: hold note echoes the reason', (() => { const v = decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', cwd: MN, tool_input: { command: 'node tools/harness/hold.ts off' } }, mk({ st: { ...base, holdText: () => 'crash build @ 2026-12-21Z' } })) as any; return v.allow && /crash build/.test(v.note); })());
+  t('state row: ts3wTargets', JSON.stringify(ts3wTargets('cp a TS3W.exe; echo x > b.txt')) === '["TS3W.exe"]' && ts3wTargets('cp TS3W.exe b.exe').length === 0 && ts3wTargets('echo >> Bin/TS3W.exe').length === 1);
+  // Agent tool: C4 model, C5 usage, C10 lane cap and timing job
+  const ag = (type: string, st: Partial<HState>, model?: string) => decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: type, ...(model ? { model } : {}) } }, mk({ st: { agentModel: (x) => ({ 'ts3-lean': 'sonnet', 'ts3-poster': 'haiku', 'ts3-test-auditor': 'sonnet', 'ts3-rule-reviewer': 'sonnet', 'ts3-lane-builder': 'sonnet' } as Record<string, string>)[x] ?? null, ...st } })) as any;
+  t('agent C4: lean on opus refused', !ag('ts3-lean', {}, 'opus').allow); t('agent C4: poster on sonnet refused', !ag('ts3-poster', {}, 'sonnet').allow); t('agent C4: test-auditor on fable refused', !ag('ts3-test-auditor', {}, 'fable').allow);
+  t('agent C4: lean on sonnet allowed', ag('ts3-lean', {}, 'sonnet').allow); t('agent C4: lean on haiku (below) allowed', ag('ts3-lean', {}, 'haiku').allow); t('agent C4: no override allowed', ag('ts3-lean', {}).allow); t('agent C4: builder on opus not this row', ag('ts3-lane-builder', {}, 'opus').allow);
+  t('agent C4: unknown frontmatter fails open', ag('ts3-lean', { agentModel: () => null }, 'opus').allow);
+  t('agent C5: 95 refuses lane builder', !ag('ts3-lane-builder', { usage: () => 95 }).allow); t('agent C5: 85 allowed, no usage note', ag('ts3-lane-builder', { usage: () => 85 }).allow && !/weekly usage/.test(ag('ts3-lane-builder', { usage: () => 85 }).note ?? ''));
+  t('agent C5: 90 warns', (() => { const v = ag('ts3-lane-builder', { usage: () => 91 }); return v.allow && /91%/.test(v.note); })()); t('agent C5: 96 still allows a reviewer', ag('ts3-rule-reviewer', { usage: () => 96 }).allow); t('agent C5: unknown usage allowed', ag('ts3-lane-builder', { usage: () => null }).allow);
+  t('agent C10: fifth lane builder refused', !ag('ts3-lane-builder', { laneBuilders: () => 4 }).allow); t('agent C10: fourth allowed', ag('ts3-lane-builder', { laneBuilders: () => 3 }).allow); t('agent C10: cap only for lane builders', ag('ts3-fail-triage', { laneBuilders: () => 9 }).allow);
+  t('agent C10: timing job refuses build agent', !ag('ts3-lane-builder', { timingJob: () => true }).allow); t('agent C10: timing job lets a reviewer run', ag('ts3-rule-reviewer', { timingJob: () => true }).allow); t('agent C10: no timing job allowed', ag('ts3-lane-builder', { timingJob: () => false }).allow);
+  t('agent: off allows', decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: 'ts3-lean', model: 'opus' } }, mk({ off: true, st: { agentModel: () => 'sonnet' } })).allow);
+  t('agent: frontmatter models real (test-auditor has one)', (() => { const m = realSt(resolve(import.meta.dirname, '..', '..')).agentModel!('ts3-test-auditor'); return m === 'sonnet'; })());
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 28} cases)`);
   return fail ? 1 : 0;
 }
 
