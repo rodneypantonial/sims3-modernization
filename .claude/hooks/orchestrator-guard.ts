@@ -7,11 +7,26 @@
 // Subagent context cap [verified by capture 2026-12-10]: subagent transcript = <transcript_path minus .jsonl>/subagents/agent-<agent_id>.jsonl;
 //   context = last assistant usage (input + cache_read + cache_creation + output), read from the file tail only.
 //   Cap 150k, warning at 110k (docs/1023 U1); model claude-fable* (message.model of the same entry) 400k / 360k (Rodney 2026-12-13); unknown model = 150k.
-//   Main session (no agent_id): reads its own transcript_path; warning at 120k on every call, at 180k Agent and SendMessage are denied by day (start a new session from STATUS.md/PLAN.md); not from 23:00 to 08:00 PHT (Rodney 2026-12-19): warning only, so agents keep working overnight.
+//   Main session (no agent_id): reads its own transcript_path; warning at 120k on every call, at 180k Agent and SendMessage are denied by day (start a new session from STATUS.md/PLAN.md); not from 21:00 to 08:00 PHT (Rodney 2026-12-19, window 21:00 by Rodney 2026-12-21): warning only, so agents keep working overnight.
 //   >= warn: allow + warning; >= cap: deny all but git add/commit/push/status/diff/log/stash (bare, push, list, show), docs/handoff + memory handoff + scratchpad writes, handoff reads, TaskStop/SendMessage.
 // STATUS.md (CLAUDE.md "Status"): the main session reads it by shell and edits it itself; it sits at a checkout's root, never under docs/ etc.
 // Small jobs (Rodney 2026-12-20), main only: chains of 2-4 allowed commands joined by && or ; (chainOk; chain.ts start and GitHub posts alone), git diff capped by head/tail <= 200 or --stat/--name-only,
 //   Edit (not Write) of doc files up to 4000 characters (docPathOk) and `git commit -F <scratchpad file> -- <doc paths>`. Sub-agent rules, delete guard, caps, budget, gh rules unchanged.
+// STATUS.md guard (Rodney 2026-12-21; CLAUDE.md "Status"): the main session writes STATUS.md only at auto-clear or when Rodney asks, max 12 KB.
+//   Allowed when the latest user prompt names handoff, status, auto-clear or /ac (userPrompt reads the transcript tail); unknown prompt = refused.
+export const STATUS_MAX = 12 * 1024;
+export const STATUS_ASK = /handoff|hand-off|\bstatus\b|auto-?clear|(^|\s)\/ac\b/i;
+export const STATUS_REASON = `STATUS.md is written only at auto-clear or when Rodney asks (handoff/status/auto-clear in his prompt), max ${STATUS_MAX / 1024} KB. Ask Rodney or run /auto-clear.`;
+export function statusVerdict(input: Input, ctx: Pick<Ctx, 'userPrompt'>): string | null {
+  const ti = input.tool_input ?? {};
+  if (!statusPathOk(String(ti.file_path ?? ''))) return null;
+  const size = String(ti.content ?? ti.new_string ?? '').length;
+  // mutant: ["STATUS size cap off", "size > STATUS_MAX", "false"]
+  if (size > STATUS_MAX) return STATUS_REASON;
+  // mutant: ["STATUS prompt check off", "!STATUS_ASK.test(ctx.userPrompt?.(input) ?? '')", "false"]
+  return !STATUS_ASK.test(ctx.userPrompt?.(input) ?? '') ? STATUS_REASON : null;
+}
+
 // Delete guard (refuses unresolvable or night deletes, see DELETE_REASON below) runs first for main session and sub-agents.
 // gh personal token (Rodney 2026-12-21): a gh call against this project's GitHub repos (owners of the origin/dev remote URLs of the project root and the cwd) needs GH_TOKEN="$PERSONAL_GITHUB_TOKEN"; only enforced when PERSONAL_GITHUB_TOKEN is set in the hook env (contributors' machines without it are not blocked). Command text only, no token value is read.
 // Fail open: any hook error or unknown input allows, with a stderr note.
@@ -21,6 +36,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSyn
 import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
+import { isNight } from './night-window.ts';
 
 const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
@@ -36,7 +52,7 @@ const CAP_REASON = 'context cap reached (150k, Fable 400k): commit WIP + write d
 
 type Input = { transcript_path?: string; session_id?: string; prompt_id?: string; agent_id?: string; agent_type?: string; tool_name?: string; cwd?: string; tool_input?: Record<string, any> };
 export type Sub = { n: number; model: string };
-type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] } };
+type Ctx = { subCtx: (input: Input) => Sub | null; off: boolean; home: string; tmp: string; env: Record<string, string | undefined>; lines: (file: string) => number | null; bump: (session: string, prompt: string) => number; override?: (line: string) => void; now?: () => Date; owners?: (cwd: string) => { cwd: string[]; proj: string[] }; userPrompt?: (input: Input) => string | null };
 type Verdict = { allow: true; note?: string } | { allow: false; reason: string };
 const ALLOW: Verdict = { allow: true };
 const deny = (reason = REASON): Verdict => ({ allow: false, reason });
@@ -369,8 +385,15 @@ export const HYGIENE: Hygiene[] = [
     msg: 'hygiene: no external timeout around selftest-all (it kills the child checks, false FAILs); use --max-hours / --lock-timeout' },
   { id: 'name-kill', rule: 66, kind: 'warn', re: /\btaskkill\b[^\n]*\s\/IM\b|\bStop-Process\b[^\n]*\s-Name\b|\b(?:pkill|killall)\b/i,
     msg: 'hygiene 66: kill only your own PIDs (cmdline contains your worktree path), never by image name while a chain runs (track.ts status)' },
-  { id: 'launcher-cmdline', rule: 73, kind: 'warn', re: /\b(?:bash|sh)\s+-c\b[\s\S]*(?:chain-[\w.-]*\.sh|probe-out\/queue\/[\w.-]*\.sh|mono-loop[\w.-]*\.sh)/i,
+  { id: 'launcher-cmdline', rule: 73, kind: 'refuse', re: /\b(?:bash|sh)\s+-c\b[\s\S]*(?:chain-[\w.-]*\.sh|probe-out\/queue\/[\w.-]*\.sh|mono-loop[\w.-]*\.sh)/i,
     msg: 'hygiene 73: a launcher whose command line names chain-*.sh / probe-out/queue/*.sh counts as a live chain in track.ts and deadlocks idle(); start it without those names' },
+  // rules-to-code L2 (Rodney 2026-12-21): A8 never take a side blindly, D10 worktrees go only through the cleanup tools, I4 never wait on Apex CI
+  { id: 'merge-side', rule: 0, kind: 'refuse', re: /\bgit\b[^\n]*(?:\s-X\s*(?:ours|theirs)\b|\bcheckout\s+--(?:ours|theirs)\s*(?:$|[;&|])|\brerere\.enabled\s+(?:true|1)\b)/i,
+    msg: 'hygiene: never merge with -X ours/theirs, checkout --ours/--theirs without a file path, or rerere (resolve each conflict by hand, or use tools/agent-merge.cjs)' },
+  { id: 'worktree-delete', rule: 0, kind: 'refuse', re: /\bgit\s+worktree\s+remove\b|(?:\brm\s+-[a-zA-Z]*[rR]|\bRemove-Item\b[^\n]*-Recurse|\b(?:rd|rmdir)\s+\/s)[^\n]*(?:worktrees|[\\/]ts3wt[\\/])/i,
+    msg: 'hygiene: do not delete a worktree by hand (game-copy is a junction: rm follows it). Use node tools/harness/cleanup.ts worktrees --apply --branch <b> or node tools/worktree-clean.ts <path> --yes' },
+  { id: 'ci-watch', rule: 0, kind: 'refuse', re: /\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n]*--watch\b/i,
+    msg: 'hygiene: never wait on CI (gh run watch / gh pr checks --watch); post the PR comment and go on (Apex coordination is by PR comments)' },
   { id: 'main-checkout-switch', rule: 77, kind: 'warn', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i,
     msg: 'hygiene 77: the main checkout stays on master; run checkout/switch/reset --hard only inside your own worktree (git -C <worktree>)' },
 ];
@@ -392,7 +415,7 @@ export function hygieneHits(cmd: string): Hygiene[] {
 // opened a permission question and at night nobody answered. Refused here before the question appears, for main session and sub-agents:
 //   1. rm/rmdir/del/erase/rd/Remove-Item/ri/unlink (command position: after ; && || | newline ( { do then, inside sh/bash/pwsh/cmd -c) when the
 //      command also has cd/pushd/Set-Location, or a target has a `..` component, $ / backtick / %VAR%, or a wildcard in its first path component.
-//   2. 23:00-08:00 PHT: every delete except one whose targets are all literal absolute paths inside a scratchpad.
+//   2. 21:00-08:00 PHT: every delete except one whose targets are all literal absolute paths inside a scratchpad.
 //   3. Quoted text, heredoc bodies, `git rm`, `docker run --rm` are never deletes (only the first word of a command counts).
 //   Shortcut: xargs rm, find -delete/-exec rm and rm inside $(...) arguments of another command are not seen; the lines above `$(` do split commands.
 export const DELETE_REASON = 'This delete would open a permission question that nobody may answer. Do not delete: write temporary files to the scratchpad with absolute paths and leave them there. If the delete is needed, report it.';
@@ -434,8 +457,8 @@ const scratchLiteral = (t: string, ctx: Pick<Ctx, 'home' | 'tmp'>) => {
   const p = t.replace(/^\/([a-zA-Z])\//, '$1:/');
   return writePathOk(p, ctx) && /\/scratchpad\/./i.test(norm(p));
 };
-// PHT = UTC+8, no DST (same as night-ask-guard phtHour); night = 23:00-08:00
-const isNightPht = (now: Date) => { const h = (now.getUTCHours() + 8) % 24; return h >= 23 || h < 8; };
+// night = 21:00-08:00 PHT, one shared definition (night-window.ts)
+const isNightPht = isNight;
 export function deleteVerdict(cmd: string, now: Date, ctx: Pick<Ctx, 'home' | 'tmp'>): string | null {
   const s = scanShell(cmd);
   const night = isNightPht(now);
@@ -478,6 +501,7 @@ export function ghPersonalHit(cmd: string, o: { cwd: string[]; proj: string[] })
   return false;
 }
 
+const sessionIsAgent = (i: Input) => !!(i.agent_id || i.agent_type);
 export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.off) return ALLOW;
   if ((input.tool_name === 'Bash' || input.tool_name === 'PowerShell') && ctx.env.PERSONAL_GITHUB_TOKEN) { try { const c = String(input.tool_input?.command ?? ''); if (/\bgh\b/.test(c) && ctx.owners && ghPersonalHit(c, ctx.owners(input.cwd ?? process.cwd()))) return deny(GH_REASON); } catch (e) { process.stderr.write(`orchestrator-guard: gh token check failed, allowing: ${(e as Error).message}\n`); } }
@@ -501,12 +525,12 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   if (ctx.env.ORCHESTRATOR_GUARD_SUBAGENT === '1') return ALLOW;
   const tool = input.tool_name ?? '';
   const mainN = ctx.subCtx(input)?.n ?? 0;
-  // One-off (Rodney 2026-12-19): main cap also lifted 2026-12-19T12:00Z up to 2026-12-20T00:00Z (08:00 PHT); expires by itself.
-  // mutant: ["main cap not lifted at night", "mainN >= MAIN_DENY && !mainNight", "mainN >= MAIN_DENY"]
-  let mainNight = false; try { const nw = ctx.now?.() ?? new Date(); mainNight = isNightPht(nw) || (nw.getTime() >= Date.UTC(2026, 11, 19, 12) && nw.getTime() < Date.UTC(2026, 11, 20)); } catch { /* clock error: day rule */ }
+    // mutant: ["main cap not lifted at night", "mainN >= MAIN_DENY && !mainNight", "mainN >= MAIN_DENY"]
+  let mainNight = false; try { const nw = ctx.now?.() ?? new Date(); mainNight = isNightPht(nw); } catch { /* clock error: day rule */ }
   if (mainN >= MAIN_DENY && !mainNight && (tool === 'Agent' || tool === 'SendMessage')) return deny(MAIN_REASON);
+  if ((tool === 'Edit' || tool === 'Write') && !sessionIsAgent(input)) { const sr = statusVerdict(input, ctx); if (sr) return deny(sr); }
   const v = decideMain(input, ctx, tool);
-  if (v.allow && !v.note && mainN >= MAIN_DENY) return { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: past ${MAIN_DENY / 1000}k, Agent/SendMessage still allowed at night (23:00-08:00 PHT). Keep STATUS.md current; the block returns at 08:00 PHT.` };
+  if (v.allow && !v.note && mainN >= MAIN_DENY) return { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: past ${MAIN_DENY / 1000}k, Agent/SendMessage still allowed at night (21:00-08:00 PHT). Keep STATUS.md current; the block returns at 08:00 PHT.` };
   return v.allow && !v.note && mainN >= MAIN_WARN ? { allow: true, note: `main context ~${Math.round(mainN / 1000)}k: finish the current step, then start a new session from STATUS.md/PLAN.md. Agent/SendMessage denied at ${MAIN_DENY / 1000}k.` } : v;
 }
 
@@ -589,6 +613,7 @@ function realCtx(): Ctx {
     env: process.env, subCtx: subCtxFromInput,
     owners: (cwd) => { const of = (d: string) => { const r = new Set<string>(); for (const n of ['origin', 'dev']) { try { const u = execFileSync('git', ['-C', d, 'remote', 'get-url', n], { encoding: 'utf8', timeout: 5000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); const m = /github\.com[:/]([^/]+)\//.exec(u); if (m) r.add(m[1]); } catch { /* no such remote */ } } return [...r]; }; return { cwd: of(cwd), proj: of(root) }; },
     override: (l) => { try { const d = join(process.env.CLAUDE_PROJECT_DIR || root, 'probe-out'); mkdirSync(d, { recursive: true }); appendFileSync(join(d, 'hook-overrides.log'), l + '\n'); } catch { /* best effort */ } },
+    userPrompt: (i) => { try { if (!i.transcript_path) return null; const f = i.transcript_path, len = statSync(f).size, st = Math.max(0, len - 512 * 1024), fd = openSync(f, 'r'); try { const b = Buffer.alloc(len - st); readSync(fd, b, 0, b.length, st); const ls = b.toString('utf8').split('\n'); for (let k = ls.length - 1; k >= 0; k--) { if (!ls[k].includes('"user"')) continue; try { const e = JSON.parse(ls[k]); if (e.type !== 'user' || e.isSidechain) continue; const c = e.message?.content; const txt = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x: any) => x?.type === 'text').map((x: any) => x.text).join(' ') : ''; if (txt) return txt; } catch { /* partial line */ } } } finally { closeSync(fd); } return null; } catch { return null; } },
     lines: (f) => { try { if (statSync(f).size > 4_000_000) return 1e9; return readFileSync(f, 'utf8').split('\n').length; } catch { return null; } },
     bump: (s, p) => {
       mkdirSync(dir, { recursive: true });
@@ -730,8 +755,13 @@ function selfCheck(): number {
   t('main git status allowed', decide(main('Bash', { command: 'git status' }), mk()).allow);
   t('main memory write allowed', decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), mk()).allow);
   t('main repo edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/a.md' }), mk()).allow);
-  t('main STATUS.md write allowed', decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md' }), mk()).allow);
-  t('main STATUS.md edit allowed', decide(main('Edit', { file_path: 'C:\\Users\\Default\\repo\\STATUS.md' }), mk()).allow);
+  const ask = (p: string | null) => mk({ userPrompt: () => p });
+  t('main STATUS.md write allowed when Rodney asks', decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md', content: 'x' }), ask('please write the handoff')).allow);
+  t('main STATUS.md edit allowed on auto-clear / status / /ac', ['run /auto-clear now', 'update STATUS.md', '/ac', 'status please'].every((p) => decide(main('Edit', { file_path: 'C:\\Users\\Default\\repo\\STATUS.md', new_string: 'y' }), ask(p)).allow));
+  t('main STATUS.md write refused on an unrelated prompt', (() => { const v = decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md', content: 'x' }), ask('fix the build')) as any; return !v.allow && /Ask Rodney/.test(v.reason); })());
+  t('main STATUS.md refused when the prompt is unknown', !decide(main('Write', { file_path: 'C:/Users/Default/repo/STATUS.md', content: 'x' }), ask(null)).allow && !decide(main('Edit', { file_path: 'C:/Users/Default/repo/STATUS.md', new_string: 'x' }), mk()).allow);
+  t('main STATUS.md: 12 KB ok, over 12 KB refused even when asked', decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX) }), ask('handoff')).allow && !decide(main('Write', { file_path: 'C:/r/STATUS.md', content: 'x'.repeat(STATUS_MAX + 1) }), ask('handoff')).allow);
+  t('STATUS guard: sub-agent edits and other files unaffected', statusVerdict({ tool_input: { file_path: 'C:/r/docs/a.md', content: 'x' } }, ask(null)) === null && decide(main('Write', { file_path: 'C:/Users/Default/.claude/projects/p/memory/a.md' }), ask(null)).allow);
   t('main docs/STATUS.md edit denied', !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/STATUS.md' }), mk()).allow);
   const edit = (tool: string, file_path: string, new_string = 'x') => main(tool, { file_path, new_string, old_string: 'y' });
   t('main Edit doc allowed', decide(edit('Edit', 'C:/ts3wt/w/docs/a.md'), mk()).allow);
@@ -838,15 +868,14 @@ function selfCheck(): number {
   t('main cap: 179k Agent allowed', M('Agent', 179_999).allow);
   t('main cap: 180k Agent and SendMessage denied', !M('Agent', 180_000).allow && !M('SendMessage', 180_000).allow && /STATUS\.md/.test((M('Agent', 180_000) as any).reason));
   t('main cap: 180k TaskStop and git allowed', M('TaskStop', 180_000).allow && decide(main('Bash', { command: 'git status' }), mk({ now: MDAY, subCtx: () => ({ n: 180_000, model: '' }) })).allow);
-  // night window 23:00-08:00 PHT (UTC+8) lifts the main cap; 22:59 and 08:00 are day
+  // night window 21:00-08:00 PHT (UTC+8) lifts the main cap; 20:59 and 08:00 are day
   const atZ = (utc: string) => () => new Date(`2026-12-13T${utc}Z`);
-  t('main night: 180k Agent/SendMessage denied at 22:59 PHT', !M('Agent', 180_000, atZ('14:59:00')).allow && !M('SendMessage', 180_000, atZ('14:59:00')).allow);
-  for (const u of ['15:00:00', '16:00:00', '23:59:00', '23:59:59']) t(`main night: 180k Agent/SendMessage allowed with note at ${u}Z`, ['Agent', 'SendMessage'].every((x) => { const v = M(x, 180_000, atZ(u)) as any; return v.allow && /STATUS\.md/.test(v.note) && /08:00 PHT/.test(v.note); }));
+  t('main night: 180k Agent/SendMessage denied at 20:59 PHT', !M('Agent', 180_000, atZ('12:59:00')).allow && !M('SendMessage', 180_000, atZ('12:59:00')).allow);
+  for (const u of ['13:00:00', '16:00:00', '23:59:00', '23:59:59']) t(`main night: 180k Agent/SendMessage allowed with note at ${u}Z`, ['Agent', 'SendMessage'].every((x) => { const v = M(x, 180_000, atZ(u)) as any; return v.allow && /STATUS\.md/.test(v.note) && /08:00 PHT/.test(v.note); }));
   t('main night: 07:59 PHT allowed, 08:00 PHT denied', M('Agent', 180_000, atZ('23:59:00')).allow && !M('Agent', 180_000, atZ('00:00:00')).allow);
   t('main night: 179k Agent quiet', (() => { const v = M('Agent', 179_999, atZ('16:00:00')) as any; return v.allow && /120k|180k/.test(v.note ?? '180k') && !/still allowed/.test(v.note ?? ''); })());
   t('main night: other main rules still deny', !decide(main('Bash', { command: 'msbuild x.sln' }), mk({ now: atZ('16:00:00'), subCtx: () => ({ n: 180_000, model: '' }) })).allow && !decide(main('Edit', { file_path: 'C:/Users/Default/repo/docs/a.md' }), mk({ now: atZ('16:00:00') })).allow);
   const atD = (iso: string) => () => new Date(iso);
-  t('main one-off 2026-12-19: 180k Agent/SendMessage allowed at 12:30Z, denied at 12-20T00:00Z and 12:30Z', (['Agent', 'SendMessage'] as const).every((x) => M(x, 180_000, atD('2026-12-19T12:30:00Z')).allow && !M(x, 180_000, atD('2026-12-20T00:00:00Z')).allow && !M(x, 180_000, atD('2026-12-20T12:30:00Z')).allow));
   t('main night: clock error keeps the day rule', !decide(main('Agent', {}), mk({ now: () => { throw new Error('boom'); }, subCtx: () => ({ n: 180_000, model: '' }) })).allow);
   t('main night: sub-agent over cap stays denied', !decide(main('Bash', { command: 'msbuild x.sln' }, { agent_id: 'a1', agent_type: 'general-purpose' }), mk({ now: atZ('16:00:00'), subCtx: () => ({ n: 150_000, model: 'claude-opus-5-5' }) })).allow);
   // fake transcripts: tail parse, partial first line, big lines, missing file
@@ -896,7 +925,10 @@ function selfCheck(): number {
     ['foreach ($i in 1..9) { if (Test-Path x) { break }; Start-Sleep 5 }', 'sleep-loop'], ['until grep -q done x.log; do sleep 60; done', 'sleep-loop'], ['git log | grep while', null], ['sleep 5; echo until', null],
     ['timeout 600 node tools/selftest-all.ts', 'selftest-timeout'], ['timeout 900 node tools/selftest-all.ts --only a', 'selftest-timeout'], ['node tools/selftest-all.ts --max-hours 3', null], ['timeout 30 git status', null],
     ['taskkill /F /IM node.exe', 'name-kill'], ['taskkill /T /F /PID 123', null], ['Stop-Process -Name node', 'name-kill'], ['Stop-Process -Id 4', null], ['pkill node', 'name-kill'], ['killall x', 'name-kill'],
-    ['bash -c "nohup bash probe-out/queue/chain-x.sh"', 'launcher-cmdline'], ['bash -c "echo hi"', null], ['bash probe-out/queue/chain-x.sh', null],
+    ['bash -c "nohup bash probe-out/queue/chain-x.sh"', 'launcher-cmdline'],
+    ['git merge -X theirs feat', 'merge-side'], ['git merge -Xours feat', 'merge-side'], ['git checkout --ours', 'merge-side'], ['git checkout --theirs && git add -A', 'merge-side'], ['git config rerere.enabled true', 'merge-side'], ['git -C C:/r/.claude/worktrees/x checkout --ours -- a.txt', null], ['git merge feat', null], ['git config rerere.enabled false', null],
+    ['git worktree remove C:/ts3wt/x', 'worktree-delete'], ['rm -rf C:/ts3wt/x', 'worktree-delete'], ['rm -rf .claude/worktrees/x', 'worktree-delete'], ['Remove-Item -Recurse -Force C:\\ts3wt\\x', 'worktree-delete'], ['git worktree add C:/ts3wt/x', null], ['rm -rf build/out', null], ['node tools/worktree-clean.ts C:/ts3wt/x --yes', null],
+    ['gh run watch 123', 'ci-watch'], ['gh pr checks 5 --watch', 'ci-watch'], ['gh pr checks 5', null], ['gh run view 123', null], ['bash -c "echo hi"', null], ['bash probe-out/queue/chain-x.sh', null],
     ['git checkout master', 'main-checkout-switch'], ['git switch -c x', 'main-checkout-switch'], ['git reset --hard HEAD~1', 'main-checkout-switch'],
     ['git checkout -- file.txt', null], ['git -C C:/r/.claude/worktrees/x checkout master', null], ['git status', null], ['git checkout -b y', 'main-checkout-switch'],
   ];
@@ -949,8 +981,8 @@ function selfCheck(): number {
     ['cd w && git status', false, false], ['ls ..', false, false], ['npm run rm-cache', false, false], ['git log --format=rm', false, false], ['', false, false],
   ];
   for (const [c, d, n] of dl) { t(`delete day(${JSON.stringify(c)}) = ${d}`, (deleteVerdict(c, DAY, mk()) !== null) === d); t(`delete night(${JSON.stringify(c)}) = ${n}`, (deleteVerdict(c, NIGHT, mk()) !== null) === n); }
-  // PHT edges: 22:59:59 day, 23:00 night, 07:59:59 night, 08:00 day
-  for (const [utc, night] of [['14:59:59', false], ['15:00:00', true], ['23:59:59', true], ['00:00:00', false]] as [string, boolean][])
+  // PHT edges: 20:59:59 day, 21:00 night, 07:59:59 night, 08:00 day
+  for (const [utc, night] of [['12:59:59', false], ['13:00:00', true], ['23:59:59', true], ['00:00:00', false]] as [string, boolean][])
     t(`delete edge ${utc}Z night=${night}`, (deleteVerdict('rm x', new Date(`2026-12-13T${utc}Z`), mk()) !== null) === night);
   const delIn = (tool: string, command: string, agent: boolean, over: Partial<Ctx> = {}) => decide({ session_id: 's', tool_name: tool, tool_input: { command }, ...(agent ? { agent_id: 'a', agent_type: 'x' } : {}) }, mk({ now: () => DAY, ...over }));
   for (const tool of ['Bash', 'PowerShell']) for (const agent of [true, false])

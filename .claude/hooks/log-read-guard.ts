@@ -5,7 +5,7 @@
 // Get-Content -TotalCount/-Tail, Select-Object -First/-Last); max 6 pieces per agent and file (count in probe-out/log-requests/pieces/); not above the weekly usage cap.
 // Needs a log line? `node tools/harness/log-request.ts ask ...`; only Rodney approves (typed with `!`, this hook refuses approve/deny for everyone).
 // Decision is deny (not "ask"): a background agent has nobody to answer an ask prompt and bypass-permissions mode skips it [not verified here, so not relied on].
-// Off per machine: file .claude/log-guard-off in the main checkout (gitignored; the Lenovo) or env LOG_GUARD_OFF=1.
+// No off switch (Rodney 2026-12-21): the same static rule on every machine; the old .claude/log-guard-off file and LOG_GUARD_OFF env are ignored.
 // Fail open: a hook error allows with one stderr line.   node .claude/hooks/log-read-guard.ts --self-check
 import { strict as assert } from 'node:assert';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -354,6 +354,8 @@ function selfCheck() {
   const askMain = decide({ tool_name: 'Bash', tool_input: { command: 'node tools/harness/log-request.ts ask --file x' } }, { cfg, grants, now }); assert.ok(askMain.allow && !('updatedInput' in askMain));
   // every refusal explains itself
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
+  // no per-machine off switch (Rodney 2026-12-21): neither the env nor the file may gate the hook again
+  assert.ok(!/process\.env\.LOG_GUARD_OFF|existsSync\([^)]*log-guard-off/.test(readFileSync(import.meta.filename, "utf8")), "log guard must have no off path");
   console.log(`log-read-guard self-check ok (${table.length} cases, 11 table mutants + cap/max killed)`);
 }
 
@@ -362,7 +364,6 @@ else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.fil
   try {
     const input: Input = JSON.parse(readFileSync(0, 'utf8'));
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, encoding: 'utf8', cwd: input.cwd }).trim();
-    if (process.env.LOG_GUARD_OFF === '1' || existsSync(resolve(dirname(common), '.claude', 'log-guard-off'))) process.exit(0);
     const { loadAll, readUsage, usageBlocked, loadLim } = await import('../../tools/harness/log-request.ts');
     const store = resolve(dirname(common), 'probe-out', 'log-requests'), now = new Date();
     const capped = usageBlocked(readUsage(store), now, loadLim()); // weekly usage above the cap: approvals stop counting

@@ -240,6 +240,7 @@ tools/world-query-census.ts
 tools/x86-len.ts
 # SLOW
 .claude/hooks/night-ask-guard.ts SLOW
+.claude/hooks/night-window.ts PURE
 .claude/hooks/selftest-scope-guard.ts PURE
 tools/apex-address-map.ts SLOW
 tools/autonomy-entry-list.ts SLOW

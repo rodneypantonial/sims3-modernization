@@ -1,7 +1,7 @@
 // Permission to read raw game-log lines (AGENTS.md Token discipline (7), Rodney 2026-12-13). Agents may not read logs by hand (hook
 // .claude/hooks/log-read-guard.ts); when a script cannot answer, an agent asks, Rodney approves.
 //   node tools/harness/log-request.ts ask --file <path> --lines <max> --why "<reason>" --tried "<scripts used>"
-//   node tools/harness/log-request.ts wait <id> [--minutes 10]    bounded wait (0 from 20:00 to 08:00 PHT, config)
+//   node tools/harness/log-request.ts wait <id> [--minutes 10]    bounded wait (0 from 21:00 to 08:00 PHT, config)
 //   node tools/harness/log-request.ts usage <percent>              manual override (main agent), counts only when newer than ~/.claude/usage-latest.json; normally the status line file is used
 //   node tools/harness/log-request.ts list                         open requests (agents put them in their report)
 //   node tools/harness/log-request.ts approve <id> | deny <id>     ONLY Rodney, typed with `!` (the hook refuses it for every agent)
@@ -89,8 +89,8 @@ function selfCheck() {
   const ok = { file: 'a.log', lines: 40, why: 'script output is empty for this job id', tried: 'verdict.ts, triage-diff.ts' };
   assert.equal(validate(ok), null);
   assert.ok(validate({ ...ok, why: 'short' })); assert.ok(validate({ ...ok, tried: 'none' })); assert.ok(validate({ ...ok, lines: 0 })); assert.ok(validate({ ...ok, lines: 99999 })); assert.ok(validate({ ...ok, file: '' }));
-  const L = loadLim(), at = (u: string) => new Date(`2026-12-13T${u}Z`); // PHT = UTC+8: 20:00 PHT = 12:00Z, 08:00 PHT = 00:00Z
-  assert.equal(waitMinutes(10, at('11:59:00'), L), 10, '19:59'); assert.equal(waitMinutes(10, at('12:00:00'), L), 0, '20:00'); assert.equal(waitMinutes(10, at('23:59:00'), L), 0, '07:59'); assert.equal(waitMinutes(10, at('00:00:00'), L), 10, '08:00');
+  const L = loadLim(), at = (u: string) => new Date(`2026-12-13T${u}Z`); // PHT = UTC+8: 21:00 PHT = 13:00Z, 08:00 PHT = 00:00Z
+  assert.equal(waitMinutes(10, at('12:59:00'), L), 10, '20:59'); assert.equal(waitMinutes(10, at('13:00:00'), L), 0, '21:00'); assert.equal(waitMinutes(10, at('23:59:00'), L), 0, '07:59'); assert.equal(waitMinutes(10, at('00:00:00'), L), 10, '08:00');
   const g: Req = { id: 'x', agent: 'a1', time: '', file: '/l/ts3native.log', size: 1, lines: 40, why: '', tried: '', estTokens: 1, status: 'approved', expires: '2026-12-13T05:30:00Z' };
   assert.ok(activeGrant([g], '/l/ts3native.log', 'a1', at('05:00:00')), 'valid');
   assert.ok(!activeGrant([g], '/l/ts3native.log', 'a1', at('05:31:00')), 'expired');
