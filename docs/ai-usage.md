@@ -2973,3 +2973,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-06 | 14:20 | 5h -, 7d 83% | G | sv-clouded-hhplan-c1205c | |
 | 2026-12-06 | 14:33 | 5h -, 7d 83% | G | sv-lane-d-alarms-c1205c | |
 | 2026-12-06 | 20:04 | 5h -, 7d 85% | G | bp-lane-d-alarms-c1205d2 | |
+| 2026-12-21 | 01:21 | 5h -, 7d 66% | G | slot-epvenue-control-rc1219d | |
+| 2026-12-21 | 02:08 | 5h -, 7d 66% | G | sv-save-epvenue-pending-slot | |
+| 2026-12-21 | 02:24 | 5h -, 7d 66% | G | sv-savematrix-recloud-slot | |
