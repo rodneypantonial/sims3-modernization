@@ -64,3 +64,5 @@ start`, needs an agent. Self-check cases for both.
 - 32-bit python, 32-bit game: `TH32CS_SNAPMODULE | SNAPMODULE32`, struct layout `MODULEENTRY32W` checked against the
   live read in the self-check.
 - No household or game-state effect: harness only.
+
+Note (fold 2026-12-21): only the ts3probe.py wait_for_crt part is on master. The triage-pack.ts STALE-LOG check (dc0ee650d4 on the chain branch) waits for tools/harness/triage-pack.ts, which is not on master yet.
