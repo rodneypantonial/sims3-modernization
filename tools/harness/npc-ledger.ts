@@ -64,7 +64,7 @@
 // mutant: ["kind not seeded passes","KINDS.filter(k => !(r.made?.[k] > 0))","KINDS.filter(k => false)"]
 // mutant: ["household not at home passes","r.sims > 0 && r.ready === r.sims ?","r.sims > 0 ?"]
 // mutant: ["household without a Sim at home passes","r.sims > 0 && r.ready === r.sims ?","r.ready === r.sims ?"]
-// mutant: ["refused re-cloud passes","recloud out lot=0x${home}`)","recloud")"]
+// mutant: ["refused re-cloud passes","recloud out lot=0x${home}`)","recloud`)"]
 // mutant: ["refusal for another reason passes","answer.includes(`keep ${name};`)","true"]
 // mutant: ["failed re-cloud passes","&& !answer.includes('FAIL')",""]
 // mutant: ["named NPC without a body passes","r.bodies !== 1","false"]
