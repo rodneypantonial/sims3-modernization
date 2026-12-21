@@ -17,7 +17,7 @@
 // Conflicts: tools/agent-merge.cjs first, then builds.json (union by name), docs/index.md + *.jsonl (keep both), the
 // TS3NATIVE_VERSION define (ours; the rebuild sets it again). Still conflicted: merge --abort, ticket probe-out/propagate/<line>-<fix>.md,
 // one headless `claude -p --model sonnet` (PROPAGATE_AGENT_CMD=<script.js> replaces it: node <script> <worktree> <commit> <ticket>),
-// skipped above PROPAGATE_USAGE_MAX % (default 90) of ~/.claude/usage-latest.json. Two failures on one line x fix = blocked
+// skipped above PROPAGATE_USAGE_MAX % (default usageCap(90)) of ~/.claude/usage-latest.json. Two failures on one line x fix = blocked
 // (status, chain status line); the queue keeps its pin. chain.ts runs `run --line <spec>` before each waiting queue (TS3_PROPAGATE=0: off).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -25,7 +25,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readd
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { QUEUE_DIR, readOwners } from './hold.ts';
-import { readUsageFile } from '../usage-latest.ts';
+import { readUsageFile, usageCap } from '../usage-latest.ts';
 import { makeSig, type FailSig } from './skip-fixed.ts';
 import { dryRunWhy, launchFlags } from './repin.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
@@ -167,7 +167,7 @@ const applied = (cwd: string, fix: Fix) => isAncestor(cwd, fix.commit) || (() =>
 
 // one headless agent resolves the merge; true when the fix is in HEAD and no merge is left open
 function runAgent(l: Line, fix: Fix, ticket: string, o: Opts, picks?: string[]): boolean {
-  const max = Number(process.env.PROPAGATE_USAGE_MAX ?? 90), pct = usagePct();
+  const max = Number(process.env.PROPAGATE_USAGE_MAX ?? usageCap(90)), pct = usagePct();
   if (pct !== undefined && pct >= max) { o.log(`agent skipped: usage ${Math.round(pct)}% >= ${max}% (ticket only)`); return false; }
   const prompt = `Resolve one git merge in the worktree ${l.cwd} (test line ${l.name}). Run: ${picks ? `git cherry-pick -x ${picks.join(' ')}  (only the fix's own commits, NOT a merge: the line lacks the fix's base)` : `git merge --no-edit ${fix.commit}`}  (fix ${fix.branch}: ${fix.note ?? ''}). ` +
     `Conflict ticket: ${ticket}. Keep both behaviours: the line's own changes and the fix. First run node tools/agent-merge.cjs, then resolve what is left by hand. ` +

@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { ageText, parseUsage, readUsageFile, STALE_MS, type Usage } from '../usage-latest.ts';
+import { ageText, parseUsage, readUsageFile, STALE_MS, usageCap, type Usage } from '../usage-latest.ts';
 
 export type Req = { id: string; agent: string; time: string; file: string; size: number; lines: number; why: string; tried: string; estTokens: number; status: 'open' | 'approved' | 'denied'; expires?: string };
 export const NO_PERMISSION = 'no permission: use the scripts (status/verdict/triage-diff/log-lines), take other work, or hand the question to the Lenovo through PR #3.';
@@ -24,8 +24,8 @@ export const waitMinutes = (asked: number, now: Date, l: Lim) => (isNight(now, l
 // Weekly usage (parsing: tools/usage-latest.ts, shared): the status line writes ~/.claude/usage-latest.json (at, rate_limits.seven_day.{used_percentage, resets_at in seconds}).
 // The cap counts until the window's own resets_at. Older than usageStaleHours = "unknown": the last value still counts, the text says its age.
 // A manual `usage <percent>` (store/usage.json) counts only when newer than the file's `at`. Missing or broken file: no cap, one warning line.
-export const usageBlocked = (u: Usage | null | undefined, now: Date, l: Lim) => !!u && now.getTime() < u.resetsAt && u.percent > l.usageCapPercent;
-export const usageReason = (u: Usage, now: Date, l: Lim) => `usage above ${l.usageCapPercent}%: scripts only (${Math.round(u.percent)}% weekly, value ${ageText(u.at, now)} old${now.getTime() - u.at > STALE_MS ? ', stale but still counts until the weekly reset' : ''}). No raw log reading, also with an approval; use status/verdict/triage-diff/log-lines or other work.`;
+export const usageBlocked = (u: Usage | null | undefined, now: Date, l: Lim) => !!u && now.getTime() < u.resetsAt && u.percent > usageCap(l.usageCapPercent, now.getTime());
+export const usageReason = (u: Usage, now: Date, l: Lim) => `usage above ${usageCap(l.usageCapPercent, now.getTime())}%: scripts only (${Math.round(u.percent)}% weekly, value ${ageText(u.at, now)} old${now.getTime() - u.at > STALE_MS ? ', stale but still counts until the weekly reset' : ''}). No raw log reading, also with an approval; use status/verdict/triage-diff/log-lines or other work.`;
 export const pickUsage = (file: Usage | null, manual: { percent: number; time: string } | null): Usage | null =>
   manual && (!file || Date.parse(manual.time) > file.at) ? { percent: manual.percent, at: Date.parse(manual.time), resetsAt: file?.resetsAt ?? Date.parse(manual.time) + 7 * 86400e3 } : file;
 export function readUsage(dir = storeDir()): Usage | null {
@@ -61,7 +61,7 @@ function main(a: string[]) {
   if (cmd === 'usage') {
     const pc = Number(a[1]); if (!(pc >= 0 && pc <= 100)) { console.error('usage: usage <percent 0..100> (main agent, when Rodney states it)'); process.exit(1); }
     writeFileSync(resolve(dir, 'usage.json'), JSON.stringify({ percent: pc, time: now.toISOString() }));
-    console.log(`weekly usage ${pc}% recorded${pc > lim.usageCapPercent ? ' (above cap: scripts only, asks refused, approvals stop counting)' : ''}; manual override, counts until the status line file is newer`);
+    console.log(`weekly usage ${pc}% recorded${pc > usageCap(lim.usageCapPercent) ? ' (above cap: scripts only, asks refused, approvals stop counting)' : ''}; manual override, counts until the status line file is newer`);
   } else if (cmd === 'ask') {
     const us = readUsage(dir); if (usageBlocked(us, now, lim)) { console.error(usageReason(us!, now, lim)); process.exit(1); }
     const v = { file: opt(a, '--file'), lines: Number(opt(a, '--lines')), why: opt(a, '--why'), tried: opt(a, '--tried') };
@@ -108,6 +108,8 @@ function selfCheck() {
   assert.ok(usageBlocked(st(96, '2026-12-12T01:00:00Z'), at('05:00:00'), L), 'stale (28 h) still counts'); assert.ok(usageReason(st(96, '2026-12-12T01:00:00Z'), at('05:00:00'), L).includes('stale'), 'text says stale');
   assert.ok(!usageReason(st(96), at('05:30:00'), L).includes('stale'), 'fresh'); assert.ok(usageReason(st(96), at('05:30:00'), L).includes('30 min old'), 'age text');
   assert.ok(usageReason(st(96), at('05:30:00'), L).startsWith('usage above 95%: scripts only'));
+  const late = (d: string) => usageBlocked(st(99, '2026-12-25T05:00:00Z', Date.parse('2026-12-31T06:00:00Z') / 1000), new Date(d), L);
+  assert.ok(!late('2026-12-25T23:59:59+08:00'), 'dated 100% cap (usageCap)'); assert.ok(late('2026-12-26T00:00:00+08:00'), '95% again after it');
   assert.ok(!usageBlocked(null, at('05:00:00'), L), 'no file: no cap');
   assert.equal(parseUsage('{"at":"2026-12-13T05:00:00Z","rate_limits":{}}'), null, 'no seven_day'); assert.throws(() => parseUsage('{broken'), 'broken json throws, readUsage catches');
   const man = { percent: 99, time: '2026-12-13T06:00:00Z' };
