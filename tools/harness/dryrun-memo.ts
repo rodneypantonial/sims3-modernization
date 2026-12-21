@@ -19,7 +19,7 @@ type Raw = (re: string, cands: object[], relaxed: boolean, budget?: number) => {
 // text of a file and of every relative import below it
 export function codeText(file: string, seen = new Set<string>()): string {
   if (seen.has(file)) return ''; seen.add(file);
-  const t = readFileSync(file, 'utf8');
+  let t: string; try { t = readFileSync(file, 'utf8'); } catch { return ''; }   // an import inside a string literal (hide-spawns templates) names no file: skip it
   return t + [...t.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)].map(m => codeText(resolve(dirname(file), m[1]), seen)).join('\n');
 }
 
