@@ -1,4 +1,4 @@
-// PreToolUse hook for Write and Edit (Rodney 2026-12-21: "add hooks to enforce the rules in status.md"). Enforces (rules moved here from the handoff skill):
+// PreToolUse hook for Write and Edit (2026-12-21). Enforces (rules moved here from the handoff skill):
 //   STATUS.md: <= 12288 bytes, exactly the sections Standing, Now, After v0.3.6 (## headings), exactly one "### " block under "## Now".
 //   memory handoff-live.md (inside a memory folder): <= 4096 bytes.
 // Archive copies (.claude/status-archive-*) are never checked. An Edit that only shrinks an already too big file passes on the size rule.
@@ -103,7 +103,7 @@ function selfCheck() {
   const good = '# S\n\n## Standing\nx\n\n## Now\n\n### 2026-12-21 10:00 UTC, t\nbody\n\n## After v0.3.6\ny\n';
   const run = (tool: string, p: string, extra: object, cur: string | null = null) => decide(tool, { file_path: p, ...extra }, () => cur);
   const S = 'C:\\repo\\STATUS.md';
-  const L = 'C:\\Users\\x\\.claude\\projects\\C--Users-x-IdeaProjects-sims-3-modernization\\memory\\handoff-live.md';
+  const L = 'C:\\Users\\x\\.claude\\projects\\C--Users-x-proj\\memory\\handoff-live.md';
   assert.equal(run('Write', S, { content: good }), null, 'valid allowed');
   assert.ok(run('Write', S, { content: good + 'x'.repeat(STATUS_CAP) })?.includes('limit 12288'), 'oversize blocked');
   assert.ok(run('Write', S, { content: good.replace('body\n', 'body\n\n### 2026-12-21 11:00 UTC, u\nz\n') })?.includes('2 "### "'), 'two blocks blocked');

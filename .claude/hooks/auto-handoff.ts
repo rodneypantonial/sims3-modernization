@@ -461,7 +461,7 @@ function selfCheck() {
         for (const v of ['GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh pr comment 3', 'x --token $TOKEN', 'x --token "${TOKEN}" y', 'the token is loaded from env', 'secrets: none', 'Secrets: never print them', 'Token: see docs',
           'GH_TOKEN=$(gh auth token) gh pr list', '$env:GH_TOKEN = $env:PERSONAL_TOKEN; gh', 'set TOKEN=%GH_TOKEN%', 'password: ${DB_PASSWORD}', 'curl -H "Authorization: Bearer $TOKEN" https://h/x', '{"token":"${TOKEN}"}',
           'TOKEN: ${{ secrets.GH_TOKEN }}', 'curl "https://h/?token=$T&page=2"', 'git push https://x-access-token:${GH_TOKEN}@github.com/o/r', 'curl -u "$USER:$PASS" https://h', 'curl -u bob https://h', 'mysql -u root -p"$DB_PASS" db', 'mysql -P3306 -p db',
-          'DB_PASS=$PW', 'PASS=12 FAIL=0, first_pass=true', 'cd x; pwd=/c/Users/bob', 'Cookie: session=$SESSION', 'the cookie: see docs', 'https://rodney@host/x', 'my password manager, the password is now required', 'the password is Argon2id-hashed', 'the token is in TS3W.exe',
+          'DB_PASS=$PW', 'PASS=12 FAIL=0, first_pass=true', 'cd x; pwd=/tmp/bob', 'Cookie: session=$SESSION', 'the cookie: see docs', 'https://alice@host/x', 'my password manager, the password is now required', 'the password is Argon2id-hashed', 'the token is in APP.exe',
           'global-only-performance-patch', 'pass --token explicitly in each call', 'token == null', 'GH_TOKEN=\nrun the loop', 'the basic infrastructure-as-code setup', 'tokens: cache-read/cache-write split', 'hf_hub_download']) {
           assert.equal(redact(v), v);
           assert.match(render({ launches: [], users: [], loops: [loop(v)] }, tip), /full prompt:/);
@@ -485,7 +485,7 @@ function selfCheck() {
           `https://discord.com/api/webhooks/123456/${C}`]) {
           const got = redact(v); assert.ok(!got.includes(C) && !got.includes(hex) && got.includes(MARK), v.slice(0, 20)); assert.equal(redact(got), got);
         }
-        for (const v of ['basic Ts3Mono123 setup', 'docker login -p "$PW" host', 'sshpass -p $PW ssh h', 'key=value, key=Ctrl+F12', 'PAT: see docs', 'docker run -p 8080:80 x', 'x?sig=$SIG']) assert.equal(redact(v), v);
+        for (const v of ['basic AbcMono123 setup', 'docker login -p "$PW" host', 'sshpass -p $PW ssh h', 'key=value, key=Ctrl+F12', 'PAT: see docs', 'docker run -p 8080:80 x', 'x?sig=$SIG']) assert.equal(redact(v), v);
       },
       '4 live list, full prompt, cut prompt, absent list': () => {
         fresh(); create(A, 's1', 'ja', long); create(A, 's1', 'jb', 'b');
