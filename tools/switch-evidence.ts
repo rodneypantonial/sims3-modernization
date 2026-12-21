@@ -203,8 +203,8 @@ async function main(a: string[]) {
   if (cmd === 'carry') {
     const feat = a[1], to = arg(a, '--to'), rec = loadRecord(feat), from = arg(a, '--from') ?? rec?.build;
     if (!to || !from) { console.error('usage: carry <feature> --to <rev> [--from <build|rev>] (no record: --from needed)'); process.exit(2); }
-    if (rec && rec.result !== 'proven') { console.log(`NO-CARRY record is ${rec.result}`); process.exit(1); }
-    const c = carryRange(map, feat, from, to); console.log(`${c.verdict} ${feat}: ${c.why}`);
+    if (!rec || rec.result !== 'proven') { console.log(`NO-CARRY ${feat}: ${rec ? `record is ${rec.result}` : 'no proven record'}`); process.exit(1); }
+    const c = carryRange(map, feat, from, to); console.log(`${c.verdict} ${feat}: ${c.why}${c.verdict === 'CARRY' && !(map.features[feat] as any)?.deps ? ' (WARN: feature has no deps list, helper changes are not seen)' : ''}`);
     if (c.verdict !== 'NO-CARRY' && rec && a.includes('--write')) { rec.carried = [...(rec.carried ?? []), { from, to, at: new Date().toISOString(), check: c.why }]; saveRecord(rec); }
     process.exit(c.verdict === 'NO-CARRY' ? 1 : 0);
   }
@@ -212,7 +212,8 @@ async function main(a: string[]) {
     const doc = JSON.parse(readFileSync(VERIFIED, 'utf8')); let n = 0;
     for (const s of doc.switches) {
       const rec = loadRecord(s.id); if (!rec || rec.result !== 'proven' || s.status === 'blocked' || s.status === 'verified') continue;
-      const c = carryRange(map, s.id, rec.build ?? rec.commit ?? 'HEAD', 'HEAD');
+      if (!rec.build && !rec.commit) { console.log(`${s.id}: record has no build or commit, cannot carry`); continue; }
+      const c = carryRange(map, s.id, rec.build ?? rec.commit!, 'HEAD');
       console.log(`${s.id}: ${s.status} -> ${c.verdict === 'CARRY' ? 'verified' : 'unverified'} (${c.why})`);
       if (c.verdict === 'CARRY') { s.status = 'verified'; n++; }
     }
