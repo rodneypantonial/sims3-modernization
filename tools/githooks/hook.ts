@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
 
-const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+const git = (args: string[], cwd?: string) => execFileSync('git', args, { cwd, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 
 // ---- commit-msg ----
 const FORBIDDEN: [RegExp, string][] = [
@@ -111,7 +111,7 @@ function main(argv: string[]) {
     if (p.length) fail('commit-msg', [...p, 'format: "<gitmoji> <summary>", blank line, body, last line "Assisted with AI"']);
   } else if (hook === 'pre-commit') {
     const status = git(['diff', '--cached', '--name-status', '--diff-filter=ACMR']).split('\n').filter(Boolean).map(l => { const t = l.split('\t'); return [t[0][0], t[t.length - 1]] as [string, string]; });
-    const first = (f: string) => { try { return execFileSync('git', ['show', `:${f}`], { encoding: 'utf8' }).split('\n').slice(0, 5).join('\n'); } catch { return ''; } };
+    const first = (f: string) => { try { return execFileSync('git', ['show', `:${f}`], { encoding: 'utf8', windowsHide: true }).split('\n').slice(0, 5).join('\n'); } catch { return ''; } };
     const p = checkStaged(status, git(['diff', '--cached', '-U0', '--no-color', '--diff-filter=ACMR']), first, privateWords());
     if (p.length) fail('pre-commit', p);
   } else if (hook === 'pre-push') {
@@ -119,7 +119,7 @@ function main(argv: string[]) {
     const p = checkPush(rest[0] ?? '', rest[1] ?? '', refs, process.env.TS3_PUBLISH === '1');
     if (p.length) fail('pre-push', p);
     if (existsSync('tools/pr-preflight.ts')) { // warn only: a lane's counters are settled at the merge
-      const r = spawnSync('node', ['tools/pr-preflight.ts', '--no-prs', '--no-checks'], { encoding: 'utf8', timeout: 20_000 }); // selftest-pure-ok: child timeout only, not exercised by the self-check
+      const r = spawnSync('node', ['tools/pr-preflight.ts', '--no-prs', '--no-checks'], { encoding: 'utf8', windowsHide: true, timeout: 20_000 }); // selftest-pure-ok: child timeout only, not exercised by the self-check
       if (r.error) console.error('pre-push: pr-preflight skipped (timeout or error)');
       else if (r.status) console.error(`pre-push: pr-preflight warns (push goes on):\n${(r.stdout || '').trim().slice(0, 1500)}`);
     }

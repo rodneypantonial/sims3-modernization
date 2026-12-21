@@ -51,7 +51,7 @@ if (process.argv.includes('--self-check')) selfCheck();
 else {
   const quiet = process.argv.includes('--quiet'), check = process.argv.includes('--check');
   const here = dirname(fileURLToPath(import.meta.url));
-  const common = execFileSync('git', ['-C', here, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+  const common = execFileSync('git', ['-C', here, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', windowsHide: true }).trim();
   const r = install(join(common, 'hooks'), resolve(common, '..'), check);
   const bad = Object.entries(r).filter(([, v]) => v === 'stale' || v === 'foreign');
   if (!quiet || bad.length || Object.values(r).includes('written')) console.log('githooks: ' + Object.entries(r).map(([k, v]) => `${k} ${v}`).join(', '));
