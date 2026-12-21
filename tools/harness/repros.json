@@ -385966,6 +385966,14 @@
       {
         "cmd": "reflect_set",
         "args": {
+          "path": "Ts3Fixes.Fixes.sEvrRaceTest",
+          "value": true
+        },
+        "note": "race test (harness only, off by default): holds the owner read up to 10 s until another job holds the slot"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
           "path": "Ts3Fixes.Fixes.sEvrDue",
           "value": 4000000000000000000
         },
@@ -386474,6 +386482,14 @@
           "untilS": 1
         },
         "note": "hard: the counter rose in try 1 or try 2 of the second round"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrRaceTest",
+          "value": false
+        },
+        "note": "race test off after round 2"
       },
       {
         "cmd": "game_state",
