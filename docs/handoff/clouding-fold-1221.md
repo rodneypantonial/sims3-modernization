@@ -73,3 +73,30 @@ fix-repro-check readQueues reads queues/archive/*.json too (7 lost switches cove
 DONE: 58 failing queues dated <=1219 (not in queues-fold list, chains <2 d, this handoff) git mv'd to queues/archive/ (2a5e0865be); world-coverage.ts reads archive/ (baseline refreshed, 0 uncovered, 4161706896); rc1219d2-fpidle-1219 repinned to cfold1221b-steam167. The other 38 "failing" queues in gate11.log (1220/1221, -ea) were `SKIP (other edition: ea)` info lines, not failures. fix-repro-check --self-check ok.
 MUTANTS: 49 listed files have `// mutant:` lines (9 Core.cs, 40 tools); 91 have none (57 Core.cs, 34 tools; lists in worktree .mnone.txt / .mhave.txt, copies in main .claude/). Loop `.runm.sh` (log `.runm.log`, ends `ALLDONE`) runs `gate-check.ts --run-mutants <file>` per file. The 9 Core.cs FAIL fast ("0 scripts selected": the default check `selftest-all --only <file>` is for .ts; a .cs needs `--check "node tools/selftest-all.ts --only tools/selftest/<x>/run.ts ..."`, header names e.g. CloudedCore->cloudedcensus, Reentry/Create->cloudinggates, SaveGuard->saveguard, Sliced->cloudedsliced, Liveness->liveness, Recloud->recloud, UnloadDesim->unloaddesim, FarSimWho no hint). tools files run for real (~10 min each: builds.ts rc=0). DO NOT commit with `git add -A` while the loop runs (mutated files in the tree); commit by path.
 TODO after loop: Core.cs 9 with --check; commit, push dev; full selftest restamp + rule review on final head; gate (--max-hours 3).
+
+## Update (leg 13, context stop)
+DONE: first mutant loop ended, tools/selftest-all.ts restored, no inflight journal. npc-ledger.ts line 67 marker is valid JSON now (2ec4b4769a, pushed). Exit codes of that loop are not records: 17 of its files gave a nonzero rc.
+
+RUNNING (kept alive past this leg): `run.sh` in the user temp folder `claude/mut1221/`, progress in `progress.txt` there, ends `ALLDONE`. Per file: `<name>.out.txt` (result), `<name>.reasons.txt` (why each kill failed; --check runs only). It mutates one tracked file at a time: no edits, merges or second loop in this worktree before ALLDONE.
+
+Record table for the 17 (about 23:00 UTC 12-21):
+- Record written, 0 survivors: FarSimWhoCore 11, LivenessCore 33, CloudedSaveGuardCore 48, CloudedSlicedCore 14, UnloadDesimCore 41, npc-ledger 33 killed.
+- Wrong check, rerun in run2.sh: CloudedCore (0 of 32 killed by unloaddesim), profile-world (4 killed, 1 survived: failed save), audit/env (rc=1), audit/pins (running, same default check), cycle, repro.
+- Still to come in run.sh: lot-check and queue (cause of their rc=1 unknown; lot-check's own test flag is `--self-test`, not `--self-check`), CloudedCreateCore, CloudedReentryCore, RecloudCore. recloud/run.ts did not finish in 100 s: not known to pass here.
+
+run2.sh (same folder) is written, NOT started. It runs `run-mutants.ts <file> --publish --check "node <folder>/mcheck.cjs <tag> <tests>"`:
+- profile-world: reprostep + repro-wiring-selftest.ts; audit/env and audit/pins: test-audit.ts --self-check
+- cycle: repro-wiring-selftest.ts + savewiring; repro: reprostep + repro-wiring-selftest.ts; CloudedCore: cloudinggates + cloudedcensus
+These checks were chosen by reading the tests; none has been run as a mutant check yet.
+
+False kills: a check that times out or trips a timing assert counts as KILLED, not survived. Read the reasons files. For cloudinggates and recloud a kill whose only reason is "mutation anchor not unique or missing" is not a real kill (their own nested mutations). Chain hhaway-rerun2 ran for 74 s some time after 22:54 UTC, beside the mutant loop.
+
+OPEN, blocks the gate: leg 12 counted 91 changed core files without `// mutant:` lines (57 Core.cs, 34 tools; .mnone.txt). checkMutation fails a changed core file without a record (type-only .ts excepted), and `--run-mutants-missing` skips files without markers WITHOUT printing them, so its clean exit does not prove the row passes. They need mutants or a decision by Rodney; no hand-entered records, no waivers. The gate's mutation row has the exact list.
+That mode also always uses the default check, so files that need --check must have their record first. The log guard refused direct reads of the record files; the coordinator said to use this mode instead.
+
+TODO, in order:
+1. After ALLDONE: read results, `git diff` empty, then start run2.sh from this worktree in the background; fix real survivors.
+2. Merge master (acae22b5f1, RGB hook) into the fold, else the fast-forward fails.
+3. Merge dev feature/usage-caps-dec25-1222 @4292b2c744 (coordinator: Rodney 12-22, usage caps 100% until Dec 25, dated override in tools/usage-latest.ts). It relaxes guard limits (orchestrator-guard.ts, log-guard.config.json): the rule review must check the end date and that nothing else is loosened. Refresh tools/selftest-inputs.json if needed; make its mutation records. Nothing else goes into this fold.
+4. `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants-missing --branch merge/clouding-fold-1221 --base master`; a merge changes blobs, so expect reruns. Report the files without a valid record BEFORE the selftest and gate.
+5. `track.ts status` empty (hhaway-rerun2b may be running), then full selftest, rule review, gate (--max-hours 3), ff master, push dev + notes.
