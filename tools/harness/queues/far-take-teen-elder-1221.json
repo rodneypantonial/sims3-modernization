@@ -1138,6 +1138,38 @@
         "^ts3fixes: farsimt4: golive sim=.* kind=3 wakes=([6-9]|[0-9]{2,}) held=0min": 0,
         "fte takes=.* must0=[1-9]": 0
       }
+    },
+    {
+      "id": "fte-savematrix",
+      "note": "[est 45 to 60 min] Full save matrix, release mode, reload included (both loads run by queue.ts). Save-path change (DirectSave.cs) of the far-take teen/elder lane. Pass: every case, 0 crashes, 0 script errors.",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.far-take-teen-elder-1221-ea169",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "matrix": [
+          "--recloud-first"
+        ]
+      },
+      "saveMatrix": {
+        "fixes": "shipped"
+      },
+      "minCounters": 79,
+      "timeoutMin": 90,
+      "scriptErrorsMax": 0,
+      "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": 1
+      },
+      "pinReason": "ts3fixes far-take-teen-elder-1221-ea169 (feature/far-take-teen-elder-1221, DirectSave.cs touched); asi and ini as the fte-sv job",
+      "logForbid": {
+        "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": 0
+      }
     }
   ]
 }
