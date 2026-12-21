@@ -633,3 +633,5 @@ tools/githooks/install.ts PURE
 .claude/hooks/chain-attention.ts TIMING
 .claude/hooks/ledger-row-stop.ts TIMING
 tools/harness/attention.ts PURE
+tools/harness/mutation-plan.ts TIMING
+tools/harness/mutation-store.ts TIMING
