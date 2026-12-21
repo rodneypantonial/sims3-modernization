@@ -1,8 +1,8 @@
 // Pin rules of docs/1011 §2.1: 6 unregistered pin, 16 lane pin without gateBranch, 7 superseded set (lineage), 3 stale version
 // read-back regex, 8 ledger fix missing from the pinned build. Moments write, start and register.
-import type { AuditCtx, Finding } from './types.ts';
-// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","export const audit = (ctx: AuditCtx) => check(ctx, envFor(ctx));","export const audit = (ctx: AuditCtx) => [];"]
-import { type Build, type Env, envFor, finding, folderPin, jobsOf, PIN_KEYS, pinsOf, setTag } from './env.ts';
+import type { AuditCtx, AuditQueue, Finding } from './types.ts';
+// mutant: ["audit() dead (docs/1014 #9; check: node tools/harness/test-audit.ts --self-check)","export const audit = (ctx: AuditCtx) => byRoot(ctx).flatMap(c => check(c, envFor(c)));","export const audit = (ctx: AuditCtx) => [];"]
+import { type Build, type Env, envFor, rootOf, finding, folderPin, jobsOf, PIN_KEYS, pinsOf, setTag } from './env.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["folder pin unresolved", "if (n) res.set(k, n);", ""]
 // mutant: ["folder pin without entry quiet", "if (n === null) once(", "if (false) once("]
@@ -68,5 +68,7 @@ export function check(ctx: AuditCtx, e: Env): Finding[] {
   }
   return out;
 }
-export const audit = (ctx: AuditCtx) => check(ctx, envFor(ctx));
+// each queue is checked against the builds.json of the tree that holds it (lane queues run from a chain armed in the main checkout)
+const byRoot = (ctx: AuditCtx): AuditCtx[] => { const m = new Map<string, AuditQueue[]>(); for (const q of ctx.queues) { const r = rootOf(q.path, ctx.repo); m.set(r, [...(m.get(r) ?? []), q]); } return [...m].map(([repo, queues]) => ({ ...ctx, repo, queues })); };
+export const audit = (ctx: AuditCtx) => byRoot(ctx).flatMap(c => check(c, envFor(c)));
 export type { Build };

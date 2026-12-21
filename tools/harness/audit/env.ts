@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { AuditCtx, Finding } from './types.ts';
 // self-check: node tools/harness/test-audit.ts --self-check covers this module
 // mutant: ["promote date ignored", "e.now < PROMOTE_AT ?", "false ?"]
@@ -48,6 +48,9 @@ export const pinsOf = (j: any): string[] => PIN_KEYS.map(k => pinName(j[k])).fil
 export const reproIds = (j: any): string[] => { const r = j.run ?? {}, p = r.profile ?? {}; return [r.repro, p.repro, ...(p.repros ?? []).map((x: any) => typeof x === 'string' ? x : x?.id)].filter((x): x is string => typeof x === 'string'); };
 
 const git = (cwd: string, args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 60000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+// the tree that holds a queue file: a lane worktree's queue (C:\ts3wt\<lane>, .claude/worktrees/<lane>) reads that lane's builds.json,
+// not the main checkout's (chain.ts passes --repo <main>); outside git or without builds.json: fallback
+export const rootOf = (path: string, fallback: string): string => { try { const r = resolve(git(dirname(path), ['rev-parse', '--show-toplevel']).trim()); return existsSync(join(r, 'docs/data/builds.json')) ? r : fallback; } catch { return fallback; } };
 const cache = new Map<string, Env>();
 export function envFor(ctx: AuditCtx): Env {
   const k = `${ctx.repo}|${ctx.base}`; if (cache.has(k)) return cache.get(k)!;

@@ -281,6 +281,15 @@ async function wiring() {
     wired++;
     assert.ok(!pin('game-copy/reg/ts3native.asi').includes('unregistered-pin'), 'folder pin with a registered sha256 resolves');
     assert.ok(pin('game-copy/unreg/ts3native.asi').includes('unregistered-pin'), 'folder pin with an unknown sha256 is unregistered');
+    // a lane queue (file in another git tree, chain armed with --repo <main>) reads the lane's builds.json, not ctx.repo's
+    const lane = mkdtempSync(join(tmpdir(), 'ta-lane-'));
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: lane, windowsHide: true, stdio: 'ignore' });
+      mkdirSync(join(lane, 'docs/data'), { recursive: true }); writeFileSync(join(lane, 'docs/data/builds.json'), JSON.stringify({ builds: [{ name: 'ts3native.asi.lane1', created: '2026-12-01' }] }));
+      const lq = (path: string) => JSON.stringify(ps.find(p => p.file === 'pins.ts')!.audit(C('write', { name: 'lq', path, json: { rewind: 'auto', jobs: [{ id: 'p', asi: 'game-copy/ts3native.asi.lane1' }] } })));
+      assert.ok(!lq(join(lane, 'lq.json')).includes('unregistered-pin'), 'lane queue resolves its own builds.json');
+      assert.ok(lq(join(d, 'lq.json')).includes('unregistered-pin'), 'the same pin in a main-tree queue is unregistered');
+    } finally { rmSync(lane, { recursive: true, force: true }); }
     for (const p of ps) assert.ok(p.audit(cases[p.file]).length > 0, `${p.file}: audit() gave no finding on the wiring repo (dead wiring)`);
     // gate moment (gate-check.ts, docs/1014 #5): only the gate rules run; savewrite.cpp without a saveMatrix queue is a violation
     const gate = await run(C('gate', Q({ jobs: [{ id: 'q' }] })), ps); // the queue would give rule 9 at write
