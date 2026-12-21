@@ -839,7 +839,7 @@ ${tail(String(e.stdout ?? '') + String(e.stderr ?? '') + String(e.message ?? '')
   const vsw = join(process.env['ProgramFiles(x86)'] ?? '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
   if (!existsSync(vsw)) console.log('compile gate: ts3native SKIP (no Visual Studio C++ tools)');
   else step('ts3native (cl /c ts3native.cpp)', () => {
-    const vsdir = execFileSync(vsw, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+    const vsdir = execFileSync(vsw, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { windowsHide: true, encoding: 'utf8' }).trim();
     if (!vsdir) throw new Error('Visual Studio with the C++ tools not found');
     const cmd = join(tmp, 'n.cmd');
     // same compiler flags as native/ts3native/build.cmd, compile only (/c), /O1 for speed

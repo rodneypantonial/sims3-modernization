@@ -97,14 +97,14 @@ for (const [n, from] of muts) {
 }
 const vswhere = join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
 if (!existsSync(vswhere)) { console.log('native-mutate: no Visual Studio (vswhere) - skipped'); process.exit(0); }
-const vs = execFileSync(vswhere, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' }).trim();
+const vs = execFileSync(vswhere, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { windowsHide: true, encoding: 'utf8' }).trim();
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
 cpSync(NAT, WORK, { recursive: true, filter: (p) => !/^[\\/]out([\\/]|$)/.test(p.slice(NAT.length)) });  // the build output folder only
 const cmd = join(WORK, 'mut.cmd');
 writeFileSync(cmd, `@echo off\r\ncall "${vs}\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul || exit /b 1\r\ncd /d "${WORK}"\r\n`
   + `cl /nologo /O2 /MT /W4 /WX /wd4505 /Fe"${WORK}\\selftest.exe" selftest.cpp kernel32.lib /link /BASE:0x20000000 >cl.log 2>&1 || exit /b 2\r\n`);
-const run = (noRandom: boolean) => spawnSync(join(WORK, 'selftest.exe'), ['--clouded'], { stdio: 'ignore', timeout: 180000, env: { ...process.env, ...(noRandom ? { TS3_CL_NO_RANDOM: '1' } : {}) } }).status === 0;
+const run = (noRandom: boolean) => spawnSync(join(WORK, 'selftest.exe'), ['--clouded'], { windowsHide: true, stdio: 'ignore', timeout: 180000, env: { ...process.env, ...(noRandom ? { TS3_CL_NO_RANDOM: '1' } : {}) } }).status === 0;
 let killedNew = 0, killedOld = 0, survived = 0;
 const only = process.argv.includes('--only') ? Number(process.argv[process.argv.indexOf('--only') + 1]) : -1;
 const grep = process.argv.includes('--grep') ? process.argv[process.argv.indexOf('--grep') + 1] : '';
@@ -113,7 +113,7 @@ muts.forEach(([n, from, to], i) => {
   if ((only >= 0 && i !== only) || (grep && !n.includes(grep))) return;
   ran++;
   writeFileSync(join(WORK, 'clouded.cpp'), src.replace(from.replace(/\n/g, nl), to.replace(/\n/g, nl)));
-  const b = spawnSync('cmd.exe', ['/c', cmd], { stdio: 'ignore', timeout: 600000 });
+  const b = spawnSync('cmd.exe', ['/c', cmd], { windowsHide: true, stdio: 'ignore', timeout: 600000 });
   if (b.status !== 0) { console.log(`FAIL mutant ${i} "${n}": build failed (see ${join(WORK, 'cl.log')})`); survived++; return; }
   const withRandom = !run(false), oldOnly = !run(true);
   if (withRandom) killedNew++;
