@@ -24,7 +24,7 @@ const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/, WORLD = /^[A-Za-z0-9][A-Za-z0-
 export type Counts = { total: number; names: Record<string, number> };
 export type LotStore = Map<string, Counts>;
 type Answer = { ok: boolean; result?: string; error?: string };
-type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; maxS?: number };
+type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; maxS?: number; show?: string };
 
 const count = (names: string[], total = names.length): Counts => { const n: Record<string, number> = {}; for (const x of names) n[x] = (n[x] ?? 0) + 1; return { total, names: n }; };
 const fewer = (was: Counts, now: Counts): string[] => [
@@ -43,13 +43,16 @@ export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answe
   const dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];
   if (dup.length) return { ok: false, error: `${cmd} pairs: more than one on a lot: ${dup.slice(0, 12).map(([k, v]) => `${k} x${v}`).join(', ')}` };
   const all = pairs ? ` lots=${new Set(Object.keys(now.names).map(k => k.split(' ')[0])).size} mailboxes=${Object.entries(now.names).filter(([k]) => /Mailbox/.test(k)).length} trashcans=${Object.entries(now.names).filter(([k]) => /Trashcan/.test(k)).length}` : a.lot === 'all' ? ` lots=${Object.keys(now.names).length} empty=${Object.values(now.names).filter(n => !n).length}` : '';
-  if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}` }; }
+  // show (regex): counts of the matching names in a label answer, so a later loss shows whether the save file still held them
+  const shown = a.show ? ` ${a.show}: ${Object.entries(now.names).filter(([k]) => new RegExp(a.show!).test(k)).map(([k, v]) => `${k}=${v}`).join(',') || 'none'}` : '';
+  if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}${shown}` }; }
   const ref = a.same ?? a.lost, was = ref === undefined ? undefined : store.get(`${cmd}/${ref}`);
   if (!was) return { ok: false, error: `${cmd}: no counts under label ${ref}` };
   const miss = fewer(was, now), more = fewer(now, was).length;
   if (a.lost !== undefined) return { ok: true, result: `${cmd} lost=${now.total * 2 < was.total ? 'yes' : 'no'} objects=${now.total} of ${was.total}${all && miss.length ? ` fewer ${miss.length}: ${miss.slice(0, 12).join(', ')}` : ''}` };
   const line = `${cmd} same=${miss.length ? 'NO' : 'yes'} objects=${now.total} of ${was.total} more=${more}`;
-  return miss.length ? { ok: false, error: `${line}: fewer ${miss.slice(0, 12).join(', ')}` } : { ok: true, result: line };
+  const gained = Object.entries(now.names).filter(([k, v]) => v > (was.names[k] ?? 0)).map(([k, v]) => `${k} ${was.names[k] ?? 0}->${v}`);
+  return miss.length ? { ok: false, error: `${line}: fewer ${miss.slice(0, 12).join(', ')}${gained.length ? `; more ${gained.slice(0, 12).join(', ')}` : ''}` } : { ok: true, result: line };
 }
 
 export function saveLotCounts(user: string, name: string, world: string, lot: string): Counts {
@@ -102,7 +105,7 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.equal(judge('save_lot', { label: 'ref' }, full, st).result, 'save_lot ref objects=8');
   assert.equal(judge('save_lot', { same: 'ref' }, full, st).result, 'save_lot same=yes objects=8 of 8 more=0');
   assert.equal(judge('save_lot', { same: 'ref' }, c({ Bed: 2, Sofa: 1, Lamp: 5, Leaf: 1 }), st).result, 'save_lot same=yes objects=9 of 8 more=2');
-  assert.equal(judge('save_lot', { same: 'ref' }, c({ Bed: 1, Sofa: 1, Lamp: 6 }), st).error, 'save_lot same=NO objects=8 of 8 more=1: fewer Bed 2->1', 'a swap keeps the total, the name shows it');
+  assert.equal(judge('save_lot', { same: 'ref' }, c({ Bed: 1, Sofa: 1, Lamp: 6 }), st).error, 'save_lot same=NO objects=8 of 8 more=1: fewer Bed 2->1; more Lamp 5->6', 'a swap keeps the total, the name shows it');
   assert.match(judge('save_lot', { same: 'ref' }, c({}), st).error!, /same=NO objects=0 of 8/);
   assert.equal(judge('save_lot', { lost: 'ref' }, c({}), st).result, 'save_lot lost=yes objects=0 of 8');
   assert.equal(judge('save_lot', { lost: 'ref' }, c({ Lamp: 4 }), st).result, 'save_lot lost=no objects=4 of 8');
@@ -129,6 +132,10 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.equal(judge('save_lot', { lot: 'all', label: 'r' }, c({ '0x01': 2 }), st).ok, true, 'only "pairs" has the limit');
   assert.equal(judge('save_lot', { same: 'nolabel' }, full, st).ok, false);
   assert.equal(judge('lot_census', { same: 'ref' }, full, st).ok, false, 'labels of the two steps do not mix');
+  // show lists the matching names (or none); a loss names what came instead
+  assert.equal(judge('lot_census', { label: 'h', show: '^Harvest' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Bed: 1 }), st).result, 'lot_census h objects=21 ^Harvest: HarvestPlant=6,HarvestPlantFrostable=14');
+  assert.equal(judge('save_lot', { label: 'h2', show: '^Harvest' }, c({ Bed: 1 }), st).result, 'save_lot h2 objects=1 ^Harvest: none');
+  assert.equal(judge('lot_census', { same: 'h' }, c({ Bed: 1, SoilAutoPlant: 20 }), st).error, 'lot_census same=NO objects=21 of 21 more=1: fewer HarvestPlant 6->0, HarvestPlantFrostable 14->0; more SoilAutoPlant 0->20');
   for (const bad of [{ name: '../x', world: 'W', lot: '0x6C11001CBF267060' }, { name: 'x', world: '..', lot: '0x6C11001CBF267060' }, { name: 'x', world: 'W', lot: '6C' }]) assert.match(saveLotStep('none', bad, st).error!, /bad name, world or lot/);
   assert.equal(saveLotStep('none', { name: 'x', world: 'W', lot: '0x6C11001CBF267060', label: 'a' }, st).ok, false, 'no save');
   // lot_census: polled until the page-in filled the lot; a silent agent is an error, not an empty lot

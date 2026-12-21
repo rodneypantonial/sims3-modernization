@@ -328857,7 +328857,8 @@
         "cmd": "lot_census",
         "args": {
           "lot": "0x7D6F001A00D62480",
-          "label": "venue"
+          "label": "venue",
+          "show": "^HarvestPlant"
         },
         "note": "live count per object name before the save"
       },
@@ -328934,7 +328935,8 @@
           "name": "Repro-SaveVenue",
           "world": "Sunset Valley",
           "lot": "0x7D6F001A00D62480",
-          "label": "venue-file"
+          "label": "venue-file",
+          "show": "HarvestPlant"
         },
         "note": "the saved file holds objects of the lot (an empty lot fails)"
       },
@@ -329093,7 +329095,7 @@
             "7787005350115304416",
             "7787005354150203104"
           ],
-          "seconds": 100
+          "seconds": 25
         },
         "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
       },
@@ -329169,7 +329171,7 @@
             "7787005350115304416",
             "7787005354150203104"
           ],
-          "seconds": 100
+          "seconds": 25
         },
         "note": "test-only agent step: retry of the second round; the window between the venue job's end and its answer read is one CbStep wide, so a try can miss it (pending-slot 12-20: took 0 of 69)"
       },
@@ -329351,6 +329353,218 @@
         "args": {
           "saves": [
             "Repro-SaveVenue"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "epvenue-save-reload-control-sv",
+    "bug": "control for clouded-epvenue-save-pending-sv (rerun2-4 12-21: HarvestPlant 6->0, HarvestPlantFrostable 14->0 on the venue lot after save and reload): the same new game, save and reload with clouding off, nothing held",
+    "fix": "none (control): a loss here is EA or the repro, not clouding",
+    "save": "menu",
+    "note": "Run with Clouded.Born 0 and the release fixes package. lot_census and save_lot show the HarvestPlant counts live before the save and in the saved file.",
+    "expect": "after the reload the venue lot count per object name is not lower than before the save; if it is, the clouded job loss is not ours",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): EA places the EP venue lot at Play"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "the job waits while paused"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue",
+          "show": "^HarvestPlant"
+        },
+        "note": "live count per object name before the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveVenueCtl"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a plain save, nothing waits"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-SaveVenueCtl",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue-file",
+          "show": "HarvestPlant"
+        },
+        "note": "the saved file holds objects of the lot (an empty lot fails)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-SaveVenueCtl.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the load has only the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue",
+          "maxS": 120
+        },
+        "note": "live count per object name against the one before the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "back to the menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SaveVenueCtl"
           ]
         }
       }
