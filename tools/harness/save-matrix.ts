@@ -16,6 +16,10 @@
 //   --script-on savestackmap[,name]   turns ts3fixes switches on before the first case and reads them back there and at the end: a
 //     default-off save fix gets its matrix before it ships on. Exit 1 when one does not answer true.
 //   node tools/harness/save-matrix.ts --self-check      log parsing and diff filtering, no game
+//   --recloud-first: before the first case, one re-cloud through recloud-free.ts (NPC visits and tied queues that refuse it are
+//     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
+//     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
+//     hollow repro: ..." and exit 1 before any case, never a PASS.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
 //     (/native?routeasync) and [Discourage] (counters +0x1074): "all on" = both on, "all off" = both off. [RouteGate] has no
@@ -39,11 +43,13 @@ import { GUARD_MS, stallGuard } from './game-alive.ts';
 import { matchKnown } from './known-script-errors.ts';
 import { BIN } from './game-exe.ts';
 import { vanilla } from './vanilla.ts';
+import { recloudFree, type FreeIO } from './recloud-free.ts';
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
+  'recloud-first': { type: 'boolean' },
 } });
 if (!['all', 'shipped'].includes(values.fixes!)) { console.error(`--fixes must be all or shipped, not ${values.fixes}`); process.exit(2); }
 const SHIPPED = values.fixes === 'shipped';
@@ -69,6 +75,13 @@ const ROUTE_FIXES = ['routeasync', 'discourage'] as const; // --fixes shipped
 type Fix = typeof SAVE_FIXES[number] | typeof ROUTE_FIXES[number];
 // the --script-on switches that the agent's `patches` answer does not show as on
 export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true);
+// --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
+export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
+export async function recloudFirst(io: FreeIO): Promise<string> {
+  const r = await recloudFree({ path: 'Ts3Fixes.Fixes.CloudedBornCheck', op: 'recloud', accept: RECLOUD_ACCEPT, maxS: 180 }, io);
+  // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
+  return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
+}
 // mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
 
@@ -330,6 +343,15 @@ if (values['self-check']) {
     assert.deepEqual(frozenNeeds(a, b), ['Tiara Hygiene 68.4', 'Bob Hunger 70']);
     assert.deepEqual(frozenNeeds({ Bob: { Hunger: 60 } }, { Bob: { Hunger: 70 } }), []);
     assert.ok(!frozenNeeds(a, { ...b, Tiara: { Hygiene: 70, Hunger: 85 } }).includes('Tiara Hygiene 70')); } // changed value is not frozen
+  { const io = (answer: string, members = [{ name: 'Nick Alto' }]): FreeIO => { let t = 0;
+      return { now: () => t, sleep: async ms => { t += ms; }, out: () => {}, log: () => '', ag: async (cmd, a: any) => cmd === 'household_where' ? { ok: true, result: { members } }
+        : cmd === 'cancel_interactions' ? assert.fail('household or unknown Sim cancelled') : a.args[0] === 'recloud-poll' ? { ok: true, result: answer } : { ok: true, result: 'recloud: begun recloud' } }; };
+    const L = 'lot=0x6C11001BA64BDAF0';
+    assert.match(await recloudFirst(io(`recloud: recloud out ${L} objects=4 `)), /^recloud-first: PASS /);
+    assert.match(await recloudFirst(io(`recloud: recloud out ${L} objects=0 `)), /^FAIL: hollow repro: recloud-first: /, 'an empty lot out is no lot out');
+    assert.match(await recloudFirst(io(`recloud: recloud refused ${L}: household`)), /^FAIL: hollow repro: /);
+    const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
+    for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
   console.log('self-check ok');
   process.exit(0);
@@ -1100,6 +1122,13 @@ log(`cases: ${want.join(', ')}`);
 await restoreAutonomy(true);
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+if (values['recloud-first']) {
+  await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
+  const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
+  log(v);
+  // no case runs: the job is hollow, a FAIL row (writeMd exit 1), never a PASS; the restore block below still runs (--script-on off, autopilot, speed)
+  if (!v.startsWith('recloud-first: PASS')) { record({ id: 'recloud-first', desc: 'a lot out before the first case' }, null, v, null, null); want = []; }
+}
 const alive = watchGame(() => { record({ id: 'run', desc: 'game alive' }, null, 'game died', null, null); writeMd(`${new Date().toISOString().slice(0, 16)} ${world}, build ${build} (game died)`); });
 const started = new Date().toISOString().slice(0, 16);
 

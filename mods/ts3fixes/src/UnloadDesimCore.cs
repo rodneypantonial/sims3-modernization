@@ -100,6 +100,13 @@ namespace Ts3Fixes
         // mutant: ["farnpc: the prepared home is not the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return ranked;"]
         // mutant: ["farnpc: a prepared home that went is the pick","return prepared != 0 && stillNpcHome ? prepared : ranked;","return prepared != 0 ? prepared : ranked;"]
         public static ulong NpcPick(ulong prepared, bool stillNpcHome, ulong ranked) { return prepared != 0 && stillNpcHome ? prepared : ranked; }
+        // harness "farnpc" (gapb-farwake 12-19, hollow: the "any" fallback of RcRankNpc prepared a home the re-cloud then refused, "a household
+        // lives here"): the home is taken only when it is an NPC home, not the player's, the scope is known and RcPickOk accepts it; else
+        // farnpc answers "none accepted" (HOLLOW with the reason), never a fallback.
+        // mutant: ["farnpc: a refused home is taken","&& !household && !unknownScope && pickOk;","&& !household && !unknownScope;"]
+        // mutant: ["farnpc: the player's home is taken","&& !household && !unknownScope && pickOk;","&& !unknownScope && pickOk;"]
+        // mutant: ["farnpc: an unknown-scope home is taken","&& !household && !unknownScope && pickOk;","&& !household && pickOk;"]
+        public static bool PlaceHomeOk(bool npcHome, bool household, bool unknownScope, bool pickOk) { return npcHome && !household && !unknownScope && pickOk; }
 
         // a far hold stays only past R_far + gap of every viewer (gap: the same hysteresis as the T4 demote rule, FarSimT4Core.Eligible)
         public static bool HoldStays(int distCm, int farCm, int gapCm) { return distCm > farCm + gapCm; }

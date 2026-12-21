@@ -8,7 +8,7 @@ Branch `bugfix/clouding-recloud-slot-1219`, base `dev/merge/rc1219d-prep-1219` @
 - Gate on 0aad4a43f: exit 2, two FAILs. The fix-ledger row is now added. **Remaining blocker: save matrix.** The gate was not rerun.
 - New queue `tools/harness/queues/save-matrix-recloud-slot-1219-ea.json`, 6 jobs, about 3 to 3.5 h (estimate): full matrix on SV and BP, save-complete re-cloud, save in a drop, travel in a drop, save while the EP venue lot waits.
 
-**Pins to fill:** every `FILL-COMBINED-ea169` (asi, ini, ts3fixes, ts3agent) is the combined EA build of `test/clouding-combined-1219`, which did not exist when this was written. Add its `^ts3native ...` version line to logRequire with a regexCases entry. The gate rule wants a build registered by the branch being gated.
+**Pins:** filled on `test/clouding-combined-1219` with set `clouding-combined-1219-ea169`, version line added. Run it from there (`clouding-combined-1219.md`).
 
 Dry run (seventh agent): a scratch copy with the rc1219d-fold-1219-ea169 pins exits 0, all 6 jobs OK. The `wait-progress` violations were 4 waits in `clouded-savecomplete-sv` (steps 1, 12, 16, 23) and 4 in `clouded-save-during-pageout-sv` (steps 1, 7, 15, 17); each now has `until.progress` or `sameMaxS`, the audit is unchanged. rc1219d does not contain this fix: those pins are for the dry run only.
 

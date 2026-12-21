@@ -40,8 +40,8 @@ const shape: [string, boolean][] = [
   ['fill: skipped only when the sliced queue would drop the answer, before the scan',
     /if \(sSpiQueue\.Count != 0 \|\| sSpiFlight != 0\) \{ CxSkip\("fill"\); return; \}[^\n]*\n\s*ulong best = 0;/.test(born)
     && /if \(SpiOn\(\) && !CslDeferred\(best\)\) \{ if \(sSpiQueue\.Count == 0 && sSpiFlight == 0\) SpiWantLot\(best/.test(born)],
-  ['fill: backoff test equals CbBackedOff', /static bool CbBackedOff\(ulong id\) \{ long t; return sCbBackoff\.TryGetValue\(id, out t\) && CbNowUs\(\) < t; \}/.test(born)
-    && /long bo; if \(\(sCbBackoff\.TryGetValue\(id, out bo\) && fillNow < bo\) \|\| RcIsOut\(id\) \|\| RcSlicing\(id\)\) continue;/.test(born)],
+  ['fill: backoff test equals CbBackedOff', /static bool CbBackedOff\(ulong id\) \{ long t; return sCbBackoff\.TryGetValue\(id, out t\) && CbNowUs\(\) < t \|\| Ga2Held\(id\); \}/.test(born)
+    && /long bo; if \(\(sCbBackoff\.TryGetValue\(id, out bo\) && fillNow < bo\) \|\| RcIsOut\(id\) \|\| RcSlicing\(id\) \|\| Ga2Held\(id\)\) continue;/.test(born)],
   ['checks: no per-frame data-object note; noted before a replay and before an unreplayed check leaves',
     !/if \(sCbChecks\.Exists\(c => !c\.Replayed\)\) \{ if \(!GameStates\.IsEditTownState\) CbWbdNote/.test(born)   // N2 renamed the call to CbWbdNoteJ; CbWbdNote prefixes both
     && /if \(lot != null && !k\.Replayed && wbdNote\) \{ wbdNote = false; wbdNotes\+\+; CbWbdNoteJ\(\); \}[^\n]*\n\s*if \(lot != null && !k\.Replayed\) \{ k\.Replayed = true;/.test(born)

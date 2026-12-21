@@ -242,6 +242,14 @@ static class LivenessTest
         Eq("away names", LivenessCore.kA, LivenessCore.kAName.Length);
         Eq("away name of a bring", true, LivenessCore.kAName[LivenessCore.AVenue] == "venue" && LivenessCore.kAName[LivenessCore.AVisit] == "visit" && LivenessCore.kAName[LivenessCore.AHost] == "host");
 
+        // force ops (gapb-liveness repro): only a held NPC record of known scope outside the household is armed
+        Eq("force npc", true, LivenessCore.ForceMay(true, false, false, false, true));
+        Eq("force household refused", false, LivenessCore.ForceMay(true, false, true, false, true));
+        Eq("force selected refused", false, LivenessCore.ForceMay(true, false, false, true, true));
+        Eq("force unknown scope refused", false, LivenessCore.ForceMay(true, false, false, false, false));
+        Eq("force not held refused", false, LivenessCore.ForceMay(false, false, false, false, true));
+        Eq("force has a Sim refused", false, LivenessCore.ForceMay(true, true, false, false, true));
+
         Console.WriteLine(sFail == 0 ? "liveness selftest: PASS" : "liveness selftest: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

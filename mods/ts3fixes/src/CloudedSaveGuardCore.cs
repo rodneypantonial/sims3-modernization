@@ -47,6 +47,9 @@ using System.Globalization;
 // mutant: ["a throw after the load leaves the lot as loaded", "!judged && (rc == 0 || rc == -21) ? -99 : rc", "rc"]
 // mutant: ["a throw at native's count-differs result stays loaded", "!judged && (rc == 0 || rc == -21)", "!judged && rc == 0"]
 // mutant: ["a throw after the verdict takes a whole lot out", "!judged && (rc == 0", "(rc == 0"]
+// mutant: ["a later short lot is refused again", "if (any) foreach (ulong id in ids)", "if (false) foreach (ulong id in ids)"]
+// mutant: ["only the lot after the asked one is spared", "if (!asked.ContainsKey(id)) asked[id] = 0;", "if (!asked.ContainsKey(id) && id != ids[0]) asked[id] = 0;"]
+// mutant: ["nothing asked yet marks all as asked", "bool any = false;", "bool any = true;"]
 // mutant: ["refused at every save", "(!asked || always && !exempt)", "true"]
 namespace Ts3Fixes
 {
@@ -204,6 +207,14 @@ namespace Ts3Fixes
         // save that has not asked yet, and by a background save before that question (EA ignores its result); a trip, the travel hold and
         // the town move never wait for it. asked = an earlier player's save was refused for it.
         public static bool NoScriptRefuses(bool ignored, string kind, bool asked) { return !ignored && !asked && (kind == kGame || kind == kBackground); }
+
+        // record skip (docs/370): one refusal for all its short lots together. Once the player was asked for one of them, every other one found later counts as asked (0 = an earlier save).
+        public static void AskedTogether(List<ulong> ids, Dictionary<ulong, int> asked)
+        {
+            bool any = false;
+            foreach (ulong id in ids) if (asked.ContainsKey(id)) any = true;
+            if (any) foreach (ulong id in ids) if (!asked.ContainsKey(id)) asked[id] = 0;
+        }
 
         // a travel save (EA ignores the result) only logs. asked = an earlier save was refused for this lot: written now (after a notice and
         // a full copy, SgKeepWrite), unless always (kCloudedSaveRefuseShort). Review F6: a household or unknown-scope lot is checked the same

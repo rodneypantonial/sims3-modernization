@@ -273,3 +273,21 @@ Detached background node scripts (chain, queue, watch, track, gate and selftest 
 - **Kept visible on purpose (23 sites):** GUI launches where SW_HIDE would hide the window (Steam in `queue.ts`, Chrome in `mts-helper/cli/chrome.ts`, the Windows Sandbox in `ci/mod-poller.ts`, the browser open in `report-crash.ts`) and selftest fixture text (`selftest-all.ts` fresh-process cases, `selftest-lock.ts`, `clouded-objdiff.ts`, `proctree.ts` self-check scripts) whose content is the thing under test.
 - **Pre-mortem:** (1) the option hides a window that a human needed (a GUI app or a prompt): every `exe`/browser/Sandbox launch was checked by hand and left alone; (2) `stdio: 'inherit'` children lose their console: with `windowsHide` the output still reaches the parent's handles, only the extra window goes; (3) a call where the options argument is a variable instead of an object literal got `{ ...(x), windowsHide: true }` and was not changed otherwise; (4) the codemod misreads a call inside a string or comment: the diff was read in full and the fixture hits reverted.
 - **Static review:** codemod diff read line by line (108 changed lines, 0 other edits); `node --check` on every touched file; `--self-check` of every touched script that has one (hooks, agent-merge, pr3-watch, claude-tools, merge-driver, release scripts, saved-hook-names, selftest-all, selftest-cache) passes; the new count of unhidden calls is 23, all listed above. No game run needed.
+## Agent pin (`agentPackage`, 2026-12-19)
+
+A job with `agentPackage` (job, queue level, or `queue.ts --agent-package <path>`, which night-plan.ts passes) runs exactly that ts3agent file. `cycle.ts --restart` gets its sha256 in `TS3_AGENT_PIN`, never rebuilds it, and reads the installed file back; a difference is VOID and stops the queue. An unpinned job and the queue end get the agent from before the pin back. A queue with `gateBranch`, or with "release" in its file name, refuses an agent that is not in builds.json; other queues warn. Code: `tools/harness/agent-pin.ts`, `agentRebuild` and `agentDbProblem` in `tools/builds.ts`.
+
+**Not proven:** the wiring inside queue.ts (install, release, `restartCycle`) is only checked as source text by `agent-pin.ts --self-check`. It has never run in a live queue. The self-check does run the real cycle.ts, with stub builds in a temp root.
+
+**Static review** (2026-12-19, diff bc42f52eb..f860c4142 read in full; no defect found in the code logic. The review did not cover the selftest registration, and that had a defect: `agent-pin.ts` had no class in `tools/selftest-pure.txt`, so `selftest-all.ts` refused to start and ran no check. It is now SLOW: the clock only feeds timeouts):
+- All three `cycle.ts --restart` calls of queue.ts (start, reload, save-matrix reload) go through `restartCycle`, which sets or clears the pin each time, so a pin cannot leak into the next unpinned job.
+- The session reuse key contains the agent sha, so a running game is not reused for a job with another pin.
+- `ourMods: false` jobs keep the agent and do not set `TS3_VANILLA`, so a pin works there; vanilla queues skip `--agent-package` and refuse a job pin.
+- The smoke child gets the queue-level pin and the option, and the smoke cache key contains the agent sha.
+- milestone.ts and offload-phase0.ts call `cycle.ts --restart` without a pin: unchanged behaviour.
+
+**Pre-mortem:**
+- An old gate or release queue refuses to start: its agent is not registered (the v0.3.5 queues name `ts3agent.package`). Register it under its own name and repin.
+- queue.ts is killed: the pinned package stays in build/, and the next queue takes it as the starting agent (as before). night-plan.ts puts its own copy back.
+- Something writes build/ts3agent.package during a job: the next restart is VOID and the queue stops, by design.
+- The text check passes but the wiring fails live: look for `= the pinned agentPackage (read back)` in the first job log.

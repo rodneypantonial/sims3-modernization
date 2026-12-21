@@ -74,6 +74,7 @@ time,ControlHandlers,Any,none (read),harness,,handler,none
 set_speed,ControlHandlers,Live,speed buttons (pause / 1 / 2 / 3); skip only while the whole household sleeps or works,natural,speed skip: the game offers it only when every active Sim sleeps or is away,handler + R-MODE-4,none
 clock_state,ControlHandlers,Any,none (read),harness,,handler,none
 list_lots,ControlHandlers,Any,none (read),harness,,handler,none
+pick_lot,ControlHandlers,Any,none (read: picks a lot by role/sim/lot name),harness,,handler,none
 list_objects,ControlHandlers,Any,none (read),harness,,handler,none
 object_details,ControlHandlers,Any,none (read),harness,,handler,none
 list_interactions,ControlHandlers,Live,opening a pie menu,natural,,handler,none
@@ -356,3 +357,4 @@ belong_opp_state,BelongingsHandlers,Any,none (read),harness,,handler,none
 save_result,ControlHandlers,Any,none (read: state of the last save request),harness,,handler,none
 slot_take,SlotTakeHandlers,Live,none (test only: another re-cloud job takes the shared job slot),stress,,handler,live
 meteor_lot,MeteorLotHandlers,Live,"none: EA random meteor draw narrowed to one safe loaded lot plus born decoys (docs/1036; refuses household, active, owned lots and any household/selected/unknown Sim within 40 m)",stress,"EP11 installed, one safe loaded non-household lot and a born decoy lot",handler,live
+situation_clear,SituationClearHandlers,Live,"none: ends the visits on a lot (Situation.Exit) that keep it from clouding; refuses household, selected and unknown-scope Sims, the active lot and NPC parties; poll is read only",harness,a visit on an NPC home,handler,live

@@ -169,6 +169,14 @@ namespace Ts3Fixes
             return CbLateObj(p == null ? null : p.Target as GameObject);
         }
 
+        // the born census's random objects (CbRandomObj: plant fruit, stock, transients): EA makes them anew at each page-in, never page content
+        static bool RcRandom(ulong o)
+        {
+            IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
+            GameObject g = p == null ? null : p.Target as GameObject;
+            return g != null && CbRandomObj(g);
+        }
+
         static List<string> RcCensus(ulong id, List<ulong> ids)
         {
             List<string> lines = new List<string>();

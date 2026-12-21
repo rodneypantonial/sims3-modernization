@@ -27,12 +27,15 @@ const code2 = (f: string) => readFileSync(join(import.meta.dirname, '..', '..', 
 assert.match(code2('profile-world.ts'), /const vf = verdictFail\(reproEntry\.expect, r\);\s*if \(vf\) await reproFail\(vf\);/);
 assert.match(code2('repro.ts'), /const vf = verdictFail\(r\.expect, resF\);\s*if \(vf\) await bad\(/);
 assert.match(code2('repro.ts'), /if \(same && await bad\(/);
+// gap2-epvenue 2026-12-19: repro.ts sent value_mark to the agent (unknown command)
+assert.match(code2('repro.ts'), /s\.cmd === 'value_mark' \|\| s\.cmd === 'value_check'[^?]*\?\s*await valueWindowStep\(\{ \.\.\.s, args \}, [^\n]*valueMarks\)/);
+assert.match(code2('repro.ts'), /if \(s\.cmd === 'value_check' && \/\^hollow repro: \/\.test\(String\(res\.error\)\)\) await bad\(s, stepNo, `FAIL: \$\{res\.error\}`\); else if \(walkHollow\)/);
 assert.match(code2('repro.ts'), /if \(!last\?\.ok\) seenSame\.since = undefined;/);
 // walk-target.ts in repro.ts: the local walk_target step, {{name}} from "keep", and until.moves taking part in every poll
 assert.match(code2('repro.ts'), /s\.cmd === 'walk_target'[^?]*\?\s*await walkTarget\(args, /);
 assert.match(code2('repro.ts'), /try \{ s = fillStep\(s0, vars\); \}/);
 assert.match(code2('repro.ts'), /if \(s\.keep\) try \{[^\n]*keepVars\(s\.keep, /);
-assert.match(code2('repro.ts'), /const walkHollow = \(s\.cmd === 'walk_target' \|\| sweepHollow\) && \/\^hollow: \/\.test\(String\(res\.error\)\);\s*if \(!res\.ok && !s\.optional && !s\.until\) \{[^\n]*? if \(walkHollow\) await bad\(s, stepNo, `FAIL: hollow repro: /);
+assert.match(code2('repro.ts'), /const walkHollow = \(\(s\.cmd === 'walk_target' \|\| s\.cmd === 'recloud_free' \|\| sweepHollow\) && \/\^hollow: \/\.test\(String\(res\.error\)\)\) \|\| \(!!s\.tiers && TIER_HOLLOW\.test\(String\(res\.error\)\)\);\s*if \(!res\.ok && \(!s\.optional \|\| s\.tiers\) && !s\.until\) \{[^\n]*? if \(walkHollow\) await bad\(s, stepNo, s\.tiers \? `FAIL: \$\{String\(res\.error\)\}` : `FAIL: hollow repro: /);
 assert.match(code2('repro.ts'), /s\.cmd === 'value_mark' \|\| s\.cmd === 'value_check'[^?]*\?\s*await valueWindowStep\(\{ \.\.\.s, args \}, [^\n]*valueMarks\)/);
 assert.match(code2('repro.ts'), /if \(s\.cmd === 'value_check' && \/\^hollow repro: \/\.test\(String\(res\.error\)\)\) await bad\(s, stepNo, `FAIL: \$\{res\.error\}`\); else if \(walkHollow\)/);
 assert.match(code2('repro.ts'), /const moved = mv \? movesSeen\(mv, u\.moves, res, Date\.now\(\)\) : true; return moved && res\?\.ok/);

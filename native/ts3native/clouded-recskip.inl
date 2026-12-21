@@ -100,7 +100,7 @@ static ClU64 RkIndexHash(const RkRow* rows, int n) {
     return h;
 }
 // pick list: "# <size hex> <time hex>" then "s <lot hex> <obj hex>"; -1 header mismatch. Pure: selftest.
-static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* out, int cap) {
+static int RkParseTagged(const char* p, size_t n, ClU64 size, ClU64 time, char tag, RkKey* out, int cap, bool* closed) {
     ClU64 s = 0, t = 0;
     if (!p || n < 2 || sscanf_s(p, "# %I64x %I64x", &s, &t) != 2 || s != size || t != time) return -1;
     int k = 0;
@@ -113,10 +113,81 @@ static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* o
         }
         i++, line[j] = 0;
         ClU64 lot = 0, obj = 0;
-        if (line[0] != 's' || sscanf_s(line + 1, "%I64x %I64x", &lot, &obj) != 2 || !lot || !obj) continue;
+        if (closed && line[0] == 'k' && line[1] == ' ' && line[2] == '1') *closed = true;  // docs/1230 closed: the picker declares the list closed under parent / child
+        if (line[0] != tag || sscanf_s(line + 1, "%I64x %I64x", &lot, &obj) != 2 || !lot || !obj) continue;
         out[k].lot = lot, out[k].obj = obj, k++;
     }
     return k;
+}
+static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* out, int cap, bool* closed = NULL) { return RkParseTagged(p, n, size, time, 's', out, cap, closed); }
+
+// ---- reconcile and save check (docs/handoff/clouding-save-root-cause-1220.md section 6.1) ----
+// The save writes a lot's live vector only. A record of the lot's index that is not live, not in g_rkOut and not dead in a vanilla
+// load at the same point was lost some other way (children of a skipped parent, inferred): RkReconcileLot puts it in g_rkOut once per lot,
+// so the next page-in creates it. A record that was live at the reconcile (or paged in since) and is dead now was removed by play: left.
+static const int RK_DEAD = 16384;
+static RkKey g_rkDead[RK_DEAD];  // rows dead in a vanilla load of this world file (taken by DeadScan in the measuring load)
+static int g_rkDeadN;
+static bool g_rkDeadOk;          // the list exists (file read or just written): reconcile and the save check may judge
+static bool g_rkClosed;          // the pick list says it is closed under the dependency (an unflagged list skips nothing)
+static u8 g_rkRowSt[RK_ROWS];    // bit 1: live at the reconcile or paged in since
+static ClU64 g_rkRecLot[RK_LOTS];
+static int g_rkRecLotN;
+static volatile LONG g_rkOrphans, g_rkSaveShort;
+// lots a save check covers (the pick lots and every reconciled lot), what was live before the write, the short ones of this check
+static ClU64 g_rkSaveLot[RK_LOTS];
+static int g_rkSaveBefore[RK_LOTS], g_rkSaveLotN;
+static ClU64 g_rkShortLot[RK_LOTS];   // one slot per judged lot: no short lot is left out of the guard
+static int g_rkShortN;
+static bool RkAddShort(ClU64 lot) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortLot[g_rkShortN++] = lot; return true; }
+static bool g_rkChecked;  // the managed barrier ran RkSaveCheckAll for this save (RkSavePre does not repeat it)
+typedef bool (*RkLiveFn)(ClU64 lot, ClU64 obj);
+static bool RkRecDone(ClU64 lot) {
+    for (int i = 0; i < g_rkRecLotN; i++)
+        if (g_rkRecLot[i] == lot) return true;
+    return false;
+}
+static void RkMarkLive(const RkRow* r) { if (r) g_rkRowSt[r - g_rkRow] |= 1; }
+// -1 already done, -2 no vanilla-dead list (nothing judged, the bit stays free), else the orphans added
+static int RkReconcileLot(ClU64 lot, RkLiveFn live) {
+    if (RkRecDone(lot)) return -1;
+    if (!g_rkDeadOk || g_rkRecLotN >= RK_LOTS) return -2;
+    g_rkRecLot[g_rkRecLotN++] = lot;
+    int orphans = 0;
+    for (int i = 0; i < g_rkRowN; i++) {
+        if (g_rkRow[i].lot != lot) continue;
+        if (live(lot, g_rkRow[i].obj)) g_rkRowSt[i] |= 1;
+        else if (!RkHas(g_rkOut, g_rkOutN, lot, g_rkRow[i].obj) && !RkHas(g_rkDead, g_rkDeadN, lot, g_rkRow[i].obj) && g_rkOutN < RK_PICK) {
+            g_rkOut[g_rkOutN].lot = lot, g_rkOut[g_rkOutN++].obj = g_rkRow[i].obj, orphans++;
+            InterlockedIncrement(&g_rkOrphans);
+            Log("clouded: recskip: orphan lot=0x%016I64X obj=0x%016I64X (not live, not skipped by us: paged in with the lot's records)", lot, g_rkRow[i].obj);
+        }
+    }
+    return orphans;
+}
+// vanilla load only (nothing skipped): every row that is not live now is dead in a vanilla load. returns the dead count, -1 refused
+static int RkDeadScan(RkLiveFn live) {
+    if (g_rkSkipped) return -1;
+    g_rkDeadN = 0;
+    for (int i = 0; i < g_rkRowN; i++)
+        if (!live(g_rkRow[i].lot, g_rkRow[i].obj)) {
+            if (g_rkDeadN >= RK_DEAD) return g_rkDeadOk = false, -2;
+            g_rkDead[g_rkDeadN].lot = g_rkRow[i].lot, g_rkDead[g_rkDeadN++].obj = g_rkRow[i].obj;
+        }
+    return g_rkDeadN;
+}
+// rows of the lot that are neither live, nor vanilla-dead, nor removed by play after the reconcile; first[] gets up to nfirst ids
+static int RkShortLot(ClU64 lot, RkLiveFn live, ClU64* first, int nfirst, int* liveN) {
+    int miss = 0, lv = 0;
+    for (int i = 0; i < g_rkRowN; i++) {
+        if (g_rkRow[i].lot != lot) continue;
+        if (live(lot, g_rkRow[i].obj)) { lv++; continue; }
+        if (RkHas(g_rkDead, g_rkDeadN, lot, g_rkRow[i].obj) || (g_rkRowSt[i] & 1)) continue;
+        if (miss < nfirst) first[miss] = g_rkRow[i].obj;
+        miss++;
+    }
+    if (liveN) *liveN = lv;
+    return miss;
 }
 
 // ---- the create-site half (sim thread, inside a lot's layer load) ----
@@ -157,7 +228,7 @@ static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
     *start = RkTell(ctx) - 8;
     if (g_rkMeasure && g_rkMode == 1) return 0;
     const RkRow* row = RkFind(g_rkLot, obj);
-    const bool picked = g_rkMode == 1 && g_rkSkipOk && RkHas(g_rkPick, g_rkPickN, g_rkLot, obj);
+    const bool picked = g_rkMode == 1 && g_rkSkipOk && g_rkClosed && RkHas(g_rkPick, g_rkPickN, g_rkLot, obj);
     const bool wanted = g_rkMode == 2 && RkHas(g_rkWant, g_rkWantN, g_rkLot, obj);
     const bool live = g_rkMode == 2 && RkLive(svc, obj);
     const bool needRow = g_rkMode == 1 ? picked : !(wanted && !live);
@@ -173,7 +244,7 @@ static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
 }
 static void RkAfter(DWORD ctx, ClU64 obj, int start, DWORD created) {
     if (g_rkMode == 2 && created && RkHas(g_rkWant, g_rkWantN, g_rkLot, obj)) {
-        g_rkOutN = RkDrop(g_rkOut, g_rkOutN, g_rkLot, obj), InterlockedIncrement(&g_rkPagedIn);
+        g_rkOutN = RkDrop(g_rkOut, g_rkOutN, g_rkLot, obj), InterlockedIncrement(&g_rkPagedIn), RkMarkLive(RkFind(g_rkLot, obj));
         if (g_rkMadeN < RK_PICK) g_rkMade[g_rkMadeN++] = created;
         return;
     }

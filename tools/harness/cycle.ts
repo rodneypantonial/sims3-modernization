@@ -72,6 +72,7 @@ if (values.restart) {
     await until('game closed', 60, async () => !gameRunning(), 1000, null);
   }
   if (vanilla()) { // TS3_VANILLA=1 (docs/236): no asi, ts3fixes or main-tree agent install; vanilla.ts install owns the Mods set
+    if (process.env.TS3_AGENT_PIN) throw new Error(`agentPackage pin ${process.env.TS3_AGENT_PIN.slice(0, 12)} on a vanilla start, which installs no agent (refused before touching the game)`);
     const p = problems(defaultSpec());
     if (p.length) throw new Error(`vanilla state check failed: ${p.join('; ')}`);
     log('vanilla: state read back OK, nothing installed, script cache kept; now start: python tools/probe/ts3probe.py serve --launch');

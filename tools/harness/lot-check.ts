@@ -4,6 +4,10 @@
 //                                                        lot "all": one count per lot id; a label answers "... lots=N empty=M" (M = lots without objects)
 //                                                        lot "pairs": per lot the script objects Mailbox* and TrashcanOutside, key "<lot> <class>"; any object
 //                                                        with a script name but index -1 lost its script: an error, with or without label / same; more than one of a class on a lot is an error ("more than one"), with or without label / same
+//                                                        only / except (with lot "all" and same / lost): text, every 0x + 16 hex digits in it is a lot id; the compare
+//                                                        keeps only the "only" lots and drops the "except" lots on both sides (repro keep: the pick answer's ids=)
+//                                                        randWas / randNow (with lot "all" and same / lost): text with "0x<16 hex>:<n>" pairs (recskip random answer):
+//                                                        n random spawns of that lot are taken off the reference / this save, so two games compare fixed objects only
 // label keeps the counts. same: no name may be fewer than under that label (more is only reported: the game went on). lost (a control): answers
 // "lost=yes" when under half of the labelled objects are left, else "lost=no"; the repro judges it with mustMatch.
 //   node tools/harness/lot-check.ts --self-test
@@ -12,6 +16,8 @@
 // mutant: ["a second mailbox on a lot passes", "dup = pairs ? Object.entries(now.names).filter(([, v]) => v > 1) : [];", "dup: [string, number][] = [];"]
 // mutant: ["a mailbox without its script passes", "const lost = pairs ? Object.keys(now.names).filter(k => k.endsWith(NO_SCRIPT)) : [];", "const lost: string[] = [];"]
 // mutant: ["index -1 counts as a script", "(s.v < 0 ? NO_SCRIPT : '')", "''"]
+// mutant: ["only does not drop the other lots", "const pick = (x: Counts)", "const pick = (x: Counts) => x; const pick0 = (x: Counts)"]
+// mutant: ["random spawns not taken off", "n[k] = Math.max(0, n[k] - Number(v))", "n[k] = n[k]"]
 // mutant: ["an empty reference accepted", "if (a.label && !now.total)", "if (false)"]
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +30,7 @@ const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/, WORLD = /^[A-Za-z0-9][A-Za-z0-
 export type Counts = { total: number; names: Record<string, number> };
 export type LotStore = Map<string, Counts>;
 type Answer = { ok: boolean; result?: string; error?: string };
-type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; maxS?: number; show?: string; fold?: string };
+type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; only?: string; except?: string; randWas?: string; randNow?: string; maxS?: number; show?: string; fold?: string };
 
 const count = (names: string[], total = names.length): Counts => { const n: Record<string, number> = {}; for (const x of names) n[x] = (n[x] ?? 0) + 1; return { total, names: n }; };
 const fewer = (was: Counts, now: Counts): string[] => [
@@ -46,8 +52,15 @@ export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answe
   // show (regex): counts of the matching names in a label answer, so a later loss shows whether the save file still held them
   const shown = a.show ? ` ${a.show}: ${Object.entries(now.names).filter(([k]) => new RegExp(a.show!).test(k)).map(([k, v]) => `${k}=${v}`).join(',') || 'none'}` : '';
   if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}${shown}` }; }
-  const ref = a.same ?? a.lost, was = ref === undefined ? undefined : store.get(`${cmd}/${ref}`);
+  const ref = a.same ?? a.lost;
+  let was = ref === undefined ? undefined : store.get(`${cmd}/${ref}`);
   if (!was) return { ok: false, error: `${cmd}: no counts under label ${ref}` };
+  const ids = (t?: string) => t === undefined ? undefined : new Set(t.match(/0x[0-9A-F]{16}/g) ?? []), only = ids(a.only), except = ids(a.except);
+  const pick = (x: Counts): Counts => { if (!only && !except) return x; const n = Object.fromEntries(Object.entries(x.names).filter(([k]) => (!only || only.has(k)) && !except?.has(k))); return { total: Object.values(n).reduce((p, q) => p + q, 0), names: n }; };
+  if (only && !only.size) return { ok: false, error: `${cmd}: only names no lot id` };
+  const rand = (x: Counts, t?: string): Counts => { if (t === undefined) return x; const n = { ...x.names }; for (const [, k, v] of t.matchAll(/(0x[0-9A-F]{16}):(\d+)/g)) if (k in n) n[k] = Math.max(0, n[k] - Number(v)); return { total: Object.values(n).reduce((p, q) => p + q, 0), names: n }; };
+  if ((a.randWas === undefined) !== (a.randNow === undefined)) return { ok: false, error: `${cmd}: randWas and randNow go together` };
+  [was, now] = [rand(pick(was), a.randWas), rand(pick(now), a.randNow)];
   // fold (regex, same only): names matching it count as ONE class on both sides (EA turns planted HarvestPlant into Big Ol' Tree / Ground Vines at load, vanilla control 12-21); the sum may not shrink
   const folded = (c: Counts): Counts => { if (!a.fold || a.same === undefined) return c; const re = new RegExp(a.fold), n: Record<string, number> = {}; for (const [k, v] of Object.entries(c.names)) { const key = re.test(k) ? '<folded>' : k; n[key] = (n[key] ?? 0) + v; } return { total: c.total, names: n }; };
   const [wasF, nowF] = [folded(was), folded(now)];
@@ -117,6 +130,20 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.equal(judge('save_lot', { lot: 'all', label: 'w' }, lots, st).result, 'save_lot w objects=8 lots=3 empty=1');
   assert.equal(judge('save_lot', { lot: 'all', lost: 'w' }, c({ '0x01': 5, '0x02': 0, '0x03': 0 }), st).result, 'save_lot lost=no objects=5 of 8 fewer 2: 0x02 3->0, total 8->5');
   assert.equal(judge('save_lot', { lot: 'all', lost: 'w' }, lots, st).result, 'save_lot lost=no objects=8 of 8');
+  // only / except: a picked-lots-only compare (ids from the pick answer); a lot outside "only" or in "except" never fails
+  const L1 = '0x090800218A79BDF0', L2 = '0x7D6F0014C9E07310', L3 = '0x0908001F824947A0';
+  judge('save_lot', { lot: 'all', label: 'pk' }, c({ [L1]: 41, [L2]: 7, [L3]: 67 }), st);
+  const pickLine = `recskip: pick lots=2 skips=12 rabbithole=True written=12 ids=${L1},${L2}`;
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine }, c({ [L1]: 41, [L2]: 7, [L3]: 56 }), st).result, 'save_lot same=yes objects=48 of 48 more=0', 'drift on an unpicked lot is dropped');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine }, c({ [L1]: 34, [L2]: 7, [L3]: 67 }), st).error, `save_lot same=NO objects=41 of 48 more=0: fewer ${L1} 41->34, total 48->41`, 'a picked lot that lost objects still fails');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: `recskip: playdelete lot=${L2} obj=0x09080021A3070F20 class Chair` }, c({ [L1]: 41, [L2]: 6, [L3]: 67 }), st).error, `save_lot same=NO objects=6 of 7 more=0: fewer ${L2} 7->6, total 7->6`, 'the play-deleted lot alone');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine, except: `recskip: playdelete lot=${L2} obj=0x09080021A3070F20 class Chair` }, c({ [L1]: 41, [L2]: 6, [L3]: 67 }), st).result, 'save_lot same=yes objects=41 of 41 more=0', 'the picked lots without the deleted one');
+  // randWas / randNow: random spawns taken off both sides; 41 (15 random) -> 34 (8 random) is 26 -> 26, a fixed loss still fails
+  const rw = `recskip: random lots=2 ${L1}:15,${L2}:0`;
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine, randWas: rw, randNow: `recskip: random lots=2 ${L1}:8,${L2}:0` }, c({ [L1]: 34, [L2]: 7, [L3]: 67 }), st).result, 'save_lot same=yes objects=33 of 33 more=0', 'fewer random spawns in game 2 pass');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine, randWas: rw, randNow: `recskip: random lots=2 ${L1}:12,${L2}:0` }, c({ [L1]: 34, [L2]: 7, [L3]: 67 }), st).error, `save_lot same=NO objects=29 of 33 more=0: fewer ${L1} 26->22, total 33->29`, 'a fixed-object loss on a picked lot fails');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: pickLine, randWas: rw }, c({ [L1]: 41 }), st).error, 'save_lot: randWas and randNow go together');
+  assert.equal(judge('save_lot', { lot: 'all', same: 'pk', only: 'recskip: pick lots=0' }, c({ [L1]: 41 }), st).error, 'save_lot: only names no lot id');
   // lot "pairs": keys "<lot> <class>"; two of a class on one lot fail, with or without a label; a lost mailbox shows under same
   const M = 'Sims3.Gameplay.Core.Mailbox', T = 'Sims3.Gameplay.Objects.Miscellaneous.TrashcanOutside';
   const pr = c({ [`0x01 ${M}`]: 1, [`0x01 ${T}`]: 1, [`0x02 ${M}`]: 1, [`0x02 ${T}`]: 1 });

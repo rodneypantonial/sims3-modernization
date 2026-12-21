@@ -435,6 +435,7 @@ namespace Ts3Fixes
                 if (w.Floor != null && floorNo == null) Cx(w.Floor).FloorSliced++;   // docs/370 §154: the cost line's floor-sliced=
                 if (sCbChecks.TrueForAll(c => c.Replayed)) CbWbdNote(sCbWbdForeign, sCbWbdOurs);
                 try { sCbWbdPreAt[id] = CbWbdIds(); } catch (Exception) { sCbWbdPreAt.Remove(id); }   // docs/370 §168: origin record
+                Dictionary<ulong, bool> sitPre = CbSitOwned(LotManager.GetLot(id)); if (sitPre != null) sCbSitPreAt[id] = sitPre; else sCbSitPreAt.Remove(id);   // gapa2 protest props at check start
                 RcBeforePageIn(id);
                 sSpiFlight = id; sSpiFlightWant = w; sSpiFlightRec = f; sSpiPre = pre;
                 double b = paused ? CloudedSlicedCore.PausedBudgetMs(Instantiator.kCloudedSliceBudgetMs)

@@ -327,3 +327,157 @@ Cause of the HOLLOW control slot-epvenue-control-rc1219d: the forced lots were h
 
 Pre-mortem: the status read-back could still show the same count below 2 when every candidate lot is refused; the repro then ends HOLLOW with the status reason (never PASS). The pending-slot save job is not in this queue.
 Static review: SlotTakeCore.cs/SlotTakeHandlers.cs read against CloudedBorn.cs EvrStep (sEvrLost retry, EpAfter second loss); reflection only, no new hook, no shipped code; selftest tools/selftest/slottake 9/9.
+## 11. Gap B rerun 1: gapb-sitkeep re-cloud step and gapb-liveness force ops (2026-12-19, `bugfix/gapb-sitkeep-liveness-1219` off 75a37317a, build `ts3fixes.package.gapb-rerun-1219-ea169`, NOT RUN)
+Queue clouding-gap-b-1219 (EA) gave two hollow jobs; detail in docs/handoff/gapb-sitkeep-liveness-1219.md.
+- gapb-sitkeep: the re-cloud step was a plain `recloud:` with a 60 s until; a HouseParty guest routing near the lot refuses it by design. The step is now `recloud_free` (maxS 180). No fix code changed.
+- gapb-liveness: 40 sim hours at fast speed ended with `held=0`, no community lot with EA demand near the viewers, so `short` grew and no wake or draw happened [verified: the hour lines, the far census]. Test-only `LivenessOp("floor-force")` (one G1 wake now: first idle T4 record LgT4 would wake, venue from LgVenue else the nearest community lot that is not out) and `LivenessOp("visit-force")` (the day's G2 draw made now, planned due now). No switch added or changed; both refuse unless `LivenessCore.ForceMay` holds (held, no Sim, not household, not selected, known scope; no active household = unknown scope = refused).
+- Repro far-gapb-liveness-sv now runs at normal speed: `FarSimT4Check demote-arm 8`, farcensus until `held=[1-9]` (60 s, HOLLOW), floor-force and visit-force each polled until the first `ok` (60 s, HOLLOW; the last reply names the refusal), LivenessStatus until `wakeT[34] [1-9]` and `vDraws [1-9]`, then 20 s at fast to cross one hour so the hour line carries the counters (they are cumulative). Queue clouding-gap-b-rerun1-1219: both jobs on the new package, other pins as clouding-gap-b-1219.
+
+### 11.1 Static review
+- `LgForcePick` takes only ids from `sFt4` that `LgT4` resolves, not pending (`sLg.IsPending`) and idle (`LgIdle`), so a forced wake never doubles an LgFloor wake of the same record.
+- Scope: `ForceMay` gets `IsPlayerDesc(d) || d.Household == act` as household and `c == PlumbBob.SelectedActor` as selected; `d.Household == null` or no active household counts as unknown scope and refuses. Selftest cases + 3 mutants in LivenessCore.cs (liveness selftest PASS).
+- floor-force goes through the same `LgWakeT4` as the hourly floor (go-live budget, errors counted); the venue fallback skips world lots, owned lots and lots that are out (`CbOut`).
+- visit-force only counts a draw when `DrawDue` allows the day's draw and plans inside `WakeNow`'s window; the wake itself stays LgVisits' (EA visitor limits apply).
+- The repro calls each force op only through its `until` poll, which stops at the first `ok`: one wake and one draw per run.
+
+### 11.2 Pre-mortem
+- No T4 record within 60 s of demote-arm (every far Sim seen or near the viewers): HOLLOW at the census step, not a FAIL.
+- The only T4 record is the one floor-force woke: visit-force refuses (`no T4 record to arm`), HOLLOW; demote-arm 8 is there to leave more than one.
+- 20 s at fast may not cross the hour on a slow load: the log_match step (60 s at normal) still waits for the 12:00 line.
+- The hour line before the force ops (11:00) also matches the reach regex; the wake and draw counters are checked by the logRequire lines, which only a line after the ops can satisfy.
+
+## 12. Gap B rerun 2: gapb-farwake home pick and gapb-occult park point (2026-12-19, `bugfix/gapb-farwake-occult-1219` off 75a37317a via the §11 branch, build `ts3fixes.package.gapb-rerun2-1219-ea169`, NOT RUN)
+Queue clouding-gap-b-1219 (EA): gapb-farwake HOLLOW (re-cloud refused `a household lives here`), gapb-occult FAIL (`nothing parked`, every farsim hour line `goFar=0`); detail in docs/handoff/gapb-farwake-occult-1219.md.
+- gapb-farwake (e84dc3449, test op only, no switch): `UhPlaceNpc` asks `UhHomeRefusal` first and takes only a home `UD.PlaceHomeOk` accepts (NPC home, not the player's, scope known, `RcPickOk` accepts); else `farnpc <lot> none accepted (<why>)`. farnpc-visit asks again after the visitor. Run 1 had taken the `any` fallback of `RcRankNpc`, a home the re-cloud refuses (kOccupied) [inferred: no `recloud refers` line is written for kOccupied].
+- gapb-occult (e271d3961): the live `LoopIdleHook.IdleHook` calls `FpIdle(me)` again after `QwIdleAfter(me)`. Merge 401741db5 (clouding line into the v0.3.5 main sync, 12-16) put the far stack's `FpIdle` line into the frozen `IdleHook_v034` instead of the live body, so the park point never ran [verified: `git show` of e4e77ddca and HEAD].
+- 0919b52f3: `IdleHook_v034` without `FpIdle` again, equal to v0.3.4's released `IdleHook` [verified: diff against the v0.3.4 tag]. `IdleHook_v035` equals release/v035-final-3's `IdleHook` [verified: diff]. v0.3.5 had no far park point at all: no `FarSimPark.cs` and no `FpIdle` in tag v0.3.5 or release/v035-final-3 [verified: git grep], so this is not a shipped regression.
+
+### 12.1 Static review
+- No game path or default changes in the farwake fix: test op only; household, selected and unknown-scope homes are refused by `PlaceHomeOk` before any change.
+- `FpIdle` runs for every Sim after EA's idle, as in the far stack's own design (docs/355 §3.1). It returns at once unless the far model `sFs` exists and the Sim has a far record in `GoFarPending` (FarSimPark.cs 128-133) [verified]; household Sims never get such a record (far-set admission guard) [inferred, not re-read here].
+- hookbodies PASS against release/v035-final-3 (IdleHook changed, released body kept as IdleHook_v035); unloaddesim selftest PASS with the live-FpIdle pin and its mutant.
+
+### 12.2 Pre-mortem
+- No accepted NPC home in the save: gapb-farwake HOLLOW with `none accepted (<why>)`, not FAIL; the reason names the next fix.
+- The forced go-far Sims may still not reach a park point within 240 s (suspect (a) in the handoff: `set FarRadiusM 200` shrinks R_far, speed before step 12). Then `goFar` should now be >= 1 in the hour line while `parks` stays 0: the next triage reads speed and the GoFarPending lines.
+- FpIdle back on the live path is new code in play for every far Sim: a throw there would show as a ScriptError (`scriptErrorsMax: 0` catches it).
+- The kOccupied refusal still writes no `recloud refers` line (diag not added: it needs a new build); a farwake HOLLOW at the re-cloud step stays unnamed.
+
+## 13. Gap B2 rerun 1: gapb2-homeskeep relationship compare and gapb2-generic-decay re-cloud retry (2026-12-19, `bugfix/gapb2-homeskeep-decay-1219` off e271d3961 plus the §12 merge, package `ts3fixes.package.gapb-rerun2-1219-ea169` sha 5e16d6cd, NOT RUN)
+Queue clouding-gap-b2-1219 (EA): gapb2-homeskeep FAIL, gapb2-generic-decay hollow; detail in docs/handoff/gapb2-homeskeep-decay-1219.md. Harness and repro only, no mod code. Rerun queue clouding-gap-b2-rerun1-1219 (the two jobs, other pins as b2).
+- gapb2-homeskeep: the held baby Sam lost two `Stranger 0` relationships after the load; the strict compare printed `-> none`. EA reads a missing relationship as Stranger 0, so nothing is lost; `check()` now treats a missing one that was exactly `Stranger 0` as equal, any other lost one still fails [verified: ledger line and handoff, self-check cases + mutant]. The proving condition (homes-kept=17, held 1) did happen.
+- gapb2-generic-decay: the guard flushed the re-cloud (`guard act=flush ... E3`, then `frozen cancel why=guard-E3`), so the lot was paged back before the clock jumps [verified: ts3native.log lines in the handoff]. Repro now settles 5 s, requires the last `recloud: frozen` for the picked lot after its last `recloud out` to be `done`, and re-sends catchuprecloud on a `why=guard-*` cancel (retryOn, 100 s) [inferred that the TerrariumLizard slot-parenting is the E3 source].
+
+### 13.1 Static review
+- No game path, switch or default changes; household, selected and unknown-scope handling untouched (the mod guard stays the safety design, its flush is the expected answer).
+- log_match cost on a 16 MB log: one lookahead scan per `recloud out` line of the pick. A retry while the page-back is pending gets a refusal and the next poll retries again. repro-loop --self-check PASS, npc-ledger self-check PASS (both mutants killed by hand).
+- repro.ts and npc-ledger.ts change: merge between game runs.
+
+### 13.2 Pre-mortem
+- A non-guard cancel ends hollow at maxS 150, not at once; the hollow text carries the last answer.
+- The retry may never find the lot clouded (guard fires every time): hollow with the guard name, next fix is the E3 source object.
+- Soft step 19 (`chocolatespoil` has no catalog candidate on this install) stays soft; not a cause.
+- A lost non-zero relationship is still a FAIL; a real loss of Stranger 0 is invisible by design (no gameplay effect).
+
+## 14. Gap B2 rerun 2: gapb2-homesatload household-rule fix (2026-12-19, `bugfix/gapb2-recskip-homesat-1219`, package `ts3fixes.package.gapb2-rerun2-1219-ea169`, NOT RUN)
+gapb2-homesatload FAIL: Shang Simla Base Camp (0xADE5002963814510), where the travelling active household lands, was marked born at China visit 1 (`marked-venue ... sub=kEP1_BaseCamp`, household unknown at the mark) and at visit 2 its page-in was refused (`before-objects before=4 kept=0: -7`, sticky foreign), `left` stayed 1 for 669 s [verified: job ts3native.log]. **Household-rule bug**: a travel home is a household (or unknown-scope) lot and must never be born. Only with `kCloudedHomesAtLoad=1` (default OFF; on in no release or RC set, only in the §216 test jobs `ea-homes-at-load-1211` and `clouding-gap-b2*`): the OFF path (`CloudedCore.MarkHomeGate`) already kept every travel home loaded.
+- Fix: `CloudedHomesCore.MarkGate` on-path returns `kHomeUnknownHh` for every travel home (`CbTravelHome`: base camp, kEP1_PlayerOwnable vacation home, dorm, apartment, residential on a travel world), as the OFF path does. §216 keeps only empty homes on base worlds (Lot.MoveIn pre-hook).
+- No bounded skip for a refused `left` lot: a household-scope lot that stays born is the bug itself, not a case to skip; the gate removes the cause. The 4 before-objects stay unnamed (open, [inferred] arrival objects).
+
+### 14.1 Static review
+- Only the switch-ON gate changes and only toward "stays loaded"; switch OFF untouched. householdexempt selftest PASS, new mutant `homes: travel home (base camp) born` killed (135/135); 11 pre-existing scope-site FAILs in CloudedGapsA2.cs / Liveness.cs (files not touched here, sites.json unchanged).
+- Job gapb2-homesatload-r2 proof changed: arrival `candidates=0 born=0 left=0`, forbid `marked-venue ... sub=kEP1_BaseCamp`, need `homesBornAtArrival` dropped; regexCases updated.
+
+### 14.1b Unknown-household deed lots (follow-up, same branch)
+- [verified, code] With the active household unknown the mark gate kept travel homes and (switch OFF) homes loaded, but a lot any household holds a deed on (venue, rabbit-hole share, owned empty home) was still born: `hhLot` was only computed with the household known. Now `AnyHhDeedHolds` answers while unknown and both gates return kHomeUnknownHh for it (unknown scope = household). Mutants killed; householdexempt inventory now also lists 6 base sites (CloudedGapsA2, CloudedCatchUpCoop) and 5 Liveness force-op sites.
+
+### 14.2 Pre-mortem
+- A born list written by an older build (before this gate) still bears the base camp; the job clears `lw/clouded/skip` only, so stale `lw/clouded` China lists could replay it: then `unfinished scope=household` fails the job (forbid), not silent.
+- The arrival line may not print at visit 2 if HlArrivalWorldStart skips on an empty born list: then logRequire misses = FAIL with no household harm; fix the require, not the gate.
+
+
+## 11. Gap2 rerun set: tied-Sim re-cloud, save-matrix --recloud-first, save-guard plant fruit (2026-12-19, `test/clouding-gap2-rerun-1219`, built, NOT RUN)
+
+Scope: harness `recloud_free` cancels the queue of a tied NPC (`clouddesimtied`: pregnant, or tied to the household) that refuses a re-cloud, then asks again; `save-matrix.ts --recloud-first` takes one lot out through it before the first case (the slot matrix saved with no lot out, carried=0 everywhere); `queue-rewind.ts` stepKey ignores an until's read-only `progress` key; repro.ts runs `value_mark` / `value_check` locally (as profile-world.ts); far-away-sv homes use `recloud_free` (farawayhomes selftest reads `args.op` / `args.accept`); save-guard (b1071e9ce) leaves the born census's random objects (`CbRandomObj`: plant fruit, auto shrooms, pedestal stock, transients, late pieces) out of the doubled check. No switch default changed; the save-guard check is log-only (no save refused by it). Set `clouding-gap2-rerun-1219-ea169`, queues `clouding-gap2-rerun-1219.json`, `save-matrix-recloud-slot-rerun1-1219.json`, both hollow/recloud rerun1 queues, dry runs exit 0.
+
+Household: `recloud_free` cancels only a name absent from `household_where`; an empty or failed member list (unknown scope) is hollow, nothing cancelled [verified, recloud-free.ts and its self-check, save-matrix self-check asserts `cancel_interactions` is never sent for household or unknown]. The selected Sim is a household member, so it is covered by the same list. The re-cloud op itself keeps its household / selected / unknown-scope refusals (CloudedRecloud.cs, unchanged). Save safety: no save data written by any of these; the save-guard change only narrows a log line.
+
+Pre-mortem (how this fails in game):
+- A tied Sim's queue is cancelled every ask and the Sim re-queues the same route (pregnancy keeps the tie): the step stays blocked to `maxS` (60 s, matrix 120 s) and reads hollow with the ask count, never PASS.
+- `cancel_interactions` resolves the name with `Util.FindSim` (first match): a second, non-household Sim with the tied Sim's name gets its queue cancelled instead. A household Sim of that name is refused before the call. Test-only, no save.
+- `--recloud-first` leaves the game at normal speed and the lot out for the cases; a case that assumed a paused start reads differently. The cases set their own speed (save-matrix.ts case code).
+- `keptAt` reads the last 16 MB of ts3native.log (save-matrix) instead of the run's own part: an older `desimrefs: kept` line for the same Sim name could name a stale lot; `situation_clear` then finds nothing and the step reads hollow, not PASS.
+- Save-guard: a real doubled pedestal stock item or transient is now not logged as doubled (it is in `CbRandomObj`, not only plant fruit). Log-only check; the born census and its mark already skip the same set, so the three agree.
+- A queue keyed on `progress` differences now shares one rewind snapshot; `progress` only reads the stall watch, so the game state at the cut is the same.
+
+Static review (2026-12-19, diff `test/clouding-combined-1219...HEAD`): read recloud-free.ts, save-matrix.ts, repro.ts, queue-rewind.ts, CloudedSaveGuard.cs, CloudedRecloud.cs, the agent's `CancelInteractions` (ControlHandlers.cs) and both selftests. Finding fixed (dd971dd80): a hollow `--recloud-first` called `process.exit(1)` before the restore block, so `--script-on` switches, autopilot and speed stayed as set and no results file was written; it now records a FAIL row `recloud-first`, runs no case and leaves through restore + writeMd (exit 1). Listed, not fixed: the FindSim name collision and the 16 MB log window above (test-only, both fail hollow, not PASS).
+
+## 15. Gap2 rerun 2: destroy-gate busy slot, festival late kick, claims-tied rebuild (2026-12-19, `bugfix/gap2-rerun2-fixes-1219`, package `ts3fixes.package.gap2-rerun2-1219-ea169` sha fab719f8, NOT RUN)
+- gap2-destroy-gate (hollow repro): the release ep-venue re-cloud holds the single slot between retries; `recloud_free` now waits 1 s and asks again on `recloud: REFUSED busy with X` until maxS (180 s), then `hollow: slot held by X` [verified: recloud-free.ts self-check with the real line; mutant killed by hand].
+- gap2-festival (hollow repro): EA's kick ran late (hour 1.49), FestivalTNS re-armed, refusal `festival notice pending`; repro jumps to 0:00 again and waits (120 s, bounded) for `kick=0 ... window=0` before the first re-cloud; regexCases from the real line.
+- gap2-claims-tied (our bug): the run's build lacked e271d3961 (FpIdle); this package is built from a head that has it. No mod code changed on this branch.
+- Queue `clouding-gap2-rerun2-1219.json` (3 jobs), dry run exit 0. gap2-far-away also FAILed (hollow: `situation_clear refused: lot: unknown scope (no household)`): not in this queue, needs its own triage.
+
+### 15.1 Static review
+- Harness-only diff; no switch default, no Sim-affecting code. The busy wait sends only the same re-cloud ask; household/unknown handling of `recloud_free` unchanged (existing self-check cases still pass).
+- 12 of 13 log texts without a source literal are built by format/concat (handoff list); the dead forbid `far gate closed \(first missing stood down\)` on gap2-claims-tied never matches: harmless, left.
+
+### 15.2 Pre-mortem
+- The ep-venue job retries for longer than 180 s (route cancel keeps coming back): destroy-gate reads `hollow: slot held by recloud:0x7D6F...`, never PASS.
+- The second 0:00 jump makes a new day where the kick again runs late: the until times out and reads hollow with the notice text.
+- claims-tied still WRONG on the new build: then FpIdle is not the whole cause; check `farsim: hour ... goFar=0` lines first.
+
+## 16. Gap2 far-away: recloud_free skips a home whose blocker may not be ended (2026-12-19, `bugfix/gap2-faraway-1219`, harness only, package unchanged `ts3fixes.package.gap2-rerun2-1219-ea169`, NOT RUN)
+- Cause (clouding-gap2-rerun-1219 gap2-far-away, HOLLOW): step 2 asked NPC home 0x6C11001AE960E9F0; refused "a Sim a running situation names routes to the lot: sim=Miraj Alvi"; his kept situation was `desimrefs: kept sim=Miraj Alvi situation=GoHereWithSituation lot=0x6C11001C113080A0 home=0` (Varg's Tavern, a community lot). situation_clear refused "lot: unknown scope (no household)". That refusal is correct (unknown scope = household; and it ends VisitSituation only). The repro's lot list is fine: the scope lookup ran on the blocker's lot, not on the home.
+- Fix: tools/harness/recloud-free.ts: on a refused clear with a `recloud:a,b,..` list, the refused home goes last and the next home is asked; each home once, then hollow "every home blocked: <lot> <refusal>; ..."; a single lot stays hollow at once. Self-check with the real lines; mutant on the bound. No mod code, no clear weakened.
+- FpIdle (e271d3961): not needed by this job: the away brings take unload takes and stub claims (`src=(take|claim)`), not parked far Sims [inferred from Liveness.cs]; the pinned package has it anyway.
+- Pre-mortem: (1) all six homes blocked by unendable blockers: hollow naming each, not a pass; (2) skipping leaves fewer than 3 homes out: the away-arm gate is HOLLOW, as before; (3) a household Sim's blocker: still never ended, the home is skipped; (4) maxS still bounds the step (120 s); timeoutMin raised 35 to 45.
+- Static review: rotation only when the refused lot is in the op list (no growth), bound `skipped + 1 >= ids.length`, no change to the tied/busy/party paths.
+
+## 17. Save matrix re-cloud slot rerun 2: travel label, ep-venue mark, busy slot (2026-12-19, `bugfix/savematrix-slot-1219`, harness and repro only, package unchanged `ts3fixes.package.gap2-rerun2-1219-ea169`, NOT RUN)
+- Source run: save-matrix-recloud-slot-rerun1-1219 (build 89e78070b, ts3native 0.36.370-rc1219n), 3 HOLLOW jobs; handoff docs/handoff/savematrix-slot-1219.md.
+- Save damage: none. sv-travel-in-recloud-slot `save_lot same=yes objects=82 of 82 more=0` (ref 82). The 8 `recloud save page-in lot=0x6C11001CBF267060 objects=0 ms=.. rc-fail` lines are a deferred page-in, not a lost lot [verified in source and log]: CloudedRecloud.cs RcSaveFinish (line 2653) prints `rc-fail` when no born check exists (`k == null`), because CbPageIn (CloudedBorn.cs 1687) deferred the page-in (`cloudedborn: pagein-after-flush ... deferred cause=both handles=40`: the drop had just been flushed); `objects=` is the native count beside the page, 0 while out. Each pass first logs `recloud save paged lot=.. page=82 beside=0 saved=82`: the lot stays out and is saved as its page (§86, RecloudCore.PagedSaveCensus). The settle loop then pages it in for real before the barrier ends: `clouded: in lot=.. objects 82 (vanilla 82) from its page`, `recloud in ... census=equal objects=82/82`, `recloud save page-in ... objects=82` (no rc-fail), then `save-barrier: passes=2 ... kind=travel hold`; EA's travel write (`kind=travel save`) comes after. All 8 are in the travel-hold barrier, none in the travel save. Lot: residential NPC lot, `spawngate ... hh=0` (not household) [inferred from the log, the re-cloud refuses household lots]. Optional later (needs a build): a deferred page-in logs `deferred` instead of `rc-fail`.
+- sv-travel-in-recloud-slot: harness regex. The repro's drop was held (`quitstate ... at=40 hold=1`) and flushed by the travel-hold barrier, which runs SbRunOnce with travel=false (CloudedSaveBarrier.cs SbPass `RcSliceFlushAny(travel ? "travel" : "save")`): `recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=5363.6 ... flushed-by=save` before EA's travel write. Earlier agent read the born-second-pass drop (`total-ms=132.6`, no flushed-by). Fix: logRequire `flushed-by=(travel|save)\b` plus `desimsave: held [1-9]\d* .* kind=travel hold ` (the flush happened inside a travel); regexCases with both real lines.
+- sv-save-epvenue-pending-slot: repro bug. `page_files mark` named the venue lot 0x7D6F001A00D62480, whose re-cloud has by construction not written a page at the save (`recloud refused ... route cancel in flight 1 (retry)`). Fix: page-files.ts `mark` without `lot` takes the single game folder of the world with any page newer than the run start; the repro drops `lot`. Self-test: named lot without a page fails, no lot passes, no new page anywhere fails (hollow).
+- bp-savematrix-recloud-slot: `recloud: REFUSED busy with recloud:0xF5900033BA9E8C60` (the game's own re-cloud of Marina Field retrying after `recloud frozen user-cancel ... scope=npc`). recloud-free.ts waits out a busy slot since cd370dddf (in this base, not in 89e78070b); save-matrix.ts --recloud-first maxS 120 -> 180 like destroy-gate.
+- Pre-mortem: (1) the travel hold barrier no longer runs (hold refused): `kind=travel hold` missing, job FAILs, not a silent pass; (2) a later drop flushed by a plain save would match `flushed-by=save`: the repro holds only one drop and the hold require ties it to the travel; (3) lotless mark picks a folder of an older run: only pages newer than the run start count, and 2+ folders fail; (4) the Marina Field re-cloud retries past 180 s: hollow naming the holder, not a pass; (5) mod code unchanged, so household, selected-Sim and unknown-scope handling is as in fab719f8.
+- Static review: page-files.ts keeps WORLD/GUID validation for a given lot, `pre` is `page.` only when lot is absent; no mod or agent change; queue pins unchanged except fixesPackage and gateBranch; dry run exit 0.
+
+## 18. Gap A2 time statue: portal intro through EA's own task (2026-12-20, `bugfix/gapa2-timeportal-1219`, package `ts3fixes.package.gapa2-timeportal-1219-ea169` sha c889c9b9, NOT RUN)
+- Source run: clouding-gap-a2-rerun1-1219 gapa2-timestatue HOLLOW `no time portal exists (gapa2-portal: before=0 spawned=0)`; EP11 installed (registry pack list). Our bug in a test-only op, not EP11 or the world.
+- Cause [verified, IL of EA 1.69 Sims3GameplayObjects]: `TimePortal.TrySpawnTimePortal` (public static, no args) = ClearIntroAlarm; exists? return; !CanRunIntroSpawn? SetupIntroAlarm, return; CreateObjectOutOfWorld ... `Simulator.Sleep` ... AddToWorld. Op `gapa2-portal` called it inline from reflect_call (no sim task): once CanRunIntroSpawn held, Sleep threw TargetInvocationException after the alarm was cleared, so EA never spawned and one out-of-world portal leaked per poll.
+- EA 1.69 members [verified, ildasm]: `.field private static int32 kPortalIntroStartTime` (tunable), `private static void SetupIntroAlarm()` (CanRunIntroSpawn true: `Simulator.AddObject(new OneShotFunction(TrySpawnTimePortal))`, else 10-min `RepeatSpawnPortalAlarm`), `private static void ClearIntroAlarm()` (removes `sRepeatUntilSpawnedAlarm`).
+- Fix: repro game 1 (steps 5-7) sets kPortalIntroStartTime=0, ClearIntroAlarm, SetupIntroAlarm. Game 2 still polls the op, so `Ga2Portal` (CloudedGapsA2.cs) now does the same by reflection and never calls TrySpawnTimePortal itself; it queues again only after a sim hour or when the clock went back (new game), so a spawn still sleeping is not doubled. Reply format kept (`before=1 spawned=0` once EA made the portal), so mustMatch and hollow text are unchanged. Future-world refusal unchanged; the op touches no Sim.
+- Queue clouding-gap-a2-rerun2-1219 repinned to the new package, dry run exit 0 (41 ok, 0 warn, 0 fail).
+
+### 18.1 Static review
+- One spawn task: ClearIntroAlarm runs first, SetupIntroAlarm with CanRunIntroSpawn true queues one OneShotFunction and leaves the alarm null; TrySpawnTimePortal rechecks TimePortalExists.
+- Test tuning only: kPortalIntroStartTime is an in-memory static (reset at restart), set only by the test op or repro; no fix behaviour changes. The portal lands where EA puts it (active household lot, EA's own intro): household untouched beyond EA's own intro.
+- refs-resolve-check ran against game-copy/assemblies (Steam); the three members were checked in the EA 1.69 IL by hand.
+
+### 18.2 Pre-mortem
+- CanRunIntroSpawn still false at the first poll (HoursUntil(day 1 00:00) < -2 needs 02:00 of day 1; new games start 08:00): SetupIntroAlarm then re-arms EA's 10-min alarm and the op queues again after a sim hour. HOLLOW, not FAIL, if no portal within 1500 s.
+- Game 2 first poll inside [game-1 queue hour, +1 h): waits up to one sim hour; ultra speed covers it.
+- reflect_set mustMatch `^0$` on game 1 fails loud if Describe output differs.
+
+## 19. Gap A2 protest page-in compare and holiday lights re-cloud (2026-12-20, `bugfix/gapa2-protest-lights2-1219`, package `ts3fixes.package.gapa2-protest-lights3-1219-ea169` sha 16ea902a, NOT RUN)
+- Source run: clouding-gap-a2-rerun1-1219. protestpage MISMATCH: EA ImprovedProtestSituation places Podium + ProtestBanner after our protest-start page-in; the born compare counted them as extras. holidaylights HOLLOW: a legit `frozen cancel why=household`, answer lost by the repro.
+- Fix 1 (CloudedBorn.cs, CloudedCore.SitPropsOut): ids owned by the lot's protest situation (FindProtest: SetupJig + `mObjects`), absent at check start and not in the mark, leave the compare via CbSpawnOut; log ` situation-props=`. Rides `cloudedborn`, no new switch.
+- Fix 2 (CloudedGapsA2.cs): lights-out = normal re-cloud job, poll op, next candidate on a household cancel (max 5, then HOLLOW). Repro steps 15-16 changed.
+- Queue clouding-gap-a2-rerun3-1219 (gapa2-holidaylights + gapa2-protestpage), pins as rerun2 except this package; dry run exit 0. refs-resolve-check vs assemblies-ea169: 0/0/0/0. repro-loop and fix-repro-check self-checks pass.
+
+### 19.1 Static review
+- Household: SitPropsOut only removes objects the protest situation itself owns and that were created after check start; same-class objects not owned still differ. Lights retry never skips the household guard (FpoFCancel / FarLotExempt unchanged); candidates exclude TlHousehold, FarLotExempt and HhLinkedNpc lots, unknown scope counts as household.
+- CbSitOwned throws are caught: null = origin unknown, nothing dropped (fails toward reporting a difference).
+
+### 19.2 Pre-mortem
+- FindProtest returns null at judge time (situation ended): props stay in the diff, FAIL as before; the queue shows it.
+- Props were placed before the check start: in SitPre, kept (differs honestly, not hidden).
+- All 5 candidate homes cancel for household: HOLLOW with the lot list, not FAIL.
+- Re-cloud job answer text differs from the regex: mustMatch fails loud; regexCases built from real lines.
+
+## 20. Gap2 rerun 3: destroy-gate, festival, claims-tied repros (2026-12-20, `bugfix/gap2-rerun3-1219`, harness, repro and agent only, ts3fixes unchanged `ts3fixes.package.gapa2-protest-lights3-1219-ea169`, NOT RUN)
+- gap2-destroy-gate (HOLLOW, not a gate fault): `npc_home_recloud` picked a pregnant visitor; farrebuild kept her tied (`why=pregnant`) and the home re-cloud was refused (`a household lives here (desim kept: ...)`), so no destroy ran under the visitor. The gate itself fired (`native-defer kind=flush ... src=sacs`). Agent fix: the pick skips pregnant Sims (ReproHandlers.cs). Agent `ts3agent.package.gap2-rerun3-1219-ea169` sha 1d90c92d (EA 1.69 refs; refs-resolve-check 0/0/0/0 vs assemblies-ea169).
+- gap2-festival (HOLLOW): `recloud: REFUSED lot ... is held by the preload ring (docs/384 sec. 4)`; the household was 302 m away (inside kCldFarM+120 m), so waiting never helps. The repro now calls the harness-only `CloudedPreloadCheck ["off"]` before its first re-cloud and `["on"]` at its end (as p2gc-recloud-sv-1207); one span, as an "on" between cycles would let the ring page the out lot back in. Ring code unchanged; the ring has its own repros. regexCases for both lines.
+- gap2-claims-tied (HOLLOW control half): recloud_free `clearKept` ends the visit that keeps the tied host (household lots refused), see docs/handoff/gap2-rerun3-1219.md.
+- Queue clouding-gap2-rerun3-1219 (3 jobs, independent), asi/ini rc1219d-fold-1219-ea169; dry run exit 0. Correctness only.

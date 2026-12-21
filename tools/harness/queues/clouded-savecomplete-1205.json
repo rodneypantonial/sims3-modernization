@@ -8,7 +8,12 @@
   },
   "note": "docs/370 §54 save-complete (branch gaps/savesafe-a-1205, Rodney 2026-12-05 option A): kCloudedSaveComplete pages every out lot in before a save (mod-off safe), re-clouds them after through RcOut. Born + vacant + recloud + desim stub + savecomplete ON. SV + BP: born lots held out + one re-cloud, save, status out=0 and census=equal per save page-in, re-cloud after (same=1 rows), reload with the mod (manifest lots=0). Correctness only. Mod-off load: manual steps in docs/handoff/savesafe-a-1205.md. NOT ARMED.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.m1203n",
+  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
+  "gateBranch": "test/clouding-combined-1219",
+  "edition": "ea",
+  "rewind": "off",
+  "rewindReason": "one new game per world (Sunset Valley, Bridgeport): no two jobs share a start",
+  "rewindGroupBySave": true,
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -330,16 +335,43 @@
         "ts3fixes: clouded-catchup: lot=0x7D6F0019FAF78910 mechanisms=none dt=0.0h fires=0 moved=0 plants=0 plants-without-alarm=0 threw=2",
         "ts3fixes: clouded-catchup: pick lot=0x0812000000000123 marked=14"
       ]
+    },
+    "[/]Users[/][^<]": {
+      "match": [
+        "path C:/Users/user/x",
+        "path C:/Users/user/Documents"
+      ],
+      "noMatch": [
+        "no path here",
+        "path <user>/Documents"
+      ]
+    },
+    "^ts3native 0\\.36\\.370-rc1219n ": {
+      "match": [
+        "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+      ],
+      "noMatch": [
+        "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
+      ]
+    },
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": {
+      "match": [
+        "ts3fixes: cloudedborn: mark replays world-builder data unknown",
+        "ts3fixes: cloudedborn: mark replays world-builder data none in world"
+      ],
+      "noMatch": [
+        "ts3fixes: cloudedborn: mark replays world-builder data yes, spawner quiet"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sv-clouded-savecomplete",
       "note": "save-complete SV: held-out born lots + one re-cloud, complete save, re-cloud after, reload",
-      "asi": "game-copy/ts3native.asi.clouded-savecomplete-1205",
-      "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-savecomplete-1205",
-      "pinReason": "docs/370 §54 kCloudedSaveComplete + born + vacant + recloud + desim (build ts3fixes.clouded-savecomplete-1205, native.clouded-savecomplete-1205)",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -357,6 +389,7 @@
         "repro": "clouded-savecomplete-sv"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
@@ -402,10 +435,10 @@
     {
       "id": "bp-clouded-savecomplete",
       "note": "save-complete BP: held-out born lots + one re-cloud, complete save, re-cloud after, reload",
-      "asi": "game-copy/ts3native.asi.clouded-savecomplete-1205",
-      "iniBase": "game-copy/ts3native.ini.clouded-p2-1204",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-savecomplete-1205",
-      "pinReason": "docs/370 §54 kCloudedSaveComplete + born + vacant + recloud + desim (build ts3fixes.clouded-savecomplete-1205, native.clouded-savecomplete-1205)",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
+      "pinReason": "Agent and ts3fixes of the combined branch (EA 1.69 refs); asi and ini stay rc1219d-fold-1219-ea169, the native source is unchanged",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -423,6 +456,7 @@
         "repro": "clouded-savecomplete-bp"
       },
       "logRequire": {
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,

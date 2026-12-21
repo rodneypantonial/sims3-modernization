@@ -140,6 +140,7 @@ namespace Ts3Fixes
         {
             public bool RunHook()
             {
+                if (sGa2Pin != 0 && Target != null && Target.LotId == sGa2Pin) DiagLine("cloudedborn: " + Ga2Unpin("protest start"));   // test-only gapa2-protest pin (CloudedGapsA2.cs)
                 try { TlPage(Target, "protest lot", 6163, TlOn(Instantiator.kCloudedProtestPage)); } catch (Exception) { }
                 return RunOrig();
             }

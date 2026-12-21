@@ -261,6 +261,8 @@ namespace Ts3Fixes
             Lot lot = id == 0 ? null : LotManager.GetLot(id);
             if (lot == null) return "clouded-desim: farnpc none (no NPC home)";
             string at = "lot=0x" + id.ToString("X16");
+            string refused = UhHomeRefusal(lot);
+            if (refused != null) { sRcNpcPrepared = 0; return "clouded-desim: farnpc " + at + " none accepted (" + refused + ")"; }
             // a home inside R_far + gap never hands off (UhHoldStays): say so instead of a hollow run
             if (sFs == null || !UD.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm))
                 return "clouded-desim: farnpc " + at + " near (no NPC home past R_far + gap, or no far driver)";
@@ -286,6 +288,48 @@ namespace Ts3Fixes
             }
             sRcNpcPrepared = 0;
             return "clouded-desim: farnpc " + at + " none eligible";
+        }
+        // harness "cloudedborn farnpc-visit" / "farview" (repro clouded-gapb-farwake-bp; test only, no switch, never a game path): farnpc, then one more
+        // eligible unseen NPC whose home is another lot is moved onto the same lot (a visitor: unloaddesimfarblock holds it at its home); farview points the
+        // camera at that lot (the approach that wakes a held clouding take on the 250 m radius, unloaddesimfarwake).
+        static ulong sUhViewLot;
+        // farnpc takes only a home UD.PlaceHomeOk accepts (an NPC home RcPickOk accepts; never the player's or an unknown-scope one); null = ok, else why
+        static string UhHomeRefusal(Lot lot)
+        {
+            try
+            {
+                Household hh = Household.ActiveHousehold, own = lot.Household;
+                int d = CloudedCore.kCloudable; string obj = null;
+                bool npc = own != null && !lot.IsWorldLot && CbIndex(lot.LotId) < 0, pick = npc && hh != null && own != hh && RcPickOk(lot, out d, out obj);
+                if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;
+                return !npc ? "no loaded NPC home" : hh == null ? "unknown scope: no active household" : own == hh ? "household home" : CloudedCore.Name(d) + (obj != null ? ": " + obj : "");
+            }
+            catch (Exception e) { return "unknown scope: " + e.GetType().Name; }
+        }
+        static string UhPlaceNpcVisit()
+        {
+            string r = UhPlaceNpc();
+            Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
+            if (lot == null) return r;
+            sUhViewLot = lot.LotId;
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                Lot home = null;
+                try { home = s.SimDescription.LotHome; } catch (Exception) { }
+                if (!UhEligible(s) || s.LotCurrent == lot || home == null || home == lot || !TownieUnseen(s, null)) continue;
+                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                s.SetPosition(lot.EntryPoint());
+                string after = UhHomeRefusal(lot);   // the re-cloud asks the same facts later: a refusal now is HOLLOW here, with its reason
+                if (after != null) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after visitor=" + s.FullName + " (" + after + ")";
+                return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+            }
+            return r + " visitor=none";
+        }
+        static string UhWakeView()
+        {
+            if (sUhViewLot == 0) return "clouded-desim: farview none (farnpc-visit first)";
+            CameraController.FocusOnLot(sUhViewLot, 20f, 45f, 0f);
+            return "clouded-desim: farview lot=0x" + sUhViewLot.ToString("X16");
         }
         // harness "cloudedborn npchome-fartake[-poll]" (repro save-mbx-npchome-sv; test only, no switch, never a game path): far-takes
         // every NPC Sim that lives on or stands on ONE NPC home, so the first save finds the home with no Sim on it and none

@@ -348,6 +348,7 @@ function selfTest() {
   assert.equal(J({ pass: false, verdict: ['FAIL: 2 new script errors (max 0)'] }).suggest, 'suggest OFF');
   assert.equal(J({ pass: false, verdict: ['VOID: runInvalid: noisy machine (other CPU 14% >= 10%); noise high'] }).kind, 'VOID');
   assert.equal(J({ pass: false, error: 'asi missing: x (refused before touching the game)' }).voidErr, true);
+  { const c = J({ pass: false, error: 'cycle.ts --restart exit 1: agentPackage pin 878787878787, but the ts3agent.package to run is fefefefefefe (refused before touching the game)' }); assert.deepEqual([c.kind, c.voidErr], ['VOID', true], 'agentPackage pin refusal never ran'); }
   assert.equal(judge('q', undefined, { id: 'z' }).kind, 'VOID');
   { const c = J({ pass: false, error: 'session disconnected from console (another user is active); no display for D3D; refused before the game started', verdict: ['VOID: console inactive, no data (rerun): x', 'FAIL: UNKNOWN: no ts3native.log copy'] }); assert.deepEqual([c.kind, c.suggest, !!c.voidErr, !!c.unclear, needsAgent([c])], ['VOID', SUGGEST.VOID, false, false, false], 'console refusal: RERUN, no triage'); }
   assert.equal(J({ na: true, verdict: ['N/A: vanilla'] }).kind, 'VOID');

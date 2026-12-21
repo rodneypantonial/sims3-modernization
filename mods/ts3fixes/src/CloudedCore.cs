@@ -355,7 +355,7 @@ namespace Ts3Fixes
         {
             if (r != kCloudable) return r;
             if (travelHome || (!householdKnown && homeCapable)) return kHomeUnknownHh;
-            if (householdKnown && householdLot) return kHome;
+            if (householdLot) return householdKnown ? kHome : kHomeUnknownHh;   // unknown: a lot any household holds a deed on (CbHomeGate)
             return kCloudable;
         }
 
@@ -2195,6 +2195,19 @@ namespace Ts3Fixes
                 level = next;
             }
             return ids;
+        }
+        // docs/handoff/gapa2-protest-lights2-1219: the situation props that leave a page-in compare: owned by the lot's protest now, not at
+        // check start (pre; null = unknown, none leave) and not in the mark (null = no mark ids: a new object cannot be in it)
+        // mutant: ["owned at check start leaves too", "&& !pre.ContainsKey(id)", ""]
+        // mutant: ["marked prop leaves too", "&& (mark == null || !mark.Contains(id))", ""]
+        // mutant: ["any new object leaves", "if (owned.ContainsKey(id)", "if (true"]
+        // mutant: ["unknown origin leaves all owned", "|| pre == null) return r;", ") return r;"]
+        public static Dictionary<ulong, bool> SitPropsOut(List<ulong> now, Dictionary<ulong, bool> owned, Dictionary<ulong, bool> pre, List<ulong> mark)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();
+            if (now == null || owned == null || pre == null) return r;
+            foreach (ulong id in now) if (owned.ContainsKey(id) && !pre.ContainsKey(id) && (mark == null || !mark.Contains(id))) r[id] = true;
+            return r;
         }
         // §104 R2: the spawn-set objects leave the parallel id / class / level lists by id; returns how many left (the caller fixes count and census)
         public static int SpawnOut(List<ulong> ids, List<string> classes, List<string> lv, Dictionary<ulong, bool> spawned)

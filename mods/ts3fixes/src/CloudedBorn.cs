@@ -536,7 +536,7 @@ namespace Ts3Fixes
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
-            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
+            sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
             MpReset();   // docs/376 §11.12 GC-11
@@ -744,7 +744,8 @@ namespace Ts3Fixes
             {
                 bool travelHome = CbTravelHome(lot);
                 bool homeCapable = travelHome || lot.IsResidentialLot || lot.IsHouseboatLot();
-                bool hhLot = hh != null && (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId));
+                // household unknown: a lot any household holds a deed on (venue, vacation home, rabbit-hole share) is unknown scope = household (1219)
+                bool hhLot = hh != null ? (lot.Household == hh || hh.LotHome == lot || HhDeedHolds(hh, lot.LotId)) : AnyHhDeedHolds(lot.LotId);
                 int inhabited = lot.Household != null ? CloudedCore.kYes : CloudedCore.kNo;   // §216: only an empty home may be born
                 g = CloudedHomesCore.MarkGate(r, Instantiator.kCloudedHomesAtLoad, hh != null, homeCapable, travelHome, hhLot, inhabited);
                 if (g == CloudedCore.kCloudable) g = CloudedCore.HeldGate(g, CldHeld(lot, hh));
@@ -1635,7 +1636,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; }
+        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1699,6 +1700,8 @@ namespace Ts3Fixes
             // §168: the origin record for CbWbdLateKill (sliced: taken at its start; missing = origin unknown, the strict count rule)
             if (spi) { if (sCbWbdPreAt.TryGetValue(id, out k.WbdPre)) sCbWbdPreAt.Remove(id); }
             else try { k.WbdPre = CbWbdIds(); } catch (Exception) { k.WbdPre = null; }
+            if (spi) { if (sCbSitPreAt.TryGetValue(id, out k.SitPre)) sCbSitPreAt.Remove(id); }   // docs/handoff/gapa2-protest-lights2-1219: the protest's props at check start
+            else k.SitPre = CbSitOwned(LotManager.GetLot(id));
             k.N = CloudedIc.Expect(Lo(id), Hi(id), 0); k.C = CloudedIc.Expect(Lo(id), Hi(id), 1);
             k.W = CloudedIc.Expect(Lo(id), Hi(id), 2); k.Flags = CloudedIc.Expect(Lo(id), Hi(id), 3); k.Defer = CslDeferred(id);
             bool blind = !spi && k.Defer && sCslReader == null;   // before the load: the last page-in drops the reader
@@ -2204,6 +2207,40 @@ namespace Ts3Fixes
             catch (Exception x) { return ":has=threw-" + x.GetType().Name; }
         }
 
+        // docs/handoff/gapa2-protest-lights2-1219 (protestpage MISMATCH): EA's ImprovedProtestSituation.StartImprovedProtest places its
+        // podium, banner and barrels (StoreSetupObjects: mSetupJig, mObjects) on the lot while the check waits. They leave the compare
+        // only when the lot's protest owns them now, did not at check start (SitPre) and the mark does not hold them; count, census
+        // and worth by CbSpawnOut's rule. Returns their classes ("" = none).
+        static readonly System.Reflection.FieldInfo sSitObjects = typeof(Sims3.Gameplay.Situations.ImprovedProtestSituation).GetField("mObjects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        static readonly Dictionary<ulong, Dictionary<ulong, bool>> sCbSitPreAt = new Dictionary<ulong, Dictionary<ulong, bool>>();
+        static Dictionary<ulong, bool> CbSitOwned(Lot lot)
+        {
+            Dictionary<ulong, bool> r = new Dictionary<ulong, bool>();
+            try
+            {
+                Sims3.Gameplay.Situations.ImprovedProtestSituation p = lot != null ? Sims3.Gameplay.Situations.ImprovedProtestSituation.FindProtest(lot) : null;
+                if (p == null) return r;
+                if (p.SetupJig != null) r[p.SetupJig.ObjectId.Value] = true;
+                List<Sims3.Gameplay.Interfaces.IGameObject> objs = sSitObjects != null ? sSitObjects.GetValue(p) as List<Sims3.Gameplay.Interfaces.IGameObject> : null;
+                if (objs != null) foreach (Sims3.Gameplay.Interfaces.IGameObject o in objs) if (o != null) r[o.ObjectId.Value] = true;
+            }
+            catch (Exception x) { DiagLine("cloudedborn: situation-props threw " + x.GetType().Name); return null; }   // null: origin unknown, nothing leaves
+            return r;
+        }
+        static string CbSitProps(Lot lot, CbCheck k, CbLotState st)
+        {
+            if (lot == null || k.SitPre == null) return "";
+            List<ulong> mark; sCiMark.TryGetValue(k.Id, out mark);
+            Dictionary<ulong, bool> drop = CloudedCore.SitPropsOut(st.Ids, CbSitOwned(lot), k.SitPre, mark);
+            if (drop.Count == 0) return "";
+            List<string> names = new List<string>();
+            for (int i = 0; i < st.Ids.Count; i++) if (drop.ContainsKey(st.Ids[i])) names.Add(st.Classes[i]);
+            int spawn = st.Spawn;
+            CbSpawnOut(st, drop);
+            st.Spawn = spawn;   // not a spawn: the left-out / parts lines stay as they were
+            return string.Join(",", names.ToArray());
+        }
+
         static void CbLeftDuringWait(ulong id, CbLotState st)
         {
             List<ulong> ids; List<string> cls, lv;
@@ -2370,6 +2407,7 @@ namespace Ts3Fixes
             CwtPassAdjust(id, st);   // §99: without what EA's dirty arrival pass did to the lot while its check waited
             CbPageInTreeMerged(id, st);   // §120 at a page-in (rerun-open-1209): EA's save-time tree merge ran while this check waited
             CbLeftDuringWait(id, st);   // §167: marked objects a Sim took off the lot while the check waited
+            string sitProps = CbSitProps(lot, k, st);
             int twins = CbSettleKept(lot, id, st.Classes, st.Ids);
             int paired = CbPageInMovieSetPaired(id, st);   // §220.4: after the spot twin rule, so the paired mark id is no layer row there
             SgJudge(k, null, st, paired);   // save guard: judged once, here
@@ -2401,7 +2439,7 @@ namespace Ts3Fixes
                 string lvd = sCbMarkLv.TryGetValue(id, out markLv) ? CloudedCore.LevelDiff(markLv, st.Lv) : "mark classes not in this session";
                 if (markLv != null) CbSumDiff(markLv, st.Lv);
                 CbDiag("cloudedborn: differs lot=0x" + id.ToString("X16") + " rc=" + rc + (rcRow ? " rcrow" : "") + " objects=" + count + "/" + k.N + " outside=" + st.Outside + "/" + markOut + " census " + census.ToString("x8") + "/" + k.C.ToString("x8")
-                    + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes));
+                    + " worth " + worth + "/" + k.W + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " random=" + st.Rand + " simheld=" + st.SimHeld + "/" + st.SimHeldVec + " diff " + (diff.Length > 0 ? diff : "none") + " leveldiff " + (lvd.Length > 0 ? lvd : "none") + " classes " + CloudedCore.ClassList(st.Classes) + (sitProps.Length > 0 ? " situation-props=" + sitProps : ""));
                 CbOowDiag(lot, id);
                 // §145: identity diff of both sources (names every entry); classcount only when identity cannot be read
                 string idl = null;
@@ -2420,7 +2458,7 @@ namespace Ts3Fixes
             }
             if (rc == 0 && ok && !refill) RcBornPassed(id);   // re-cloud D3 baseline: the census now equals the world file's
             CbDiag("cloudedborn: pagein lot=0x" + id.ToString("X16") + " why=" + k.Why + " rc=" + rc + " ms=" + k.Ms.ToString("F1") + " passes=" + k.Passes + " objects=" + count
-                + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs"));
+                + " vanilla=" + k.N + " random=" + st.Rand + (twins > 0 ? " twins=" + twins : "") + (k.ReplayFail > 0 ? " replay-fail=" + k.ReplayFail : "") + " worth=" + worth + " vanilla-worth=" + k.W + " census=" + (rc != 0 ? "none" : refill ? "refill" : ok ? "equal" : "differs") + (sitProps.Length > 0 ? " situation-props=" + sitProps : ""));
             if (k.Held > 0) CbDiag("cloudedborn: prestart-held lot=0x" + id.ToString("X16") + " held=" + k.Held + " started=" + sCbWorldStarted);   // §146
             long pf2 = CbNowUs();
             // §43.6 G6/G7: after the check (world-file state), what vanilla did to these objects while the lot was born
@@ -2438,7 +2476,7 @@ namespace Ts3Fixes
 
         static long CbNowUs() { uint u = SrcNowUs(); sCbClockUs += unchecked(u - sCbLastUs); sCbLastUs = u; return sCbClockUs; }
 
-        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
+        static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t || Ga2Held(id); }   // sGa2Pin: test-only gapa2-pin (CloudedGapsA2.cs), 0 unless a repro armed it
 
         // every born lot (Edit Town) or every vacant one (Play Flow, move dialog, NPC pick), now
         static void CbPageAll(string why, bool vacantOnly, LotManager.LotPredicate structural)
@@ -2775,7 +2813,7 @@ namespace Ts3Fixes
                 ulong id = CloudedIc.Id(i);
                 // a re-clouded lot comes back on a must-load, never by the fill; nor one whose sliced drop is still running (its row is
                 // written before the last slice: preload-ring-sv-1207 c1207r2c, the fill flushed the drop and paged the lot straight back in)
-                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id)) continue;
+                long bo; if ((sCbBackoff.TryGetValue(id, out bo) && fillNow < bo) || RcIsOut(id) || RcSlicing(id) || Ga2Held(id)) continue;
                 Lot lot = LotManager.GetLot(id);
                 float d = lot == null ? float.MaxValue - 1 : CldDist(cam, lot);
                 if (d < bestD) { bestD = d; best = id; }
@@ -2925,6 +2963,7 @@ namespace Ts3Fixes
             if (op == "hhdest") return CaHhDestCheck();   // docs/391 MP-2
             if (op == "hhdest-poll") return CaHhDestPoll();   // the vanilla answer on the whole lot
             if (op == "venuetele" || op == "venuetele-poll") return VnTeleCheck(op == "venuetele-poll");   // docs/370 §43.1 H8 teleport arrival
+            if (op.StartsWith("gapa2-")) return GapsA2Check(op);   // test-only ops of clouding gaps A2 (CloudedGapsA2.cs)
             if (op.StartsWith("savecomplete-")) return ScHarness(op);   // docs/370 §67
             if (op == "desimhome" || op == "desimhomepos") return UdHomeCheck(op == "desimhomepos");   // docs/370 §42: a de-instantiated resident comes home (destination page-in)
             if (op == "desimrefs") return DhCensus();   // docs/handoff/desim-dead-refs-fix-1213.md: destroyed Sims still named by situations and wish timers
@@ -2932,6 +2971,8 @@ namespace Ts3Fixes
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0
             if (op == "farnpc") return UhPlaceNpc();   // docs/385 repro: an eligible NPC on the lot recloud-npc picks
+            if (op == "farnpc-visit") return UhPlaceNpcVisit();
+            if (op == "farview") return UhWakeView();
             if (op == "npchome-fartake" || op == "npchome-fartake-poll") return UhNpcHomeFar(op == "npchome-fartake-poll");   // save-mbx-npchome-sv: far-take every resident of one NPC home (test only)
             // harness (docs/370 §20): force the §17 script spawn on a still-born lot (EA's TrySpawnWeatherStone did not land on one in rerun12).
             // Same shape as EA's: an object made out of the world, placed with FindGoodLocation near a vacant community lot, added to the world.

@@ -74,6 +74,7 @@
 // mutant: ["expectFailSeen ignored", "if (j.expectFailSeen && old.some(", "if (false && old.some("]
 // expectFail: true: a FAIL row is a PASS as expected, a PASS row a FAIL (expectedFail). agentPackage (queue or job): the
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
+// --agent-package <path> sets it on every job without its own (night-plan.ts passes the chain's agent; ignored in vanilla mode).
 // recloudAuto: true keeps the in-play re-cloud trigger (switch cloudedrecloudauto, docs/416) on in this job; every other job (no
 //   recloud-auto: repro step either) sets it off after the counter gate and after each mid-job reload, read back
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
@@ -418,7 +419,8 @@ import { jsonlRows, queueFile, rowTiming, timingText } from './run-verdict.ts';
 import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from './hitch-ab.ts';
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
-import { agentDbProblem, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
+import { agentSlot, pinJobs, restartPinned } from './agent-pin.ts';
+import { agentDbProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
@@ -429,7 +431,7 @@ import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '
 // mutant: ["other queues ignored", "if (others.length) { console.error(`another queue", "if (false) { console.error(`another queue"]
 if (import.meta.main === false) throw new Error('queue.ts is an entry script, not a module: run it with node');
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-  'dry-run': { type: 'boolean' }, 'no-preflight': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, rerun: { type: 'string' }, times: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'stop-on-fail': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
+  'dry-run': { type: 'boolean' }, 'no-preflight': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, from: { type: 'string' }, only: { type: 'string' }, rerun: { type: 'string' }, times: { type: 'string' }, 'self-check': { type: 'boolean' }, 'restore-content': { type: 'boolean' }, 'no-smoke': { type: 'boolean' }, 'agent-package': { type: 'string' }, 'stop-on-fail': { type: 'boolean' }, 'close-spotify': { type: 'boolean' }, port: { type: 'string', default: '47891' },
 } });
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const H = (f: string) => join(ROOT, 'tools', 'harness', f);
@@ -583,7 +585,7 @@ export function ourModsRefusals(j: Job): string[] {
 // launch "direct" (Apex Radiance's launcher path, Boundless Atlas docs/027 B5): the probe starts the game with -worldFile:"<save>.sims3"
 // and cycle.ts --direct only waits for that world. Refused where the job needs the menu or cannot pass the switch.
 export const isDirect = (j: Job) => j.launch === 'direct';
-export function launchRefusals(j: Job, launch = LAUNCH): string[] {
+export function launchRefusals(j: Job, launch = values['self-check'] ? 'direct' : LAUNCH) /* the self-check runs on any edition */: string[] {
   if (j.launch === undefined || j.launch === 'menu') return [];
   if (j.launch !== 'direct') return [`launch must be "direct" or "menu", not ${JSON.stringify(j.launch)}`];
   const out: string[] = [];
@@ -617,7 +619,7 @@ export function vanillaRefusals(j: Job): string[] {
   const out: string[] = [];
   if (j.asi !== 'none') out.push(`asi "${j.asi}" (vanilla jobs say "none")`);
   if (Object.keys(j.ini ?? {}).length) out.push('ini');
-  for (const k of ['fixes', 'fixesBuild', 'fixesPackage', 'fixesRequire', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'earlyGates', 'routingFailFast', 'saveMatrix', 'callSites', 'releaseDefaults'] as const)
+  for (const k of ['agentPackage', 'fixes', 'fixesBuild', 'fixesPackage', 'fixesRequire', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'earlyGates', 'routingFailFast', 'saveMatrix', 'callSites', 'releaseDefaults'] as const)
     if ((j as any)[k] !== undefined) out.push(k);
   for (const k of ['profile', 'routelock', 'worldimage'] as const) if ((j.run as any)[k]) out.push(`run.${k}`);
   return out;
@@ -1864,7 +1866,10 @@ export function loadCrashError(error: string | null | undefined, crash: string):
 // stop rule after a job: same job crashed twice (earlier rows count), or this and the previous job both crashed
 // 2026-12-05: a setup error before the game started (pinned file or build/ unreachable, ENOENT on copyfile) is the harness's, not the job's:
 // the row is VOID (harness) and the queue stops, instead of failing every later job in 0 min.
-export const harnessSetupError = (error: string | null | undefined, launched: boolean): boolean => !launched && !!error && /refused before touching the game|ENOENT|EPERM.*copyfile|copyfile|junction/i.test(error);
+// a reload's pin refusal comes after a launch, but the wrong agent never ran: VOID too
+export const harnessSetupError = (error: string | null | undefined, launched: boolean): boolean => !!error && /agentPackage pin .*refused before touching the game/.test(error) || !launched && !!error && /refused before touching the game|ENOENT|EPERM.*copyfile|copyfile|junction/i.test(error);
+// the agentPackage refusal of cycle.ts in the job's error; ^Error: because Node prints the throwing source line first
+export const pinWhy = (out: string): string => { const m = /^Error: (agentPackage pin [^\r\n]*)/m.exec(out); return m ? `: ${m[1]}` : ''; };
 // docs/236 (2026-12-09): the launch refusal when another user holds the console (ts3probe.py NO_DISPLAY) is VOID (no data, rerun), never FAIL
 export const consoleRefusal = (error: string | null | undefined): boolean => !!error && /no display for D3D/.test(error);
 const consoleCheck = () => { const sc = spawnSync('python', [join(ROOT, 'tools', 'probe', 'ts3probe.py'), 'session-check'], { windowsHide: true, encoding: 'utf8', timeout: 30000 }), o = sc.stdout.split(/\r?\n/); return { line: o[0], why: sc.status === 3 ? o[1] : null }; };
@@ -1984,6 +1989,11 @@ if (values['self-check']) {
     assert.deepEqual(preflightProblems([mk({ asi: 'tested' })], o('/main', new Set(have))), [], 'tested asi is not a path');
     assert.ok(consoleRefusal('session disconnected from console (another user is active); no display for D3D; refused before the game started') && !consoleRefusal('world load: nothing moved') && !consoleRefusal(null), 'console refusal = VOID, no queue stop');
     assert.ok(harnessSetupError("ENOENT: no such file or directory, copyfile 'a' -> 'b'", false) && harnessSetupError('asi missing: x (refused before touching the game)', false) && !harnessSetupError('ENOENT x', true) && !harnessSetupError('world load: nothing moved', false), 'harness setup error = VOID + stop');
+    { const uncaught = (code: string) => spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `import { agentRebuild } from ${JSON.stringify(new URL('../builds.ts', import.meta.url).href)}; ${code}`], { windowsHide: true, encoding: 'utf8' }).stderr;
+      const why = pinWhy(uncaught(`agentRebuild('${'87'.repeat(32)}', '${'fe'.repeat(32)}', undefined)`));
+      assert.equal(why, ': agentPackage pin 878787878787, but the ts3agent.package to run is fefefefefefe (refused before touching the game)', 'pinWhy on real uncaught output, not the source line');
+      assert.equal(pinWhy(uncaught(`throw new Error('no agentPackage pin here')`)), '', 'another uncaught error is not a pin refusal');
+      for (const l of [false, true]) assert.ok(harnessSetupError(`reload: cycle.ts --restart exit 1${why}`, l), 'pin refusal = VOID + stop, also at a reload'); }
     { // heal: build/ created, dangling link relinked, real dir / foreign link refused
       const ex = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok', '/main/wt/game-copy', '/main/wt/game-copy/ts3native.asi.ok']), dirs: string[] = [], logs: string[] = [];
       const h = (kind: 'none' | 'link' | 'other', real = '/main/game-copy') => ({ ...o('/main/wt', ex), kind: () => kind, real: (p: string) => norm(p) === '/main/game-copy' ? '/main/game-copy' : real, unlink: () => {}, mkdir: (p: string) => { dirs.push(norm(p)); }, log: (m: string) => logs.push(m) });
@@ -2462,6 +2472,7 @@ if (values['self-check']) {
     assert.throws(() => aj({ apexLogForbid: { 'On at': 0 }, regexCases: { 'On at': { match: ['x'], noMatch: ['y'] } } }), /does not match/);
     assert.equal(aj({ apexLogRequire: { 'On at': 1 }, regexCases: { 'On at': { match: [on], noMatch: ['Index built'] } } }).length, 1);
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', apexLogForbid: { x: 0 } })[0]), ['apexLogForbid']);
+    assert.deepEqual(vanillaRefusals(aj({ asi: 'none', agentPackage: 'game-copy/ts3agent.package.t' })[0]), ['agentPackage']);
   }
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
@@ -3461,6 +3472,8 @@ if (VANILLA) {
   process.env.TS3_VANILLA = '1';
   const bad = all.flatMap(j => vanillaRefusals(j).map(r => `${j.id}: ${r}`));
   if (bad.length) { console.error(`vanilla mode: these need ts3native or ts3fixes: ${bad.join('; ')}`); process.exit(2); }
+} else if (values['agent-package'] !== undefined) { // a vanilla start installs no agent
+  try { pinJobs(all, values['agent-package'], p => existsSync(resolve(ROOT, p))); } catch (e) { console.error(`refusing to start: ${(e as Error).message}`); process.exit(2); }
 }
 const noOurs = (j: Job) => VANILLA || j.ourMods === false; // no asi, ini, ts3native.log or ts3fixes in this job's game start
 // --from / --only over `all`; run again after a rewindGroupBySave reorder, so --from resumes the grouped order
@@ -3730,8 +3743,9 @@ const smoke = values['no-smoke'] || timingMinutes(jobs) <= SMOKE_OVER_MIN ? null
 const smokeHeavy = smoke ? [...jobs.filter(isTimingJob), smoke].flatMap(j => heavyTools(j, readFileSync(REPO_INI, 'utf8')).map(t => `${j.id}: ${t}`)) : [];
 let harnessCommit = '';
 try { harnessCommit = execFileSync('git', ['-C', ROOT, 'log', '-1', '--format=%H', '--', 'tools/harness'], { windowsHide: true }).toString().trim(); } catch { /* not a repo */ }
+const smokeAgent: string | undefined = VANILLA ? undefined : smoke?.agentPackage ?? queueJson.agentPackage ?? values['agent-package']; // a declared smoke has no pin of its own
 // shortcut: uncommitted harness edits do not change the key, upgrade if smoke runs from a dirty tree ever matter
-const smokeKey = smoke ? createHash('sha256').update(readFileSync(resolve(file))).update(existsSync(asiPath(smoke)) ? readFileSync(asiPath(smoke)) : 'no asi').update(harnessCommit).digest('hex') : '';
+const smokeKey = smoke ? createHash('sha256').update(readFileSync(resolve(file))).update(existsSync(asiPath(smoke)) ? readFileSync(asiPath(smoke)) : 'no asi').update(smokeAgent ? sha(resolve(ROOT, smokeAgent)) : 'no agent').update(harnessCommit).digest('hex') : '';
 const SMOKE_CACHE = join(OUT, 'smoke-cache.json');
 const smokeCache: Record<string, { at: string }> = (() => { try { return JSON.parse(readFileSync(SMOKE_CACHE, 'utf8')); } catch { return {}; } })();
 const smokeLine = smoke ? `measurement smoke ${smoke.id} (${smoke.run.profile!.minutes} min) before ${timingMinutes(jobs)} timing minutes${smokeCache[smokeKey] ? `: passed ${smokeCache[smokeKey].at}, skipped` : ''}${smokeHeavy.length ? `; heavy tools on, the queue would stop: ${smokeHeavy.join(', ')}` : ''}`
@@ -3879,7 +3893,7 @@ if (smoke) {
     mkdirSync(OUT, { recursive: true });
     writeFileSync(qf, JSON.stringify({ ...queueLevel, jobs: [smoke] }, null, 1));
     await waitHold(log); // crash-triage build running (hold.ts): no smoke until it is done
-    const code = await new Promise<number | null>(res => track(spawn(process.execPath, [import.meta.filename, qf, '--no-smoke', '--port', values.port!],
+    const code = await new Promise<number | null>(res => track(spawn(process.execPath, [import.meta.filename, qf, '--no-smoke', '--port', values.port!, ...(values['agent-package'] ? ['--agent-package', values['agent-package']] : [])],
       { windowsHide: true, cwd: ROOT, stdio: 'inherit', env: { ...process.env, TS3_SMOKE_PARENT: String(process.pid) } })).on('exit', c => res(c)));
     const qj = queueFile(name, undefined, OUT), row = qj ? jsonlRows(qj).filter(r => r.job === smoke.id || r.job === `${smoke.id}-rerun`).at(-1) ?? null : null;
     const p: any = smoke.run.profile, read = (f: string) => { try { return readFileSync(f, 'latin1'); } catch { return ''; } };
@@ -4073,8 +4087,6 @@ function run(cmd: string, args: string[], logFile: string, deadline: number, onL
 // they get 15 min, not the job deadline (default 60 min)
 const noGameDeadline = (deadline: number) => Math.min(deadline, Date.now() + 15 * 60000);
 // plannedEnd: the deadline is the end of the test (soak/routelock watchdog run for N min): no 2 GB hang dump of a healthy game (Round 6: every soak wrote one)
-// the agentPackage refusal of cycle.ts in the job's error, not only in its log file
-const pinWhy = (out: string) => { const m = /agentPackage pin [^\r\n]*/.exec(out); return m ? `: ${m[0]}` : ''; };
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void, plannedEnd = false) => run(process.execPath, args, logFile, deadline, onLine, plannedEnd);
 
 async function closeGame(probePid?: number) {
@@ -4179,24 +4191,11 @@ appendFileSync(md, `\n## ${new Date().toISOString().slice(0, 16)} UTC, build ${b
 // keep what Bin had, to restore the ini and fall back for the asi at the end
 const BEFORE = join(OUT, 'bin-before');
 // agentPackage (night run 11-24: the chain guessed the agent per queue): build/ts3agent.package is set from this file before the game
-// starts (cycle.ts installs build/ into Mods and keeps a package copied over its own build), sha read back; the file found at the
-// first install goes back at the queue end
+// starts (cycle.ts installs build/ into Mods and keeps a package copied over its own build), sha read back; the file found
+// before the pin goes back at the next job without agentPackage and at the queue end (agent-pin.ts agentSlot)
 const AGENT_PKG = join(ROOT, 'build', 'ts3agent.package'), AGENT_BAK = join(OUT, 'agent-before.package');
-let agentSaved = false;
-function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex')); }  // a function: the dry run calls it above this line
-function installAgent(src: string): string {
-  const p = resolve(ROOT, src);
-  if (!existsSync(p)) throw new Error(`agentPackage missing: ${src} (refused before touching the game)`);
-  const dbp = agentDb(src);
-  if (dbp.refuse) throw new Error(`agentPackage ${src} ${dbp.text} (refused before touching the game)`);
-  if (dbp.text) console.log(`WARN: agentPackage ${src} ${dbp.text}`);
-  if (!agentSaved && existsSync(AGENT_PKG)) { copyFileSync(AGENT_PKG, AGENT_BAK); agentSaved = true; }
-  mkdirSync(join(ROOT, 'build'), { recursive: true }); // a fresh worktree has no build/ (2026-12-04: ENOENT stopped a queue at its first job)
-  if (sha(AGENT_PKG) !== sha(p)) copyFileSync(p, AGENT_PKG);
-  if (sha(AGENT_PKG) !== sha(p)) throw new Error(`agentPackage ${src}: build/ts3agent.package read-back differs`);
-  process.env.TS3_AGENT_PIN = createHash('sha256').update(readFileSync(p)).digest('hex'); // cycle.ts: no rebuild, installed file checked
-  return sha(p);
-}
+function agentDb(src: string) { return agentDbProblem(loadDb(), src, createHash('sha256').update(readFileSync(resolve(ROOT, src))).digest('hex'), isGateQueue(file, queueJson)); }  // a function: the dry run calls it above this line
+const agentPkg = agentSlot({ root: ROOT, pkg: AGENT_PKG, bak: AGENT_BAK, db: loadDb, strict: isGateQueue(file, queueJson) });
 // Mods/Packages ts3fixes/ts3agent/ts3-nointro at queue start (mods-restore.ts), put back at the end like the Bin pair
 const MODS_BEFORE = join(OUT, 'mods-before'), MODS_PKGS = join(USER, 'Mods', 'Packages');
 // player baseline guard: the whole queue, not in a smoke child (its parent holds the record); TS3_PLAYER_GUARD=0 = off (chain.ts sets it:
@@ -4382,12 +4381,13 @@ async function cycleSave(j: Job, file: string, logFile: string, deadline: number
   log(`${j.id}: launch direct ok: ${file} in world ${p.s} s after launch`);
   return r;
 }
+const restartCycle = (j: Job, logFile: string, deadline: number) => restartPinned(j.agentPackage && resolve(ROOT, j.agentPackage), () => node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline)));
 // a reload inside a job (drift or a failed repro between profile.repros): close, restart, the job's asi and ini again, load
 async function reloadGame(j: Job, logFile: string, deadline: number, why: string) {
   log(`${j.id}: reload (${why})`);
   await rwDrop();
   await closeGame(probe?.pid); stopPin();
-  const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+  const rr = await restartCycle(j, logFile, deadline);
   if (rr.code !== 0) throw new Error(`reload: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
   copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build
   writeFileSync(join(BIN, 'ts3native.ini'), mergeIni(baseIni(j), jobIni(j)));
@@ -4580,7 +4580,6 @@ for (const [n, j] of jobs.entries()) {
   let closedByUs = false;
   const closeLost = () => { closedByUs = gameRunning(); return closeGame(probe?.pid); };
   const logFile = join(OUT, `${queueName}-${date}-${j.id}.log`), logOff = existsSync(logFile) ? statSync(logFile).size : 0;
-  process.env.TS3_AGENT_PIN = ''; // set below from agentPackage; every cycle.ts --restart of the job reads it
   process.env.TS3_AGENT_ARM = (j as any).agentArm ?? ''; // agentArm: agent command cycle.ts sends with {arm:true} before load_save
   process.env.TS3_HANG_DIR = join(OUT, `${profileTag(j)}-hang`); // children capture a hung game here before the kill (game-alive.ts captureHang)
   const sections = [...new Set(Object.keys(j.ini ?? {}).map(k => k.split('.')[0]))];
@@ -4644,7 +4643,10 @@ for (const [n, j] of jobs.entries()) {
     if (j.ccSet && !ccSetReady(j.ccSet)) throw new Error(`ccSet missing or empty: ${[j.ccSet].flat().join(' + ')} (make it with tools/cc-gen.ts; refused before touching the game)`);
     if (j.ccLots && !(existsSync(join(ROOT, j.ccLots)) && lotFiles(join(ROOT, j.ccLots)).length)) throw new Error(`ccLots missing or empty: ${j.ccLots} (make it with tools/cc-lot-gen.ts; refused before touching the game)`);
     if (j.modSet && !ccSetReady(j.modSet)) throw new Error(`modSet missing or empty: ${j.modSet} (build it with tools/mod-set.ts build; refused before touching the game)`);
-    if (j.agentPackage && !values['dry-run']) log(`${j.id}: agentPackage ${j.agentPackage} (${installAgent(j.agentPackage)}) in build/ts3agent.package`);
+    if (!values['dry-run']) {
+      if (j.agentPackage) log(`${j.id}: agentPackage ${j.agentPackage} (${agentPkg.install(j.agentPackage).slice(0, 12)}) in build/ts3agent.package`);
+      else { const l = agentPkg.release(); if (l) log(`${j.id}: ${l}`); }
+    }
     if (!reused) { // ---- game start and load (indent kept: the pre-docs/170 body)
     if (j.run.worldimage && !existsSync(String(jobIni(j)!['WorldImage.Helper']))) throw new Error(`worldimage helper missing: ${jobIni(j)!['WorldImage.Helper']} (build: native\\worldimage\\build.cmd; refused before touching the game)`);
     if (staleAsi(j)) console.log(`${stamp()} queue: WARN ${staleAsi(j)} (tested = newest master set in builds.json)`);
@@ -4710,7 +4712,7 @@ for (const [n, j] of jobs.entries()) {
       row.atlasSet = { set: j.atlasSet.set, copied: p.copy.length, same: p.same.length };
       log(`${j.id}: atlasSet ${j.atlasSet.set}: ${p.copy.length} files installed, ${p.same.length} already there`);
     }
-    const r0 = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+    const r0 = await restartCycle(j, logFile, deadline);
     if (r0.code !== 0) throw new Error(`cycle.ts --restart exit ${r0.code}${pinWhy(r0.out)}`);
     if (VANILLA) { // read back before the game starts; a miss FAILs the job here (H-fault #4)
       const vp = vanillaProblems(vanillaSpec());
@@ -5045,7 +5047,7 @@ for (const [n, j] of jobs.entries()) {
           if (!name) throw new Error(`reload: no ${side} save in reload-pending.json`);
           log(`${j.id}: reload ${side.toUpperCase()}: restart, load ${name}, save-matrix.ts --reload-check`);
           await closeGame(probe?.pid);
-          const rr = await node([H('cycle.ts'), '--restart'], logFile, noGameDeadline(deadline));
+          const rr = await restartCycle(j, logFile, deadline);
           if (rr.code !== 0) throw new Error(`reload ${side}: cycle.ts --restart exit ${rr.code}${pinWhy(rr.out)}`);
           installFixesPackage(j); // --restart installs build/ts3fixes.package; a pinned job's package again
           copyFileSync(asiPath(j), join(BIN, 'ts3native.asi')); // --restart installs the source build; the job's asi and ini again
@@ -5452,7 +5454,7 @@ if (PLAYER_GUARD && playerHeld) {
   if (gameRunning()) await closeGame();
   try { const r = playerRestore(); log(r.line); log(playerCheckLine()); if (r.problems.length || r.diffs.length) exitCode = 1; } catch (e) { log(`RESTORE FAILED: player baseline: ${(e as Error).message} (node tools/harness/player-baseline.ts restore)`); exitCode = 1; }
 }
-if (agentSaved) try { copyFileSync(AGENT_BAK, AGENT_PKG); log(`agentPackage: build/ts3agent.package put back (${sha(AGENT_PKG)})`); } catch (e) { log(`RESTORE FAILED: build/ts3agent.package (copy in ${AGENT_BAK}): ${(e as Error).message}`); exitCode = 1; }
+try { const l = agentPkg.release(); if (l) log(l); } catch (e) { log(`RESTORE FAILED: build/ts3agent.package (copy in ${AGENT_BAK}): ${(e as Error).message}`); exitCode = 1; }
 for (const b of ledgerBlocks) appendFileSync(md, b);
 { const ab = abSummary(armRuns); if (ab.length) appendFileSync(md, `\nA/B summary of this run (sim ms/s = script + route + animPose + locomotion, arm-ms.ts; hitches per 10 min over the same arms, hitch-ab.ts):\n\n${ab.map(l => `- ${l}`).join('\n')}\n`); }
 if (rwGroups.size && !values['dry-run']) { const l = rewindSummary({ ...rwRun, groups: new Set(rwGroups.values()).size, members: rwGroups.size, jobs: jobs.length }); log(l); appendFileSync(md, `\n${l}\n`); }

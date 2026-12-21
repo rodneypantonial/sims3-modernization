@@ -111,6 +111,8 @@ namespace Ts3Fixes
             if (ids != null) foreach (string s in Live) if (CloudedSaveGuardCore.Id(s, out v)) ids.Add(v);
             return new List<string>(Live);
         }
+        static readonly List<ulong> Fruit = new List<ulong>();   // RcRandom: plant fruit the page-in made anew
+        static bool RcRandom(ulong o) { return Fruit.Contains(o); }
         static Dictionary<ulong, bool> HsSkip(ulong id) { return Sail; }
         static List<ulong> CbTreeMergedIds(ulong lot, List<ulong> saved, List<ulong> now, List<ulong> twins) { return saved.FindAll(Merged.Contains); }
         static List<ulong> CbStationsNow(ulong id, List<ulong> want, List<ulong> ids, List<ulong> drop) { drop.AddRange(Drop); return StationNull ? null : new List<ulong>(); }
@@ -175,6 +177,14 @@ namespace Ts3Fixes
             Ok(CloudedSaveGuardCore.Refuses(true, false, false, false, false) && !CloudedSaveGuardCore.Refuses(false, false, false, false, true) && !CloudedSaveGuardCore.Refuses(true, true, false, false, true) && CloudedSaveGuardCore.Refuses(true, false, true, false, true), "refuses");
             Ok(CloudedSaveGuardCore.Refuses(true, false, true, false, false) && !CloudedSaveGuardCore.Refuses(true, false, true, true, true) && !CloudedSaveGuardCore.Refuses(true, false, true, true, false) && !CloudedSaveGuardCore.Refuses(true, true, true, false, false), "household or unknown scope: checked, refused once, never for good, travel only logs");
             Ok(!CloudedSaveGuardCore.NoScriptRefuses(true, CloudedSaveGuardCore.kGame, false) && !CloudedSaveGuardCore.NoScriptRefuses(true, CloudedSaveGuardCore.kBackground, false) && CloudedSaveGuardCore.NoScriptRefuses(false, CloudedSaveGuardCore.kGame, false) && !CloudedSaveGuardCore.NoScriptRefuses(false, CloudedSaveGuardCore.kGame, true), "no scripts: a travel save or town move (ignored) is never refused, a player save that has not asked is");
+            {   // record skip: several short lots, one refusal in all
+                List<ulong> ids = new List<ulong>(); ids.Add(1); ids.Add(2); ids.Add(3);
+                Dictionary<ulong, int> ask = new Dictionary<ulong, int>();
+                CloudedSaveGuardCore.AskedTogether(ids, ask);
+                bool none = ask.Count == 0;   // nobody asked yet: the first save asks once for all
+                ask[2] = 5; CloudedSaveGuardCore.AskedTogether(ids, ask);
+                Ok(none && ask.Count == 3 && ask[1] == 0 && ask[3] == 0 && ask[2] == 5, "record skip: one refusal for all short lots, later ones count as asked");
+            }
             Ok(!CloudedSaveGuardCore.Refuses(true, false, false, true, false) && CloudedSaveGuardCore.Refuses(true, false, false, true, true), "asked before: only the setting refuses again");
             Ok(CloudedSaveGuardCore.Kind(Ls("A.B", "Sims3.Gameplay.Visa.MovingWorldUtil.SaveGameForWorldMove")) == CloudedSaveGuardCore.kMove && CloudedSaveGuardCore.Kind(Ls("X.Passport.SaveWhenModalExits")) == CloudedSaveGuardCore.kBackground
                 && CloudedSaveGuardCore.Kind(Ls("Sims3.Gameplay.Core.AutoSave.Simulate")) == CloudedSaveGuardCore.kBackground && CloudedSaveGuardCore.Kind(Ls("A.B")) == "save", "kind");
@@ -372,6 +382,8 @@ namespace Ts3Fixes
             Ok(sSgShort.Count == 0 && !Logged("doubled"), "beside: all there");
             Live = new List<string>(src); Live.Add(L(30, "A")); SgJudge(K(10, 3), src, null, 0);
             Ok(sSgShort.Count == 1 && Logged("doubled=1 beside=1 first " + L(30, "A")) && SgRefuse(false, "save") && Logged("beside-lost=1"), "beside: lost and doubled");
+            Reset(); Live = Ls(L(20, "Stone")); SgBesideNote(10); Live = new List<string>(src); Live.Add(L(20, "Stone")); Live.Add(L(31, "A")); Fruit.Add(31); SgJudge(K(10, 3), src, null, 0);
+            Ok(!Logged("doubled"), "beside: a plant's new fruit is not doubled"); Fruit.Clear();
             Reset(); Live = Ls(L(20, "Stone"), L(21, "Rock")); SgBesideNote(10); Live = new List<string>(src); Live.Add(L(21, "Rock")); SgJudge(K(10, 3), src, null, 0);
             Live = Ls(L(1, "A"), L(2, "B"), L(3, "C"), L(20, "Stone")); Ok(!SgRefuse(false, "save"), "beside: what left later never refuses");
             Reset(); Live = Ls(L(20, "Stone")); SgBesideNote(10); Live = Ls(L(1, "A"), L(20, "Stone")); SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 1, "beside there, page short");

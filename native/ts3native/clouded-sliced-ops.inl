@@ -25,6 +25,7 @@ struct ClSlLoad {
 static ClSlLoad g_clSlL;
 static bool g_clSlOn, g_clSlBad;
 static ClU64 ClSlInFlight() { return g_clSlL.on ? g_clSlL.id : 0; }
+static bool ClSlRcUnread(ClU64 id) { return id && !g_clSlL.on && g_clSlL.rcReady && g_clSlL.id == id; }
 static LONG g_clSlLogN[6];  // per log code: first 5 lines, then counted only (Verbose logs all)
 enum { CL_SLL_BEGIN, CL_SLL_DONE, CL_SLL_FLUSH, CL_SLL_REFUSED, CL_SLL_CREATEFAIL, CL_SLL_VT };
 // begin / done / create-fail: every line (one per page-in or failed record); docs/384 §15.2: with 5 per session a born fill
@@ -86,11 +87,11 @@ static DWORD ClSlServeEa(int kind, const DWORD* a) {  // on the main fiber: the 
             Log("sliced-pagein: lot vtable copy not installed lot=0x%016I64X (tail +0x30 on the fiber)", g_clSlL.id);
         return r;
     case CL_SL_CREATE:
-        skipped = g_clBesideN;
+        skipped = g_clBesideN + g_rkStepN;  // §57.9: a RecordSkip step-over is no failure either
         r = ClCreateBody(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11]);
         if (r) ClSlHide(a[3], a[4]);
         ClSlStressCollect();  // [Clouded] SlicedGcStress: a collection with the fiber dormant (its stack and spilled registers pushed)
-        if (!r && g_clBesideN == skipped) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
+        if (!r && g_clBesideN + g_rkStepN == skipped) {  // EA's missing-object Send 0x7E44AD3 then runs on the fiber (docs/384 §15.1: native handler 0x835300): counted
             InterlockedIncrement(&ts3native_counters.spCreateFailFiber);
             if (ClSlLogOk(CL_SLL_CREATEFAIL)) ClCreateFailLog("sliced-pagein: create-fail-msg-on-fiber", g_clSlL.id, a[0], a[3], a[4], a[10]);
         }

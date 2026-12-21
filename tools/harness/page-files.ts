@@ -86,11 +86,12 @@ export function pageFilesStep(user: string, args: { op?: string; world?: string;
     const a = args ?? {};
     if (a.op === 'defer-guid') return { ok: true, result: deferGuid(user, String(a.world ?? ''), since) };
     if (a.op === 'mark') {
-      const lot = String(a.lot ?? '').replace(/^0x/i, '').toLowerCase(), world = String(a.world ?? '');
-      if (!WORLD.test(world) || !GUID.test(lot)) throw new Error(`page_files: bad world or lot ${JSON.stringify([a.world, a.lot])}`);
-      const root = join(cloudedRoot(user), world);
-      const hit = (existsSync(root) ? readdirSync(root) : []).filter(g => GUID.test(g) && readdirSync(join(root, g)).some(f => f.startsWith(`page.${lot}.`) && f.endsWith('.pkg') && statSync(join(root, g, f)).mtimeMs >= since));
-      if (hit.length !== 1) throw new Error(`page_files: ${hit.length} game folders under ${world} hold a new page of ${lot} (want 1)`);
+      // no lot: any lot's new page marks the folder (a repro whose own lot's page is still pending, e.g. the ep-venue save)
+      const lot = a.lot == null ? '' : String(a.lot).replace(/^0x/i, '').toLowerCase(), world = String(a.world ?? '');
+      if (!WORLD.test(world) || (lot && !GUID.test(lot))) throw new Error(`page_files: bad world or lot ${JSON.stringify([a.world, a.lot])}`);
+      const root = join(cloudedRoot(user), world), pre = lot ? `page.${lot}.` : 'page.';
+      const hit = (existsSync(root) ? readdirSync(root) : []).filter(g => GUID.test(g) && readdirSync(join(root, g)).some(f => f.startsWith(pre) && f.endsWith('.pkg') && statSync(join(root, g, f)).mtimeMs >= since));
+      if (hit.length !== 1) throw new Error(`page_files: ${hit.length} game folders under ${world} hold a new page of ${lot || 'any lot'} (want 1)`);
       pageDir(user, world, hit[0]);
       m.world = world; m.guid = hit[0];
       return { ok: true, result: `pagefiles mark ${world} files=${readdirSync(join(root, hit[0])).length}` };
@@ -120,6 +121,9 @@ if (process.argv[1]?.endsWith('page-files.ts') && process.argv[2] === '--self-te
     for (const world of ['..', '../x', 'Sunset Valley', '']) assert.equal(step({ op: 'mark', world, lot }).ok, false, world);
     assert.equal(step({ op: 'mark', world: 'SunsetValley', lot: '../x' }).ok, false);
     assert.match(step({ op: 'mark', world: 'Riverview', lot }).error!, /0 game folders/);
+    assert.match(step({ op: 'mark', world: 'SunsetValley', lot: '0x7D6F001A00D62480' }).error!, /0 game folders/, 'named lot without a page');
+    assert.equal(step({ op: 'mark', world: 'SunsetValley' }).result, 'pagefiles mark SunsetValley files=2', 'no lot: any new page');
+    assert.match(step({ op: 'mark', world: 'Riverview' }).error!, /0 game folders .* any lot/, 'no lot, no new page: hollow');
     assert.equal(step({ op: 'mark', world: 'SunsetValley', lot: '0x6C11001CBF267060' }).result, 'pagefiles mark SunsetValley files=2');
     assert.equal(m.guid, g);
     for (const bad of [{ world: '..', guid: g }, { world: 'SunsetValley', guid: '..' }, { world: 'SunsetValley', guid: `${g}x` }]) assert.match(pageFilesStep(u, { op: 'away' }, bad, since).error!, /refused path/);

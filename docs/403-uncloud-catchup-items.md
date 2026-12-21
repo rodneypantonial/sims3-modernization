@@ -263,3 +263,24 @@ lot actor's traits [verified]. No row writes our data to a save.
 `clouded-catchup:` line on every page-in, `scriptErrorsMax: 0`, household untouched (the sweep's household check), no `threw=`.
 Dry-run only, NOT RUN, NOT CHAINED. Families fire only where such objects sit on a clouded lot, so 9330-9332 may stay 0 on SV:
 a zero is "not reached", not a FAIL; a forced repro needs a placement op per item (not built).
+
+## 5. Clouding gaps A2, B1, B2: test ops and repros (2026-12-19, `test/clouding-gaps-lenovo-1219`, built, NOT RUN)
+
+Scope: harness-only ops and repros that prove existing OFF switches (kCloudedTimeStatue, kCloudedHolidayLights, kCloudedProtestPage, kUnloadDesimFarBlock/Wake, kFarSimOccult, generic catch-up families, HomesAtLoad, record skip). No new behaviour switch and no game path change: every added C# entry point (`gapa2-*` in CloudedGapsA2.cs, `catchupplace:<item>` in CloudedCatchUpCoop.cs, `farnpc-visit` / `farview` in FarTake.cs, agent `pick_lot` and the `household:N` Sim form) is reached only by a harness `cloudedborn` / reflect call. Lane notes: docs/handoff/clouding-gaps-a2-1219.md, -b-1219.md, -b2-1219.md, -lenovo-1219.md.
+
+Household: `CpPlace` refuses a household lot; `farnpc-visit` moves only Sims passing `UhEligible` (`UdPlayer` excluded, `FxDescScope == Other`, so unknown scope never moves) and `TownieUnseen` [verified, read in FarTake.cs]; `pick_lot` is read-only.
+
+Pre-mortem (how this fails in game):
+- A repro passes hollow: a precondition is missing (no lit NPC home, no occult NPC, no community lot) and the step reads PASS. Guard: every such step has a `hollow` text, the waits are sim-clock progress polls, not `sameMaxS` (which drops the hollow text).
+- A regex matches the wrong owner line: the gapa2 ops answer `gapa2: ...`, only the DiagLine has `cloudedborn: ` [verified, CloudedGapsA2.cs]; the generic-producers cap check accepts only the exact caps.
+- `gapb2-recordskip` false FAIL when the keep gate owns the create site: accepts `record skip` or `born keep objects`; `SKIP` still fails.
+- Test op mutates a household Sim or lot: blocked by the predicates above.
+- Old queues run against the rewritten repros: the 7 old queues are archived (docs/data/queue-archive-2026-12-19.md).
+
+Static review: done per lane by Duet (PR #3 hollow reviews, A2 @da1a58236a, B1 @787ce91bf) and Redemptor (B2); `TimePortal.TrySpawnTimePortal` is `public static void` with no parameters and `ImprovedProtestSituation.Create` reaches the hooked `StartImprovedProtest.Run` through EA's alarm [verified, read in the decompiled game scripts, see the A2 handoff]. Open, not fixed: producer cap one-shot alarm (CloudedCatchUpCoop.cs `CpPlace`), see the Lenovo handoff point 1.
+
+## gapa2-timestatue-1220 (2026-12-20, bugfix/gapa2-timestatue-1220, harness only, no code change)
+Rerun2 verdict for `clouded-gapa2-statue-ol`: hollow repro plus verify timing race (verify read raced the EA build), NOT our bug. Fix: all verify/build reads poll `verify` until `differs 0`; trip 2 forces a born statue lot (recloud lot 0x5DE50055482D9E50, test-only `reflect_set Ts3Fixes.Fixes.sCtsBorn = null`, forced `build`, log_match `pass served=[1-9]`, hollow if recloud refused or born-lots=0); 6 regexCases. Queue `tools/harness/queues/clouding-gap-a2-timestatue-1220.json`; handoff `docs/handoff/gapa2-timestatue-1220.md`.
+
+## gapa2-protest-lights4-1220 (2026-12-20, bugfix/gapa2-protest-lights4-1220)
+Rerun3 verdicts: `gapa2-holidaylights` FAIL was a harness bug (log_match drops the `ts3fixes: ` prefix, the until regex required it: now optional, 3 sites + regexCases); `gapa2-protestpage` HOLLOW because the protest lot pin was missing. The pin commits 0744d6d06..f6dad52fb lived only on the never-merged gapa2-rerun-1219 lane (not a merge drop); ported (`sGa2Pin`, ops `gapa2-pin:`/`gapa2-unpin`, `CbBackedOff`/fill scan `Ga2Held`, unpin at protest start). Build `ts3fixes.package.gapa2-protest-lights4-1220-ea169` sha256 fbc3555e949b. Queue `tools/harness/queues/clouding-gap-a2-rerun4-1220.json` (new logRequire: unpin line); handoff `docs/handoff/gapa2-protest-lights4-1220.md`.

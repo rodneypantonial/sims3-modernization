@@ -194,6 +194,7 @@ tools/selftest/savecleanup/run.ts
 tools/selftest/saveguard/run.ts TIMING
 tools/selftest/travelhold/run.ts SLOW
 tools/selftest/savercount/run.ts
+tools/selftest/situationclear/run.ts
 tools/selftest/screenfit/run.ts
 tools/selftest/seasonimposter/run.ts
 tools/selftest/seatclash/run.ts
@@ -269,6 +270,7 @@ tools/default-branch.ts SLOW
 tools/exe-addr-map.ts SLOW
 tools/exe-port-diff.ts SLOW
 tools/harness/age-report.ts SLOW
+tools/harness/agent-pin.ts SLOW
 tools/harness/arm-ms.ts SLOW
 tools/harness/atlas-set.ts SLOW
 tools/harness/backup-docs.ts SLOW
@@ -317,6 +319,7 @@ tools/harness/proof-chart.ts SLOW
 tools/harness/quiet-window.ts SLOW
 tools/harness/read-chain.ts SLOW
 tools/harness/recloud-all.ts SLOW
+tools/harness/recloud-free.ts
 tools/harness/regex-intersect.ts SLOW
 tools/harness/release-numbers.ts SLOW
 tools/harness/repin.ts SLOW
@@ -697,6 +700,7 @@ tools/saved-hook-names.ts PURE
 tools/harness/save-names.ts PURE
 tools/harness/save-removal-verdict.ts PURE
 tools/harness/save-stackmap-verdict.ts PURE
+tools/harness/tiers.ts PURE
 tools/harness/walk-target.ts PURE
 tools/selftest/savedlanding/run.ts PURE
 tools/selftest/ssremap/run.ts PURE
@@ -764,3 +768,5 @@ tools/selftest/worldquitreset/run.ts PURE
 tools/harness/sweep-venues.ts PURE
 tools/harness/sweep-hhaway.ts PURE
 tools/selftest/slottake/run.ts PURE
+tools/selftest/farawayhomes/run.ts PURE
+tools/selftest/worldquitreset/run.ts PURE

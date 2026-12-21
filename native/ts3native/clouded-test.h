@@ -484,6 +484,59 @@ static void TestClouded() {
         assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
         g_rkRowN = 0;
     }
+    // recskip reconcile / save check (docs/handoff/clouding-save-root-cause-1220.md 6.1): an orphan row is added once, a vanilla-dead row never,
+    // a row that died after the reconcile (play) never counts as short, a dead row of a lot never reconciled does
+    {
+        static RkRow r4[4] = {{7, 0xA1, 1, 100, 8}, {7, 0xA2, 2, 108, 8}, {7, 0xA3, 3, 116, 8}, {7, 0xA4, 4, 124, 8}};
+        static bool tl[4];
+        const RkLiveFn fn = [](ClU64, ClU64 o) { return tl[o - 0xA1]; };
+        memcpy(g_rkRow, r4, sizeof r4), g_rkRowN = 4, g_rkGen++;
+        memset(g_rkRowSt, 0, sizeof g_rkRowSt), g_rkRecLotN = 0, g_rkOutN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkSkipped = 0;
+        tl[0] = tl[3] = true, tl[1] = tl[2] = false;
+        assert(RkReconcileLot(7, fn) == -2 && g_rkRecLotN == 0 && g_rkOutN == 0);  // no vanilla-dead list: nothing is judged
+        g_rkSkipped = 1;
+        assert(RkDeadScan(fn) == -1);  // a skip load cannot measure vanilla
+        g_rkSkipped = 0;
+        assert(RkDeadScan(fn) == 2 && g_rkDeadN == 2);  // A2, A3 dead in the vanilla load
+        tl[3] = false;
+        assert(RkDeadScan(fn) == 3 && g_rkDeadN == 3 && g_rkDead[2].obj == 0xA4);  // the last row is scanned too
+        tl[3] = true;
+        {  // dead list cap: RK_DEAD dead rows fit, one more is -2 and not ok
+            const RkLiveFn none = [](ClU64, ClU64) { return false; };
+            g_rkRowN = RK_DEAD, g_rkDeadOk = true;
+            assert(RkDeadScan(none) == RK_DEAD && g_rkDeadOk);
+            g_rkRowN = RK_DEAD + 1;
+            assert(RkDeadScan(none) == -2 && !g_rkDeadOk);
+            memcpy(g_rkRow, r4, sizeof r4), g_rkRowN = 4;
+        }
+        g_rkDeadN = 1, g_rkDead[0].lot = 7, g_rkDead[0].obj = 0xA3, g_rkDeadOk = true;  // only A3 is vanilla-dead
+        assert(RkReconcileLot(7, fn) == 1 && g_rkOutN == 1 && RkHas(g_rkOut, 1, 7, 0xA2) && !RkHas(g_rkOut, 1, 7, 0xA3) && g_rkOrphans == 1);
+        assert((g_rkRowSt[0] & 1) && (g_rkRowSt[3] & 1) && !(g_rkRowSt[1] & 1));
+        assert(RkReconcileLot(7, fn) == -1 && g_rkOutN == 1 && g_rkOrphans == 1);  // once per lot
+        ClU64 first[2] = {0, 0};
+        int lv = 0;
+        assert(RkShortLot(7, fn, first, 2, &lv) == 1 && first[0] == 0xA2 && lv == 2);  // the orphan is still out: short until paged in
+        g_rkOutN = RkDrop(g_rkOut, g_rkOutN, 7, 0xA2), tl[1] = true, RkMarkLive(RkFind(7, 0xA2));  // page-in created it
+        assert(RkShortLot(7, fn, first, 2, &lv) == 0 && lv == 3);
+        tl[0] = false;  // play deleted A1 after the reconcile
+        assert(RkShortLot(7, fn, first, 2, &lv) == 0 && lv == 2);
+        memset(g_rkRowSt, 0, sizeof g_rkRowSt);  // a lot never reconciled: the dead row is lost
+        assert(RkShortLot(7, fn, first, 2, &lv) == 1 && first[0] == 0xA1);
+        g_rkShortN = 0;
+        bool allShort = true;
+        for (int q = 0; q < 100; q++) allShort &= RkAddShort(0x1000 + q);  // more than 64 short lots all reach the guard list
+        assert(allShort && g_rkShortN == 100 && g_rkShortLot[0] == 0x1000 && g_rkShortLot[99] == 0x1063);
+        g_rkShortN = RK_LOTS;
+        assert(!RkAddShort(1) && g_rkShortN == RK_LOTS);  // the list ends only at the lot table's own size
+        g_rkShortN = 0;
+        g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
+        const char* ck = "# 1234 5678\nk 1\ns 7 a1\nd 7 a3\n";
+        bool cl = false;
+        static RkKey ck2[4];
+        assert(RkParsePick(ck, strlen(ck), 0x1234, 0x5678, ck2, 4, &cl) == 1 && cl && RkParseTagged(ck, strlen(ck), 0x1234, 0x5678, 'd', ck2, 4, NULL) == 1 && ck2[0].obj == 0xA3);
+        cl = false;
+        assert(RkParsePick(ck + 12, strlen(ck + 12), 0x1234, 0x5678, ck2, 4, &cl) == -1 && !cl);
+    }
     // docs/370 sec. 69: 'r' rabbit-hole records: 9 fields or skipped; lot and cloud parsers ignore them; the IC reads by index
         const char* rt = "0000000000000007 3 0 0 16\nr 0000000000000007 a1 0 3c 0 42c80000 0 43480000 0\r\nr 7 1 2\nr 0 1 2 3 4 5 6 7 8\nk 0000000000000007 a2\n";
         ClLot rl[4];
@@ -1020,6 +1073,14 @@ static void TestClouded() {
         g_clSlL.on = false, g_clSlL.id = 0;
         ClDoneImpl(0x4F3A21, -2, 1);
         assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
+        // rec2 1220: a sliced page-in a native flush finished keeps g_clReq until its managed Done; recskip borrows that mark only
+        g_clReq = 0x4F3A21, g_clSlL.rcReady = true, g_clSlL.id = 0x4F3A21;
+        assert(RkHeldReq() == 0x4F3A21);
+        g_clSlL.rcReady = false;
+        assert(RkHeldReq() == ~0ull);  // a mark of a load that is not a flushed sliced one: busy (-6)
+        g_clReq = 0;
+        assert(RkHeldReq() == 0);
+        g_clSlL.id = 0;
         const auto pkg0 = g_clOut.pkg;
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);

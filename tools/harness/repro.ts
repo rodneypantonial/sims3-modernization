@@ -18,11 +18,12 @@ import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { venueGated } from './sweep-venues.ts';
 import { recloudAll } from './recloud-all.ts';
-import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
+import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
 import { armWait, classifyRefusal, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
 import { npcLedger } from './npc-ledger.ts';
@@ -249,6 +250,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
     : s.cmd === 'value_mark' || s.cmd === 'value_check' // as profile-world.ts
     ? await valueWindowStep({ ...s, args }, { log: () => readFileSync(join(BIN, 'ts3native.log'), 'latin1'), ag }, valueMarks)
+    : s.cmd === 'recloud_free' // one re-cloud, the NPC visits that refuse it ended first (recloud-free.ts)
+    ? await recloudFree(args, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`), log: () => logTail(1 << 24, logStart) })
     : s.cmd === 'walk_target' // a routable Go Here target on the made lot, route-tested first (walk-target.ts)
     ? await walkTarget(args, { ag, log: l => console.log(`${stamp()} ${l}`), now: Date.now })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
@@ -266,6 +269,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     ? (args?.op === 'away' || args?.op === 'defer-guid') && (await ag('game_state')).result?.in_world !== false ? { ok: false, error: 'page_files away / defer-guid: the game is in a world (or does not answer)' } : pageFilesStep(USER, args, pageMark, startedAt)
     : s.cmd === 'delete_scratch'
     ? (() => { try { return { ok: true, result: deleteScratch(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), args ?? {}) }; } catch (e) { return { ok: false, error: String(e) }; } })()
+    : s.tiers ? await runTiers(s.cmd, s.tiers, a => ag(s.cmd, a as object, s.timeoutS), l => console.log(`${stamp()} ${l}`)) // tiers.ts: run-time pick, then the hard-coded target, else hollow
     : await ag(s.cmd, args, s.timeoutS);
   let resL = res0;
   for (let i = 0; loadNotSent(s.cmd, resL) && i < 24; i++) {
@@ -299,11 +303,11 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   if (s.expectError) { if (res.ok || !String(res.error).includes(s.expectError)) await bad(s, stepNo, `FAIL: step should fail with '${s.expectError}'`); continue; }
   // walk_target's own "hollow: ..." (no routable target, not the made lot): the FAIL says hollow, as an until's hollow does; so does
   // clouded_sweep's (sweep-venues.ts: a required venue with 0 swept lots), unless a lot FAILed: verdict.ts puts a hollow line before every FAIL
-  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = (s.cmd === 'walk_target' || sweepHollow) && /^hollow: /.test(String(res.error));", "const walkHollow = false;"]
+  // mutant: ["walk_target's hollow reads as a plain step failure", "const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free' || sweepHollow) && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));", "const walkHollow = false;"]
   // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
   const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
-  const walkHollow = (s.cmd === 'walk_target' || sweepHollow) && /^hollow: /.test(String(res.error));
-  if (!res.ok && !s.optional && !s.until) { if (s.cmd === 'value_check' && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  const walkHollow = ((s.cmd === 'walk_target' || s.cmd === 'recloud_free' || sweepHollow) && /^hollow: /.test(String(res.error))) || (!!s.tiers && TIER_HOLLOW.test(String(res.error)));
+  if (!res.ok && (!s.optional || s.tiers) && !s.until) { if (s.cmd === 'value_check' && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, s.tiers ? `FAIL: ${String(res.error)}` : `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
   // otherwise the `left 0` race: re-read while the fill drains (mustMatchRetry, master 5d1037613)
@@ -388,7 +392,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (ro && rt && new RegExp(ro.matches).test(rt) && Date.now() - t0 <= (ro.maxS ?? 60) * 1000) {
         console.log(`${stamp()}   retry: ${rt.slice(0, 200)}`);
         await sleep((u.everyS ?? 5) * 1000);
-        await ag(s.cmd, args, s.timeoutS);
+        await ag(ro.cmd ?? s.cmd, ro.cmd ? ro.args ?? {} : args, s.timeoutS); // retryOn.cmd/args: re-send another command (a read-only check step re-begins the re-cloud)
         await sleep(2000); // let State leave the refused answer
         continue;
       }

@@ -13,7 +13,7 @@ import { WALK_OPS } from './walk-target.ts';
 // mutant: ["hollow warn ignores the until-wait","CHECK_OPS.has(n.cmd) && !n.until","CHECK_OPS.has(n.cmd)"]
 // Ops the harness (repro.ts) or ts3native answer itself, so no ts3agent Register("...") exists for them (counted 2026-12-11).
 // mutant: ["value steps not local", "'value_mark', 'value_check', ", ""]
-export const LOCAL_OPS = new Set(['recloud_all', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'value_mark', 'value_check', 'power_cells', 'screenshot', 'delete_scratch', 'keep_save', 'clouded_sweep', 'walk_target', 'npc_ledger', 'live_tour', 'festival_read', 'stage_save', 'save_hash', 'save_check', 'carry_diff', 'log_match', 'page_files', 'lot_census', 'save_lot']);
+export const LOCAL_OPS = new Set(['recloud_all', 'recloud_free', 'window_minimize', 'window_restore', 'native_set', 'native_mark', 'native_check', 'value_mark', 'value_check', 'power_cells', 'screenshot', 'delete_scratch', 'keep_save', 'clouded_sweep', 'walk_target', 'npc_ledger', 'live_tour', 'festival_read', 'stage_save', 'save_hash', 'save_check', 'carry_diff', 'log_match', 'page_files', 'lot_census', 'save_lot']);
 // steps whose answer is a check of in-world state; right after picker_play the world may still be settling
 export const CHECK_OPS = new Set(['reflect_call', 'reflect_get', 'native_check', 'list_sims', 'list_objects', 'lot_info', 'sim_where', 'clock_state', 'household_where']);
 

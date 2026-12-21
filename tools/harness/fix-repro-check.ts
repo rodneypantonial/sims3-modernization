@@ -31,8 +31,6 @@ export const EXEMPT: Record<string, string> = {
   stalelevelhh: 'household scope of stalelevel (same reason; rule in tools/selftest/stalelevel)',
   stalelevellog: DIAG + ' (log only: which copy of a Sim\'s level / room is stale on a no-goal plan, and the last build edit near it)',
   playwaitguard: 'default ON since 12-17 (PlayWait.cs, docs/1016), hang guard with a long ceiling, forced repro in queue rc1219-B-ss; the wait lines (log only) are on, a repro that turns the guard on comes with the proof run',
-  desimsitkeep: 'default on since 2026-12-13, not proven in game: an NPC in a running party or welcome wagon keeps its body (DesimRefs.cs DhKeeps); a repro needs a forced NPC party on a lot that re-clouds, not built (docs/handoff/desim-dead-refs-fix-1213.md, Left)',
-  unloaddesimfarwake: 'docs/385 §9 S3, default ON but inert until the far gate opens (farfirst, RX-9 unsigned); covered by the farfirst repros (clouded-tpgate-farfirst-bp, clouded-desimfar-save-farfirst-bp: far state wake-cld=True) and pure rule UnloadDesimCore.WakeCm in tools/selftest/unloaddesim',
   watchdogfailcap: 'PR #584: third route-failing reset refused, pure rule H4Core.WdFailCapRefuses with h4core selftest rows; no forced repro yet',
   watchdogocean: 'PR #584: idle-watchdog ocean-loop skip, judged by Isla Paradiso job counts of [46] resets (13/12/18 before, 0-2 after, local build); no forced repro yet',
   modsubclass: 'needs a third-party mod subclass (NRaas Woohooer EnterRelaxingEx, Shooless UseToiletEx) that no test set installs; offline self-check tools/selftest/modsubclass (docs/948 §2)',

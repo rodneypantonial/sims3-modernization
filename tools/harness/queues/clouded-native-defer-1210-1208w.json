@@ -1,8 +1,9 @@
 {
+  "gateBranch": "test/clouding-combined-1219",
   "note": "docs/405 §5 native-event defer repro (lane B2, harness only, NOT RUN): Sunset Valley, NPCs only (repro clouded-native-defer-sv): a visitor on the household lot whose home was re-clouded walks off, VisitSituation.OnSimLeavingLot -> GoHomeHook inside native event 0x11. Pass: native-defer kind=pagein >= 1, scriptErrorsMax 0, no crash, household-touched / household-born 0. Pinned to the 1208v set (ts3fixes main 1208v has kCloudedNativeEventDefer baked on, 139b53892 includes 89efc5f0f) except the agent: npc_home_recloud lives in ts3agent.package.native-defer-repro-1210 (1208v agent tree + the handler); merger: use the next agent build that merges branch test/native-defer-repro-1210, then repin (pinReason keeps repin.ts off this job until then).",
-  "rewind": "auto",
+  "rewind": "off",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208w",
+  "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
@@ -1225,9 +1226,9 @@
         "ts3fixes: clouded-desim: household-touched sim=X (refused)"
       ]
     },
-    "^ts3native 0.36.337-cc1208w ": {
+    "^ts3native 0.36.370-rc1219n ": {
       "match": [
-        "ts3native 0.36.337-cc1208w 2026-12-09 18:00:00"
+        "ts3native 0.36.370-rc1219n 2026-12-09 18:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.319-b3r1f1208fe 2026-12-08 18:00:00",
@@ -1514,15 +1515,23 @@
       "noMatch": [
         "cloudedborn: household-held-born lot=0x6C1100337D1DB570"
       ]
+    },
+    "^OK   pkglock: \\[PkgLock\\] Mode=1 Detect=0 ReproWiden=0": {
+      "match": [
+        "OK   pkglock: [PkgLock] Mode=1 Detect=0 ReproWiden=0 (docs/539 §13.9): package idle close tries the database lock first, defers when a reader holds it"
+      ],
+      "noMatch": [
+        "OK   pkglock: [PkgLock] Mode=0 Detect=1 ReproWiden=0 (docs/539 §13.9): package idle close unchanged (EA order)"
+      ]
     }
   },
   "jobs": [
     {
       "id": "sv-clouded-native-defer-1210",
       "note": "docs/405 §5 native-event defer repro (lane B2, harness only, NOT RUN): Sunset Valley, NPCs only (repro clouded-native-defer-sv): a visitor on the household lot whose home was re-clouded walks off, VisitSituation.OnSimLeavingLot -> GoHomeHook inside native event 0x11. Pass: native-defer kind=pagein >= 1, scriptErrorsMax 0, no crash, household-touched / household-born 0. Pinned to the 1208v set (ts3fixes main 1208v has kCloudedNativeEventDefer baked on, 139b53892 includes 89efc5f0f) except the agent: npc_home_recloud lives in ts3agent.package.native-defer-repro-1210 (1208v agent tree + the handler); merger: use the next agent build that merges branch test/native-defer-repro-1210, then repin (pinReason keeps repin.ts off this job until then).",
-      "asi": "game-copy/ts3native.asi.clouded-cost-1208w",
-      "iniBase": "game-copy/ts3native.ini.clouded-cost-1208w",
-      "fixesPackage": "game-copy/ts3fixes.package.clouded-cost-1208w",
+      "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+      "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-combined-1219-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1542,7 +1551,7 @@
         "repro": "clouded-native-defer-sv"
       },
       "logRequire": {
-        "^ts3native 0.36.337-cc1208w ": 1,
+        "^ts3native 0.36.370-rc1219n ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
@@ -1629,7 +1638,7 @@
       "clearUserDirs": [
         "ts3native/lw/clouded/skip"
       ],
-      "agentPackage": "game-copy/ts3agent.package.clouded-cost-1208w"
+      "agentPackage": "game-copy/ts3agent.package.clouding-combined-1219-ea169"
     }
   ]
 }

@@ -1808,6 +1808,17 @@ static class CloudedCensusTest
                 CloudedCore.SpawnOutParts(new List<ulong> { bird }, null, lst, outIds, null, out c, out w, out o);
                 Check(c == 0 && w == 0 && o == 0, "spawn parts: no spawn set");
             }
+            {   // gapa2 protestpage: the protest's podium/banner placed while the check waited leave; anything else stays a diff
+                Dictionary<ulong, bool> own = new Dictionary<ulong, bool>(); own[0xA1] = true; own[0xA2] = true; own[0xA3] = true;
+                Dictionary<ulong, bool> pre = new Dictionary<ulong, bool>(); pre[0xA3] = true;
+                List<ulong> now = new List<ulong> { 1, 0xA1, 0xA2, 0xA3, 0xB1, 0xA4 };
+                Dictionary<ulong, bool> sd = CloudedCore.SitPropsOut(now, own, pre, new List<ulong> { 1, 0xA2 });
+                Check(sd.ContainsKey(0xA1) && sd.Count == 1, "situation props: owned and new leaves, nothing else");
+                Check(!sd.ContainsKey(0xB1) && !sd.ContainsKey(0xA4), "situation props: a new object of the same class the protest does not own still differs");
+                Check(!sd.ContainsKey(0xA3), "situation props: owned at check start stays");
+                Check(!sd.ContainsKey(0xA2), "situation props: owned but in the mark stays");
+                Check(CloudedCore.SitPropsOut(now, own, null, null).Count == 0, "situation props: origin unknown, none leave");
+            }
             Check(CloudedCore.LeftOutLine(0x5DE50057603B9C90UL, "pagein", 3, 1) == "cloudedborn: left-out lot=0x5DE50057603B9C90 via=pagein fx=3 spawn=1", "left-out line shape");
             {   // docs/370 §120: a tree EA's save-time merge destroyed is left out only with its record and its kept twin alive
                 const ulong tL = 0xF59000345CBEA780UL, tL2 = 0xF5900033449658C0UL, tR = 0x2859003729D21E80UL, tK = 0x2859003729D21E70UL, tX = 0x99UL;

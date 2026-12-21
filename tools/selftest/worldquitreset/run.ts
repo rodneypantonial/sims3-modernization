@@ -12,7 +12,7 @@ const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), fs = rd('FarSim
 const quit = body(born, 'static void CbWorldQuit('), evr = (born.match(/static void EvrReset\(\) \{[^\n]*\}/) ?? [''])[0];
 const checks: [string, boolean][] = [
   ['CbWorldQuit: EvrReset (EP-venue re-cloud queue)', quit.includes('EvrReset();')],
-  ['EvrReset: queue, running op, first-hand time', ['sEvrQueue.Clear();', 'sEvrRunning = 0;', 'sEvrDue = 0;', 'sEvrFirst = 0;', 'sEvrJob = null;'].every((s) => evr.includes(s))],
+  ['EvrReset: queue, running op, first-hand time, given-back time', ['sEvrQueue.Clear();', 'sEvrRunning = 0;', 'sEvrDue = 0;', 'sEvrFirst = 0;', 'sEvrGiven = 0;', 'sEvrJob = null;'].every((s) => evr.includes(s))],
   ['CbWorldQuit: Cb2Reset (second-pass feed)', quit.includes('Cb2Reset();')],
   ['CbWorldQuit: twin-slot baselines and movie-set parents', quit.includes('sTsHeld.Clear();') && quit.includes('sCbMsPar.Clear();')],
   ['CbWorldQuit: the resets run before the CbLive() return', quit.indexOf('Cb2Reset();') < quit.indexOf('if (!CbLive()) return;') && quit.indexOf('EvrReset();') < quit.indexOf('if (!CbLive()) return;')],

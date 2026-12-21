@@ -70,6 +70,7 @@ using Sims3.SimIFace;
 // mutant: ["page loss hidden by the beside check", "return bad || e.BesideLost.Count > 0;", "return e.BesideLost.Count > 0;"]
 // mutant: ["what left later is a beside loss", "ids, SgValid), e.BesideLost);", "ids, SgValid), null);"]
 // mutant: ["doubled objects not logged", "out e.Beside)) SgDoubled(e);", "out e.Beside)) { }"]
+// mutant: ["plant fruit counts as doubled", "live.RemoveAll(s => { ulong o;", "live.FindAll(s => { ulong o;"]
 // mutant: ["kind not read from the stack", "return CloudedSaveGuardCore.Kind(f);", "return CloudedSaveGuardCore.kGame;"]
 // mutant: ["refill row judged", "if ((k.Flags & CloudedCore.kFlagRefill) != 0)", "if (false)"]
 // mutant: ["refill row is silent", "try { SgNotJudged(k, st != null", "if (false) try { SgNotJudged(k, st != null"]
@@ -616,7 +617,10 @@ namespace Ts3Fixes
         static void SgDoubled(SgEntry e)
         {
             if (e.Source == null) return;
-            List<string> d = CloudedSaveGuardCore.Doubled(e.Source, e.Beside, RcCensus(e.Id, null));
+            // 12-19 recloud-slot: a page's plants regrow their fruit with new ids; the born census and its mark leave those out, so does this
+            List<string> live = RcCensus(e.Id, null);
+            live.RemoveAll(s => { ulong o; return CloudedSaveGuardCore.Id(s, out o) && RcRandom(o); });
+            List<string> d = CloudedSaveGuardCore.Doubled(e.Source, e.Beside, live);
             if (d.Count == 0) return;
             string l = "save-guard: lot=0x" + e.Id.ToString("X16") + " doubled=" + d.Count + " beside=" + e.Beside.Count + " first " + string.Join(",", d.GetRange(0, Math.Min(8, d.Count)).ToArray());
             ShortcutLog(l); DiagLine(l);

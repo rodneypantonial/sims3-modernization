@@ -5,6 +5,8 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace.BuildBuy;
 using Sims3.SimIFace;
 
 namespace Ts3Fixes
@@ -113,6 +115,89 @@ namespace Ts3Fixes
                         + " alarms=" + CxItemAlarms(l, "coopeggs") + CeState(l);
                 }
                 catch (Exception x) { r = head + " key=" + key + " threw " + x.GetType().Name; }
+            }
+            DiagLine(r);
+            return r;
+        }
+
+        // harness op catchupplace:<item> (docs/403 §4.8 generic families): no shipped world holds these objects on a non-household lot, so the
+        // repro buys one from the catalog onto the picked lot (refused on a household lot) and arms EA's own callback by hand as an
+        // AlwaysPersisted alarm (the alarm carry keeps it over the re-cloud). Test-only: only a harness step reaches it.
+        static readonly string[][] kCpHints = {
+            new string[] { "junkpile", "junk" }, new string[] { "sunflower", "sunflower" }, new string[] { "tiberium", "tiberium" },
+            new string[] { "terrariumdirt", "terrarium" }, new string[] { "chocolatespoil", "chocolate" }, new string[] { "icecreamspoil", "icecream", "ice cream" },
+            new string[] { "dishwasher", "dishwasher" }, new string[] { "clothesline", "clothesline", "clothes line" },
+        };
+
+        static string CpCallbackKey(string item)
+        {
+            foreach (object[] row in CloudedCore.kEndStateItems) if ((string)row[0] == item) return (string)row[2];
+            foreach (object[] row in CloudedCore.kProducerItems) if ((string)row[0] == item) return (string)row[2];
+            return null;
+        }
+
+        static string CpPlace(string item)
+        {
+            Lot l = sCxPick != 0 ? LotManager.GetLot(sCxPick) : null;
+            string head = "clouded-catchup: place item=" + item + " lot=" + (l == null ? "none" : "0x" + sCxPick.ToString("X16"));
+            string key = CpCallbackKey(item), r;
+            string[] hints = null;
+            foreach (string[] h in kCpHints) if (h[0] == item) hints = h;
+            if (l == null || key == null || hints == null) r = head + " refused no-lot-or-item";
+            else if (l.Household != null || TlHousehold(l) || l == LotManager.ActiveLot
+                || (PlumbBob.SelectedActor != null && PlumbBob.SelectedActor.LotCurrent == l)) r = head + " household";   // household, selected-Sim and unknown scope: never touched
+            else
+            {
+                string tn = key.Substring(0, key.IndexOf('.')), mn = key.Substring(key.IndexOf('.') + 1);
+                GameObject o = null;
+                int tried = 0;
+                string made = "none";
+                try
+                {
+                    foreach (object po in UserToolUtils.GetObjectProductListFiltered(3221225471u, 4026531839u, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 0, uint.MaxValue, 0, 0))
+                    {
+                        BuildBuyProduct p = po as BuildBuyProduct;
+                        string n = p == null ? null : ((p.ObjectInstanceName ?? "") + " " + (p.CatalogName ?? "")).ToLowerInvariant();
+                        if (n == null) continue;
+                        bool hit = false;
+                        for (int i = 1; i < hints.Length; i++) if (n.IndexOf(hints[i]) >= 0) hit = true;
+                        if (!hit || ++tried > 12) { if (tried > 12) break; continue; }
+                        GameObject c = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject;
+                        if (c == null) continue;
+                        made = c.GetType().Name;
+                        bool isType = false;
+                        for (Type t = c.GetType(); t != null; t = t.BaseType) if (t.Name == tn) isType = true;
+                        if (isType) { o = c; break; }
+                        c.Destroy();
+                    }
+                }
+                catch (Exception x) { r = head + " threw " + x.GetType().Name; DiagLine(r); return r; }
+                if (o == null) r = head + " created=none tried=" + tried + " last=" + made;
+                else
+                {
+                    try
+                    {
+                        Vector3 pos = l.GetCenterPosition(), fwd = Vector3.UnitZ;
+                        bool placed = GlobalFunctions.FindGoodLocationNearby(o, ref pos, ref fwd) && LotManager.GetLotAtPoint(pos) == l;
+                        MethodInfo m = null;
+                        for (Type t = o.GetType(); t != null && m == null; t = t.BaseType) m = t.GetMethod(mn, kCeAll | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+                        bool armed = false;
+                        if (placed)
+                        {
+                            o.SetPosition(pos); o.SetForward(fwd); o.AddToWorld();
+                            if (m != null)
+                            {
+                                AlarmTimerCallback cb = (AlarmTimerCallback)Delegate.CreateDelegate(typeof(AlarmTimerCallback), o, m);
+                                if (item == "terrariumdirt") o.AddAlarmRepeating(1f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                else o.AddAlarm(1f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
+                                armed = true;
+                            }
+                        }
+                        else o.Destroy();
+                        r = head + " created=" + o.GetType().Name + " placed=" + (placed && o.LotCurrent == l) + " armed=" + armed + " alarms=" + CxItemAlarms(l, item);
+                    }
+                    catch (Exception x) { r = head + " created=" + o.GetType().Name + " threw " + x.GetType().Name; }
+                }
             }
             DiagLine(r);
             return r;
