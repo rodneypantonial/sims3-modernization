@@ -139,7 +139,7 @@ function proofValue(n: string, row: any): number | undefined {
   }
   return vals.length ? Math.max(...vals) : undefined;
 }
-const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|ERROR/, NOT_A_FAIL = /^(PASS|note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
+const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|ERROR/, NOT_A_FAIL = /^(PASS|SOFT IGNORED |note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
 const quiet = (s: string) => /noisy machine|machine load|cancel/i.test(s);
 const EXPLAINED = /noisy machine|machine load|NOT comparable|^FAIL: profile \d+ min|\brun void\b|child stopped|cancel|events not fired|log rules not checked/i; // FAIL lines a noise stop writes itself
 const same = (a: unknown, b: unknown) => String(a).replace(/\\/g, '/') === String(b).replace(/\\/g, '/');
@@ -343,6 +343,8 @@ function selfTest() {
   assert.equal(J(zero, prof({ fixesRequire: 'other_x<5000' })).kind, 'PASS'); // upper bound only: not a proof counter
   assert.deepEqual(proofNames('a>=0,b>=1,c>0,d>=-1,e<5'), ['b', 'c'], 'lower bounds: >= 1 or > 0 only');
   assert.equal(J({ timedOut: true, verdict: ['PASS: profile'] }).kind, 'FAIL', 'a timeout fails even when the queue said pass');
+  assert.equal(J({ pass: true, verdict: ['SOFT IGNORED step 18 reflect_call: FAIL: repro step reflect_call answer does not match /x/: created=none'] }).kind, 'PASS', 'a soft:ok step failure is not a FAIL');
+  assert.equal(J({ pass: true, verdict: ['FAIL: repro step reflect_call answer does not match'] }).kind, 'FAIL', 'a hard FAIL line still fails a pass row');
   const flat = { fixActivity: { counters: { zz_made: { before: 3, after: 3 }, yy_made: { before: 0, after: 2 }, yy_calls: { before: 0, after: 5 } } }, verdict: ['PASS: profile'] };
   assert.equal(J(flat, prof({ fixesRequire: 'zz_made>=1' })).kind, 'HOLLOW', 'counter unchanged (before = after): no proof');
   assert.equal(J({ counters: { delta: { zzmade: 0 } }, verdict: ['PASS: profile'] }, prof({ fixesRequire: 'zzmade>=1' })).kind, 'HOLLOW', 'proof counter present but 0: did not move');
