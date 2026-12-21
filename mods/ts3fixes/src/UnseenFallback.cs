@@ -1499,7 +1499,7 @@ namespace Ts3Fixes
                 if (relaxed) UrEv("act", sim.ObjectId.Value);
                 ShortcutLog(sim.FullName + " => route goal (unseenfbpre, " + (int)dist + " m, held " + (int)minutes + " sim-min)");
                 r = PlanBackoff();  // the last metres (slot facing, radial range) from the goal: a short plan the caller follows
-                if (gl != null) UfGhostDone(sim, r, false);
+                if (gl != 0) UfGhostDone(sim, r, false);
                 return 1;
             }
             // v0.3.5 body of UfPre, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
@@ -1794,7 +1794,7 @@ namespace Ts3Fixes
                 c[319]++;
                 ShortcutLog(sim.FullName + " => hand-off (unseenfbarrive, " + (int)(h - start).Length() + " m skipped, held " + (int)minutes + " sim-min)");
                 r = PlanBackoff();  // the visible last leg H -> goal, planned and walked as usual
-                if (gl != null) UfGhostDone(sim, r, false);
+                if (gl != 0) UfGhostDone(sim, r, false);
                 return 1;
             }
             // v0.3.5 body of UfArrive, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)

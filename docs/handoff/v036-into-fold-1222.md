@@ -48,11 +48,33 @@ Not checked: the public commit 20887deade against the candidate.
 - Doc file numbers: 4 used twice, all older. Reservations: no overlaps. 6036-6039 is in registry.md (planprio-1210) but not in registry-reservations.json, the same in both parents.
   change-ledger 2026-12 lines 32 and 50 are identical (older, from the fold).
 
-## To do
-1. Build ts3fixes and ts3agent (not built since the merge resolution), then selftest-trace.ts --stale. Not started in leg 3 (context limit).
-2. Merge newer fold commits. Overlap: the clouding fold lane also fixes registry row 9590 and docs/51 section 869; take its 869, and check that 998 is still free.
-3. When v0.3.6 becomes the hookbodies base: 104 entries differ from c3c16155c9; five have no reason in allow.txt: RouteBackoffHook UfPre, UfArrive, UfGhostCut, SpkPlaceHook.PlaceHook,
-   SteadyGigHook.MissedHook. Keep a _v036 body or review them. The @v0.3.5 lines do not count against a new base.
-4. docs/67 section 51 was not checked against the v0.3.6 side. docs/handoff/held-sim-leak-sweeps-1213.md still describes kSeasonsDeadSim as ON.
-   Unions without a content check: CHANGELOG, docs/1024, docs/TESTING, docs/ai-usage, proven-fixes.
-5. Full selftest, mutants (new marker in swap-stack-audit.ts), gate.
+## Done in leg 4
+- Merged the clouding fold's head 4a2046e20c (7a2e4f1d7f). Two conflicts: registry-reservations.json, union by id and kind with a script (21 fold rows added, fixes-7980 of v0.3.6 kept, 1513 rows;
+  no row had different values on the two sides, so no pick by date was needed), and registry.md row 9590 (the fold's text). builds.json: 2619 rows, no double name.
+- docs/51: the fold's situation_clear section is now 875 (869 stays the meteor section); PLAN.md followed. 998 is still used only by buffgridtick, on all recent branches; it has no reservation row.
+- Real fault from the first merge, fixed: UfPre and UfArrive (UnseenFallback.cs) kept the fold's `gl != null` while v0.3.6 made `gl` a number (SaveHold token). The test was always true, so
+  UfGhostDone ran for hand-offs without a ghost line. Now `gl != 0`, as in v0.3.6. A scan of all plain number locals in the source found no other null test. Not built yet.
+- hookbodies, the five entries against v0.3.6: reasons written as @v0.3.6 lines in allow.txt. UfPre, UfArrive, UfGhostCut: the clouded teleport gate was added; they sleep in UfHold, so an unseen Sim
+  asleep there in a v0.3.6 save restarts once (the kept _v035 bodies do not match a v0.3.6 frame). SpkPlaceHook.PlaceHook: spawn gate and census note added. SteadyGigHook.MissedHook: a false match on the type name Job.
+  With these lines read against c3c16155c9 the five pass and 99 other methods differ; those have only @v0.3.5 lines. The base stays v0.3.5 until v0.3.6 has a tag.
+- repro.ts: the mutant marker "hollow text dropped from a stuck wait" named code that the merge had changed; it matches again and repro-wiring-selftest covers it (case stuck).
+- Pass: no conflict markers, 2430 JSON files parse, 860 .ts files parse, registry.ts check, swap-stack-audit (--self-check, --check, --recompute --check), hookbodies, and the self-checks of queue, chain, verdict,
+  repro-loop, repro-wiring, reprostep, build-agent, mutate-clouding-native, usage-latest, log-request and the three changed hooks.
+
+## Steps for the gate leg
+Start only when the game chain and the clouding fold's TIMING selftest are done (both have priority).
+1. `git fetch dev`; merge commits of merge/clouding-fold-1221 newer than 4a2046e20c, if any, then repeat the checks of leg 4. The fold's gate must be green first.
+2. Take the result of the read-only review of the 37 "does not yield" lines in allow.txt.
+3. Build ts3fixes (tools/setup/build-fixes.ts), then ts3agent (tools/harness/build-agent.ts). Read the compiler output for CS0472 (a number compared with null): none is allowed, it is the sign of the UfPre fault.
+4. `node tools/selftest-trace.ts --stale --dry`, then `--stale`: tools/selftest-inputs.json is still the fold's. Commit it.
+5. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` as a background run, never wrapped in timeout; `--failed` for reruns.
+6. Mutants: `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants <file>` per changed core file, among them swap-stack-audit.ts, queue.ts, verdict.ts, repro.ts. For the clouding files see
+   docs/handoff/fold-1221-mutants-todo.md and the waiver in docs/handoff/clouding-fold-1221.md.
+7. From the main checkout's tools: `gate-check.ts --branch merge/v036-into-fold-1222 --base <master or fold head> --full-timing`; push refs/notes/gates.
+8. Build and register the set, repin the queues (`builds.ts register --lineage`), dry-run each. Fast-forward only when `track.ts status` shows no job and no chain.
+
+## Open, not blocking the gate
+- When v0.3.6 becomes the hookbodies base: the @v0.3.5 lines need @v0.3.6 twins (99 methods), or keep _v036 bodies. A _v036 copy of UfPre, UfArrive and UfGhostCut would avoid the one restart.
+- docs/67 section 51 was not checked against the v0.3.6 side. docs/handoff/held-sim-leak-sweeps-1213.md still describes kSeasonsDeadSim as ON.
+- Unions without a content check: CHANGELOG, docs/1024, docs/TESTING, docs/ai-usage, proven-fixes.
+- native/ts3native/outwip/ is untracked build output in this worktree; leave it out of commits.

@@ -334,7 +334,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
 // mutant: ["the signal not polled", "await signal!(), Date.now(), pr)", "{ ok: true, value: 0 }, Date.now(), pr)"]
 // mutant: ["a silent game counts as answering", "progressStuck(seenPr, { ok: last?.ok,", "progressStuck(seenPr, { ok: true,"]
 // mutant: ["a soft stuck wait reads as met", "${still}`)) { met = false;", "${still}`)) { met = true;"]
-// mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ?", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${false ?"]
+// mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "if (still && await bad(s, stepNo, `${stamp()} FAIL: "]
 // mutant: ["sameMaxS runs on through silence", "if (!last?.ok) seenSame.since = undefined;", ""]
 // mutant: ["native_log signal reads another file", "{ ag, log: join(BIN, 'ts3native.log')", "{ ag, log: join(BIN, 'other.log')"]
 // mutant: ["missing save is loaded","if (gone) await fail(","if (false) await fail("]

@@ -182,3 +182,9 @@ ScStoolHook.RouteHook#locals  local types changed (see ScStoolHook.RouteHook abo
 VenuePickHook.PickHook#locals  local types changed (see VenuePickHook.PickHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 VenuePickHook.FindHook#locals  local types changed (see VenuePickHook.FindHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 # v0.3.5 -> v0.3.6 save stack group G4 (2026-12-20): the ghost line goes into SaveHold (a token in the frame instead of a UfGhostLine), same plans and counters
+# v0.3.6 -> clouding fold (read against c3c16155c9, 2026-12-22; docs/handoff/v036-into-fold-1222.md leg 4):
+RouteBackoffHook.UfPre@v0.3.6  sleeps in UfHold: a v0.3.6 frame (long ghost-line token) has no landing place, the kept _v035 body has the old object local; an unseen Sim asleep in the hold restarts once on load. Change: the clouded teleport gate (TgRefuse) before the hand-off
+RouteBackoffHook.UfArrive@v0.3.6  as RouteBackoffHook.UfPre
+RouteBackoffHook.UfGhostCut@v0.3.6  as RouteBackoffHook.UfPre
+SpkPlaceHook.PlaceHook@v0.3.6  the hook may sleep in EA's placement (the v0.3.6 comment at SpkBegin says so); a spawner's own task, not a Sim: that one spawn restarts or is lost on load [inferred]. Change: spawn gate (SgGate) and the clouded census note (CbSpawnPlaced)
+SteadyGigHook.MissedHook#locals@v0.3.6  false match: local j is EA's Sims3.Gameplay.Careers.Job, not the new FarCareerCore.Job struct; body unchanged, frames land as before
