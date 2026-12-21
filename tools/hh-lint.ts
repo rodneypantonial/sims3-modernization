@@ -15,6 +15,40 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+// mutant: ["window before off by one", "a.line - 31", "a.line - 30"]
+// mutant: ["window after off by one", "a.line + 30)", "a.line + 29)"]
+// mutant: ["window before too wide", "a.line - 31", "a.line - 32"]
+// mutant: ["window after too wide", "a.line + 30)", "a.line + 31)"]
+// mutant: ["hh-allow ignored", "if (ALLOW.test(w)) continue;", "if (false) continue;"]
+// mutant: ["hh-allow matches anywhere in the file", "if (ALLOW.test(w))", "if (ALLOW.test(lines.join('\\n')))"]
+// mutant: ["hh-allow without a reason", "const ALLOW = /hh-allow:\\s*\\S/;", "const ALLOW = /hh-allow:/;"]
+// mutant: ["teleport kind dropped", "(teleport\\w*|", "("]
+// mutant: ["snap kind dropped", "SnapTo\\w*|SnapSim\\w*|", ""]
+// mutant: ["fake kind dropped", "FakeResult\\w*|FakedResult\\w*|FakeFinish\\w*|", ""]
+// mutant: ["save-write kind dropped", "|WriteSave\\w*|SaveWrite\\w*)", ")"]
+// mutant: ["site words case-sensitive", "SaveWrite\\w*)/i;", "SaveWrite\\w*)/;"]
+// mutant: ["site without exemption passes", "if (TELE.test(a.text) && !EXEMPT.test(w))", "if (TELE.test(a.text) && EXEMPT.test(w))"]
+// mutant: ["IsPlayerSim not an exemption", "const EXEMPT = /\\b(IsPlayerSim|", "const EXEMPT = /\\b("]
+// mutant: ["HhExempt not an exemption", "const EXEMPT = /\\b(IsPlayerSim|HhExempt|", "const EXEMPT = /\\b(IsPlayerSim|"]
+// mutant: ["HouseholdExempt not an exemption", "|HhExempt|HouseholdExempt)\\b/;", "|HhExempt)\\b/;"]
+// mutant: ["creep: soft kind inverted", "SOFT.test(w) && !TELE.test(w)", "!SOFT.test(w) && !TELE.test(w)"]
+// mutant: ["creep: teleport kind inverted", "SOFT.test(w) && !TELE.test(w)", "SOFT.test(w) && TELE.test(w)"]
+// mutant: ["creep check dropped", "else if (EXEMPT.test(a.text) &&", "else if (false &&"]
+// mutant: ["skip not a soft kind", "(cap|skip|", "(cap|"]
+// mutant: ["throttle not a soft kind", "skip|throttle|", "skip|"]
+// mutant: ["deadline/defer not soft kinds", "deadline|defer|", ""]
+// mutant: ["go-live/relax/unseen not soft kinds", "|golive|go-live|relax|unseen)", ")"]
+// mutant: ["comment lines linted", "if (COMMENT.test(a.text) || DEFN.test(a.text)) continue;", "if (DEFN.test(a.text)) continue;"]
+// mutant: ["predicate definitions linted", "|| DEFN.test(a.text)) continue;", ") continue;"]
+// mutant: ["seatsnap default not checked", "kSeatSnapHh\\s*=\\s*true;", "kSeatSnapHh\\s*=\\s*\\w+;"]
+// mutant: ["seatsnap unseen text not checked", "[^\\n]*unseen at the Sim and at the seat/", "/"]
+// mutant: ["kWwCap floor lowered", "+cap[1] < 400", "+cap[1] < 40"]
+// mutant: ["kWwCap 400 refused", "+cap[1] < 400", "+cap[1] <= 400"]
+// mutant: ["missing kWwCap passes", "if (!cap || +cap[1]", "if (cap && +cap[1]"]
+// mutant: ["wish edit call not seen", "\\b(Remove|Cancel|Clear|Delete)\\w*Wish\\w*\\s*\\(|", ""]
+// mutant: ["wish member call not seen", "|\\bWish\\w*\\.(Remove|Clear|Cancel|Delete)\\w*\\s*\\(/", "/"]
+// mutant: ["clouding files not scanned", "/Cloud\\w*\\.cs$/.test(f)", "/Cloud\\w*\\.cpp$/.test(f)"]
+// mutant: ["comments not stripped before the wish scan", ".replace(/\\/\\/[^\\n]*/g, '')", ""]
 const TELE = /(teleport\w*|SnapTo\w*|SnapSim\w*|FakeResult\w*|FakedResult\w*|FakeFinish\w*|WriteSave\w*|SaveWrite\w*)/i;
 const SOFT = /\b(cap|skip|throttle|deadline|defer|golive|go-live|relax|unseen)\w*/i;
 const EXEMPT = /\b(IsPlayerSim|HhExempt|HouseholdExempt)\b/;
@@ -67,6 +101,38 @@ function selfTest(root: string) {
   assert.equal(run(['static bool HouseholdExempt(Sim s) { return cap; }']).length, 0, 'predicate definition');
   assert.equal(run(['x = SetFakeResult(a);']).length, 1, 'fake result');
   assert.deepEqual(constAsserts(root), [], 'real tree constants');
+  // L8 mutation kills (test-only, 2026-12-21): window edges, hh-allow scope, every site kind and soft kind, constant asserts on a fake tree
+  const pad = (n: number) => Array.from({ length: n }, () => 'int x = 1;');
+  assert.equal(run(['if (HhExempt(sim)) return;', ...pad(29), 'Teleport(sim, pos);'], 31).length, 0, 'exemption exactly 30 lines before counts');
+  assert.equal(run(['if (HhExempt(sim)) return;', ...pad(30), 'Teleport(sim, pos);'], 32).length, 1, 'exemption 31 lines before does not');
+  assert.equal(run(['Teleport(sim, pos);', ...pad(29), 'if (HhExempt(sim)) return;'], 1).length, 0, 'exemption exactly 30 lines after counts');
+  assert.equal(run(['Teleport(sim, pos);', ...pad(30), 'if (HhExempt(sim)) return;'], 1).length, 1, 'exemption 31 lines after does not');
+  assert.equal(run(['// hh-allow: docs/1024 row 9', ...pad(40), 'Teleport(sim, pos);']).length, 1, 'hh-allow far away does not silence');
+  assert.equal(run(['Teleport(sim, pos); // hh-allow: docs/1024 row 9']).length, 0, 'hh-allow on a teleport line silences');
+  assert.equal(run(['if (HhExempt(sim)) return;', 'Teleport(sim, pos);']).length, 0, 'HhExempt is an exemption');
+  assert.equal(run(['if (Fixes.HouseholdExempt(sim)) return;', 'Teleport(sim, pos);']).length, 0, 'HouseholdExempt is an exemption');
+  for (const t of ['SnapToSeat(sim, seat);', 'SnapSimHome(sim);', 'r = FakedResult(sim);', 'FakeFinish(sim);', 'WriteSaveBlock(pkg);', 'SaveWriteHook(pkg);', 'sim.teleportTo(pos);'])
+    assert.equal(run([t]).length, 1, `site kind: ${t}`);
+  for (const k of ['skip', 'throttle', 'deadline', 'defer', 'golive', 'go-live', 'relax', 'unseen'])
+    assert.equal(run([`Note("${k}");`, 'if (HhExempt(sim)) return;'], 2).length, 1, `exemption creep next to ${k}`);
+  const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs'), os = process.getBuiltinModule('node:os') as typeof import('node:os');
+  const tree = (files: Record<string, string>) => {
+    const d = fs.mkdtempSync(join(os.tmpdir(), 'hhlint-'));
+    for (const [f, t] of Object.entries(files)) { fs.mkdirSync(join(d, f, '..'), { recursive: true }); fs.writeFileSync(join(d, f), t); }
+    execFileSync('git', ['-C', d, 'init', '-q'], { windowsHide: true }); execFileSync('git', ['-C', d, 'add', '-A'], { windowsHide: true });
+    try { return constAsserts(d); } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  };
+  const S = 'mods/ts3fixes/src/';
+  const good: Record<string, string> = { [S + 'Instantiator.cs']: 'public static bool kSeatSnapHh = true;  // household snaps only when unseen at the Sim and at the seat\n',
+    [S + 'HhAuditCore.cs']: 'public const int kWwCap = 400;\n', [S + 'CloudSweep.cs']: '// never call RemoveWish( here\nint a = 1;\n', [S + 'Other.cs']: 'sim.RemoveWish(w);\n' };
+  const bad = (f: string, t: string) => tree({ ...good, [S + f]: t });
+  assert.deepEqual(tree(good), [], 'fake tree: good constants pass (kWwCap 400 ok, wish words in comments and outside Cloud*.cs ignored)');
+  assert.equal(bad('Instantiator.cs', 'public static bool kSeatSnapHh = false;  // unseen at the Sim and at the seat\n').length, 1, 'kSeatSnapHh false');
+  assert.equal(bad('Instantiator.cs', 'public static bool kSeatSnapHh = true;  // household snaps\n').length, 1, 'kSeatSnapHh text gone');
+  assert.equal(bad('HhAuditCore.cs', 'public const int kWwCap = 399;\n').length, 1, 'kWwCap 399');
+  assert.equal(bad('HhAuditCore.cs', 'public const int kWw = 9;\n').length, 1, 'kWwCap missing');
+  assert.equal(bad('CloudSweep.cs', 'sim.RemoveWish(w);\n').length, 1, 'clouding RemoveWish call');
+  assert.equal(bad('CloudSweep.cs', 'Wishes.Remove(w);\n').length, 1, 'clouding Wishes.Remove call');
   console.log('hh-lint self-test ok');
 }
 

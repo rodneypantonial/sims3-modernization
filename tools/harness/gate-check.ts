@@ -196,6 +196,13 @@ export function checkBuild(c: Ctx): Row {
   return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: [...(miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`]), ...skip] };
 }
 
+// mutant: ["household row only warns", "status: bad.length ? 'FAIL' : 'PASS'", "status: bad.length ? 'WARN' : 'PASS'"]
+// mutant: ["household detail drops the first site", "detail: bad.length ? bad.slice(0, 12)", "detail: bad.length ? bad.slice(1, 12)"]
+// mutant: ["review row FAIL/WARN swapped", "status: c.fullTiming ? 'FAIL' : 'WARN'", "status: c.fullTiming ? 'WARN' : 'FAIL'"]
+// mutant: ["review stamp for another sha passes", "s?.verdict === 'PASS' && s.sha === c.head", "s?.verdict === 'PASS'"]
+// mutant: ["reviewer FAIL verdict passes", "if (s?.verdict === 'PASS' && s.sha", "if (s && s.sha"]
+// mutant: ["review stamp key not the head", "c.stamp('gate', `${c.head}.review`)", "c.stamp('gate', `review`)"]
+// mutant: ["review row dropped", "checkAudit(c), checkReview(c)]", "checkAudit(c)]"]
 // 5 household (rules-to-code L8): FAIL, via tools/hh-lint.ts (teleport/fake/save site without exemption; exemption creep onto other kinds)
 export function checkHousehold(c: Ctx): Row {
   const bad: string[] = [];
@@ -546,6 +553,7 @@ async function selfCheck() {
     ok(rv('FAIL', 'HEADSHA').status === 'WARN' && rv('FAIL', 'HEADSHA', true).status === 'FAIL', 'reviewer FAIL: WARN on a lane, FAIL at the fold');
     ok(rv('PASS', 'OTHER', true).status === 'FAIL', 'stamp for another sha FAILs at the fold');
     ok(checkReview(mk({ fullTiming: false })).status === 'WARN' && checkReview(mk({ fullTiming: true })).status === 'FAIL', 'no stamp: WARN on a lane, FAIL at the fold'); }
+  ok(runChecks(mk()).some(r => r.check === 'review') && runChecks(mk()).some(r => r.check === 'household'), 'review and household rows run (L7/L8 mutation kill, test-only)');
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
   // mutant-left (docs/1015 12-12)
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
