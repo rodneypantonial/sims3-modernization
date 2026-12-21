@@ -8,7 +8,9 @@
     ".claude/hooks/night-ask-guard.ts",
     ".github/workflows/dev-native.yml",
     "tools/ghidra/Facts.java",
-    "docs/1022-redemptor-ci-builds.md"
+    "docs/1022-redemptor-ci-builds.md",
+    ".claude/hooks/memory-guard.ts",
+    "docs/team-private.md"
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/",

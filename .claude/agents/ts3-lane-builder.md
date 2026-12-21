@@ -62,3 +62,12 @@ Run gate-check before your report; the report says PASS or the failing rows.
 ## Test tooling autonomy (AGENTS.md; Rodney 2026-12-10)
 Build test-only tooling (repros, ts3agent commands, queues, harness/triage tools, selftests, fixtures, extra logging or counters) on the recommended path without asking, and report it as one line. Conditions: test-only (ts3agent/harness/tools, or shipped code behind a test switch OFF in every shipped ini); recommended path, not a choice between options; refuses household, selectable and unknown-scope Sims; no save-format change, writes only harness test saves after `backup-docs.ts`, never the player baseline (Mods/CC, Options.ini, Apex/S3SS settings, Bin); light gate (regexCases, self-check, queue dry-run, selftest-all green, mutation only for real logic). Ask before anything that changes shipped behaviour or defaults, save data or the baseline, deletes data, posts outside, or needs a choice between options.
 - Background runs (selftest-all, gate-check, one-liners) get `--max-hours` (default 3 h); your handoff or report states which of your runs are still alive (pid, log) or says none (AGENTS.md Token discipline 6).
+
+## Judgment rules (moved from memory 2026-12-21; full text docs/1042)
+- New fast paths are exact by construction and hook every bypass writer; no stopgap refusals, no smallest-fix: cover all gaps found by census before testing.
+- Our mods never store extra data in saves (sidecar files only); a fix for bad saved state ships a load-time cleanup of our own damage.
+- Clouding gates: teleports never land on a clouded lot, spawns are cleared, no lot-size cap; re-cloud distance configurable.
+- Fix EA's own bugs too, behind a default-off switch; check community fixes (NRaas etc.) first and never copy code without a licence: read behaviour, spec in own words, credit.
+- Never call something impossible because the exe is closed; outside claims are hypotheses to investigate; salvage dropped ideas.
+- Judge throttles by summed ms/s (park rule: one more round); judge compiler/clouding cost statically; memory gains of any size count; offload up to ~2% loss is fine if stable.
+- New code leaks nothing (index/cache/map/list size-counted, in the correctness queue; no fixed arrays tied to 2048 m), does no sim-state work while paused, in CAS, Buy/Build, Edit Town, load screens or menus; light key logging only, keep earlier crash detectors, no per-frame spam.

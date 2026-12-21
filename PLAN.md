@@ -2156,6 +2156,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- **2026-12-21 memory purge, phase A (rules-to-code lane L3, feature/rules-l3-memory-1221):** memory folder went from 315 to 101 files (backup 344 files in the maintenance folder, `memory-bak-1221`). New `.claude/hooks/memory-guard.ts` refuses any memory write except handoffs and `inbox.md`. 81 files deleted (already code-enforced, stale, or maintainer decisions of 12-21), 133 moved to `docs/1042`, `docs/team.md`, `docs/team-private.md` and agent definitions. Phase B (files that wait for the git-hook, orchestrator-guard and propagate lanes) stays in memory; `household-still-valid-decisions` waits for hhaudit asserts. CLAUDE.md status and small-job wording and the AGENTS.md times line now match the decisions.
+
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
 
 | Switch | Fault | Fix | Owner | Date |
