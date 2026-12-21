@@ -328718,6 +328718,14 @@
         }
       },
       {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 4000000000000000000
+        },
+        "note": "hold: the venue lot waits in the queue (not handed) until released after the save; a hand then a pause raced the one-frame answer (refused 0->1 before the save, 12-21)"
+      },
+      {
         "cmd": "picker_play",
         "args": {},
         "until": {
@@ -328746,13 +328754,13 @@
       },
       {
         "cmd": "value_check",
-        "hollow": "the venue lot was never handed to the re-cloud job",
+        "hollow": "the venue lot was not waiting in the ep-venue queue",
         "args": {
           "name": "handed",
           "agent": {
             "cmd": "reflect_get",
             "args": {
-              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+              "path": "Ts3Fixes.Fixes.sEvrQueue.Count"
             }
           },
           "atLeast": 1,
@@ -328920,6 +328928,14 @@
           "label": "venue-file"
         },
         "note": "the saved file holds objects of the lot (an empty lot fails)"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 0
+        },
+        "note": "release the hold: the waiting venue lot is handed now and must log its own answer"
       },
       {
         "cmd": "set_speed",
