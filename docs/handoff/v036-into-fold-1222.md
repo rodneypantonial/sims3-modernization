@@ -13,7 +13,7 @@ Not checked: the public commit 20887deade against the candidate.
 ## Choices where both sides changed behaviour
 - SpawnerMapTag79 PlaceHook: candidate's SpkBegin / SpkEnd (SaveHold token) plus the fold's CbSpawnPlaced and SgGate at every exit; PlaceHook_v035 stays as released.
 - Restaurant.GetCostForSim: the fold moved ApplyCloudedRabbitHoleHousehold to ApplyTuned, so ApplyFood now runs first; without a guard RhHhCostHook would be swapped
-  twice and call itself. CloudedRabbitHoleHousehold.cs skips its swap when sFodCostOwn. No test covers this yet.
+  twice and call itself. CloudedRabbitHoleHousehold.cs skips its swap when sFodCostOwn. Checked by costGuard in tools/swap-stack-audit.ts (leg 3).
 - UnseenFallback: the candidate's UfHold takes a SaveHold token; the fold's kept v0.3.5 bodies (UfPre_v035, UfArrive_v035, UfGhostCut_v035) pass a UfGhostLine.
   An overload was added for them, and two `gl != 0` tails set back to `gl != null`.
 - NpcStallEnd / Core: candidate (superset, linked partner). icguard.inl: fold (superset, trap rows). ts3native version: the fold's 0.36.373-cfold1221.
@@ -34,12 +34,25 @@ Not checked: the public commit 20887deade against the candidate.
 - docs/51: the fold's I-1040-1..3 (docs/67 section 51) are now I-1040-4..6 (icguard.inl and the eip0 handoff follow); v0.3.6's I-872-1 is now I-872-2.
 - selftest-inputs.json: fold side; it is a trace, run selftest-trace.ts --stale.
 
+## Done in leg 3
+- swap-stack-audit.csv regenerated: 30 doubled rows dropped, 191 refreshed; `--recompute --check` says up to date, gate and self-check pass.
+- Double swaps, merge against both parents: one method gained a hook, TravelUtil.ProcessDeedsAndMoveInHousehold (CbHomesHooks.DeedsHook, CbTpHooks.ArriveHook, TrvDeedsHook.DeedsHook).
+  Three hook classes, each with its own stub, so they chain and none calls itself: no code change (read from source, not run). 95 other methods with several hooks had as many in one parent.
+  No hook is patched more often than in a parent. Fixes.Patch refuses the same hook class twice on a method at run time ("PATCHED TWICE"), so an unguarded GetCostForSim
+  loses sHkCost; it does not call itself. Limit: 94 Patch-like sites have a form the audit parser does not read (AutShadow, Batch588); by hook name they repeat no more than in a parent.
+- costGuard (swap-stack-audit gate): fails when either GetCostForSim Patch call loses its guard. Shown on a scratch copy for the rabbit-hole side (exit 1); the food side is a self-check case.
+- hookbodies allow.txt: 8 lines dropped (SpkPlaceHook.PlaceHook, RideRunHook.MountHook#locals, RouteBackoffHook UfPre / UfArrive / UfGhostCut and their #locals). PASS against v0.3.5,
+  whose ts3fixes source equals final-6. The other v0.3.5 lines are all used; the 8 @v0.3.4 lines are history and were not rechecked.
+  Their reasons were not reviewed again: 37 say "does not yield" while the call graph finds a path (it counts every virtual override, so it may be wrong).
+- docs/51: the merge added one double section number, 872; v0.3.6's buffgridtick section is now 998 (I-998-1), references follow. Older: 207, 640, 783, 809, 869, 958 and 126 row ids.
+- Doc file numbers: 4 used twice, all older. Reservations: no overlaps. 6036-6039 is in registry.md (planprio-1210) but not in registry-reservations.json, the same in both parents.
+  change-ledger 2026-12 lines 32 and 50 are identical (older, from the fold).
+
 ## To do
-1. **Restaurant cost hook check: NOT done.** The sFodCostOwn guard in CloudedRabbitHoleHousehold.cs has no test. Add one that fails without it.
-2. **Double swaps: NOT done.** docs/data/swap-stack-audit.csv is a line union: regenerate it with its tool, run the audit, and look in cleanly merged files for a method swapped twice.
-   hookbodies now compares with v0.3.5 final-6 (v0.3.6 side); check the fold's allow.txt lines, and whether fold hooks changed since v0.3.6 need a kept v0.3.6 body.
-3. docs/51: 7 section numbers are used twice (207, 640, 783, 809, 869, 872, 958) and 135 row ids appear more than once. Not checked how many of these the merge added.
-   docs/67 section 51 was not checked against the v0.3.6 side. Doc file numbers were not checked. Reservation fixes-6029 (6036-6040) was not checked.
-   Unions without a number check: CHANGELOG, docs/1024, docs/TESTING, docs/ai-usage, change-ledger, proven-fixes.
-4. mods/ts3fixes/README.md and the other docs already say kSeasonsDeadSim is off; docs/handoff/held-sim-leak-sweeps-1213.md still describes the ON default.
-5. Merge newer fold commits, build ts3fixes and ts3agent, then full selftest, mutants and gate.
+1. Build ts3fixes and ts3agent (not built since the merge resolution), then selftest-trace.ts --stale. Not started in leg 3 (context limit).
+2. Merge newer fold commits. Overlap: the clouding fold lane also fixes registry row 9590 and docs/51 section 869; take its 869, and check that 998 is still free.
+3. When v0.3.6 becomes the hookbodies base: 104 entries differ from c3c16155c9; five have no reason in allow.txt: RouteBackoffHook UfPre, UfArrive, UfGhostCut, SpkPlaceHook.PlaceHook,
+   SteadyGigHook.MissedHook. Keep a _v036 body or review them. The @v0.3.5 lines do not count against a new base.
+4. docs/67 section 51 was not checked against the v0.3.6 side. docs/handoff/held-sim-leak-sweeps-1213.md still describes kSeasonsDeadSim as ON.
+   Unions without a content check: CHANGELOG, docs/1024, docs/TESTING, docs/ai-usage, proven-fixes.
+5. Full selftest, mutants (new marker in swap-stack-audit.ts), gate.

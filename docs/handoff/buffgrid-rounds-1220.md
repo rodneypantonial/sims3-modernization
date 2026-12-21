@@ -38,7 +38,7 @@ The rc4 kit and its branch are untouched; this is an option for the Alienware's 
 - Refs risk closed: the build's publicized ref copy (`C:/ts3wt/_builds/buffgrid-rounds-1220/ref/Sims3GameplaySystems.dll`) differs from
   game-copy/assemblies-ea169 by 1 byte (the publicize bit) and from game-copy/assemblies by 12 M bytes, so csc used the EA refs
   [verified]. refs-resolve-check rerun with `--game C:/ts3wt/buffgrid-rounds-1220/game-copy/assemblies-ea169`: 0/0/0/0, exit 0.
-- Done (uncommitted in the WIP commit 2): docs/51 §872 (I-872-2, reserved ledger-872), docs/1040 "Rounds rule", fix-ledger line,
+- Done (uncommitted in the WIP commit 2): docs/51 §998 (I-998-1; was §872, renumbered at the fold merge), docs/1040 "Rounds rule", fix-ledger line,
   PLAN line 2167 updated; repros.json v036-smoke back to `failed 0[;,]` with regexCases (tonight's two 250 ms watchdog lines and
   the "3 task rounds" line now noMatch); ui-buffgridtick-othersim lost arm now demands "did not run in 3 task rounds;
   (run by the watchdog|rebuilt at once)" with regexCases (all checked by node: match/noMatch true).
