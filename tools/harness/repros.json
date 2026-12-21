@@ -344094,7 +344094,7 @@
     "bug": "return-table F2 (docs/handoff/far-return-table-1212.md rows 2a, 2e, 2g): EA's pickers for venue visitors, household visitors and NPC party hosts never see the residents of a home that stays out (unload takes without a placeholder, claims of the unload stub); the placeholder pickers (LgT4) refuse them all",
     "fix": "ts3fixes Liveness.cs La* / LivenessCore.cs AwayMay, AwayMake (docs/handoff/far-liveness-f2-1213.md), switch farsimaway, default off; harness FarReproChecks.cs away-arm / away",
     "save": "menu",
-    "note": "NOT RUN (2026-12-13, built without a game run). Prefix of far-eventcrowd-sv up to the far state gate, then Sunday 11:00. No save, no travel (the far build sets are not save-safe). Off arm is a read; on arm: one forced venue bring, one forced visit bring and EA's party start with away hosts (test ops, labelled), each followed by its check. Hollow (FAIL) when no Sim is away with a home that is out, or no hidden footpath spot is found. gap2 rerun5 (12-20): rerun4 hollow, every home of 6 blocked (3 unknown-scope situation refusals at Central Park, 2 guard-E3 page-backs); 3 more NPC homes (0x6C11001D738A2AE0, 0x6C11001C59069580, 0x6C11001B93EA3970: NPC home, born_all_levers=y in docs/data/clouded-holders-matrix-1205.csv), 9 rotated steps.",
+    "note": "NOT RUN (2026-12-13, built without a game run). Prefix of far-eventcrowd-sv up to the far state gate, then Sunday 11:00. No save, no travel (the far build sets are not save-safe). Off arm is a read; on arm: one forced venue bring, one forced visit bring and EA's party start with away hosts (test ops, labelled), each followed by its check. Hollow (FAIL) when no Sim is away with a home that is out, or no hidden footpath spot is found. gap2 rerun5 (12-20): rerun4 hollow, every home of 6 blocked (3 unknown-scope situation refusals at Central Park, 2 guard-E3 page-backs); 3 more NPC homes (0x6C11001D738A2AE0, 0x6C11001C59069580, 0x6C11001B93EA3970: NPC home, born_all_levers=y in docs/data/clouded-holders-matrix-1205.csv), 9 rotated steps. gap2 rerun11 (12-21): rerun7 hollow, takes=2 at the gate: FS-16 (age YA/adult, not Medical/LawEnforcement) refused 16 of 18 offered residents of the listed homes (age=12 career=4, farcareer=1); 3 forced farnpc + recloud-npc rounds before the arm read put an eligible NPC on each next NPC home.",
     "expect": "off: brought 0 with away >= 1 and placeholder-pickable 0; on: venue Sim and visitor each one body, on the lot, home still out; host has one body and hosts EA's party; paged 0, failed 0, player 0, household held 0; census twice=0",
     "steps": [
       {
@@ -344425,6 +344425,72 @@
         },
         "max": 600,
         "note": "FORCED (test op, labelled): NPC home re-cloud 9 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc (lot=0x[0-9A-F]{16} (sim=.+ placed=(on-lot|instantiated|moved on True)|none eligible|none accepted .*|near .*)|none .*)$",
+        "note": "gap2-rerun11 FORCED 1 of 3 (harness only, labelled): an eligible NPC (YA/adult, not Medical/LawEnforcement, scope Other) on the NPC home recloud-npc picks next. rerun7 hollow: the 9 listed homes went out 6x but FS-16 refused 16 of 18 residents (age=12 career=4), takes=2 at the gate"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120
+        },
+        "note": "gap2-rerun11 forced 1 of 3: the prepared home re-clouds, ClearArea offers the placed NPC to far (a take); a refusal stays soft, the GATE below decides"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc (lot=0x[0-9A-F]{16} (sim=.+ placed=(on-lot|instantiated|moved on True)|none eligible|none accepted .*|near .*)|none .*)$",
+        "note": "gap2-rerun11 FORCED 2 of 3 (harness only, labelled): an eligible NPC (YA/adult, not Medical/LawEnforcement, scope Other) on the NPC home recloud-npc picks next. rerun7 hollow: the 9 listed homes went out 6x but FS-16 refused 16 of 18 residents (age=12 career=4), takes=2 at the gate"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120
+        },
+        "note": "gap2-rerun11 forced 2 of 3: the prepared home re-clouds, ClearArea offers the placed NPC to far (a take); a refusal stays soft, the GATE below decides"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farnpc"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^clouded-desim: farnpc (lot=0x[0-9A-F]{16} (sim=.+ placed=(on-lot|instantiated|moved on True)|none eligible|none accepted .*|near .*)|none .*)$",
+        "note": "gap2-rerun11 FORCED 3 of 3 (harness only, labelled): an eligible NPC (YA/adult, not Medical/LawEnforcement, scope Other) on the NPC home recloud-npc picks next. rerun7 hollow: the 9 listed homes went out 6x but FS-16 refused 16 of 18 residents (age=12 career=4), takes=2 at the gate"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud-npc",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120
+        },
+        "note": "gap2-rerun11 forced 3 of 3: the prepared home re-clouds, ClearArea offers the placed NPC to far (a take); a refusal stays soft, the GATE below decides"
       },
       {
         "cmd": "reflect_call",
