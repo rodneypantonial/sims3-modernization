@@ -1,0 +1,390 @@
+# 1041. Far take for children and beeper careers, lazy values, one wake entry per Sim (design, 2026-12-21)
+
+Design only. Nothing built, nothing run. Asked by Rodney on 2026-12-21 (two messages: safe far take for child NPCs and
+for Medical / LawEnforcement NPCs with un-far hooks; then: minimal CPU, values as snapshot + timestamp, catch-up only
+at a lookup, one time-ordered wake entry per Sim, no polling).
+
+Branch `feature/far-take-child-beeper-design-1221` off `bugfix/far-claims-tied-wake-1221` @ `0ccaaf3c5`. The parallel
+lane `feature/far-take-teen-elder-1221` adds teens and elders; this doc touches none of its files and uses the same
+predicate shape (`FarSimT4.cs:62-66`).
+
+Markers: **[verified]** = read on this laptop in the IL of the EA 1.69 `Sims3GameplaySystems.dll` (ildasm 8.0.0 dump
+in the git-ignored `game-copy/il-ea169`, never committed), or read in our own source with `file:line`;
+**[verified 1.67]** = read in the Steam 1.67 decompile by docs/349 and not re-read here; **[inferred]** = follows from
+verified rows, not read end to end (ledger docs/51 §874); **[community]** = none used.
+
+Scope rule (docs/1024): household Sims, the selected Sim and Sims of unknown scope are never far-taken. Everything
+below is for non-household NPC residents. The new sites that write NPC state (§3 B1, B6) carry the explicit
+`IsPlayerDesc` exemption in code. NRaas source was not read for this doc.
+
+## 0. Short answer
+
+- **Beeper careers: the refusal can go.** The only state that breaks is a page that is *running* when the Sim object
+  is destroyed: its two end alarms are owned by the Sim and die with it, and the flags `mIsSpecialWorkTime` /
+  `mPunishForMissingWork` stay set, so `HoursUntilWork` answers 1 or 0 for good [verified]. Fix: close the page at the
+  take (the two flag writes EA's own end handler does). Everything else is already covered by code we ship: the
+  work-day-end alarm is removed by `farcareer` or woken first by Hook A, and level changes and job leaves wake first.
+  One new cost shows up: a daily LawEnforcement alarm that would rebuild each far cop once a day (§3 B4).
+- **Children (age Child): no EA system needs the child's Sim object while nobody looks.** School alarms return at
+  once with no Sim, the school bus and curfew police serve only the active household, the caregiver monitor is about
+  toddlers and babies, and age-up, household moves and play dates already pass our wake-first hooks or the one
+  `Instantiate` funnel [verified, §4]. Three small rules are new: a classmate-friend tie, a home rebuild spot during
+  curfew, and a refusal while the active household runs a daycare.
+- **Lazy values:** a far Sim has no Sim object, so motives, mood, buffs, queue and position cannot be looked up at
+  all; they are produced once, at the rebuild. Of the values on the description only career (pay, performance) is
+  updated by us while far, once a sim hour for every record. That becomes "settle on lookup" at five existing entry
+  points. School grade gets the same closed form. Ageing and relationship decay stay EA's global daily walks.
+- **Wake entry:** one min-heap entry per far Sim (earliest time the game needs it). It replaces the per-frame age /
+  scope / validity tests and the hourly career pass; the approach test stays spatial but moves from "every held Sim
+  every frame" to "per lot bucket".
+- **RUN FIRST:** a census job (§9) decides three numbers this design leaves open: how many of the 12 Sunset Valley
+  age refusals are children, what the current far loops cost in ms/s, and which description-owned alarms wake far
+  Sims. Children and beepers do not depend on it; the lazy rework of existing loops does.
+
+## 1. What the far code does today (reuse list)
+
+Read in our source by a search agent on this branch; rows cite `mods/ts3fixes/src/`. Bodies of `FarSimLive.cs` and
+`FarSimPark.cs` were not read (headers only).
+
+| Value / mechanism | Today | Where | Class |
+|---|---|---|---|
+| Timed moodlets | minutes left + time stored at the take, put back as left minus elapsed | `FarBuff.cs:85-133` (`farsimbuffs`) | lazy, exact |
+| Inventory, bed, reserved car | kept at the take, restored in the `Instantiate` post-hook | `UnloadDesim.cs:606-617`, `FarSimT4.cs:339-345` | lazy, exact |
+| Position | stored spot, used at rebuild (`farrebuildunseen` picks an unseen spot) | `FarSimT4.cs:331`, `FarTake.cs:217` | lazy |
+| Career level change while far | kept as Pending, applied at reattach through EA's setters with a Sim | `FarCareer.cs:27-29` | lazy, exact |
+| Career reattach | `Sim.OnCreation` post-hook, then next frame | `FarCareer.cs:30-43, 176-200` | lazy |
+| Career pay and performance | `FcTick` called every frame, settles **every** record once a sim hour | `FarCareer.cs:130-165` | **polling** |
+| Due alarm of a far Sim (Hook A) | walk of the due prefix of each `AlarmManager` heap on every `Simulate`, wake first | `FarHoldSims.cs:155-186`, `FarSimT4.cs:195-208` | on fire time, but walks every call |
+| Career level entries, story entries | wake first (`PromoteIfShould`, `DemoteSim`, `LevelUp`; `Household.Add/Remove`, `AcquireOccupation`, `LeaveJob`, `AgeUp.Execute`) | `FarHoldSims.cs:199-224`, `FarSimNraas.cs` | event |
+| Built by another path (P4) | polled in the frame loop | `FarSimT4.cs:252-255` | **polling** |
+| Approach, on screen, scope, age, invalid | every held id, every frame: `IsObjectOnScreen`, distance to each viewer, `IsPlayerDesc`, `Ft4AgeOk` | `FarSimT4.cs:247-279` | **polling** |
+| Save | placeholders rebuilt before EA's save; clouding takes stay held with `unloaddesimfarsave` | `FarSimT4.cs:211-231`, `DesimSave.cs:204-232` | at save |
+| Party host | `NpcParty.ChooseHostAndGuests` post-hook wakes | `Liveness.cs` (G3) | event |
+| Motives, mood, skills, relationship gains, school | not modelled for a held Sim | - | frozen |
+
+So the lazy pattern already exists for six values. The polling that is left is three loops: the frame wake pass,
+`FcTick`, and Hook A's walk.
+
+## 2. Predicate and switch shape
+
+`FarSimT4.cs:62-66` today: `Ft4AgeOk` = `Ft4HumanAgeOk` (human, not a plumbot, young adult or adult) and
+`FwOccultOk`; `Ft4CareerOk` refuses `Medical` and `LawEnforcement`. Every take, hold at load and hold at save asks
+these two (13 call sites [verified, grep]), so both changes are one line each:
+
+- `Ft4HumanAgeOk`: one more age term, `Child` when `farsimchild` is on and `FchOk(d)` (§4) holds. If the teen-elder
+  lane lands an age mask or a per-age switch, child is one more bit or one more switch of the same form; the build
+  lane rebases on that lane and adds nothing of its own to its files beyond that term.
+- `Ft4CareerOk`: `true` for a beeper career when `farsimbeeper` is on and `FbpOk(d)` (§3) holds.
+- The census reasons (`FarTake.cs:485-499`, `FarSimWho.cs` counters 9552-9574) keep `age` and `career` for "switch
+  off"; the new refusals get their own reasons (§7) so the census names what still keeps a lot loaded.
+
+A held Sim that stops passing (`Ft4AgeOk` is re-asked for held records) is rebuilt, as today.
+
+## 3. Beeper careers (Medical, LawEnforcement)
+
+### 3.1 EA's chain [verified, both classes read]
+
+| Step | Method | Owner of the alarm | With no Sim |
+|---|---|---|---|
+| 1 | `RegularWorkDayEndAlarmHandler` (override): after the base handler, if `mBeeper != null`, a chance hits (LawEnforcement also: fewer than `kMaxBeeperEventsPerWeek` this week), arms "Beeper event" after a random delay | the work-day-end alarm itself: description | **Medical** goes through `PossiblyAddBeeperEvent`, which returns when `CreatedSim` is null. **LawEnforcement** calls `CreatedSim.AddAlarm` with no test: null reference (docs/349 C-a, confirmed on 1.69) |
+| 2 | `BeeperEventHandler`: tests description, `CreatedSim`, same occupation, `mBeeper`, hours until work, not at work, no leave; arms "hour after start" and "END", sets `mIsSpecialWorkTime` and `mHourSpecialWorkTimeEnds`, pushes `WorkInRabbitHole`; notification only for a selectable Sim | Sim (`GameObject.AddAlarm`) | cannot fire: the alarm went with the Sim |
+| 3 | `HourAfterBeeperEventHandler`: `mPunishForMissingWork = true` | Sim | same |
+| 4 | `EndOfBeeperEventHandler`: clears both flags; Medical rolls for another page; adds an exit reason if not allowed to work | Sim | same |
+
+`HoursUntilWork` (both overrides): 0 while `mPunishForMissingWork`, 1 while `mIsSpecialWorkTime`, else the base
+value. `ShouldBeAtWork`: true while `mPunishForMissingWork` [verified].
+
+Other Sim-bound state of the two classes [verified]:
+
+- `mBeeper` is an object created by `SetLevel` and put in the Sim's inventory; EA only null-tests the field.
+- Medical `mNewLotListener` is registered on the Sim by `SetupListener` (from `SetLevel` and `OnLoadFixup`);
+  `OnLoadFixup` drops the field and registers again. Its handler `OnNewLot` acts only for a selectable owner, and only
+  it arms `mMedicalEmergencyAlarm`; `OnTriggerEmergency` and `MedicalEmergencySituation.Create` also need a selectable
+  doctor. So for an NPC the lot emergency chain is inert and `RemoveLotAlarm` (docs/349 C-c) finds an invalid handle,
+  unless the Sim was in the active household earlier in the session.
+- LawEnforcement "Reports Metric": a daily repeating alarm on `AlarmManager.Global`, owner the description, armed by
+  `UpdateReportsAlarm` for levels where `CanInterview`; its callback `ReportsCallback` shifts an int array and reads no
+  Sim. `LeaveJobNow` removes it.
+- Service Sims (police officer, burglar response, firefighter, the social worker) come from the service pool; `FsExcl`
+  refuses them as `FService` (`FarSimShadow.cs:538`) whatever their career. `Police.CurfewCheck` walks only the active
+  household's Sims. Nothing changes for services.
+
+### 3.2 What dies with the Sim today, and the design
+
+| # | Case | Today | Design | Exactness |
+|---|---|---|---|---|
+| B1 | Take while a page runs (flags set) | flags stay set for good; this is the reason for the refusal | **Close the page at the take:** `mIsSpecialWorkTime = false`, `mPunishForMissingWork = false`, as step 4 does, without the re-roll and the exit reason (the Sim is leaving anyway). Scope Other only; household, selected and unknown scope never reach it (counted must-be-0). Reflection on three fields; if a field is missing, refuse with reason `beeperPage` (bounded: the page ends within `kBeeperDuration` / `kHoursToWorkWhenPaged` hours, then the take passes) | exact for the flags; the rest of the page (the NPC standing in the rabbit hole) is unseen |
+| B2 | Take with step 2's alarm armed, not yet fired | the page never happens | accepted: same outcome as the chance in step 1 missing. LawEnforcement counts a page only in step 2, so its weekly counter stays right | approximated (one unseen page lost) |
+| B3 | Work-day end while far | `farcareer` on: the alarm is detached, no roll, C-a not reached. `farcareer` off: Hook A rebuilds the Sim first, then EA's handler runs with a Sim | no new code. The build lane adds the missing proof: `FarCareerCore` pay uses the virtual `PayPerHourBase` (Medical overrides it) [inferred, to read] | - |
+| B4 | LawEnforcement "Reports Metric" daily alarm, owner = description | not seen yet because cops are refused; Hook A would rebuild every far cop once a day at its shift end | **fire-without-Sim list** in Hook A (`farwakenosim`): a due alarm whose callback is on a short list of methods read to use no Sim is left to EA and does not wake. First entries: `LawEnforcement.ReportsCallback`, the three `School` work-day handlers (§4 C1) | exact (EA's own code runs) |
+| B5 | `mBeeper` object after a round trip | inventory is kept and restored by `UdKeepState` / `UdRestore` [inferred that the beeper is among the kept items] | at rebuild: if the field is set and the object is destroyed, make it again as `SetLevel` does (create out of world, add to inventory); counted | exact |
+| B6 | Medical lot listener and emergency handle | one listener object left pointing at a destroyed Sim per take [inferred: `EventTracker` not read]; handle normally invalid | at the take: call `RemoveLotListeners` and set the handle invalid when it is not (the alarm died with the Sim); EA re-registers in `OnLoadFixup` at the rebuild [verified 1.67: `Sim.OnCreation` runs `Career.OnLoadFixup`] | exact |
+| B7 | Level change, job leave, story promote while far | wake first (`FhsLevel`, FS-14) | none | - |
+
+Not chosen: a proxy alarm that keeps the page running on the description, and waking the Sim for the page. Both
+keep a state nobody can see (an NPC inside a rabbit hole for a few hours) at the cost of a rebuild or a second alarm
+owner. The unseen-Sim rule (no exactness guards for unseen Sims) applies.
+
+### 3.3 Hook points
+
+1. `Ft4CareerOk` (`FarSimT4.cs:66`): `FbpOk(d)`.
+2. Both take sites, next to the existing `UdKeepState` call (`FarSimT4.cs:354` demote, `FarTake.cs:144` unload take):
+   `FbpAtTake(d)` = B1 + B6.
+3. `Instantiate` post-hook `PosHook` (`UnloadDesim.cs:606-617`), after `UdRestore`: `FbpBack(d)` = B5.
+4. `Ft4DueNote` (`FarSimT4.cs:195-199`): skip a timer whose callback is on the fire-without-Sim list (B4). The name
+   is already read there for the log (`FhsCbName`).
+
+No new managed detour. All four are edits inside existing hooks.
+
+## 4. Children (age Child)
+
+Babies and toddlers are out of scope: EA has its own `ChildPlaceholder` path for them and we already repair its
+alarm (`ChildPlaceholderAlarm.cs`). Teens are the parallel lane's (prom site M1 of docs/349 is theirs).
+
+| # | Link | EA driver | With no Sim | Design | Fallback refusal (counted) |
+|---|---|---|---|---|---|
+| C1 | School day | three work-day alarms owned by the description (`School` is a `Career`) | two-hours-before returns at once; start handler guards its Sim part; end handler skips the Sim part and its notifications are selectable-only [verified] | on the fire-without-Sim list (B4): no wake at 06:00 / 08:00 / end of school | - |
+| C2 | School bus | `School.GetChildrenForBus`, `PickUpYoungsters` | both walk only `Sim.ActiveActor.Household.Sims` [verified] | none: an NPC child never rides the bus | - |
+| C3 | Carpool | scheduled only for a selectable Sim [verified 1.67, `FarCareer.cs` header; not re-read on 1.69] | - | none | - |
+| C4 | Friend comes home after school | `School.FriendsAfterSchool`: for a household child, picks a classmate (`Coworkers`) with a Sim on the school lot who is a friend | a far child is not a candidate: the household child's pool shrinks | **classmate-friend tie:** a child (or teen) whose `School.Coworkers` holds an active-household description and whose relationship with it `AreFriends` is refused, like the existing `FTie` rule (which reads only `Occupation`, null for a child) | `classmateFriend` |
+| C5 | Field trip | `FieldTripSituation`, static list in `School` | situation methods test `IsSelectable`; the start handler's field-trip block needs a Sim [verified; who fills the static list not read: inferred household only] | none | - |
+| C6 | Caregiver supervision | `CaregiverRoutingMonitor` | subjects are `ToddlerOrBelow`, caregivers `TeenOrAbove` [verified, all age tests in the class]. A child is neither | none. When the last teen-or-older of an NPC home is taken, EA's `DematerializeChildren` puts its toddlers in `ChildPlaceholder`s itself [verified] | - |
+| C7 | Age-up | ageing alarms owned by the description; `AgeUp.Execute` | EA has a no-Sim path (`AgingState.AgeTransitionWhileUninstantiated`, present on 1.69) | first build: wake first, as today (Hook A and the FS-14 `AgeUp.Execute` hook), EA's `AgeUpNpcSituation` runs on a live Sim, then `Ft4AgeOk` decides again (teen: the other lane's switch). Later option A2: let EA's no-Sim path run and skip the rebuild (school change and trait pick to be read first) | - |
+| C8 | Picked up / daycare | `Daycare` active career of the household takes NPC children as customers (`DaycareChildManager` and five situations) | not read | refuse children while any active-household Sim has the `Daycare` occupation, until the selection code is read | `daycareActive` |
+| C9 | Babysitter, other services on the lot | service situations | the service Sim is never far (`FService`); who the babysitter looks for was not read | refuse while `Service.IsAnySimActiveOnLot(home)`; retried at the next offer | `serviceOnLot` |
+| C10 | Curfew | `Sim.EnforceChildCurfew` (instance method on live Sims, from static daily alarms); `Police.CurfewCheck` | nothing to enforce; the police check is household teens only [verified] | **rebuild spot:** between `Sim.ChildStartCurfewHour` and `ChildEndCurfewHour` a child is rebuilt at home, never at its own spot on a venue (`Ft4OwnFirst` gets one more input) | - |
+| C11 | Play dates | `PlayDateManager.OnDailyPlayDateCheckAlarm` (global, daily, active household): calls `SimDescription.Instantiate(Lot)` on the guest | builds the Sim itself | existing P4: record dropped, placeholder destroyed. To prove: `Instantiate(Lot)` reaches `PosHook` [inferred] | - |
+| C12 | Slumber party, trick or treat, after-school activities, scouting | situations of or around the active household | guests are live Sims; a far child is not invited | existing invite / party rules (docs/342); after-school activity tests are selectable-only [verified in `IsValidSimForSimPicker`] | - |
+| C13 | Social services | `SocialWorkerChildAbuseSituation` | a far child has no motives, so it cannot be neglected [inferred: the service request's caller not read]; `MoveSimDescriptionToNewHousehold` goes through `Household.Add/Remove` (wake first) | at rebuild the child must not come back starving: EA sets timed motive defaults at instantiate [verified 1.67, docs/341]; the repro reads hunger after a long hold | - |
+| C14 | Homework | object in the inventory; `FinishWorking` hands out a new one | kept with the inventory (as B5) | none | - |
+| C15 | Boarding school | `BoardingSchool.RemoveCommon` builds the Sim off screen | such a child has no Sim already and is never offered | none | - |
+| C16 | Parents | a child alone on a live lot while its parents are far | no EA consequence for an NPC [inferred] | the take is by lot, so the family goes together; a refused child keeps the old behaviour | - |
+| C17 | School grade | `WhileWorking` / `FinishWorking` on a live Sim in the rabbit hole | stands still | lazy model, §5 | - |
+
+`FchOk(d)` = not C4, not C8, not C9. Each refusal is retried at the next offer and counted once per episode, like
+the existing ones (`sFt4Tried`).
+
+## 5. Lazy values: snapshot, timestamp, catch-up on lookup
+
+### 5.1 Who can look a far Sim up
+
+A far Sim has a `SimDescription` and no `Sim`. Every reader of a Sim-object value needs the Sim, so it must first
+get one, and there is exactly one way: `SimDescription.Instantiate` (docs/324 §5.5: all 110 caller files funnel into
+one entry [verified 1.67]). That gives a short, closed list of lookup points:
+
+| # | Lookup point | Hook | State | What catches up there |
+|---|---|---|---|---|
+| L1 | Sim rebuilt by any path (our wake, play date, household switch, moving, NRaas) | `Instantiate` post-hook `PosHook`, `FcOnCreation` | exists | buffs, inventory, position, career (settle + reattach), school grade (new), beeper object (new) |
+| L2 | Save | `Ft4Flush`, `DsBeforeSave` | exists | career and school settle written into EA's own fields before EA serialises (new call); placeholders rebuilt as today |
+| L3 | Career level entries | `FhsLevel` | exists | wake first, so L1 |
+| L4 | Story entries (`Household.Add/Remove`, job join / leave, `AgeUp.Execute`) | `FarSimNraas.cs` | exists | wake first, so L1. A child joining the active household arrives with a current grade |
+| L5 | UI | - | none needed | EA has no NPC Sim panel (docs/342). Relationship panel, pickers and phone lists read name, thumbnail and relationship from the description: no far value. Camera focus, map tag click and forced selection need a Sim: docs/342's four force-go-live paths (general FS-16 item, not this lane) |
+| L6 | NPC household funds | `Household.FamilyFunds` getter | **not hooked** | pay arrives at the next L1-L4 of the earner. Until then EA story progression reads funds that lag by the unpaid shifts. Accepted as approximated (open question Q3); a getter hook would cost a test on every funds read of every household |
+| L7 | `Occupation.Performance` / grade read on a description with no Sim | getters | **not hooked** | readers found so far are L3 / L4 entries. Build task: IL census of `get_Performance` callers that can run with no Sim, before `farlazy` goes on |
+
+### 5.2 Values
+
+| Value | Lives on | While far | Catch-up math | Exact? | Cost |
+|---|---|---|---|---|---|
+| Motives | Sim | nothing exists | EA's timed defaults at instantiate | EA's approximation | 0 (EA's) |
+| Mood, untimed moodlets, queue, posture | Sim | nothing exists | rebuilt by EA; untimed moodlets are lost (as today) | approximated | 0 |
+| Timed moodlets | Sim | snapshot | left minus elapsed (`FarBuff`) | exact | O(buffs) once |
+| Position | Sim | stored spot | spot, or home (curfew C10, evicted, lot out) | rule | O(1) |
+| Career pay, performance | description (`Career`) | snapshot + `takenAt` | `FarCareerCore` settle from `takenAt` to now: shifts worked from the level's schedule, holidays and days off; pay and performance per shift by EA's formula | exact for the schedule; performance approximated (no mood, no tones) | O(days far) with holidays, O(1) without. **Changed: only at L1-L4, not hourly** |
+| Career level | description | Pending | applied with a Sim at reattach | exact | - |
+| School grade | description (`School`) | snapshot + `takenAt` | `clamp(grade + perDay * schoolDays(takenAt, now))`; `perDay` from the census (§9), 0 until measured | approximated | O(1) |
+| Skills | description | frozen | none (an NPC gains skill only in live interactions) | approximated (no gain) | 0 |
+| Relationship decay | description pairs | EA's global daily `Relationship.DecayAll`, null-safe [verified 1.67] | none | exact | EA's, unchanged |
+| Relationship gains | description pairs | frozen | none | approximated | 0 |
+| Age | description (`AgingState`) | EA's global daily walk | none; the age-up moment is the wake entry | exact | EA's, unchanged |
+| LawEnforcement report counters | description (`Career`) | EA's daily alarm fires with no Sim (B4) | none | exact | EA's |
+| Beeper page | career flags | closed at the take (B1) | none | flags exact | O(1) once |
+
+### 5.3 What stays eager, and why
+
+- **EA's global daily walks** (ageing, relationship decay): they run over all descriptions with or without us and
+  add nothing per far Sim.
+- **Approach, on-screen and home page-in** tests: a place, not a time, so no time entry can replace them. They get
+  cheaper (§6.2), not lazy.
+- **Save:** EA must write plain Sims for placeholders (no mod data in saves), so the flush stays.
+- **Hook A as a backstop:** EA can add a description-owned alarm to a far Sim at any time; the due-prefix walk is the
+  only place that sees it without a hook on every alarm add.
+
+## 6. One wake entry per Sim
+
+### 6.1 The queue
+
+`FarWakeCore`: a min-heap of (due tick, Sim id, kind), at most one entry per far Sim, holding the earliest tick at
+which the game needs that Sim. The frame cost for all far Sims together is one comparison of the heap top with
+`SimClock.CurrentTicks`.
+
+- **Filled at the take:** the take already walks `AlarmManager.Global` for the owner (`FhsDueFor`,
+  `FarHoldSims.cs:140-151`, a yes / no answer today). It returns the earliest due tick among the owner's alarms that
+  are not on the fire-without-Sim list. Other inputs: the planned visit minute (`farsimvisitt4`), nothing for school,
+  curfew or beeper (they need no wake).
+- **Kept right:** when the entry fires, the Sim wakes (existing `Ft4Wake(d, KAlarm)`); a re-take computes a new entry.
+  An alarm EA adds later for a far owner is caught by Hook A's walk (backstop, counted as `wakeLate`; a non-zero count
+  names the callback and is a to-do: either the list or the take-time walk missed it).
+- **Replaces:** in the frame pass the age, scope and validity tests (each has an event: `AgeUp.Execute`,
+  `Household.Add/Remove`, the description's dispose); `FcTick`'s hourly settle (now L1-L4); the visit prebuild cadence.
+  P4 ("built by another path") moves from the poll to `PosHook`, which already runs for every instantiate.
+
+### 6.2 The spatial test
+
+Held Sims are bucketed by the lot they stand on. Clouding takes (no placeholder) wake on the page-in of their lot or
+home, which is an event we own (`CbIndex` changes), not a per-Sim poll. Placeholder holds keep an on-screen and
+distance test, one bucket in eight per frame, so the cost is per lot near a viewer, not per held Sim.
+
+### 6.3 Un-far triggers
+
+| # | Trigger | Hook | State | Cost | Risk | Repro trigger action |
+|---|---|---|---|---|---|---|
+| U1 | Due alarm of the description / occupation | Hook A + wake entry | exists + new | heap top compare per frame; walk of the due prefix | a daily alarm rebuilds a Sim every day (seen: cal-1213p); answer: the list | agent arms a 1 sim-minute description-owned test alarm on the held Sim |
+| U2 | Age-up | FS-14 `AgeUp.Execute` | exists | 1 rebuild | child becomes teen with the teen switch off: stays live (correct) | agent calls EA's age-up on the held child |
+| U3 | Household add / remove, death | FS-14 | exists | 1 rebuild | none new | agent moves the held child to another NPC household |
+| U4 | Career level change | `FhsLevel` | exists | 1 rebuild | `SetLevel` overrides read a Sim (docs/349 C-b): wake-first covers | agent promotes the held doctor |
+| U5 | Job join / leave | FS-14 | exists | 1 rebuild | `LeaveJobNow` destroys a beeper object: needs B5 state | agent fires the held cop |
+| U6 | Built by another path (play date, household switch, moving, NRaas) | `PosHook` | exists (poll today) | 0 | orphan placeholder if missed (must-be-0 counter 5549 exists) | agent calls `Instantiate(lot)` on the held child |
+| U7 | Approach, on screen, home page-in | frame pass, by bucket | exists, cheaper | per near lot | a pop-in if a bucket is tested late: one-in-eight frames is under 150 ms | camera jump to the home lot |
+| U8 | Save, travel, switch off | `Ft4Flush` | exists | rebuild per placeholder | none new | save with a held child and a held doctor, reload |
+| U9 | Party host, invite, phone to the household | docs/342 rows, `npcpartyhost` | exists | 1 rebuild | none new | existing repros |
+| U10 | Work-day end of a far cop with `farcareer` off | Hook A | exists | 1 rebuild a work day | C-a if wake-first failed: script error | agent invokes the due path on the held cop, `farcareer` 0 arm |
+
+No trigger waits for a natural event; each repro fires its action through `ts3agent`.
+
+## 7. Switches and counters
+
+Feature switches default ON when the lane is folded (clouding rule); the debug switch defaults OFF.
+
+| Switch | Default | Gates |
+|---|---|---|
+| `farsimchild` | ON | §4: child age in `Ft4HumanAgeOk`, `FchOk`, curfew spot |
+| `farsimbeeper` | ON | §3: `FbpOk`, B1, B5, B6 |
+| `farwakenosim` | ON | B4 / C1 fire-without-Sim list in Hook A |
+| `farlazy` | ON | §5 settle at L1-L4 instead of hourly, §6 wake entry and buckets. Off = today's loops |
+| `farcost` | OFF | debug: stopwatch time of the frame pass, `FcTick`, Hook A and settle calls |
+
+Counters, slots 9617-9656 reserved (`fixes-9617`, docs/registry.md):
+
+| Slot | Meaning |
+|---|---|
+| 9617-9620 | child: takes, rebuilds, rebuilt at home for curfew, held now |
+| 9621-9624 | child refusals: `classmateFriend`, `daycareActive`, `serviceOnLot`, reflect failed |
+| 9625-9631 | beeper: takes (Medical, LawEnforcement), pages closed at take, refused `beeperPage`, beeper object remade, lot listener removed, emergency handle cleared |
+| 9632-9633 | must be 0: a household / selected / unknown-scope Sim reached B1, B5 or B6; errors |
+| 9634-9636 | Hook A: alarms left to EA with no Sim, wakes saved by the list, `wakeLate` (backstop found an alarm the entry did not have) |
+| 9637-9642 | lazy: settles at go-live, at save, at a level entry, at a story entry; shifts settled; school days settled |
+| 9643-9646 | wake queue: entries pushed, fired, replaced, heap size now |
+| 9647-9650 | buckets: tested, woken by bucket, woken by page-in event, held Sims per frame not touched |
+| 9651-9654 | `farcost` microseconds: frame pass, `FcTick`, Hook A, settle |
+| 9655-9656 | spare |
+
+## 8. Offline selftests (pure cores, no game)
+
+- `FarBeeperCore`: decision table for B1 (page running / hour-after passed / fields missing / scope), B5, B6.
+- `FarChildCore`: `FchOk` inputs (age, switch, classmate + friend, daycare, service on lot), curfew spot choice
+  across midnight.
+- `FarLazyCore`: school days between two ticks (weekends, holidays, snow days as input), clamp; shifts between two
+  ticks in closed form checked against a day-by-day oracle over random schedules.
+- `FarWakeCore`: heap order, one entry per id, replace, remove, fire order with equal ticks, top after 10k random ops
+  against a sorted-list oracle.
+- Fire-without-Sim list: exact match on declaring type and method, no prefix match.
+- `householdexempt/sites.json`: rows for the B1 / B6 writes with their exemption.
+- Mutants run once at the fold (merger).
+
+## 9. Repros, queues, proof of gain
+
+Repros (entries for `tools/harness/repros.json`, each with its trigger action; none waits for an event):
+
+| Repro | Trigger action | Expect |
+|---|---|---|
+| `farchild-roundtrip-sv` | recloud an NPC home with a child, then camera jump back | take counted with age child, rebuilt once, hunger above failure, homework kept, 0 script errors |
+| `farchild-ageup-held` | agent age-up on the held child | rebuilt before, teen after, no orphan placeholder |
+| `farchild-playdate-inst` | agent `Instantiate(lot)` on the held child | one Sim, record dropped, P4 line |
+| `farchild-curfew-spot` | take at a venue, clock to 23:00, wake | rebuilt on the home lot |
+| `farchild-classmate-tie` | agent makes the child a friend of a household child in the same school | refused `classmateFriend` |
+| `farbeeper-page-take-sv` | agent starts a page on a live NPC doctor (level with a beeper), then recloud | page closed counted, after rebuild `HoursUntilWork` is the base value, beeper object alive |
+| `farbeeper-le-dayend` | held cop, agent runs the work-day-end path, arms `farcareer` 1 and 0 | no script error; with 0 the Sim is rebuilt first |
+| `farbeeper-reports-nosim` | held cop with interview level, agent makes the reports alarm due | alarm fired, no wake, counter 9634 +1 |
+| `farlazy-settle-lookup` | held adult across 2 sim days, then promote | settles 0 while held, 1 at the entry, pay equals the hourly build's (oracle arm `farlazy` 0) |
+| `farwake-order` | three held Sims with test alarms at t1 < t2 < t3 | woken in order, each once, `wakeLate` 0 |
+
+Queues:
+
+1. **RUN FIRST: `far-child-beeper-census-1221`** (census build: counters and log lines only, no behaviour change;
+   Sunset Valley and Bridgeport, 10 min each): (a) refusals by age band and by the new would-be reasons, so we know
+   how many lots children and beepers unlock (today: 18 offered, 12 age, 4 career in Sunset Valley); (b) grade change
+   per school day of live NPC children (`perDay`); (c) `farcost` times of the three loops with today's adult takes;
+   (d) description-owned alarms per far Sim per day by callback name (candidates for the list). Children and beepers
+   (§3, §4) are built without waiting; `farlazy` waits for (c).
+2. **Correctness: `far-child-beeper-correct-1221`** (Bridgeport 10 min + Sunset Valley, all repros above, switch
+   read-back, `scriptErrorsMax: 0`, household-save-untouched check, `gateBranch` set). EA laptop.
+3. **Timing: `far-lazy-ab-1221`** (ABBA `farlazy` 1 / 0 with `farsimchild` and `farsimbeeper` on in both arms, per-arm
+   ms/s, smoke first; needs a quiet machine, so it runs on the Alienware).
+
+Proof of CPU gain, two separate claims:
+
+- *More Sims far:* sim-thread ms/s and clouded-lot count with `farsimchild` + `farsimbeeper` 1 against 0 on a world
+  where refusals kept lots loaded (census (a) picks it). Counters: takes by kind, lots clouded.
+- *Cheaper far Sims:* `farcost` sums with `farlazy` 1 against 0 at the same held count; counter 9650 (held Sims not
+  touched per frame) should equal held minus the tested bucket. If census (c) shows the three loops under about
+  0.2 ms/s together, `farlazy` is built only as far as the settle change (a few lines) and the heap is dropped.
+
+## 10. Effort (wall-clock)
+
+| Step | Time | Game runs |
+|---|---|---|
+| Census build + queue | 40 min | 2 x 10 min |
+| Children + beepers + list (`farsimchild`, `farsimbeeper`, `farwakenosim`), selftests, repros, gate | 90 min | correctness 2 x 12 min |
+| Lazy settle + school grade (`farlazy` part 1) | 45 min | in the same correctness queue |
+| Wake heap + buckets (`farlazy` part 2), only if the census says so | 75 min | correctness 12 min; timing 4 x 10 min + smoke on the Alienware |
+| Fold, mutants | 45 min | - |
+
+## 11. Pre-mortem
+
+1. **A page closed at the take was not ours to close:** a Sim that turns household between the test and the write.
+   The write re-tests scope on the same frame; must-be-0 counter 9632.
+2. **The fire-without-Sim list names a method that does touch a Sim on another patch level or with a mod override**
+   (NRaas Careers replaces school handlers): the list is checked at start-up against the method's declaring assembly;
+   a replaced method drops off the list (wake first again) and is logged.
+3. **Classmate tie refuses most children of a small town** when the household has a popular child: the census
+   counts it; if high, the tie narrows to the best friend or goes.
+4. **A child is rebuilt during school hours and stands at home:** unseen until the player looks; at the rebuild we
+   push EA's own work interaction when `School.ShouldBeAtWork` (one call, as `School.StartSchool` does).
+5. **Lazy pay changes story progression** (an NPC family cannot afford a move it could in vanilla): Q3; counter of
+   shifts settled late gives the size.
+6. **Save with unsettled career:** L2 settles before EA writes; a save taken with `farlazy` on and loaded without the
+   mod has EA's fields current, nothing of ours.
+7. **Wake entry missed an alarm EA added later:** Hook A backstop, `wakeLate` names it.
+8. **Bucket test late on a fast camera jump:** the jump itself is an event (camera hooks exist for parked Sims,
+   docs/342 U1); the build wires it to test the target lot's bucket at once.
+9. **Teen-elder lane lands a different predicate shape:** this lane rebases after it; the child term is one line.
+10. **Beeper object not among the kept inventory items:** B5 remakes it; the repro checks.
+11. **`Instantiate(Lot)` does not pass `PosHook`:** the frame poll for P4 stays until the play-date repro proves
+    the hook path.
+12. **Daycare or babysitter selection reads descriptions and builds the Sim** (fine, P4) **or expects a live Sim and
+    skips the child** (household-visible): the two refusals C8 / C9 hold until the code is read.
+
+## 12. Static review
+
+Design only; no diff to review against it. For the build lane: the review checks the four edit sites of §3.3, the
+one-line predicate changes of §2, that B1 / B5 / B6 test `IsPlayerDesc` first, that the list matches by exact
+method, and that `farlazy` 0 restores today's loops unchanged.
+
+## 13. Open questions for Rodney
+
+- **Q1.** B1: close a running page at the take (recommended; two career flags of an NPC are written as EA's end
+  handler would within a few hours), or refuse the take until the page ends?
+- **Q2.** C4: keep the classmate-friend refusal (household children keep every "friend comes home" candidate), or
+  accept a smaller candidate pool and take those children too?
+- **Q3.** L6: NPC household funds lag until the earner's next lookup (no getter hook). Acceptable?
+- **Q4.** Babies and toddlers stay on EA's own placeholder path, outside this lane. Acceptable?
+- **Q5.** School grade of a far child holds (`perDay` 0) until the census measures the drift. Acceptable?
+- **Q6.** The `farlazy` timing A/B runs on the Alienware (the EA laptop is correctness only). Acceptable?
+
+## 14. Not read (limits of this doc)
+
+`Daycare` child selection; who requests `SocialWorkerChildAbuse`; who fills `School.sFieldTripSimDescription`;
+`EventTracker` listener removal on Sim destroy; `Occupation` carpool gate on 1.69; `AlarmManager.OnDispose` on 1.69;
+`AgeUp.Execute` no-Sim branch on 1.69 (presence of the callee only); `FarCareerCore` against Medical's pay override;
+`FarSimLive.cs` / `FarSimPark.cs` bodies; NRaas. Each is an [inferred] row in docs/51 §874 or a build task above.
