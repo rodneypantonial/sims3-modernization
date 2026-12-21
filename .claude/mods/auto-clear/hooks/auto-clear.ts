@@ -3,7 +3,7 @@ import { checkAgents, checkLoops, checkStatus, conclude, hash, load, save, summa
 import type { Attempt, Raw, Task } from './record'
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
-// Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel".
+// Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel". Alias: /ac.
 const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
 const TICK_MS = 1000
 const QUIET_MS = 5000 // after a main turn, so a queued prompt or notification goes first
@@ -524,11 +524,12 @@ export const register: Register = on => {
       tell($, `kept messages could not be read (${String(err).slice(0, 120)}): see auto-clear/held-*.json.`)
     }
     await $.command.register({ name: 'auto-clear', description: 'Automatic clear and handoff: on, off, cancel, status' })
+    await $.command.register({ name: 'ac', description: 'Alias of /auto-clear: on, off, cancel, status' })
     $.clock.every(TICK_MS, () => void tick($))
     return r
   })
 
-  on('command.run', { command: 'auto-clear' }, async ($, e) => {
+  on('command.run', { command: ['auto-clear', 'ac'] }, async ($, e) => {
     const arg = e.args.trim()
     if (arg === 'cancel') return { text: cancel($) ? 'Cancelled.' : 'Nothing to cancel.' }
     if (arg === 'off') {
