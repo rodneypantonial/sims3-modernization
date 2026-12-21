@@ -98,7 +98,13 @@ export async function recloudFree(a: { path: string; op: string; accept: string;
       return new RegExp(a.accept).test(last) ? { ok: true, result: last } : hollow(`${last} (accept ${a.accept})`);
     }
     const at = onLot ? { type: '?', lot: onLot[1] } : keptAt(io.log(), routes![1]);
-    if (!at) return hollow(`${last}; no "desimrefs: kept" line names the Sim's situation`);
+    if (!at) {
+      // a list: that home goes last, the next is asked (gap2 rerun12 12-21: Hank Goddard on lot 0x6C11001B58EF05C0, no kept line)
+      const lot = /^recloud: recloud refused lot=(0x[0-9A-F]{16})/.exec(last)?.[1], r = `no "desimrefs: kept" line names the Sim's situation`;
+      // mutant: ["an unnamed situation ends a list at once", "lot && rotate(lot, `${routes![1]}: ${r}`)", "false"]
+      if (lot && rotate(lot, `${routes![1]}: ${r}`)) continue;
+      return hollow(skipped.length ? `every home blocked: ${[...skipped, `${last}; ${r}`].join('; ')}` : `${last}; ${r}`);
+    }
     const args = { lot: at.lot, ...(routes ? { sim: routes[1] } : {}) };
     const p = (await io.ag('situation_clear', { ...args, poll: true }));
     if (!p?.ok) return hollow(`situation_clear: ${p?.error}`);
@@ -158,6 +164,10 @@ async function selfCheck() {
   x = await run([near], { log: kept('NpcParty') }); assert.match(x.r.error!, /^hollow: still blocked.*NpcParty/); assert.ok(x.calls.every(c => c.poll), 'a party is never cleared');
   x = await run([near, near, near, out], { log: kept('NpcParty') }); assert.equal(x.r.result, out, 'the party Sim stopped routing: the lot goes out'); assert.ok(x.calls.every(c => c.poll)); assert.ok(x.asked[1] - x.asked[0] < 5000, 'a party is asked often');
   x = await run([near]); assert.match(x.r.error!, /no "desimrefs: kept" line/);
+  // real line, gap2 rerun12 2026-12-21 (job log 08:01:34): no kept line names Hank's situation; on a list the next home is asked
+  const P = '0x6C11001B58EF05C0', hank = `recloud: recloud refused lot=${P}: a Sim a running situation names routes to the lot: sim=Hank Goddard route=near (retry)`;
+  x = await run([hank, out], { op: `recloud:${P},${L}` }); assert.equal(x.r.result, out, 'unnamed blocker: next home'); assert.deepEqual(x.ops, [`recloud:${P},${L}`, `recloud:${L},${P}`]); assert.equal(x.calls.length, 0);
+  x = await run([hank], { op: `recloud:${P},${L}` }); assert.match(x.r.error!, /^hollow: every home blocked: .*Hank Goddard.*no "desimrefs: kept" line/); assert.equal(x.ops.length, 2, 'each home once');
   x = await run([`recloud: recloud refused lot=${L}: household`]); assert.match(x.r.error!, /^hollow: .*household/);
   // real line, gap2-festival 2026-12-19
   const tied = `recloud: recloud refused lot=${L}: a tied Sim routes to the lot: sim=Justine Keaton route=near (retry)`, any = '^recloud: recloud (out|refused) lot=';
