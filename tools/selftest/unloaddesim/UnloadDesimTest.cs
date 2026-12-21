@@ -298,6 +298,35 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
         Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
 
+        // recloudrefusalrelease (rerun12: home 6C11001D6BAE29A0)
+        const string fin = "recloud: recloud refused lot=0x05: object 01: its current lot is another lot", rty = "recloud: recloud refused lot=0x05: a Sim walks (retry)", fly = "recloud: recloud refused lot=0x05: occupied (desim kept: desim in flight 2)";
+        Eq(true, UnloadDesimCore.FinalRefusal(fin, false), "refusal: final");
+        Eq(false, UnloadDesimCore.FinalRefusal(rty, false), "refusal: (retry)");
+        Eq(false, UnloadDesimCore.FinalRefusal(fly, false), "refusal: in flight");
+        Eq(true, UnloadDesimCore.FinalRefusal(fly, true), "refusal: in flight past the limit is final");
+        Eq(false, UnloadDesimCore.FinalRefusal(null, true) || UnloadDesimCore.FinalRefusal("recloud: recloud out lot=0x05", false), "refusal: out is none");
+        RefusalRelease rr = new RefusalRelease();
+        rr.Taken(1, 5); rr.Taken(2, 5); rr.Taken(3, 6);
+        Eq(0, rr.Refused(5, true, rty, false, 0) + rr.Refused(5, true, fly, false, 0), "release: a retry gives nothing back");
+        Eq(false, rr.Wakes(1, true, false) || rr.Holds(5, 0), "release: a retry wakes nobody, holds nothing");
+        Eq(0, rr.Refused(5, false, fin, false, 0), "release: not a lot that is out");
+        Eq(2, rr.Refused(5, true, fin, false, 0), "release: final gives both back");
+        Eq(0, rr.Refused(5, true, fin, false, 1), "release: a second final refusal gives nothing back");
+        Eq(true, rr.Wakes(1, true, false) && rr.Wakes(2, true, false) && !rr.Wakes(3, true, false), "release: only that lot's Sims");
+        Eq(false, rr.Wakes(1, true, true) || rr.Wakes(1, false, false), "release: not while the home is out, not a placeholder");
+        rr.Gone(1); Eq(false, rr.Wakes(1, true, false), "release: wakes once");
+        rr.Taken(2, 7); Eq(false, rr.Wakes(2, true, false), "release: a new take drops the old mark");
+        Eq(true, rr.Holds(5, RefusalRelease.kHoldUs - 1) && !rr.Holds(5, RefusalRelease.kHoldUs) && !rr.Holds(6, 0), "release: the lot is held");
+        rr.Reset(); Eq(false, rr.Holds(5, 0), "release: a world reset clears it");
+        int wakes = 0;   // one hour, asked every 30 s, refused after the takes each time
+        for (long t = 0; t < 3600000000L; t += 30000000L)
+        {
+            if (rr.Holds(5, t)) continue;
+            rr.Taken(1, 5); rr.Refused(5, true, fin, false, t);
+            if (rr.Wakes(1, true, false)) { wakes++; rr.Gone(1); }
+        }
+        Eq(6, wakes, "release: no wake loop (once per 10 min at most)");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

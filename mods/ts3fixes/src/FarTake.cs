@@ -47,7 +47,24 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sUhHomeOut = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib/System   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
         static readonly Dictionary<ulong, ulong> sUhFrom = new Dictionary<ulong, ulong>();   // gap2-rerun12: held visitor takes -> the lot taken from (counts as out once that lot is out)
 
+        static readonly RefusalRelease sUhRelease = new RefusalRelease();
+        const int kUhRelease = 9678;   // 9678 final refusals that released takes, 9679 Sims woken by it (fixes-9678)
+
         static bool UhOn() { return UhGate() == 0; }
+
+        // recloudrefusalrelease: a re-cloud try of this lot ended; a final refusal gives its takes back (woken by Ft4Frame, one a second)
+        static void UhRefused(ulong lot, string answer, bool timedOut)
+        {
+            try
+            {
+                if (!ShortcutOn("recloudrefusalrelease")) return;
+                int n = sUhRelease.Refused(lot, CbIndex(lot) < 0, answer, timedOut, CbNowUs());
+                if (n == 0) return;
+                PatchCounters()[kUhRelease]++;
+                CbLogBoth("clouded-desim: refusal-release lot=0x" + lot.ToString("X16") + " sims=" + n + " why=" + answer);
+            }
+            catch (Exception) { UhCount(UhErrors); }
+        }
 
         // docs/410 S1 gate truth: every far-first input in order, the first one off closes the gate. FS-5 (farsimoneinst) and
         // FS-14 (farsimnraas, needed only while NRaas StoryProgression is loaded) are in it: without them a take can be built twice,
@@ -147,6 +164,7 @@ namespace Ts3Fixes
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)
                 s.FadeOut(false, true);
                 sUhTakes.Add(t);
+                sUhRelease.Taken(id, lotId);
                 UhCount(UhPending);
                 UdLog("clouded-desim: far-take sim=" + s.FullName + " lot=0x" + lotId.ToString("X16") + " reason=" + reason);
                 return FarTake.Pending;
@@ -239,6 +257,7 @@ namespace Ts3Fixes
             sUhNoPh.Clear();
             sUhHomeOut.Clear();
             sUhFrom.Clear();
+            sUhRelease.Reset();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }

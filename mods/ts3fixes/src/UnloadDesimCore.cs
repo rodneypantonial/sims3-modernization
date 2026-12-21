@@ -2,6 +2,31 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
+    // far-claims-tied rerun13: the far takes of a lot whose re-cloud ends in a final refusal are released once, so its Sims come back.
+    // Loop guard: after a release no re-cloud takes that lot's Sims again for kHoldUs (the refusal it meets there is final too).
+    public sealed class RefusalRelease
+    {
+        public const long kHoldUs = 600000000L;   // = RecloudTriggerCore.kCooldownS
+        readonly Dictionary<ulong, ulong> mLot = new Dictionary<ulong, ulong>();   // take -> the lot it was taken for
+        readonly Dictionary<ulong, bool> mFree = new Dictionary<ulong, bool>();    // released, wakes once held
+        readonly Dictionary<ulong, long> mAt = new Dictionary<ulong, long>();      // lot -> its last release
+        public void Taken(ulong sim, ulong lot) { Gone(sim); if (lot != 0) mLot[sim] = lot; }
+        public int Refused(ulong lot, bool loaded, string answer, bool timedOut, long nowUs)
+        {
+            if (!loaded || !UnloadDesimCore.FinalRefusal(answer, timedOut)) return 0;
+            List<ulong> ids = new List<ulong>();
+            foreach (KeyValuePair<ulong, ulong> t in mLot) if (t.Value == lot) ids.Add(t.Key);
+            foreach (ulong s in ids) { mLot.Remove(s); mFree[s] = true; }
+            if (ids.Count > 0) mAt[lot] = nowUs;
+            return ids.Count;
+        }
+        // a released take wakes as an approach does, never while its home is out (that would page the home in)
+        public bool Wakes(ulong sim, bool noPh, bool homeOut) { return noPh && !homeOut && mFree.ContainsKey(sim); }
+        public bool Holds(ulong lot, long nowUs) { long t; return mAt.TryGetValue(lot, out t) && nowUs - t < kHoldUs; }
+        public void Gone(ulong sim) { mLot.Remove(sim); mFree.Remove(sim); }
+        public void Reset() { mLot.Clear(); mFree.Clear(); mAt.Clear(); }
+    }
+
     // docs/370 §42 Sim-blocked unload, every unload path (born clouding, re-cloud, street cloud, Atlas tiles and paging;
     // kCloudedDesimStub, default off; Rodney 2026-12-05; far-Sims replace it). Pure rules, no game types, so
     // tools/selftest/unloaddesim runs them offline. UnloadDesim.cs applies them to live Sims (ClearArea / BeforeEnter).
@@ -133,6 +158,13 @@ namespace Ts3Fixes
         // counts as "was out" only once the lot it was taken from is out (clouded), not at the take.
         // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut;","return visitor;"]
         public static bool VisitorOut(bool visitor, bool fromOut) { return visitor && fromOut; }
+        // far-claims-tied rerun13 (recloudrefusalrelease): the end of a re-cloud try. A final refusal keeps the lot loaded, so its takes
+        // come back; "(retry)" and " in flight" are asked again (takes stay), unless the op gave up waiting (timedOut).
+        public static bool FinalRefusal(string answer, bool timedOut)
+        {
+            if (answer == null || answer.IndexOf("refused", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            return timedOut || !(answer.Contains("(retry)") || answer.Contains(" in flight"));
+        }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the

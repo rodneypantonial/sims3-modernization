@@ -124,7 +124,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhRelease.Gone(id);
             }
         }
 
@@ -271,11 +271,14 @@ namespace Ts3Fixes
                         if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
                         else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                     }
+                    bool rw = false;   // recloudrefusalrelease: its lot stayed in (final re-cloud refusal)
+                    if (k < 0 && d != null && ShortcutOn("recloudrefusalrelease") && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && CbIndex(d.LotHome.LotId) >= 0)) { k = T4.KNear; rw = true; }
                     if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                     if (k < 0 || (k == T4.KNear && !near)) continue;
                     if (k == T4.KNear) { near = false; sFt4NearUs = us; }
-                    if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
+                    if (k == T4.KNear && cld && !hw && !rw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
                     if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
+                    if (rw) { sUhRelease.Gone(id); PatchCounters()[kUhRelease + 1]++; UdLog("clouded-desim: refusal-release-wake sim=" + d.FullName); }
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                 }

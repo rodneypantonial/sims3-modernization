@@ -923,6 +923,30 @@ namespace Ts3Fixes
             return k;
         }
 
+        // the refusing object's class and current lot, for the refusal line
+        static string RcObjText(GameObject g)
+        {
+            string l;
+            try { l = g.LotCurrent == null ? "none" : "0x" + g.LotCurrent.LotId.ToString("X16"); } catch (Exception x) { l = "threw " + x.GetType().Name; }
+            return " [" + g.GetType().FullName + " lot=" + l + "]";
+        }
+
+        // recloudrefusalrelease: before any Sim is taken, a refusal the takes cannot clear: an object on its own (no user, no parent, no
+        // inventory) whose current lot is another lot, or a lot whose Sims were released after a final refusal (loop guard)
+        static string RcBeforeTakes(Lot lot, List<ulong> ids)
+        {
+            if (!ShortcutOn("recloudrefusalrelease")) return null;
+            if (sUhRelease.Holds(lot.LotId, CbNowUs())) return "its Sims were released after a final refusal, asked again later";
+            foreach (ulong id in ids)
+            {
+                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
+                GameObject g = p == null ? null : p.Target as GameObject;
+                if (g == null || g is Sim || g.HasBeenDestroyed || g.LotCurrent == lot || g.InUse || g.Parent != null || (g.ItemComp != null && g.ItemComp.InventoryParent != null)) continue;
+                return "object " + id.ToString("X16") + ": its current lot is another lot" + RcObjText(g) + " (before the takes)";
+            }
+            return null;
+        }
+
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
         static string RcObjectsRefusal(Lot lot, List<ulong> ids)
         {
@@ -965,15 +989,15 @@ namespace Ts3Fixes
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
-                if (g.LotCurrent != lot) return at + "its current lot is another lot";
-                if (g.InUse) return at + "in use";
+                if (g.LotCurrent != lot) return at + "its current lot is another lot" + RcObjText(g);
+                if (g.InUse) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
                 {
-                    if (q is Sim) return at + "held by a Sim";
-                    if (++hops > 32) return at + "parent chain too long (unknown scope)";
+                    if (q is Sim) return at + "held by a Sim" + RcObjText(g);
+                    if (++hops > 32) return at + "parent chain too long (unknown scope)" + RcObjText(g);
                 }
-                if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory";
+                if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory" + RcObjText(g);
                 if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
@@ -1463,9 +1487,17 @@ namespace Ts3Fixes
         static string RcOutBody(ulong id, bool sliced)
         {
             string[] ans = new string[1];
-            IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);
+            IEnumerator<bool> it = RcOutTry(id, sliced, ans, false);
             while (it.MoveNext()) { }
             return ans[0];
+        }
+
+        // every try of a lot ends here with its answer (null = out, the drop goes on): a final refusal gives the takes back
+        static IEnumerator<bool> RcOutTry(ulong id, bool sliced, string[] ans, bool stepped)
+        {
+            IEnumerator<bool> it = RcOutIter(id, sliced, ans, stepped);
+            while (it.MoveNext()) yield return it.Current;
+            UhRefused(id, ans[0], false);
         }
 
         static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)
@@ -1589,6 +1621,7 @@ namespace Ts3Fixes
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
+                    if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(lot, rkDrop);
                     if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
@@ -2838,6 +2871,7 @@ namespace Ts3Fixes
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
             if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight")) UhRefused(CloudedLimits.LimitLot(op, r), r, true);   // the wait is over: final
             if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");   // AW33: the op's lot (was the trigger's pending lot, 0 for any other job)
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();

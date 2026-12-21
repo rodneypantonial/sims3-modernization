@@ -197,6 +197,7 @@ namespace Ts3Fixes
                 sRtLast = "pre-refused lot=0x" + id.ToString("X16") + " " + why;
                 DiagLine("recloud-auto: " + sRtLast);
                 RtSumAdd(why, id);
+                UhRefused(id, "refused: " + why, false);   // takes kept by an earlier "(retry)" answer
                 return;
             }
             sRtRound = null;
