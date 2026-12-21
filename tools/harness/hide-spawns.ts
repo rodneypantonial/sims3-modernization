@@ -70,7 +70,7 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename) {
     assert.deepEqual(lintHide(`cp.exec${'Sync'}('tasklist');`, 'g.cjs'), ['g.cjs:1']);
     assert.deepEqual(lintHide(`${SP}'a'); // visible: GUI app`), []); assert.deepEqual(lintHide(`${SP}'a'); // visible:`), [':1']);
     assert.deepEqual(lintHide(`${SP}'a'); // hide-ok: fixture text`), []);
-    { const shim = `import { execFileSync, CSC } from '../csc-shim.ts';\nexec${'FileSync'}(CSC, []);\n${SP}'x');`, own = `import { execFileSync } from 'node:child_process';\nexec${'FileSync'}('a');`;
+    { const shim = `import { execFileSync, CSC } fro${'m'} '../csc-shim.ts';\nexec${'FileSync'}(CSC, []);\n${SP}'x');`, own = `import { execFileSync } from 'node:child_process';\nexec${'FileSync'}('a');`;
       assert.deepEqual(lintHide(shimSafe(shim), 's'), ['s:3'], 'shim wrapper calls pass, a direct call in the same file does not'); assert.deepEqual(lintHide(shimSafe(own), 'o'), ['o:2']); }
     assert.deepEqual(lintHide(`re.exec${''}(s); obj.spawn${''}(1);`), [], 'method calls on other objects are not child_process');
     const bad = lintFiles([...walk(join(ROOT, 'tools')), ...walk(join(ROOT, '.claude', 'hooks'))], f => f.slice(ROOT.length + 1).replace(/\\/g, '/'));
