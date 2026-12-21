@@ -5,8 +5,8 @@ for Medical / LawEnforcement NPCs with un-far hooks; then: minimal CPU, values a
 at a lookup, one time-ordered wake entry per Sim, no polling).
 
 Branch `feature/far-take-child-beeper-design-1221` off `bugfix/far-claims-tied-wake-1221` @ `0ccaaf3c5`. The parallel
-lane `feature/far-take-teen-elder-1221` adds teens and elders; this doc touches none of its files and uses the same
-predicate shape (`FarSimT4.cs:62-66`).
+lane `feature/far-take-teen-elder-1221` adds teens and elders. Corrected by §15 R4: the child term goes into that
+lane's `FarTakeAge.cs` / `FarSimT4Core.AgeTake`, so this lane rebases on it.
 
 Markers: **[verified]** = read on this laptop in the IL of the EA 1.69 `Sims3GameplaySystems.dll` (ildasm 8.0.0 dump
 in the git-ignored `game-copy/il-ea169`, never committed), or read in our own source with `file:line`;
@@ -15,7 +15,8 @@ verified rows, not read end to end (ledger docs/51 §874); **[community]** = non
 
 Scope rule (docs/1024): household Sims, the selected Sim and Sims of unknown scope are never far-taken. Everything
 below is for non-household NPC residents. The new sites that write NPC state (§3 B1, B6) carry the explicit
-`IsPlayerDesc` exemption in code. NRaas source was not read for this doc.
+`IsPlayerDesc` exemption in code. NRaas source (commit 2f57186) was read for the risk check, §15; it corrects L1,
+§3.3 item 3, §6.1 P4 and §2.
 
 ## 0. Short answer
 
@@ -388,3 +389,58 @@ method, and that `farlazy` 0 restores today's loops unchanged.
 `EventTracker` listener removal on Sim destroy; `Occupation` carpool gate on 1.69; `AlarmManager.OnDispose` on 1.69;
 `AgeUp.Execute` no-Sim branch on 1.69 (presence of the callee only); `FarCareerCore` against Medical's pay override;
 `FarSimLive.cs` / `FarSimPark.cs` bodies; NRaas. Each is an [inferred] row in docs/51 §874 or a build task above.
+
+## 15. Risk check (2026-12-21, Rodney: "check the risks, no assumptions")
+
+Sources: NRaas source clone (commit `2f57186`, read and cited only, git-ignored `game-copy/nraas-src`, EA's `Sims3/`
+folder not read), EA 1.69 IL dump, the teen-elder branch at `abc4e4430`. Ledger rows I-874-14..17.
+
+### R1. CPU gain of `farlazy`: not measurable from existing data
+
+No far run in `docs/data/results` or `probe-out/queue` logs a held-Sim count, an hourly settle count or a loop time
+[verified: grep for far career / `FcTick` / held / settle found only 2026-10-28 far-walker logs, a different feature].
+No counter exists to read: `farcost` and slots 9637-9654 are design only. So the RUN FIRST census needs a census build
+first (counters + `farcost` stopwatch, no behaviour change); it was not written in this session (context cap, handoff
+`docs/handoff/far-take-child-beeper-risk-1221.md`). Numbers it will give, per world, 10 min: held Sims (max, mean),
+`FcTick` settles per sim hour and per real second, microseconds per frame pass / `FcTick` / Hook A walk, ms/s of the
+three together. Rule of §9 stays: under ~0.2 ms/s, only the settle change is built, no heap.
+
+### R2. NRaas overrides
+
+| Handler the design relies on | NRaas | Overrides? (file:line, commit 2f57186) | Effect on design |
+|---|---|---|---|
+| `School` work-day handlers (list entries C1) | NRaasCareer | `HomeSchooling : School` (`NRaasCareer/Gameplay/Careers/HomeSchooling.cs:27`) does not override the three handlers; it adds its own daily alarm `OnHomeworkCheck` owned by the description (`:113`), which calls `RegularWorkDayStartAlarmHandler`, `HandleHomework(CreatedSim)` and `FinishWorking` (`:142-190`) | not on the list, so Hook A wakes a far home-schooled child every school day. **Change:** `FchOk` refuses a child whose `School` type is not exactly `School` (reason `schoolModded`, counted in 9624's spare range) |
+| School commute | NRaasStoryProgressionCareer | `StartTwoHourCommuteScenario.Allow` returns false when `CreatedSim == null` ("Hibernating", `.../Scenarios/Careers/StartTwoHourCommuteScenario.cs:49-52`); only then does it remove EA's two school alarms (`:86-97`) | none: EA's alarms stay for a far child |
+| After-school activities | NRaasStoryProgressionCareer | `AfterSchoolActivityScenario.cs:85` refuses `CreatedSim == null` | none |
+| Career work-day end (B3) | NRaasCareer | `OmniCareer.RegularWorkDayEndAlarmHandler` override (`OmniCareer.cs:923-936`); copies `mIsSpecialWorkTime` (`:2317`) | OmniCareer is not `Medical` / `LawEnforcement`, so `Ft4CareerOk` is unchanged for it. Not on the list: wakes, as today |
+| `LawEnforcement.ReportsCallback` (B4) | none | no override, no `AddAlarm` on it [grep] | none |
+| Reports metric | NRaasStoryProgressionCareer | `WriteReportPushScenario.cs:128-130` reads `LawEnforcement` for a push | a push needs a Sim; goes through instantiate (below) |
+| Beeper handlers, `mPunishForMissingWork` | none | no reference outside OmniCareer's copy [grep] | none |
+| Age-up (C7, FS-14 hook on `AgeUp.Execute`) | Overwatch, StoryProgression | `AgeUpEx : AgeUp` overrides `Run`, calls `base.Run` (`NRaasOverwatch/.../AgeUpEx.cs:42-58`): player interaction on a live Sim. SP restarts a stuck age-up with `AgeUp.Execute` (`ManagerSituation.cs:482`) | covered by the existing `AgeUp.Execute` hook |
+| Daycare, babysitter | GoHere, ErrorTrap | `CaregiverMonitorHelper` (GoHere), `DerefDaycare` (ErrorTrap) touch them; no override of selection found [file list only, bodies not read] | C8 / C9 refusals stay |
+| **Instantiate funnel (L1, U6, §3.3 item 3)** | NRaas common | `NRaas/Helpers/Instantiation.cs:283-360` builds the Sim with `GlobalFunctions.CreateObjectWithOverrides` (`:358`), **not** `SimDescription.Instantiate`; SP `ManagerSim.cs:1126` uses it | **wrong in §5.1 / §6.1:** `PosHook` misses NRaas builds. **Change:** B5, school settle and career settle go in the `Sim.OnCreation` post-hook (`CloudedRhGate.cs:215`, already shared with `FcOnCreation`), not `PosHook`; the P4 frame poll stays (pre-mortem 11 holds for NRaas too) |
+
+Pre-mortem 2 changes with I-874-15: a mod override of a virtual handler yields a delegate on the override, which an
+exact (type, method) match already refuses; the start-up assembly check is kept only as a log line.
+
+### R3. Daycare and babysitter: refusals stay
+
+Scanned on 1.69 IL [verified]: `Daycare` (incl. nested classes), `DaycareChildManager`, `DaycareChildArriveSituation`,
+`DaycareChildTransportSituation`, `Babysitter`, `BabysitterSituation`: no `SimDescription.Instantiate` and no
+`get_CreatedSim` on a child, except `Daycare/JoysOfChildrenSuccess.MakeChild` (builds the parents for a reward baby)
+and `DaycareChildManager.ChildDied` (event handler). The customer pick itself was **not located** (likely
+`DaycareWorkdaySituation` / transport situations, not read). So whether an unseen child is skipped or built is not
+verifiable yet: C8 and C9 stay (I-874-16). Build task: read `DaycareWorkdaySituation` and the transport situations'
+child pick; drop C8 if it reads descriptions or builds via `Instantiate`.
+
+### R4. Teen-elder lane fit (branch at `abc4e4430`, docs/1040)
+
+Its shape [verified]: `Ft4AgeOk = Ft4HumanAgeOk && FwOccultOk` (`FarSimT4.cs:63`), `Ft4HumanAgeOk` in a new
+`FarTakeAge.cs:28-31` calls `T4.AgeTake(FteAge(d), human, fartakete, hookA, ghost)`; `AgeTake` (`FarSimT4Core.cs:53-61`)
+codes age 0 = child or younger or unknown, 1 teen, 2 YA/adult, 3 elder. Exact changes for 1041:
+
+1. `FteAge`: new code 4 = Child; 0 stays baby, toddler, unknown (unknown must never be taken).
+2. `AgeTake`: sixth input `child` (= `farsimchild` and `FchOk(d)`); `age == 4` passes only with `child` and `hookA`
+   (Hook A wakes before the age-up alarm, as for elders), ghost rule as for teens. New mutants for both lines.
+3. Census reasons: child refusals reuse its `ANo` / `ANoHook` / `AGhost` codes plus §7's own reasons.
+4. This lane edits `FarTakeAge.cs` and `FarSimT4Core.cs` and rebases after 1040 folds; §2's "one line" holds.
