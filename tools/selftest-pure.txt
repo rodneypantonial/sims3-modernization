@@ -625,3 +625,5 @@ tools/harness/detach.ts PURE
 tools/gh-token-lint.ts PURE
 tools/harness/gh-dev.ts PURE
 tools/harness/hide-spawns.ts PURE
+tools/harness/mutation-plan.ts TIMING
+tools/harness/mutation-store.ts TIMING

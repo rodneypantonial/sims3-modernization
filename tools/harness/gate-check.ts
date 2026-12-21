@@ -36,7 +36,8 @@ import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, claimSingle, sharedDir, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
 import { isSteamGame } from './game-exe.ts';
-import { inflightDir, mutantGateRefusal, runMutantsCli, textHash } from './run-mutants.ts';
+import { fetchStore, inputsHash, publish, readStored, recordStale } from './mutation-store.ts';
+import { inflightDir, mutantGateRefusal, parseMutants, runMutantsCli, textHash } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
 type Row = { check: string; status: Status; detail: string[] };
@@ -48,6 +49,7 @@ export type Ctx = {
   read: (p: string) => string | undefined;                 // file content at the branch head
   added: (p: string) => { line: number; text: string }[];  // added lines of the diff, new-file numbering
   blob: (p: string) => string;
+  inputs?: (p: string) => string | undefined;             // hash of what the file's selftest reads (mutation-store inputsHash); stale record = rerun
   stamp: (kind: 'selftest' | 'mutation', key: string) => any | undefined;
   buildsAdded: string[];
   dryRun: (queue: string) => { ok: boolean; out: string };
@@ -102,7 +104,10 @@ export function checkMutation(c: Ctx): Row {
     if (p.endsWith('.ts') && isTypeOnly(src)) { ok.push(`${p} (type-only)`); continue; }
     const selfTest = p.endsWith('.ts') ? /self-check|self-test|--selftest/.test(src) || st.includes(base) : st.includes(base);
     if (!selfTest) { bad.push(`${p}: no selftest touches it`); continue; }
-    const m = c.stamp('mutation', c.blob(p));
+    let m = c.stamp('mutation', c.blob(p));
+    // mutant: ["stale record accepted", "const why = m && recordStale(m, src, c.inputs?.(p));", "const why = undefined;"]
+    const why = m && recordStale(m, src, c.inputs?.(p));
+    if (why) { bad.push(`${p}: the mutation record is stale (${why}); rerun its mutants`); continue; }
     if (!m) { bad.push(`${p}: no mutation record for this version (run its mutants, then --record-mutation ${p} --killed N)`); continue; }
     const surv = (m.survived ?? 0) - (m.equivalent?.length ?? 0);
     if (m.ran !== true && c.fullTiming) bad.push(`${p}: mutation record was not written by a run (no ran: true); run node tools/harness/gate-check.ts --run-mutants ${p}`);
@@ -299,6 +304,7 @@ function worktreeOf(root: string, branch: string): string | undefined {
   }
 }
 
+let storeFetched: boolean | undefined;
 function build(root: string, branch: string, base: string, allQueues = false, jobs = 4): Ctx {
   const main = mainRoot(root), head = git(root, 'rev-parse', branch).trim(), tree = git(root, 'rev-parse', `${branch}^{tree}`).trim();
   const changes = git(root, 'diff', '--name-status', '-M', `${base}...${branch}`).split('\n').filter(Boolean).map(l => { const p = l.split('\t'); return { status: p[0], path: p[p.length - 1] }; });
@@ -340,7 +346,14 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
   return {
     head, tree, slug: slugOf(branch), changes, read: show, added,
     blob: p => git(root, 'rev-parse', `${branch}:${p}`).trim(),
-    stamp: (kind, key) => { try { return JSON.parse(readFileSync(join(main, 'probe-out', kind, `${key}.json`), 'utf8')); } catch { return undefined; } },
+    inputs: p => { const w = worktreeOf(root, branch); return w ? inputsHash(w, p) : undefined; },
+    // local record first, then the shared store on the dev remote (fetched once, only when a mutation record is asked for)
+    stamp: (kind, key) => {
+      try { return JSON.parse(readFileSync(join(main, 'probe-out', kind, `${key}.json`), 'utf8')); } catch { /* not local */ }
+      if (kind !== 'mutation') return undefined;
+      storeFetched ??= fetchStore(root);
+      return storeFetched ? readStored(root, key) : undefined;
+    },
     buildsAdded: added('docs/data/builds.json').map(a => a.text),
     dryRun: q => dry.get(q) ?? { ok: false, out: `dry-run of ${q} not run (prefetch missing)` },
     queuesToRun: () => queues, skipped: () => skipped,
@@ -449,6 +462,9 @@ async function selfCheck() {
     ok(tp('export const a = 1;').status === 'FAIL' && tp('export type A = 1;\nexport const f = () => 1;').status === 'FAIL', 'a .ts with runtime code still needs one'); }
   const mut = (m: any) => mk({ fullTiming: true, changes: core, stamp: (k, key) => k === 'mutation' && key === 'blob-mods/ts3fixes/src/FooCore.cs' ? m : undefined });
   ok(checkMutation(mut({ ran: true, killed: 3, survived: 0 })).status === 'PASS', 'killed passes');
+  { const c = mut({ ran: true, killed: 3, survived: 0, inputs: 'old' }); c.inputs = () => 'new'; const r = checkMutation(c); ok(r.status === 'FAIL' && /stale/.test(r.detail[0]), 'a record whose selftest inputs changed is stale');
+    c.inputs = () => 'old'; ok(checkMutation(c).status === 'PASS', 'same inputs: record valid'); c.inputs = undefined; ok(checkMutation(c).status === 'PASS', 'inputs unknown: record kept');
+    const d = mut({ ran: true, killed: 3, survived: 0, mutantCount: 4 }); ok(checkMutation(d).status === 'FAIL', 'a record for another mutant count is stale'); }
   ok(checkMutation(mut({ ran: true, killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
   ok(checkMutation(mut({ ran: true, killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
   ok(checkMutation(mut({ ran: true, killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
@@ -572,9 +588,26 @@ async function selfCheck() {
   console.log('gate-check self-check ok');
 }
 
+// --run-mutants-missing: mutants for the changed core files of <branch> that have no valid record (local or store), published to the store.
+// At fold the merger then finds every record already there. Needs TS3_SELFTEST_FULL=1 like --run-mutants.
+function runMissing(root: string, branch: string, base: string): number {
+  const refusal = mutantGateRefusal(process.env, false); if (refusal) { console.error(refusal); return 2; }
+  const c = build(root, branch, base), wt = worktreeOf(root, branch);
+  if (!wt) { console.error(`no worktree for ${branch}`); return 2; }
+  let rc = 0;
+  for (const f of c.changes.filter(x => live(x) && isCore(x.path))) {
+    const src = c.read(f.path) ?? '';
+    if (!parseMutants(src).mutants.length) continue;
+    const have = c.stamp('mutation', c.blob(f.path)), inputs = inputsHash(wt, f.path);
+    if (have && !recordStale(have, src, inputs)) { console.log(`${f.path}: record exists`); continue; }
+    rc = Math.max(rc, runMutantsCli(wt, f.path, undefined, p => git(wt, 'hash-object', p).trim(), join(mainRoot(root), 'probe-out', 'mutation'), false, { inputs, publish: (b, r) => publish(root, b, r) }));
+  }
+  return rc;
+}
+
 // ---------------------------------------------------------------- main
 async function main() {
-  const { values: v } = parseArgs({ options: { branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, 'run-mutants': { type: 'string' }, check: { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
+  const { values: v } = parseArgs({ options: { 'run-mutants-missing': { type: 'boolean' }, branch: { type: 'string' }, base: { type: 'string' }, json: { type: 'boolean' }, 'no-stamp': { type: 'boolean' }, 'max-hours': { type: 'string' }, 'self-check': { type: 'boolean' }, 'all-queues': { type: 'boolean' }, 'full-timing': { type: 'boolean' }, jobs: { type: 'string' }, 'record-mutation': { type: 'string' }, 'run-mutants': { type: 'string' }, check: { type: 'string' }, killed: { type: 'string' }, survived: { type: 'string' }, equivalent: { type: 'string' } } });
   if (v['self-check']) return selfCheck();
   armMaxHours('gate-check', parseMaxHours(v['max-hours']));   // default 3 h wall clock, 0 = off
   const root = process.cwd();
@@ -594,6 +627,7 @@ async function main() {
     guardExit(releaseAll);   // released on any exit, also a crash before the dry-runners arm it
   }
   const base = v.base ?? 'master';
+  if (v['run-mutants-missing']) return process.exit(runMissing(root, v.branch, base));
   const c = build(root, v.branch, base, v['all-queues'], +(v.jobs ?? 4));
   c.fullTiming = !!v['full-timing'] || needsFullTiming(v.branch);
   c.freshStamp = freshStampGate(c.fullTiming, v.branch, base);

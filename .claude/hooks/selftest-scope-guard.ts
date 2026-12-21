@@ -112,7 +112,7 @@ else if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.fil
     // the branch is only looked up when a gated command shows up (a git call per Bash command would be waste)
     let branch: string | undefined;
     if (cmd && /--full|run-mutants/.test(cmd)) { try { branch = execFileSync('git', ['-C', input.cwd ?? process.cwd(), 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* unknown branch = not allowed */ } }
-    const reason = decide(input.tool_name, cmd, { agentType: input.agent_type, branch, ci: !!process.env.CI });
+    const reason = decide(input.tool_name, cmd, { agentType: input.agent_type, branch, ci: !!process.env.CI || process.env.TS3_ROLE === 'helper' });   // Duet's poller launcher sets TS3_ROLE=helper (docs/1043)
     if (reason) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
   } catch (e) {
     process.stderr.write(`selftest-scope-guard: hook error, allowing: ${(e as Error).message}\n`);
