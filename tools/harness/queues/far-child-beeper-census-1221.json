@@ -2,7 +2,6 @@
   "note": "RUN FIRST (docs/1041 §16-17): far child/beeper census before the take build. Read-only census (farcost test switch, default OFF); correctness only, no timing judgement (cost ms/s are informative). Results feed the take design.",
   "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
   "gateBranch": "feature/far-take-child-beeper-design-1221",
-  "gateWaived": "test-only census: switch farcost OFF in every shipped ini, no behaviour change, no save written",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
