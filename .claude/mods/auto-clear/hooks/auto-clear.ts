@@ -5,7 +5,7 @@ import { decide, isStale, message, type Config, type Stats } from './handoff-cos
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
 // Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel". Alias: /ac.
-const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Next']
+const HEADINGS = ['Loops', 'Agents', 'Open questions', 'Half-done', 'Dead ends', 'Next']
 const TICK_MS = 1000
 const QUIET_MS = 5000 // after a main turn, so a queued prompt or notification goes first
 const MAX_FAILS = 3
@@ -377,8 +377,8 @@ async function ask($: any) {
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
 1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). Its first line is exactly:
 ${marker}
-Then these five headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
-Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Next: the next steps in order, and decisions the user made.
+Then these ${HEADINGS.length} headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
+Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Dead ends: attempts that failed and causes ruled out, each with why, so nobody tries them again. Next: the next steps in order, and decisions the user made.
 These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.

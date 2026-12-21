@@ -19,7 +19,7 @@ If the user adds text after `/handoff`, treat it as the priority or as a correct
 
 ## Writing a handoff
 
-Record every active loop (cron, exact prompt, job id, end condition) at the top of the handoff.
+Record every active loop (cron, exact prompt, job id, end condition) at the top of the handoff. Add a "Dead ends" section: failed attempts and ruled-out causes, each with why. In STATUS.md it is one short line list inside `## Now`.
 
 STATUS.md holds ONLY the latest handoff. `## Now` holds ONE block `### YYYY-MM-DD HH:MM UTC, topic`. A new handoff REPLACES it, never adds a block above it. Copy the old file to `.claude/status-archive-<MMDD>-<HHMM>.md` first (never `git add` it). Limit 12 KB; keep the three `## ` sections (Standing, Now, After v0.3.6).
 
