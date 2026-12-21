@@ -625,3 +625,6 @@ tools/harness/detach.ts PURE
 tools/gh-token-lint.ts PURE
 tools/harness/gh-dev.ts PURE
 tools/harness/hide-spawns.ts PURE
+.claude/hooks/chain-attention.ts TIMING
+.claude/hooks/ledger-row-stop.ts TIMING
+tools/harness/attention.ts PURE

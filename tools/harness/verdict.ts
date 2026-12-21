@@ -18,7 +18,7 @@
 // A chain name reads probe-out/queue/chain-<name>.json (a list of queue names, or { queues: [...] }; chain.ts writes it).
 // Inputs are searched in TS3_REPO, this checkout, the main checkout and the other worktrees (results stay in the worktree that ran).
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { classify, jsonlRowsChecked } from './run-verdict.ts';
@@ -31,7 +31,7 @@ const baseRoots = () => [...new Set([process.env.TS3_REPO, HERE, mainRoot, ...wo
 
 export type Kind = 'PASS' | 'FAIL' | 'HOLLOW' | 'VOID' | 'MISMATCH';
 export type SwitchV = { sw: string; kind: Kind; why: string; unclear?: boolean };
-export type JobVerdict = { queue: string; job: string; kind: Kind; suggest: string; switch: string; why: string; unclear?: boolean; voidErr?: boolean; measuring?: boolean; switches: SwitchV[]; sweep?: string[] };
+export type JobVerdict = { queue: string; job: string; kind: Kind; suggest: string; switch: string; why: string; unclear?: boolean; voidErr?: boolean; measuring?: boolean; switches: SwitchV[]; sweep?: string[]; stale?: boolean };
 export const SUGGEST: Record<Kind, string> = { PASS: 'suggest ON', FAIL: 'suggest OFF', MISMATCH: 'suggest OFF', HOLLOW: 'RERUN', VOID: 'RERUN' };
 // mutant: ["lower bound zero counts", "Number(m[3]) >= (m[2] === '>' ? 0 : 1)", "Number(m[3]) >= 0"]
 // mutant: ["timeout not a fail", "row.crashed || row.timedOut || (row.pass === true", "row.crashed || (row.pass === true"]
@@ -171,6 +171,8 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   }
   if (base.v === 'N/A') return mk('VOID', base.why || 'N/A: not applicable here', { unclear: !base.why });
   if (base.v === 'FAIL') return mk('FAIL', base.why, { unclear: !base.why || /^exit code \?$/.test(base.why) });
+  // F10: our own guard kill or a cancel is never data: a row that would otherwise PASS is VOID (a real FAIL above stays FAIL)
+  if (row.killed || row.cancelled) return mk('VOID', `killed or cancelled, not data: ${String(row.killed || row.cancelled).slice(0, 100)}`);
   // expectFail OFF arm (queue.ts expectedFail rewrote the failure into a PASS): it proves the repro separates the arms, never "suggest ON"
   if (job?.expectFail || lines.some(l => /^PASS: failed as expected \(expectFail\)/.test(l))) return mk('PASS', lines.find(l => /^PASS: failed as expected/.test(l)) ?? 'expectFail arm', { suggest: 'none (expectFail arm)' });
   // PASS: did the proof fire?
@@ -233,7 +235,29 @@ const jobLog = (jsonl: string, queue: string, job: string) => {
 // queue.ts adds job ids at run time: <id>-retry / retriedAs (deadlock retry), <id>-kc / relaunchedAs (known cause), <id>-rerun / rerun (noisy machine).
 // The row that points to a follow-up is superseded; the final attempt of the chain decides.
 const nextId = (r: any): string | undefined => r?.retriedAs ?? r?.relaunchedAs ?? r?.rerun ?? undefined;
-export function verdictQueue(name: string, jsonl: string | undefined, qj: any, problem?: string): JobVerdict[] {
+// STALE-PIN (F6 hole 4): chain.ts keeps q.propagate on each chain queue; a failed propagation means the queue ran on its old pin, so a FAIL there may be a fixed bug
+export const STALE_RE = /BLOCKED|WARNING|conflict|missing/;
+export function staleOf(queue: string, roots: string[]): string | undefined {
+  let best: { start: string; why: string } | undefined;
+  for (const r of roots) {
+    const d = join(r, 'probe-out', 'queue'); if (!existsSync(d)) continue;
+    for (const f of readdirSync(d).filter(x => /^chain-.*\.json$/.test(x))) {
+      let j: any; try { j = JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { continue; }
+      for (const q of Array.isArray(j?.queues) ? j.queues : []) {
+        if (typeof q?.queue !== 'string' || basename(q.queue.split('?')[0]).replace(/\.json$/, '') !== queue) continue;
+        if (!best || String(q.start ?? '') >= best.start) best = { start: String(q.start ?? ''), why: STALE_RE.test(String(q.propagate ?? '')) ? String(q.propagate) : '' };
+      }
+    }
+  }
+  return best?.why || undefined;
+}
+// H1: a job with crashFix: true is "fixed" only after two PASS rows of the same asi sha; the verdict names the count
+export function crashFixNote(jobId: string, rows: any[]): string {
+  const ok = rows.filter(r => String(r.job) === jobId && r.pass === true && !r.crashed && !r.killed);
+  const n = ok.length ? Math.max(...[...new Set(ok.map(r => String(r.asiSha ?? '')))].map(sh => ok.filter(r => String(r.asiSha ?? '') === sh).length)) : 0;
+  return n >= 2 ? '' : `crash fix: ${n} of 2 clean runs, not fixed yet`;
+}
+export function verdictQueue(name: string, jsonl: string | undefined, qj: any, problem?: string, stale?: string): JobVerdict[] {
   const star = (why: string): JobVerdict => ({ queue: name, job: '*', kind: 'VOID', suggest: 'RERUN', switch: name, why, unclear: true, switches: [] });
   const { rows, bad } = jsonl ? jsonlRowsChecked(jsonl) : { rows: [] as any[], bad: 0 };
   const out: JobVerdict[] = problem ? [star(problem)] : [];
@@ -252,6 +276,9 @@ export function verdictQueue(name: string, jsonl: string | undefined, qj: any, p
     if (r && def.asi === undefined && byId.get(id)?.asi !== undefined) def.asi = byId.get(id).asi;
     if (r) finals.set(cur, r);
     const log = r && jsonl ? jobLog(jsonl, name, cur) : undefined, v = judge(name, r, def, log), sw = log ? sweepRows(log) : [];
+    const cf = def.crashFix && v.kind === 'PASS' ? crashFixNote(cur, rows) : '';
+    if (cf) { v.suggest = 'RERUN'; v.why = `${cf}; ${v.why}`.slice(0, 200); v.unclear = true; }
+    if (stale) { v.stale = true; v.why = `STALE-PIN (propagate: ${stale.slice(0, 120)}; the queue ran on its old pin, a fix may be missing: propagate.ts status) ${v.why}`.slice(0, 400); if (v.kind !== 'PASS') v.unclear = true; }
     if (sw.length) v.sweep = sw; // clouded_sweep jobs (clouded-sweep.ts): the per-lot PASS / FAIL / SKIP table
     out.push(v);
   }
@@ -391,6 +418,34 @@ function selfTest() {
   assert.deepEqual(parseMd('x/2026-11-29-queue-doorfast-shadow-ip-1129.md'), { date: '2026-11-29', name: 'doorfast-shadow-ip-1129' });
   assert.deepEqual(parseMd('2026-11-29-queue-jit-yb-correct-1129.ea-laptop.md'), { date: '2026-11-29', name: 'jit-yb-correct-1129' });
   assert.equal(parseMd('notes.md'), undefined);
+  // F10 killed / cancelled rows are VOID, never data; a real FAIL of a killed row stays FAIL
+  assert.equal(J({ killed: 'fail-fast guard', verdict: ['PASS: a'] }).kind, 'VOID');
+  assert.equal(J({ cancelled: true, verdict: ['PASS: a'] }).kind, 'VOID');
+  assert.equal(J({ killed: '', verdict: ['PASS: a'] }).kind, 'PASS', 'empty killed = not killed');
+  assert.equal(J({ pass: false, killed: 'guard', verdict: ['FAIL: 2 new script errors (max 0)'] }).kind, 'FAIL');
+  // H1 crash fix: two clean runs of one asi sha
+  const cr = (job: string, sha: string, x: any = {}) => ({ job, pass: true, asiSha: sha, ...x });
+  assert.match(crashFixNote('a', [cr('a', 's1')]), /1 of 2 clean runs/); assert.match(crashFixNote('a', []), /0 of 2/);
+  assert.match(crashFixNote('a', [cr('a', 's1'), cr('a', 's2')]), /1 of 2/, 'two runs on different builds do not count');
+  assert.match(crashFixNote('a', [cr('a', 's1'), cr('a', 's1', { crashed: true })]), /1 of 2/);
+  assert.equal(crashFixNote('a', [cr('a', 's1'), cr('a', 's1'), cr('b', 's1')]), '');
+  // STALE-PIN: a chain queue whose propagate failed labels its jobs; a clean or missing propagate does not
+  {
+    const sd = fs.mkdtempSync(join(os.tmpdir(), 'verdict-stale-'));
+    try {
+      fs.mkdirSync(join(sd, 'probe-out', 'queue'), { recursive: true });
+      const qq = (queue: string, propagate: string, start: string) => ({ queue, propagate, start, status: 'done' });
+      fs.writeFileSync(join(sd, 'probe-out', 'queue', 'chain-c1.json'), JSON.stringify({ queues: [qq('tools/harness/queues/sa.json', 'WARNING propagate.ts failed (exit 1): queue runs on its existing pin', '2026-12-21 01:00:00'), qq('tools/harness/queues/sb.json', 'sb: merged abc123', '2026-12-21 02:00:00'), qq('tools/harness/queues/sc.json?--only=x', 'sc: BLOCKED abc: conflict', '2026-12-21 03:00:00')] }));
+      fs.writeFileSync(join(sd, 'probe-out', 'queue', 'chain-c2.json'), '{not json');
+      assert.match(staleOf('sa', [sd]) ?? '', /^WARNING propagate\.ts failed/); assert.equal(staleOf('sb', [sd]), undefined); assert.match(staleOf('sc', [sd]) ?? '', /BLOCKED/); assert.equal(staleOf('zz', [sd]), undefined);
+      fs.writeFileSync(join(sd, 'probe-out', 'queue', 'chain-c3.json'), JSON.stringify({ queues: [qq('tools/harness/queues/sa.json', '', '2026-12-21 05:00:00')] }));
+      assert.equal(staleOf('sa', [sd]), undefined, 'a newer clean run of the same queue wins');
+      const jf = join(sd, 'sa-2026-12-21.jsonl'); fs.writeFileSync(jf, JSON.stringify({ job: 'a', pass: false, exitCode: 1, start: 1, verdict: ['FAIL: boom'] }) + '\n');
+      const sv = verdictQueue('sa', jf, { jobs: [{ id: 'a' }] }, undefined, 'WARNING propagate.ts failed');
+      assert.ok(sv.find(x => x.job === 'a' && x.stale && /^STALE-PIN/.test(x.why) && x.kind === 'FAIL'), JSON.stringify(sv));
+      assert.ok(!verdictQueue('sa', jf, { jobs: [{ id: 'a' }] }).some(x => x.stale));
+    } finally { fs.rmSync(sd, { recursive: true, force: true }); }
+  }
   const t = fs.mkdtempSync(join(os.tmpdir(), 'verdict-'));
   try {
     for (const d of ['probe-out/queue', 'docs/data/results', 'tools/harness/queues']) fs.mkdirSync(join(t, d), { recursive: true });
@@ -441,7 +496,9 @@ if (import.meta.main) {
   else {
     const arg = args.find(a => !a.startsWith('--'));
     if (!arg) { console.error('usage: node tools/harness/verdict.ts <results.md | queue name | chain name> [--json]'); process.exit(2); }
-    const r = resolve3(arg), all = r.queues.flatMap(q => verdictQueue(q.name, q.jsonl, q.queueJson, q.problem));
+    const r = resolve3(arg), all = r.queues.flatMap(q => verdictQueue(q.name, q.jsonl, q.queueJson, q.problem, staleOf(q.name, baseRoots())));
     console.log(args.includes('--json') ? JSON.stringify({ input: arg, jobs: all, needsAgent: needsAgent(all) }, null, 1) : render(all));
+    // chain attention file (attention.ts): a chain read as clean (needs agent: no, no STALE-PIN job) is acknowledged; anything else stays open for a triage agent
+    if (!/\.(md|jsonl)$/i.test(arg) && !needsAgent(all) && !all.some(v => v.stale)) spawnSync(process.execPath, [join(HERE, 'tools', 'harness', 'attention.ts'), 'ack', arg], { windowsHide: true, stdio: 'ignore', timeout: 15000 });
   }
 }

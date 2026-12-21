@@ -57,7 +57,13 @@ const trailers = (session?: string) => ['Assisted with AI', ...(session ? [/^Cla
 
 export const readLedger = (f = LEDGER): Fix[] => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l)) : [];
 // mutant: ["a release line takes every fix", "branch.startsWith('release/') ? s === branch : ", ""]
-export const inScope = (fix: Fix, l: { name: string }, branch = '') => fix.scope.split(',').map(s => s.trim()).filter(Boolean).some(s => branch.startsWith('release/') ? s === branch : s === 'all' || l.name.includes(s) || branch.includes(s));
+// scope grammar: "all" or comma tokens [A-Za-z0-9._/-]+; text after a ";" is a comment ("all; tools and hooks only" = all, it used to match nothing)
+export const scopeTokens = (scope: string) => scope.split(';')[0].split(',').map(s => s.trim()).filter(Boolean);
+export const scopeError = (scope: string): string => { const t = scopeTokens(scope); return !t.length ? 'scope is empty' : t.every(x => /^[A-Za-z0-9._\/-]+$/.test(x)) ? '' : `scope "${scope}": tokens must be "all" or [A-Za-z0-9._/-]+ separated by commas (free text goes after a ";")`; };
+export const isSha = (c: string) => /^[0-9a-f]{7,40}$/i.test(c);
+// ledger rows whose commit is not a sha (the old "pending"): they can never propagate; test-audit.ts fails a queue while one is older than `hours`
+export const pendingRows = (fixes: Fix[], now = Date.now(), hours = 2) => fixes.filter(f => !isSha(f.commit) && now - Date.parse(f.at) > hours * 3600e3);
+export const inScope = (fix: Fix, l: { name: string }, branch = '') => scopeTokens(fix.scope).map(s => s.trim()).filter(Boolean).some(s => branch.startsWith('release/') ? s === branch : s === 'all' || l.name.includes(s) || branch.includes(s));
 const loadState = (pdir: string): PState => { try { return JSON.parse(readFileSync(join(pdir, 'state.json'), 'utf8')); } catch { return { lines: {} }; } };
 const saveState = (pdir: string, s: PState) => { mkdirSync(pdir, { recursive: true }); writeFileSync(join(pdir, 'state.json'), JSON.stringify(s, null, 1)); };
 const lineState = (s: PState, key: string) => (s.lines[key] ??= { fails: {}, blocked: {} });
@@ -299,6 +305,7 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
   for (const fix of mine) {
     const id = short(fix.commit);
     if (st.blocked[fix.commit]) { notes.push(`blocked ${id}`); continue; }
+    if (!isSha(fix.commit)) { notes.push(`WARNING PENDING ledger row ${fix.branch} has no sha, it never propagates (propagate.ts fix-pending)`); continue; }
     if (!tryGit(l.cwd, 'cat-file', '-e', `${fix.commit}^{commit}`).ok) { notes.push(`missing ${id}`); continue; }
     if (isAncestor(l.cwd, fix.commit)) continue;
     const plan = planFix(l.cwd, fix);
@@ -366,7 +373,10 @@ function main(argv: string[]) {
   if (cmd === 'add') {
     const branch = a[0], kind = arg(a, '--kind'), scope = arg(a, '--scope');
     if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]'); process.exit(2); }
-    const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--commit') ?? branch}^{commit}`);
+    const want = arg(a, '--commit') ?? branch, se = scopeError(scope);
+    if (/^pending$/i.test(want)) { console.error('add: "pending" is refused; the row takes the real commit (default: the branch tip)'); process.exit(2); }
+    if (se) { console.error(`add: ${se}`); process.exit(2); }
+    const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${want}^{commit}`);
     let sig: FailSig | undefined; const q = arg(a, '--queue'), jb = arg(a, '--job'), fl = arg(a, '--fail');
     if (q || jb || fl) { if (!q || !jb || !fl) { console.error('--queue, --job and --fail go together'); process.exit(2); }
       try { sig = makeSig(resolve(q), jb, fl, a.includes('--any-world')); } catch (e) { console.error(`--fail: ${(e as Error).message}`); process.exit(2); } }
@@ -376,8 +386,16 @@ function main(argv: string[]) {
       console.log(`already in the ledger: ${short(commit)}`); return; }
     const base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixBase({ commit } as Fix, MAIN_ROOT);
     const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
-    appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`); return;
+    appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`);
+    if (kind === 'harness') console.log('note: a chain that runs from the main checkout gets this harness fix only through a merge to master (propagate.ts never touches the main checkout)');
+    return;
   }
+  if (cmd === 'fix-pending') { // rewrite rows with a non-sha commit to the branch tip (local or dev remote); rows whose branch is gone are listed
+    const rows = readLedger(), left: string[] = []; let n = 0;
+    const out = rows.map(f => { if (isSha(f.commit)) return f; const r = ['', 'dev/'].map(p => tryGit(MAIN_ROOT, 'rev-parse', '--verify', `${p}${f.branch}^{commit}`)).find(x => x.ok);
+      if (!r) { left.push(f.branch); return f; } n++; return { ...f, commit: r.out }; });
+    if (n && !a.includes('--dry-run')) writeFileSync(LEDGER, out.map(f => JSON.stringify(f)).join('\n') + '\n');
+    console.log(`fix-pending: ${n} row(s) resolved${a.includes('--dry-run') ? ' (dry run)' : ''}; unresolved (branch gone): ${left.join(', ') || 'none'}`); return; }
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
     if (!k) { console.error(`no line ${a[0]} in ${PDIR}/state.json`); process.exit(2); }
     const ls = s.lines[k]; for (const c of Object.keys(ls.blocked)) if (c.startsWith(a[1] ?? '')) { delete ls.blocked[c]; delete ls.fails[c]; console.log(`unblocked ${short(c)}`); } saveState(PDIR, s); return; }
@@ -389,7 +407,7 @@ function main(argv: string[]) {
     for (const r of [head, ...rows]) console.log(r.map((c, i) => c.padEnd(w[i])).join('  '));
     fixes.forEach(f => console.log(`${short(f.commit)} ${f.branch} (${f.kind}, ${f.scope})`)); skipped.forEach(x => console.log(`skipped: ${x}`)); return;
   }
-  if (cmd !== 'run') { console.error('usage: propagate.ts add | run [--dry-run] [--line <spec|name>] [--no-agent] [--session <url>] | status | unblock <line> <commit> | --self-test'); process.exit(2); }
+  if (cmd !== 'run') { console.error('usage: propagate.ts add | fix-pending [--dry-run] | run [--dry-run] [--line <spec|name>] [--no-agent] [--session <url>] | status | unblock <line> <commit> | --self-test'); process.exit(2); }
   const want = arg(a, '--line'), dryRun = a.includes('--dry-run');
   const pick = lines.filter(l => !want || l.spec === want || l.name === want || l.name === basename(want).replace(/\.json$/i, ''));
   const alone = want && !pick.length ? standaloneLine(want, MAIN_ROOT, running) : null; // a stopped / not armed chain's line
@@ -415,6 +433,14 @@ function selfTest() {
   assert.equal(resolveHunks('<<<<<<< HEAD\nx\n||||||| base\no\n=======\ny\nx\n>>>>>>> f\n', unionPick), 'x\ny\n', 'diff3 base dropped, union keeps order');
   assert.equal(resolveHunks('<<<<<<< HEAD\nint a;\n=======\nint b;\n>>>>>>> f', versionPick), null);
   assert.ok(inScope({ scope: 'clouded' } as Fix, { name: 'clouded-integ-1205b' }) && inScope({ scope: 'all' } as Fix, { name: 'x' }) && !inScope({ scope: 'clouded' } as Fix, { name: 'world-census' }) && inScope({ scope: 'x,npchome' } as Fix, { name: 'q' }, 'bugfix/clouded-npchome-row'));
+  // free-text scope: the part after ";" is a comment; a real ledger row had "all; tools and hooks only, no Sim code" and matched nothing
+  assert.ok(inScope({ scope: 'all; tools and hooks only, no Sim code' } as Fix, { name: 'x' }), 'all; comment = all');
+  assert.ok(!inScope({ scope: 'clouded; not walls' } as Fix, { name: 'walls' }), 'comment tokens never match');
+  assert.deepEqual(scopeTokens(' a , b ;c'), ['a', 'b']);
+  assert.equal(scopeError('all; x y z'), ''); assert.equal(scopeError('a,b/c.d'), ''); assert.match(scopeError(''), /empty/); assert.match(scopeError('tools and hooks only'), /tokens must be/); assert.match(scopeError('all, ,'), /^$/);
+  assert.ok(isSha('abc1234') && isSha('a'.repeat(40)) && !isSha('pending') && !isSha('abc12') && !isSha(''));
+  { const now = Date.parse('2026-12-21T12:00:00'), row = (commit: string, at: string) => ({ at, branch: 'b', commit } as Fix);
+    assert.equal(pendingRows([row('pending', '2026-12-21T09:00:00'), row('abc1234', '2026-12-01T00:00:00'), row('pending', '2026-12-21T11:00:00')], now).length, 1, 'pending older than 2 h only'); }
   for (const [scope, want] of [['all', false], ['v035', false], ['release', false], ['all,release/v035', true]] as const) assert.equal(inScope({ scope } as Fix, { name: 'release-verify-v035' }, 'release/v035'), want, `release line, scope ${scope}`);
   { const row = (name: string, kind = 'asi') => ({ name, kind, sha256: '0', created: 'x' }) as unknown as Build, d = [row('ts3native.ini.s', 'ini'), row('native.s'), row('ts3native.asi.t')];
     assert.equal(findAsiRow(d, 's')?.name, 'native.s', 'short-named asi row found'); assert.equal(findAsiRow(d, 't')?.name, 'ts3native.asi.t'); assert.equal(findAsiRow(d, 'u'), undefined); }
@@ -510,6 +536,19 @@ function selfTest() {
     assert.deepEqual(queuePins(allPinned), { asi: ['game-copy/ts3native.asi.old'], fixesPackage: ['game-copy/ts3fixes.package.old'] });
     assert.deepEqual(queuePins(JSON.stringify({ jobs: [{ asi: 'a' }, { asi: 'b', pinReason: 'x' }] })), { asi: ['a'] }, 'baseline arms still ignored beside live jobs');
     assert.deepEqual(queuePins(JSON.stringify({ agentPackage: 'g', jobs: [{ fixesPackage: 'f', pinReason: 'x' }] })), { agentPackage: ['g'], fixesPackage: ['f'] }, 'top-level agentPackage does not hide all-pinReason job pins');
+    // a pending ledger row never propagates and says so loudly (it used to log "missing")
+    r = propagateLine(l, [{ at: 'x', branch: 'bugfix/p', commit: 'pending', kind: 'harness', scope: 'all; tools only' }], st, o); assert.match(r, /WARNING PENDING ledger row bugfix\/p has no sha/, r);
+    // CLI on a temp ledger: add refuses pending, a free-text scope and a missing branch; fix-pending resolves a row to the branch tip
+    { const led = join(d, 'ledger.jsonl'), cli = (...x: string[]) => spawnSync(process.execPath, [import.meta.filename, ...x], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROPAGATE_LEDGER: led } });
+      writeFileSync(led, '');
+      let c = cli('add', 'master', '--kind', 'harness', '--scope', 'all', '--commit', 'pending'); assert.equal(c.status, 2); assert.match(c.stderr, /"pending" is refused/);
+      c = cli('add', 'master', '--kind', 'harness', '--scope', 'tools and hooks only'); assert.equal(c.status, 2); assert.match(c.stderr, /tokens must be/);
+      assert.equal(readFileSync(led, 'utf8'), '', 'refused adds write nothing');
+      c = cli('add', 'master', '--kind', 'harness', '--scope', 'all; tools only'); assert.equal(c.status, 0, c.stderr); assert.match(c.stdout, /main checkout gets this harness fix only through a merge/);
+      assert.ok(isSha(JSON.parse(readFileSync(led, 'utf8').trim()).commit), 'row carries a real sha');
+      writeFileSync(led, JSON.stringify({ at: '2026-12-01T00:00:00', branch: 'master', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n' + JSON.stringify({ at: 'x', branch: 'bugfix/no-such-branch-zz', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n');
+      c = cli('fix-pending', '--dry-run'); assert.match(c.stdout, /1 row\(s\) resolved \(dry run\); unresolved \(branch gone\): bugfix\/no-such-branch-zz/, c.stdout + c.stderr); assert.match(readFileSync(led, 'utf8'), /"pending"/, 'dry run writes nothing');
+      c = cli('fix-pending'); const rows = readFileSync(led, 'utf8').trim().split('\n').map(x => JSON.parse(x)); assert.ok(isSha(rows[0].commit) && rows[1].commit === 'pending', c.stdout + c.stderr); }
     // dirty worktree is left alone
     w(wt, 'other.txt', 'dirty\n'); assert.match(propagateLine(l, [f1], st, o), /skip: uncommitted/); g(wt, 'checkout', '--', 'other.txt');
     // lines: waiting queues of live chains only; a worktree with a running queue and the main checkout are skipped
