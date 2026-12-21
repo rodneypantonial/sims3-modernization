@@ -497,3 +497,120 @@ session. If it is above 0, the lookup is fixed in managed code (type-based searc
 | `Medical` | emergency handle (name not read yet) | - | B6 |
 | `Sim.Placeholder` | `mSimDescription` | private | existing `Ft4DescField` (`FarSimT4.cs`) |
 | `AlarmManager` and its timer / queue types | queue, items, count, key, value, owner ref, cleared, callback, timers table (`sFhs*`, `FarHoldSims.cs`) | private | Hook A walk, census alarm count |
+
+## 17. Reflected members, REA check (2026-12-21)
+
+REA MCP failed to connect in this session, so the check used ildasm dumps of `Sims3GameplaySystems.dll` from both
+copies (`game-copy/assemblies` = Steam 1.67, `game-copy/assemblies-ea169` = EA 1.69; dumps in git-ignored
+`game-copy/il-steam167`, `game-copy/il-ea169`) and a member resolver that walks the `extends` chain. Every row
+[verified] in both dumps; `family` = protected, `assembly` = internal. Members come from §3, §4, §5, §16.2 and the
+existing far code the design reuses (`FarCareer.cs:115-121`, `FarHoldSims.cs:51-62,275`, `FarSimT4.cs:69`,
+`FarSimPark.cs:66`, `FarBuff.cs:85`, `CloudedRhGate.cs:163,517`, `Liveness.cs:140,153,259,474`,
+`ChildPlaceholderAlarm.cs:30`).
+
+| # | Asked as | Declared in | Kind, visibility, static/instance, type / signature (both editions) | 1.67 vs 1.69 |
+|---|---|---|---|---|
+| 1 | `Occupation.mIsSpecialWorkTime` | `Occupation` | `field: family bool mIsSpecialWorkTime` | same |
+| 2 | `Medical.mPunishForMissingWork` | `Medical` | `field: private bool mPunishForMissingWork` | same |
+| 3 | `LawEnforcement.mPunishForMissingWork` | `LawEnforcement` | `field: private bool mPunishForMissingWork` | same |
+| 4 | `Medical.mIsSpecialWorkTime` | `Occupation` (inherited) | `field: family bool mIsSpecialWorkTime` | same |
+| 5 | `Medical.mBeeper` | `Medical` | `field: private MedicalBeeper mBeeper` | same |
+| 6 | `LawEnforcement.mBeeper` | `LawEnforcement` | `field: private LawEnforcementBeeper mBeeper` | same |
+| 7 | `Medical.mMedicalEmergencyAlarm` | `Medical` | `field: private AlarmHandle mMedicalEmergencyAlarm` | same |
+| 8 | `Medical.mNewLotListener` | `Medical` | `field: private EventListener mNewLotListener` | same |
+| 9 | `Medical.RemoveLotListeners` | `Medical` | `method: family instance void RemoveLotListeners()` | same |
+| 10 | `Medical.RemoveLotAlarm` | `Medical` | `method: family instance void RemoveLotAlarm()` | same |
+| 11 | `Medical.SetupListener` | `Medical` | `method: family instance void SetupListener(int32 level)` | same |
+| 12 | `Medical.OnNewLot` | `Medical` | `method: private instance ListenerAction OnNewLot(Event e)` | same |
+| 13 | `Medical.PossiblyAddBeeperEvent` | `Medical` | `method: private instance bool PossiblyAddBeeperEvent(float32 chance)` | same |
+| 14 | `Medical.EndOfBeeperEventHandler` | `Medical` | `method: private instance void EndOfBeeperEventHandler()` | same |
+| 15 | `Medical.PayPerHourBase` | `Medical` | `property: instance float32 PayPerHourBase()` | same |
+| 16 | `Medical.kBeeperDuration` | `Medical` | `field: private static float32 kBeeperDuration` | same |
+| 17 | `LawEnforcement.kHoursToWorkWhenPaged` | `LawEnforcement` | `field: private static int32 kHoursToWorkWhenPaged` | same |
+| 18 | `LawEnforcement.kMaxBeeperEventsPerWeek` | `LawEnforcement` | `field: private static int32 kMaxBeeperEventsPerWeek` | same |
+| 19 | `LawEnforcement.ReportsCallback` | `LawEnforcement` | `method: private instance void ReportsCallback()` | same |
+| 20 | `LawEnforcement.UpdateReportsAlarm` | `LawEnforcement` | `method: private instance void UpdateReportsAlarm()` | same |
+| 21 | `LawEnforcement.BeeperEventHandler` | `LawEnforcement` | `method: private instance void BeeperEventHandler()` | same |
+| 22 | `LawEnforcement.EndOfBeeperEventHandler` | `LawEnforcement` | `method: private instance void EndOfBeeperEventHandler()` | same |
+| 23 | `School.FriendsAfterSchool` | `School` | `method: public instance void FriendsAfterSchool()` | same |
+| 24 | `School.sFieldTripSimDescription` | `School` | `field: private static List`1<SimDescription> sFieldTripSimDescription` | same |
+| 25 | `School.GetChildrenForBus` | `School` | `method: public instance List`1<Sim> GetChildrenForBus(Lot startLot, Lot destLot, bool bCheckCurrentLot)` | same |
+| 26 | `School.PickUpYoungsters` | `School` | `method: family instance List`1<Sim> PickUpYoungsters(Lot startLot, Lot destLot, bool bCheckCurrentLot, CASAgeGenderFlags age)` | same |
+| 27 | `School.RegularWorkDayEndAlarmHandler` | `School` | `method: family virtual instance void RegularWorkDayEndAlarmHandler()` | same |
+| 28 | `School.OnHomeworkCheck` | **missing** | MEMBER MISSING (searched chain in this assembly) | same |
+| 29 | `Sim.EnforceChildCurfew` | `Sim` | `method: assembly instance void EnforceChildCurfew()` | same |
+| 30 | `Sim.mSimUpdateId` | `Sim` | `field: private ObjectGuid mSimUpdateId` | same |
+| 31 | `Sim/Placeholder.mSimDescription` | `Sim/Placeholder` | `field: family SimDescription mSimDescription` | same |
+| 32 | `Service.IsAnySimActiveOnLot` | `Service` | `method: public instance bool IsAnySimActiveOnLot(Lot lot)` | same |
+| 33 | `AgingState.AgeTransitionWhileUninstantiated` | `AgingState` | `method: assembly instance void AgeTransitionWhileUninstantiated()` | same |
+| 34 | `PlayDateManager.OnDailyPlayDateCheckAlarm` | `PlayDateManager` | `method: public static void OnDailyPlayDateCheckAlarm()` | same |
+| 35 | `Career.mPerformance` | `Career` | `field: private float32 mPerformance` | same |
+| 36 | `Occupation.mIsAtWork` | `Occupation` | `field: family bool mIsAtWork` | same |
+| 37 | `Occupation.mRegularWorkDayEndHandle` | `Occupation` | `field: family AlarmHandle mRegularWorkDayEndHandle` | same |
+| 38 | `Occupation.mRegularWorkDayGoToWorkHandle` | `Occupation` | `field: family AlarmHandle mRegularWorkDayGoToWorkHandle` | same |
+| 39 | `Career.mRegularWorkDayHourAfterStartHandle` | `Career` | `field: family AlarmHandle mRegularWorkDayHourAfterStartHandle` | same |
+| 40 | `Career.mRegularWorkDayFastWalkHandle` | `Career` | `field: family AlarmHandle mRegularWorkDayFastWalkHandle` | same |
+| 41 | `Career.mRegularWorkDayRunHandle` | `Career` | `field: family AlarmHandle mRegularWorkDayRunHandle` | same |
+| 42 | `Occupation.CleanUpAlarmHandles` | `Occupation` | `method: family instance void CleanUpAlarmHandles()` | same |
+| 43 | `Occupation.OnSetupWorkDayAlarms` | `Occupation` | `method: family virtual instance void OnSetupWorkDayAlarms(bool removeJobCreationAlarms)` | same |
+| 44 | `Career.LeaveJobNow` | `Career` | `method: family virtual instance void LeaveJobNow(Career/LeaveJobReason reason)` | same |
+| 45 | `CareerManager.mBossOf` | `CareerManager` | `field: private Dictionary`2<Career,bool> mBossOf` | same |
+| 46 | `CareerManager.mCoworkerAt` | `CareerManager` | `field: private Dictionary`2<Occupation,bool> mCoworkerAt` | same |
+| 47 | `AlarmManager.mTimerQueue` | `AlarmManager` | `field: private PriorityQueue mTimerQueue` | same |
+| 48 | `AlarmManager.mTimers` | `AlarmManager` | `field: private Dictionary`2<AlarmHandle,List`1<AlarmManager/Timer>> mTimers` | same |
+| 49 | `AlarmManager/Timer.ObjectRef` | `AlarmManager/Timer` | `field: public IAlarmOwner ObjectRef` | same |
+| 50 | `AlarmManager/Timer.CallBack` | `AlarmManager/Timer` | `field: public AlarmTimerCallback CallBack` | same |
+| 51 | `AlarmManager/Timer.Cleared` | `AlarmManager/Timer` | `property: instance bool Cleared()` | same |
+| 52 | `Autonomy.mLastTime` | `Autonomy` | `field: private float32 mLastTime` | same |
+| 53 | `NpcParty.sNpcParty` | `NpcParty` | `field: static family NpcParty sNpcParty` | same |
+| 54 | `NpcParty.ReadyNpcPartyHostAndGuests` | `NpcParty` | `method: family static bool ReadyNpcPartyHostAndGuests(Party/PartyType npcPartyType, List`1<SimDescription> hosts, Sim& host, List`1<SimDescription>& guests)` | same |
+| 55 | `NpcParty.sHighestCelebrityLevelForForcedNpcParty` | `NpcParty` | `field: private static uint32 sHighestCelebrityLevelForForcedNpcParty` | same |
+| 56 | `NpcParty.ChooseHostAndGuests` | `NpcParty` | `method: private static bool ChooseHostAndGuests(List`1<SimDescription> candidateHosts, Party/PartyType npcPartyType, SimDescription& host, List`1<SimDescription>& guests)` | same |
+| 57 | `Lot.NumSimsGoingToOrAtThisLot` | `Lot` | `property: instance int32 NumSimsGoingToOrAtThisLot()` | same |
+| 58 | `ChildPlaceholder.mAlarm` | `CaregiverRoutingMonitor/ChildPlaceholder` | `field: private AlarmHandle mAlarm` | same |
+| 59 | `ChildPlaceholder.StartAlarm` | `CaregiverRoutingMonitor/ChildPlaceholder` | `method: private instance void StartAlarm()` | same |
+| 60 | `ChildPlaceholder.CheckForCaregiver` | `CaregiverRoutingMonitor/ChildPlaceholder` | `method: private instance void CheckForCaregiver()` | same |
+| 61 | `Relationship.AreFriends` | `Relationship` | `method: public virtual final instance bool AreFriends()` | same |
+| 62 | `SimDescription.Occupation` | `SimDescription` | `property: instance Occupation Occupation()` | same |
+| 63 | `School.Coworkers` | `Occupation` (inherited) | `field: public List`1<SimDescription> Coworkers` | same |
+| 64 | `School.RegularWorkDayTwoHourBeforeStartAlarmHandler` | `School` | `method: family virtual instance void RegularWorkDayTwoHourBeforeStartAlarmHandler()` | same |
+| 65 | `School.RegularWorkDayStartAlarmHandler` | `School` | `method: family virtual instance void RegularWorkDayStartAlarmHandler()` | same |
+| 66 | `School.SimToBringOver` | `School` | `field: public Sim SimToBringOver` | same |
+| 67 | `School.SimToVisit` | `School` | `field: public Sim SimToVisit` | same |
+| 68 | `Sim.ChildStartCurfewHour` | `Sim` | `property: float32 ChildStartCurfewHour()` | same |
+| 69 | `Sim.ChildEndCurfewHour` | `Sim` | `property: float32 ChildEndCurfewHour()` | same |
+| 70 | `Sim.School` | `Sim` | `property: instance School School()` | same |
+| 71 | `SimDescription.CareerManager` | `SimDescription` | `field: public CareerManager CareerManager` | same |
+| 72 | `CareerManager.School` | `CareerManager` | `property: instance School School()` | same |
+| 73 | `Medical.HoursUntilWork` | `Medical` | `property: instance float32 HoursUntilWork()` | same |
+| 74 | `LawEnforcement.HoursUntilWork` | `LawEnforcement` | `property: instance float32 HoursUntilWork()` | same |
+| 75 | `Medical.ShouldBeAtWork` | `Medical` | `method: public virtual instance bool ShouldBeAtWork()` | same |
+| 76 | `Medical.RegularWorkDayEndAlarmHandler` | `Medical` | `method: family virtual instance void RegularWorkDayEndAlarmHandler()` | same |
+| 77 | `LawEnforcement.RegularWorkDayEndAlarmHandler` | `LawEnforcement` | `method: family virtual instance void RegularWorkDayEndAlarmHandler()` | same |
+| 78 | `Medical.BeeperEventHandler` | `Medical` | `method: private instance void BeeperEventHandler()` | same |
+| 79 | `Medical.SetLevel` | `Medical` | `method: family virtual instance void SetLevel(CareerLevel level)` | same |
+| 80 | `Medical.OnLoadFixup` | `Medical` | `method: public virtual instance bool OnLoadFixup(bool isQuitCareer)` | same |
+| 81 | `Medical.PayPerHourBase` | `Medical` | `property: instance float32 PayPerHourBase()` | same |
+| 82 | `Career.PayPerHourBase` | `Career` | `property: instance float32 PayPerHourBase()` | same |
+| 83 | `Occupation.OwnerDescription` | `Occupation` | `field: public SimDescription OwnerDescription` | same |
+
+Results:
+
+- 83 members checked, **0 differ between 1.67 and 1.69** (declaring class, visibility, static/instance, type).
+- **B6 emergency handle resolved:** `Medical.mMedicalEmergencyAlarm`, private instance `AlarmHandle`. Listener field
+  `mNewLotListener` (private `EventListener`); `RemoveLotListeners()` / `RemoveLotAlarm()` are family (protected).
+- **Name corrections for the doc text:** `Coworkers` is a public instance **field** of `Occupation` (inherited by
+  `School`), not a property. The School work-day handlers are `RegularWorkDayTwoHourBeforeStartAlarmHandler`,
+  `RegularWorkDayStartAlarmHandler`, `RegularWorkDayEndAlarmHandler` (all declared on `School`); the
+  fire-without-Sim list must match these exact names. `ChildStartCurfewHour` / `ChildEndCurfewHour` are **static
+  properties** of `Sim` (backing tuning `kChildStartCurfewHour` / `kChildEndCurfewHour`). `PayPerHourBase` is a
+  property declared on both `Career` and `Medical` (override, so B3 virtual-pay holds) [verified].
+- **Missing:** `School.OnHomeworkCheck`: not an EA member in either edition; it is the NRaas home-school alarm
+  callback (§16.1), so the Hook A match must use the NRaas type, not `School`.
+- **C4 wake-on-demand gap [verified 1.69, `School.FriendsAfterSchool`]:** a classmate enters the pool only with a
+  `CreatedSim`, another home lot, no `SimToBringOver` / `SimToVisit` set, **and the same `LotCurrent` as the
+  household child**; friend test via `Relationship.Get(Sim, Sim, false).AreFriends()`. A far classmate woken in the
+  pre-hook is rebuilt at home or its spot, not on the school lot, so it still fails the lot test: the wake alone
+  does not restore the pool. Either rebuild it on the household child's current lot or keep `classmateFriend`.
+- **Daycare pick (§16.1 C8):** still not located; a name search of `Daycare*` call targets with Child / Kid /
+  Customer found none. C8 stays refused; no safe wake hook named.

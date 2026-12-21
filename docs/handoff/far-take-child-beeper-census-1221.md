@@ -44,3 +44,34 @@ Census counts slot 9624 per failed field lookup and logs `farcbcensus: reflect f
 per session (HashSet of "Class.field"). Covers every row of docs/1041 §16.2 (also the existing `sFhs*` and
 `mSimDescription` lookups: check them for null at census time). Goal 0; a miss gets a managed fallback, no native.
 So census counters: 9624 reflect failed, 9651-9656 cost (handoff above).
+
+## Progress 12-21 (agent 2, stopped at the context cap)
+Done and committed: `mods/ts3fixes/src/FarCbCensusCore.cs` (Drift + DriftSum, Mean, NoSim, AddSat, MsPerS; one mutant line),
+`tools/selftest/farcbcensus/{run.ts,FarCbCensusTest.cs}` (21 checks OK), listed in `tools/selftest-all.ts` after farcareer.
+Not done: `FarCbCensus.cs` (runtime op), the cost wraps, Fixes.cs dispatch, repros, queue, build, gate, chain, PR comment,
+§16.1 invite row. Facts read for the next agent (1.69 IL, `game-copy/il-ea169/cls`, main checkout; the worktree has no game-copy):
+- Fire-without-Sim names as `FhsCbName` prints them [verified]: `LawEnforcement.ReportsCallback`;
+  school (owner = delegate Target `is School`): `Occupation.RegularWorkDayTwoHourBeforeStartAlarmHandler`,
+  `Career.RegularWorkDayStartAlarmHandler`, `Career.RegularWorkDayEndAlarmHandler` (School / SchoolElementary override none;
+  Medical and LawEnforcement override only the end handler). `NoSim(cb, delegateTarget is School)`.
+- `Daycare` = `Sims3.Gameplay.ActiveCareer.ActiveCareers.Daycare`; `Service.IsAnySimActiveOnLot(Lot)` is an instance
+  method (`foreach (Service s in Services.AllServices)`); `Relationship.Get(a, b, false)` then `AreFriends()`
+  (`Sims3.Gameplay.Socializing`); `Occupation.Performance` float; day = `SimClock.ElapsedTime(TimeUnit.Days)`.
+- Fields [verified]: `Occupation.mIsSpecialWorkTime` family; `Medical` / `LawEnforcement` `mPunishForMissingWork`,
+  `mBeeper` private. Page running (B1) = either flag set. Medical emergency handle (B6): name still not read, log as such.
+- Switch: `ShortcutOn("farcost")`, unknown names fall to `SwDefault` default false (`Fixes.cs:3700`); cache per
+  `FarSwGen()` like `FhParkOn` (`FarHold.cs:124`). Cost wrap plan: `long t0 = CcOn() ? CbNowUs() : -1;` around
+  `Ft4Frame(now)` (9651, +9656 frames, held sum/max from `sFt4.Count`), `FcTick()` (9652), `FhsDue(this)` (9653);
+  `FcSettle` renamed `FcSettleRun` behind a wrapper (9654 us, 9655 calls; nested inside FcTick, say so in the line).
+  Sums via `FarCbCensusCore.AddSat`. Reflect-failed (9624): count once per distinct "Class.field" per session (HashSet).
+- Repro templates in `tools/harness/repros.json`: SV new game = `far-eventcrowd-sv` steps 1-13 (menu, load_world,
+  picker_play, autonomy off, FarSimShadow start, farstate); BP = `far-smoke-only-bp` (save `Baseline-BP`). Re-cloud an
+  NPC home: `CloudedBornCheck` `recloud-npc`. Census call: `reflect_call` `Ts3Fixes.Fixes.CloudedBornCheck` `farcbcensus`.
+
+## REA check results (doc 1041 §17, committed with this WIP)
+83/83 reflected members exist in both editions. Corrections: `School.OnHomeworkCheck` is NRaas (Hook A matches the NRaas
+type); `Occupation.Coworkers` is a public field; `Sim.ChildStart/EndCurfewHour` are static properties; Medical emergency
+handle = `Medical.mMedicalEmergencyAlarm` (private AlarmHandle, add to the reflect-failed list). Daycare pick still not found.
+**C4 design change:** `FriendsAfterSchool` takes only a classmate on the same lot as the household child, so a wake at home
+fails; the take build wakes the far classmate friend and places it on the school lot (NPC placement). Census: count how
+often a far classmate friend would have been in that pool (= the classmate-friend wake count above, per school day).

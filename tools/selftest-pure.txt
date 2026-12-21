@@ -622,6 +622,7 @@ tools/selftest/directsave/run.ts SLOW
 tools/selftest/eggstate/run.ts PURE
 tools/selftest/epcensus/run.ts TIMING
 tools/selftest/farcareer/run.ts PURE
+tools/selftest/farcbcensus/run.ts PURE
 tools/selftest/farfire/run.ts PURE
 tools/selftest/farholdsim/run.ts PURE
 tools/selftest/farinst/run.ts PURE
