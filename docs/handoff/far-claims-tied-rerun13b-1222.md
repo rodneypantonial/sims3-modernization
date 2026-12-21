@@ -37,3 +37,10 @@ State: code done, compiles for EA169, unloaddesim selftest and mutants green. No
 - Queue tools/harness/queues/far-claims-tied-rerun13-1222.json (gateBranch this branch): dry run and test-audit clean; the 3 regex WARN lines (search budget) are the same as rerun12. Counters 9678/9679 and the refusal-release line are in the note as reported values only (no queue key for non-required values). Step 23 asks the tied lot again: refused for 10 min only if step 18 released takes of that lot (none expected).
 - Docs: docs/405 §30, docs/51 I-871-3/4, PLAN.md, fix ledger, mutation records. In-game unproven; class FFD200F68991EE10 unknown; 5 min real-time stale rule is a known limit.
 - Left: merger (selftest-all, gate --base 203c6529e, push, fold, chain). Runs alive: none. The old waitfor/monitor watchers have ended.
+
+## Fifth pass 2026-12-22: selftest-all 3 FAIL, all outdated text pins, no mod code change
+- farsimt4: the once-a-second line of Ft4Frame now also calls UhStale(us) after the evicted drop. The order check used the same old text and would have passed on a missing match; updated too.
+- frozenpageout: both call sites go through RcOutTry. New pin: RcOutTry passes stepped and every step on to RcOutIter, then calls UhRefused; one mutant added, one mutant anchor updated.
+- recloudtrigger: the pin now requires the RcBeforeTakes line between the hold checks and the route cancel.
+- 8 source breaks by hand: each turned its check red. The 184 recloudtrigger mutants recorded above are not valid for the shape mutants (the baseline was red); rerun recloudtrigger and frozenpageout mutants at the fold.
+- Package, builds.json row and queue unchanged.
