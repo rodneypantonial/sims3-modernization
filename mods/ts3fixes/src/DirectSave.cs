@@ -198,7 +198,7 @@ namespace Ts3Fixes
                     if (r == DV.kHoldFar && !sFt4.Has(id))
                     {
                         sFt4Pos[id] = Service.GetPositionInRandomLot(DsHome(d));   // the footpath beside its home (DsMake)
-                        sFt4Desc[id] = d; sUhNoPh[id] = true;
+                        sFt4Desc[id] = d; sUhNoPh[id] = true; FteTake(d);
                         sFt4.Held(id, SimClock.CurrentTicks);
                         sFcDue = true;
                         UdLog("clouded-desim: far-held sim=" + d.FullName + " why=load");

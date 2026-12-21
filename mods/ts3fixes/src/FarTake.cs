@@ -100,7 +100,7 @@ namespace Ts3Fixes
             if (d == null || home == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;
             ulong id = d.SimDescriptionId;
             if (sFt4.Has(id)) return true;
-            sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
+            sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true; FteTake(d);
             sFt4.Held(id, SimClock.CurrentTicks);
             PatchCounters()[kUhLoadHeld]++;
             UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
@@ -215,7 +215,7 @@ namespace Ts3Fixes
                         try { home = t.D.LotHome; } catch (Exception) { }
                         ulong from = t.L != null ? t.L.LotId : t.Lot;
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
-                        sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
+                        sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true; FteTake(t.D);
                         if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhHomeOut[t.Id] = true;   // gap2-rerun7: unloaddesimhomewake may wake it once its home is in
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
@@ -541,7 +541,7 @@ namespace Ts3Fixes
         static readonly string[][] sUhSw = {
             new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
             new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
-                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
+                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems", "fartakete" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
                 "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
         static string UhSwLine(string[] g)

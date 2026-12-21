@@ -5,7 +5,21 @@ Branch `feature/far-take-teen-elder-1221`, worktree `C:\ts3wt\far-take-teen-elde
 already contains `bugfix/gapb-liveness-farwake4-1220`; `bugfix/gap2-rerun7-1220` only adds 4 festival-queue commits
 (no far-take code), so it is not needed here.
 
-Status: analysis done, NO code yet. First agent stopped at its context cap. Decision by Rodney 2026-12-21: far-take also
+Status: CODE WRITTEN, NOT COMPILED, NOT GATED (second agent stopped at its context cap, 2026-12-21). Reserved: counters
+9611-9616 (`fixes-9611`, docs/registry.md), doc number 1040 (`doc-1040`), docs/51 §873 (`ledger-873`). Switch `fartakete` /
+tuning `kFarTakeTeenElder` = true (Instantiator.cs, Fixes.cs SwDefault case, PatchHandlers.cs name list, FarTake.cs read-back
+group "take", tools/setup/far-on.json switchesOn). Rule: `FarSimT4Core.AgeTake` (pure; teen/elder only with the switch, elder
+needs Hook A = `sFhIn && sFhsRead`, ghost teen/elder refused, YA/adult unchanged) + 8 checks in FarSimT4Test.cs (PASS, 4 mutant
+comments). Game side: new `mods/ts3fixes/src/FarTakeAge.cs` (Ft4HumanAgeOk moved there; counters 9611 teen takes, 9612 elder
+takes, 9613/9614 returns in Ft4Ops.Forget, 9615 elders refused no Hook A (once per description), 9616 must be 0: held teen/elder
+still no Sim after the due-alarm wake in Ft4DueWake). FteTake at the 4 sFt4Desc insert sites (FarSimT4.cs demote, FarTake.cs
+:103 and :218, DirectSave.cs:201). P4 covers clouding takes too [verified: the frame loop runs over sFt4.Ids(), Built -> Forget
+removes sUhNoPh] so prom needs nothing more. Ghosts: FwOccultOk does not test IsGhost (OccultTypes has no ghost) -> AgeTake refuses.
+
+Left: (a) census split (FarTake.cs UhCensus: append ` eligible-teen=N eligible-elder=N` after the why loop, not inside it);
+(b) compile both editions + ts3agent, fix errors; (c) docs/1040 (design, pre-mortem, static review) + index line, docs/51 §873,
+docs/355 §8.7 rows 547/548, docs/349 P6, PLAN.md, fix ledger; (d) repros.json entry + trigger + queue (gateBranch, regexCases),
+dry-run; (e) build register, selftest-all incremental, gate-check --base 0ccaaf3c5, push dev, chain, PR #3 comment. Decision by Rodney 2026-12-21: far-take also
 takes TEEN and ELDER NPCs; children stay refused, Medical / LawEnforcement stay refused.
 
 ## Where the change goes [verified, read]

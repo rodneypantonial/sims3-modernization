@@ -29,8 +29,9 @@ namespace Ts3Fixes
     //     level-change entry (FS-8's FhsLevel: PromoteIfShould, DemoteSim, XpBasedCareer.LevelUp), before a due alarm owned
     //     by the description or its occupation (FS-8's Hook A: go-to-work, work-day end, ageing), and before every FS-14
     //     story entry (Household.Add / Remove incl. death, job join / leave incl. the career cleanup, AgeUp.Execute).
-    //     Careers with the work-day-end and beeper throw sites (Medical, LawEnforcement: C-a, C-c, W-1, W-2) and elders (P6)
-    //     are never demoted; teens and younger neither (M1 prom). Pregnant, situations, services, ties: FsExcl.
+    //     Careers with the work-day-end and beeper throw sites (Medical, LawEnforcement: C-a, C-c, W-1, W-2) and children
+    //     are never demoted; teens and elders only with fartakete (docs/1040: Hook A wakes them before age-up, old age, school;
+    //     prom builds teens, P4 drops the record; an elder is refused when Hook A is not patched; ghost teens / elders refused). Pregnant, situations, services, ties: FsExcl.
     //   - Rebuild by the frame: inside R_far of a viewer point or on screen (2 a frame), scope (the description joined the
     //     active household), aged out of young adult / adult, invalid. P4: a Sim built by any other path (household switch,
     //     moving, prom, NRaas) drops our record and destroys our placeholder.
@@ -60,7 +61,7 @@ namespace Ts3Fixes
         static bool Ft4On() { return ShortcutOn("farsimt4") && FsoLive() && ShortcutOn("farhold"); }
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
         static bool Ft4AgeOk(SimDescription d) { return Ft4HumanAgeOk(d) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs)
-        static bool Ft4HumanAgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
+        // Ft4HumanAgeOk: FarTakeAge.cs (young adult / adult; teen and elder with fartakete, docs/1040)
         // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
         // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
         static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
@@ -124,6 +125,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
+                FteReturn(d);   // FarTakeAge.cs
                 sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id);
             }
         }
@@ -204,7 +206,7 @@ namespace Ts3Fixes
             if (sFt4Due.Count == 0) return;
             SimDescription[] l = sFt4Due.ToArray();
             sFt4Due.Clear();
-            foreach (SimDescription d in l) Ft4Wake(d, T4.KAlarm);
+            foreach (SimDescription d in l) { bool held = sFt4.Has(d.SimDescriptionId); Ft4Wake(d, T4.KAlarm); FteDueLeft(d, held); }
         }
 
         // Save (DisposeSaveHook, via FpSaveFlush), travel and switch off (via FpUnparkAll): every placeholder rebuilt first.
@@ -328,7 +330,7 @@ namespace Ts3Fixes
                 p = f != null ? Sim.Placeholder.CreatePlaceholder(s) : null;
                 if (p == null) { sFt4.Errors++; return; }
                 f.SetValue(p, d);  // as RunDematerialize
-                sFt4Desc[id] = d; sFt4Ph[id] = p; sFt4Pos[id] = s.Position;
+                sFt4Desc[id] = d; sFt4Ph[id] = p; sFt4Pos[id] = s.Position; FteTake(d);
                 Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id);  // unhide, SimUpdate back, FS-8 row released while the object id is valid
                 sFt4.Held(id, now);
                 FocNoteHeld(id, now);  // FarOccultCheck: the armed occult Sim was held (a due alarm may rebuild it minutes later)

@@ -155,6 +155,16 @@ static class FarSimT4Test
         t.Refuse(C.RPlayer); t.Refuse(C.ROk); t.Refuse(99);
         Check(t.Refused[C.RPlayer] == 1 && t.Refused[C.ROk] == 0, "refusal counters");
 
+        // age rule (docs/1040): teen and elder only with the switch; elders need Hook A; ghost teens and elders refused
+        Check(C.AgeTake(2, true, false, false, true) == C.AOk, "age: young adult / adult as before (switch off, no hook, ghost)");
+        Check(C.AgeTake(1, true, true, false, false) == C.AOk, "age: teen taken with the switch, no Hook A needed");
+        Check(C.AgeTake(3, true, true, true, false) == C.AOk, "age: elder taken with the switch and Hook A");
+        Check(C.AgeTake(3, true, true, false, false) == C.ANoHook, "age: elder refused without Hook A");
+        Check(C.AgeTake(1, true, false, true, false) == C.ANo && C.AgeTake(3, true, false, true, false) == C.ANo, "age: switch off refuses teen and elder");
+        Check(C.AgeTake(0, true, true, true, false) == C.ANo, "age: child refused");
+        Check(C.AgeTake(2, false, true, true, false) == C.ANo, "age: not human refused");
+        Check(C.AgeTake(1, true, true, true, true) == C.AGhost && C.AgeTake(3, true, true, true, true) == C.AGhost, "age: ghost teen / elder refused");
+
         Console.WriteLine(fails == 0 ? "farsimt4 selftest: all checks passed" : "farsimt4 selftest: " + fails + " check(s) FAILED");
         return fails == 0 ? 0 : 1;
     }
