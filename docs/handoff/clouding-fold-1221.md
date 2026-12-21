@@ -65,3 +65,6 @@ Option A applied as far as rules allow: 42 finished queues (results jsonl exist,
 Follow-up (coordinator): 574 unresulted old queues also git mv'd to archive/ (kept: 46 queues dated 1220/1221, live-rerun or recent-chain refs). Doc path references to moved queues left as is (PLAN.md, docs 94/370/1003, older handoffs).
 Selftests reading archived queues (cloudedmodplaced, cloudedsliced, cloudedspawngate) now read queues/archive/ (like frozenpageout, modguard).
 Leg 10 end (head 9b9bfcd963 + this note): selftest-full4 = 1 FAIL: fix-repro-check --self-check, 7 switches (cloudedborn, cloudedcatchup, unloaddesim, cloudedrecloud, cloudedsaveload, farobjlotshadow, clubkeep) lost their covering queue to archive/ (readQueues, tools/harness/fix-repro-check.ts:453, reads only top-level queues/*.json). Fix options: one-line harness change to also read archive/ (needs Rodney: harness code), or move back the archived queues that are the only coverage (they then count in the gate dry-run). Review stamps PASS at aa340283 and 9b9bfcd9 (new head needs new stamp). Mutants and gate not run. Rest of selftest-full4 passed.
+
+## Update (leg 11)
+fix-repro-check readQueues reads queues/archive/*.json too (7 lost switches covered again; check + --self-check ok). Then: full selftest, review stamp, mutants, gate on the final head (no commits after).

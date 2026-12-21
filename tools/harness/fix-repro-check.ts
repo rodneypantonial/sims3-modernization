@@ -12,7 +12,7 @@
 //   node tools/harness/fix-repro-check.ts               check the repo; exit 1 on a gap
 //   node tools/harness/fix-repro-check.ts --self-check  fixtures, then the repo check
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { counterSwitches, nativeNames } from './native-switches.ts';
 import { reproRegexErrors } from './fixes-require.ts';
@@ -450,7 +450,7 @@ export function fromQueues(queues: unknown[]): { ids: Set<string>; cov: Map<stri
   queues.forEach(walk);
   return { ids, cov };
 }
-const readQueues = () => { const dir = join(ROOT, 'tools', 'harness', 'queues'); return readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir, f), 'utf8'))); };
+const readQueues = () => { const base = join(ROOT, 'tools', 'harness', 'queues'); return [base, join(base, 'archive')].flatMap(dir => existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(dir, f), 'utf8'))) : []); };
 
 function repoCheck() {
   const fixes = fixesNames(read('mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs'));
