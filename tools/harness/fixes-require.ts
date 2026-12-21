@@ -209,6 +209,9 @@ export function verdictFail(expect: string | undefined, r: { ok?: boolean; resul
   return want && got !== want ? `switch ${st} verdict is ${got ?? 'missing'}, expect says ${want}` : null;
 }
 
+// repro.ts logMatch answer: only the matched text (its last line), so an until or mustMatch on it never sees text outside args.match
+export const logMatchAnswer = (text: string, match: string): string => `log_match: ${text.replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}`;
+
 // repros.json regex lint (2026-11-24 bp-dmx2s-venueclock-1 FAILed twice on an unescaped mustMatch /"adopted":[{/): every
 // mustMatch (any depth, loop steps too) must compile; an entry's optional regexCases { "<mustMatch>": { match, noMatch } }
 // (real answer lines, as queue regexCases) must name one of its mustMatch regexes and hold. A cleanup mustMatch does not
@@ -217,7 +220,7 @@ export function verdictFail(expect: string | undefined, r: { ok?: boolean; resul
 export function reproRegexErrors(entries: any[]): string[] {
   const errs: string[] = [];
   for (const e of entries) {
-    const res = new Set<string>(), multi = new Set<string>();
+    const res = new Set<string>(), multi = new Set<string>(), lmChecks: [string, string][] = [];
     const walk = (o: any, live = true): void => {
       if (Array.isArray(o)) return o.forEach(x => walk(x, live));
       if (!o || typeof o !== 'object') return;
@@ -231,10 +234,17 @@ export function reproRegexErrors(entries: any[]): string[] {
       if ((o.cmd === 'log_match' || o.cmd === 'native_log') && typeof o.args?.match === 'string') {
         const re = o.args.match, f = o.cmd === 'log_match' ? 'm' : '';
         try { new RegExp(re, f); if (live) { res.add(re); if (f) multi.add(re); } } catch (x) { errs.push(`${e.id}: ${o.cmd} match: ${(x as Error).message}`); }
+        // its until conditions and mustMatch see logMatch output (2026-12-20 rerun6 HOLLOW: until wanted 'ts3fixes: ' that args.match never returns)
+        if (f) for (const p of [...[...(o.all ?? []), ...(o.any ?? [])].filter((c: any) => !c?.path).map((c: any) => c?.matches), o.mustMatch]) if (typeof p === 'string') lmChecks.push([re, p]);
       }
       for (const [k, v] of Object.entries(o)) if (k !== 'regexCases') walk(v, live && k !== 'cleanup');
     };
     walk(e);
+    for (const [m, p] of new Set(lmChecks.map(x => JSON.stringify(x))).values().map(x => JSON.parse(x) as [string, string])) {
+      const lines: string[] | undefined = e.regexCases?.[m]?.match;
+      if (!lines?.length) { errs.push(`${e.id}: log_match /${m}/ needs regexCases match lines: its until/mustMatch /${p}/ is checked on their logMatch answer`); continue; }
+      try { if (!lines.some(l => new RegExp(p).test(logMatchAnswer(l, m)))) errs.push(`${e.id}: /${p}/ matches no logMatch answer of /${m}/: ${logMatchAnswer(lines[0], m)}`); } catch { /* compile error reported above */ }
+    }
     for (const [re, c] of Object.entries<any>(e.regexCases ?? {})) {
       if (!res.has(re)) { errs.push(`${e.id}: regexCases /${re}/ is no mustMatch of this entry's steps`); continue; }
       if (!c?.match?.length || !c?.noMatch?.length) { errs.push(`${e.id}: regexCases /${re}/ needs match and noMatch lists of >= 1 line`); continue; }
@@ -295,6 +305,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.deepEqual(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [{ cmd: 'c', until: { progress: { cmd: 'native_log', args: { match: 'a' } } } }] }]), []);
   assert.match(reproRegexErrors([{ id: 'x', regexCases: ab, steps: [{ cmd: 'c', args: { match: 'a' } }] }])[0] ?? '', /is no mustMatch/);
   assert.match(reproRegexErrors([{ id: 'x', steps: [{ cmd: 'native_log', args: { match: '(' } }] }])[0] ?? '', /^x: native_log match: /);
+  // a log_match until / mustMatch is checked on the logMatch answer of its args.match cases (the rerun6 ts3fixes: prefix form is caught)
+  const ev = 'cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )', evLine = 'ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: refused';
+  const evStep = (u: string, cases = true) => [{ id: 'x', regexCases: cases ? { [ev]: { match: [evLine], noMatch: ['ts3fixes: other'] } } : undefined, steps: [{ cmd: 'log_match', args: { match: ev }, until: { cmd: 'log_match', args: { match: ev }, all: [{ path: '', matches: u }] } }] }];
+  assert.equal(logMatchAnswer(`a\r\n${evLine}\r\n`, ev), 'log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: ');
+  assert.deepEqual(reproRegexErrors(evStep('^log_match: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')), []);
+  assert.match(reproRegexErrors(evStep('^log_match: ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: )')).join('\n'), /matches no logMatch answer/);
+  assert.match(reproRegexErrors(evStep('^log_match: cloudedborn', false)).join('\n'), /needs regexCases match lines/);
   // queue regexCases: job rules of every kind count; a queue-level case needs a job that checks it; a job's own case its own rule
   assert.deepEqual(queueRegexGaps('q', { regexCases: { a: ab.a, f: ab.a }, jobs: [{ id: 'j', logForbid: { f: 0 } }, { id: 'k', extraAsi: { logRequire: { a: 1 } } }] }), []);
   assert.deepEqual(queueRegexGaps('q', [{ id: 'j', scriptErrorsReport: ['s'], scriptErrorsReportBefore: '1', regexCases: { s: ab.a } }]), []);

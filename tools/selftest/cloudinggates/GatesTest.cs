@@ -236,6 +236,14 @@ static class GatesTest
         Eq(1, CloudedReentryCore.EpAfter(false, false, true, false, 1), "ep after: refused");
         Eq(2, CloudedReentryCore.EpAfter(false, false, true, true, 2), "ep after: op retry");
         Eq(0, CloudedReentryCore.EpAfter(false, false, true, true, 0), "ep after: answer out");
+        // savematrix-slot4-1220: a save cancel of the frozen re-cloud is handed again (bounded); other cancels stay final
+        Eq(true, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", 0), "ep save cut: first cut re-handed");
+        Eq(true, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", CloudedReentryCore.kSaveCutMax - 1), "ep save cut: last allowed");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (save)", CloudedReentryCore.kSaveCutMax), "ep save cut: bounded");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (household)", 0), "ep save cut: household cancel stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED frozen lot cancelled (off)", 0), "ep save cut: off cancel stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut("recloud: REFUSED household lot", 0), "ep save cut: other refusal stays final");
+        Eq(false, CloudedReentryCore.EpSaveCut(null, 0), "ep save cut: no answer");
         {   // the gap2-epvenue order: the venue job ends, the second pass begins in the same step, the venue queue looks after that
             JobAnswers j = new JobAnswers();
             j.Begin("recloud:A"); j.End("recloud:A", "refused (retry)"); j.Begin("recloud:B");
@@ -247,6 +255,12 @@ static class GatesTest
             j.Clear(); Eq(null, j.Of("recloud:B"), "answers: world change");
         }
         long ym = CloudedReentryCore.kYieldMaxUs;
+        long rh = CloudedReentryCore.kRaceHoldUs;
+        Eq(false, CloudedReentryCore.EpRaceHold(false, true, 0, 100), "race hold: test flag off reads at once");
+        Eq(false, CloudedReentryCore.EpRaceHold(true, false, 0, 100), "race hold: another job has the slot, read now");
+        Eq(true, CloudedReentryCore.EpRaceHold(true, true, 0, 100), "race hold: first free step holds");
+        Eq(true, CloudedReentryCore.EpRaceHold(true, true, 100, 99 + rh), "race hold: below the maximum");
+        Eq(false, CloudedReentryCore.EpRaceHold(true, true, 100, 100 + rh), "race hold: maximum reached, read (HOLLOW stays honest)");
         Eq(false, CloudedReentryCore.SecondYields(false, 0, 0, 100), "second yields: no venue lot queued");
         Eq(true, CloudedReentryCore.SecondYields(true, 0, 0, 100), "second yields: fresh venue lot");
         Eq(true, CloudedReentryCore.SecondYields(true, 100, 0, 100), "second yields: gap just over");

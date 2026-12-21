@@ -340249,45 +340249,28 @@
         "note": "the drop stops after its first slice; a save still flushes it"
       },
       {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001CBF267060",
+          "accept": "^recloud: quitstate lot=0x6C11001CBF267060 at=[1-9][0-9]* hold=1$",
+          "clearKept": true,
+          "held": true,
+          "maxS": 240
+        },
+        "max": 600,
+        "note": "begin the held drop; retry refusals asked again, NPC routes/ties cleared and a kept non-household guest (rerun2: Cora Francisco, farrebuild tie) sent home (recloud-free.ts), else hollow"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud:0x6C11001CBF267060"
+            "recloud-quitstate"
           ]
         },
-        "waitS": 1,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-quitstate"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: quitstate lot=0x6C11001CBF267060 at=[1-9][0-9]* hold=1$"
-            }
-          ],
-          "retryOn": {
-            "path": "",
-            "matches": "^recloud: quitstate lot=0x0{16} at=0 hold=1$",
-            "maxS": 120
-          },
-          "everyS": 5,
-          "maxS": 180,
-          "hollow": "the sliced drop of 0x6C11001CBF267060 never began",
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 150
-          }
-        },
-        "note": "sent again while no drop is open (a busy or refused begin); the save below then comes in the middle of the drop"
+        "mustMatch": "^recloud: quitstate lot=0x6C11001CBF267060 at=[1-9][0-9]* hold=1$",
+        "note": "proof: the sliced drop of 0x6C11001CBF267060 is open and held; the save below comes in the middle of it"
       },
       {
         "timeoutS": 300,
@@ -388811,14 +388794,14 @@
           "all": [
             {
               "path": "",
-              "matches": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]"
+              "matches": "^log_match: cloudedtimestatue: pass served=[1-9]"
             }
           ],
           "everyS": 5,
           "maxS": 60,
           "hollow": "the arrival pass of trip 2 served nothing (pass served=0 or no pass line): the statue lot was not born at the pass, so kCloudedTimeStatue had nothing to serve"
         },
-        "mustMatch": "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]",
+        "mustMatch": "^log_match: cloudedtimestatue: pass served=[1-9]",
         "hollow": "the arrival pass of trip 2 served nothing: the statue lot was not born at the pass",
         "note": "reach: the forced pass (build step above, statue lot re-clouded) served the born statue lot"
       },
@@ -389018,9 +389001,9 @@
       }
     ],
     "regexCases": {
-      "^log_match: ts3fixes: cloudedtimestatue: pass served=[1-9]": {
+      "^log_match: cloudedtimestatue: pass served=[1-9]": {
         "match": [
-          "log_match: ts3fixes: cloudedtimestatue: pass served=4 born-lots=1"
+          "log_match: cloudedtimestatue: pass served=4 born-lots=1"
         ],
         "noMatch": [
           "log_match: none"

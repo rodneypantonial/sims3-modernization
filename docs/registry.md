@@ -1114,6 +1114,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9578-9579 | reserved (rc1219-recloud-census, `fixes-9578`) | 9578 ModGuard E5 own-cascade skip (MgDestroy); 9579 E3/E6/E10/E11 own-cascade skip (MgObjects, gapb2-rerun4), docs/402 |
 | 9580 | reserved (clouding-recloud-slot-1219, `fixes-9580`) | re-cloud answers read by their owner after another job took the slot (docs/405 §10) |
 | 9584 | reserved (gap2-rerun4-1220, `fixes-9584`) | held clouding take woken when its home is in (unloaddesimhomewake) |
+| 9586 | reserved (savematrix-slot4-1220, `fixes-9586`) | ep-venue recloud handed again after a save cut (docs/405 §10) |
 | 9587 | reserved (gap2-rerun5-1220, `fixes-9587`) | home wake skipped: held take's home never seen out (unloaddesimhomewake) |
 | 9590 | reserved (far-claims-tied-1221, `fixes-9590`) | non-household situation routes cancelled before a re-cloud (RcRouteCancelEarly, unloaddesimfar) |
 | 9590 | reserved (far-claims-tied-1221, `fixes-9590`) | rcroutecancel: non-household situation routes cancelled before re-cloud |

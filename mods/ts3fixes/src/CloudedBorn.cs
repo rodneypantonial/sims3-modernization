@@ -2552,7 +2552,7 @@ namespace Ts3Fixes
 
         // >>> docs/405 §9 kCloudedDestroyGate: our own destroy loops raise the native-event depth (CbPageIn / flush asks inside wait
         // for the next CbStep, NevDefers); the native destroy's only managed entry is event 0x13, gated at World.OnObjectPendingDestruction
-        const int kDgDeferred = 6271, kEvrHanded = 6272, kEvrDone = 6273, kEvrRefused = 6274, kRcAnsKept = 9580;
+        const int kDgDeferred = 6271, kEvrHanded = 6272, kEvrDone = 6273, kEvrRefused = 6274, kRcAnsKept = 9580, kEvrSaveCut = 9586;
         static string CbDestroyEnter() { return CloudedReentryCore.DestroyEnter(Instantiator.kCloudedDestroyGate, sCbNativeEv); }
         static void CbDestroyLeave(string t) { CloudedReentryCore.DestroyLeave(t, sCbNativeEv); }
         static void CbDestroyGated(GameObject g) { string t = CbDestroyEnter(); try { g.Destroy(); } finally { CbDestroyLeave(t); } }
@@ -2577,16 +2577,28 @@ namespace Ts3Fixes
         }
         static string sEvrJob;   // the op string we handed (another holder of sRcJob means ours ended)
         static bool sEvrLost;    // this lot's job already ended once without an answer (CloudedReentryCore.EpAfter)
+        static int sEvrCuts;     // times a save cancelled this lot's re-cloud (CloudedReentryCore.EpSaveCut)
+        // savematrix-slot4-1221: harness-only race test (off; the repro sets it by reflect_set): hold the read until another job has
+        // the slot (CloudedReentryCore.EpRaceHold), and log slice-flush / second-pass feed waits (RcSliceFlush, Cb2FeedStep)
+        public static bool sEvrRaceTest;
+        static long sEvrEndSeen;
         static void EvrStep()
         {
             if (sEvrRunning != 0)
             {
                 ulong id = sEvrRunning;
                 bool ours = sRcJob == sEvrJob;
+                if (!ours && CloudedReentryCore.EpRaceHold(sEvrRaceTest, sRcJob == null, sEvrEndSeen, CbNowUs()))
+                {
+                    if (sEvrEndSeen == 0) { sEvrEndSeen = CbNowUs(); DiagLine("cloudedborn: ep-venue race-test holds read lot=0x" + id.ToString("X16") + " until another job has the slot"); }
+                    return;
+                }
                 string ans = ours ? null : RcAnswerOf(sEvrJob);
                 bool lost = ans == null;
                 int a = CloudedReentryCore.EpAfter(ours, CbIndex(id) >= 0 || RcIsOut(id), !lost, sEvrLost, SaveAllCore.After(ans, sEvrFirst, CbNowUs()));
                 if (a == 3) return;
+                // a save cut restarts the lot's wait clock (the frozen slice and the save do not use up its 60 s take-out retry window)
+                if (a == 1 && CloudedReentryCore.EpSaveCut(ans, sEvrCuts)) { a = 2; sEvrCuts++; sEvrFirst = CbNowUs(); PatchCounters()[kEvrSaveCut]++; DiagLine("cloudedborn: ep-venue recloud lot=0x" + id.ToString("X16") + " cut by the save, handed again after it"); }
                 sEvrRunning = 0; sEvrJob = null;
                 if (a == 0) PatchCounters()[kEvrDone]++;
                 else if (a == 2) { if (lost) sEvrLost = true; sEvrQueue.Insert(0, id); sEvrDue = CbNowUs() + (lost ? 1 : RecloudCore.RetryGapUs(CbNowUs() - sEvrFirst)); return; }
@@ -2597,10 +2609,10 @@ namespace Ts3Fixes
             if (sEvrQueue.Count == 0 || !CloudedReentryCore.EpHand(GameStates.IsLiveState, sRcJob == null, sSaveBarrier || SaveInProgress(), sEvrDue, CbNowUs())) return;
             ulong next = sEvrQueue[0]; sEvrQueue.RemoveAt(0);
             if (LotManager.GetLot(next) == null) { PatchCounters()[kEvrRefused]++; sEvrDue = 0; return; }   // the next lot is a fresh one
-            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; sEvrGiven = 0; }   // a fresh lot (not a retry)
+            if (sEvrDue == 0) { sEvrFirst = CbNowUs(); sEvrLost = false; sEvrGiven = 0; sEvrCuts = 0; }   // a fresh lot (not a retry)
             else { long back = CloudedReentryCore.GiveBack(sEvrDue, sEvrGiven, CbNowUs()); sEvrFirst += back; sEvrGiven += back; }
             sEvrDue = 0;
-            sEvrRunning = next; PatchCounters()[kEvrHanded]++;
+            sEvrRunning = next; sEvrEndSeen = 0; PatchCounters()[kEvrHanded]++;
             sEvrJob = "recloud:0x" + next.ToString("X16");
             RcHand(sEvrJob, sEvrFirst);   // AW33: the take-out wait counts from this lot's first try
         }

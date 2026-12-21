@@ -15,6 +15,8 @@ namespace Ts3Fixes
     // mutant: ["lost answer handed for ever","return lostOnce ? 1 : 2;","return 2;"]
     // mutant: ["our running op not waited for","if (ours) return 3;",""]
     // mutant: ["second pass never steps back","return venueQueued && nowUs >= dueUs &&","return false &&"]
+    // mutant: ["save cut re-hand unbounded","&& cuts < kSaveCutMax; }","; }"]
+    // mutant: ["any refusal handed again","ans != null && ans.EndsWith(\"frozen lot cancelled (save)\") &&","ans != null &&"]
     // mutant: ["second pass waits in the retry gap","venueQueued && nowUs >= dueUs &&","venueQueued &&"]
     // mutant: ["second pass starves","(sinceUs == 0 || nowUs - sinceUs < kYieldMaxUs)","true"]
     // mutant: ["given back without a maximum","return behind < left ? behind : left;","return behind;"]
@@ -41,6 +43,18 @@ namespace Ts3Fixes
             if (lotOut) return 0;
             if (!answered) return lostOnce ? 1 : 2;
             return answerAfter;
+        }
+        // savematrix-slot4-1220: the save cancels a frozen re-cloud ("decision 3: cancel, restart after the save"); that answer is
+        // not final for an ep-venue lot: hand it again after the save, at most kSaveCutMax times per lot (counter 9586)
+        public const int kSaveCutMax = 3;
+        public static bool EpSaveCut(string ans, int cuts) { return ans != null && ans.EndsWith("frozen lot cancelled (save)") && cuts < kSaveCutMax; }
+
+        // savematrix-slot4-1221 race test (harness only, off): the owner's job ended with the slot free (a step-tail flush ends it
+        // after the feed step ran); the owner holds its read until another job has the slot, at most kRaceHoldUs (seenUs = first free step, 0 = none)
+        public const long kRaceHoldUs = 10000000L;
+        public static bool EpRaceHold(bool on, bool slotFree, long seenUs, long nowUs)
+        {
+            return on && slotFree && (seenUs == 0 || nowUs - seenUs < kRaceHoldUs);
         }
 
         // a due ep-venue lot goes before the next second-pass lot; during its retry gap the second pass runs, and it never

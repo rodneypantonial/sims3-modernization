@@ -1912,6 +1912,7 @@ namespace Ts3Fixes
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
             catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
+            if (sEvrRaceTest) DiagLine("recloud: slice-flush lot=0x" + id.ToString("X16") + " why=" + why + " job=" + (sRcJob ?? "none") + " ends-job=" + (sRcJob != null));
             if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
             return true;
         }

@@ -2981,3 +2981,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-21 | 11:34 | 5h -, 7d 69% | G | sv-save-epvenue-pending-slot | |
 | 2026-12-21 | 12:47 | 5h -, 7d 70% | G | sv-save-epvenue-pending-slot | |
 | 2026-12-21 | 09:26 | 5h 27%, 7d 51% | G | gap2-claims-tied | |
+| 2026-12-20 | 15:56 | 5h 9%, 7d 35% | G | sv-save-epvenue-pending-slot | |
