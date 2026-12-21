@@ -49,6 +49,14 @@ namespace Ts3Fixes
         public const int kSaveCutMax = 3;
         public static bool EpSaveCut(string ans, int cuts) { return ans != null && ans.EndsWith("frozen lot cancelled (save)") && cuts < kSaveCutMax; }
 
+        // savematrix-slot4-1221 race test (harness only, off): the owner's job ended with the slot free (a step-tail flush ends it
+        // after the feed step ran); the owner holds its read until another job has the slot, at most kRaceHoldUs (seenUs = first free step, 0 = none)
+        public const long kRaceHoldUs = 10000000L;
+        public static bool EpRaceHold(bool on, bool slotFree, long seenUs, long nowUs)
+        {
+            return on && slotFree && (seenUs == 0 || nowUs - seenUs < kRaceHoldUs);
+        }
+
         // a due ep-venue lot goes before the next second-pass lot; during its retry gap the second pass runs, and it never
         // steps back longer than kYieldMaxUs (sinceUs = its first step back for this lot, 0 = none yet)
         public const long kYieldMaxUs = 60000000L;

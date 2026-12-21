@@ -255,6 +255,12 @@ static class GatesTest
             j.Clear(); Eq(null, j.Of("recloud:B"), "answers: world change");
         }
         long ym = CloudedReentryCore.kYieldMaxUs;
+        long rh = CloudedReentryCore.kRaceHoldUs;
+        Eq(false, CloudedReentryCore.EpRaceHold(false, true, 0, 100), "race hold: test flag off reads at once");
+        Eq(false, CloudedReentryCore.EpRaceHold(true, false, 0, 100), "race hold: another job has the slot, read now");
+        Eq(true, CloudedReentryCore.EpRaceHold(true, true, 0, 100), "race hold: first free step holds");
+        Eq(true, CloudedReentryCore.EpRaceHold(true, true, 100, 99 + rh), "race hold: below the maximum");
+        Eq(false, CloudedReentryCore.EpRaceHold(true, true, 100, 100 + rh), "race hold: maximum reached, read (HOLLOW stays honest)");
         Eq(false, CloudedReentryCore.SecondYields(false, 0, 0, 100), "second yields: no venue lot queued");
         Eq(true, CloudedReentryCore.SecondYields(true, 0, 0, 100), "second yields: fresh venue lot");
         Eq(true, CloudedReentryCore.SecondYields(true, 100, 0, 100), "second yields: gap just over");

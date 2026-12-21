@@ -171,6 +171,8 @@ namespace Ts3Fixes
 
         // §187 feed step: one candidate per §75 re-cloud op (the harness op path, so RcOut / RecloudDecide / slicing / retries are
         // the re-cloud's own); the next starts when the op answered. A harness op that runs first is waited for, never replaced.
+        static string sCb2Why;   // race test diag: the last feed-wait line (one line per change)
+        static void Cb2WaitDiag(string s) { if (s == sCb2Why) return; sCb2Why = s; DiagLine("cloudedborn: born-second-pass " + s); }
         static void Cb2FeedStep()
         {
             if (sCb2Feed.Count == 0 && sCb2FeedLot == 0) return;
@@ -184,16 +186,25 @@ namespace Ts3Fixes
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
             }
-            bool due;
+            bool due, hasHh = false;
             try
             {
-                Household hh = Household.ActiveHousehold;
+                Household hh = Household.ActiveHousehold; hasHh = hh != null;
                 due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());
             }
             catch (Exception) { due = false; }
-            if (!due) return;
+            if (!due)
+            {
+                if (sEvrRaceTest) Cb2WaitDiag("feed waits: recloudOn=" + RecloudOn() + " cands=" + sCb2Feed.Count + " jobBusy=" + (sRcJob != null) + " hh=" + hasHh + " live=" + GameStates.IsLiveState + " saving=" + (sSaveBarrier || SaveInProgress()));
+                return;
+            }
+            sCb2Why = null;
             long now = CbNowUs();
-            if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now)) { if (sCb2YieldAt == 0) sCb2YieldAt = now; return; }
+            if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now))
+            {
+                if (sCb2YieldAt == 0) { sCb2YieldAt = now; if (sEvrRaceTest) DiagLine("cloudedborn: born-second-pass feed yields to ep-venue lot (due in " + ((sEvrDue - now) / 1000) + " ms)"); }
+                return;
+            }
             sCb2YieldAt = 0;
             ulong id = sCb2Feed[0];
             sCb2Feed.RemoveAt(0);
