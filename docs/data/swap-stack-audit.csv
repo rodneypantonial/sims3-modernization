@@ -487,14 +487,11 @@ RhHhTeleHook.TeleHook,t,DoTeleport,CloudedRabbitHoleHousehold.cs,TeleOrig,?,not 
 RhHhRoutineHook.TeleHook,t,DoTeleport,CloudedRabbitHoleHousehold.cs,TeleOrig,?,not found in the index: t::DoTeleport,CloudedRabbitHoleHousehold,"keep, stub remap (SavedStacks.cs)"
 RhHhFilmHook.FilmHook,Sims3.Gameplay.ActorSystems.AgeUp,RunNonPersistable,CloudedRabbitHoleHousehold.cs,FilmOrig,yes,AgeUp::RunNonPersistable > InteractionInstance::AnimateSim > StateMachineClient::RequestState,"AgeUp, young adult in the Film career: EA looks up the Film location by the job's","keep, stub remap (SavedStacks.cs)"
 RhHhPhoneHook.CallHook,t,OnCallFinished,CloudedRabbitHoleHousehold.cs,CallOrig,?,not found in the index: t::OnCallFinished,call in sick / unpaid time off: EA reads the building's ObjectId for the TNS,"keep, stub remap (SavedStacks.cs)"
-<<<<<<< ours
 ThHooks.BoardHook,TravelUtil,FinalBoardingCall,CloudedTravelHold.cs,BoardOrig,yes,TravelUtil::FinalBoardingCall > TravelUtil::FinalBoardingCall > .. 11 .. > Simulator::Sleep,CloudedTravelHold,"keep, stub remap (SavedStacks.cs)"
 ThHooks.MoveHook,MovingWorldUtil,TriggerTravelToOtherWorld,CloudedTravelHold.cs,MoveOrig,yes,MovingWorldUtil::TriggerTravelToOtherWorld > Sims3.Gameplay.Interactions.InteractionDefinition`3::CreateInstance > .. 5 .. > StateMachineClient::RequestState,CloudedTravelHold,"keep, stub remap (SavedStacks.cs)"
 ThHooks.HomeHook,GameStates,ReturnFromVacationWorld,CloudedTravelHold.cs,HomeOrig,yes,GameStates::ReturnFromVacationWorld > Simulator::Sleep,CloudedTravelHold,"keep, stub remap (SavedStacks.cs)"
 ThHooks.EditHook,GameStates,EditWorld,CloudedTravelHold.cs,EditOrig,yes,GameStates::EditWorld > Simulator::AddObject > .. 5 .. > SACS::SACS_AcquireDriverImpl,CloudedTravelHold,"keep, stub remap (SavedStacks.cs)"
 EtcDeleteHook.ProcessHook,t,ProcessToBeDeleted,ErrorTrapCloud.cs,ProcessOrig,?,not found in the index: t::ProcessToBeDeleted,ErrorTrapCloud,"keep, stub remap (SavedStacks.cs)"
-||||||| base
-=======
 DfStartHook.StartHook,GroupingSituation,StartGroupingSituation,DatingFix.cs,StartOrig,?,not recomputed (no call graph here),DatingFix,"keep, stub remap (SavedStacks.cs)"
 DfScoreHook.ScoreHook,GroupingSituation,ScoreDateParticipant,DatingFix.cs,ScoreOrig,?,not recomputed (no call graph here),DatingFix,"keep, stub remap (SavedStacks.cs)"
 DfAddHook.AddHook,GroupingSituation,AddParticpant,DatingFix.cs,AddOrig,?,not recomputed (no call graph here),DatingFix,"keep, stub remap (SavedStacks.cs)"
@@ -506,9 +503,7 @@ DtnConsignHook.reg.Name + Hook,reg,OnDailyAlarm,DeadTuning.cs,reg.Name + Orig,?,
 DtnMotiveHook.SetHook,InteractionInstance,SetMotiveMultiplier,DeadTuning.cs,SetOrig,?,not recomputed (no call graph here),DeadTuning,"keep, stub remap (SavedStacks.cs)"
 DtnLunacyHook.SocialHook,BuffLunacy,AddRandomSocial,DeadTuning.cs,SocialOrig,?,not recomputed (no call graph here),---- 4. lunacychance,"keep, stub remap (SavedStacks.cs)"
 DtnChanceHook.ChanceHook,RandomUtil,RandomChance01,DeadTuning.cs,ChanceOrig,?,not recomputed (no call graph here),DeadTuning,"keep, stub remap (SavedStacks.cs)"
->>>>>>> theirs
 FakeMetaFindHook.FindHook,t,FindAssignment,FakeMetaSeen.cs,FindOrig,?,not found in the index: t::FindAssignment,Derives from Service only so the swapped body can call the protected FindAssignmentOnLot directly (plain IL,"keep, stub remap (SavedStacks.cs)"
-<<<<<<< ours
 FqHook.FindHook,SocialComponent,FindSimsOfRelationshipType,FarSimSearch.cs,FindOrig,yes,SocialComponent::FindSimsOfRelationshipType > SocialComponent::FindSimsOfRelationshipType > .. 10 .. > SACS::SACS_AcquireDriverImpl,FarSimSearch,"keep, stub remap (SavedStacks.cs)"
 GlEaHook.FindHook,Urnstone,FindGhostsGrave,GraveLookup.cs,FindOrig,no,no path to a yield in 3 overload(s),GraveLookup,keep
 GlEaHook.CreateHook,Urnstone,CreateGrave,GraveLookup.cs,CreateOrig,yes,Urnstone::CreateGrave > Genetics::MakeSim > .. 3 .. > Simulator::Sleep,GraveLookup,"keep, stub remap (SavedStacks.cs)"
@@ -517,8 +512,6 @@ hook.FindHook,t,FindGhostsGrave,GraveLookup.cs,FindOrig,?,not found in the index
 LgPartyHook.ChHook,NpcParty,ChooseHostAndGuests,Liveness.cs,ChOrig,yes,NpcParty::ChooseHostAndGuests > NpcParty::GetGuestFromActiveHousehold > .. 10 .. > Simulator::Sleep,Liveness,"keep, stub remap (SavedStacks.cs)"
 LgPartyHook.WelcomeHook,NpcParty,ScheduleUniversityWelcomeParty,Liveness.cs,WelcomeOrig,yes,NpcParty::ScheduleUniversityWelcomeParty > NpcJuiceKeggerParty::.ctor > .. 4 .. > StateMachineClient::RequestState,Liveness,"keep, stub remap (SavedStacks.cs)"
 LgPartyHook.RiHook,NpcParty,RemoveInvalidHosts,Liveness.cs,RiOrig,no,no path to a yield in 1 overload(s),Liveness,keep
-||||||| base
-=======
 FfmGenealogyHook.UncleHook,Genealogy,IsUncle,FamilyFix.cs,UncleOrig,?,not recomputed (no call graph here),FamilyFix,"keep, stub remap (SavedStacks.cs)"
 FfmGenealogyHook.InLawHook,Genealogy,IsSiblingInLaw,FamilyFix.cs,InLawOrig,?,not recomputed (no call graph here),FamilyFix,"keep, stub remap (SavedStacks.cs)"
 FfmBirthHook.BirthHook,Pregnancy,CreateNewborns,FamilyFix.cs,BirthOrig,?,not recomputed (no call graph here),FamilyFix,"keep, stub remap (SavedStacks.cs)"
@@ -601,7 +594,6 @@ PfSniffHook.SniffHook,SocialCallback,LetSniffHandProcAfter,PetFix.cs,SniffOrig,?
 PfTreatHook.TreatHook,SocialCallback,FeedTreatAfterCallback,PetFix.cs,TreatOrig,?,not recomputed (no call graph here),PetFix,"keep, stub remap (SavedStacks.cs)"
 PfNauseaHook.MultHook,PetManager,GetSkittishPetNausousMultiplier,PetFix.cs,MultOrig,?,not recomputed (no call graph here),PetFix,"keep, stub remap (SavedStacks.cs)"
 PfLazyHook.AddHook,Racing,OnSkillAddition,PetFix.cs,AddOrig,?,not recomputed (no call graph here),PetFix,"keep, stub remap (SavedStacks.cs)"
->>>>>>> theirs
 PhCheckHook.CheckHook,CaregiverRoutingMonitor.ChildPlaceholder,CheckForCaregiver,PlaceholderUnseen.cs,CheckOrig,yes,CaregiverRoutingMonitor+ChildPlaceholder::CheckForCaregiver > Kraken::Destroy > .. 2 .. > StateMachineClient::RequestState,fakemetaseen / placeholderunseen (docs/854),"keep, stub remap (SavedStacks.cs)"
 RhHhCarpoolDbgHook.RunHook,t,Run,CloudedRabbitHoleHousehold.cs,RunOrig,?,not found in the index: t::Run,debug carpool cheat (Terrain DEBUG_Carpool.Run -> ScheduleCarpoolDebug reads,"keep, stub remap (SavedStacks.cs)"
 RhHhBegHook.BegHook,Sims3.Gameplay.Socializing.SocialCallback,BeggedForJobBack,CloudedRabbitHoleHousehold.cs,BegOrig,yes,SocialCallback::BeggedForJobBack > Sim::AcquireOccupation > .. 4 .. > Simulator::Sleep,beg for job back: EA re-hires at the target's (the boss's) location only when it is,"keep, stub remap (SavedStacks.cs)"
@@ -843,21 +835,12 @@ SnOneHook.WriteHook,one,Write,SaveNames.cs,WriteOrig,no,"read by hand in the IL:
 SnManyHook.WriteHook,many,Write,SaveNames.cs,WriteOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
 SnOneHook.PrecreateHook,one,Precreate,SaveNames.cs,PrecreateOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
 SnManyHook.PrecreateHook,many,Precreate,SaveNames.cs,PrecreateOrig,no,"read by hand in the IL: the save serializer, no sleep below it",swapdelegates: names in saves,keep
-<<<<<<< ours
 SvfLectureHook.InitHook,PoliceSituation.LectureSim,Init,ServiceFix.cs,InitOrig,yes,PoliceSituation+LectureSim::Init > PoliceSituation+LectureSim::OnLectured > .. 3 .. > StateMachineClient::RequestState,ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfMaidHook.NeedsHook,Maid,NeedsAssignment,ServiceFix.cs,NeedsOrig,no,no path to a yield in 1 overload(s),ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfQuitHook.InitHook,MaidSituation.QuitCauseOfBonehilda,Init,ServiceFix.cs,InitOrig,yes,MaidSituation+QuitCauseOfBonehilda::Init > Service::EndService > .. 4 .. > StateMachineClient::RequestState,ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfBurglarHook.NeedsHook,burglar,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not found in the index: burglar::NeedsAssignment,ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfRepoHook.LeaveHook,RepomanSituation.RepoWithRegularRouting,SetStateToLeave,ServiceFix.cs,LeaveOrig,yes,RepomanSituation+RepoWithRegularRouting::SetStateToLeave > Situation::SetState > .. 2 .. > StateMachineClient::RequestState,ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfCleanHook.StartHook,MaidSituation,OnStartCleaning,ServiceFix.cs,StartOrig,no,no path to a yield in 1 overload(s),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-||||||| base
-SvfLectureHook.InitHook,PoliceSituation.LectureSim,Init,ServiceFix.cs,InitOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-SvfMaidHook.NeedsHook,Maid,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-SvfQuitHook.InitHook,MaidSituation.QuitCauseOfBonehilda,Init,ServiceFix.cs,InitOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-SvfBurglarHook.NeedsHook,burglar,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-SvfRepoHook.LeaveHook,RepomanSituation.RepoWithRegularRouting,SetStateToLeave,ServiceFix.cs,LeaveOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-SvfCleanHook.StartHook,MaidSituation,OnStartCleaning,ServiceFix.cs,StartOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
-=======
 SfxLoveHook.HighHook,sSfxUseWith,IsOccultWithHighChemistry,SeasonFix1214.cs,HighOrig,?,not recomputed (no call graph here),SeasonFix1214,"keep, stub remap (SavedStacks.cs)"
 SfxLoveHook.LowHook,sSfxUseWith,IsOccultWithLowChemistry,SeasonFix1214.cs,LowOrig,?,not recomputed (no call graph here),SeasonFix1214,"keep, stub remap (SavedStacks.cs)"
 SfxGiftHook.GiftHook,GiftPile,CreateGift,SeasonFix1214.cs,GiftOrig,?,not recomputed (no call graph here),SeasonFix1214,"keep, stub remap (SavedStacks.cs)"
@@ -874,7 +857,6 @@ SvfQuitHook.InitHook,MaidSituation.QuitCauseOfBonehilda,Init,ServiceFix.cs,InitO
 SvfBurglarHook.NeedsHook,burglar,NeedsAssignment,ServiceFix.cs,NeedsOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfRepoHook.LeaveHook,RepomanSituation.RepoWithRegularRouting,SetStateToLeave,ServiceFix.cs,LeaveOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
 SvfCleanHook.StartHook,MaidSituation,OnStartCleaning,ServiceFix.cs,StartOrig,?,not recomputed (no call graph here),ServiceFix,"keep, stub remap (SavedStacks.cs)"
->>>>>>> theirs
 SmWriteHook.WriteHook,TaskStateCollection,Write,SaveStackHooks.cs,WriteOrig,no,"read by hand in the IL: the save serializer and native reads of a sleeping task, no sleep below it",savestackmap + savestackdump: stacks in saves,keep
 SmReadHook.ContextHook,TaskControl,GetTaskContext,SaveStackHooks.cs,ContextOrig,no,"read by hand in the IL: the save serializer and native reads of a sleeping task, no sleep below it",savestackmap + savestackdump: stacks in saves,keep
 SmReadHook.ValueHook,TaskControl,GetFieldValue,SaveStackHooks.cs,ValueOrig,no,"read by hand in the IL: the save serializer and native reads of a sleeping task, no sleep below it",savestackmap + savestackdump: stacks in saves,keep

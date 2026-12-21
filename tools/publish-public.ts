@@ -268,11 +268,6 @@ export function ciJobScripts(yml: string, job: string): string[] {
 // no built ts3native.asi here), ts3native/ts3native.ini is the ini build.cmd puts in the `ts3native` artifact. The native jobs are not run.
 // shortcut: steps with `shell: bash` run with -o pipefail on GitHub, not here; add it when the release job gets such a step.
 export const RELEASE_STUBS = 'gh() { echo "[stub] gh $*"; }\nzip() { :; }\nsha256sum() { echo "stub  $1"; }\n';
-<<<<<<< ours
-// not System32 bash.exe (WSL, picked first from PowerShell): it drops the env (TAG) and holds the temp dir (EBUSY)
-const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe', BASH = process.platform === 'win32' && existsSync(GIT_BASH) ? GIT_BASH : 'bash';
-||||||| base
-=======
 // The bash that runs those scripts. On Windows a bare `bash` can resolve to System32\bash.exe (or the WindowsApps alias), the WSL
 // launcher: it hands its command line to a Linux shell once more, so $(...) and $vars of a -c script expand before the script runs and
 // the release job's `on=$(grep ... | sort -u)` runs its second switch name as a command (pre-gate --self-check P7 on Windows:
@@ -288,7 +283,6 @@ export function bashExe(platform: string = process.platform, env: NodeJS.Process
   }
   throw new Error('no Git Bash: install Git for Windows or put its bin folder on PATH (System32\\bash.exe is the WSL launcher and re-parses -c scripts)');
 }
->>>>>>> theirs
 export function releaseJobDry(clone: string, tag: string): number {
   const scripts = ciJobScripts(readFileSync(join(clone, '.github/workflows/build.yml'), 'utf8'), 'release');
   mkdirSync(join(clone, 'ts3native'), { recursive: true });
@@ -296,13 +290,7 @@ export function releaseJobDry(clone: string, tag: string): number {
   const bash = bashExe();
   for (const s of scripts) {
     try {
-<<<<<<< ours
-      execFileSync(BASH, ['--noprofile', '--norc', '-e', '-c', RELEASE_STUBS + s], { cwd: clone, windowsHide: true, timeout: 600_000, // ~850 grep spawns: ~100 s on Windows
-||||||| base
-      execFileSync('bash', ['--noprofile', '--norc', '-e', '-c', RELEASE_STUBS + s], { cwd: clone, windowsHide: true, timeout: 600_000, // ~850 grep spawns: ~100 s on Windows
-=======
       execFileSync(bash, ['--noprofile', '--norc', '-e', '-c', RELEASE_STUBS + s], { cwd: clone, windowsHide: true, timeout: 600_000, // ~850 grep spawns: ~100 s on Windows
->>>>>>> theirs
         env: { ...process.env, TAG: tag, GH_TOKEN: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e: any) {
       const out = [e?.stdout, e?.stderr].map(x => String(x ?? '').trim()).filter(Boolean).join('\n').split('\n').slice(-10).join('\n');
@@ -422,15 +410,9 @@ function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string,
       const what = `${cmd === 'git' ? 'git ' + (args.find(x => /^[a-z]+$/.test(x) && !['core', 'credential'].includes(x)) ?? '') : cmd}`.trim();
       throw new Error(`${what} timed out after ${timeout / 1000} s; public sync skipped, run it by hand: node tools/publish-public.ts sync --yes --message-file <file> (check gh auth status / GH_TOKEN)`);
     }
-<<<<<<< ours
     // the child's own output says why (stderr is printed by the CLI) (a bare "Command failed" hid a stripped-tree selftest FAIL, 2026-12-16)
     const tail = `${e?.stdout ?? ''}`.trim().split(/\r?\n/).filter(Boolean).slice(-15).join('\n');
     if (tail && e instanceof Error) e.message += `\n--- last output lines ---\n${tail}`;
-||||||| base
-    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error/.test(l)).slice(-15).join('\n')}`; // names the failed check
-=======
-    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error|UNLISTED|VIOLATION|NOT RUN/.test(l)).slice(-15).join('\n')}`; // names the failed check
->>>>>>> theirs
     throw e;
   }
 }

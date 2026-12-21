@@ -240,14 +240,8 @@ async function selfCheck(): Promise<void> {
     // P8 runs publish-public without --yes
     runs.length = 0; w('docs/PLAYERS.md', '[GC]\nkGoHomeShortcut kBuildingTripShortcut kLotTripShortcut kVirtualHomeShortcut\n'); g('commit', '-qam', 'players');
     const seen: string[][] = [];
-<<<<<<< ours
-    r = await go({ publishDryRun: true, run: (c, a, cwd, env) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { windowsHide: true, ...BIG, cwd, env, stdio: 'ignore' }); } });
-||||||| base
-    r = await go({ publishDryRun: true, run: (c, a, cwd, env) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { ...BIG, cwd, env, stdio: 'ignore' }); } });
-=======
-    const dry = { publishDryRun: true, ini: 'tested.ini', run: (c: string, a: string[], cwd: string, env?: NodeJS.ProcessEnv) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { ...BIG, cwd, env, stdio: 'ignore' }); } };
+    const dry = { publishDryRun: true, ini: 'tested.ini', run: (c: string, a: string[], cwd: string, env?: NodeJS.ProcessEnv) => { seen.push(a); if (a[0] !== 'tools/publish-public.ts') execFileSync(c, a, { windowsHide: true, ...BIG, cwd, env, stdio: 'ignore' }); } };
     r = await go(dry);
->>>>>>> theirs
     assert.equal(r.failed, undefined); assert.ok(seen.some(a => a[0] === 'tools/publish-public.ts' && a[1] === 'release' && !a.includes('--yes')), 'P8: dry run, no --yes');
     const pa = seen.find(a => a[0] === 'tools/publish-public.ts')!;
     assert.equal(pa[pa.indexOf('--ini') + 1], 'tested.ini', 'P8 passes the tested ini'); assert.equal(pa[pa.indexOf('--strip-extra') + 1], 'tools/public-strip-preview.json', 'P8 passes the extra strip list');

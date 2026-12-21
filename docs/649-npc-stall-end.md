@@ -61,12 +61,6 @@ Tunings `kNpcStallEnd` (off), `kNpcStallEndHours` 3 (1-1000, else 3). A repeatin
 from `UfTpCleanupWorldLoad`) tracks every Sim's head interaction instance and position. Progress = another head, no head,
 or a move over 1 m. Past the mark, `NpcStallEndCore.Decide`:
 
-<<<<<<< ours
-- household, selected, selectable or unknown scope (since 2026-12-19, docs/1024 §3): 12 sim-hours instead of 3, and a
-  player-ordered interaction is never ended, 4101;
-||||||| base
-- exempt (`HouseholdExempt` or `IsPlayerSim`: household, selected, selectable, unknown scope): never touched, 4101;
-=======
 - household, selected, selectable or unknown scope (since 2026-12-19, docs/1024 §3): 12 sim-hours instead of 3, and a
   player-ordered interaction is never ended, 4101;
 - linked partner (2026-12-19, `bugfix/npcstall-linked-order-1219`): EA copies a cancel's exit reason to the linked interaction
@@ -80,7 +74,6 @@ or a move over 1 m. Past the mark, `NpcStallEndCore.Decide`:
   Pre-mortem: (1) a household partner of a truly stuck NPC now keeps that NPC up to 12 h, never longer than the watchdog's
   sim-day; (2) a link whose Sim is destroyed reads as unreadable and keeps the interaction (the safe side); (3) the partner's
   autonomous half does not keep it: only a player order does.
->>>>>>> theirs
 - busy (routing, rabbit hole posture, parented: vehicle, boat, helm, carried; a role Sim; baby or toddler) or an allowed
   kind (`Kind`: sleep, work or school, performing, service role, fishing, reading, watching): 4102;
 - task inside `SwitchOutfitHelper.Wait` (flagged by the outfit-wait hook): left to outfitwaitend, 4105;

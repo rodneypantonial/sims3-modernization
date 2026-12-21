@@ -82,26 +82,16 @@ import { loadWorldLive } from './live-wait.ts';
 import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, verdictFail, nativeWindowStep, numericFields, parseRequire, stepTally, valueWindowStep } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
-<<<<<<< ours
-import { HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
-||||||| base
-import { HOLLOW, ignoredKeys, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
-=======
 import { fillStep, keepVars } from './walk-target.ts';
 import { HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
->>>>>>> theirs
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
 import { abFixesClash, counterSwitches, nativeExports, nativeModeFields, nativeNames, nativeValues } from './native-switches.ts';
 import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
-<<<<<<< ours
 import { missingSave, startSave } from './save-written.ts';
-||||||| base
-=======
 import { fireWatch } from './fire-watch.ts';
->>>>>>> theirs
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { captureHang, clockStep, devicePauseStep, hangDir, stuckRunning, watchGame } from './game-alive.ts';
@@ -630,14 +620,8 @@ const reproStep = async (s: any) => {
   }
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
   // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
-<<<<<<< ours
-  if (!r.ok && !s.optional) await reproFail(stepFailText(s.cmd, r.error));
-||||||| base
-  if (!r.ok && !s.optional) await reproFail(`repro step ${s.cmd} failed: ${String(r.error).split('\n')[0].slice(0, 300)}`);
-=======
   if (!r.ok && !s.optional) await reproFail(stepFailText(s.cmd, r.error));
   if (s.keep && r.ok) try { console.log(`${stamp()}   kept ${keepVars(s.keep, r.result, keptVars)}`); } catch (e: any) { await reproFail(`hollow repro: ${e.message} (step ${s.cmd}: the value to compare against was not there)`); }
->>>>>>> theirs
   const mm = mmr.fail; // "mustMatch": the answer must show the case happened (an "N/A" answer is not a PASS)
   if (mm) await reproFail(mm);
   // mutant: ["expected verdict not tested", "if (vf) await reproFail(vf);", ""]

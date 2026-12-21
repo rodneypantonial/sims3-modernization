@@ -88,13 +88,8 @@ const ARGS: Record<string, string[]> = {
   'tools/imposter-count.ts': ['--self-check'],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
-<<<<<<< ours
   'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
   'tools/harness/repro-order-check.ts': ['--self-check'], // scratch names and ledger order of every repro in repros.json
-||||||| base
-=======
-  'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
->>>>>>> theirs
   'tools/harness/session-reuse.ts': [],
   'tools/harness/story-census.ts': [],
   'tools/harness/story-day.ts': [],
@@ -488,10 +483,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
-<<<<<<< ours
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
-||||||| base
-=======
   'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',
   'tools/claude-handoff-lab/facts.ts': 'live handoff lab helper: needs a real claude session, not run offline',
   'tools/claude-handoff-lab/lab.ts': 'live handoff lab helper: needs a real claude session, not run offline',
@@ -501,7 +493,6 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/claude-handoff-lab/smoke.ts': 'live handoff lab helper: needs a real claude session, not run offline',
   'tools/claude-handoff-lab/sum.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
   'tools/claude-handoff-lab/tr.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
->>>>>>> theirs
   'tools/claude-clear-probe/driver/drive.ts': 'live driver of the auto-clear mod: needs a real claude session in a pseudo-console',
   'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',
   'tools/claude-clear-probe/mod/hooks/probe.ts': 'probe mod hook, loaded only inside claude; the mod tests exercise the real mod',
@@ -535,14 +526,8 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/il-checksum.ts': 'library (the game IL checksum); tools/selftest/savedlanding and tools/selftest/ssremap exercise it',
   'tools/selftest/alarmcarryshell/modeltest.ts': 'library imported by the model-world runners alarmcarryshell and childplaceholder (they exercise it); no entry point',
   'tools/probe/ep-gate-probe.js': 'Frida script injected into the game; no self-check possible',
-<<<<<<< ours
-||||||| base
-  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
-=======
-  'tools/imposter-count.ts': 'read-only report over the installed game .world files (docs/382); needs the game install',
   'tools/harness/v036-make-queues.cjs': 'one-off v0.3.6 release script; writes the release queues from their models and queue.ts --dry-run (regexCases) checks its output; needs the built sets',
   'tools/harness/v036-verify.cjs': 'one-off v0.3.6 release script; read-back of a built set in game-copy (needs the staged files)',
->>>>>>> theirs
   'tools/ai-usage.ts': 'appends the local Claude usage file to docs/ai-usage.md; no logic to test',
   'tools/waiting-hook-callees.ts': 'report-only CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts runs it on the real dll',
   'tools/waiting-hook-sleep.ts': 'analysis library plus CLI over a built Ts3Fixes.dll; tools/selftest/waitinglocals/run.ts covers it',
@@ -636,17 +621,12 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/model/p5-lock-model.ts': 180,
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
-<<<<<<< ours
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)
   'tools/selftest/cloudedcensus/run.ts': 300,   // 193 s alone after the C2 random test (2026-12-08); csc build + mutations
   'tools/selftest/epcensus/run.ts': 360,   // csc per core mutant: 29 core mutants + coverage build (docs/370 §165)
   'tools/selftest/householdexempt/run.ts': 300, // csc per core mutant: 42 mutants + behaviour + inventory (2026-12-08)
-||||||| base
-  'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
-=======
   'tools/selftest/cloudedcensus/run.ts': 240, // csc build + 69 mutations: 76 s alone with chains running
   'tools/selftest/waitinglocals/run.ts': 300, // call graph of the real Ts3Fixes.dll + csc fixture: 81 s alone 2026-12-20 (TIMEOUT twice at the 60 s default, retry alone included), x3
->>>>>>> theirs
   'tools/selftest/deadrefs/run.ts': 360, // csc of DeadRefs + the LC-5..7 cores: ~50 s alone, over 60 s with 4 in parallel
 };
 

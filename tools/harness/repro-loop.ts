@@ -58,13 +58,7 @@ export type LoopStep = {
   waitUntil?: WaitUntil; minS?: number; maxS?: number; sameMaxS?: number; between?: 'normal' | 'fast'; setup?: boolean; until?: Until1;
 };
 // hollow: "<text>": a timed-out poll means the condition under test never happened ("hollow repro: <text>; ..."), not a fix result
-<<<<<<< ours
-export type UntilCond = { path: string; equals?: unknown; atLeast?: number; atMost?: number; matches?: string; delta?: boolean };
-||||||| base
-export type UntilCond = { path: string; equals?: unknown; atLeast?: number; atMost?: number; matches?: string };
-=======
-export type UntilCond = { path: string; equals?: unknown; notEquals?: unknown; atLeast?: number; atMost?: number; matches?: string };
->>>>>>> theirs
+export type UntilCond = { path: string; equals?: unknown; notEquals?: unknown; delta?: boolean; atLeast?: number; atMost?: number; matches?: string };
 // one until condition on the value at its path; matches: a regex on the value (a string as is, else its JSON), e.g. a harness op
 // polled until its answer line has the wanted shape (recloud-sv-move: the move op until it placed an object, rc1e)
 export function condMet(c: UntilCond, v: any): boolean {
@@ -166,16 +160,6 @@ export const progressSignal = (p: Progress, io: { ag: (c: string, a?: object) =>
   return async () => { const x = await io.ag(p.cmd, p.args ?? {}); return { ok: !!x?.ok, value: p.path ? p.path.split('.').reduce((o: any, k) => o?.[k], x?.result) : x?.result }; };
 };
 export const HOLLOW = /^hollow repro: /;
-<<<<<<< ours
-// a lot-trip step whose lot name matches no lot of the loaded world: the condition under test never happened (2026-12-19
-// v036-npcstall-venue-steam: 'no lot named' FAILed as a product result). Agent texts: FindLotByName (ReproHandlers), FindLot (ControlHandlers).
-export const LOT_MISSING = /^no lot (named|matching) '/;
-export const stepFailText = (cmd: string, error: unknown): string => {
-  const e = String(error).split('\n')[0].slice(0, 300);
-  return LOT_MISSING.test(e) ? `hollow repro: step ${cmd}: ${e} (this world has no such lot)` : `repro step ${cmd} failed: ${e}`;
-};
-||||||| base
-=======
 // a lot-trip step whose lot name matches no lot of the loaded world: the condition under test never happened (2026-12-19
 // v036-npcstall-venue-steam: 'no lot named' FAILed as a product result). Agent texts: FindLotByName (ReproHandlers), FindLot (ControlHandlers).
 export const LOT_MISSING = /^(no lot (named|matching) '|no community lot whose visit test passes for )/;  // 2026-12-19: VisitableLot (ReproHandlers) miss = no target = hollow
@@ -183,7 +167,6 @@ export const stepFailText = (cmd: string, error: unknown): string => {
   const e = String(error).split('\n')[0].slice(0, 300);
   return LOT_MISSING.test(e) ? `hollow repro: step ${cmd}: ${e} (this world has no such lot)` : `repro step ${cmd} failed: ${e}`;
 };
->>>>>>> theirs
 // "soft": true on a repro step (docs/370 §37): its failure is recorded and the repro goes on, so one run reaches save, reload and the
 // round trip and reports every difference. softGate returns true (recorded) for a soft step, false for a hard one (the caller stops).
 // "soft": "ok" = a best-effort step (docs/370 sec. 200): its failure is logged "SOFT IGNORED" and does not count; hard steps still stop the run
@@ -290,22 +273,10 @@ export type StepDone = { r: any; secs: number; why: 'fixed' | 'signal' | 'cap' |
 // failed cleanup never fails the run, so its optional is only a note.
 export type Runner = 'repro' | 'prof' | 'loop' | 'reload';
 const WAIT_KEYS = 'waitUntil minS maxS sameMaxS between', BASE_KEYS = 'cmd args note setup waitS timeoutS mustMatch hollow until';
-<<<<<<< ours
 const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally expectLog`;
 const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep preNeed expectRefused tiers`,
-  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
+  prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: `${BASE_KEYS} soft` };
 const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves modalMaxS progress naOn', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
-||||||| base
-const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally`;
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep`,
-  prof: PROF_KEYS, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
-const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
-=======
-const PROF_KEYS = `${BASE_KEYS} ${WAIT_KEYS} optional max show pausesClock tally`;
-const STEP_KEYS: Record<Runner, string> = { repro: `${BASE_KEYS} ${WAIT_KEYS} optional max show keysFromPrev expectError probe soft snapshot keep tiers`,
-  prof: `${PROF_KEYS} keep`, loop: `${PROF_KEYS} count`, reload: BASE_KEYS };
-const UNTIL_KEYS: Record<Runner, string> = { repro: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS retryOn moves', prof: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS',
->>>>>>> theirs
   loop: 'cmd args all everyS maxS timeoutS hollow failOn show sameMaxS', reload: 'cmd args all everyS maxS timeoutS hollow' };
 const CLEANUP_KEYS: Partial<Record<Runner, string>> = { repro: 'cmd args max waitS optional note', prof: 'cmd args max waitS optional note' };
 const COMPARE = ['equals', 'notEquals', 'atLeast', 'atMost', 'matches'];
@@ -794,7 +765,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal(condMet({ path: '', matches: mv }, 'recloud: move none placed (born baselines 6)'), false);
     assert.equal(condMet({ path: 'x', matches: mv }, undefined), false);
     assert.equal(condMet({ path: '', matches: '"left":0' }, { left: 0 }), true);
-<<<<<<< ours
     // modalStuck: c13 sv-smoke picker_state answers (modal true 15 min after World.OnWorldLoadFailed); the loading screen of the first load is no dialog
     {
       const st = (modal: boolean, modal_title?: string) => ({ controller: false, model_ready: true, modal, ...(modal_title ? { modal_title } : {}) });
@@ -876,8 +846,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       assert.equal(countLines(st, 'ts3fixes: recloud begun recloud:0x6C11001BA64BDAF0\r\nts3fixes: recl', re), 1);
       assert.equal(countLines(st, 'oud begun recloud:0x6C11001BA64BDAF0\nts3fixes: pagein-cost lot=0x7D6F001A00D62480 objects=1\n', re), 2, 'split line once, other lines not');
     }
-||||||| base
-=======
     // notEquals (npcloopexit-venue arrival: the lot is not the one the Sim started on); a missing or null value (in transit) is not "another lot"
     assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, 'Hogan\'s'), true);
     assert.equal(condMet({ path: 'lot', notEquals: 'Home' }, 'Home'), false);
@@ -888,7 +856,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       await runSteps([{ cmd: 'a', args: { x: '{{k}}' } }], { ...io, fill: s => ({ ...s, args: { x: 'filled' } }), step: async s => { seen.push(s.args); return { ok: true }; } });
       assert.deepEqual(seen, [{ x: 'filled' }]);
     }
->>>>>>> theirs
     const answers = ['recloud: move none placed (born baselines 6) skips 0908001F397A8970 pending routes',
       'recloud: move lot=0x0908001F397A8970 class SoilAutoPlantLime from 488.60,933.14 to 489.78,931.45 turned'];
     const seq: StepIO = { ...io, ag: async () => ({ ok: true, result: answers.shift() }) };
@@ -1050,7 +1017,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.equal((await poll([3, 3, 3, 4, 4, 4, 5, 5, 5, 7])).result.hour, 7);
     assert.equal((await poll([3, 3, null, 3, 3, null, 3, 7])).result.hour, 7, 'silence restarts the clock');
   }
-<<<<<<< ours
   { // refusal classes: every table line classifies to its own entry, real lines of each class, unlisted text is unknown
     for (const e of REFUSALS) assert.equal(classifyRefusal(e.line).cls, e.cls, `table line ${e.line}`);
     const want: [string, RefusalClass][] = [
@@ -1061,14 +1027,6 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
       ['the game refused to add moodlet Excited (wrong age/occult, or blocked by another moodlet)', 'unknown'], ['', 'unknown']];
     for (const [t, c] of want) assert.equal(classifyRefusal(t).cls, c, `refusal ${t}`);
   }
-  assert.equal(stepFailText('sim_visit_lot', "no lot named 'Deep-Fried Diner'"), "hollow repro: step sim_visit_lot: no lot named 'Deep-Fried Diner' (this world has no such lot)");
-  assert.ok(HOLLOW.test(stepFailText('crowd_visit_lot', "no lot matching 'x' (see list_lots)")));
-  assert.equal(stepFailText('sim_visit_lot', 'no lot named x'), 'repro step sim_visit_lot failed: no lot named x'); // no quote: not the agent's text
-  assert.equal(stepFailText('place_sim', 'no Sim named Bob'), 'repro step place_sim failed: no Sim named Bob');
-  console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
-||||||| base
-  console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
-=======
   { // a hollow until stays hollow on every stop that says its condition never came: sameMaxS (fires first when sameMaxS < maxS) and maxS
     assert.equal(hollowTag({ hollow: 'no Sim left the lot' }), 'hollow repro: no Sim left the lot; '); assert.equal(hollowTag({}), '');
     const run = (answers: number[], x: Partial<Until1>) => { let t = 0, i = 0;
@@ -1099,5 +1057,4 @@ assert.ok(HOLLOW.test(stepFailText('sim_visit_lot', 'no community lot whose visi
 assert.ok(!HOLLOW.test(stepFailText('sim_visit_lot', 'no community lot for Tiara')));
 assert.equal(stepFailText('place_sim', 'no Sim named Bob'), 'repro step place_sim failed: no Sim named Bob');
 console.log(`repro-loop selftest: PASS (${adaptive} adaptive steps in repros.json valid; ${abJobs} A/B queue jobs carry the measurement settings)`);
->>>>>>> theirs
 }

@@ -14,17 +14,10 @@
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/",
-<<<<<<< ours
-    "^tools/ci/",
-    "^\\.claude/mods/",
-    "^\\.claude/claude-autoclear\\.json$"
-||||||| base
-    "^tools/ci/"
-=======
     "^tools/ci/",
     "^docs/data/release-evidence/",
-    "^\\.claude/mods/"
->>>>>>> theirs
+    "^\\.claude/mods/",
+    "^\\.claude/claude-autoclear\\.json$"
   ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_",
   "guard": {
@@ -272,7 +265,6 @@
         [
           ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
           ""
-<<<<<<< ours
         ],
         [
           "\\r?\\n    \"SessionEnd\": \\[[^]*?\\r?\\n    \\],",
@@ -297,13 +289,6 @@
         [
           "\"auto-clear@ts3-local\": true",
           "\"session-handoff@claude-autoclear\": true,\n    \"context-trim@claude-autoclear\": true,\n    \"lean-agent@claude-autoclear\": true"
-||||||| base
-=======
-        ],
-        [
-          ",\\r?\\n  \"extraKnownMarketplaces\":[^]*?\\r?\\n  \\}(?=\\r?\\n\\})",
-          ""
->>>>>>> theirs
         ]
       ]
     },

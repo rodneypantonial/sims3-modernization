@@ -1294,14 +1294,10 @@ export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string 
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
   const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : []), ...(row.selfCheckFail ? [`self-check: ${row.selfCheckFail}`] : [])];
-<<<<<<< ours
   // expectFailSeen: the control's FAIL counts only when the proof line was seen; its logRequire miss means the arms never competed = HOLLOW
   if (j.expectFailSeen && old.some(v => v.includes(`log /${j.expectFailSeen}/ `))) { row.verdict.push(`FAIL: HOLLOW control: expectFail needs log /${j.expectFailSeen}/ and it was not seen (the old bug never showed, the fixed arm proves nothing)`); row.pass = false; return; }
-||||||| base
-=======
   // mutant: ["a HOLLOW-only row fails as expected", "if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return;", ""]
   if (!old.length && row.verdict.some(l => /^HOLLOW: /.test(l))) return; // nothing failed, nothing proven (eventsLine): stays not passed
->>>>>>> theirs
   row.verdict = [`PASS: failed as expected (expectFail): ${(old[0] ?? '').slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(failed as expected) ${v}`)];
   row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
@@ -2020,7 +2016,8 @@ export function preflightProblems(jobs: Job[], o: { root: string; mainRoot: stri
 }
 
 if (values['self-check']) {
-<<<<<<< ours
+  // the fixtures expect the default launch; LAUNCH is read at import, so an EA machine's TS3_LAUNCH needs a clean child
+  if (process.env.TS3_LAUNCH) { const env = { ...process.env }; delete env.TS3_LAUNCH; process.exit(spawnSync(process.execPath, process.argv.slice(1), { env, stdio: 'inherit', windowsHide: true }).status ?? 1); }
   { const assert = (await import('node:assert/strict')).default; // the importer's own --self-check must not reach this file
     const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `await import(${JSON.stringify(new URL(import.meta.url).href)})`, '--', '--self-check'], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
     assert.ok(r.status === 1 && /entry script, not a module/.test(r.stderr) && !/queue/.test(r.stdout), `importing queue.ts starts nothing: exit ${r.status} ${r.stdout.slice(0, 200)}`);
@@ -2029,11 +2026,6 @@ if (values['self-check']) {
     assert.match(src, /\n    const r = queueGate\(ROOT, gb, pinsOf\(jobs as any\[\], [^\n]*\n    if \(!r\.ok\) \{ [^\n]*process\.exit\(2\); \}/);
     assert.match(src, /\n  const others = otherQueues\(realProcs\(\), [^\n]*\n  if \(others\.length\) \{ [^\n]*process\.exit\(3\); \}/);
   }
-||||||| base
-=======
-  // the fixtures expect the default launch; LAUNCH is read at import, so an EA machine's TS3_LAUNCH needs a clean child
-  if (process.env.TS3_LAUNCH) { const env = { ...process.env }; delete env.TS3_LAUNCH; process.exit(spawnSync(process.execPath, process.argv.slice(1), { env, stdio: 'inherit', windowsHide: true }).status ?? 1); }
->>>>>>> theirs
   const assert = (await import('node:assert')).strict;
   { // preflight: worktree without its game-copy junction (2026-11-30 npm671 failure), missing pins, unknown repro
     const made: string[] = [], have = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok']);
@@ -3502,8 +3494,8 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const hrow = [hr, eventsLine(miss, hollowWhy([hr])), fl];
     assert.deepEqual(hrow.map(isFail), [true, false, true], 'forbidden line => FAIL even if hollow');
     // expectFail: a HOLLOW-only row is never "failed as expected"; a row with a real FAIL line keeps the old rewrite
-    const h1: any = { pass: false, exitCode: 0, verdict: ['PASS: profile 10 min', 'fartrace: HOLLOW no hour compared (PASS 0)', eventsLine(miss, 'x')] };
-    expectedFail({ expectFail: true }, h1); assert.ok(!h1.pass && h1.verdict.every((v: string) => !/failed as expected/.test(v)), 'HOLLOW-only expectFail row stays not passed');
+    const hol1: any = { pass: false, exitCode: 0, verdict: ['PASS: profile 10 min', 'fartrace: HOLLOW no hour compared (PASS 0)', eventsLine(miss, 'x')] };
+    expectedFail({ expectFail: true }, hol1); assert.ok(!hol1.pass && hol1.verdict.every((v: string) => !/failed as expected/.test(v)), 'HOLLOW-only expectFail row stays not passed');
     const h2: any = { pass: false, exitCode: 1, verdict: [hr, eventsLine(miss, hr)] };
     expectedFail({ expectFail: true }, h2); assert.ok(h2.pass && h2.verdict[0] === `PASS: failed as expected (expectFail): ${hr}`, 'a hollow repro FAIL line keeps the old expectFail rewrite');
     const d = mkdtempSync(join(tmpdir(), 'q-modset-'));
@@ -5385,16 +5377,8 @@ for (const [n, j] of jobs.entries()) {
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));
   // log rules read every copy of the job: a save matrix restarts the game for its reloads, and the final copy only has the last
   // load (2026-11-04: the matrix phase's verdict lines were in the -matrix- copy and the rule saw 0)
-<<<<<<< ours
   const ruleLog = ruleLogs(row).map(ruleLogText).join('\n');
   if (logGone && !row.consoleVoid) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
-||||||| base
-  const ruleLog = (j.logRequire || j.logForbid) ? ruleLogs(row).map(ruleLogText).join('\n') : '';
-  if (logGone) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
-=======
-  const ruleLog = (j.logRequire || forbid) ? ruleLogs(row).map(ruleLogText).join('\n') : '';
-  if (logGone) { row.verdict.push('FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'); row.pass = false; } // docs/236: absent log is not "no lines"
->>>>>>> theirs
   if (j.nativeRequire || j.logRequire) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
       ...(j.nativeRequire && row.nativeSegLost ? ['nativeRequire: /native not read before a mid-job reload, that game\'s counts are missing'] : []),

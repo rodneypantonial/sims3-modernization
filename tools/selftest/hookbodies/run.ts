@@ -19,15 +19,9 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = 'mods/ts3fixes/src';
 const ALLOW = join(import.meta.dirname, 'allow.txt');
 // v0.3.5's release branch: on the public clone, else on the dev remote, else its commit
-<<<<<<< ours
-const DEFAULT_BASES = ['origin/release/v035-final-3', 'dev/release/v035-final-3', '429e60cb16'];
+const DEFAULT_BASES = ['v0.3.5', 'origin/release/v035-final-6', 'dev/release/v035-final-6', '06fe70f0b4'];  // the v0.3.5 players have (final-6, hash 0140b3c5; final-3 was not shipped)
 // allow.txt lines `@v0.3.5` count against any of them (the name differs per clone)
 const DEFAULT_TAG = 'v0.3.5';
-||||||| base
-const DEFAULT_BASES = ['origin/release/v035-final-3', 'dev/release/v035-final-3', '429e60cb16'];
-=======
-const DEFAULT_BASES = ['v0.3.5', 'origin/release/v035-final-6', 'dev/release/v035-final-6', '06fe70f0b4'];  // the v0.3.5 players have (final-6, hash 0140b3c5; final-3 was not shipped)
->>>>>>> theirs
 // The first of them this clone has; none: the first, so the message names it.
 // mutant: ["only the first default base tried", "refs.find(has) ??", "refs.slice(0, 1).find(has) ??"]
 export function pickBase(refs: string[], has: (ref: string) => boolean): string { return refs.find(has) ?? refs[0]; }

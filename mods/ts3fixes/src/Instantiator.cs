@@ -224,7 +224,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPetPoolOrphan = true;      // on by default (2026-11-08): a pet the adoption pools drop with no family links is disposed instead of staying alive with no household (PetPoolOrphan.cs, docs/534)
         [Tunable] public static bool kErrorTrapSims = true;        // ON in release (shipped v0.2.11): dead Sim objects dropped hourly from NRaas ErrorTrap's add-only CheckSim.mInited, which keeps each one alive (ErrorTrapSims.cs)
         [Tunable] public static bool kCelebrityDeadSim = true;     // ON in release (shipped v0.2.11): EA CelebrityManager listeners that still hold a destroyed Sim unregistered hourly (DeadSimHolders.cs)
-        [Tunable] public static bool kSeasonsDeadSim = true;       // ON since 2026-12-13 (read for faults, docs/519 section 6; each body the unload stub removes leaves one), was opt-in: EA Motives season-change listeners of gone Sims / replaced Motives removed hourly (DeadSimHolders.cs)
+        [Tunable] public static bool kSeasonsDeadSim = false;      // opt-in until measured (as v0.3.6): no game run proves it, docs/519 section 6 is a code read only
         [Tunable] public static bool kGhostReactDeadSim = true;    // ON in release (shipped v0.2.11): destroyed Sims removed from live ghosts' SimsReactedToGhost hourly (DeadSimHolders.cs)
         [Tunable] public static bool kCasUiHandlers = false;       // opt-in until measured: closed CAS windows' never-removed event handlers dropped hourly, CASController duplicates collapsed (CasUiHandlers.cs)
         [Tunable] public static bool kErrorTrapLookup = true;      // ON in release (shipped v0.2.11): NRaas ErrorTrap's ObjectLookup.sLookup cache emptied hourly (its Clear() forgets it; ErrorTrapSims.cs)

@@ -1,8 +1,7 @@
 # Handoff: v0.3.6 into the clouding fold (merge/v036-into-fold-1222), WIP
 
-State: merge of merge/v036-candidate-1220 @c3c16155c9 into merge/clouding-fold-1221 @92eb268277. The merge commit is WIP:
-**25 files still hold conflict markers** (`git grep -l '^<<<<<<< '`), so tools and harness do not run yet. Do not gate, fold or build a set from it.
-All of mods/ and native/ is resolved. Compiled 2026-12-22 before the commit: ts3fixes package OK, ts3native OK with its native self-check.
+State (leg 2, 2026-12-22): merge of merge/v036-candidate-1220 @c3c16155c9 into merge/clouding-fold-1221 @92eb268277. No conflict markers left. All tracked JSON parses.
+All of mods/ and native/ was compiled in leg 1; the kSeasonsDeadSim default changed after that, so ts3fixes needs a new build.
 Not compiled: ts3agent (SystemHandlers.cs: both register lists kept; PatchHandlers.cs resolved by agent-merge).
 
 ## Claim (verified)
@@ -22,12 +21,25 @@ Not checked: the public commit 20887deade against the candidate.
 - Defaults (C# and build-fixes.ts XML compared over all switches): every default the candidate changed is kept, incl. kRhExitShareHh OFF, kFireClipHh,
   kBlockedUseHousehold, kReachUseHousehold, kReachUse2Household OFF. The fold differs from v0.3.6 only in kClouded*, kUnseenHouseboatView and kSeasonsDeadSim (ON in the fold).
 
+## Done in leg 2
+- repros.json: three-way union by id from the three commits, 1462 (base) / 1826 (fold) / 1509 (v0.3.6) to 1873 repros. No id changed differently on both sides.
+- builds.json (2617 rows) and verified-switches.json (86 rows): no duplicate keys.
+- kSeasonsDeadSim is OFF again (Instantiator.cs and build-fixes.ts). It is "opt-in until measured" since 24dd66ad2e (PR #324). The fold turned it on in 7399d76a0b from a code read
+  (docs/519 section 6). verified-switches row deadsim-hourly is unverified: not among the 8 switches that run deadsim8-1110 proved, and Rodney kept them off. No later PASS found.
+- verdict.ts had two HOLLOW_LINE exports (a clean merge, but a syntax error); now one pattern with both sides' forms.
+- queue.ts declared h1 twice in its self-check after the merge (syntax error); renamed. Every tracked .ts under tools and .claude/hooks parses now.
+  queue.ts --self-check: exit 1 SyntaxError: Identifier 'h2' has already been declared
+- Pass: self-checks of chain, verdict, repro-loop, tiers, reach-check; selftest reprostep, icguard; registry.ts check.
+- registry.md: duplicate row 9590 removed.
+- docs/51: the fold's I-1040-1..3 (docs/67 section 51) are now I-1040-4..6 (icguard.inl and the eip0 handoff follow); v0.3.6's I-872-1 is now I-872-2.
+- selftest-inputs.json: fold side; it is a trace, run selftest-trace.ts --stale.
+
 ## To do
-1. Resolve the 25 files. tools/harness/repros.json has 318 hunks: merge it at JSON level by repro id from the three commits (base cfcd767862), not by hunk.
-   docs/data/swap-stack-audit.csv: regenerate with its tool. docs/data/verified-switches.json: candidate side plus the fold's 2 lines.
-   selftest/icguard: fold side first (it matches icguard.inl). docs/51: renumber clashing sections.
-2. Unions done without a number check: CHANGELOG, docs/1024, docs/67, docs/TESTING, docs/ai-usage, change-ledger, proven-fixes. Check section numbers (docs/67 §51 is on both sides).
-   Reservation fixes-6029: fold has 6029-6035, candidate 6029-6040; the fold's row was kept, check 6036-6040.
-3. Both sides froze v0.3.5 bodies on their own (`_v035`). Run the swap-stack audit: fold hooks changed since v0.3.6 may need a kept v0.3.6 body too.
-4. Check files auto-merged clean for a method swapped twice (the GetCostForSim kind).
-5. Merge newer fold commits, build ts3agent, then full selftest, mutants and gate. Changed core files without a mutation record: not counted.
+1. **Restaurant cost hook check: NOT done.** The sFodCostOwn guard in CloudedRabbitHoleHousehold.cs has no test. Add one that fails without it.
+2. **Double swaps: NOT done.** docs/data/swap-stack-audit.csv is a line union: regenerate it with its tool, run the audit, and look in cleanly merged files for a method swapped twice.
+   hookbodies now compares with v0.3.5 final-6 (v0.3.6 side); check the fold's allow.txt lines, and whether fold hooks changed since v0.3.6 need a kept v0.3.6 body.
+3. docs/51: 7 section numbers are used twice (207, 640, 783, 809, 869, 872, 958) and 135 row ids appear more than once. Not checked how many of these the merge added.
+   docs/67 section 51 was not checked against the v0.3.6 side. Doc file numbers were not checked. Reservation fixes-6029 (6036-6040) was not checked.
+   Unions without a number check: CHANGELOG, docs/1024, docs/TESTING, docs/ai-usage, change-ledger, proven-fixes.
+4. mods/ts3fixes/README.md and the other docs already say kSeasonsDeadSim is off; docs/handoff/held-sim-leak-sweeps-1213.md still describes the ON default.
+5. Merge newer fold commits, build ts3fixes and ts3agent, then full selftest, mutants and gate.
