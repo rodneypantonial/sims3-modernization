@@ -87,6 +87,9 @@ if ((cmd !== 'run' && cmd !== 'run-many') || !r) { console.error('usage: repro.t
 // mutant: ["an ignored step key runs", "if (ignored.length)", "if (false)"]
 const ignored = ignoredKeys(r, 'repro'); // a key this runner passes over makes a hollow PASS
 if (ignored.length) { console.error(`FAIL: repro ${r.id}: keys repro.ts ignores: ${ignored.join('; ')}`); process.exit(2); }
+// a lot/Sim id as a bare JSON number past 2^53 reaches the game rounded (rerun3 1221: venue 0x7D6F001A00D62480 queued as ...2400): quote it
+const lossy = (r.steps ?? []).filter((s: any) => s.cmd === 'reflect_call' && (s.args?.args ?? []).some((v: unknown) => typeof v === 'number' && !Number.isSafeInteger(v) && Number.isInteger(v)));
+if (lossy.length) { console.error(`FAIL: repro ${r.id}: reflect_call args with an integer past 2^53 (quote it): ${lossy.map((s: any) => s.args.path).join(', ')}`); process.exit(2); }
 
 // clouded_sweep rewind isolation + crash-safe progress (clouded-sweep.ts, docs/370 §81.2): the game-side deps; a resume job
 // (queue.ts <id>-resumeN) passes --sweep-resume

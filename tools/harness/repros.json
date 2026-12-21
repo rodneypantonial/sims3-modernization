@@ -328920,6 +328920,15 @@
         }
       },
       {
+        "cmd": "lot_census",
+        "soft": "ok",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue"
+        },
+        "note": "diagnostic only (rerun2/rerun3: HarvestPlant 6->0, HarvestPlantFrostable 14->0 after the reload): live right after the save, so a loss here is the save path, a loss only after the reload is the file or the load"
+      },
+      {
         "cmd": "save_lot",
         "args": {
           "name": "Repro-SaveVenue",
@@ -328941,9 +328950,9 @@
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
-          "args": [9038443088839058560]
+          "args": ["9038443088839058560"]
         },
-        "note": "the venue lot 0x7D6F001A00D62480 alone"
+        "note": "the venue lot 0x7D6F001A00D62480 alone; quoted: a bare number past 2^53 reached the game as 0x7D6F001A00D62400 (rerun3 1221), so the venue never re-clouded"
       },
       {
         "cmd": "reflect_set",
