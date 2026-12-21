@@ -344251,7 +344251,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
+          "maxS": 1200,
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
