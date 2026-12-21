@@ -38,3 +38,12 @@ rodneypantonial/claude-autoclear (public, free name). Stop at ~110k tokens with 
 3. Sims side: add `^\.claude/mods/` to removeMatch in tools/public-strip.json; allowlist night-window (orchestrator-guard imports it) plus chain-attention and ledger-row-stop in the guard path regex (tools/public-strip.json guard.paths "agent scratch folder"); docs/CONTRIBUTING-AGENTS.md pointing to the plugin; docs/index.md line; PLAN.md row. No public Sims sync.
 4. `GH_TOKEN="$PERSONAL_GITHUB_TOKEN" gh repo create rodneypantonial/claude-autoclear --public`, then `node tools/export-plugins.ts --push` (no short timeout). Verify install: /plugin marketplace add.
 5. Register nothing in builds.json (no build). ts3-rule-reviewer + gate-check; ff master if `chain.ts status v036-plant-vanilla-1221` shows no TIMING.
+
+## Static review (2026-12-21, ts3-rule-reviewer, [verified] by reading the diff and a dry export)
+PASS at 899cf23300; three minors fixed in the next commit (unmeasured price wording in README and trim-context skill, a private path in a hook comment that ships). Export: guard 0 hits, 6 checks ok, `claude plugin test` 39/39 on the exported session-handoff tree.
+
+## Pre-mortem
+- A later source edit leaks a project word into a shipped file: export refuses on any guard or BANNED hit and names file and kind, never the text.
+- Hooks change behaviour in the Sims repo: config defaults equal the old values; the size guard enforces only when .claude/claude-autoclear.json exists.
+- Public repo drifts from source: it is regenerated only by tools/export-plugins.ts --push; hand edits are overwritten.
+- README numbers read as a promise: they are labeled one user, one month, 1 h cache only; no savings claim.
