@@ -37,7 +37,7 @@ const INI_PATH = 'native/ts3native/ts3native.ini', TUNING_PATH = 'tools/setup/bu
 type Req = { nativeRequire?: string; fixesRequire?: string };
 export type Feature = Req & { what: string; on?: { ini?: Record<string, string>; tuning?: string[] }; native?: string[]; fixes?: string[]; values?: string[];
   paths: string[]; match?: string; repro?: { id: string; minutes?: number; noEnv?: boolean; save?: string; onEvents?: number; bundlePerArm?: number };
-  needsRepro?: string; task?: string; rare: string[]; rareWhy?: string; replaces?: string[]; replacesWhy?: string };
+  needsRepro?: string; task?: string; rare: string[]; gain?: unknown; deps?: string[]; rareWhy?: string; replaces?: string[]; replacesWhy?: string };
 export type FeatureMap = { releases: Record<string, string>; shared: string[]; groups: Record<string, string[]>; features: Record<string, Feature> };
 type Step = { cmd: string; args?: any; waitS?: number; note?: string; setup?: boolean; optional?: boolean; waitUntil?: unknown; minS?: number; maxS?: number };
 type Repro = { id: string; save?: string; bug?: string; fix?: string; note?: string; steps?: Step[]; loop?: { steps: Step[]; arms: string[]; until: any; maxMinutes?: number }; cleanup?: Step[] };
