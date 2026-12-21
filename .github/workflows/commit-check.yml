@@ -1,0 +1,18 @@
+# Commit message rules for every PR commit (same checker as the local commit-msg hook: tools/githooks/hook.ts, CONTRIBUTING.md "Commit hooks").
+name: commit-check
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  messages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18'
+      - name: Gitmoji summary, body, "Assisted with AI" last line, no tool trailers
+        run: node tools/githooks/hook.ts check-range "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"

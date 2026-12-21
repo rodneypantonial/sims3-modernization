@@ -74,7 +74,7 @@ For AI coding agents (Claude Code, Codex, Copilot and others) working on this re
 ## Branches, commits, pull requests
 
 - Branch from the default branch (`master`): `feature/<issue#>-kebab-summary` (`bugfix/`, `docs/` alike), e.g. `feature/42-water-jps-verify`.
-- Commit message: `<gitmoji> <summary>`, a blank line, the detail (what changed, why, how it was measured), then `Closes #<issue>`. One logical change per commit.
+- Commit message: `<gitmoji> <summary>`, blank line, detail (what changed, why, how measured), last line `Assisted with AI`; no tool trailers. Enforced by `tools/githooks/` (shims installed at SessionStart, or run `node tools/githooks/install.ts`) and by the `commit-check` PR workflow; the hook message says what is missing. One logical change per commit.
 - Gitmojis: ✨ feature, 🐛 fix, ⚡️ performance, ♻️ refactor, ✅ tests, 📝 docs, 🔧 config, 🔥 remove, 🥅 error handling, 🔊 logs, 👷 CI.
 - PR title = commit summary. The PR body has the measurement table (docs/TESTING.md §8): build hash, settings, machine, baseline vs change.
 - Before committing: `git status` shows no EA files, saves, `probe-out/` or `game-copy/` content, and no personal paths in the diff.
