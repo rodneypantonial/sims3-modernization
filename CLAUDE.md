@@ -22,7 +22,7 @@ Make The Sims 3 run well on modern hardware: fewer crashes (Error 12, crash on s
 - Baseline stack (since 2026-11-13): Apex Radiance with its RTX Remix bridge (64-bit renderer out of process; Apex owns its install) + S3SS, optionally the Sims 3 Performance Patch (Nexus mod 235). Every game test runs on Apex + bridge (Bin state `apex` via tools/turbo-compat.ts); plain DXVK x32 `d3d9.dll` is dropped from testing (since 2026-11-15), a DXVK-only failure is a known issue.
 
 ## Status
-- After a context reset, read `STATUS.md` first: repo root of the main checkout, gitignored, under 200 lines (what runs now, open lanes, what waits on Rodney, next tasks). The main session keeps it current and may edit it itself (orchestrator guard). If it is missing, copy `docs/STATUS-template.md` and fill it from the top of `PLAN.md`.
+- After a context reset, read `STATUS.md` first: repo root of the main checkout, gitignored, under 200 lines (what runs now, open lanes, what waits on Rodney, next tasks). The main session writes it at auto-clear or when Rodney asks, and may edit it itself (orchestrator guard). If it is missing, copy `docs/STATUS-template.md` and fill it from the top of `PLAN.md`.
 - `PLAN.md` ("Where things stand" and "Next tasks") stays the full log and the source of truth for contributors; it is over 1 MB, so grep it or read only its top. Priority: in-game stutter.
 
 ## Repository
