@@ -68,3 +68,8 @@ Leg 10 end (head 9b9bfcd963 + this note): selftest-full4 = 1 FAIL: fix-repro-che
 
 ## Update (leg 11)
 fix-repro-check readQueues reads queues/archive/*.json too (7 lost switches covered again; check + --self-check ok). Then: full selftest, review stamp, mutants, gate on the final head (no commits after).
+
+## Update (leg 12, night rule)
+DONE: 58 failing queues dated <=1219 (not in queues-fold list, chains <2 d, this handoff) git mv'd to queues/archive/ (2a5e0865be); world-coverage.ts reads archive/ (baseline refreshed, 0 uncovered, 4161706896); rc1219d2-fpidle-1219 repinned to cfold1221b-steam167. The other 38 "failing" queues in gate11.log (1220/1221, -ea) were `SKIP (other edition: ea)` info lines, not failures. fix-repro-check --self-check ok.
+MUTANTS: 49 listed files have `// mutant:` lines (9 Core.cs, 40 tools); 91 have none (57 Core.cs, 34 tools; lists in worktree .mnone.txt / .mhave.txt, copies in main .claude/). Loop `.runm.sh` (log `.runm.log`, ends `ALLDONE`) runs `gate-check.ts --run-mutants <file>` per file. The 9 Core.cs FAIL fast ("0 scripts selected": the default check `selftest-all --only <file>` is for .ts; a .cs needs `--check "node tools/selftest-all.ts --only tools/selftest/<x>/run.ts ..."`, header names e.g. CloudedCore->cloudedcensus, Reentry/Create->cloudinggates, SaveGuard->saveguard, Sliced->cloudedsliced, Liveness->liveness, Recloud->recloud, UnloadDesim->unloaddesim, FarSimWho no hint). tools files run for real (~10 min each: builds.ts rc=0). DO NOT commit with `git add -A` while the loop runs (mutated files in the tree); commit by path.
+TODO after loop: Core.cs 9 with --check; commit, push dev; full selftest restamp + rule review on final head; gate (--max-hours 3).
