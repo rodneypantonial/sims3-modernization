@@ -32,7 +32,7 @@ namespace Ts3Fixes
         public static ulong FarReproHousehold;   // the household "switch-mark" chose: ts3agent switch_household "@fixes:FarReproHousehold"
 
         static Sim sFnrSim, sFnrSim2;
-        static ulong sFnrId, sFnrId2, sFnrLot, sFnrRace;
+        static ulong sFnrId, sFnrId2, sFnrLot, sFnrRace, sFnrAwayLot;   // sFnrAwayLot: the first away-arm pick, later arms reuse it
         static LongTermRelationshipTypes sFnrLtr;
         static float sFnrLiking, sFnrLeft0, sFnrMin0;
         static bool sFnrHadRel, sFnrPaused;
@@ -253,8 +253,21 @@ namespace Ts3Fixes
             {
                 if (sFnrSim == null || sFnrSim.HasBeenDestroyed) return "WRONG: the tied Sim is gone";
                 FnrRelBack(sFnrSim.SimDescription);
+                // gap2 rerun6: the NPC walked off the lot in rerun5 (control saw lot out, Sim not taken); stop its plans and put it back on the lot
+                sFnrSim.InteractionQueue.CancelAllInteractions();
+                Lot tl = LotManager.GetLot(sFnrLot);
+                if (tl != null) sFnrSim.SetPosition(tl.EntryPoint());
                 int why = UdTieWhy(sFnrSim);
-                return (why == 0 ? "armed: " : "WRONG: ") + "tie cleared on " + sFnrSim.FullName + " why=" + UD.TieName(why);
+                bool on = tl != null && sFnrSim.LotCurrent == tl;
+                return (why == 0 && on ? "armed: " : "WRONG: ") + "tie cleared on " + sFnrSim.FullName + " why=" + UD.TieName(why) + " on lot " + on;
+            }
+            if (mode == "tied-where")
+            {   // sim_where for the runtime-picked tied NPC (sim_where needs a name): still on its lot right before the control re-cloud
+                if (sFnrSim == null || sFnrSim.HasBeenDestroyed) return "WRONG: the tied Sim is gone";
+                Lot tl = LotManager.GetLot(sFnrLot);
+                var cur = sFnrSim.CurrentInteraction;
+                bool on = tl != null && sFnrSim.LotCurrent == tl, routing = sFnrSim.SimRoutingComponent != null && sFnrSim.SimRoutingComponent.IsRouting;
+                return (on ? "as expected: where " : "WRONG: ") + sFnrSim.FullName + " on lot " + on + " lot=" + (sFnrSim.LotCurrent != null ? sFnrSim.LotCurrent.Name : "none") + " routing " + routing + " interaction " + (cur != null ? cur.GetInteractionName() : "none");
             }
             if (mode == "tied-recloud-arm")
             {
@@ -299,11 +312,12 @@ namespace Ts3Fixes
                     MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(l.GetMetaAutonomyVenueType());
                     if (t == null || (hhLot != null && EcDistCm(l.GetCenterPosition(), hhLot.GetCenterPosition()) < 2 * LgRadiusCm())) continue;
                     float g = t.DesiredNumSims(l, h, false) - LgOnLot(l);
+                    if (l.LotId == sFnrAwayLot && g > 0.999f) { gap = g; best = l; break; }   // same venue as the first arm while EA still wants Sims there
                     if (g > gap) { gap = g; best = l; }
                 }
                 if (best == null) return "WRONG: no community lot EA wants Sims on now, away from the household (hollow)";
                 CameraController.FocusOnLot(best.LotId, 20f, 45f, 0f);
-                sFnrLot = best.LotId;
+                sFnrLot = sFnrAwayLot = best.LotId;
                 return "armed: away venue lot=0x" + best.LotId.ToString("X16") + " venue=" + best.GetMetaAutonomyVenueType() + " want=" + (int)gap + " hour=" + (int)h + " " + FnrAwayCount() + " away-on=" + (LaOn() ? 1 : 0);
             }
             if (mode == "away")

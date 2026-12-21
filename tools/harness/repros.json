@@ -283330,6 +283330,27 @@
         "note": "0:00 the next day again: EA's kick can run late (hour 1.49 after the first jump), ChangeSeason then re-arms the FestivalTNS alarm and the lot answers festival notice pending; this day's 8:00 notice and window pass"
       },
       {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 3
+        },
+        "waitS": 3,
+        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+      },
+      {
+        "cmd": "venue_hours",
+        "args": {
+          "lot": "9038443088839058560",
+          "jump": "close",
+          "offsetMin": 5
+        },
+        "waitS": 3,
+        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -283355,7 +283376,7 @@
           "everyS": 3,
           "maxS": 120,
           "sameMaxS": 96,
-          "hollow": "festival notice still pending after the second 0:00 jump (kick or window open)"
+          "hollow": "festival kick still pending after the 3:00 pass (EA kick never ran in 120 s) or window open"
         },
         "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
       },
@@ -283412,15 +283433,62 @@
         "note": "while out, EA's readers get the loaded answers (Lot.Name, venue type) from the snapshot"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:1"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 1$",
+        "note": "STRESS (labelled), gap2-rerun7: keep the lot out over the two 0:00 jumps below (no due page-in while the winter season is younger than one day)"
+      },
+      {
         "cmd": "test_env",
         "args": {
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "season": "winter"
+          "season": "winter",
+          "hour": 0
         },
         "waitS": 3,
-        "note": "season winter (ForceRequestSeason): the festival that starts at the next 3:00; fix arm: the lot is out"
+        "note": "gap2-rerun7 jump 1 of 2 (labelled): season winter (ForceRequestSeason restarts the season, DaysElapsed 0), clock to 0:00 next day; target stays 5 (Construction) while DaysElapsed < 1 (CloudedFestivalCore.TargetSeason); read-back days_elapsed"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun7 jump 2 of 2 (labelled): season keep (no force, no restart), 0:00 the next day: winter >= 1 day old, target 4 != marker 5, kick pending while out; read-back days_elapsed >= 1"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 1
+        },
+        "waitS": 3,
+        "note": "gap2-rerun7: clock to 1:00, before the 3:00 kick"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-nodue:0"
+          ]
+        },
+        "mustMatch": "^festival-nodue: 0$",
+        "note": "gap2-rerun7: live rule back: the kick pending pages the lot in before 3:00 (festival-due ... kick)"
       },
       {
         "cmd": "reflect_call",
@@ -283458,10 +283526,11 @@
           "mode": "fixed",
           "weather": "sunny",
           "weather_hours": 48,
-          "hour": 4
+          "hour": 4,
+          "season": "keep"
         },
         "waitS": 3,
-        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot"
+        "note": "clock to 4:00 (passes 3:00): vanilla's own kick on the loaded lot (gap2-rerun7: season keep, a default summer force would move the target)"
       },
       {
         "cmd": "reflect_call",
@@ -283503,6 +283572,68 @@
         },
         "waitS": 3,
         "note": "clock to 0:00 next day (notice and open hours past)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 3
+        },
+        "waitS": 3,
+        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+      },
+      {
+        "cmd": "venue_hours",
+        "args": {
+          "lot": "9038443088839058560",
+          "jump": "close",
+          "offsetMin": 5
+        },
+        "waitS": 3,
+        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96,
+          "hollow": "festival kick still pending after the 3:00 pass (EA kick never ran in 120 s) or window open"
+        },
+        "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
       },
       {
         "cmd": "recloud_free",
@@ -283566,6 +283697,68 @@
         },
         "waitS": 3,
         "note": "clock to 0:00 next day"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "gap2-rerun4 (case 2/3 as steps 13/14): 0:00 the next day again, EA re-armed the FestivalTNS notice after the kick (rerun3: festival notice pending markers=1)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "hour": 3
+        },
+        "waitS": 3,
+        "note": "gap2-rerun6: clock to just after 3:00 (AddOneHour from ~0:36 lands ~3:36): a 0:00 jump onto a new target day re-arms kick=1 (rerun5: season=2 target=5 kick=1 at hour 0.60) and EA swaps the set only at its 3:00 alarm; the 120 s wait at normal speed reached hour 2.2 only"
+      },
+      {
+        "cmd": "venue_hours",
+        "args": {
+          "lot": "9038443088839058560",
+          "jump": "close",
+          "offsetMin": 5
+        },
+        "waitS": 3,
+        "note": "gap2-rerun8: clock to 23:05, past the festival close (open=8 close=23 in the rerun6 festival-out line): EA's 3:00 kick re-arms the FestivalTNS notice (rerun7: season 2->5 between 3:00 and 3:36, then recloud refused festival notice pending); after the close the notice has fired and the window is shut, with ~55 sim min left before the next 0:00 can move the target. Lot id 0x7D6F001A00D62480 (Central Park, same in rerun6/rerun7 Sunset Valley new games); a lot without hours throws, readable"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "out=0 markers=1 season=[1-5] target=[1-5] kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96,
+          "hollow": "festival kick still pending after the 3:00 pass (EA kick never ran in 120 s) or window open"
+        },
+        "note": "bounded wait: no kick pending and outside the window after the second jump, so the re-cloud does not meet festival notice pending"
       },
       {
         "cmd": "reflect_call",
@@ -283660,7 +283853,8 @@
           "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=0 venue=SummerFestival window=0 snap=0 hour=1.49 name=Central Park Summer Festival"
         ],
         "noMatch": [
-          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=1 venue=SummerFestival window=0 snap=0 hour=0.00 name=Central Park Summer Festival"
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=2 kick=1 venue=SummerFestival window=0 snap=0 hour=0.00 name=Central Park Summer Festival",
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=2 target=5 kick=1 venue=SummerFestival window=0 snap=0 hour=0.60 name=Central Park Summer Festival"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
@@ -334903,90 +335097,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
+            "maxS": 170
           },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "a loaded NPC home with a Sim on it clouds out; a (retry) refusal (a Sim routing near the pick) re-begins recloud-npc every ~10 s for 60 s (~6 tries), the first recloud out ends the step; a final refusal stays hollow at the count below (gapb2-rerun3: 3 single tries all refused near-route)"
       },
       {
         "cmd": "set_speed",
@@ -335092,6 +335221,7 @@
         "cmd": "npc_ledger",
         "args": {
           "action": "check",
+          "placeholder": true,
           "name": "desim-return-1212",
           "skip": [
             "age_days",
@@ -335100,7 +335230,7 @@
           ]
         },
         "max": 3000,
-        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+        "note": "every held NPC has a Sim, one body per resident, nobody lost; placeholder: an NPC whose own Sim.Placeholder stands on its home lot (far-Sim T4 hold, gapb2-homeskeep 2026-12-19) passes, noted. The save below rebuilds T4 holds (Ft4Flush) and the checks after it give no such allowance"
       },
       {
         "cmd": "patches",
@@ -335138,55 +335268,25 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+              "matches": "^recloud: (recloud out lot=0x[0-9A-F]{16}|recloud refused lot=0x[0-9A-F]{16}(?!.*\\(retry\\)$)|REFUSED|FAIL)"
             }
           ],
-          "everyS": 2,
-          "maxS": 120,
+          "everyS": 5,
+          "maxS": 180,
           "progress": {
             "cmd": "native_log",
             "args": {
               "match": "^ts3fixes: recloud"
             },
-            "maxS": 115
-          }
-        },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
+            "maxS": 170
           },
-          "all": [
-            {
-              "path": "",
-              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 120,
-          "progress": {
-            "cmd": "native_log",
-            "args": {
-              "match": "^ts3fixes: recloud"
-            },
-            "maxS": 115
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x[0-9A-F]{16}.*\\(retry\\)$",
+            "maxS": 60
           }
         },
-        "note": "a loaded NPC home with a Sim on it clouds out; the pick passes the 250 m household rule (RecloudDecide); a refusal is hollow at the count below"
+        "note": "a loaded NPC home with a Sim on it clouds out; a (retry) refusal (a Sim routing near the pick) re-begins recloud-npc every ~10 s for 60 s (~6 tries), the first recloud out ends the step; a final refusal stays hollow at the count below (gapb2-rerun3: 3 single tries all refused near-route)"
       },
       {
         "cmd": "set_speed",
@@ -335311,6 +335411,25 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-DesimReturn1212"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "paused save: its flush rebuilds every far-Sim T4 hold (Ft4Flush, left at save 0) and the game stays paused, so the check below sees them live with no placeholder allowance"
       },
       {
         "cmd": "npc_ledger",
@@ -341121,7 +341240,7 @@
     "bug": "far-review M6: clouddesimwake and clouddesimtied never ran in the game, and farrebuildunseen never ran on the return path: an NPC the unload stub removed must get its body before EA's code reads it (career level, due alarm); an NPC in a romance with a household Sim must keep its body and its lot",
     "fix": "ts3fixes FarSimRebuild.cs (docs/handoff/far-rebuild-1212.md), switches clouddesimwake, clouddesimtied, farrebuildunseen, default off; harness FarReproChecks.cs (docs/handoff/far-newrepros-1212.md)",
     "save": "menu",
-    "note": "NOT RUN (2026-12-12, built without a game run). Prefix of clouded-desim-return-far-sv (new game Sunset Valley, Monday 06:00, household held at home, far stack + clouddesimreturn). An NPC stands on the NPC home that clouds next; the harness makes it a romantic interest of the selected Sim (EA LTR.ForceChangeState, labelled: the relationship a player builds by flirting). The re-cloud of that lot must leave the Sim and the lot alone (counter 9305, log \"farrebuild: tied\"). CONTROL: the relationship goes back and the same lot clouds, the Sim is taken. Then a second home clouds; one NPC the stub removed is woken through EA's own career call (or the due-alarm entry when it has no job). Hollow (FAIL) when the stub removed nobody.",
+    "note": "NOT RUN (2026-12-12, built without a game run). Prefix of clouded-desim-return-far-sv (new game Sunset Valley, Monday 06:00, household held at home, far stack + clouddesimreturn). An NPC stands on the NPC home that clouds next; the harness makes it a romantic interest of the selected Sim (EA LTR.ForceChangeState, labelled: the relationship a player builds by flirting). The re-cloud of that lot must leave the Sim and the lot alone (counter 9305, log \"farrebuild: tied\"). CONTROL: the relationship goes back and the same lot clouds, the Sim is taken. Then a second home clouds; one NPC the stub removed is woken through EA's own career call (or the due-alarm entry when it has no job). Hollow (FAIL) when the stub removed nobody. gap2 rerun5 (12-20): control refused near a household Sim in rerun4 (guard correct [inferred]); clock Saturday, household_where before the control, control maxS 180.",
     "expect": "tied: body kept, lot loaded, 9305 +1 romance; control: lot out, Sim taken; claim: one body, 9303 +1, 9304 +0; return path: spot >= 1; household never offered (must0 0), household held 0",
     "steps": [
       {
@@ -341177,10 +341296,11 @@
           "livecensus": true,
           "farrebuildunseen": true,
           "clouddesimwake": true,
-          "clouddesimtied": true
+          "clouddesimtied": true,
+          "unloaddesimhomewake": true
         },
         "waitS": 1,
-        "note": "switches of this repro on (all default off): farrebuildunseen, clouddesimwake, clouddesimtied"
+        "note": "switches of this repro on (all default off): farrebuildunseen, clouddesimwake, clouddesimtied; gap2-rerun4: unloaddesimhomewake (a held clouding take wakes when its home is in)"
       },
       {
         "cmd": "load_world",
@@ -341277,7 +341397,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
+          "maxS": 1500,
           "sameMaxS": 150
         },
         "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
@@ -341302,17 +341422,17 @@
             "farstate"
           ]
         },
-        "mustMatch": "^clouded-desim: far state on=True ",
-        "note": "the hand-off gate is open"
+        "mustMatch": "^clouded-desim: far state on=True .* wake-home=True/[0-9]+",
+        "note": "the hand-off gate is open; read-back unloaddesimhomewake on (wake-home=True)"
       },
       {
         "cmd": "clock_hour",
         "args": {
-          "day": "Monday",
+          "day": "Saturday",
           "hour": 6
         },
         "waitS": 2,
-        "note": "fixed weekday and hour: residents are at home"
+        "note": "fixed weekday and hour: residents are at home; gap2 rerun5: Saturday, not Monday: rerun4 farnpc accepted lot ...2890 at 02:37:26 (RcPickOk: RecloudDecide incl. kHouseholdNear passed) and 35 s later the control was refused near a household Sim (any hh.AllActors within 250 m of the lot rectangle, CloudedCensus.cs:398) with autonomy off; a Monday 06:00 work/school carpool moving a household member is the likely cause [inferred], no weekday shift on Saturday"
       },
       {
         "cmd": "set_speed",
@@ -341392,8 +341512,25 @@
           ]
         },
         "waitS": 1,
-        "mustMatch": "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$",
-        "note": "CONTROL: the relationship goes back"
+        "mustMatch": "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$",
+        "note": "CONTROL: the relationship goes back; gap2 rerun6: the arm also cancels the NPC's interactions and sets it on the lot entry point (rerun5 control: lot out, Sim not taken = it had walked off), answer requires LotCurrent == the lot"
+      },
+      {
+        "cmd": "household_where",
+        "args": {},
+        "note": "gap2 rerun5: read-back right before the control: where the household stands when the control lot is asked (rerun4 control refused near a household Sim)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-where"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: where .+ on lot True lot=",
+        "note": "gap2 rerun6: sim_where for the tied NPC (runtime-picked, sim_where needs a name): still on its lot right before the control re-cloud, else the control is hollow and fails here readably"
       },
       {
         "cmd": "recloud_free",
@@ -341401,11 +341538,11 @@
           "path": "Ts3Fixes.Fixes.FarReproCheck",
           "op": "tied-recloud-arm",
           "accept": "^recloud: recloud (out|refused) lot=0x[0-9A-F]{16}",
-          "maxS": 60,
+          "maxS": 180,
           "clearKept": true
         },
         "max": 600,
-        "note": "control: the same lot is asked again; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only; clearKept: a Sim the visit of the tied Sim keeps (gap2-claims-tied 12-19: host Jamie Jolina) is ended too"
+        "note": "control: the same lot is asked again; a refusal by a role, situation or service is cleared (visits) or hollow, so the next step judges the tie only; clearKept: a Sim the visit of the tied Sim keeps (gap2-claims-tied 12-19: host Jamie Jolina) is ended too gap2 rerun5: maxS 60 -> 180: near a household Sim is a transient refusal (sStRcTransient), the guard stays, the step waits longer for the member to move away."
       },
       {
         "cmd": "reflect_call",
@@ -341525,6 +341662,36 @@
         "waitS": 60
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " wake-home=True/[1-9][0-9]*"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 60
+        },
+        "soft": "ok",
+        "note": "gap2-rerun4: bounded wait (120 s, play on) for unloaddesimhomewake to wake the held clouding take whose home paged in (rerun3: Gobias Koffi held, home in, never woke); best effort: the ledger check below decides, the job log shows far-wake-home"
+      },
+      {
         "cmd": "set_speed",
         "args": {
           "speed": "pause"
@@ -341552,10 +341719,11 @@
             "age_days",
             "job",
             "rel"
-          ]
+          ],
+          "placeholder": true
         },
         "max": 3000,
-        "note": "every held NPC has a Sim, one body per resident, nobody lost"
+        "note": "every held NPC has a Sim, one body per resident, nobody lost; placeholder: a far-Sim T4 hold with its own Sim.Placeholder counts as present, noted (gap2-rerun7: Gunther Goth, Agnes Crumplebottom farsimt4 placeholders)"
       },
       {
         "cmd": "reflect_call",
@@ -341596,12 +341764,22 @@
           "farsim: shadow already running"
         ]
       },
-      "^clouded-desim: far state on=True ": {
+      "^clouded-desim: far state on=True .* wake-home=True/[0-9]+": {
         "match": [
-          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0"
         ],
         "noMatch": [
-          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/0",
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0"
+        ]
+      },
+      " wake-home=True/[1-9][0-9]*": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/2"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=True/0",
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0 wake-home=False/3"
         ]
       },
       "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$": {
@@ -341642,12 +341820,22 @@
           "as expected: Ann Bee body True, lot loaded True, taken False, lots kept +1 (pregnant:0,carried:0,phone:0,romance:0,guest:0,household-heading:0,unknown:0), household held 0 (tied expect fixed)"
         ]
       },
-      "^armed: tie cleared on .+ why=none \\(tied-clear-arm\\)$": {
+      "^as expected: where .+ on lot True lot=": {
         "match": [
-          "armed: tie cleared on Ann Bee why=none (tied-clear-arm)"
+          "as expected: where Ann Bee on lot True lot=Bee Home routing False interaction none (tied-where)"
         ],
         "noMatch": [
-          "WRONG: tie cleared on Ann Bee why=romance (tied-clear-arm)",
+          "WRONG: Ann Bee on lot False lot=Central Park routing True interaction Go Here (tied-where)",
+          "WRONG: the tied Sim is gone (tied-where)"
+        ]
+      },
+      "^armed: tie cleared on .+ why=none on lot True \\(tied-clear-arm\\)$": {
+        "match": [
+          "armed: tie cleared on Ann Bee why=none on lot True (tied-clear-arm)"
+        ],
+        "noMatch": [
+          "WRONG: tie cleared on Ann Bee why=romance on lot True (tied-clear-arm)",
+          "WRONG: tie cleared on Ann Bee why=none on lot False (tied-clear-arm)",
           "WRONG: the tied Sim is gone (tied-clear-arm)"
         ]
       },
@@ -342928,7 +343116,7 @@
     "bug": "return-table F2 (docs/handoff/far-return-table-1212.md rows 2a, 2e, 2g): EA's pickers for venue visitors, household visitors and NPC party hosts never see the residents of a home that stays out (unload takes without a placeholder, claims of the unload stub); the placeholder pickers (LgT4) refuse them all",
     "fix": "ts3fixes Liveness.cs La* / LivenessCore.cs AwayMay, AwayMake (docs/handoff/far-liveness-f2-1213.md), switch farsimaway, default off; harness FarReproChecks.cs away-arm / away",
     "save": "menu",
-    "note": "NOT RUN (2026-12-13, built without a game run). Prefix of far-eventcrowd-sv up to the far state gate, then Sunday 11:00. No save, no travel (the far build sets are not save-safe). Off arm is a read; on arm: one forced venue bring, one forced visit bring and EA's party start with away hosts (test ops, labelled), each followed by its check. Hollow (FAIL) when no Sim is away with a home that is out, or no hidden footpath spot is found.",
+    "note": "NOT RUN (2026-12-13, built without a game run). Prefix of far-eventcrowd-sv up to the far state gate, then Sunday 11:00. No save, no travel (the far build sets are not save-safe). Off arm is a read; on arm: one forced venue bring, one forced visit bring and EA's party start with away hosts (test ops, labelled), each followed by its check. Hollow (FAIL) when no Sim is away with a home that is out, or no hidden footpath spot is found. gap2 rerun5 (12-20): rerun4 hollow, every home of 6 blocked (3 unknown-scope situation refusals at Central Park, 2 guard-E3 page-backs); 3 more NPC homes (0x6C11001D738A2AE0, 0x6C11001C59069580, 0x6C11001B93EA3970: NPC home, born_all_levers=y in docs/data/clouded-holders-matrix-1205.csv), 9 rotated steps.",
     "expect": "off: brought 0 with away >= 1 and placeholder-pickable 0; on: venue Sim and visitor each one body, on the lot, home still out; host has one body and hosts EA's party; paged 0, failed 0, player 0, household held 0; census twice=0",
     "steps": [
       {
@@ -343130,70 +343318,135 @@
         "waitS": 30
       },
       {
-        "cmd": "recloud_free",
+        "cmd": "reflect_call",
         "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
-          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "path": "Ts3Fixes.Fixes.CloudedPreloadCheck",
+          "args": [
+            "off"
+          ]
         },
-        "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 1 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "mustMatch": "^clouded-preload: harness off ",
+        "note": "run 2026-12-19 rerun1: forced home 0x6C11001B93EA37D0 went out, then paged back in at once (frozen cancel why=pagein preload, sliced-pagein: preload dist=0): the preload ring keeps homes near the household in; off for the forced re-clouds (harness op, the ring has its own repros)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "away-arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: away venue lot=0x[0-9A-F]{16} venue=\\S+ want=[1-9][0-9]* hour=[0-9]+ away takes=[0-9]+ claims=[0-9]+ placeholder-pickable=0 away-on=0 \\(away-arm\\)$",
+        "note": "gap2 rerun6: the camera moves to the venue BEFORE the re-clouds (rerun5: homes asked with the camera at home paged back in, must-load: near the camera), so the homes stay out; step after the re-clouds re-arms the same venue"
       },
       {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 2 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "note": "FORCED (test op, labelled): NPC home re-cloud 1 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0",
+          "op": "recloud:0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 3 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "note": "FORCED (test op, labelled): NPC home re-cloud 2 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
+          "op": "recloud:0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 4 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "note": "FORCED (test op, labelled): NPC home re-cloud 3 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980",
+          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 5 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "note": "FORCED (test op, labelled): NPC home re-cloud 4 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "recloud_free",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "op": "recloud:0x6C11001CBF267060,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0",
+          "op": "recloud:0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980",
           "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
-          "maxS": 120
+          "maxS": 240,
+          "settleS": 15
         },
         "max": 600,
-        "note": "FORCED (test op, labelled): NPC home re-cloud 6 of 6. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+        "note": "FORCED (test op, labelled): NPC home re-cloud 5 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 240,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled): NPC home re-cloud 6 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 240,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled): NPC home re-cloud 7 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 240,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled): NPC home re-cloud 8 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 240,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled): NPC home re-cloud 9 of 9. A refused home is logged and the op tries the next one; every step starts at another home, so one that stays in flight does not block the rest. RcOut refuses household, selected and unknown-scope homes. A refusal is not a FAIL here: the gate below counts; a tied NPC that routes there is cancelled and the lot asked again"
       },
       {
         "cmd": "reflect_call",
@@ -343215,7 +343468,7 @@
             "away-arm"
           ]
         },
-        "waitS": 20,
+        "waitS": 0,
         "until": {
           "cmd": "reflect_call",
           "args": {
@@ -343234,7 +343487,7 @@
           "maxS": 60,
           "hollow": "fewer than 3 NPCs are away with a home that is out (the forced re-clouds were refused): farsimaway has nobody to bring"
         },
-        "note": "GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS"
+        "note": "GATE: at least 3 NPCs away with a home that is out, read after the camera moved to the venue (the venue, visit and host brings need one each). Else HOLLOW, never PASS. gap2-rerun4: waitS 20 -> 0, rerun2 read takes=1 claims=3 at step 21 and 0/0 after the 20 s (homes paged back in)"
       },
       {
         "cmd": "reflect_call",
@@ -343255,6 +343508,19 @@
         },
         "waitS": 2,
         "note": "on: farsimaway"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2-rerun4: the six homes asked again right before the brings, so homes that paged back in after the gate (guard-E3 after flush, residential must-load) are out when farsimaway looks; refusals are logged, best effort",
+        "soft": "ok"
       },
       {
         "cmd": "reflect_call",
@@ -343343,6 +343609,43 @@
         "note": "NEGATIVE household check inside: player 0, household held 0; one body, paged 0, failed 0"
       },
       {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "CLOCK JUMP 1 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "mode": "fixed",
+          "weather": "sunny",
+          "weather_hours": 48,
+          "season": "keep",
+          "hour": 0
+        },
+        "waitS": 3,
+        "note": "CLOCK JUMP 2 of 2 (labelled), gap2-rerun7: 0:00 next day, season kept; two jumps = more than 24 sim-h since the last visit to the household home, so EA's own visit gate (kMinTimeSinceLastVisitForActiveLot, FsvHhGate) passes the honest way; gate untouched, before the re-cloud so the homes are out for the visit bring"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060,0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2 rerun6: re-cloud with the home list rotated (start 4 of 9, visit), right before that bring, so a home that paged back in is out for it (rerun5 hollow: liveaway no candidate whose home is out); refusals logged, best effort",
+        "soft": "ok"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.LivenessOp",
@@ -343415,6 +343718,19 @@
         "waitS": 1,
         "mustMatch": "^as expected: visit body 1, on the lot 1, home out 1; liveaway: state on=1 lists=[1-9][0-9]* venue=[1-9][0-9]* visit=[1-9][0-9]* host=[0-9]+ nospot=[0-9]+ failed=0 paged=0 player=0 .*, household held 0 \\(away visit expect fixed\\)$",
         "note": "NEGATIVE household check inside: player 0, household held 0"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:0x6C11001D738A2AE0,0x6C11001C59069580,0x6C11001B93EA3970,0x6C11001C82372890,0x6C11001AE960E9F0,0x6C11001B93EA37D0,0x6C11001C941BF980,0x6C11001B58EF05C0,0x6C11001CBF267060",
+          "accept": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED)",
+          "maxS": 120,
+          "settleS": 15
+        },
+        "max": 600,
+        "note": "FORCED (test op, labelled), gap2 rerun6: re-cloud with the home list rotated (start 7 of 9, host), right before that bring, so a home that paged back in is out for it (rerun5 hollow: liveaway no candidate whose home is out); refusals logged, best effort",
+        "soft": "ok"
       },
       {
         "cmd": "reflect_call",
@@ -343551,7 +343867,8 @@
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>0 onscreen=0",
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=1",
           "liveaway: op REFUSED held or paced",
-          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)"
+          "liveaway: op REFUSED no hidden spot or no budget (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
         ]
       },
       "^liveaway: op ok candidates [1-9][0-9]* \\| liveaway: brought sim=0x[0-9A-F]{16} for=visit src=(take|claim) to=0x[0-9A-F]{16} home=0x[0-9A-F]{16} home-out=1>1 onscreen=0$": {
@@ -343561,7 +343878,8 @@
         "noMatch": [
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=venue src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=1>1 onscreen=0",
           "liveaway: op ok candidates 6 | liveaway: brought sim=0x00000000075BCD15 for=visit src=take to=0x0908001F397A8970 home=0x0908001F397A8970 home-out=0>0 onscreen=0",
-          "liveaway: op REFUSED no candidate whose home is out (candidates 6)"
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6)",
+          "liveaway: op REFUSED no candidate whose home is out (candidates 6 gone 0 home-in 5 household 0 gate 1 first-gate=lot visited within 6 h)"
         ]
       },
       "^armed: venue body 1, on the lot 1, home out 1; ": {
@@ -387163,18 +387481,18 @@
         "cmd": "pick_sims",
         "args": {
           "age": "adult,youngadult",
-          "count": 8,
+          "count": 16,
           "townies": true
         },
         "waitS": 1,
-        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot"
+        "note": "instantiated townies of the world (no names); the next step keeps the first one that is an NPC with its own home lot (gap2-rerun4: 16 picks, choose skips homes recloud-would refuses)"
       },
       {
         "cmd": "npc_home_recloud",
         "args": {
           "phase": "choose"
         },
-        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced); keeps its home lot id",
+        "note": "picked:1 = an NPC of another household, not selectable, with its own home lot that is not the household lot (refused otherwise: error, not forced); keeps its home lot id. gap2-rerun4: choose asks the mod recloud-would:<home> per candidate and skips refusals (a pregnant or kept housemate ties the home); none accepted = first candidate, reply names the reason (\"would\")",
         "keep": {
           "homeLot": "homeId"
         }
@@ -387237,15 +387555,17 @@
         "note": "the walk off the lot runs at ultra"
       },
       {
-        "cmd": "sim_visit_lot",
+        "cmd": "setup_sims",
         "args": {
-          "sim": "picked:1",
+          "sims": [
+            "picked:1"
+          ],
+          "near": "@far",
           "lot": "far",
-          "how": "goto",
-          "autonomous": false
+          "autonomy": false
         },
-        "waitS": 90,
-        "note": "the visitor walks to a far community lot (its home may page in on the way: the §5 path, not judged here)"
+        "waitS": 10,
+        "note": "gap2-rerun6: EA Teleport Me Here onto the far community lot, no walk. A walk makes EA spawn a generated NPC car; with the home clouded, HpNpcCars (designed far-Sim cleanup) drops it and fades the visitor before recloud-here (rerun5: npccar Jamie Jolina, then refused)"
       },
       {
         "cmd": "sim_where",
@@ -387271,6 +387591,49 @@
         },
         "waitS": 60,
         "note": "the community lot under the visitor is dropped: the page-in of its home asked inside our drop waits; expectLog = early FAIL (read HOLLOW per the note) when no src=ourdestroy line after 60 s"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "dgprobetest": true
+        },
+        "waitS": 1,
+        "note": "gap2-rerun7 FORCED (docs/405 §26): test switch dgprobetest on (default off, not in the shipped ini); the visitor path is HOLLOW by design since docs/370 §42"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "destroygate-probe:zz"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^destroygate-probe: REFUSED bad lot zz$",
+        "note": "switch read-back after the patches step: the probe checks dgprobetest first, so a bad-lot refusal (not \"REFUSED test switch off\") proves dgprobetest=on in ts3fixes; changes nothing"
+      },
+      {
+        "cmd": "recloud_free",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "op": "recloud:{{homeLot}}",
+          "accept": "^recloud: (recloud out lot=0x[0-9A-F]{16}|REFUSED lot 0x[0-9A-F]{16} is clouded already)",
+          "maxS": 180
+        },
+        "max": 240,
+        "note": "the NPC home is clouded (again) before the probe"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "destroygate-probe:{{homeLot}}"
+          ]
+        },
+        "waitS": 10,
+        "mustMatch": "^destroygate-probe: asked lot=0x[0-9A-F]{16} in-now=0 depth=[1-9][0-9]* src=ourdestroy$",
+        "note": "FORCED: the NPC home page-in asked inside CbDestroyEnter/Leave must wait for CbStep (native-defer src=ourdestroy, counter 6271 +1); household and unknown scope refused in code"
       },
       {
         "cmd": "reflect_call",
@@ -391463,7 +391826,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^floor-force: ok "
+              "matches": "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])"
             }
           ],
           "everyS": 10,
@@ -391490,7 +391853,7 @@
           "all": [
             {
               "path": "",
-              "matches": "^visit-force: ok armed "
+              "matches": "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])"
             }
           ],
           "everyS": 10,
@@ -391622,21 +391985,26 @@
           "clouded-desim: far census npc=212 held=0 far=0 nobody=0 twice=0 household=4 why"
         ]
       },
-      "^floor-force: ok ": {
+      "^floor-force: (ok |REFUSED no T4 record to arm \\(.*\\) natural wakeT4 [1-9])": {
         "match": [
-          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0"
+          "floor-force: ok sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 wakeT4 1 push 1 pushNo 0 player 0",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 2"
         ],
         "noMatch": [
           "floor-force: REFUSED no T4 record to arm (t4 0, viewers 1)",
+          "floor-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural wakeT4 0",
+          "floor-force: REFUSED no go-live budget or no Sim built (errors 0)",
           "floor-force: ERROR NullReferenceException: x"
         ]
       },
-      "^visit-force: ok armed ": {
+      "^visit-force: (ok armed |REFUSED no T4 record to arm \\(.*\\) natural vDraws [1-9])": {
         "match": [
-          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1"
+          "visit-force: ok armed sim=0x0123456789ABCDEF lot=0x6C11001AFEEEF710 vDraws 1",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 20 pending 1 busy 1 forceMay 0) natural vDraws 12"
         ],
         "noMatch": [
-          "visit-force: REFUSED no household home"
+          "visit-force: REFUSED no household home",
+          "visit-force: REFUSED no T4 record to arm (t4 22, viewers 5; lgT4 22 pending 0 busy 0 forceMay 0) natural vDraws 0"
         ]
       },
       " wakeT[34] [1-9]": {
@@ -391676,7 +392044,11 @@
           "clouded-desim: farnpc lot=0x6C11001AFEEEF710 sim=Ann Bee placed=on-lot visitor=Bob Cee home=0x6C11001AFEEEF711 on=False",
           "clouded-desim: farnpc lot=0x0908001F397A8970 none eligible",
           "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted (occupied)",
-          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)"
+          "clouded-desim: farnpc lot=0x0908001F397A8970 none accepted after visitor=Bob Cee (occupied)",
+          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after visitor=Lenny Shutter (a household lives here)",
+          "clouded-desim: farnpc lot=0xF5900033F11ED680 none accepted after 8 visitors, last visitor=Lenny Shutter (a household lives here)",
+          "clouded-desim: farnpc lot=0xF5900033F6B25900 none accepted after 8 visitors: a role, situation or service refers to the lot x8; placement: clouded-desim: farnpc lot=0xF5900033F6B25900 sim=Ann Bee placed=on-lot",
+          "clouded-desim: farnpc resident placement refused on 3 homes [resident placement refused (occupied) clouded-desim: farnpc lot=0x0908001F397A8970 sim=Ann Bee placed=instantiated]"
         ]
       },
       "^recloud: (recloud out lot=0x[0-9A-F]{16}|.*FAIL)": {

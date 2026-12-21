@@ -276,6 +276,28 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, false, true, false), "switch: away, dead, no home: EA's");
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
 
+        // gap2-rerun4: the NPC home pick and recloud-would share one answer; household, festival and tie refusals stay
+        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, false, ""), "home: NPC home accepted");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, false, ""), "home: active household refused");
+        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, false, ""), "home: world lot / no household");
+        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, false, ""), "home: already clouded");
+        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", false, ""), "home: pick refusal (festival) kept");
+        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, false, ""), "home: pick refusal without a reason");
+        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+
+        Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false, true), "home wake: held take, home in");
+        Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false, true), "home wake: switch off");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, true, true), "home wake: home still out");
+        Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false, true), "home wake: placeholder take is T4's");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false, true), "home wake: no home");
+        Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, false, false), "home never out (refused re-cloud): no wake");
+        Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
+        Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
+        Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");
+        Eq(false, UnloadDesimCore.VisitorOut(true, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
+        Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
+        Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

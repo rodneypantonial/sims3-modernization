@@ -187,7 +187,7 @@ namespace Ts3Fixes
                             o.SetPosition(pos); o.SetForward(fwd); o.AddToWorld();
                             if (m != null)
                             {
-                                AlarmTimerCallback cb = (AlarmTimerCallback)Delegate.CreateDelegate(typeof(AlarmTimerCallback), o, m);
+                                AlarmTimerCallback cb = (AlarmTimerCallback)Fixes.Bind(typeof(AlarmTimerCallback), o, m);
                                 if (item == "terrariumdirt") o.AddAlarmRepeating(1f, TimeUnit.Hours, cb, 1f, TimeUnit.Hours, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
                                 else o.AddAlarm(1f, TimeUnit.Hours, cb, "ts3fixes catchupplace", AlarmType.AlwaysPersisted);
                                 armed = true;

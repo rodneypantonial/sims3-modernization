@@ -31,7 +31,7 @@ export const loadPending = (f = PENDING): Pending[] => (existsSync(f) ? JSON.par
 const short = (s: string, n = 200) => (s.length > n ? s.slice(0, n - 3) + '...' : s);
 
 // asi / fixes package / version / ini read back against the pin; any problem = variant collapse (the arm did not run what the queue pinned)
-export function readback(row: any, queueJob?: any): { ok: boolean; line: string } {
+export function readback(row: any, queueJob?: any, nativeHead?: string): { ok: boolean; line: string } {
   const bc = row.buildCheck, bad: string[] = [], info: string[] = [];
   if (!bc) return { ok: true, line: 'readback: no buildCheck in the row' };
   const base = (p: unknown) => basename(String(p ?? '').replace(/\\/g, '/'));
@@ -42,6 +42,12 @@ export function readback(row: any, queueJob?: any): { ok: boolean; line: string 
   if (bc.fixesExpected && Array.isArray(bc.fixesDb) && !bc.fixesDb.includes(base(bc.fixesExpected))) bad.push(`fixes package is [${bc.fixesDb.join(',') || 'unknown'}], pinned ${base(bc.fixesExpected)}`);
   if (bc.fixesExpectedTuning && bc.fixesTuning && bc.fixesExpectedTuning !== bc.fixesTuning) bad.push('fixes tuning sha differs from the pin');
   if (bc.version && bc.logVersion && bc.version !== bc.logVersion) bad.push(`version ${bc.version} vs log ${bc.logVersion}`);
+  // a game that never started leaves the previous game's ts3native.log: no logVersion (queue.ts logVersionGate never ran) or a
+  // first line older than the job start = STALE-LOG (gapa2-holidaylights 2026-12-20 read 20:54:36 for a 21:04 job)
+  const logAt = /^ts3native \S+ (\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)/.exec(nativeHead ?? '');
+  const stale = bc.version && !bc.logVersion ? 'no version read back from this start'
+    : logAt && row.time && Date.parse(`${logAt[1]}T${logAt[2]}`) < Date.parse(row.time) - 5000 ? `ts3native.log starts ${logAt[1]} ${logAt[2]}, before the job start ${row.time}` : '';
+  if (stale) return { ok: false, line: `readback: STALE-LOG ${stale}: game did not start` };
   for (const [k, v] of Object.entries(queueJob?.ini ?? {})) if (row.ini?.[k] === undefined || String(row.ini[k]) !== String(v)) bad.push(`ini ${k}: want ${v}, read ${row.ini?.[k] ?? 'unset'}`);
   return { ok: !bad.length, line: bad.length ? `readback: VARIANT-COLLAPSE ${bad.slice(0, 5).join('; ')}` : `readback: ok (asi ${base(row.asi)}, ver ${bc.version ?? '?'}${info.length ? ', ' + info.join(', ') : ''})` };
 }
@@ -69,7 +75,8 @@ export function packOf(run: Run, cat: Cause[], pending: Pending[], inBuild: InBu
   const row = run.row ?? {}, r = classifyRun(run, [...cat, ...pending], inBuild), rep = report(run, r, false, names);
   const queueFile = run.nativeFile || row.nativeLog ? resolve(dirname(run.nativeFile || row.nativeLog), '..', '..', 'tools', 'harness', 'queues', `${row.queue ?? run.queue}.json`) : '';
   let qjob: any; try { qjob = existsSync(queueFile) ? JSON.parse(readFileSync(queueFile, 'utf8')).jobs?.find((j: any) => j.id === run.job) : undefined; } catch { /* no queue file */ }
-  const rb = readback(row, qjob);
+  const nf = run.nativeFile || row.nativeLog; let head = ''; try { head = nf && existsSync(nf) ? readFileSync(nf, 'latin1').slice(0, 200) : ''; } catch { /* no log kept */ }
+  const rb = readback(row, qjob, head);
   const unknown = rep.unknown, ids = new Set(r.hits.map(h => h.cause?.id).filter(Boolean) as string[]);
   // docs/400: the world could not test the job (precheck.ts HOLLOW-PRE): hollow/harness, never an agent, ahead of every other class
   const pre = isPre(row.verdict);
@@ -134,6 +141,12 @@ function selfCheck() {
   const run: Run = { queue: 'q', job: 'j', time: row.time, build: 'abc', checks: [REAL_VERDICT], native: [], jobLog: [], answer: '', row };
   // readback: ok, then each mutation flips it
   assert.ok(readback(row).ok); assert.match(readback(row).line, /^readback: ok/);
+  // stale log: no logVersion, or a first line older than the job start (local time of this machine)
+  const { logVersion: _lv, ...noLv } = REAL_BC as any;
+  assert.match(readback({ ...row, buildCheck: noLv }).line, /^readback: STALE-LOG no version read back/);
+  const at = (ms: number) => { const d = new Date(Date.parse(row.time) + ms), p = (n: number) => String(n).padStart(2, '0'); return `ts3native 0.36.1 ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}\nhost x`; };
+  assert.match(readback(row, undefined, at(-600000)).line, /^readback: STALE-LOG ts3native.log starts .* game did not start$/);
+  assert.ok(readback(row, undefined, at(20000)).ok); assert.ok(readback(row, undefined, 'garbage').ok);
   assert.ok(!readback({ ...row, asi: 'game-copy/ts3native.asi.other' }).ok, 'pinned asi not in db = collapse');
   assert.ok(!readback({ ...row, buildCheck: { ...REAL_BC, fixesDb: [] } }).ok); assert.ok(!readback({ ...row, buildCheck: { ...REAL_BC, logVersion: '0.1' } }).ok);
   assert.ok(!readback(row, { ini: { 'Clouded.Born': 1, 'Clouded.Verbose': 1 } }).ok, 'ini key missing in the row'); assert.ok(readback(row, { ini: { 'Clouded.Born': '1' } }).ok);

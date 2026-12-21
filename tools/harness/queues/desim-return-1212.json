@@ -1,5 +1,6 @@
 {
   "gateBranch": "merge/integration-1212d",
+  "edition": "steam",
   "note": "desim-return-1212, NOT RUN, NOT ARMED, correctness only. Set integration-1212d; every arm uses the standard packages, the repro sets the two switches and reads them back. The agent must be built from this branch or later (npc_records bodies / home_m, clock_hour day). Job 1 = clouddesimreturn only (the candidate), job 2 = both switches (-homeskeep, fallback), job 3 = both off, PASS = the loss shows, job 4 = clouddesimreturn with far-Sim on (placeholder switch set).",
   "rewind": "off",
   "stopQueueOnFail": false,

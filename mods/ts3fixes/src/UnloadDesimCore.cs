@@ -114,6 +114,25 @@ namespace Ts3Fixes
         // docs/410 S3 (unloaddesimfarwake): a clouding take (FS-16 hold with no placeholder) wakes on the clouding radius (kCldFarM,
         // where a household Sim or the camera pages a lot in), not R_far; its take keeps the same gap past that radius. Holds
         // with a placeholder (FS-16's own demotes) keep R_far.
+        // gap2-rerun4 (unloaddesimhomewake): a clouding take (no placeholder) held while its home is in has nothing left to keep out
+        // (claims-tied: Gobias held, his home paged in by must-load, no wake ever came); it wakes as an approach does (paced, unseen spot).
+        // Household and unknown scope never get here held: MustWake wakes them at once.
+        // gap2-rerun5: only after the home was out: a home whose re-cloud was refused (desim kept: far in flight) never left, and
+        // waking there looped take -> refuse -> wake (Connor/Jared Frio woken 48x); wasOut = the home was seen clouded since the take.
+        // mutant: ["home wake: only with the switch","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && homeId != 0 && !homeOut && wasOut;"]
+        // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && wasOut;"]
+        // mutant: ["home wake: only after the home was out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && !homeOut;"]
+        public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut, bool wasOut) { return noPh && on && homeId != 0 && !homeOut && wasOut; }
+        // gap2-rerun7 (claims-tied 12-20: Molly French taken as a visitor from a lot that went out, her own home never out, never woken):
+        // a take from another lot than the home starts as "was out" (the home is not what keeps it held); a take from the home itself
+        // waits for a real out -> in (rerun5 loop guard).
+        // mutant: ["home wake: a take from the home itself counts as out","return homeId != 0 && fromId != homeId;","return homeId != 0;"]
+        public static bool VisitorTake(ulong homeId, ulong fromId) { return homeId != 0 && fromId != homeId; }
+        // gap2-rerun12 (claims-tied rerun11 12-21: Gus Hart taken as a visitor from a lot whose re-cloud was still in flight, woken
+        // the next frame at his home, walked back, and his arrival cancelled the re-cloud: first-arrive-deferred): a visitor take
+        // counts as "was out" only once the lot it was taken from is out (clouded), not at the take.
+        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut;","return visitor;"]
+        public static bool VisitorOut(bool visitor, bool fromOut) { return visitor && fromOut; }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the
@@ -311,6 +330,21 @@ namespace Ts3Fixes
         {
             if (player) return onLot ? 0 : kTieHeading;
             return carried ? kTieCarried : tie;
+        }
+        // gap2-rerun4: one answer for "would a re-cloud take this NPC home" (RcRankNpc pick and the read-only harness op recloud-would);
+        // null = yes. pickOk/pickWhy = RcPickOk (RecloudDecide + object pins, festival venue too); keepers = UdOn and UdKeepers found a
+        // Sim ClearArea keeps (household, selected, unknown scope, pregnant/romance/guest/phone tie).
+        // mutant: ["home: active household refused","if (active) return \"active household\";",""]
+        // mutant: ["home: pick refusal kept","if (!pickOk) return","if (false) return"]
+        // mutant: ["home: keepers refused","if (keepers) return","if (false) return"]
+        public static string HomeRefusal(bool npcHome, bool active, bool clouded, bool pickOk, string pickWhy, bool keepers, string keepRefs)
+        {
+            if (!npcHome) return "not an NPC home";
+            if (active) return "active household";
+            if (clouded) return "already out";
+            if (!pickOk) return pickWhy ?? "refused";
+            if (keepers) return "a household lives here (desim kept: " + keepRefs + ")";
+            return null;
         }
         public static bool RetLoadsHome(bool keep, bool claim) { return keep && claim; }
         // one list entry per pass. rs = RetDecide's answer now (scope first: household, selected, unknown = drop). busy: the home is

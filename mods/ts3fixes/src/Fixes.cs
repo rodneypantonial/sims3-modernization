@@ -2546,6 +2546,7 @@ namespace Ts3Fixes
                 case "farsimsearch": return Instantiator.kFarSimSearch;  // FarSimSearch.cs: a household opportunity search may make one far Sim live
                 case "farsimbuffs": return Instantiator.kFarSimBuffs;  // FarBuff.cs: Sims with plain timed moodlets may go far
                 case "farsimoccult": return Instantiator.kFarSimOccult;  // FarSimWho.cs: ON lets occults and aliens go far
+                case "unloaddesimhomewake": return Instantiator.kUnloadDesimHomeWake;  // FarSimT4.cs Ft4Frame: a held clouding take whose home is in wakes (gap2-rerun4, docs/405 §23), off
                 case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)
                 case "unloaddesimfarblock": return Instantiator.kUnloadDesimFarBlock;  // FarTake.cs UhTick: taken visitors held at home (docs/410 S4); OFF: S4 needs a liveness check (docs/1002 G4)
                 case "householdtargets": return Instantiator.kHouseholdTargets;  // CloudedRecloud.cs HwIdLot, CloudedSaveLoad.cs CslStage, CareerLogic.cs

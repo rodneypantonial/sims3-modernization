@@ -1055,6 +1055,13 @@ def main():
             save_options_orig(ini, forced.decode('latin-1'), st)
             assert json.loads(st.read_text())['orig'] == UNATTENDED_OPTS
             assert restore_options(ini, st) and ini.read_bytes() == forced
+        # ucrt gate: ready at once, after loads, timeout; live Toolhelp read of this (ucrt-linked) python
+        seq = iter([[], ['ntdll.dll'], ['ntdll.dll', 'ucrtbase.dll']])
+        assert wait_for_crt(1, 5, lambda _: next(seq), lambda _: None) >= 0
+        assert wait_for_crt(1, 0, lambda _: ['ntdll.dll'], lambda _: None) == -1
+        assert wait_for_crt(1, 5, lambda _: ['ucrtbase.dll'], lambda _: None) == 0
+        if os.name == 'nt':
+            assert 'ucrtbase.dll' in process_modules(os.getpid()), process_modules(os.getpid())[:8]
         print('self-check ok')
         return
     if args.cmd == 'restore-options':

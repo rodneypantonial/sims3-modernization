@@ -1307,7 +1307,7 @@ namespace Ts3Agent
         // mode realistic (default): the save's own season, weather and moon play out; winter or extreme cold switches to spring
         //   (freezing needs extreme cold), and a full moon closer than min_days_to_full (default 3) moves the moon to first
         //   quarter. Idempotent: profile-world calls it again every 30 s as a guard (min_days_to_full 1 there).
-        // mode fixed: season (summer|fall|winter|spring, default summer), sunny weather for weather_hours (default 48),
+        // mode fixed: season (summer|fall|winter|spring|keep, default summer; keep = no season force), sunny weather for weather_hours (default 48),
         //   moon_phase (0 full .. 7 waning crescent, LunarCycleManager.LunarPhase; default 2 first quarter): identical runs.
         static object TestEnv(Args a)
         {
@@ -1325,8 +1325,12 @@ namespace Ts3Agent
                 else if (fixedMode)
                 {
                     string s = a.Str("season", "summer").ToLowerInvariant();
-                    Season season = EnabledSeason(s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer, r);
-                    Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(season);
+                    // "keep": no ForceRequestSeason, so a clock jump does not restart the season (DaysElapsed; gap2-rerun7 festival)
+                    if (s != "keep")
+                    {
+                        Season season = EnabledSeason(s == "fall" ? Season.Fall : s == "winter" ? Season.Winter : s == "spring" ? Season.Spring : Season.Summer, r);
+                        Sims3.Gameplay.Seasons.SeasonsManager.ForceRequestSeason(season);
+                    }
                     // weather (Weather enum name, default sunny) with intensity (Light/Moderate/Heavy) for rain or snow:
                     // heavy rain = thunderstorm (lightning strikes need Heavy). docs/117 rare-scenario repros.
                     float hours = (float)a.Double("weather_hours", 48);
@@ -1378,6 +1382,7 @@ namespace Ts3Agent
                     }
                 }
                 r["season"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSeason.ToString();
+                r["days_elapsed"] = Math.Round(Sims3.Gameplay.Seasons.SeasonsManager.DaysElapsed, 2);   // days into the current season (festival target, gap2-rerun7)
                 r["weather"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentWeather.ToString();
                 r["temperature"] = Sims3.Gameplay.Seasons.SeasonsManager.Temperature;
                 r["snow_level"] = Sims3.Gameplay.Seasons.SeasonsManager.CurrentSnowLevel.ToString();

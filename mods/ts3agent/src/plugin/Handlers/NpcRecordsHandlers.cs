@@ -29,6 +29,9 @@ namespace Ts3Agent
             List<Vector3> hh = new List<Vector3>();
             Dictionary<ulong, bool> placeholders = new Dictionary<ulong, bool>();   // babies and toddlers EA stands in for with a ChildPlaceholder (their family is out)
             foreach (CaregiverRoutingMonitor.ChildPlaceholder p in Sims3.Gameplay.Queries.GetObjects<CaregiverRoutingMonitor.ChildPlaceholder>()) if (p != null && p.SimDescription != null) placeholders[p.SimDescription.SimDescriptionId] = true;
+            // an EA Sim.Placeholder for this exact Sim on its home lot (far-Sim T4 hold, FarSimT4.cs Ft4Demote, or EA's own dematerialize): positive evidence of a held body
+            Dictionary<ulong, bool> simPh = new Dictionary<ulong, bool>();
+            foreach (Sim.Placeholder p in Sims3.Gameplay.Queries.GetObjects<Sim.Placeholder>()) if (p != null && !p.HasBeenDestroyed && p.SimDescription != null && p.LotCurrent != null && p.LotCurrent == p.SimDescription.LotHome) simPh[p.SimDescription.SimDescriptionId] = true;
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 if (s == null || s.HasBeenDestroyed || s.SimDescription == null) continue;
@@ -47,6 +50,7 @@ namespace Ts3Agent
                     Dictionary<string, object> row = NrRow(h, sd);
                     int b; bodies.TryGetValue(sd.SimDescriptionId, out b);
                     row["child_placeholder"] = placeholders.ContainsKey(sd.SimDescriptionId);
+                    row["sim_placeholder"] = simPh.ContainsKey(sd.SimDescriptionId);
                     row["bodies"] = b;   // Sim objects with this description: 2 = a duplicate
                     row["home_m"] = Math.Round(near);
                     rows.Add(row);

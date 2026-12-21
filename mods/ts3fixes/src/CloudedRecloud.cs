@@ -822,11 +822,30 @@ namespace Ts3Fixes
         // (RecloudDecide refused them); one that does refuses.
         static readonly Dictionary<Sim, long> sRcRouteCancel = new Dictionary<Sim, long>();   // per op (cleared when the op ends)
         static readonly Dictionary<Sim, bool> sRcRouteFaded = new Dictionary<Sim, bool>();
+        // far-claims-tied-1221 (claims-tied 12-20: Connor and Jared Frio taken far from their home, then the re-cloud refused "a Sim a running
+        // situation names routes to the lot" and the home stayed in): before ClearArea the non-household Sims a situation keeps routing to the
+        // lot get EA's cancel (RcRouteClear's cancel path, same record), so the lot clouds. Household, selected and unknown-scope Sims are not
+        // touched: RcRouteClear still refuses them. Gate: unloaddesimfar (UhOn), as the far take. Counter 9590.
+        const int kRcRouteCancelled = 9590;
+        static void RcRouteCancelEarly(Lot lot)
+        {
+            foreach (RcRouter x in sRcRouters)
+            {
+                if (x.S == null || !RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) || sRcRouteCancel.ContainsKey(x.S) || !DhKeeps(x.S)) continue;
+                bool ok = false;
+                try { if (x.S.InteractionQueue != null) { x.S.InteractionQueue.CancelAllInteractions(); ok = true; } } catch (Exception) { }
+                sRcRouteCancel[x.S] = CbNowUs();
+                PatchCounters()[kRcRouteCancelled]++;
+                DiagLine("recloud route-cancel-early lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near") + " scope=npc cancel=" + (ok ? "ea" : "none"));
+            }
+        }
         static string RcRouteClear(Lot lot)
         {
             int wait = 0;
             sRcClearLot = lot.LotId;   // docs/370 �136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
+            bool cross = RtCrossOn() && (RtOurs(lot.LotId) || Cb2Feeding(lot.LotId));   // docs/416 sec. 8, also for the §187 feed op (far-claims-tied rerun9)
+            if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // the feed has no last check: its own fresh scan, same step
             foreach (RcRouter x in sRcRouters)
             {
                 // mutant: ["near-only keeper holds the lot", "if (DhKeeps(x.S)) { if (x.Reach) return", "if (DhKeeps(x.S)) { if (true) return"]
@@ -1453,7 +1472,8 @@ namespace Ts3Fixes
             // RecloudTriggerCore.kSliceUs (yield false ends the sim step) before the census; every RcFacts below reads this walk. Its
             // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
             RcSlicedWalk sw = null; long swGen = 0;
-            if (stepped && RtOurs(id))
+            // docs/370 §187 / rerun7: the born-second-pass feed op slices its walk too (two unsliced ~41k-object household walks per refused attempt before)
+            if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))
             {
                 RcStage("walk-sliced");
                 swGen = RcGen(id);
@@ -1550,6 +1570,7 @@ namespace Ts3Fixes
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
+                    if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";
@@ -2679,6 +2700,13 @@ namespace Ts3Fixes
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
+            if (op.StartsWith("recloud-would:"))   // gap2-rerun4: read only, would the NPC home pick take this lot (agent choose asks per home)
+            {
+                ulong wid; if (!RcParse(op.Substring(14), out wid)) return "recloud: REFUSED bad lot id";
+                string why;
+                try { why = RcHomeRefusal(LotManager.GetLot(wid), Household.ActiveHousehold); } catch (Exception e) { why = "error " + e.GetType().Name; }
+                string wl = "recloud: would lot=0x" + wid.ToString("X16") + (why == null ? " accept" : " refuse " + why); DiagLine(wl); return wl;
+            }
             if (op.StartsWith("recloud-instate:"))   // AW34: read only, where the lot's page-in stands (sweep stall detail)
             {
                 ulong sid; if (!RcParse(op.Substring(16), out sid)) return "recloud: REFUSED bad lot id";
@@ -3013,12 +3041,7 @@ namespace Ts3Fixes
             {
                 if (lot == null || lot.IsWorldLot || lot.Household == null || lot.Household == hh || CbIndex(lot.LotId) >= 0) continue;
                 if (any == 0) any = lot.LotId;
-                try
-                {
-                    if (RcWouldRefuse(lot)) continue;
-                    string kr;
-                    if (UdOn() && UdKeepers(lot, out kr)) continue;   // rc1219-B-bpfar-fold2: ClearArea keeps a Sim there ("a household lives here (desim kept: keep ...)"), the pick refused 3x
-                }
+                try { if (RcHomeRefusal(lot, hh) != null) continue; }   // rc1219-B-bpfar-fold2: ClearArea keeps a Sim there, the pick refused 3x
                 catch (Exception) { continue; }
                 bool far = false;
                 try { far = sFs != null && UnloadDesimCore.HoldStays(FsDistCm(lot.EntryPoint()), UhWakeCm(), kFt4GapCm); } catch (Exception) { }
@@ -3030,6 +3053,18 @@ namespace Ts3Fixes
                 if (sim && simLot == 0) simLot = lot.LotId;
             }
             return farLot != 0 ? farLot : simLot != 0 ? simLot : okLot != 0 ? okLot : any;
+        }
+
+        // RcRankNpc's checks and the harness op recloud-would:<lot> (gap2-rerun4): null = a re-cloud would take this NPC home, else why not.
+        // Keepers are read only when the pick accepts (UdKeepers walks every Sim), as RcRankNpc always did.
+        static string RcHomeRefusal(Lot lot, Household hh)
+        {
+            bool npcHome = lot != null && !lot.IsWorldLot && lot.Household != null;
+            bool active = npcHome && lot.Household == hh, clouded = npcHome && CbIndex(lot.LotId) >= 0;
+            int d; string obj = null; bool pickOk = false;
+            if (npcHome && !active && !clouded) { pickOk = RcPickOk(lot, out d, out obj); if (!pickOk && obj == null) obj = CloudedCore.Name(d); }
+            string kr = ""; bool keep = pickOk && UdOn() && UdKeepers(lot, out kr);
+            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, keep, kr);
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of

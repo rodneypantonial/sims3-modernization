@@ -83,6 +83,8 @@
 // NEVER_LOG: the lines no job may log, checked in every job without a logForbid entry (docs/handoff/save-empty-lot-1212.md); NEVER_UNRECOVERED:
 // the lines no job may log unless the same lot recovers later in that world (a failed queued page-in that came in on a retry).
 // neverLogControl: { "<NEVER_LOG key>": "<why>" } exempts one control job, which must also have that key in logRequire: without the line the control shows nothing and FAILs.
+// neverLogAllow: { "<NEVER_LOG key>": { line, cause, why } } lets one job log a never-allowed line matching `line` only when an earlier
+// line matching `cause` names the same group 1 (the lot): a correct refusal with its cause shown (gap2 festival, docs/handoff/gap2-rerun6-1220.md).
 // apexLogRequire / apexLogForbid: the same two rules over the job's kept -ApexRadiance_LOG.txt copy (this job's lines only, keepApexLogs):
 // Apex switch and version read-back (docs/301); failed rules say "apex log /re/ ...", a missing copy is FAIL UNKNOWN.
 // regexCases: { "<regex>": { match: [line, ...], noMatch: [line, ...] } } (AGENTS.md: every regex tested against real lines): when
@@ -403,6 +405,8 @@ import { repinBoundary } from './repin.ts';
 // mutant: ["a grave without its dead Sim is allowed","'recloud: FAIL refs-lost lot=0x\\\\w+ lost=[1-9]': 0,",""]
 // mutant: ["a control exempts every never-allowed line", "filter(([k]) => !Object.hasOwn(control, k))", "filter(() => !Object.keys(control).length)"]
 // mutant: ["neverLogControl without the required line", "if (!((logRequire ?? {})[k] >= 1))", "if (false)"]
+// mutant: ["neverLogAllow without its cause", "lines.slice(0, i).some(", "lines.some("]
+// mutant: ["neverLogAllow for another lot", "c?.[1] === m[1]", "!!c"]
 // mutant: ["neverLogControl without a reason", "if (typeof why !== 'string' || why.trim().length < 10)", "if (false)"]
 // mutant: ["audit exit override ignored", "process.env.TS3_AUDIT_EXIT !== '0' ? 2", "true ? 2"]
 import { skipFixedGate } from './skip-fixed.ts';
@@ -504,7 +508,7 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 // machine column / jsonl field only off the main machine: main-machine results stay byte-identical (docs/TESTING.md)
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
-type Job = { id: string; neverLogControl?: Record<string, string>; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
+type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow?: Record<string, NeverLogAllow>; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
@@ -547,7 +551,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -821,6 +825,7 @@ export function parseQueue(json: unknown): Job[] {
     for (const k of ['logRequire', 'apexLogRequire'] as const) if (j[k] !== undefined) for (const [re, n] of Object.entries(j[k]!)) { new RegExp(re); if (!(Number.isInteger(n) && n > 0)) throw new Error(`${at}: ${k} "${re}" must map to a positive integer`); }
     for (const k of ['logForbid', 'apexLogForbid'] as const) if (j[k] !== undefined) for (const [re, n] of Object.entries(j[k]!)) { new RegExp(re); if (!(Number.isInteger(n) && n >= 0)) throw new Error(`${at}: ${k} "${re}" must map to an integer >= 0`); }
     if (j.neverLogControl !== undefined) { const bad = neverLogControlBad(j.neverLogControl, j.logRequire); if (bad) throw new Error(`${at}: ${bad}`); }
+    if (j.neverLogAllow !== undefined) { const bad = neverLogAllowBad(j.neverLogAllow); if (bad) throw new Error(`${at}: ${bad}`); }
     if (j.lotTypePair !== undefined) for (const i of j.lotTypePair.eaMissing ?? []) if (!/^0x[0-9A-F]+$/.test(i)) throw new Error(`${at}: lotTypePair.eaMissing "${i}" must be an 0x id (upper-case hex)`);
     checkCheckAt(j.checkAt, j.logRequire, at);
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
@@ -1730,9 +1735,26 @@ export function neverLogControlBad(control: unknown, logRequire: Record<string, 
   }
   return '';
 }
-export function neverLogVerdict(everyLog: string, control: Record<string, string> = {}): string[] {
-  const never = [...logForbidFails(everyLog, Object.fromEntries(Object.entries(NEVER_LOG).filter(([k]) => !Object.hasOwn(control, k)))),
-    ...unrecoveredFails(everyLog, Object.fromEntries(Object.entries(NEVER_UNRECOVERED).filter(([k]) => !Object.hasOwn(control, k))))];
+export type NeverLogAllow = { line: string; cause: string; why: string };
+export function neverLogAllowBad(allow: unknown): string {
+  if (!allow || typeof allow !== 'object' || Array.isArray(allow) || !Object.keys(allow).length) return 'neverLogAllow must be { "<NEVER_LOG key>": { "line", "cause", "why" } }';
+  for (const [k, a] of Object.entries(allow as Record<string, any>)) {
+    if (!Object.hasOwn(NEVER_LOG, k) && !Object.hasOwn(NEVER_UNRECOVERED, k)) return `neverLogAllow "${k}" is no NEVER_LOG key`;
+    if (typeof a?.why !== 'string' || a.why.trim().length < 10) return `neverLogAllow "${k}" needs a reason`;
+    for (const f of ['line', 'cause']) { let g = 0; try { g = new RegExp(`${a[f]}|`).exec('')!.length - 1; } catch { /* g stays 0 */ } if (typeof a[f] !== 'string' || g < 1) return `neverLogAllow "${k}" ${f} must be a regex with group 1 (the lot)`; }
+  }
+  return '';
+}
+// the log without the allowed lines: a `line` match stays unless an earlier `cause` match has the same group 1
+function neverLogAllowed(log: string, a: NeverLogAllow): string {
+  const lines = log.split(/\r?\n/), line = new RegExp(a.line), cause = new RegExp(a.cause);
+  return lines.filter((l, i) => { const m = line.exec(l); return !m || !lines.slice(0, i).some(e => { const c = cause.exec(e); return c?.[1] === m[1]; }); }).join('\n');
+}
+export function neverLogVerdict(everyLog: string, control: Record<string, string> = {}, allow: Record<string, NeverLogAllow> = {}): string[] {
+  const rules = <T,>(o: Record<string, T>, keep: boolean) => Object.fromEntries(Object.entries(o).filter(([k]) => !Object.hasOwn(control, k) && Object.hasOwn(allow, k) === keep));
+  const never = [...logForbidFails(everyLog, rules(NEVER_LOG, false)), ...unrecoveredFails(everyLog, rules(NEVER_UNRECOVERED, false)),
+    ...Object.entries(rules(NEVER_LOG, true)).flatMap(([k, n]) => logForbidFails(neverLogAllowed(everyLog, allow[k]), { [k]: n })),
+    ...Object.entries(rules(NEVER_UNRECOVERED, true)).flatMap(([k, b]) => unrecoveredFails(neverLogAllowed(everyLog, allow[k]), { [k]: b }))];
   return never.length ? [`FAIL: never-allowed log lines: ${never.join('; ')}`] : [];
 }
 // apexLogRequire / apexLogForbid over the kept Apex log: the same rules, failed ones prefixed "apex "
@@ -2450,6 +2472,23 @@ if (values['self-check']) {
     assert.throws(job({ logRequire: { [key]: 1 }, neverLogControl: { [key]: ' ' } }), /needs a reason/);
     assert.throws(job({ logRequire: { [key]: 1 }, neverLogControl: { 'save kept': why } }), /no NEVER_LOG key/);
     assert.throws(job({ logRequire: { [key]: 1 }, neverLogControl: {} }), /neverLogControl must be/);
+    { // neverLogAllow: a lot-limit refusal passes only after a tied-route refusal of the same lot (gap2 festival rerun5, real lines)
+      const lk = 'lot-limit: (?!needed-load )\\S+ lot=0x\\w+ ', lim = (e: string) => `ts3fixes: lot-limit: queued-take-out lot=0x7D6F001A00D62480 ms=61332 limit-ms=60000 end=${e}`;
+      const tied = (lot: string) => `ts3fixes: recloud refused lot=${lot}: a tied Sim routes to the lot: sim=Claire Ursine route=near (retry)`;
+      const al = { [lk]: { line: 'lot-limit: queued-take-out lot=(0x[0-9A-F]{16}) ms=\\d+ limit-ms=60000 end=refused$', cause: 'recloud refused lot=(0x[0-9A-F]{16}): a tied Sim routes to the lot: sim=.+ route=\\S+ \\(retry\\)', why: 'correct refusal: tied NPC route kept the lot 60 s' } };
+      assert.deepEqual(neverLogVerdict(`${tied('0x7D6F001A00D62480')}\r\n${lim('refused')}`, {}, al), []);
+      for (const bad of [`${lim('refused')}\n${tied('0x7D6F001A00D62480')}`, `${tied('0x7D6F001A00D62481')}\n${lim('refused')}`, `${tied('0x7D6F001A00D62480')}\n${lim('finished')}`])
+        assert.equal(neverLogVerdict(bad, {}, al).length, 1, bad);   // cause after it, other lot, other end
+      assert.equal(neverLogVerdict(`${tied('0x7D6F001A00D62480')}\n${lim('refused')}`).length, 1);   // a job without the key
+      assert.equal(neverLogVerdict(`${tied('0x7D6F001A00D62480')}\n${lim('refused')}\n${paged}`, {}, al).length, 1);   // other rules stay
+      assert.equal(neverLogAllowBad(al), '');
+      assert.match(neverLogAllowBad({ [lk]: { ...al[lk], why: '' } }), /needs a reason/);
+      assert.match(neverLogAllowBad({ [lk]: { ...al[lk], cause: 'recloud refused' } }), /cause must be a regex with group 1/);
+      assert.match(neverLogAllowBad({ 'lot-limit': al[lk] }), /no NEVER_LOG key/);
+      const rc = { [al[lk].line]: { match: [lim('refused')], noMatch: [lim('finished')] }, [al[lk].cause]: { match: [tied('0x7D6F001A00D62480')], noMatch: ['ts3fixes: recloud refused lot=0x7D6F001A00D62480: festival notice pending'] } };
+      assert.doesNotThrow(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: rc, run: { soak: { minutes: 1 } } }]));
+      assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', neverLogAllow: al, regexCases: {}, run: { soak: { minutes: 1 } } }]), /no case for/);
+    }
     const cpp = readFileSync(join(import.meta.dirname, '../../native/ts3native/clouded.cpp'), 'utf8');
     const guard = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuard.cs'), 'utf8');
     const guardCore = readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveGuardCore.cs'), 'utf8');
@@ -2457,7 +2496,7 @@ if (values['self-check']) {
     for (const [src, text] of [[recloud, '" is not loaded: the game still holds the script of dropped object'], [guardCore, '"recloud: FAIL page-in short lot=0x" + '], [cpp, 'Log("clouded: save kept paged'], [cpp, 'Log("clouded: identity collisions=%'], [guard, ' doubled=" + '], [guard, ' beside-lost=" + '],
       [guard, '"save-guard: not judged by id lot=0x" + k.Id.ToString("X16") + " found=" + found + " stored=" + k.N + " row=" + row'], [guard, '"save-guard: ERROR lot=0x" + '], [guard, 'e.What = "objects=" + '], [guard, 'e.What = "lost=" + '], [guard, 'e.What = "unreadable'],
       [guardCore, '"recloud: ERROR short page-in not repaired lot=0x" + '], [readFileSync(join(import.meta.dirname, '../../mods/ts3fixes/src/CloudedSaveLoad.cs'), 'utf8'), 'written as their page'], [cpp, 'Log("save-barrier: native net fired']]) assert.ok(src.includes(text), `no longer logged: ${text}`);
-    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}\r?\n  const unjudged = notJudgedLine\(ruleLog\);\r?\n  if \(unjudged\) row\.verdict\.push\(/);
+    assert.match(readFileSync(import.meta.filename, 'utf8'), /\n  for \(const f of neverLogVerdict\(ruleLog, j\.neverLogControl, j\.neverLogAllow\)\) \{ row\.verdict\.push\(f\); row\.pass = false; \}\r?\n  const unjudged = notJudgedLine\(ruleLog\);\r?\n  if \(unjudged\) row\.verdict\.push\(/);
   }
   assert.throws(() => parseQueue([{ id: 'v', asi: 'x', save: 'S', logForbid: { x: -1 }, run: { soak: { minutes: 1 } } }]), /logForbid/);
   { // apexLogRequire / apexLogForbid: logRequire / logForbid rules over the kept Apex log (docs/301 switch read-back)
@@ -5262,7 +5301,7 @@ for (const [n, j] of jobs.entries()) {
     if (!logGone) row.verdict.push(bad.length ? `FAIL: forbidden log lines: ${bad.join('; ')}` : 'PASS: no forbidden log lines');
     if (bad.length) row.pass = false;
   }
-  for (const f of neverLogVerdict(ruleLog, j.neverLogControl)) { row.verdict.push(f); row.pass = false; }
+  for (const f of neverLogVerdict(ruleLog, j.neverLogControl, j.neverLogAllow)) { row.verdict.push(f); row.pass = false; }
   const unjudged = notJudgedLine(ruleLog);
   if (unjudged) row.verdict.push(`REPORT: ${unjudged}`);
   const slots = slotReportLine(ruleLog);

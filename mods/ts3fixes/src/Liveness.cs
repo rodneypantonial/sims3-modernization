@@ -170,16 +170,22 @@ namespace Ts3Fixes
 
         // test-only force ops (LivenessOp floor-force / visit-force): the first idle, not pending T4 record LgT4 would wake that
         // LivenessCore.ForceMay allows (unknown scope = household: no household or no active household refuses).
-        static SimDescription LgForcePick(Household act)
+        // why: on null, the refusal count per filter (gapb-liveness 12-20: a HOLLOW floor-force did not say which filter refused; log only)
+        static SimDescription LgForcePick(Household act, out string why)
         {
+            int notT4 = 0, pending = 0, busy = 0, mayNo = 0;
             foreach (ulong id in sFt4.Ids())
             {
                 int dist;
                 SimDescription d = LgT4(id, out dist);
-                if (d == null || sLg.IsPending(id) || !LgIdle(id)) continue;
+                if (d == null) { notT4++; continue; }
+                if (sLg.IsPending(id)) { pending++; continue; }
+                if (!LgIdle(id)) { busy++; continue; }
                 Sim c = d.CreatedSim;
-                if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) return d;
+                if (LivenessCore.ForceMay(sFt4.Has(id), c != null, IsPlayerDesc(d) || d.Household == act, c != null && c == PlumbBob.SelectedActor, d.Household != null && act != null)) { why = null; return d; }
+                mayNo++;
             }
+            why = "lgT4 " + notT4 + " pending " + pending + " busy " + busy + " forceMay " + mayNo;
             return null;
         }
 
@@ -205,8 +211,11 @@ namespace Ts3Fixes
                     }
             }
             if (to == null) return tag + ": REFUSED no " + (visit ? "household home" : "community lot");
-            SimDescription d = LgForcePick(act);
-            if (d == null) return tag + ": REFUSED no T4 record to arm (t4 " + sFt4.Count + ", viewers " + sFsViewers.Count + ")";
+            string why;
+            SimDescription d = LgForcePick(act, out why);
+            if (d == null) return tag + ": REFUSED no T4 record to arm (t4 " + sFt4.Count + ", viewers " + sFsViewers.Count + "; " + why + ")"
+                // gapb-liveness 12-20: the natural floor / G2 draw may already have taken the idle ones; the repro accepts that as the proof
+                + (visit ? " natural vDraws " + sLg.K[LivenessCore.VDraws] : " natural wakeT4 " + sLg.K[LivenessCore.FWakeT4]);
             ulong id = d.SimDescriptionId;
             long now = SimClock.CurrentTicks;
             string who = " sim=0x" + id.ToString("X16") + " lot=0x" + to.LotId.ToString("X16");
@@ -603,17 +612,23 @@ namespace Ts3Fixes
             if (to == null) return "liveaway: op REFUSED no " + (visit ? "household home" : "community lot near the viewers that EA wants more Sims on");
             List<EventCrowdCore.Cand> l = LaCands(to.GetCenterPosition(), true);
             if (l == null) return "liveaway: op REFUSED held or paced";
+            int nGone = 0, nIn = 0, nHh = 0, nGate = 0; string gate1 = null;   // gap2-rerun7: per-reason skips (diagnostic only)
             foreach (EventCrowdCore.Cand a in l)
             {
                 SimDescription d = SimDescription.Find(a.Id);
-                if (d == null || !CbOut(DsHome(d)) || (visit && (d.Household == act || FsvHhGate(d, to) != null))) continue;
+                if (d == null) { nGone++; continue; }
+                if (!CbOut(DsHome(d))) { nIn++; continue; }
+                if (visit && d.Household == act) { nHh++; continue; }
+                string g = visit ? FsvHhGate(d, to) : null;
+                if (g != null) { nGate++; if (gate1 == null) gate1 = g; continue; }
                 Sim s = LaBring(d, to, visit ? LivenessCore.AVisit : LivenessCore.AVenue, false, Vector3.Invalid);
                 if (s == null) return "liveaway: op REFUSED no hidden spot or no budget (candidates " + l.Count + ")";
                 if (visit) { sLg.K[LivenessCore.VWakes]++; sLg.Visited(a.Id, SimClock.CurrentTicks); } else sLg.Woke(a.Id, SimClock.CurrentTicks);
                 LaPush(s, to, visit ? LivenessCore.VPush : LivenessCore.FPush, visit ? LivenessCore.VPushNo : LivenessCore.FPushNo);
                 return "liveaway: op ok candidates " + l.Count + " | " + sLaLast;
             }
-            return "liveaway: op REFUSED no candidate whose home is out (candidates " + l.Count + ")";
+            return "liveaway: op REFUSED no candidate whose home is out (candidates " + l.Count + " gone " + nGone + " home-in " + nIn
+                + " household " + nHh + " gate " + nGate + (gate1 != null ? " first-gate=" + gate1 : "") + ")";
         }
 
         // G5: the Social Clubs ids, by reflection (no compile dependency). Shape [verified in the mod's decompiled source,

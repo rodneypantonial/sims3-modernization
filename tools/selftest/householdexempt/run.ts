@@ -142,6 +142,9 @@ const SHAPES: [string, string][] = [
   ['CloudedSecondMark.cs', 'if (CloudedCore.RowHonouredAtLoad(pass, false)) { skOther++; continue; }'],
   ['CloudedSecondMark.cs', 'due = CloudedCore.SecondFeedDue(RecloudOn(), sCb2Feed.Count > 0, sRcJob != null, hh != null, GameStates.IsLiveState, sSaveBarrier || SaveInProgress());'],
   ['CloudedSecondMark.cs', 'string r = RcHarness("recloud:0x" + id.ToString("X16"));'],
+  // rerun7: the feed op is marked before its first drive and RcOutIter asks the core which ops slice their walk
+  ['CloudedSecondMark.cs', 'sCb2FeedLot = id;   // set before the op'],
+  ['CloudedRecloud.cs', 'if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))'],
   ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
 ];
 const srcN: Record<string, string> = {};
@@ -302,6 +305,8 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'second feed: household unknown', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && !jobBusy && live && !saving;'],
   ['CloudedCore.cs', 'second feed: over a running re-cloud op', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return recloudOn && candidates && householdKnown && live && !saving;'],
   ['CloudedCore.cs', 'second feed: re-cloud off', 'return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;', 'return candidates && !jobBusy && householdKnown && live && !saving;'],
+  ['CloudedCore.cs', 'recloud walk: feed op walks unsliced (pre-rerun7 lot-limit)', 'return stepped && (trigger || feed);', 'return stepped && trigger;'],
+  ['CloudedCore.cs', 'recloud walk: one-call op sliced', 'return stepped && (trigger || feed);', 'return trigger || feed;'],
   ['CloudedCore.cs', 'second: due on another world epoch', 'return on && pending && sameEpoch && householdKnown && homeSet && live && !saving;', 'return on && pending && householdKnown && homeSet && live && !saving;'],
   // docs/370 sec. 216 homes at load
   ['CloudedHomesCore.cs', 'homes: switch ignored (gate on while off)', 'if (!on) return CloudedCore.MarkHomeGate(r, householdKnown, homeCapable, travelHome, householdLot);', ''],

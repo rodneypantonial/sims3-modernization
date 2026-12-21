@@ -388,6 +388,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
     <kUnloadDesimFarWake value="True" />
+    <kUnloadDesimHomeWake value="False" />
     <kUnloadDesimFarBlock value="False" />
     <kHouseholdTargets value="True" />
     <kCloudedSaveLoadNpc value="True" />

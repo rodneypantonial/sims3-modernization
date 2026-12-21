@@ -10614,3 +10614,22 @@ Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.c
 - [inferred] The picker of the 1219 census dropped the children of skipped parents at load (their create fails without the parent): seen as census differs; the `pickold` arm of queue clouding-recskip-reconcile-1220 proves it (expects `recskip: orphan` lines).
 - [inferred] A record dead in a vanilla load stays dead; the vanilla-dead list is taken at the measuring load, so a play delete before the first managed census could be resurrected (pre-mortem, handoff).
 - [verified] Above 2048 lots a lot past the reconcile table is not judged: it logs `save-unchecked` (code read, clouded-recskip.inl RkReconcileLot).
+## 872. gap2 rerun5: claims-tied control refused near a household Sim (2026-12-20, docs/405 §24; built, NOT RUN)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-872-1 | 405 §24 | The rerun4 claims-tied control (lot ...2890) was refused `near a household Sim` because a household Sim (Nick, Vita or Holly Alto, autonomy off) moved within 250 m of the lot, likely the Monday 06:00 work/school carpool; the guard (CldNear, CloudedCensus.cs:50/398) is correct | farnpc accepted ...2890 at 02:37:26 (kHouseholdNear passed), control refused at 02:38:01; household positions cut in the queue log line, so who moved is unknown | gap2-claims-tied rerun5 (clock Saturday 06:00, household_where step 21, control maxS 180) | control takes ...2890 with no `near a household Sim` refusal | refused again with household_where showing no household Sim within 250 m | inferred |
+
+## 871. Held far Sim without placeholder and its home page-in (2026-12-20, docs/405 §23; built, NOT RUN)
+
+| Id | Doc | Claim | Evidence so far | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-871-1 | 405 §23 | A clouding far take (no placeholder, `sUhNoPh`) held while its home pages back in is never woken by that page-in; only approach (clouding radius) or an EA alarm wake it, so the record stays without a Sim | [verified] job log claims-tied (rerun3): far-take/far-held of Gobias Koffi, home re-clouded then `pagein must-load`, no wake line, ledger `record but no Sim`; [verified] read FarSimT4.cs Ft4Frame (wake only from MustWake distance/alarm) | gap2-claims-tied with `unloaddesimhomewake=1` | counter 9584 > 0, `far-wake-home` line, ledger check as expected | 9584 stays 0 or the ledger still shows `record but no Sim` | inferred (fix not yet run) |
+| I-871-2 | 405 §23 | The far-away forced homes empty because a must-load page-in (a Sim refers to the lot) brings them back before the gate is read | rerun2 log: `guard act=flush entry=E3`, `native begin -7`, `paged back in` per home | gap2-far-away rerun4 (gate read at once, homes re-asked before the brings) | >= 3 NPCs away with a home out | set empty again with `must-load` lines | inferred |
+
+## 870. gapb2 rerun3: far-Sim T4 placeholders in the NPC ledger (2026-12-20, docs/handoff/gapb2-rerun3-1220.md; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-870-1 | handoff gapb2-rerun3-1220 §1 | `Queries.GetObjects<Sim.Placeholder>()` returns the placeholders Ft4Demote creates for far-Sim T4 holds, so the agent's npc_records `sim_placeholder` flag sees the three homeskeep NPCs | Sim.Placeholder is a GameObject; Ft4 reads `p.LotCurrent` (mods/ts3fixes/src/FarSimT4.cs); the agent build compiles | queue clouding-gap-b2-rerun3-1220 job gapb2-homeskeep step 32 | step 32 reads `placeholder: true` for the held names | step 32 FAILs with no placeholder for a name the ts3native log shows as `farcareer: detach` | inferred |
+| I-870-2 | handoff gapb2-rerun3-1220 §2 | generic-decay `catchupplace:chocolatespoil` answers `tried=0` because ChocolateFountain is a Store object (type only in Sims3StoreObjects.dll) that is not installed on the EA laptop, so no catalog product name holds "chocolate" | string grep of the EA 1.69 assemblies: ChocolateFountain only in Sims3StoreObjects.dll; CpPlace counts only name hits (CloudedCatchUpCoop.cs) | a machine with the Store set installed | `created=ChocolateFountain` there | `tried=0` with the set installed | inferred |

@@ -8,7 +8,8 @@
 //   {action:"who", who, job, sim}     a kept save without a ledger: each named resident exists, job matches, sim: has a Sim
 //   {action:"report", name}           the differences, never a failure
 //   {action:"check", name}            after the load and page-ins: every held NPC has a Sim, every resident reads back the same
-//                                     (args.skip: fields not compared, e.g. age_days over a trip; sim = an NPC may still have no Sim, clouding holds it)
+//                                     (args.skip: fields not compared, e.g. age_days over a trip; sim = an NPC may still have no Sim, clouding holds it;
+//                                     args.placeholder: an NPC with no Sim but its own Sim.Placeholder on its home lot (far-Sim T4) passes, noted)
 //   {action:"fade-save", name, fade, doom, save}   the agent's desim_save: doom NPCs destroyed but not disposed, fade NPCs fading out, then the
 //                                     save in the same step; both kinds go in the ledger as held; none of either = FAIL
 //   {action:"timed-save", save} / {action:"fade", fade}   one half of it: save_ms, or NPCs faded out (the cost job);
@@ -37,6 +38,8 @@
 // Needs are only reported (a held Sim's needs move as it lives on).
 // mutant: ["household Sim counted as held","r => !r.active && !r.sim && l.marked[key(r)]","r => !r.sim && l.marked[key(r)]"]
 // mutant: ["hollow hold passes","return l.held.length < Math.max(1, minHeld) ?","return false ?"]
+// mutant: ["T4 placeholder accepted without evidence","placeholder && a.sim_placeholder === true) notes.push","placeholder) notes.push"]
+// mutant: ["T4 placeholder accepted without the allowance","placeholder && a.sim_placeholder === true) notes.push","a.sim_placeholder === true) notes.push"]
 // mutant: ["lost record passes","if (!a) { out.push(`${who}: record lost`); continue; }","if (!a) continue;"]
 // mutant: ["held NPC without a Sim passes","const mustBeIn = held.has(key(b)) || b.sim;","const mustBeIn = b.sim;"]
 // mutant: ["relationship drift passes","if (!w || s !== s2 || Math.abs(+n - +n2) > 5)","if (!w || s !== s2)"]
@@ -70,7 +73,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
+export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; sim_placeholder?: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
 export type Ledger = { marked: Record<string, Row>; saved?: Row[]; held?: string[] };
 const key = (r: Row) => String(r.id);
 
@@ -101,7 +104,9 @@ export function returnsFails(line: string, a: { min?: number; all?: boolean; min
   if (n('homes-kept') < (a.minKept ?? 0)) out.push(`hollow: homes-kept ${n('homes-kept')}, want ${a.minKept}`);
   return out;
 }
-export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = []): string[] {
+// placeholder: a held NPC with an EA Sim.Placeholder for its own id on its home lot (agent sim_placeholder: far-Sim T4 hold) counts as present, noted;
+// only with that positive evidence, never a blanket pass. A later check without it (after a save, whose flush rebuilds T4 holds) proves they come back.
+export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string[] = [], placeholder = false): string[] {
   if (!l.saved?.length || !l.held?.length) return ['hollow: no held NPC in the ledger'];
   if (!rows.length) return ['hollow: no resident read back'];
   if (noBodies(rows).length) return noBodies(rows);
@@ -112,6 +117,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     if (!a) { out.push(`${who}: record lost`); continue; }
     const mustBeIn = held.has(key(b)) || b.sim;
     if (mustBeIn && !a.sim && a.child_placeholder) notes.push(`${who}: no body, EA's ChildPlaceholder stands in (a baby or toddler whose family is out)`);
+    else if (mustBeIn && !a.sim && placeholder && a.sim_placeholder === true) notes.push(`${who}: no body, a Sim.Placeholder on its home lot holds it (far-Sim T4)`);
     else if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
@@ -363,7 +369,7 @@ export async function npcLedger(args: any, ag: Ag, dir: string): Promise<{ ok: b
       console.log(`npc_ledger returns: ${line}`);
       return e.length ? { ok: false, error: `${e.join('; ')}: ${line}` } : { ok: true, result: line };
     }
-    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes, args.skip), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0, ${liveLine(rows)}${need}` }; }
+    if (args.action === 'check') { const notes: string[] = [], e = check(l, rows, notes, args.skip, args.placeholder === true), need = notes.length ? `; needs moved (report only): ${notes.join('; ')}`.slice(0, 1000) : ''; return e.length ? { ok: false, error: `${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) + need } : { ok: true, result: `same: ${rows.length} residents, held ${l.held!.length}, missing 0, ${liveLine(rows)}${need}` }; }
     if (args.action === 'report') { const e = check(l, rows); return { ok: true, result: `report: ${e.length} difference(s): ${e.join('; ')}`.slice(0, 3000) }; }
     if (args.action === 'homes-in') return { ok: true, result: `homes-in: ${await pageIn(ag, homesToPageIn(l, rows))}` };
     const why = args.action === 'save' ? hold(l, rows, args.minHeld ?? 1) || (args.minHomeM ? homeFar(l, rows, args.minHomeM) : '') : args.action === 'mark' ? (mark(l, rows), '') : `unknown action ${args.action}`;
@@ -396,6 +402,14 @@ if (import.meta.main && process.argv[2] === '--self-check') {
   { const nt: string[] = [], rows = [R('a'), R('b', { sim: false, child_placeholder: true }), R('hh', { active: true })];
     assert.deepEqual(check(led(), rows, nt), [], 'a placeholder stands in for the body'); assert.match(nt.join(), /b \(npc\): no body, EA's ChildPlaceholder/);
     assert.match(check(led(), [R('a'), R('b', { sim: false, child_placeholder: false }), R('hh', { active: true })])[0], /b \(npc\): record but no Sim/, 'no body and no placeholder stays a FAIL'); }
+  { // far-Sim T4 hold (gapb2-homeskeep 2026-12-19, real line "Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0"): pass only with placeholder: true and the Sim's own Sim.Placeholder
+    const t4 = (x: Partial<Row>) => [R('a'), R('b'), R('Leighton Sekemoto', { sim: false, home: '6C11001B58EF05C0', ...x }), R('hh', { active: true })];
+    const l = (): Ledger => { const z = led(); const L = R('Leighton Sekemoto', { home: '6C11001B58EF05C0' }); mark(z, [L]); z.saved!.push(L); return z; }, nt: string[] = [];
+    assert.deepEqual(check(l(), t4({ sim_placeholder: true }), nt, [], true), [], 'a T4 placeholder for this Sim stands in, with the allowance');
+    assert.match(nt.join(), /Leighton Sekemoto \(npc\): no body, a Sim\.Placeholder on its home lot holds it/);
+    assert.deepEqual(check(l(), t4({ sim_placeholder: true })), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'no allowance: the second check still fails a held Sim');
+    assert.deepEqual(check(l(), t4({ sim_placeholder: false }), [], [], true), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'no placeholder for this Sim: never a blanket pass');
+    assert.deepEqual(check(l(), t4({}), [], [], true), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'an agent without sim_placeholder: FAIL'); }
   { // the step itself: a fake agent, one clouded home that pages in at the second ask
     const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcl-'));
     let rows = [R('a', { home: 'F' }), R('b', { home: 'A' })], clouded = 1;

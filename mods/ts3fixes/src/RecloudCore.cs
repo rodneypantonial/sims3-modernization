@@ -923,6 +923,9 @@ namespace Ts3Fixes
             if (sinceCancelUs < kRtCeilingUs) return kRtWait;
             return reach ? kRtFade : kRtClear;
         }
+        // far-claims-tied-1221 (Rodney 2026-12-21): a non-household Sim whose running situation names a route to the lot has the route cancelled
+        // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
+        public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
         // rc1219: the lot a single-lot job "recloud:0x<id>" names (0 = a list, kind or NPC op); the queued-take-out limit line names it
         public static ulong JobLot(string op) { ulong id; return op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && op.IndexOf(',') < 0 && ulong.TryParse(op.Substring(10), System.Globalization.NumberStyles.HexNumber, null, out id) ? id : 0UL; }
         public static long RetryGapUs(long waitedUs) { long g = waitedUs / 8; return g < kRetryGapMinUs ? kRetryGapMinUs : g > kRetryGapMaxUs ? kRetryGapMaxUs : g; }
@@ -1061,3 +1064,5 @@ namespace Ts3Fixes
 // mutant: ["U1 future hold credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs <= 0) return t0;"]
 // mutant: ["U1 no-hold start credited","if (heldSinceUs <= 0 || heldSinceUs >= nowUs) return t0;","if (heldSinceUs >= nowUs) return t0;"]
 // mutant: ["U1 cap off by one","return t0 + (credit > kHoldCreditUs ? kHoldCreditUs : credit);","return t0 + (credit >= kHoldCreditUs ? kHoldCreditUs - 1 : credit);"]
+// mutant: ["route cancel hits household Sims","return on && !household; }","return on; }"]
+// mutant: ["route cancel off","return on && !household; }","return false; }"]

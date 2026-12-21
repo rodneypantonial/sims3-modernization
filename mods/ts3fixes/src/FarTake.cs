@@ -44,6 +44,8 @@ namespace Ts3Fixes
         static readonly List<UhTake> sUhTakes = new List<UhTake>();
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
+        static readonly Dictionary<ulong, bool> sUhHomeOut = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib/System   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
+        static readonly Dictionary<ulong, ulong> sUhFrom = new Dictionary<ulong, ulong>();   // gap2-rerun12: held visitor takes -> the lot taken from (counts as out once that lot is out)
 
         static bool UhOn() { return UhGate() == 0; }
 
@@ -85,7 +87,7 @@ namespace Ts3Fixes
 
         // docs/410 S3-S6 counters [6275-6278]: clouding takes woken on the clouding radius / taken visitors held at home (S4) /
         // NPC homes put on the save's defer list / residents of an out home held far at load (docs/370 §10.2)
-        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278;
+        const int kUhWakeCld = 6275, kUhAtHome = 6276, kUhNpcListed = 6277, kUhLoadHeld = 6278, kUhWakeHome = 9584, kUhWakeHomeNoOut = 9587;   // 9584: fixes-9584 (gap2-rerun4); 9587: fixes-9587 (gap2-rerun5, home never seen out)
         const int kUhCldCm = (int)(kCldFarM * 100f);
         // docs/410 S3: the wake radius of a clouding take (no placeholder): the clouding radius with unloaddesimfarwake, else R_far
         static int UhWakeCm() { return UD.WakeCm(true, ShortcutOn("unloaddesimfarwake"), sFs.C.FarRadiusCm, kUhCldCm); }
@@ -215,6 +217,7 @@ namespace Ts3Fixes
                         ulong from = t.L != null ? t.L.LotId : t.Lot;
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
+                        if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;   // gap2-rerun7/12: unloaddesimhomewake may wake it once the take lot is out and its home is in
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);
@@ -234,6 +237,8 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
+            sUhHomeOut.Clear();
+            sUhFrom.Clear();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }
@@ -293,6 +298,7 @@ namespace Ts3Fixes
         // eligible unseen NPC whose home is another lot is moved onto the same lot (a visitor: unloaddesimfarblock holds it at its home); farview points the
         // camera at that lot (the approach that wakes a held clouding take on the 250 m radius, unloaddesimfarwake).
         static ulong sUhViewLot;
+        const int kUhVisitTries = 8;   // each try walks the household refs once (~0.25 s, run 12-19)
         // farnpc takes only a home UD.PlaceHomeOk accepts (an NPC home RcPickOk accepts; never the player's or an unknown-scope one); null = ok, else why
         static string UhHomeRefusal(Lot lot)
         {
@@ -306,24 +312,60 @@ namespace Ts3Fixes
             }
             catch (Exception e) { return "unknown scope: " + e.GetType().Name; }
         }
+        const int kUhHomeTries = 3;   // gapb-farwake 12-20: homes the resident placement may spoil before the visitor step gives up
         static string UhPlaceNpcVisit()
         {
-            string r = UhPlaceNpc();
-            Lot lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
-            if (lot == null) return r;
+            // gapb-farwake 12-20 (rerun3): all 9 visitors were refused for one lot-level reason (a role, situation or service refers to
+            // the lot) [inferred: the resident placement made it]. Ask the home again right after UhPlaceNpc, before any visitor; a home
+            // it refuses is left (RcRankNpc skips it now) and the next NPC home is prepared, bounded. Guards (UhHomeRefusal, UhEligible,
+            // TownieUnseen) unchanged.
+            string r = null, homes = "";
+            Lot lot = null;
+            for (int h = 0; h < kUhHomeTries && lot == null; h++)
+            {
+                r = UhPlaceNpc();
+                lot = sRcNpcPrepared == 0 ? null : LotManager.GetLot(sRcNpcPrepared);
+                if (lot == null) return r + homes;
+                string pre = UhHomeRefusal(lot);
+                if (pre == null) break;
+                homes += " [resident placement refused (" + pre + ") " + r + "]";
+                sRcNpcPrepared = 0;
+                lot = null;
+            }
+            if (lot == null) return "clouded-desim: farnpc resident placement refused on " + kUhHomeTries + " homes" + homes;
             sUhViewLot = lot.LotId;
+            Dictionary<string, int> why = new Dictionary<string, int>();
+            int tries = 0;
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 Lot home = null;
                 try { home = s.SimDescription.LotHome; } catch (Exception) { }
                 if (!UhEligible(s) || s.LotCurrent == lot || home == null || home == lot || !TownieUnseen(s, null)) continue;
+                if (tries >= kUhVisitTries) break;
+                tries++;
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                Vector3 was = s.Position;
                 s.SetPosition(lot.EntryPoint());
                 string after = UhHomeRefusal(lot);   // the re-cloud asks the same facts later: a refusal now is HOLLOW here, with its reason
-                if (after != null) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after visitor=" + s.FullName + " (" + after + ")";
-                return r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                if (after == null)
+                {
+                    string ok = r + " visitor=" + s.FullName + " home=0x" + home.LotId.ToString("X16") + " on=" + (s.LotCurrent == lot);
+                    if (homes.Length > 0 || why.Count > 0) DiagLine("farnpc-visit: " + ok + homes + " refused before:" + UhWhy(why));
+                    return ok;
+                }
+                // gapb-farwake 12-19: a visitor the household walk reaches (e.g. a household Sim's relation) makes the lot "a household
+                // lives here"; put it back and try the next unseen NPC
+                int n; why.TryGetValue(after, out n); why[after] = n + 1;
+                s.SetPosition(was);
             }
-            return r + " visitor=none";
+            if (tries > 0) return "clouded-desim: farnpc lot=0x" + lot.LotId.ToString("X16") + " none accepted after " + tries + " visitors:" + UhWhy(why) + "; placement: " + r + homes;
+            return r + " visitor=none" + homes;
+        }
+        static string UhWhy(Dictionary<string, int> why)
+        {
+            string t = "";
+            foreach (KeyValuePair<string, int> e in why) t += " " + e.Key + " x" + e.Value;
+            return t;
         }
         static string UhWakeView()
         {
@@ -484,7 +526,7 @@ namespace Ts3Fixes
                 + " refused scope=" + sUhN[UhRefScope] + " excl=" + sUhN[UhRefExcl] + " age-career=" + sUhN[UhRefAge] + " seen=" + sUhN[UhRefSeen]
                 + " timeouts=" + sUhN[UhTimeout] + " cancels=" + sUhN[UhCancel] + " confirms=" + sUhN[UhConfirm] + " must0=" + sUhN[UhMust0] + " errors=" + sUhN[UhErrors]
                 + " inflight=" + sUhTakes.Count + " ordered=" + sUhOrdered + " order-bad=" + sUhOrderBad
-                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld]
+                + " farfirst=" + ShortcutOn("farfirst") + " wake-cld=" + ShortcutOn("unloaddesimfarwake") + "/" + PatchCounters()[kUhWakeCld] + " wake-home=" + ShortcutOn("unloaddesimhomewake") + "/" + PatchCounters()[kUhWakeHome] + "/noout" + PatchCounters()[kUhWakeHomeNoOut]
                 + " at-home=" + ShortcutOn("unloaddesimfarblock") + "/" + PatchCounters()[kUhAtHome]
                 + " npc-homes=" + ShortcutOn("cloudedsaveloadnpc") + " listed=" + PatchCounters()[kUhNpcListed] + " load-held=" + PatchCounters()[kUhLoadHeld];
             CbDiag(r);
@@ -500,7 +542,7 @@ namespace Ts3Fixes
         // The "settings on" line of UserDiag.cs shows tunables only: farsim, farsimt3, farsimt4, farsimoneinst have none.
         static readonly string[][] sUhSw = {
             new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
-            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
+            new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
                 "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
                 "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };

@@ -183,8 +183,27 @@ namespace Ts3Fixes
         static int MgObjects(int entry, IGameObject a, IGameObject b)
         {
             if (sFpoId == 0) return ModGuardCore.kVanilla;
-            try { if (ModGuardCore.Dying(sMgDying, a != null ? a.ObjectId.Value : 0, b != null ? b.ObjectId.Value : 0)) return ModGuardCore.kVanilla; ulong lot = MgTarget(a, b); return lot != 0 ? MgGuard(entry, lot) : ModGuardCore.kVanilla; }
+            try
+            {
+                if (ModGuardCore.Dying(sMgDying, a != null ? a.ObjectId.Value : 0, b != null ? b.ObjectId.Value : 0)) return ModGuardCore.kVanilla;
+                ulong lot = MgTarget(a, b);
+                if (lot == 0) return ModGuardCore.kVanilla;
+                // an owner's Dispose our own drop caused (e.g. a harvest plant unparenting its fruit at the next ScriptTick) is part of the drop,
+                // like the E5 own-cascade (9578): no flush, else every re-cloud of a lot with such an owner cancels (gapb2-generic-decay, guard-E3)
+                if (MgOwnCascade(a) || MgOwnCascade(b)) { PatchCounters()[9579]++; return ModGuardCore.kVanilla; }
+                int act = MgGuard(entry, lot);
+                if (act != ModGuardCore.kVanilla && sMgLines < 64)
+                    DiagLine("recloud: guard obj entry=E" + entry + " a=" + (a != null ? a.GetType().Name : "-") + " b=" + (b != null ? b.GetType().Name : "-")
+                        + " noted=" + (MgNoted(a) ? 1 : 0) + (MgNoted(b) ? 1 : 0) + " caller=" + MgCaller());
+                return act;
+            }
             catch (Exception) { return ModGuardCore.kVanilla; }
+        }
+        static bool MgNoted(IGameObject o) { return o != null && sFpoOwn.ContainsKey(o.ObjectId.Value); }
+        static bool MgOwnCascade(IGameObject o)
+        {
+            List<Type> own;
+            return o != null && sFpoOwn.TryGetValue(o.ObjectId.Value, out own) && ModGuardCore.OwnCascade(true, FpoDisposeOnStack(own));
         }
         static void MgLot(int entry, Lot lot)
         {

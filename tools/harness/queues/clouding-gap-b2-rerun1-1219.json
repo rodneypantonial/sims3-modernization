@@ -1,7 +1,7 @@
 {
   "note": "Gap B2 rerun 1 (2026-12-19): jobs gapb2-homeskeep + gapb2-generic-decay only, lane gapb2-homeskeep-decay-1219. Package gapb-rerun2-1219-ea169 (sha 5e16d6cd, FpIdle fix); harness fixes: npc-ledger lost Stranger 0 relationship passes, generic-decay repro retries a guard-cancelled re-cloud. Other pins as clouding-gap-b2-1219. Gap tests B2 (2026-12-19): OFF-by-default clouding switches, EA 1.69 pins clouding-gaps-lenovo-1219-ea169 (asi and ini rc1219d-fold-1219-ea169). Jobs: HomesKeepOccupied, Generic decay/processes (catchupplace test op; the producers job has its own queue, branch test/clouding-b2-producers-1219), RecordSkip, HomesAtLoad. The repros set and read back their switches at run time. Correctness only, rewind off.",
   "agentPackage": "game-copy/ts3agent.package.clouding-gaps-lenovo-1219-ea169",
-  "gateBranch": "test/clouding-gaps-lenovo-1219",
+  "gateBranch": "bugfix/gapb2-homeskeep-decay-1219",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {

@@ -68,6 +68,9 @@ const shape: [string, boolean][] = [
   ['rebuild: reset per world', ud.includes('DrReset(); FrbReset();') && frb.includes('sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length);')],
   ['claim wake: scope, dead, odd, away through ClaimWakes before Instantiate', /if \(!UD\.ClaimWakes\(d\.CreatedSim != null, GameStates\.IsGameShuttingDown \|\| GameStates\.IsWorldShuttingDown, DrReturnable\(d\), home != null && UdAway\(d, home\)\)\) return;[\s\S]*?s = d\.Instantiate\(at\);/.test(frb)],
   ['claim wake: switch and claims asked first', frb.includes('static bool ClwAny() { return sDs.Count != 0 && ShortcutOn("clouddesimwake") && UdOn(); }') && frb.includes('if (!ClwHas(d)) return;')],
+  ['gap2-rerun12: a visitor take waits for its take lot to be out, then the home-in wake', ft.includes('if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;')
+    && t4.includes('if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }')
+    && !ft.includes('sUhHomeOut[t.Id] = true') && ft.includes('sUhFrom.Clear();') && t4.includes('sUhHomeOut.Remove(id); sUhFrom.Remove(id);')],
   ['claim wake: reached from the far hooks', t4.includes('if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }') && t4.includes('(owner == d && ClwHas(d))') && fhs.includes('sFt4.Count != 0 || ClwAny(); }') && fhs.includes('(sFt4.Count != 0 || ClwAny())) Ft4DueNote(o, t);')],
   ['claim wake: elder back, scope first', frb.includes('if (!ShortcutOn("clouddesimwake") || IsPlayerDesc(d) || !d.Elder') && ds.includes('ClwElder(d);')],
   ['tied: switch first, no household or an error = tied', /static int UdTieWhy\(Sim s\)\s*\{\s*if \(!ShortcutOn\("clouddesimtied"\) \|\| !UdOn\(\)\) return 0;[\s\S]*?if \(d == null \|\| hh == null\) return UD\.kTieUnknown;\s*return UD\.TieWhy\(d\.IsPregnant, TieRomance\(d\), TieGuest\(s, d, hh\), TiePhone\(hh\)\);\s*\}\s*catch \(Exception\) \{ return UD\.kTieUnknown; \}/.test(frb)],
@@ -310,6 +313,12 @@ if (process.argv.includes('--mutate')) {
     ['hold at load: switch', '&& on && gateOpen && ageCareerOk;', '&& gateOpen && ageCareerOk;', 'core'],
     ['hold at load: gate', '&& on && gateOpen && ageCareerOk;', '&& on && ageCareerOk;', 'core'],
     ['hold at load: age/career', '&& on && gateOpen && ageCareerOk;', '&& on && gateOpen;', 'core'],
+    ['home wake: only with the switch', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && homeId != 0 && !homeOut && wasOut; }', 'core'],
+    ['home wake: not while the home is out', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && on && homeId != 0 && wasOut; }', 'core'],
+    ['home wake: only after the home was out', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && on && homeId != 0 && !homeOut; }', 'core'],
+    ['home: active household refused', '            if (active) return "active household";\n', '', 'core'],
+    ['home: pick refusal kept', 'if (!pickOk) return pickWhy', 'if (false) return pickWhy', 'core'],
+    ['home: keepers refused', 'if (keepers) return "a household', 'if (false) return "a household', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;
