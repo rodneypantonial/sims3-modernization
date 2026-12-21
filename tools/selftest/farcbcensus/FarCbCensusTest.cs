@@ -24,6 +24,9 @@ static class FarCbCensusTest
         Check(FarCbCensusCore.NoSim("Occupation.RegularWorkDayTwoHourBeforeStartAlarmHandler", true), "school: two hours before");
         Check(FarCbCensusCore.NoSim("Career.RegularWorkDayStartAlarmHandler", true), "school: start");
         Check(FarCbCensusCore.NoSim("Career.RegularWorkDayEndAlarmHandler", true), "school: end");
+        Check(FarCbCensusCore.NoSim("School.RegularWorkDayStartAlarmHandler", true) && FarCbCensusCore.NoSim("School.RegularWorkDayEndAlarmHandler", true)
+            && FarCbCensusCore.NoSim("School.RegularWorkDayTwoHourBeforeStartAlarmHandler", true), "school: School's own overrides (ldvirtftn)");
+        Check(!FarCbCensusCore.NoSim("School.RegularWorkDayStartAlarmHandler", false), "School name without a School owner wakes");
         Check(!FarCbCensusCore.NoSim("Career.RegularWorkDayStartAlarmHandler", false), "a job's start handler wakes");
         Check(!FarCbCensusCore.NoSim("Career.RegularWorkDayEndAlarmHandler", false), "a job's end handler wakes");
         Check(!FarCbCensusCore.NoSim("Occupation.RegularWorkDayTwoHourBeforeStartAlarmHandler", false), "a job's two hours before wakes");

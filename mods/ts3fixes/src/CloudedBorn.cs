@@ -2907,7 +2907,8 @@ namespace Ts3Fixes
             if (op != null && op.StartsWith("masterpush:")) return MrpOp(op);   // docs/370 §166 (CloudedMasterPush.cs; also with born off)
             if (op != null && op.StartsWith("festival-")) return FlHarness(op);   // docs/370 §164
             if (op != null && op.StartsWith("destroygate-probe:")) return DgProbe(op.Substring(18));   // docs/405 §26: test-only, switch dgprobetest
-            if (op == "farcensus") return UhCensus();   // far smoke: far share of the town and the reasons, read only (also with born off)
+            if (op == "farcensus") return UhCensus();
+            if (op == "farcbcensus") return FcbCensus();   // docs/1041 §16 census, read only, switch farcost (FarCbCensus.cs)   // far smoke: far share of the town and the reasons, read only (also with born off)
             int n = CbCount();
             if (n < 0) return "cloudedborn: REFUSED native born not live";
             // re-cloud on demand (docs/370 §75, CloudedRecloud.cs): recloud[:<hex id>], recloud-in[:<hex id>], recloud-spawn, recloud-status

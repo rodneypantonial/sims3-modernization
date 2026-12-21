@@ -23,15 +23,18 @@ namespace Ts3Fixes
 
         public static double Mean(double sum, int n) { return n <= 0 ? 0 : sum / n; }
 
-        // Fire-without-Sim list (docs/1041 B4, C1), exact names as the delegate reports them on EA 1.69 [verified IL]:
-        // LawEnforcement.ReportsCallback, and School's three work-day handlers, which School inherits from
-        // Occupation / Career (School and SchoolElementary override none of them), so they count only with a School owner.
+        // Fire-without-Sim list (docs/1041 B4, C1) as FhsCbName prints a delegate (declaring type + method):
+        // LawEnforcement.ReportsCallback, and the school's three work-day handlers. School overrides all three
+        // (School.il 1.69 [verified]) and EA binds them with ldvirtftn, so the delegate reports School.<name>; a subclass
+        // override (NRaas) reports its own type. So for a School owner only the method name counts.
+        // mutant: ["nosim: owner ignored","if (!schoolOwner || cb == null) return false;","if (cb == null) return false;"]
         public static bool NoSim(string cb, bool schoolOwner)
         {
             if (cb == "LawEnforcement.ReportsCallback") return true;
-            if (!schoolOwner) return false;
-            return cb == "Occupation.RegularWorkDayTwoHourBeforeStartAlarmHandler" || cb == "Career.RegularWorkDayStartAlarmHandler"
-                || cb == "Career.RegularWorkDayEndAlarmHandler";
+            if (!schoolOwner || cb == null) return false;
+            int dot = cb.LastIndexOf('.');
+            string m = dot < 0 ? cb : cb.Substring(dot + 1);
+            return m == "RegularWorkDayTwoHourBeforeStartAlarmHandler" || m == "RegularWorkDayStartAlarmHandler" || m == "RegularWorkDayEndAlarmHandler";
         }
 
         // Microsecond sums in int counter slots: saturate instead of wrapping; a negative step (clock reset) adds nothing.

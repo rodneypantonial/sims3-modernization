@@ -75,3 +75,20 @@ handle = `Medical.mMedicalEmergencyAlarm` (private AlarmHandle, add to the refle
 **C4 design change:** `FriendsAfterSchool` takes only a classmate on the same lot as the household child, so a wake at home
 fails; the take build wakes the far classmate friend and places it on the school lot (NPC placement). Census: count how
 often a far classmate friend would have been in that pool (= the classmate-friend wake count above, per school day).
+
+## Progress 12-21 (agent 3, stopped at the context cap)
+Done (WIP commit, compiled with `node tools/setup/build-fixes.ts --tag fixes.far-child-beeper-census-1221`, Steam refs; selftest farcbcensus 23 OK):
+- **Core fix:** School overrides all three work-day handlers (`School.il` 1.69 [verified]) and EA binds them with `ldvirtftn`,
+  so the delegate reports `School.<name>`, not `Occupation.` / `Career.` as agent 2 wrote. `NoSim` now matches the method
+  name for a School owner (any declaring type, also NRaas subclasses); 2 new checks, mutant line updated.
+- `mods/ts3fixes/src/FarCbCensus.cs`: switch cache `FcbOn()` (farcost, per `FarSwGen`), `FcbStart/FcbAdd/FcbFrame` cost timers,
+  reflect-failed `FcbField/FcbFail` (slot 9624, once per "Class.field", log `farcbcensus: reflect failed <key>`), op
+  `FcbCensus()` (one line `farcbcensus: child=.. | career .. | wake .. | alarms24h .. top .. | grade .. | cost .. | reflect failed=N`).
+  schoolModded = School type from another assembly (School is abstract, so `GetType() != typeof(School)` was always true).
+- Wraps: `FarSimShadow.cs` Ft4Frame, `UnloadDesim.cs` FcTick, `FarHold.cs` FhsDue, `FarCareer.cs` FcSettle -> wrapper + `FcSettleRun`.
+- Dispatch: `CloudedBorn.cs` next to `farcensus` (`farcbcensus`, works with born off).
+- game-copy junction created in the worktree (remove only via cleanup.ts / worktree-clean.ts).
+Left (unchanged list): EA 1.69 build (check build-fixes.ts edition flag) + register `--lineage`, repros.json `far-census-sv` /
+BP twin with regexCases (line regex `farcbcensus: child=\d+`, refusal `REFUSED farcost off`), RUN FIRST queue + dry-run,
+docs/registry.md row (9624 + 9651-9656 used), PLAN.md + fix ledger, selftest-all incremental (not run on this head),
+gate-check `--base 2df4eb106`, chain `--after`, autoshare, PR #3 comment, §16.1 invite row (not started).
