@@ -28,12 +28,13 @@ import { pendingNext } from './repin.ts';
 import { guardNow, jobIdsOf, markStopped, prepare } from './chain-resume.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
 import { hideEnv } from './hide-spawns.ts';
+import { addAttention, type Att } from './attention.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 const stamp = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export type Q = { spec: string; cwd: string; queue: string; status: 'wait' | 'run' | 'done'; flags?: string[]; preflight?: string; propagate?: string; start?: string; end?: string; exit?: number };
+export type Q = { spec: string; cwd: string; queue: string; status: 'wait' | 'run' | 'done'; flags?: string[]; preflight?: string; propagate?: string; stale?: boolean; start?: string; end?: string; exit?: number };
 export type State = { name: string; pid: number; child?: number; stopOnFail: boolean; after?: string[]; started: string; ended?: string; stopped?: string; resumes?: string[]; queues: Q[] };
 
 // `spec?--only=a,b&--from=x`: split off queue.ts flags (`--k=v` becomes `--k v`, a bare `--k` stays); only FLAGS_OK pass
@@ -82,8 +83,11 @@ const readState = (f: string): State | null => { try { return JSON.parse(readFil
 const writeState = (f: string, s: State) => { writeFileSync(f + '.tmp', JSON.stringify(s, null, 1)); renameSync(f + '.tmp', f); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 
-export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; repinNext?: (q: Q) => Q | undefined };
+export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; attend?: (chain: string, queue: string, kind: Att['kind'], why: string) => void; repinNext?: (q: Q) => Q | undefined };
+// a failed propagation = the queue runs on its old pin (STALE-PIN: verdict.ts labels its jobs, the attention file lists it)
+export const STALE_PROP = /BLOCKED|WARNING|conflict/;
 export async function runChain(s: State, d: Deps): Promise<State> {
+  if (process.env.TS3_PROPAGATE === '0') { d.log('WARNING TS3_PROPAGATE=0: no fix is propagated into this chain, every queue runs on its old pin (STALE-PIN)'); d.attend?.(s.name, '*', 'STALE-PIN', 'TS3_PROPAGATE=0 at chain start'); }
   for (let n = 0; s.after?.length && d.afterBusy; n++) {
     const why = d.afterBusy(s.after); if (!why) break;
     if (n % 20 === 0) d.log(`waiting for chain(s) to end: ${why}`);
@@ -99,7 +103,7 @@ export async function runChain(s: State, d: Deps): Promise<State> {
     }
     // fix propagation (propagate.ts, docs/377) with the lock held, so no game runs while it merges and builds; a failure keeps the queue's pin
     const pr = d.propagate?.(q) ?? '';
-    if (pr) { q.propagate = pr; d.log(`propagate ${q.queue}: ${pr}`); }
+    if (pr) { q.propagate = pr; d.log(`propagate ${q.queue}: ${pr}`); if (STALE_PROP.test(pr)) { q.stale = true; d.attend?.(s.name, q.queue, 'STALE-PIN', pr); } }
     q.status = 'run'; q.start = stamp(); d.save(s);
     // preflight.ts with this chain's copy (the queue's own worktree may predate it): FAIL = FAIL-preflight, the queue never starts
     const pf = d.preflight?.(q) ?? '';
@@ -110,6 +114,7 @@ export async function runChain(s: State, d: Deps): Promise<State> {
     }
     q.status = 'done'; q.end = stamp(); s.child = undefined; d.save(s);
     d.log(`end ${q.queue} exit=${q.exit}`);
+    if (q.exit !== 0) d.attend?.(s.name, q.queue, 'FAIL', `exit ${q.exit}${q.preflight ? ` preflight: ${q.preflight}` : ''}`);
     // auto-repin (repin.ts --auto): the queue stopped at a job boundary for a newer build; its remaining jobs run next from the repinned copy
     const rp = d.repinNext?.(q);
     if (rp) { s.queues.splice(s.queues.indexOf(q) + 1, 0, rp); d.save(s); d.log(`repin: ${rp.flags?.[1]} from ${rp.queue} next`); }
@@ -164,6 +169,7 @@ function realDeps(name: string): Deps {
     },
     unlock: () => rmSync(p.lock, { recursive: true, force: true }),
     propagate: q => propagateHook(q),
+    attend: (chain, queue, kind, why) => { try { addAttention(chain, queue, kind, why); } catch { /* attention is a hint, never stops a chain */ } },
     repinNext: q => pendingNext(QUEUE_DIR, q.cwd, q.queue),
     preflight: q => { try { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); return failed(rows) ? preflightReport(rows).filter(l => /^s+FAIL/.test(l)).map(l => l.trim()).join(' | ') : ''; } catch (e) { return `preflight error: ${e}`; } },
     // player baseline (docs/handoff/player-baseline-1205.md): this checkout's guard around every queue, whatever the worktree's queue.ts;
@@ -229,6 +235,16 @@ if (cmd === '--self-test') {
   { const m = mkD([0, 0, 0]), seen: string[] = []; m.d.propagate = q => { seen.push(q.status); return q.queue === 'b.json' ? 'b: BLOCKED abc: conflict' : ''; }; const r = await runChain(mkS(false), m.d);
     assert.deepEqual(seen, ['wait', 'wait', 'wait'], 'propagate runs before the queue is marked run'); assert.equal(r.queues[1].propagate, 'b: BLOCKED abc: conflict');
     assert.equal(summary(r).at(-1), 'propagate: b: BLOCKED abc: conflict'); }
+  { // STALE-PIN + attention: a failed propagation and a FAIL end are reported once each; a clean propagate and a PASS are not
+    const m = mkD([0, 3, 0]), att: string[] = []; m.d.attend = (c, q, k, w) => { att.push(`${c}|${q}|${k}|${w}`); };
+    m.d.propagate = q => q.queue === 'b.json' ? 'WARNING propagate.ts failed (exit 1): queue runs on its existing pin' : q.queue === 'c.json' ? 'c: merged abc' : '';
+    const r = await runChain(mkS(false), m.d), n = r.queues.map(q => !!q.stale);
+    assert.deepEqual(n, [false, true, false], 'only the failed propagation marks the queue stale');
+    assert.deepEqual(att.map(x => x.split('|').slice(1, 3).join('|')), ['b.json|STALE-PIN', 'b.json|FAIL'], att.join(' ;; '));
+    const old = process.env.TS3_PROPAGATE; process.env.TS3_PROPAGATE = '0';
+    try { const m2 = mkD([0, 0, 0]), a2: string[] = []; m2.d.attend = (c, q, k) => { a2.push(`${q}|${k}`); }; await runChain(mkS(false), m2.d);
+      assert.deepEqual(a2, ['*|STALE-PIN'], 'TS3_PROPAGATE=0 is loud at chain start'); assert.ok(m2.ev.some(e => /WARNING TS3_PROPAGATE=0/.test(e))); }
+    finally { if (old === undefined) delete process.env.TS3_PROPAGATE; else process.env.TS3_PROPAGATE = old; } }
   { const q: Q = { spec: 's', cwd: join(ROOT, 'no-such-dir-chain-selftest'), queue: 'x.json', status: 'wait' }; // never ROOT: the failure path runs git merge --abort in cwd (aborted a live merge 12-12)
     // mutant: ["self-test cwd is ROOT", "cwd: join(ROOT, 'no-such-dir-chain-selftest')", "cwd: ROOT"]
     assert.notEqual(spawnSync('git', ['rev-parse', '--git-dir'], { cwd: q.cwd, windowsHide: true }).status, 0, 'propagate failure path self-test cwd is in no git checkout (its merge --abort must never hit ROOT)');

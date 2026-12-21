@@ -63,6 +63,8 @@ const ARGS: Record<string, string[]> = {
   '.claude/hooks/selftest-scope-guard.ts': ['--self-check'],
   '.claude/hooks/log-read-guard.ts': ['--self-check'],
   '.claude/hooks/auto-handoff.ts': ['--self-check'],
+  '.claude/hooks/ledger-row-stop.ts': ['--self-check'],
+  '.claude/hooks/chain-attention.ts': ['--self-check'],
   'tools/harness/log-request.ts': ['--self-check'],
   'tools/harness/log-lines.ts': ['--self-check'],
   'tools/harness/send-to-lenovo.ts': ['--self-check'],

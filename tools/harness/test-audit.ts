@@ -139,6 +139,11 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(pins.check(ctx('write', q), E({ ancestor: () => undefined })).filter(f => f.rule === 'fix-missing'), [], 'unknown commit: no finding');
       { const setup = { at: '', branch: 'bugfix/s', commit: 'aaaaaaa5', kind: 'setup', scope: 'all' }; // a setup fix is in no build: never owed to a pin
         assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [setup], ancestor: (c: string, of: string) => c === 'aaaaaaa5' ? of === 'master' : undefined })).filter(f => f.rule === 'fix-missing'), [], 'setup ledger rows are exempt'); }
+      { const pend = { at: '2026-12-15T00:00:00Z', branch: 'bugfix/p', commit: 'pending', kind: 'harness', scope: 'all; tools only' }, fresh = { ...pend, at: '2026-12-15T23:30:00Z' };
+        assert.deepEqual(ids(pins.check(ctx('write', q), E({ ledger: [pend] }))).filter(x => x.endsWith('pending-ledger')), ['p:pending-ledger'], 'pending row older than 2 h is a warning, not a violation');
+        assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [{ ...pend, dead: true }] })).filter(f => f.rule === 'pending-ledger'), [], 'a dead row is skipped');
+        assert.deepEqual(pins.check(ctx('write', q), E({ ledger: [fresh] })).filter(f => f.rule === 'pending-ledger'), [], 'a fresh pending row is not yet a violation');
+        assert.deepEqual(ids(pins.check(ctx('write', q), E({ ledger: [{ ...pend, commit: 'fffffff9', kind: 'game', branch: 'bugfix/x2' }] }))).filter(x => x.endsWith('fix-missing')), ['v:fix-missing'], 'free-text scope "all; ..." counts as all'); }
       const two = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], fixesPackage: 'game-copy/ts3fixes.package.s2' }] } };
       assert.deepEqual(pins.check(ctx('write', two), E()).filter(f => f.rule === 'fix-missing'), [], 'in one of the pinned builds (fixes package) is enough');
       const pinned = { ...q, json: { ...q.json, jobs: [{ ...q.json.jobs[0], pinReason: 'baseline' }] } };

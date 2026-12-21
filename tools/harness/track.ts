@@ -289,6 +289,8 @@ function realRescue(n: string) {
   return out.join('; ');
 }
 
+// D8: a bare `track.ts stop` kills every chain and queue it may reach; one chain is stopped with chain.ts, everything needs --all
+export const bareStopRefusal = (cmd: string, everything: boolean): string => cmd === 'stop' && !everything ? 'refused: a bare stop ends every chain and queue. To stop one chain: node tools/harness/chain.ts stop <name>. To stop all: node tools/harness/track.ts stop --all' : '';
 export async function stop(e: Env, afterJob: boolean, forceHold = false, everything = false) {
   const did: string[] = [];
   if (afterJob) { setHold(e, 'track stop'); did.push(`hold "track stop"; ${await waitJobEnd(e)}`); }
@@ -373,6 +375,7 @@ if (import.meta.main) {
   const [cmd, ...rest] = args.filter(a => a !== '--after-job' && a !== '--force-hold' && a !== '--all');
   if (cmd === '--self-check') {
     const assert = (await import('node:assert')).strict;
+    assert.match(bareStopRefusal('stop', false), /chain\.ts stop <name>.*stop --all/); assert.equal(bareStopRefusal('stop', true), ''); assert.equal(bareStopRefusal('switch', false), '', 'switch keeps its own flow');
     const d = mkdtempSync(join(tmpdir(), 'track-'));
     try {
       let ps: Proc[] = [
@@ -587,6 +590,7 @@ if (import.meta.main) {
   } else if (cmd === 'status') {
     const e = env(); console.log(`queue dir:   ${e.dir}`); for (const l of status(e)) console.log(l);
   } else if (cmd === 'stop' || (cmd === 'switch' && rest[0])) {
+    const refuse = bareStopRefusal(cmd, everything); if (refuse) { console.error(refuse); process.exit(2); }
     const e = env();
     let script = '';
     if (cmd === 'switch') { script = resolve(rest[0]); if (!existsSync(script)) { console.error(`no such script: ${script}`); process.exit(2); } }
