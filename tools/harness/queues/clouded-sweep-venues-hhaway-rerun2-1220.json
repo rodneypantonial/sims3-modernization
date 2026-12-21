@@ -1,6 +1,6 @@
 {
   "gateBranch": "bugfix/cl-recloud-keepnear-1220",
-  "note": "RERUN2 of clouded-sweep-venues-hhaway-rerun1-1220: 6 HOLLOW jobs. Fix 0aa9d3d09c: a tied Sim only near the lot no longer refuses the re-cloud; sweep counts alarm-outside and WeatherStone refusals by design. PIN: fixesPackage must be the ts3fixes build of this commit (not built yet, register it before arming). mh still needs a kHangout lot swept (6 of 6 refused: 1 tied near, 5 alarm outside): may stay HOLLOW. RERUN1 of clouded-sweep-venues-hhaway-1220 (triage as-hh-proof-rc1219d2 HOLLOW, 0 of 3 re-clouded): every lot was refused \"a Sim a running situation names routes to the lot ... route=near\" (NPC GroupingSituation members walking near the lots; desimsitkeep refused before the near-clears rule). Fix: a keep-rule Sim only near the lot no longer holds it (CloudedRecloud.cs RcRouteClear); camera step now passes the lot name. Job 1 = proof (stopQueueOnFail), a hollow run stops the queue. PINS: fixesPackage/asi/ini/agent must be repinned to the build of bugfix/cl-recloud-keepnear-1220 (ts3fixes changed; not built here). Original note: v3 of the clouded venue/world sweeps (docs/handoff/cl-venues-hhaway-1220.md): the household is moved >334 m from the target lots (sweep args hhAway, tools/harness/sweep-hhaway.ts) so RecloudDecide stops refusing them as 'near a household Sim' (cause: kCldFarM 250 m); census need = max(floor 3, listed - refused by design), fewer = HOLLOW with refusal counts. Job 1 = short proof (stopQueueOnFail). Package set rc1219d2-fpidle-1219, correctness only, ~8 h. The -hh repros leave the originals alone (Lenovo uses them).",
+  "note": "RERUN2 (smoke = job 1, the as-hh proof pinned to 1220b, stopQueueOnFail) of clouded-sweep-venues-hhaway-rerun1-1220: 6 HOLLOW jobs. Fix 0aa9d3d09c: a tied Sim only near the lot no longer refuses the re-cloud; sweep counts alarm-outside and WeatherStone refusals by design. PIN: fixesPackage must be the ts3fixes build of this commit (not built yet, register it before arming). mh still needs a kHangout lot swept (6 of 6 refused: 1 tied near, 5 alarm outside): may stay HOLLOW. RERUN1 of clouded-sweep-venues-hhaway-1220 (triage as-hh-proof-rc1219d2 HOLLOW, 0 of 3 re-clouded): every lot was refused \"a Sim a running situation names routes to the lot ... route=near\" (NPC GroupingSituation members walking near the lots; desimsitkeep refused before the near-clears rule). Fix: a keep-rule Sim only near the lot no longer holds it (CloudedRecloud.cs RcRouteClear); camera step now passes the lot name. Job 1 = proof (stopQueueOnFail), a hollow run stops the queue. PINS: fixesPackage/asi/ini/agent must be repinned to the build of bugfix/cl-recloud-keepnear-1220 (ts3fixes changed; not built here). Original note: v3 of the clouded venue/world sweeps (docs/handoff/cl-venues-hhaway-1220.md): the household is moved >334 m from the target lots (sweep args hhAway, tools/harness/sweep-hhaway.ts) so RecloudDecide stops refusing them as 'near a household Sim' (cause: kCldFarM 250 m); census need = max(floor 3, listed - refused by design), fewer = HOLLOW with refusal counts. Job 1 = short proof (stopQueueOnFail). Package set rc1219d2-fpidle-1219, correctness only, ~8 h. The -hh repros leave the originals alone (Lenovo uses them).",
   "rewind": "off",
   "rewindGroupBySave": true,
   "agentPackage": "game-copy/ts3agent.package.rc1219d2-fpidle-1219-steam167",
@@ -299,6 +299,75 @@
     }
   },
   "jobs": [
+    {
+      "id": "as-hh-proof-rc1219d2",
+      "stopQueueOnFail": true,
+      "note": "Proof of the household move: Aurora Skies, first 4 lots only (maxLots 4), census need floor 2; PASS shows `sweep hhAway: household moved` and >=2 census=equal | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: as-venues2-rc1219d. Correctness, no timing.",
+      "asi": "game-copy/ts3native.asi.rc1219d2-fpidle-1219-steam167",
+      "iniBase": "game-copy/ts3native.ini.rc1219d2-fpidle-1219-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cl-recloud-keepnear-1220b-steam167",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 60,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.ReserveIds": 1,
+        "Clouded.KeepScriptState": 1
+      },
+      "run": {
+        "repro": "clouded-sweep-as-venues2-hh-proof"
+      },
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3native 0\\.36\\.370-rc1219n ": 1,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 2
+      },
+      "logForbid": {
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: born manifest-fail": 0,
+        "clouded: born mark-fail": 0,
+        "[/]Users[/][^<]": 0,
+        "cloudedborn: roundtrip .* differs [1-9]": 0,
+        "clouded: born mark-refused": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+        "^ts3fixes: cloudedborn: foreign lot=": 0,
+        "clouded: born manifest-read .* world file changed": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+        "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+        "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+        "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
+        "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
+        "sliced-pagein: requeued lot=0x[0-9A-F]{16} ": 0,
+        "recloud: in lot=0x[0-9A-F]{16} not queued: ": 0,
+        "cloudedborn: pagein-retry-refused lot=0x[0-9A-F]{16} ": 0,
+        "cloudedborn: pagein lot=0x[0-9A-F]{16} why=\\S+ rc=-7 .*census=none": 0,
+        "^ts3fixes: cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: answer lost to ": 0,
+        "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=differs": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "sweepRewind": true,
+      "scriptErrorsAllow": [
+        "^[A-Z][A-Za-z'.-]*( [A-Z][A-Za-z'.-]*)+$"
+      ]
+    },
     {
       "id": "as-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (1st: FAILED tonight on the count (4 of 10, 'near a household Sim' refusals)) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: as-venues2-rc1219d. Correctness, no timing.",
