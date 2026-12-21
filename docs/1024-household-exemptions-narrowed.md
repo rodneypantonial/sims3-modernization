@@ -164,3 +164,9 @@ Snap-out cut (release rule 12-21): `kBlockedUseHousehold`, `kReachUseHousehold`,
 ## HouseholdToo (moved from CLAUDE.md, 2026-12-20)
 
 `[Experimental] HouseholdToo` (ts3native.ini, default 0, docs/271) only ever lifted realistic sites, which no longer have an exemption, and it never applied to teleports, fakes or save changes, so it now changes nothing; its code is removed later.
+
+## v0.3.6 candidate gate notes (2026-12-21)
+
+Pre-mortem: the only code change in the release-evidence fold is two `// mutant:` comment lines in `tools/claude-clear-probe/driver/drive.ts` (mutation-gate data, no behaviour). Failure mode would be a comment that breaks the script; none, the line is a plain comment.
+
+Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no game code, no Sim path, no household exemption touched. Not run in game.
