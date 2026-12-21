@@ -379120,6 +379120,567 @@
     ]
   },
   {
+    "id": "far-cb-census-sv",
+    "bug": "docs/1041 §16-17 census (RUN FIRST for the far take of children and beeper careers): how many child / Medical / LawEnforcement NPCs the far take would add, classmate-friend wakes, fire-without-Sim alarms in 24 h, grade drift, far-stack cost ms/s, reflect misses",
+    "fix": "ts3fixes FarCbCensus.cs / FarCbCensusCore.cs, op cloudedborn farcbcensus, switch farcost (default OFF, test only), slots 9624 + 9651-9656; docs/handoff/far-take-child-beeper-census-1221.md",
+    "expect": "refusal while off; two census lines (stored, then perDay with cost frames >= 1); farcensus twice=0; script errors 0; no save written",
+    "regexCases": {
+      "^farcbcensus: REFUSED farcost off$": {
+        "match": [
+          "farcbcensus: REFUSED farcost off"
+        ],
+        "noMatch": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
+          "farcbcensus: none (no far driver)"
+        ]
+      },
+      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$": {
+        "match": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0"
+        ],
+        "noMatch": [
+          "farcbcensus: REFUSED farcost off",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
+        ]
+      },
+      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$": {
+        "match": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=2"
+        ],
+        "noMatch": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=0 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=12 sims=1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x00000000000000AB objects=0 sims=1"
+        ]
+      }
+    },
+    "save": "menu",
+    "note": "NOT RUN (2026-12-21). Prefix of far-eventcrowd-sv up to the far state (new game Sunset Valley, first family), then the census twice around 10 min at ultra. Read-only: nothing taken, nothing saved.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-cb-census"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true
+        },
+        "waitS": 1,
+        "note": "far stack on as in far-eventcrowd-sv; farcost stays off until the refusal is read"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: REFUSED farcost off$",
+        "note": "NEGATIVE switch read-back: farcost is OFF by default, the op refuses"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farcost": true
+        },
+        "waitS": 1,
+        "note": "census + cost timers on (test switch, default OFF, in no shipped ini)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$",
+        "note": "first call: grade baseline stored, cost timers start"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)",
+          "sameMaxS": 60
+        },
+        "note": "one loaded NPC home re-clouded so the far walk has an unloaded home (soft: a refusal is named, the census still runs)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "idle 10 min at speed 3: grade drift, alarm queue and cost per frame accumulate"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$",
+        "note": "second call: grade perDay, cost ms/s over real time (frames >= 1); reflect failed goal 0 (read from the line, docs/1041 §16.2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice after the census (census changes nothing)"
+      }
+    ]
+  },
+  {
+    "id": "far-cb-census-bp",
+    "bug": "docs/1041 §16-17 census (RUN FIRST for the far take of children and beeper careers): how many child / Medical / LawEnforcement NPCs the far take would add, classmate-friend wakes, fire-without-Sim alarms in 24 h, grade drift, far-stack cost ms/s, reflect misses",
+    "fix": "ts3fixes FarCbCensus.cs / FarCbCensusCore.cs, op cloudedborn farcbcensus, switch farcost (default OFF, test only), slots 9624 + 9651-9656; docs/handoff/far-take-child-beeper-census-1221.md",
+    "expect": "refusal while off; two census lines (stored, then perDay with cost frames >= 1); farcensus twice=0; script errors 0; no save written",
+    "regexCases": {
+      "^farcbcensus: REFUSED farcost off$": {
+        "match": [
+          "farcbcensus: REFUSED farcost off"
+        ],
+        "noMatch": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
+          "farcbcensus: none (no far driver)"
+        ]
+      },
+      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$": {
+        "match": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0"
+        ],
+        "noMatch": [
+          "farcbcensus: REFUSED farcost off",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
+        ]
+      },
+      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$": {
+        "match": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=2"
+        ],
+        "noMatch": [
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
+          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=0 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
+        ]
+      },
+      "^recloud: begun recloud-npc$": {
+        "match": [
+          "recloud: begun recloud-npc"
+        ],
+        "noMatch": [
+          "recloud: REFUSED no loaded NPC home"
+        ]
+      },
+      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
+        "match": [
+          "recloud: recloud out lot=0x00000000000000AB objects=12 sims=1"
+        ],
+        "noMatch": [
+          "recloud: recloud out lot=0x00000000000000AB objects=0 sims=1"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v3"
+        ],
+        "noMatch": [
+          "farsim: shadow not started: not in a world"
+        ]
+      }
+    },
+    "save": "Baseline-BP",
+    "note": "NOT RUN (2026-12-21). Bridgeport twin of far-cb-census-sv on the played baseline save (Rodney's Bridgeport household). Read-only: nothing saved.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true
+        },
+        "waitS": 2,
+        "note": "far stack as far-smoke-only-bp; farcost stays off until the refusal is read"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 180,
+        "note": "far share builds up as in far-smoke-only-bp"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: REFUSED farcost off$",
+        "note": "NEGATIVE switch read-back: farcost is OFF by default, the op refuses"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farcost": true
+        },
+        "waitS": 1,
+        "note": "census + cost timers on (test switch, default OFF, in no shipped ini)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$",
+        "note": "first call: grade baseline stored, cost timers start"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-npc"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud-npc$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)",
+          "sameMaxS": 60
+        },
+        "note": "one loaded NPC home re-clouded so the far walk has an unloaded home (soft: a refusal is named, the census still runs)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "idle 10 min at speed 3: grade drift, alarm queue and cost per frame accumulate"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$",
+        "note": "second call: grade perDay, cost ms/s over real time (frames >= 1); reflect failed goal 0 (read from the line, docs/1041 §16.2)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice after the census (census changes nothing)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -382304,566 +382865,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "far-cb-census-sv",
-    "bug": "docs/1041 §16-17 census (RUN FIRST for the far take of children and beeper careers): how many child / Medical / LawEnforcement NPCs the far take would add, classmate-friend wakes, fire-without-Sim alarms in 24 h, grade drift, far-stack cost ms/s, reflect misses",
-    "fix": "ts3fixes FarCbCensus.cs / FarCbCensusCore.cs, op cloudedborn farcbcensus, switch farcost (default OFF, test only), slots 9624 + 9651-9656; docs/handoff/far-take-child-beeper-census-1221.md",
-    "expect": "refusal while off; two census lines (stored, then perDay with cost frames >= 1); farcensus twice=0; script errors 0; no save written",
-    "regexCases": {
-      "^farcbcensus: REFUSED farcost off$": {
-        "match": [
-          "farcbcensus: REFUSED farcost off"
-        ],
-        "noMatch": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
-          "farcbcensus: none (no far driver)"
-        ]
-      },
-      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$": {
-        "match": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0"
-        ],
-        "noMatch": [
-          "farcbcensus: REFUSED farcost off",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
-        ]
-      },
-      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$": {
-        "match": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=2"
-        ],
-        "noMatch": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=0 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
-        ]
-      },
-      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
-        "match": [
-          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2"
-        ],
-        "noMatch": [
-          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
-        ]
-      },
-      "^recloud: begun recloud-npc$": {
-        "match": [
-          "recloud: begun recloud-npc"
-        ],
-        "noMatch": [
-          "recloud: REFUSED no loaded NPC home"
-        ]
-      },
-      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x00000000000000AB objects=12 sims=1"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x00000000000000AB objects=0 sims=1"
-        ]
-      }
-    },
-    "save": "menu",
-    "note": "NOT RUN (2026-12-21). Prefix of far-eventcrowd-sv up to the far state (new game Sunset Valley, first family), then the census twice around 10 min at ultra. Read-only: nothing taken, nothing saved.",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "sameMaxS": 240
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "npc_ledger",
-        "args": {
-          "action": "clear",
-          "name": "far-cb-census"
-        },
-        "max": 3000
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "clouddesimreturn": true,
-          "clouddesimkeep": false,
-          "unloaddesimfar": true,
-          "farsim": true,
-          "farsimshadow": false,
-          "farsimt3": true,
-          "farhold": true,
-          "farsimt4": true,
-          "farsimoneinst": true,
-          "farsimnraas": true,
-          "cloudedrecloudauto": false,
-          "cloudedrecloudhomes": false,
-          "livecensus": true
-        },
-        "waitS": 1,
-        "note": "far stack on as in far-eventcrowd-sv; farcost stays off until the refusal is read"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Sunset Valley.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "autonomy",
-        "args": {
-          "sim": "household",
-          "enabled": false
-        },
-        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "desimreturn"
-          ]
-        },
-        "mustMatch": "^desimreturn: state on=1 keep=0 ",
-        "note": "switch read-back"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "secondpass"
-          ]
-        },
-        "waitS": 2,
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "secondpass"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "done=True"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 600,
-          "sameMaxS": 150
-        },
-        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSimShadow",
-          "args": [
-            "start"
-          ]
-        },
-        "waitS": 40,
-        "mustMatch": "farsim: shadow started, model v",
-        "note": "live far driver (sFs) up"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farstate"
-          ]
-        },
-        "mustMatch": "^clouded-desim: far state on=True ",
-        "note": "the hand-off gate is open"
-      },
-      {
-        "cmd": "clock_hour",
-        "args": {
-          "day": "Monday",
-          "hour": 6
-        },
-        "waitS": 2,
-        "note": "fixed weekday and hour: residents are at home"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: REFUSED farcost off$",
-        "note": "NEGATIVE switch read-back: farcost is OFF by default, the op refuses"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "farcost": true
-        },
-        "waitS": 1,
-        "note": "census + cost timers on (test switch, default OFF, in no shipped ini)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$",
-        "note": "first call: grade baseline stored, cost timers start"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 120,
-          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)",
-          "sameMaxS": 60
-        },
-        "note": "one loaded NPC home re-clouded so the far walk has an unloaded home (soft: a refusal is named, the census still runs)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 600,
-        "note": "idle 10 min at speed 3: grade drift, alarm queue and cost per frame accumulate"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$",
-        "note": "second call: grade perDay, cost ms/s over real time (frames >= 1); reflect failed goal 0 (read from the line, docs/1041 §16.2)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
-        "note": "no Sim twice after the census (census changes nothing)"
-      }
-    ]
-  },
-  {
-    "id": "far-cb-census-bp",
-    "bug": "docs/1041 §16-17 census (RUN FIRST for the far take of children and beeper careers): how many child / Medical / LawEnforcement NPCs the far take would add, classmate-friend wakes, fire-without-Sim alarms in 24 h, grade drift, far-stack cost ms/s, reflect misses",
-    "fix": "ts3fixes FarCbCensus.cs / FarCbCensusCore.cs, op cloudedborn farcbcensus, switch farcost (default OFF, test only), slots 9624 + 9651-9656; docs/handoff/far-take-child-beeper-census-1221.md",
-    "expect": "refusal while off; two census lines (stored, then perDay with cost frames >= 1); farcensus twice=0; script errors 0; no save written",
-    "regexCases": {
-      "^farcbcensus: REFUSED farcost off$": {
-        "match": [
-          "farcbcensus: REFUSED farcost off"
-        ],
-        "noMatch": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
-          "farcbcensus: none (no far driver)"
-        ]
-      },
-      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$": {
-        "match": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0"
-        ],
-        "noMatch": [
-          "farcbcensus: REFUSED farcost off",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
-        ]
-      },
-      "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$": {
-        "match": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=36000 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=2"
-        ],
-        "noMatch": [
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 stored | cost frames=0 ft4=0.000 fctick=0.000 fhsdue=0.000 settle(in fctick)=0.000 ms/s settles=0 held mean=0.0 max=0 | reflect failed=0",
-          "farcbcensus: child=3 classmate=1 schoolModded=0 daycare=0 service=0 | career medical=2 law=1 pageRunning=0 | wake hhKids=1 classmatePool=1 homeSchoolDaily=0 | alarms24h noSim=4 wake=2 top School.RegularWorkDayStartAlarmHandler=2 | grade children=3 n=3 perDay=-0.012 absPerDay=0.030 days=1.25 | cost frames=0 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.002 ms/s settles=4 held mean=12.0 max=20 | reflect failed=0"
-        ]
-      },
-      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
-        "match": [
-          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2"
-        ],
-        "noMatch": [
-          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
-        ]
-      },
-      "^recloud: begun recloud-npc$": {
-        "match": [
-          "recloud: begun recloud-npc"
-        ],
-        "noMatch": [
-          "recloud: REFUSED no loaded NPC home"
-        ]
-      },
-      "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ": {
-        "match": [
-          "recloud: recloud out lot=0x00000000000000AB objects=12 sims=1"
-        ],
-        "noMatch": [
-          "recloud: recloud out lot=0x00000000000000AB objects=0 sims=1"
-        ]
-      },
-      "farsim: shadow started, model v": {
-        "match": [
-          "farsim: shadow started, model v3"
-        ],
-        "noMatch": [
-          "farsim: shadow not started: not in a world"
-        ]
-      }
-    },
-    "save": "Baseline-BP",
-    "note": "NOT RUN (2026-12-21). Bridgeport twin of far-cb-census-sv on the played baseline save (Rodney's Bridgeport household). Read-only: nothing saved.",
-    "steps": [
-      {
-        "cmd": "patches",
-        "args": {
-          "farsim": true,
-          "farsimshadow": false,
-          "farsimt3": true,
-          "farhold": true,
-          "farsimt4": true,
-          "farsimoneinst": true,
-          "farsimnraas": true
-        },
-        "waitS": 2,
-        "note": "far stack as far-smoke-only-bp; farcost stays off until the refusal is read"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.FarSimShadow",
-          "args": [
-            "start"
-          ]
-        },
-        "waitS": 40,
-        "mustMatch": "farsim: shadow started, model v",
-        "note": "live far driver (sFs) up"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 180,
-        "note": "far share builds up as in far-smoke-only-bp"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: REFUSED farcost off$",
-        "note": "NEGATIVE switch read-back: farcost is OFF by default, the op refuses"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "farcost": true
-        },
-        "waitS": 1,
-        "note": "census + cost timers on (test switch, default OFF, in no shipped ini)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ stored \\| cost frames=[0-9]+ .* \\| reflect failed=[0-9]+$",
-        "note": "first call: grade baseline stored, cost timers start"
-      },
-      {
-        "soft": true,
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "recloud-npc"
-          ]
-        },
-        "mustMatch": "^recloud: begun recloud-npc$",
-        "until": {
-          "cmd": "reflect_call",
-          "args": {
-            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-            "args": [
-              "recloud-poll"
-            ]
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
-            }
-          ],
-          "everyS": 3,
-          "maxS": 120,
-          "hollow": "no loaded NPC home re-clouded in 120 s (the answer names the refusal)",
-          "sameMaxS": 60
-        },
-        "note": "one loaded NPC home re-clouded so the far walk has an unloaded home (soft: a refusal is named, the census still runs)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "ultra"
-        },
-        "waitS": 600,
-        "note": "idle 10 min at speed 3: grade drift, alarm queue and cost per frame accumulate"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "pause"
-        },
-        "waitS": 2
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcbcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^farcbcensus: child=[0-9]+ classmate=[0-9]+ .* \\| grade children=[0-9]+ n=[0-9]+ perDay=-?[0-9.]+ absPerDay=[0-9.]+ days=[0-9.]+ \\| cost frames=[1-9][0-9]* ft4=[0-9.]+ .* \\| reflect failed=[0-9]+$",
-        "note": "second call: grade perDay, cost ms/s over real time (frames >= 1); reflect failed goal 0 (read from the line, docs/1041 §16.2)"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
-          "args": [
-            "farcensus"
-          ]
-        },
-        "waitS": 1,
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
-        "note": "no Sim twice after the census (census changes nothing)"
-      }
-    ]
   }
 ]
