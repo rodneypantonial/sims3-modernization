@@ -1546,6 +1546,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCompatOverwatchShim value="False" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />
+    <kFarTakeTeenElder value="True" />
     <kFarSimAway value="True" />
     <kNpcPartyHostWake value="True" />
     <kClubKeep value="True" />

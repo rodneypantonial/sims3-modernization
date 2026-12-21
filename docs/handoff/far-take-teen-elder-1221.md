@@ -5,7 +5,18 @@ Branch `feature/far-take-teen-elder-1221`, worktree `C:\ts3wt\far-take-teen-elde
 already contains `bugfix/gapb-liveness-farwake4-1220`; `bugfix/gap2-rerun7-1220` only adds 4 festival-queue commits
 (no far-take code), so it is not needed here.
 
-Status: CODE WRITTEN, NOT COMPILED, NOT GATED (second agent stopped at its context cap, 2026-12-21). Reserved: counters
+Status (third agent, 2026-12-21 PM): census split done (FarTake.cs UhCensus appends ` eligible-teen=N eligible-elder=N fte takes=T/E
+returns=T/E nohook=N must0=N`); `kFarTakeTeenElder` added to TUNING_XML (build-fixes.ts); COMPILED ts3fixes + ts3agent for EA
+(TS3_REF_DIR=<main>/game-copy/assemblies-ea169) and Steam (assemblies); outputs only in the worktree `build/` (build/ts3fixes.package
+= EA after the census change; build/ts3agent.package = Steam; rebuild per edition before staging). faron selftest OK with `fartakete`
+only in switchesOn. Docs done: docs/1040 (design, per-tick note §5, pre-mortem, static review), index line, docs/51 §873, docs/355
+rows, docs/349 P6, registry row, PLAN.md, fix ledger. Repro `far-take-teen-elder-sv` (repros.json) + queue
+`tools/harness/queues/far-take-teen-elder-1221.json` (gateBranch, regexCases) written, NOT dry-run.
+LEFT: (1) stage builds to main game-copy as `ts3fixes.package.far-take-teen-elder-1221-ea169`, `ts3agent.package.far-take-teen-elder-1221-ea169`
+(+ Steam) and `builds.ts register --lineage`; (2) queue dry-run; (3) selftest-all incremental (pr-preflight.ts TIMEOUT = known noise);
+(4) gate-check --base 0ccaaf3c5 from main tools; (5) push dev, chain (one autoshare --after running chains), PR #3 comment.
+
+Earlier status: CODE WRITTEN, NOT COMPILED, NOT GATED (second agent stopped at its context cap, 2026-12-21). Reserved: counters
 9611-9616 (`fixes-9611`, docs/registry.md), doc number 1040 (`doc-1040`), docs/51 §873 (`ledger-873`). Switch `fartakete` /
 tuning `kFarTakeTeenElder` = true (Instantiator.cs, Fixes.cs SwDefault case, PatchHandlers.cs name list, FarTake.cs read-back
 group "take", tools/setup/far-on.json switchesOn). Rule: `FarSimT4Core.AgeTake` (pure; teen/elder only with the switch, elder

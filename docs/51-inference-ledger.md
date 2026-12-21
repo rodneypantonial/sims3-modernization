@@ -10617,3 +10617,10 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 |---|---|---|---|---|---|---|---|
 | I-870-1 | handoff gapb2-rerun3-1220 §1 | `Queries.GetObjects<Sim.Placeholder>()` returns the placeholders Ft4Demote creates for far-Sim T4 holds, so the agent's npc_records `sim_placeholder` flag sees the three homeskeep NPCs | Sim.Placeholder is a GameObject; Ft4 reads `p.LotCurrent` (mods/ts3fixes/src/FarSimT4.cs); the agent build compiles | queue clouding-gap-b2-rerun3-1220 job gapb2-homeskeep step 32 | step 32 reads `placeholder: true` for the held names | step 32 FAILs with no placeholder for a name the ts3native log shows as `farcareer: detach` | inferred |
 | I-870-2 | handoff gapb2-rerun3-1220 §2 | generic-decay `catchupplace:chocolatespoil` answers `tried=0` because ChocolateFountain is a Store object (type only in Sims3StoreObjects.dll) that is not installed on the EA laptop, so no catalog product name holds "chocolate" | string grep of the EA 1.69 assemblies: ChocolateFountain only in Sims3StoreObjects.dll; CpPlace counts only name hits (CloudedCatchUpCoop.cs) | a machine with the Store set installed | `created=ChocolateFountain` there | `tried=0` with the set installed | inferred |
+
+## 873. far-take teen/elder (2026-12-21, docs/1040; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-873-1 | docs/1040 §3 | A held teen is woken by FS-8 Hook A before its go-to-school alarm, so EA runs the school day (and bus / carpool) as vanilla | School extends Career; the alarm owner maps to the description through Ft4DueNote's Occupation case (FarHoldSims.cs) | queue far-take-teen-elder-1221, a held teen across 08:00 | the teen has a Sim before the school alarm, 9616 = 0 | 9616 > 0 or a school day missed | inferred |
+| I-873-2 | docs/1040 §3 | A held teen with no Sim gets no curfew check, as a never-built townie teen | the curfew loop reads live Sim objects (Police) | none planned | - | a curfew NRE naming a held teen | inferred |
