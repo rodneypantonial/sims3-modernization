@@ -1,5 +1,5 @@
 {
-  "note": "claims-tied only, rerun 14 (12-22): rerun13 stopped at step 25 (tied-control WRONG, taken False): Molly French, a visitor taken from the tied lot, was woken at her own home (far-wake-home) while that lot's sliced drop still ran, 8 log lines before its 'recloud out'. Fix: a visitor take counts out only once its take lot's drop ended (UnloadDesimCore.VisitorOut, RcSlicing), and the control counts a home wake from the tied lot as taken (FarReproChecks tied-control, 'held X, woken home from the lot Y'). REBUILD NEEDED: fixesPackage names the package to build from this branch; no builds.json row yet, preflight refuses until it exists. Rerun13 note kept: recloudrefusalrelease ON, refusal-release log and counters fixes-9678/9679 reported, not required.",
+  "note": "claims-tied only, rerun 14 (12-22): rerun13 stopped at step 25 (tied-control WRONG, taken False): Molly French, a visitor taken from the tied lot, was woken at her own home (far-wake-home) while that lot's sliced drop still ran, 8 log lines before its 'recloud out'. Fix: a visitor take counts out only once its take lot's drop ended (UnloadDesimCore.VisitorOut, RcSlicing), and the control counts a home wake from the tied lot as taken (FarReproChecks tied-control, 'held X, woken home from the lot Y'). fixesPackage was built from this branch (docs/405 sec. 31). Rerun13 note kept: recloudrefusalrelease ON, refusal-release log and counters fixes-9678/9679 reported, not required.",
   "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
   "gateBranch": "bugfix/far-claims-tied-rerun13-1222",
   "edition": "ea",
@@ -1040,7 +1040,7 @@
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.far-claims-tied-rerun14-1222-ea169",
-      "pinReason": "REBUILD NEEDED: ts3fixes far-claims-tied-rerun14-1222-ea169 from bugfix/far-claims-tied-rerun13-1222-fix-1222 (visitor wake after the drop ends; tied-control counts a home wake from the lot); not built or registered yet",
+      "pinReason": "rebuilt: ts3fixes far-claims-tied-rerun14-1222-ea169 from bugfix/far-claims-tied-rerun13-1222-fix-1222 (visitor wake after the drop ends; tied-control counts a home wake from the lot); not built or registered yet",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
