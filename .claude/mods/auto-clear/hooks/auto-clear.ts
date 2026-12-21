@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 import { checkAgents, checkLoops, checkStatus, conclude, hash, load, save, summary, toLoops, update } from './record'
 import type { Attempt, Raw, Task } from './record'
+import { decide, isStale, message, type Config, type Stats } from './handoff-cost'
 
 // Safe automatic "/clear, then /handoff". Design and test results: docs/handoff/auto-clear-mod-1220.md
 // Off: "/auto-clear off" (kept across sessions), or AUTO_CLEAR=0 before starting claude. Cancel one clear: Esc at the prompt or "/auto-clear cancel". Alias: /ac.
@@ -62,6 +63,9 @@ let resumedAt = 0
 let deleted = new Set<string>() // CronDelete calls since the attempt began
 let fired = new Set<string>() // hashes of the prompts of loops that fired since then
 let ended = new Set<string>() // agents and shells that finished or were stopped on purpose
+let cost: { cfg: Config; stats: Stats | null } | null = null // subagent handoff advice: null = off
+const calls = new Map<string, number>() // tool calls per subagent; shortcut: in memory, a reload of the mod starts them at 0 (advises later)
+const told = new Map<string, { level: string; at: number }>() // last advice per subagent, at its call count
 
 /** What a saved handoff lacks; empty when it is complete. */
 export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
@@ -146,6 +150,32 @@ async function paths($: any): Promise<Paths> {
   const project = String((await $.session.info()).transcriptPath).replace(/\\/g, '/').replace(/\/[^/]*$/, '')
   const dir = `${project}/memory`
   return { memory: dir, record: `${project}/auto-clear/attempts.json`, live: `${dir}/handoff-live.md`, prev: `${dir}/handoff-live-prev.md`, hook: `${dir}/auto-handoff.md`, index: `${dir}/MEMORY.md` }
+}
+// Loads the cost config and the stats; re-runs handoff-stats.ts in the background when they are older than staleDays.
+async function loadCost($: any) {
+  const cfg: Config = JSON.parse(await read($, `${$.plugin.root}/handoff-cost.json`))
+  const project = (await paths($)).record.replace(/\/auto-clear\/[^/]*$/, '')
+  const file = `${project}/auto-clear/handoff-stats.json`
+  const load = async () => { const t = await read($, file); return t ? JSON.parse(t) as Stats : null }
+  cost = { cfg, stats: await load() }
+  if (!isStale(cost.stats, Date.now(), cfg.staleDays)) return
+  void (async () => { // 30-60 s on thousands of transcripts: never in the hook's way
+    for await (const _ of $.process.spawn({ argv: ['node', `${$.plugin.root}/handoff-stats.ts`, '--project', project] })) { /* output: the history file has it */ }
+    if (cost) cost.stats = await load()
+  })().catch((err: unknown) => $.ui.log(`auto-clear: handoff stats run failed (${String(err).slice(0, 120)})`))
+}
+// The advice for one subagent tool call: O(1), stats from memory, the agent's context from the engine.
+async function advise($: any, agentId: string): Promise<string> {
+  if (!cost || !isOn) return ''
+  const n = (calls.get(agentId) ?? 0) + 1
+  calls.set(agentId, n)
+  const a = ((await $.agent.list()) as { id: string; type: string; tokenCount: number }[]).find(x => x.id === agentId)
+  if (!a) return ''
+  const d = decide(a.tokenCount, a.type, n, cost.stats, cost.cfg)
+  const last = told.get(agentId)
+  if (d.level === 'none' || (d.level === 'advise' && last?.level === 'advise' && n - last.at < cost.cfg.remindEvery)) return ''
+  told.set(agentId, { level: d.level, at: n })
+  return message(d, 'docs/handoff/<task>-<mmdd>.md, or the path your task named')
 }
 async function read($: any, file: string): Promise<string> {
   return (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
@@ -510,6 +540,9 @@ export const register: Register = on => {
       retryMs: Number(await $.env.get('AUTO_CLEAR_RETRY_MS')) || limits.retryMs,
     }
     isOn = (await $.store.get('off')) !== true
+    if ((await $.env.get('AUTO_CLEAR_AGENTS')) !== '0') {
+      try { await loadCost($) } catch (err) { cost = null; tell($, `subagent handoff advice is off: ${String(err).slice(0, 120)}`) }
+    }
     try {
       const rec = await load($, (await paths($)).record)
       if (rec.stopped) stop($, rec.stopped.why)
@@ -667,6 +700,10 @@ export const register: Register = on => {
     if (cur && r.deny === undefined && !r.isError) {
       if (tool === 'CronDelete') deleted.add(String(id))
       if (tool === 'TaskStop') ended.add(String(task_id))
+    }
+    if (e.agentId && r.deny === undefined && !r.isError) {
+      const text = await advise($, e.agentId).catch(() => '') // advice only: never fails the call
+      if (text) return { ...r, context: [...(r.context ?? []), text] }
     }
     return r
   })
