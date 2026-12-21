@@ -374,5 +374,16 @@
    "[Cleanup] RetiredModules"
   ],
   "reason": "not tested in v0.3.6 (listed as such in docs/release-notes/v0.3.6.md); kPrivateLotCarpool pair only ran switched on, 2 numeric tunables of PR #1123, RetiredModules cleanup"
+ },
+ {
+  "release": "v0.3.6",
+  "ids": [
+   "fire-save-half",
+   "FrSteps",
+   "FrSnap"
+  ],
+  "by": "DECIDED BY RODNEY 2026-12-21",
+  "date": "2026-12-21",
+  "reason": "DECIDED BY RODNEY 2026-12-21: not tested in v0.3.6 (the savefade-fire-rerun4 game test never ran on any build); listed under Not tested in v0.3.6 in the release notes"
  }
 ]
