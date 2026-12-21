@@ -14,7 +14,9 @@
   ],
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/",
-    "^tools/ci/"
+    "^tools/ci/",
+    "^\\.claude/mods/",
+    "^\\.claude/claude-autoclear\\.json$"
   ],
   "banned": "repro-gif|[rR]ecordGif|gif_(begin|label|end)|gifStep|gifWins|gifTail|gifDir|startRecorder|FUNCTIONS[.]csv:[0-9]+@|per the OpenBarrio function list|\\banim_[bm][0-9]{2}_|sims3-modernization(-dev|[(]-dev)",
   "guard": {
@@ -55,7 +57,7 @@
       ],
       [
         "agent scratch folder",
-        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news|selftest-scope-guard|no-switch-off)\\.ts$)"
+        "^\\.claude/(?!skills/|agents/|commands/|hooks/(?:log-read-guard|agent-procs|auto-handoff|pr3-news|selftest-scope-guard|no-switch-off|night-window|chain-attention|ledger-row-stop|config)\\.ts$)"
       ]
     ]
   },

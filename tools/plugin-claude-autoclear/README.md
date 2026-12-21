@@ -36,11 +36,20 @@ Optional file `.claude/claude-autoclear.json` in the project. Every key is optio
 
 The size guard (a PreToolUse hook on Write, Edit, Bash and PowerShell) enforces only when this file exists, so it never blocks writes in a repo that did not opt in. Environment overrides for the mod: `AUTO_CLEAR=0` (off), `AUTO_CLEAR_TOKENS`, `AUTO_CLEAR_HARD_TOKENS`, `AUTO_CLEAR_WINDOW_MS`, `AUTO_CLEAR_IDLE_MIN`, `AUTO_CLEAR_IDLE_CTX`.
 
-## Why these limits
-- **Cache-cold rule.** The `Stop` hook logs a turn as cold when the first API call after your prompt has `cache_read / (cache_read + cache_creation) < 0.75` and more than 10000 tokens. A backtest of 8776 turns showed a 1 h cache time-to-live: a session stays warm up to about 60 min idle. A cold resume rewrites the whole context at about 2x input price (1 h cache write) against 0.1x for a warm read.
-- **Idle handoff at 52 min.** After 52 minutes without a turn, prompt or tool call and at least 70k context tokens, the mod runs the same handoff and `/clear` flow, before the cache expires. Below 70k a cold restart costs about the same as a fresh start. The 1 h time-to-live becomes 5 min when the account is in usage overage, so 52 min assumes no overage. `AUTO_CLEAR_IDLE_MIN=0` turns it off.
-- **Context limits.** Warning at 120k, auto-clear at 140k, deny at 180k.
-- **Subagent advice.** On subagent tool calls, a cost model compares keeping the agent's context against a handoff and a restart, and past 120k asks the agent to write a handoff file.
+## Design
+- **Limits.** Soft limit 140k context tokens: the mod asks for a handoff, checks that the handoff has its required sections (it asks again after a failed check and gives up after 3 failed attempts), then waits a 60 s window in which you can cancel (`/auto-clear cancel`), runs `/clear` and `/handoff`. Hard limit 180k: the size guard denies further writes. Warning at 120k. One clear per crossing: the mod re-arms only after the context has dropped below the soft limit.
+- **Idle handoff at 52 min.** After 52 minutes without a turn, prompt or tool call and at least 70k context tokens, the same handoff and `/clear` flow runs, before a 1 h cache expires. `AUTO_CLEAR_IDLE_MIN=0` turns it off. If your account uses the 5 min cache, 52 min is too long; lower it.
+- **Cache-cold log.** The `Stop` hook logs a turn as cold when the first API call after your prompt has `cache_read / (cache_read + cache_creation) < 0.75` and more than 10000 tokens.
+- **Subagent advice.** On subagent tool calls, a cost rule compares keeping the agent's context against a handoff and a restart. It is computed from the transcript's own statistics, with no model call, and past 120k asks the agent to write a handoff file.
+
+## Measured: prompt cache
+Numbers from one user's transcripts: 127 sessions, 8,776 turns, one month. Only the 1 h cache was seen. They describe that one setup and are not a promise for yours.
+- With idle gaps under 60 min, 1 of about 8,700 turns was cold.
+- All 41 turns after a gap of 60 min or more were cache misses (read ratio 0.08 to 0.45, against a 0.995 median on warm turns).
+- A read ratio of 0.75 separates cold from warm (warm minimum 0.867). A 10% threshold caught only 6 of those 41.
+- 8 cold turns caused 9.3% of cache-creation tokens.
+
+Measure your own transcripts: `node tools/cache-cold-backtest.ts [transcript-folder] [report-file]` (read-only; the default folder is the current project's under `~/.claude/projects`).
 
 ## Keeping context small
 - **CLAUDE.md** holds standing rules only, about 8 KB at most (it is paid on every turn). Details go to `docs/<topic>.md` behind one index line each.

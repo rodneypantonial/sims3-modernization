@@ -639,3 +639,5 @@ tools/githooks/install.ts PURE
 tools/harness/attention.ts PURE
 tools/harness/mutation-plan.ts TIMING
 tools/harness/mutation-store.ts TIMING
+tools/export-plugins.ts PURE
+.claude/hooks/config.ts PURE

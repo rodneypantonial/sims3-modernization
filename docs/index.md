@@ -1,5 +1,6 @@
 # Docs index
 
+- `tools/export-plugins.ts` + `tools/plugin-claude-autoclear/` (2026-12-21): builds the public plugin repo rodneypantonial/claude-autoclear (session-handoff, context-trim, lean-agent) from this repo, guard + scrub, self-checks; handoff `docs/handoff/claude-autoclear-1221.md`, contributor note `docs/CONTRIBUTING-AGENTS.md`.
 - `tools/githooks/` (2026-12-21, offline, self-checks only): git hooks commit-msg / pre-commit / pre-push in one script `hook.ts` (gitmoji summary, body, last line `Assisted with AI`, no tool trailers, no EA files or personal paths/emails in added lines, branch name, public remote refused) and `install.ts` (shims in the git common dir, run at SessionStart); `.github/workflows/commit-check.yml` runs the message rules on PRs; CONTRIBUTING.md "Commit hooks".
 
 - `.claude/hooks/log-read-guard.ts` (2026-12-17): project hook registered in `.claude/settings.json` (PreToolUse); refuses hand-reading more than 50 lines of raw game logs, rule in AGENTS.md; selftest `node .claude/hooks/log-read-guard.ts --self-check`; off per machine with `.claude/log-guard-off` or `LOG_GUARD_OFF=1`.
