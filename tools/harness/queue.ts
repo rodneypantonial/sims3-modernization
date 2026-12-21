@@ -3496,8 +3496,8 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     // expectFail: a HOLLOW-only row is never "failed as expected"; a row with a real FAIL line keeps the old rewrite
     const hol1: any = { pass: false, exitCode: 0, verdict: ['PASS: profile 10 min', 'fartrace: HOLLOW no hour compared (PASS 0)', eventsLine(miss, 'x')] };
     expectedFail({ expectFail: true }, hol1); assert.ok(!hol1.pass && hol1.verdict.every((v: string) => !/failed as expected/.test(v)), 'HOLLOW-only expectFail row stays not passed');
-    const h2: any = { pass: false, exitCode: 1, verdict: [hr, eventsLine(miss, hr)] };
-    expectedFail({ expectFail: true }, h2); assert.ok(h2.pass && h2.verdict[0] === `PASS: failed as expected (expectFail): ${hr}`, 'a hollow repro FAIL line keeps the old expectFail rewrite');
+    const hol2: any = { pass: false, exitCode: 1, verdict: [hr, eventsLine(miss, hr)] };
+    expectedFail({ expectFail: true }, hol2); assert.ok(hol2.pass && hol2.verdict[0] === `PASS: failed as expected (expectFail): ${hr}`, 'a hollow repro FAIL line keeps the old expectFail rewrite');
     const d = mkdtempSync(join(tmpdir(), 'q-modset-'));
     assert.match(modSetProblem(d), /no .*set\.json/);
     writeFileSync(join(d, 'set.json'), JSON.stringify({ set: 's', note: 'split' })); assert.match(modSetProblem(d), /no "files" list/);

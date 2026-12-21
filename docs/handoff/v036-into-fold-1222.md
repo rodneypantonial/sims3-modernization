@@ -27,8 +27,8 @@ Not checked: the public commit 20887deade against the candidate.
 - kSeasonsDeadSim is OFF again (Instantiator.cs and build-fixes.ts). It is "opt-in until measured" since 24dd66ad2e (PR #324). The fold turned it on in 7399d76a0b from a code read
   (docs/519 section 6). verified-switches row deadsim-hourly is unverified: not among the 8 switches that run deadsim8-1110 proved, and Rodney kept them off. No later PASS found.
 - verdict.ts had two HOLLOW_LINE exports (a clean merge, but a syntax error); now one pattern with both sides' forms.
-- queue.ts declared h1 twice in its self-check after the merge (syntax error); renamed. Every tracked .ts under tools and .claude/hooks parses now.
-  queue.ts --self-check: exit 1 SyntaxError: Identifier 'h2' has already been declared
+- queue.ts declared h1 and h2 twice in its self-check after the merge (syntax error); renamed. Every tracked .ts under tools and .claude/hooks parses now.
+  queue.ts --self-check: exit 0
 - Pass: self-checks of chain, verdict, repro-loop, tiers, reach-check; selftest reprostep, icguard; registry.ts check.
 - registry.md: duplicate row 9590 removed.
 - docs/51: the fold's I-1040-1..3 (docs/67 section 51) are now I-1040-4..6 (icguard.inl and the eip0 handoff follow); v0.3.6's I-872-1 is now I-872-2.
