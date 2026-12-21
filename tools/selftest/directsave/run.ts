@@ -31,7 +31,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['load and tick build no Sim', !/Instantiate\(|DsMake\(|UdRsMake\(/.test(load + tick)],
     ['the reinstate skips them', /if \(sDvHold\.Contains\(d\)\) continue;/.test(u) && u.indexOf('if (sDvHold.Contains(d)) continue;') < u.indexOf('if (UdRsMake(d, home, 1)) made++')],
     ['load pass before the reinstate', u.indexOf('DvLoad();') > 0 && u.indexOf('DvLoad();') < u.indexOf('try { UdReinstate(); }')],
-    ['far record as FarTake makes it', /sFt4Desc\[id\] = d; sUhNoPh\[id\] = true;\s+sFt4\.Held\(id,/.test(tick)],
+    ['far record as FarTake makes it', /sFt4Desc\[id\] = d; sUhNoPh\[id\] = true;( FteTake\(d\);)?\s+sFt4\.Held\(id,/.test(tick)],
     ['one that cannot be held waits for its home', /r == DV\.kHoldLater\) UdReinstateLater\(d, DsHome\(d\)\)/.test(tick)],
     ['an early build is counted', /sDvHold\.Contains\(d\)\) sDvBuilt\+\+/.test(d)],
     ['Sims built during the save are counted', /DsHasSim\(d\)\) built\+\+/.test(g)],
