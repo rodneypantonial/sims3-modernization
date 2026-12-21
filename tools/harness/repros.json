@@ -329434,6 +329434,8 @@
         },
         "note": "the saved file holds objects of the lot (an empty lot fails)"
       },
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.sCb2Feed.Remove", "args": ["7787005346103437248"]}, "note": "rerun7: the second pass fed ~30 born lots and re-clouded both round owners during the venue wait (no owner job, kept2 0); the owners leave the feed, the rest still gives the wait its census progress"},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.sCb2Feed.Remove", "args": ["7787005346371421056"]}, "note": "round 2 owner 0x6C11001AEE894380 leaves the feed"},
       {
         "cmd": "set_speed",
         "args": {
@@ -329477,6 +329479,8 @@
         },
         "note": "no re-cloud job runs while the lots are queued"
       },
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.sCb2Feed.Clear", "args": []}, "note": "round 1: the competitors are the head of the feed (rerun7: they sat behind ~30 born lots and never began in the owner's last step)"},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RcIsOut", "args": ["7787005346103437248"]}, "mustMatch": "^false$", "hollow": "round 1 owner 0x6C11001ADE9027C0 was already re-clouded before its round (no job, no slot to keep)", "note": "the owner is still loaded, so its ep-venue job really runs"},
       {
         "cmd": "value_mark",
         "args": {
@@ -329547,6 +329551,8 @@
         },
         "note": "no re-cloud job runs while the lots are queued"
       },
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.sCb2Feed.Clear", "args": []}, "note": "round 2: the competitors are the head of the feed (rerun7: they sat behind ~30 born lots and never began in the owner's last step)"},
+      {"cmd": "reflect_call", "args": {"path": "Ts3Fixes.Fixes.RcIsOut", "args": ["7787005346371421056"]}, "mustMatch": "^false$", "hollow": "round 2 owner 0x6C11001AEE894380 was already re-clouded before its round (no job, no slot to keep)", "note": "the owner is still loaded, so its ep-venue job really runs"},
       {
         "cmd": "value_mark",
         "args": {
