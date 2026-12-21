@@ -1,12 +1,14 @@
 // Stop hook: logs turns whose prompt cache was cold to .claude/logs/cache-cold.jsonl (git-ignored).
-// Cold = first API call after the last real user prompt has (cache_creation + cache_read) > 10000 and cache_read < 10% of that sum.
-// Logs {ts, session_id, idle_s, cache_read, cache_creation, input, model}; idle_s = prompt time minus previous assistant entry time.
+// Cold = first API call after the last real user prompt has (cache_creation + cache_read) > 10000 and cache_read / that sum < COLD_RATIO.
+// Logs {ts, session_id, idle_s, cache_read, cache_creation, ratio, input, model}; idle_s = prompt time minus previous assistant entry time.
 // Never blocks, never prints to stdout, swallows every error, exits 0.  node .claude/hooks/cache-cold-log.ts --self-test
 import { readFileSync, appendFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
+// Cold = read ratio below this; backtest probe-out/cache-cold-backtest-1221.md: cold 0.08-0.67, warm >= 0.867.
+const COLD_RATIO = 0.75;
 type Row = Record<string, any>;
 const isToolResultOnly = (c: any) => Array.isArray(c) && c.length > 0 && c.every((b: any) => b?.type === 'tool_result');
 
@@ -23,11 +25,12 @@ export function detect(lines: string[]): Row | null {
   const us = a.message.usage;
   const read = us.cache_read_input_tokens ?? 0, create = us.cache_creation_input_tokens ?? 0;
   const sum = read + create;
-  if (!(sum > 10000 && read < sum * 0.1)) return null;
+  const ratio = sum > 0 ? read / sum : 1;
+  if (!(sum > 10000 && ratio < COLD_RATIO)) return null;
   let prev: Row | undefined;
   for (let i = u - 1; i >= 0; i--) if (rows[i].type === 'assistant' && rows[i].timestamp) { prev = rows[i]; break; }
   const idle = prev && rows[u].timestamp ? Math.round((Date.parse(rows[u].timestamp) - Date.parse(prev.timestamp)) / 1000) : null;
-  return { idle_s: Number.isFinite(idle) ? idle : null, cache_read: read, cache_creation: create, input: us.input_tokens ?? 0, model: a.message.model ?? null };
+  return { idle_s: Number.isFinite(idle) ? idle : null, cache_read: read, cache_creation: create, ratio: Math.round(ratio * 1000) / 1000, input: us.input_tokens ?? 0, model: a.message.model ?? null };
 }
 
 function selfTest() {
@@ -37,6 +40,9 @@ function selfTest() {
   const warm = [user(0, 'hi'), asst(1, 50000, 100)];
   const cold = [...warm, user(71, 'again'), asst(72, 0, 50000)];
   const toolOnly = [...cold, user(73, [{ type: 'tool_result', content: 'x' }]), asst(74, 50000, 10)];
+  const partly = detect([user(0, 'hi'), asst(1, 25000, 100000)]);
+  if (!partly || partly.ratio !== 0.2) throw new Error('partly-warm cold missed ' + JSON.stringify(partly));
+  if (detect([user(0, 'hi'), asst(1, 90000, 10000)]) !== null) throw new Error('ratio 0.9 flagged');
   const w = detect(warm), c = detect(cold), t = detect(toolOnly);
   if (w !== null) throw new Error('warm flagged');
   if (!c || c.idle_s !== 70 * 60 || c.cache_creation !== 50000) throw new Error('cold missed ' + JSON.stringify(c));
