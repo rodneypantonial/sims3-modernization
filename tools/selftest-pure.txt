@@ -628,3 +628,4 @@ tools/harness/gh-dev.ts PURE
 tools/harness/hide-spawns.ts PURE
 tools/githooks/hook.ts PURE
 tools/githooks/install.ts PURE
+.claude/hooks/memory-guard.ts PURE

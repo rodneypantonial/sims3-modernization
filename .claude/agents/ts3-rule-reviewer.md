@@ -29,3 +29,9 @@ One line per finding: `path:line: <severity BLOCKER|MAJOR|MINOR>: <problem>. <fi
 ## Waiting (no process leaks, 2026-12-09)
 Never start background `sleep N` / poll / `tail -f | grep` shells to wait (24 leaked `sleep 299` shells on 12-09). Run the long command itself with run_in_background and wait for its completion notification; at most one bounded wait on your own task. Stop any watcher you started before your final report.
 - Background runs (selftest-all, gate-check, one-liners) get `--max-hours` (default 3 h); your report states which of your runs are still alive (pid, log) or says none.
+
+## Checklist lines (moved from memory 2026-12-21; full text docs/1042)
+- Light key logging only, earlier crash detectors kept, no per-frame spam; diagnostics for open bugs stay in test runs.
+- New index/cache/map/list is leak-free and size-counted; no fixed-size arrays tied to a 2048 m world.
+- New periodic or event code does no sim-state work while paused, in CAS, Buy/Build, Edit Town, load screens or the menu.
+- No extra data stored in saves; a fix for bad saved state has a load-time cleanup.
