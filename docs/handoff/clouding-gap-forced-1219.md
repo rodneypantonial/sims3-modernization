@@ -103,7 +103,7 @@ With this, no household, selected or unknown-scope Sim is a participant. [inferr
 
 ## situation_clear is built (2026-12-19), repros and queue still to do
 
-`mods/ts3agent/src/plugin/Handlers/SituationClearHandlers.cs`, selftest `tools/selftest/situationclear/run.ts` (the real handler and the real `DtScope` against stand-in game types). Build `ts3agent.package.situationclear-1219-ea169` in builds.json, file `build/ea169/ts3agent.package` in this worktree (not staged in `game-copy`). Compiled and selftested, **never run in the game**. Claims: docs/51 section 869, static only. This section replaces item 1 of "Design of the three repros": there is no `festival` or `types` argument.
+`mods/ts3agent/src/plugin/Handlers/SituationClearHandlers.cs`, selftest `tools/selftest/situationclear/run.ts` (the real handler and the real `DtScope` against stand-in game types). Build `ts3agent.package.situationclear-1219-ea169` in builds.json, file `build/ea169/ts3agent.package` in this worktree (not staged in `game-copy`). Compiled and selftested, **never run in the game**. Claims: docs/51 section 875, static only. This section replaces item 1 of "Design of the three repros": there is no `festival` or `types` argument.
 
 `situation_clear {lot: "<id, 0x id or name>", sim?: "<name or id>", poll?: true}`
 - Clear: calls `Situation.Exit()` on every `VisitSituation` of the lot. All or nothing: one refusal ends none. The reply never throws for a refusal; check `refused`.

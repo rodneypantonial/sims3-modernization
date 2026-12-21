@@ -77,7 +77,7 @@ TODO after loop: Core.cs 9 with --check; commit, push dev; full selftest restamp
 ## Update (leg 13, context stop)
 DONE: first mutant loop ended, tools/selftest-all.ts restored, no inflight journal. npc-ledger.ts line 67 marker is valid JSON now (2ec4b4769a, pushed). Exit codes of that loop are not records: 17 of its files gave a nonzero rc.
 
-RUNNING (kept alive past this leg): `run.sh` in the user temp folder `claude/mut1221/`, progress in `progress.txt` there, ends `ALLDONE`. Per file: `<name>.out.txt` (result), `<name>.reasons.txt` (why each kill failed; --check runs only). It mutates one tracked file at a time: no edits, merges or second loop in this worktree before ALLDONE.
+STOPPED (not running): `run.sh` died with exit 255 in audit/pins.ts by 23:05 UTC, cause unknown, no ALLDONE; its live mutant was restored by hand, its inflight journal is still open (the next run-mutants run should clear it, check that). NOT run: cycle, lot-check, queue, repro, CloudedCreateCore, CloudedReentryCore, RecloudCore; run2.sh covers only cycle and repro of these, so add the other five. Was: `run.sh` in the user temp folder `claude/mut1221/`, progress in `progress.txt` there, ends `ALLDONE`. Per file: `<name>.out.txt` (result), `<name>.reasons.txt` (why each kill failed; --check runs only). It mutates one tracked file at a time: no edits, merges or second loop in this worktree before ALLDONE.
 
 Record table for the 17 (about 23:00 UTC 12-21):
 - Record written, 0 survivors: FarSimWhoCore 11, LivenessCore 33, CloudedSaveGuardCore 48, CloudedSlicedCore 14, UnloadDesimCore 41, npc-ledger 33 killed.
@@ -100,3 +100,30 @@ TODO, in order:
 3. Merge dev feature/usage-caps-dec25-1222 @4292b2c744 (coordinator: Rodney 12-22, usage caps 100% until Dec 25, dated override in tools/usage-latest.ts). It relaxes guard limits (orchestrator-guard.ts, log-guard.config.json): the rule review must check the end date and that nothing else is loosened. Refresh tools/selftest-inputs.json if needed; make its mutation records. Nothing else goes into this fold.
 4. `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants-missing --branch merge/clouding-fold-1221 --base master`; a merge changes blobs, so expect reruns. Report the files without a valid record BEFORE the selftest and gate.
 5. `track.ts status` empty (hhaway-rerun2b may be running), then full selftest, rule review, gate (--max-hours 3), ff master, push dev + notes.
+
+## Update (leg 14, context stop)
+This section replaces the TODO of leg 13. NO background runs of this lane are alive; the mutant loop was stopped on purpose.
+
+DECISION (Rodney 2026-12-22, relayed by the coordinator): mutant runs are waived for this fold: the 92 files without markers and the files whose record is missing or not rerun. The waiver covers ONLY the mutation check. No hand-entered records, no change of checkMutation. File list and writer rules: `fold-1221-mutants-todo.md`.
+
+DONE
+- Loop stopped. It had left a mutant in tools/harness/audit/pins.ts; `repairInflight` restored it. Checked: no journal left, no diff in tracked files, none of 2453 source files equals one of the 7526 recorded mutant hashes.
+- Kill reasons read for CloudedSaveGuardCore, FarSimWhoCore, LivenessCore, UnloadDesimCore: assertion failures, no timeouts seen. Not settled: CloudedSlicedCore, 13 of its 14 kills show only "Command failed".
+- 5 broken markers fixed in lot-check.ts and queue.ts (a3d5c24b2b), not run.
+- Merged: master acae22b5f1, feature/usage-caps-dec25-1222 4292b2c744, bugfix/hook-patterns-1222 5ea032a46f. No conflicts. Nothing was tested after the merges.
+- Own read of the caps diff: usageCap returns 100 only from 2026-12-22 00:00 to before 2026-12-26 00:00 PHT, then the normal value, with a self-check on both borders. Only usage percentages change. The hook-patterns diff is NOT reviewed: log-read-guard.ts now ignores commit messages and grep patterns, so the reviewer must check that no command that reads a log gets through. no-switch-off.ts gets stricter.
+
+TODO, in order
+1. Small self-checks for tools/harness/build-agent.ts and tools/mutate-clouding-native.ts (the waiver does not cover a missing selftest). Both work at import: put the check before the DLL check / the compile. build-agent: package layout and the `.built` hash; mutate-clouding-native: result mapping of `build()` and the file restore.
+2. `node tools/harness/track.ts status` all `-` and no other selftest or gate running (the hhaway agent uses bugfix/cl-recloud-keepnear-1220 and may start a chain of about 50 min). Tell the coordinator before the start: quiet machine needed.
+3. Full selftest, one ts3-rule-reviewer (also the two guard branches above), then the gate with --max-hours 3.
+4. No waiver mechanism for the mutation check was found: a text search for "waive" in tools and hooks shows only gateWaived (queue.ts) and auditWaive (test-audit.ts). So the mutation row will FAIL. Report all rows and a proposal to the coordinator BEFORE touching master.
+5. When agreed and every other row passes: fast-forward master, push, refs/notes/gates, PR #3 post with the sha that says mutation runs were waived. The main checkout has uncommitted docs/data changes that are not ours: if they block the fast-forward, stop.
+
+## Update (leg 15)
+- Self-checks added for build-agent.ts and mutate-clouding-native.ts (96848d28e4).
+- Merged bugfix/main-checkout-regs-1222 (efac4409cc): the uncommitted registry, builds and reservation rows of the main checkout. After it: the second row of slot 9590 removed, script-leak-candidates.csv written again by one scan, and the second ledger section 869 (situation_clear) renumbered to 875. The Meteor section keeps 869.
+- Unmerged lanes must renumber where their reservation has the same number as a topic published here: docs 1031, 1035 and 1045, ledger 870, 871 and 872. The numbers published in this fold stay.
+- Rule review of 96848d28e4: FAIL, three new ways to read a log past log-read-guard.ts. Fixed: a heredoc message ends at its first delimiter line, an `-e` value counts as a pattern only after flags without a value and only without `{ * ? [`, and PowerShell `--%` turns the message exception off.
+- Known holes in log-read-guard.ts, older than this fold and not fixed: `grep F -e X`, `grep -eX F`, `grep X<F`, `grep {X,F}`, `git grep --no-index X F`, `git commit -m "x" & cat F` (F = a guarded log).
+- Mutation runs are waived for now (Rodney 2026-12-22). The mutation row of the gate stays FAIL; the open files are in fold-1221-mutants-todo.md.
