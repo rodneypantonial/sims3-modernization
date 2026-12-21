@@ -9,6 +9,8 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync
 import { execFileSync } from 'node:child_process';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { loadConfig, stamp } from './config.ts';
+const cfg0 = loadConfig();
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const slug = (s: string) => s.replace(/[^a-z0-9]/gi, '-').toLowerCase(); // as Claude Code names the transcript folder; worktree sessions have another one
@@ -98,7 +100,7 @@ export const redact = (s: string) => {
   return t + tail;
 };
 const clean = (s: string, n: number) => redact(s).replace(/\s+/g, ' ').trim().slice(0, n); // redact first: half a secret no longer matches
-export const pht = (d: Date) => new Date(d.getTime() + 8 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) + ' PHT';
+export const pht = (d: Date) => stamp(d, cfg0);
 
 function userText(o: any): string | null {
   const c = o.message?.content;

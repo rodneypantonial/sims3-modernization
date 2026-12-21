@@ -26,7 +26,8 @@ rodneypantonial/claude-autoclear (public, free name). Stop at ~110k tokens with 
 - Merge: ts3-rule-reviewer + gate; ff master if no TIMING chain (`chain.ts status v036-plant-vanilla-1221`).
 
 ## Done
-(nothing yet)
+- Plugin CAN ship a mod (claude-code-guide, 12-21): `modules` key in plugin hooks/hooks.json next to "hooks" wrapper, path relative ("./auto-clear.ts"), no CLAUDE_PLUGIN_ROOT in modules, needs Claude Code >= 2.1.287. Mod uses $.plugin.root for status-trim.ts/handoff-stats.ts/handoff-cost.json, so keep them beside hooks.json's parent layout (plugin root of the mod dir = mods/auto-clear; in the plugin repo copy them to the plugin root and the mod hooks dir to hooks/). marketplace.json: name, owner{name}, plugins[{name, source "./plugins/x", description}]. agents/, skills/ auto-discovered.
+- .claude/hooks/config.ts (+ .claude/claude-autoclear.json here: tz Asia/Manila, tzLabel PHT, sections) ; handoff-size-guard.ts and auto-handoff.ts pht() read it; guard enforces only when config exists. auto-clear.ts reads autoClearAt/hardLimit/statusFile. Self-checks + claude plugin test (39 pass) green.
 
 ## Next
-1. Check plugin-ships-mod question. 2. config.ts + hook edits. 3. export-plugins.ts. 4. content files. 5. tests. 6. publish.
+1. tools/export-plugins.ts  2. content: SKILL.md x2, lean agent, README, LICENSE, hooks.json (hooks + modules)  3. selftest-all + classify new tool in tools/selftest-pure.txt  4. Sims side: public-strip.json, guard allowlist, CONTRIBUTING-AGENTS.md  5. dry export, read file list, gh repo create, push  6. rule-reviewer + gate, ff master.

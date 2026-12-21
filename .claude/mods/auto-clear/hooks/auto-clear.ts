@@ -18,6 +18,7 @@ type Paths = { memory: string; record: string; live: string; prev: string; hook:
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
+let statusName = 'STATUS.md' // from .claude/claude-autoclear.json (statusFile)
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
 let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
 let idleDoneAt = 0 // lastActivity of the idle period that was already acted on or skipped
@@ -337,13 +338,13 @@ async function addLate($: any) {
 /** Moves old blocks out of STATUS.md, which the next session reads in full. Never throws: the clear goes on without it. */
 async function trimStatus($: any): Promise<string> {
   try {
-    const file = `${await $.session.root()}/STATUS.md`
+    const file = `${await $.session.root()}/${statusName}`
     if (!(await $.fs.exists(file))) return ''
     const r = await $.process.run(['node', `${$.plugin.root}/status-trim.ts`, file], { timeoutMs: 10_000 })
     // The script says everything on stdout; stderr also gets warnings of node itself.
-    return (r.stdout || (r.exitCode === 0 ? '' : `STATUS.md not trimmed: ${r.stderr}`)).trim().slice(0, 300)
+    return (r.stdout || (r.exitCode === 0 ? '' : `${statusName} not trimmed: ${r.stderr}`)).trim().slice(0, 300)
   } catch (err) {
-    return `STATUS.md not trimmed: ${String(err).slice(0, 200)}`
+    return `${statusName} not trimmed: ${String(err).slice(0, 200)}`
   }
 }
 
@@ -403,7 +404,7 @@ Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, bra
 These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
-3. If STATUS.md exists in the repo root, update it briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is (old blocks are archived for you).
+3. If ${statusName} exists in the repo root, update it briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is (old blocks are archived for you).
 No secrets in any file. Then answer with the one word READY.
 ${isHard
     ? 'If you asked the user something and they have not answered yet, write that question word for word under "## Open questions", with its options: it is shown again after the clear. Still answer READY.'
@@ -563,6 +564,13 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     if (!e.isInteractive || (await $.env.get('AUTO_CLEAR')) === '0') return r
+    // Optional project file: the same limits as hooks/config.ts (autoClearAt, hardLimit, statusFile); env still wins.
+    try {
+      const pc = JSON.parse(await read($, `${await $.session.root()}/.claude/claude-autoclear.json`))
+      if (typeof pc.statusFile === 'string' && pc.statusFile) statusName = pc.statusFile
+      if (pc.autoClearAt > 0) limits.tokens = pc.autoClearAt
+      if (pc.hardLimit > 0) limits.hard = pc.hardLimit
+    } catch { /* no file or not JSON: defaults */ }
     limits = {
       tokens: Number(await $.env.get('AUTO_CLEAR_TOKENS')) || limits.tokens,
       hard: Number(await $.env.get('AUTO_CLEAR_HARD_TOKENS')) || limits.hard,
@@ -658,7 +666,7 @@ export const register: Register = on => {
       refused = (a && last ? await unsafe($) : 'its record is missing') || (phase === 'clearing' ? '' : 'cancelled')
       if (refused) return { skip: `auto-clear: ${refused}` }
       hasPassed = true
-      const text = () => $.session.root().then((root: string) => $.fs.read(`${root}/STATUS.md`)).then(String, () => null)
+      const text = () => $.session.root().then((root: string) => $.fs.read(`${root}/${statusName}`)).then(String, () => null)
       const before = await text()
       trimmed = await trimStatus($) // only here: no cancel can come any more
       a!.checks.status = checkStatus(before, await text())

@@ -11,25 +11,29 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { loadConfig, merge } from './config.ts';
 
 export const STATUS_CAP = 12288;
 export const LIVE_CAP = 4096;
-const SECTIONS = ['Standing', 'Now', 'After v0.3.6'];
-const FIX = 'Archive the old file to .claude/status-archive-<MMDD>-<HHMM>.md first (never git add it), then REPLACE the ## Now block with the one new handoff; keep STATUS.md <= 12 KB. See .claude/skills/handoff/SKILL.md "Writing a handoff".';
+// Caps, sections and the status file name come from .claude/claude-autoclear.json (hooks/config.ts). No config file = nothing is enforced.
+let cfg = loadConfig();
+const FIX = 'Archive the old file to .claude/status-archive-<MMDD>-<HHMM>.md first (never git add it), then REPLACE the ## Now block with the one new handoff; keep STATUS.md within its size cap. See the handoff skill "Writing a handoff".';
 
 export const kind = (p: string): 'status' | 'live' | null => {
   const q = p.replace(/\\/g, '/');
   if (/\/status-archive-[^/]*$/i.test(q)) return null;
-  if (/(^|\/)STATUS\.md$/.test(q)) return 'status';
+  if (q.slice(q.lastIndexOf('/') + 1) === cfg.statusFile) return 'status';
   if (/\/memory\/handoff-live\.md$/.test(q)) return 'live';
   return null;
 };
 
 // rule violation of the final text, or null
 export function check(k: 'status' | 'live', text: string): string | null {
+  if (!cfg.exists) return null;
   const size = Buffer.byteLength(text);
-  if (k === 'live') return size > LIVE_CAP ? `handoff-live.md would be ${size} bytes, limit ${LIVE_CAP}. It holds only the auto-clear line, loops, running agents, half-done steps and new decisions; do not repeat STATUS.md.` : null;
-  if (size > STATUS_CAP) return `STATUS.md would be ${size} bytes, limit ${STATUS_CAP}. ${FIX}`;
+  const SECTIONS = cfg.statusSections;
+  if (k === 'live') return size > cfg.liveCap ? `handoff-live.md would be ${size} bytes, limit ${cfg.liveCap}. It holds only the auto-clear line, loops, running agents, half-done steps and new decisions; do not repeat STATUS.md.` : null;
+  if (size > cfg.statusCap) return `${cfg.statusFile} would be ${size} bytes, limit ${cfg.statusCap}. ${FIX}`;
   let fence = false, sec = '', blocks = 0;
   const heads: string[] = [];
   for (const line of text.split(/\r?\n/)) {
@@ -38,17 +42,19 @@ export function check(k: 'status' | 'live', text: string): string | null {
     if (/^## /.test(line)) { heads.push(line.slice(3).trim()); sec = heads[heads.length - 1]; }
     else if (/^### /.test(line) && sec.startsWith('Now')) blocks++;
   }
+  if (!SECTIONS.length) return null;
   const ok = heads.length === SECTIONS.length && SECTIONS.every((s, i) => heads[i].startsWith(s));
-  if (!ok) return `STATUS.md needs exactly the sections "## Standing", "## Now", "## After v0.3.6" in that order; found [${heads.join(' | ')}]. ${FIX}`;
-  if (blocks !== 1) return `STATUS.md has ${blocks} "### " blocks under "## Now", it must have exactly 1. ${FIX}`;
+  if (!ok) return `${cfg.statusFile} needs exactly the sections ${SECTIONS.map(x => `"## ${x}"`).join(', ')} in that order; found [${heads.join(' | ')}]. ${FIX}`;
+  if (blocks !== 1) return `${cfg.statusFile} has ${blocks} "### " blocks under "## Now", it must have exactly 1. ${FIX}`;
   return null;
 }
 
 const SHELL_MSG = 'Handoff rule: use the Write/Edit tool for STATUS.md/handoff-live.md so the size rules can be checked; archive copies go to .claude/status-archive-*.md';
 const isTarget = (t: string) => {
+  if (!cfg.exists) return false;
   const q = t.replace(/^["']+|["']+$/g, '').replace(/\\/g, '/');
   const base = q.slice(q.lastIndexOf('/') + 1);
-  return /^STATUS\.md$/i.test(base) || (/^handoff-live\.md$/i.test(base) && (!q.includes('/') || /(^|\/)memory\//i.test(q)));
+  return base.toLowerCase() === cfg.statusFile.toLowerCase() || (/^handoff-live\.md$/i.test(base) && (!q.includes('/') || /(^|\/)memory\//i.test(q)));
 };
 // refusal reason for a shell command line, or null
 export function shellWrites(cmd: string): string | null {
@@ -93,6 +99,7 @@ export function decide(tool: string, input: { command?: string; file_path?: stri
 }
 
 function selfCheck() {
+  cfg = merge({ statusSections: ['Standing', 'Now', 'After v0.3.6'] });
   const good = '# S\n\n## Standing\nx\n\n## Now\n\n### 2026-12-21 10:00 UTC, t\nbody\n\n## After v0.3.6\ny\n';
   const run = (tool: string, p: string, extra: object, cur: string | null = null) => decide(tool, { file_path: p, ...extra }, () => cur);
   const S = 'C:\\repo\\STATUS.md';
@@ -128,6 +135,13 @@ function selfCheck() {
   assert.equal(decide('Bash', { command: 'echo x > STATUS.md' }, () => null), SHELL_MSG);
   assert.equal(decide('PowerShell', { command: 'Get-Content STATUS.md' }, () => null), null);
   assert.equal(decide('Bash', {}, () => null), null, 'no command');
+  cfg = loadConfig('/nonexistent-dir-x'); // no config file: nothing enforced
+  assert.equal(run('Write', S, { content: 'x'.repeat(50000) }), null, 'no config: oversize passes');
+  assert.equal(shellWrites('echo x > STATUS.md'), null, 'no config: shell write passes');
+  cfg = merge({ statusFile: 'NOTES.md', statusCap: 100 });
+  assert.ok(run('Write', 'C:\\r\\NOTES.md', { content: 'x'.repeat(200) })?.includes('limit 100'), 'custom file and cap');
+  assert.equal(run('Write', S, { content: 'x'.repeat(200) }), null, 'STATUS.md not special when renamed');
+  assert.equal(run('Write', 'C:\\r\\NOTES.md', { content: 'ok' }), null, 'no sections configured: not checked');
   console.log('handoff-size-guard self-check ok');
 }
 
