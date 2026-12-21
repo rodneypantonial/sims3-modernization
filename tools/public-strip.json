@@ -261,6 +261,10 @@
         [
           ",\\r?\\n      \\{\\r?\\n        \"matcher\": \"AskUserQuestion\",[^]*?\\r?\\n      \\}(?=\\r?\\n    \\])",
           ""
+        ],
+        [
+          ",\\r?\\n  \"extraKnownMarketplaces\":[^]*?\\r?\\n  \\}(?=\\r?\\n\\})",
+          ""
         ]
       ]
     },
