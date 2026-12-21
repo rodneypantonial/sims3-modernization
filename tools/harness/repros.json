@@ -328930,6 +328930,22 @@
         "note": "the saved file holds objects of the lot (an empty lot fails)"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Clear",
+          "args": []
+        },
+        "note": "rerun2 12-21: the hold also kept born-second-pass household lots in the queue (Tilelicious 0x6C11001AEE894380: a Sim on it, desim in flight 61 s, lot-limit queued-take-out); this case is about the venue lot only, so drop the others and queue the venue alone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [9038443088839058560]
+        },
+        "note": "the venue lot 0x7D6F001A00D62480 alone"
+      },
+      {
         "cmd": "reflect_set",
         "args": {
           "path": "Ts3Fixes.Fixes.sEvrDue",
