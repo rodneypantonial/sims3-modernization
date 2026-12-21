@@ -7,7 +7,7 @@ No package, queue, counter reservation, ledger or docs/51 row yet. The merged mo
 - Cause of the whole-file conflicts [verified]: the claims-tied branch had turned three LF files (CloudedRecloud.cs, RecloudCore.cs, RecloudTest.cs) into CRLF and docs/405 from CRLF into LF. All four are back to the merge base's endings.
 - RtCrossesOp kept; RtFeedScan, its selftest case and three of its mutants dropped. RouteCancelsKeeper (early cancel) and RouteWaitStep (route wait) both kept.
 - householdexempt/sites.json: the RtCrossesOp row plus both RouteCancelsKeeper rows.
-- Selftests recloud, recloudtrigger, unloaddesim, householdexempt were started on the merged tree, see the commit message for what had finished.
+- On the merged tree: recloudtrigger, unloaddesim and householdexempt exit 0; recloud 298 checks PASS, its mutant pass was stopped at about 115, unfinished.
 
 ## Facts for the fix [verified in the rerun12 ts3native.log]
 - Line 3788: home 6C11001D6BAE29A0 was clouded once (343 objects), so FFD200F68991EE10 did not block then. It appears only at line 6808, the refusal.
