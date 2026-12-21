@@ -18,7 +18,9 @@ type Paths = { memory: string; record: string; live: string; prev: string; hook:
 
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
-let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000 }
+let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
+let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
+let idleDoneAt = 0 // lastActivity of the idle period that was already acted on or skipped
 let isOn = false
 let isTicking = false
 let isMainTurn = false
@@ -66,6 +68,16 @@ let ended = new Set<string>() // agents and shells that finished or were stopped
 let cost: { cfg: Config; stats: Stats | null } | null = null // subagent handoff advice: null = off
 const calls = new Map<string, number>() // tool calls per subagent; shortcut: in memory, a reload of the mod starts them at 0 (advises later)
 const told = new Map<string, { level: string; at: number }>() // last advice per subagent, at its call count
+
+export const IDLE_LATE_MS = 5 * 60_000
+/** Idle handoff before the 1 h prompt cache goes cold. 'late': the timer fired long after its time (laptop asleep), the cache is cold already. */
+export function idleCheck(idleMs: number, ctx: number, idleMin: number, minCtx: number): 'off' | 'wait' | 'small' | 'late' | 'go' {
+  if (!(idleMin > 0)) return 'off'
+  const over = idleMs - idleMin * 60_000
+  if (over < 0) return 'wait'
+  if (over > IDLE_LATE_MS) return 'late'
+  return ctx >= minCtx ? 'go' : 'small'
+}
 
 /** What a saved handoff lacks; empty when it is complete. */
 export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
@@ -335,7 +347,15 @@ async function trimStatus($: any): Promise<string> {
   }
 }
 
-async function ask($: any) {
+/** A line in the history log beside the stats (local state, outside the repo) and in the UI log. */
+async function note($: any, text: string) {
+  $.ui.log(`auto-clear: ${text}`)
+  try {
+    const f = `${(await paths($)).record.replace(/[^/]*$/, '')}handoff-history.log`
+    await $.fs.write(f, `${await read($, f)}${new Date().toISOString()} ${text}\n`)
+  } catch { /* the UI log has it */ }
+}
+async function ask($: any, isIdle = false) {
   const other = await hookState($)
   if (other) {
     retryAt = hardRetryAt = Date.now() + 60_000
@@ -354,6 +374,7 @@ async function ask($: any) {
     return fail($, `the record of clears cannot be kept (${String(err).slice(0, 120)})`)
   }
   cur = a
+  isIdleRun = isIdle
   deleted = new Set()
   fired = new Set()
   ended = new Set()
@@ -361,7 +382,7 @@ async function ask($: any) {
   if (old) await $.fs.write(p.prev, old)
   const isSame = (await $.session.id()) === sessionId
   // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
-  if (typed || !isSame || tokens < limits.tokens) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
+  if (typed || !isSame || tokens < (isIdle ? limits.idleCtx : limits.tokens)) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
   isHard = tokens >= limits.hard
   if (isHard && isMainTurn) return void end($, 'postponed', 'a turn started')
   marker = `auto-clear ${sessionId} ${Math.random().toString(36).slice(2, 8)}`
@@ -373,7 +394,7 @@ async function ask($: any) {
   isOwnPrompt = true
   status($, 'auto-clear: saving a handoff')
   const list = jobs === null ? '- not known: call CronList and ListAgents' : jobs.map(j => `- ${j.what}: ${j.id}`).join('\n') || '- none'
-  const text = `The context is nearly full. Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
+  const text = `${isIdle ? 'This session has been idle for a long time and its prompt cache is about to expire.' : 'The context is nearly full.'} Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
 1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). Its first line is exactly:
 ${marker}
@@ -468,6 +489,15 @@ async function tick($: any) {
       const isOver = tokens >= limits.hard
       if (held.length) return void (now >= resendAt && !isMainTurn && release($))
       resendAt = 0
+      if (!isOver && tokens < limits.tokens && lastActivity && idleDoneAt !== lastActivity && !typed && !cur && isArmed && !isMainTurn && now >= retryAt) {
+        const r = idleCheck(now - lastActivity, tokens, limits.idleMin, limits.idleCtx)
+        if (r === 'late' || r === 'go') {
+          idleDoneAt = lastActivity
+          if (r === 'late') return void note($, `idle handoff skipped: the timer fired ${Math.round((now - lastActivity) / 60_000)} min after the last activity (asleep?), the cache is cold already`)
+          const hold = await onHold($)
+          if (!hold) return void (await ask($, true))
+        }
+      }
       if (typed || cur || !isArmed || tokens < limits.tokens || isMainTurn || now < (isOver ? hardRetryAt : retryAt) || (!isOver && seq === seqAtHold) || now - lastActivity < QUIET_MS) return
       const hold = await onHold($)
       if (hold && isOver) status($, `auto-clear: over the hard limit, on hold, ${hold}`)
@@ -524,7 +554,7 @@ function isPast() {
 function cancel($: any) {
   if (phase === 'idle' || isPast()) return false
   reset($, 0, 'cancelled', 'cancelled by you')
-  isArmed = false
+  isArmed = isIdleRun // a cancelled idle handoff must not switch the context limit off
   tell($, 'cancelled. "/auto-clear on" starts it again.')
   return true
 }
@@ -537,9 +567,12 @@ export const register: Register = on => {
       tokens: Number(await $.env.get('AUTO_CLEAR_TOKENS')) || limits.tokens,
       hard: Number(await $.env.get('AUTO_CLEAR_HARD_TOKENS')) || limits.hard,
       windowMs: Number(await $.env.get('AUTO_CLEAR_WINDOW_MS')) || limits.windowMs,
+      idleMin: ((await $.env.get('AUTO_CLEAR_IDLE_MIN')) ?? '') === '' ? limits.idleMin : Math.max(0, Number(await $.env.get('AUTO_CLEAR_IDLE_MIN')) || 0), // 0 = off
+      idleCtx: Number(await $.env.get('AUTO_CLEAR_IDLE_CTX')) || limits.idleCtx,
       retryMs: Number(await $.env.get('AUTO_CLEAR_RETRY_MS')) || limits.retryMs,
     }
     isOn = (await $.store.get('off')) !== true
+    lastActivity ||= Date.now()
     if ((await $.env.get('AUTO_CLEAR_AGENTS')) !== '0') {
       try { await loadCost($) } catch (err) { cost = null; tell($, `subagent handoff advice is off: ${String(err).slice(0, 120)}`) }
     }
