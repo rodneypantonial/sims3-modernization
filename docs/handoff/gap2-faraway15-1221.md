@@ -53,10 +53,25 @@ Differs from the design above: `RcRouteClear` is not called again, so there is n
   Needed: 3 `fixes` slots (waits, waits that cleared, waits that ended in a retry), bumped where the log line is written.
 - Risk to check: the wait adds up to 2 s to the frozen time (`FrozenPageOutCore.TimedOut`, `kCapUs`, value not read); past it the op is cancelled.
 
+## State after the compile (2026-12-21 night): the lines above that say NOT compiled, no counters are out of date
+- Compiles (build-fixes.ts, refs 0 unresolved). TUNING_XML has kCloudedRecloudRouteWait True. Switch off: the whole block is skipped,
+  so today's retry runs unchanged [verified by reading; the shape check and mutant pin the switch].
+- Counters 9668 waits, 9669 cleared, 9670 ended in the retry (`fixes-9668`, row in docs/registry.md), bumped at the log line.
+- Tests written: RouteWaitStep cases + 5 mutants (tools/selftest/recloud), shape checks + 9 wiring mutants (recloudtrigger).
+  householdexempt 591 sites / 139 mutants green on 778a62664, before the counters; no new site was asked for.
+- Switch lists: ts3agent names (agent NOT rebuilt), fix-repro-check.ts. Not in far-on.json: that is the far-Sim set, the sibling
+  cloudedrecloudroutecross is not in it, and faron fails with it.
+- NOT green:
+  1. tools/selftest/recloud: "docs/399 S2 off path" fails: it wants 10 `if (stepped` guards, the file has 9. 6cfe29c7c (before this work) has
+     9 too, so it looks older than this change; the check was not run on that commit. So the mutants of recloud have NOT been judged.
+  2. recloudtrigger --mutate: "route cross: an op scan that threw passes the Sim" survives and the anchor of "job walk not sliced" is
+     missing. Neither touches the route wait; base not run.
+
 ## Next
-1. Lane builder: reserve 3 counter slots and bump them; compile; PURE test of `RouteWaitStep` (0 left = go, below 2 s = wait, at 2 s = retry)
-   with mutants; shape checks in tools/selftest/recloudtrigger (`RcStale` after the wait, 2 s bound); householdexempt sites; switch lists
-   (tools/setup/far-on.json, ts3agent switch names); docs/416 8c with static review and pre-mortem; PLAN.md; fix ledger.
-   Then build and register `gap2-faraway15-1221-ea169` and repin rerun15 (still pinned to gap2-faraway14-1221-ea169), dry run.
-2. ts3-merger: selftest-all, mutants of recloud-free.ts, gate, push, chain, propagate.ts, PR #3 post.
+1. Lane builder: settle the two reds above (run both on 6cfe29c7c first), then read the RouteWaitStep mutants. householdexempt again.
+2. docs/416 sec. 8c (static review, pre-mortem: freeze cap kCapUs is 30 s, walk ~10 s + 2 s), docs/registry.md row text, PLAN.md, fix ledger.
+3. Build from the commit with `build-fixes.ts --tag gap2-faraway15-1221-ea169`, stage, register as
+   ts3fixes.package.gap2-faraway15-1221-ea169 (lineage gap2-rerun7-ea169), repin rerun15 (still faraway14; its gateWaived text says
+   repro-only and no longer holds: remove it), dry run.
+4. ts3-merger: selftest-all, mutants of recloud-free.ts, gate, push, chain, propagate.ts, PR #3 post.
 Base 32be3f68f is gated; d5f6ff605 has no gate note. Logs: log-lines.ts needs `--dir .claude/worktrees/gap2-faraway14-1221/probe-out/queue`.

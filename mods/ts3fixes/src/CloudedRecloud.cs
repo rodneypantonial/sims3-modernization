@@ -859,6 +859,7 @@ namespace Ts3Fixes
         // cloudedrecloudroutewait: the Sims RcRouteClear cancelled that still hold the lot. One that stopped leaves the list for good: a
         // new route of any Sim is the commit's question (RtNpcHold, fresh scan). last = the 2 s are over: a near Sim passes as in RouteStep
         // unless its route crosses the lot (the commit would refuse it). A reach Sim is never faded here: its walk is old, the retry reads it again.
+        const int kRcRw = 9668;   // 9668 waits, 9669 waits that cleared, 9670 waits that ended in the retry
         static int RcRoutersLeft(Lot lot, List<Sim> left, bool last)
         {
             RtMovers scan = null;
@@ -1586,6 +1587,7 @@ namespace Ts3Fixes
                 foreach (RcRouter x in sRcRouters) if (sRcRouteCancel.ContainsKey(x.S)) left.Add(x.S);
                 long rw0 = CbNowUs(); int rwAll = left.Count, rw;
                 do { yield return false; long rwt = CbNowUs() - rw0; rw = RecloudCore.RouteWaitStep(RcRoutersLeft(lot, left, rwt >= RecloudCore.kRtCeilingUs), rwt); } while (rw == RecloudCore.kRwWait);
+                c[kRcRw]++; c[rw == RecloudCore.kRwGo ? kRcRw + 1 : kRcRw + 2]++;
                 DiagLine("recloud route-wait lot=0x" + id.ToString("X16") + " sims=" + rwAll + " left=" + left.Count + " ms=" + (CbNowUs() - rw0) / 1000 + " end=" + (rw == RecloudCore.kRwGo ? "go" : "retry"));
                 if (rw == RecloudCore.kRwGo)
                 {
