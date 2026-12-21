@@ -18,6 +18,7 @@ import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { venueGated } from './sweep-venues.ts';
 import { recloudAll } from './recloud-all.ts';
+import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';

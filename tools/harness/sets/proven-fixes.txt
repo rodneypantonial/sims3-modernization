@@ -47,6 +47,8 @@ reachmemofirehh
 #   simresetalarms
 #   wwagonexit burglarreact copbreakleave timetravelleave
 #   firegreet
+# HOLLOW, unproven (clouding fold 2026-12-21, no in-game verdict): unloaddesimhomewake
+#   unloaddesimhomewake
 # docs/891 (v0.3.5 import: petidlerearm and petidleversion moved to default ON, off/on repros PASS on the contributor machine; petreactionclips changes pet reaction rows, no off/on verdict, stays off):
 #   petreactionclips
 # measurement / diagnostics (docs/891 section 7, log only, off):
