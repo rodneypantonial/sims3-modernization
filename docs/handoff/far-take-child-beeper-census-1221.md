@@ -92,3 +92,17 @@ Left (unchanged list): EA 1.69 build (check build-fixes.ts edition flag) + regis
 BP twin with regexCases (line regex `farcbcensus: child=\d+`, refusal `REFUSED farcost off`), RUN FIRST queue + dry-run,
 docs/registry.md row (9624 + 9651-9656 used), PLAN.md + fix ledger, selftest-all incremental (not run on this head),
 gate-check `--base 2df4eb106`, chain `--after`, autoshare, PR #3 comment, §16.1 invite row (not started).
+
+## Progress 12-21 (agent 4, stopped at the context cap)
+Done (this commit):
+- EA 1.69 build `ts3fixes.package.far-child-beeper-census-1221-ea169` (sha256 a45b965a7a5d537a..., tuning a2304b2e0b8e, src 3ac832ede),
+  staged in game-copy, builds.json, registered lineage `feature-far-take-child-beeper-design-1221` (0 queues repinned).
+  Build: `TS3_REF_DIR` / `TS3_BUILD_DIR` must be absolute paths (csc runs in the src folder).
+- repros.json `far-cb-census-sv` (prefix of far-eventcrowd-sv) and `far-cb-census-bp` (Baseline-BP): refusal read-back while off,
+  patch farcost on, census (stored), soft recloud-npc, 10 min ultra, census (perDay, cost frames >= 1), farcensus twice=0; regexCases each.
+- Queue `tools/harness/queues/far-child-beeper-census-1221.json` (RUN FIRST, gateBranch, gateWaived test-only; asi/ini/agent as
+  far-claims-tied-rerun12); dry run clean (52 ok, 0 warn, reach 0 errors).
+- docs/registry.md row 9617-9656 updated.
+Left: PLAN.md resume line + fix-ledger row (`tools/agent-merge.cjs` / ledger tool), selftest-all incremental (not run on this head),
+`gate-check --base 2df4eb106`, chain `--after` every pending `probe-out/queue/chain-*` + one autoshare
+(pattern `C:\ts3wt\_selftest-logs\start-slot4-1221g.cjs`), PR #3 comment. §16.1 invite row: other agent.
