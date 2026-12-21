@@ -37,7 +37,7 @@ import { execFileSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { isNight } from './night-window.ts';
-import { readUsageFile } from '../../tools/usage-latest.ts';
+import { readUsageFile, usageCap } from '../../tools/usage-latest.ts';
 
 const BUDGET = 8;
 const REASON = 'orchestrator: delegate to an agent (AGENTS.md: Main agent orchestrates)';
@@ -573,11 +573,11 @@ export function agentVerdict(input: Input, ctx: Ctx): Verdict | null {
     const want = MODEL_RANK[String(ti.model ?? '').toLowerCase()], fm = MODEL_RANK[String(st.agentModel?.(type) ?? '').toLowerCase()];
     if (MECH_AGENTS.includes(type) && want !== undefined && fm !== undefined && want > fm) return deny(`orchestrator: ${type} runs on ${st.agentModel!(type)} (its frontmatter); a model override above it is refused (Opus only for RE/root cause/design)`);
     if (!BUILD_AGENTS.includes(type)) return null;
-    const u = st.usage?.();
-    if (typeof u === 'number' && u >= 95) return deny(`orchestrator: weekly usage ${Math.round(u)}% (>= 95): no build or fix agents (${type}); scripts and reviews only`);
+    const u = st.usage?.(), t = (ctx.now?.() ?? new Date()).getTime(), stop = usageCap(95, t), warn = usageCap(90, t);
+    if (typeof u === 'number' && u >= stop) return deny(`orchestrator: weekly usage ${Math.round(u)}% (>= ${stop}): no build or fix agents (${type}); scripts and reviews only`);
     if (type === 'ts3-lane-builder' && (st.laneBuilders?.() ?? 0) >= 4) return deny('orchestrator: four ts3-lane-builder agents already run (cap of 4 heavy lanes); wait for one to finish');
     if (st.timingJob?.() === true) return deny(`orchestrator: a timing job runs now: no build agents (${type}) until it ends (they disturb the measurement)`);
-    if (typeof u === 'number' && u >= 90) return { allow: true, note: `weekly usage ${Math.round(u)}% (>= 90): finish and report quickly; build agents stop at 95%` };
+    if (typeof u === 'number' && u >= warn) return { allow: true, note: `weekly usage ${Math.round(u)}% (>= ${warn}): finish and report quickly; build agents stop at ${stop}%` };
   } catch (e) { process.stderr.write(`orchestrator-guard: agent check failed, allowing: ${(e as Error).message}\n`); }
   return null;
 }
@@ -1143,17 +1143,19 @@ function selfCheck(): number {
   t('state row: hold note echoes the reason', (() => { const v = decide({ agent_id: 'a', agent_type: 'x', tool_name: 'Bash', cwd: MN, tool_input: { command: 'node tools/harness/hold.ts off' } }, mk({ st: { ...base, holdText: () => 'crash build @ 2026-12-21Z' } })) as any; return v.allow && /crash build/.test(v.note); })());
   t('state row: ts3wTargets', JSON.stringify(ts3wTargets('cp a TS3W.exe; echo x > b.txt')) === '["TS3W.exe"]' && ts3wTargets('cp TS3W.exe b.exe').length === 0 && ts3wTargets('echo >> Bin/TS3W.exe').length === 1);
   // Agent tool: C4 model, C5 usage, C10 lane cap and timing job
-  const ag = (type: string, st: Partial<HState>, model?: string) => decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: type, ...(model ? { model } : {}) } }, mk({ st: { agentModel: (x) => ({ 'ts3-lean': 'sonnet', 'ts3-poster': 'haiku', 'ts3-test-auditor': 'sonnet', 'ts3-rule-reviewer': 'sonnet', 'ts3-lane-builder': 'sonnet' } as Record<string, string>)[x] ?? null, ...st } })) as any;
+  const ag = (type: string, st: Partial<HState>, model?: string, day = '2026-12-13T12:00:00+08:00') => decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: type, ...(model ? { model } : {}) } }, mk({ now: () => new Date(day), st: { agentModel: (x) => ({ 'ts3-lean': 'sonnet', 'ts3-poster': 'haiku', 'ts3-test-auditor': 'sonnet', 'ts3-rule-reviewer': 'sonnet', 'ts3-lane-builder': 'sonnet' } as Record<string, string>)[x] ?? null, ...st } })) as any;
   t('agent C4: lean on opus refused', !ag('ts3-lean', {}, 'opus').allow); t('agent C4: poster on sonnet refused', !ag('ts3-poster', {}, 'sonnet').allow); t('agent C4: test-auditor on fable refused', !ag('ts3-test-auditor', {}, 'fable').allow);
   t('agent C4: lean on sonnet allowed', ag('ts3-lean', {}, 'sonnet').allow); t('agent C4: lean on haiku (below) allowed', ag('ts3-lean', {}, 'haiku').allow); t('agent C4: no override allowed', ag('ts3-lean', {}).allow); t('agent C4: builder on opus not this row', ag('ts3-lane-builder', {}, 'opus').allow);
   t('agent C4: unknown frontmatter fails open', ag('ts3-lean', { agentModel: () => null }, 'opus').allow);
   t('agent C5: 95 refuses lane builder', !ag('ts3-lane-builder', { usage: () => 95 }).allow); t('agent C5: 85 allowed, no usage note', ag('ts3-lane-builder', { usage: () => 85 }).allow && !/weekly usage/.test(ag('ts3-lane-builder', { usage: () => 85 }).note ?? ''));
   t('agent C5: 90 warns', (() => { const v = ag('ts3-lane-builder', { usage: () => 91 }); return v.allow && /91%/.test(v.note); })()); t('agent C5: 96 still allows a reviewer', ag('ts3-rule-reviewer', { usage: () => 96 }).allow); t('agent C5: unknown usage allowed', ag('ts3-lane-builder', { usage: () => null }).allow);
+  const c5 = (u: number, day: string) => ag('ts3-lane-builder', { usage: () => u }, undefined, day);
+  t('agent C5: dated 100% cap allows 99, no note', (() => { const v = c5(99, '2026-12-25T23:59:59+08:00'); return v.allow && !/weekly usage/.test(v.note ?? ''); })()); t('agent C5: dated cap refuses 100', !c5(100, '2026-12-25T23:59:59+08:00').allow); t('agent C5: 95 refuses again after the date', !c5(95, '2026-12-26T00:00:00+08:00').allow);
   t('agent C10: fifth lane builder refused', !ag('ts3-lane-builder', { laneBuilders: () => 4 }).allow); t('agent C10: fourth allowed', ag('ts3-lane-builder', { laneBuilders: () => 3 }).allow); t('agent C10: cap only for lane builders', ag('ts3-fail-triage', { laneBuilders: () => 9 }).allow);
   t('agent C10: timing job refuses build agent', !ag('ts3-lane-builder', { timingJob: () => true }).allow); t('agent C10: timing job lets a reviewer run', ag('ts3-rule-reviewer', { timingJob: () => true }).allow); t('agent C10: no timing job allowed', ag('ts3-lane-builder', { timingJob: () => false }).allow);
   t('agent: off allows', decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: 'ts3-lean', model: 'opus' } }, mk({ off: true, st: { agentModel: () => 'sonnet' } })).allow);
   t('agent: frontmatter models real (test-auditor has one)', (() => { const m = realSt(resolve(import.meta.dirname, '..', '..')).agentModel!('ts3-test-auditor'); return m === 'sonnet'; })());
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 28} cases)`);
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 31} cases)`);
   return fail ? 1 : 0;
 }
 
