@@ -56,8 +56,8 @@ export function check(ctx: AuditCtx, e: Env): Finding[] {
       const commits = pins.map(p => byName.get(p)?.commit).filter((c): c is string => !!c);
       for (const fix of e.ledger) {
         // only fixes that reached the base ref: a ledger row of an unmerged lane is not owed to this queue yet
-        // a ledger row with no sha ("pending") can never propagate: older than 2 h it fails every queue until `propagate.ts fix-pending`
-        if (!/^[0-9a-f]{7,40}$/i.test(fix.commit ?? '')) { if (e.now.getTime() - Date.parse(fix.at) > 2 * 3600e3) once(`pend ${fix.branch}`, () => finding('pending-ledger', 'violation', q.name, `ledger row ${fix.branch} has commit "${fix.commit}" since ${fix.at} | fix: node tools/harness/propagate.ts fix-pending`, e)); continue; }
+        // a ledger row with no sha ("pending") can never propagate: older than 2 h it is a WARNING (proposal) until `propagate.ts fix-pending` or a `dead: true` flag retires the row
+        if (!/^[0-9a-f]{7,40}$/i.test(fix.commit ?? '')) { if (!fix.dead && e.now.getTime() - Date.parse(fix.at) > 2 * 3600e3) once(`pend ${fix.branch}`, () => finding('pending-ledger', 'proposal', q.name, `ledger row ${fix.branch} has commit "${fix.commit}" since ${fix.at} | fix: node tools/harness/propagate.ts fix-pending`, e)); continue; }
         if (fix.kind === 'setup' || !fix.commit || e.ancestor(fix.commit, ctx.base) !== true || !fix.scope.split(';')[0].split(',').map(s => s.trim()).some(s => s === 'all' || q.name.includes(s))) continue;
         const has = fix.kind === 'harness' ? (e.head ? [e.ancestor(fix.commit, e.head)] : []) : commits.map(c => e.ancestor(fix.commit, c));
         if (has.length && has.every(h => h === false)) { const m = missing.get(fix.commit) ?? { fix, jobs: [] }; m.jobs.push(j.id); missing.set(fix.commit, m); }

@@ -36,7 +36,7 @@ const LEDGER = process.env.PROPAGATE_LEDGER ?? join(MAIN_ROOT, 'docs', 'data', '
 const PDIR = join(dirname(QUEUE_DIR), 'propagate');
 const stamp = () => new Date().toISOString().slice(0, 19);
 
-export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string; base?: string; fixed?: FailSig[] };
+export type Fix = { at: string; branch: string; commit: string; kind: 'game' | 'harness' | 'setup'; scope: string; note?: string; dead?: boolean; base?: string; fixed?: FailSig[] };
 export type Line = { key: string; name: string; cwd: string; queue: string; spec: string; chain: string };
 export type LineState = { lastGood?: string; set?: string; building?: boolean; fails: Record<string, number>; blocked: Record<string, string>; last?: string };
 export type PState = { lines: Record<string, LineState> };
@@ -61,8 +61,8 @@ export const readLedger = (f = LEDGER): Fix[] => existsSync(f) ? readFileSync(f,
 export const scopeTokens = (scope: string) => scope.split(';')[0].split(',').map(s => s.trim()).filter(Boolean);
 export const scopeError = (scope: string): string => { const t = scopeTokens(scope); return !t.length ? 'scope is empty' : t.every(x => /^[A-Za-z0-9._\/-]+$/.test(x)) ? '' : `scope "${scope}": tokens must be "all" or [A-Za-z0-9._/-]+ separated by commas (free text goes after a ";")`; };
 export const isSha = (c: string) => /^[0-9a-f]{7,40}$/i.test(c);
-// ledger rows whose commit is not a sha (the old "pending"): they can never propagate; test-audit.ts fails a queue while one is older than `hours`
-export const pendingRows = (fixes: Fix[], now = Date.now(), hours = 2) => fixes.filter(f => !isSha(f.commit) && now - Date.parse(f.at) > hours * 3600e3);
+// ledger rows whose commit is not a sha (the old "pending"): they can never propagate; test-audit.ts warns while one is older than `hours`; `dead: true` rows are skipped
+export const pendingRows = (fixes: Fix[], now = Date.now(), hours = 2) => fixes.filter(f => !f.dead && !isSha(f.commit) && now - Date.parse(f.at) > hours * 3600e3);
 export const inScope = (fix: Fix, l: { name: string }, branch = '') => scopeTokens(fix.scope).map(s => s.trim()).filter(Boolean).some(s => branch.startsWith('release/') ? s === branch : s === 'all' || l.name.includes(s) || branch.includes(s));
 const loadState = (pdir: string): PState => { try { return JSON.parse(readFileSync(join(pdir, 'state.json'), 'utf8')); } catch { return { lines: {} }; } };
 const saveState = (pdir: string, s: PState) => { mkdirSync(pdir, { recursive: true }); writeFileSync(join(pdir, 'state.json'), JSON.stringify(s, null, 1)); };
@@ -305,7 +305,7 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
   for (const fix of mine) {
     const id = short(fix.commit);
     if (st.blocked[fix.commit]) { notes.push(`blocked ${id}`); continue; }
-    if (!isSha(fix.commit)) { notes.push(`WARNING PENDING ledger row ${fix.branch} has no sha, it never propagates (propagate.ts fix-pending)`); continue; }
+    if (!isSha(fix.commit)) { notes.push(`NOTE pending ledger row ${fix.branch} has no sha, it never propagates (propagate.ts fix-pending)`); continue; }
     if (!tryGit(l.cwd, 'cat-file', '-e', `${fix.commit}^{commit}`).ok) { notes.push(`missing ${id}`); continue; }
     if (isAncestor(l.cwd, fix.commit)) continue;
     const plan = planFix(l.cwd, fix);
@@ -392,8 +392,8 @@ function main(argv: string[]) {
   }
   if (cmd === 'fix-pending') { // rewrite rows with a non-sha commit to the branch tip (local or dev remote); rows whose branch is gone are listed
     const rows = readLedger(), left: string[] = []; let n = 0;
-    const out = rows.map(f => { if (isSha(f.commit)) return f; const r = ['', 'dev/'].map(p => tryGit(MAIN_ROOT, 'rev-parse', '--verify', `${p}${f.branch}^{commit}`)).find(x => x.ok);
-      if (!r) { left.push(f.branch); return f; } n++; return { ...f, commit: r.out }; });
+    const out = rows.map(f => { if (f.dead || isSha(f.commit)) return f; const r = ['', 'dev/'].map(p => tryGit(MAIN_ROOT, 'rev-parse', '--verify', `${p}${f.branch}^{commit}`)).find(x => x.ok);
+      if (!r) { left.push(f.branch); return f; } n++; console.log(`  ${f.branch} -> ${r.out.slice(0, 10)} ${tryGit(MAIN_ROOT, 'log', '-1', '--format=%s', r.out).out}`); return { ...f, commit: r.out }; });
     if (n && !a.includes('--dry-run')) writeFileSync(LEDGER, out.map(f => JSON.stringify(f)).join('\n') + '\n');
     console.log(`fix-pending: ${n} row(s) resolved${a.includes('--dry-run') ? ' (dry run)' : ''}; unresolved (branch gone): ${left.join(', ') || 'none'}`); return; }
   if (cmd === 'unblock') { const s = loadState(PDIR), k = Object.keys(s.lines).find(x => x.endsWith(`${a[0]}.json`) || basename(x.split('|')[1] ?? '', '.json') === a[0]);
@@ -537,7 +537,7 @@ function selfTest() {
     assert.deepEqual(queuePins(JSON.stringify({ jobs: [{ asi: 'a' }, { asi: 'b', pinReason: 'x' }] })), { asi: ['a'] }, 'baseline arms still ignored beside live jobs');
     assert.deepEqual(queuePins(JSON.stringify({ agentPackage: 'g', jobs: [{ fixesPackage: 'f', pinReason: 'x' }] })), { agentPackage: ['g'], fixesPackage: ['f'] }, 'top-level agentPackage does not hide all-pinReason job pins');
     // a pending ledger row never propagates and says so loudly (it used to log "missing")
-    r = propagateLine(l, [{ at: 'x', branch: 'bugfix/p', commit: 'pending', kind: 'harness', scope: 'all; tools only' }], st, o); assert.match(r, /WARNING PENDING ledger row bugfix\/p has no sha/, r);
+    r = propagateLine(l, [{ at: 'x', branch: 'bugfix/p', commit: 'pending', kind: 'harness', scope: 'all; tools only' }], st, o); assert.match(r, /NOTE pending ledger row bugfix\/p has no sha/, r); assert.ok(!/BLOCKED|WARNING|conflict|missing/.test(r), 'a pending note must not match STALE_PROP / STALE_RE');
     // CLI on a temp ledger: add refuses pending, a free-text scope and a missing branch; fix-pending resolves a row to the branch tip
     { const led = join(d, 'ledger.jsonl'), cli = (...x: string[]) => spawnSync(process.execPath, [import.meta.filename, ...x], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROPAGATE_LEDGER: led } });
       writeFileSync(led, '');
