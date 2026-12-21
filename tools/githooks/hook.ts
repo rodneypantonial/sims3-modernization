@@ -29,6 +29,9 @@ export function checkMessage(raw: string, staged: string[] | null, branch = '', 
   const first = lines[0] ?? '';
   if (merge || /^(Merge |Revert "|fixup! |squash! )/.test(first)) return [];
   const p: string[] = [];
+  // mutant: ["gitmoji not required", "if (!/^\\p{Extended_Pictographic}", "if (false && !/^\\p{Extended_Pictographic}"]
+  // mutant: ["blank line 2 not required", "if (lines.length > 1 && lines[1].trim())", "if (false)"]
+  // mutant: ["body not required", "&& !body.length)", "&& false)"]
   if (!/^\p{Extended_Pictographic}\uFE0F? \S/u.test(first)) p.push('line 1 must be "<gitmoji> <summary>" (one emoji, a space, the summary)');
   if (lines.length > 1 && lines[1].trim()) p.push('line 2 must be blank');
   if (lines[lines.length - 1]?.trim() !== 'Assisted with AI' || lines.length < 2) p.push('last line must be exactly "Assisted with AI"');
