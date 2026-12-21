@@ -48,7 +48,7 @@ export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answe
   if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}${shown}` }; }
   const ref = a.same ?? a.lost, was = ref === undefined ? undefined : store.get(`${cmd}/${ref}`);
   if (!was) return { ok: false, error: `${cmd}: no counts under label ${ref}` };
-  // fold (regex, same only): names matching it count as ONE class on both sides (EA turns planted HarvestPlant into Big Ol' Tree / Ground Vines at load, vanilla control 12-21); the sum may not shrink
+  // fold (regex, same only): names matching it count as ONE class on both sides (at load the live names of planted HarvestPlant become Big Ol' Tree / Ground Vines; the script classes in the file stay the same, rerun11); the sum may not shrink
   const folded = (c: Counts): Counts => { if (!a.fold || a.same === undefined) return c; const re = new RegExp(a.fold), n: Record<string, number> = {}; for (const [k, v] of Object.entries(c.names)) { const key = re.test(k) ? '<folded>' : k; n[key] = (n[key] ?? 0) + v; } return { total: c.total, names: n }; };
   const [wasF, nowF] = [folded(was), folded(now)];
   const miss = fewer(wasF, nowF), more = fewer(nowF, wasF).length;
@@ -143,7 +143,7 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   judge('lot_census', { label: 'r10' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Other: 674 }), st); judge('save_lot', { label: 'r10' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Other: 674 }), st);
   for (const cmd of ['lot_census', 'save_lot']) assert.equal(judge(cmd, { same: 'r10' }, c({ "Big Ol' Tree": 6, 'Ground Vines': 14, Other: 674 }), st).error, `${cmd} same=NO objects=694 of 694 more=2: fewer HarvestPlant 6->0, HarvestPlantFrostable 14->0; more Big Ol' Tree 0->6, Ground Vines 0->14`);
   const fold = "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$";
-  assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, true, 'EA class change, same plant count');
+  assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, true, 'live names changed at load, same plant count');
   assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 13 }), st).error, "lot_census same=NO objects=20 of 21 more=0: fewer <folded> 20->19, total 21->20", 'a real plant loss still fails');
   assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 0, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, false, 'other names still checked');
   for (const bad of [{ name: '../x', world: 'W', lot: '0x6C11001CBF267060' }, { name: 'x', world: '..', lot: '0x6C11001CBF267060' }, { name: 'x', world: 'W', lot: '6C' }]) assert.match(saveLotStep('none', bad, st).error!, /bad name, world or lot/);

@@ -261,6 +261,8 @@ static class GatesTest
         Eq(true, CloudedReentryCore.EpRaceHold(true, true, 0, 100), "race hold: first free step holds");
         Eq(true, CloudedReentryCore.EpRaceHold(true, true, 100, 99 + rh), "race hold: below the maximum");
         Eq(false, CloudedReentryCore.EpRaceHold(true, true, 100, 100 + rh), "race hold: maximum reached, read (HOLLOW stays honest)");
+        Eq("cloudedborn: ep-venue race-test read lot=0x6C11001ADE9027C0 slot=recloud:0x6C11001BCDB063E0 own-answer=yes", CloudedReentryCore.EpRaceRead(0x6C11001ADE9027C0UL, "recloud:0x6C11001BCDB063E0", "x"), "race read: another job has the slot, own answer kept");
+        Eq("cloudedborn: ep-venue race-test read lot=0x0000000000000001 slot=none own-answer=no", CloudedReentryCore.EpRaceRead(1UL, null, null), "race read: free slot, answer lost");
         Eq(false, CloudedReentryCore.SecondYields(false, 0, 0, 100), "second yields: no venue lot queued");
         Eq(true, CloudedReentryCore.SecondYields(true, 0, 0, 100), "second yields: fresh venue lot");
         Eq(true, CloudedReentryCore.SecondYields(true, 100, 0, 100), "second yields: gap just over");

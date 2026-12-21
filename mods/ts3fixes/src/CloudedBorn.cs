@@ -2590,6 +2590,7 @@ namespace Ts3Fixes
                     return;
                 }
                 string ans = ours ? null : RcAnswerOf(sEvrJob);
+                if (sEvrRaceTest && !ours) DiagLine(CloudedReentryCore.EpRaceRead(id, sRcJob, ans));   // log only
                 bool lost = ans == null;
                 int a = CloudedReentryCore.EpAfter(ours, CbIndex(id) >= 0 || RcIsOut(id), !lost, sEvrLost, SaveAllCore.After(ans, sEvrFirst, CbNowUs()));
                 if (a == 3) return;
