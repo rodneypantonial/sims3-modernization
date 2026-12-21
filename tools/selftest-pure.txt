@@ -632,6 +632,7 @@ tools/harness/hide-spawns.ts PURE
 tools/githooks/hook.ts PURE
 tools/githooks/install.ts PURE
 .claude/hooks/memory-guard.ts PURE
+.claude/hooks/handoff-size-guard.ts PURE
 .claude/hooks/chain-attention.ts TIMING
 .claude/hooks/ledger-row-stop.ts TIMING
 tools/harness/attention.ts PURE

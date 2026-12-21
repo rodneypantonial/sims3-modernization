@@ -62,6 +62,7 @@ const ARGS: Record<string, string[]> = {
   '.claude/hooks/memory-guard.ts': ['--self-check'],
   '.claude/hooks/rule-review-stamp.ts': ['--self-check'],
   'tools/hh-lint.ts': ['--self-test'],
+  '.claude/hooks/handoff-size-guard.ts': ['--self-check'],
   '.claude/hooks/selftest-scope-guard.ts': ['--self-check'],
   '.claude/hooks/log-read-guard.ts': ['--self-check'],
   '.claude/hooks/auto-handoff.ts': ['--self-check'],
