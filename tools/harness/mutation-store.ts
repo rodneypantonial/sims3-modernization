@@ -49,7 +49,7 @@ export function readStored(root: string, blob: string, remote = REMOTE): any | u
 // mutant: ["publish drops earlier records", "if (parent) g(root, ['read-tree', parent], { env });", ""]
 // mutant: ["publish pushes to another ref", "`${c}:refs/heads/${BRANCH}`", "`${c}:refs/heads/master`"]
 // mutant: ["publish pushes a root commit", "...(parent ? ['-p', parent] : [])", "...([])"]
-// mutant: ["publish reports success on failure", "return false;\n  } finally", "return true;\n  } finally"]
+// mutant: ["publish reports success on failure", "return false; // tries exhausted", "return true; // tries exhausted"]
 export function publish(root: string, blob: string, rec: object, o: { remote?: string; tries?: number } = {}): boolean {
   const remote = o.remote ?? REMOTE, tries = o.tries ?? 4, idx = join(mkdtempSync(join(tmpdir(), 'mutstore-')), 'index');
   const env = { ...process.env, GIT_INDEX_FILE: idx };
@@ -67,7 +67,7 @@ export function publish(root: string, blob: string, rec: object, o: { remote?: s
       const c = g(root, ['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', `mutation record ${blob.slice(0, 10)}\n\nAssisted with AI`]);
       try { execFileSync('git', ['-C', root, ...auth, 'push', '--quiet', remote, `${c}:refs/heads/${BRANCH}`], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); return true; } catch { /* non-fast-forward or offline: retry */ }
     }
-    return false;
+    return false; // tries exhausted
   } finally { rmSync(resolve(idx, '..'), { recursive: true, force: true }); }
 }
 
