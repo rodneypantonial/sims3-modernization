@@ -1,5 +1,6 @@
 # Docs index
 
+- `docs/handoff/rules-l2-1221.md` (2026-12-21): rules-to-code lane L2 handoff: 21:00-08:00 PHT night window (`.claude/hooks/night-window.ts`), log guard without off switch, STATUS.md guard, new hygiene rows; open rows listed.
 - `.claude/hooks/log-read-guard.ts` (2026-12-17): project hook registered in `.claude/settings.json` (PreToolUse); refuses hand-reading more than 50 lines of raw game logs, rule in AGENTS.md; selftest `node .claude/hooks/log-read-guard.ts --self-check`; no off switch (2026-12-21).
 Doc numbers (2026-12-03): Dalexlol's PRs (alexvixell35-stack) take the next free number in 900-999, then 2000-2999; everyone else stays below 900 (maintainers below 500, other contributors 500-899). `node tools/registry.ts reserve doc` and `tools/pr-preflight.ts` apply it (docs/registry.md "Contributor ranges").
 
