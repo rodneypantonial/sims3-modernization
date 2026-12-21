@@ -844,6 +844,8 @@ namespace Ts3Fixes
             int wait = 0;
             sRcClearLot = lot.LotId;   // docs/370 �136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
+            bool cross = RtCrossOn() && (RtOurs(lot.LotId) || Cb2Feeding(lot.LotId));   // docs/416 sec. 8, also for the §187 feed op (far-claims-tied rerun9)
+            if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // the feed has no last check: its own fresh scan, same step
             foreach (RcRouter x in sRcRouters)
             {
                 long t; bool cancelled = sRcRouteCancel.TryGetValue(x.S, out t);
@@ -851,7 +853,7 @@ namespace Ts3Fixes
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
-                if (RtCrossOn() && RtOurs(lot.LotId) && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
+                if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
                 if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): household keeps it; others are cancelled below
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC

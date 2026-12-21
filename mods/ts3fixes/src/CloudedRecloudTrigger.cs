@@ -523,6 +523,20 @@ namespace Ts3Fixes
             return true;
         }
 
+        // the §187 feed op's stand-in for the last check (it runs no RtNpcHold): fresh positions and the lot box for RtCrosses; unreadable = null, every router holds
+        static void RtFeedScan(Lot lot)
+        {
+            sRtFresh = null;
+            try
+            {
+                RtMovers m = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());
+                float[] b = new float[4];
+                m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
+                m.LotId = lot.LotId; sRtFresh = m;
+            }
+            catch (Exception) { }
+        }
+
         // RcRouteClear, in the step of the last check: a Sim that check did not see holds
         static bool RtCrosses(Sim s, Lot lot)
         {
