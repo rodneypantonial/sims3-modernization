@@ -444,3 +444,56 @@ codes age 0 = child or younger or unknown, 1 teen, 2 YA/adult, 3 elder. Exact ch
    (Hook A wakes before the age-up alarm, as for elders), ghost rule as for teens. New mutants for both lines.
 3. Census reasons: child refusals reuse its `ANo` / `ANoHook` / `AGhost` codes plus §7's own reasons.
 4. This lane edits `FarTakeAge.cs` and `FarSimT4Core.cs` and rebases after 1040 folds; §2's "one line" holds.
+
+## 16. Decisions (Rodney 2026-12-21)
+
+His rule: fine when household Sims are unaffected, or the effect is minimal or unnoticeable through placeholders.
+And, later the same day: **wherever the household will definitely need to see a far Sim, wake on demand instead of
+refusing the take.**
+
+| Q | Decision |
+|---|---|
+| Q1 (B1) | A page running at the take: close the page, take the Sim (B1 as designed; `beeperPage` refusal only when a field is missing). |
+| Q2 (C4) | **Changed the same day:** classmate friends of household children are **taken**, with a wake on demand: when `School.FriendsAfterSchool` builds its candidate pool, far classmate friends are woken first so EA's pick sees the full pool. The `classmateFriend` refusal is dropped. |
+| Q3 (L6) | NPC household funds catch up on the next read: OK. |
+| Q4 | Babies and toddlers stay on EA's placeholder path, not far-tracked: OK. |
+| Q5 | School grade frozen while far until the census measures the drift: OK. |
+| Q6 | The `farlazy` A/B timing test runs on the Alienware. |
+
+Risk-check results stand: B5 and settles in the `Sim.OnCreation` post-hook (NRaas bypasses `Instantiate`);
+daycare and babysitter refusals stay until the pick code is read (R3).
+
+### 16.1 Every refusal re-checked against the wake-on-demand rule
+
+| Row | Was | Now | Why |
+|---|---|---|---|
+| C1 school day | fire-without-Sim list | unchanged | the household never sees the Sim there |
+| C2 bus, C3 carpool | none | unchanged | household-only walks |
+| C4 classmate friend | refuse | **take + wake on demand** in a `FriendsAfterSchool` pre-hook | the household needs the full pool there, and only there |
+| C5 field trip | none | unchanged; to read: who fills `sFieldTripSimDescription` (if an NPC child can be listed, same wake pre-hook) | [inferred] household only |
+| home-schooled (`schoolModded`) | refuse | **take**; Hook A wakes it at NRaas's daily `OnHomeworkCheck` alarm (description owner) | the wake exists already; the census counts how often it would fire (a daily rebuild could cost more than it saves) |
+| C8 daycare | refuse | **stays refused** until the customer pick is read | a wake needs a hook on the pick; the pick is not located (R3), so no safe wake point exists yet |
+| C9 babysitter / service on lot | refuse | **stays refused** (retried at the next offer) | the service Sim is live on that lot now, so the lot is live; nothing to save, and who the service looks for is not read |
+| B1-B7 beeper | B1 close page | unchanged | no household-visible link |
+| Player phone / visit invites | - | **to verify**: invites build the guest with `SimDescription.Instantiate` / `Sim.OnCreation`; the far records drop at P4 / creation hook (`FarSimT4.cs` P4, `CloudedRhGate.cs` `FcOnCreation`). Static check open (handoff). | - |
+
+Census (RUN FIRST) counts how often each wake-on-demand hook would fire: household children with a `School`
+(one `FriendsAfterSchool` per school day each) and the far-eligible classmate friends in their pools; home-schooled
+candidates (one Hook A wake per school day each); due alarms of every candidate in the next 24 sim hours by callback
+name, split into fire-without-Sim list and wake.
+
+### 16.2 Fields read by reflection (Rodney 12-21: goal 0 lookups failed)
+
+The census counts a failed lookup in slot 9624 (`reflect failed`) and logs class + field name once per field per
+session. If it is above 0, the lookup is fixed in managed code (type-based search or a fallback name), never native.
+
+| Class | Field | Visibility [verified 1.69 IL] | Used by |
+|---|---|---|---|
+| `Occupation` | `mIsSpecialWorkTime` | family | B1 page running / close |
+| `Medical` | `mPunishForMissingWork` | private | B1 |
+| `LawEnforcement` | `mPunishForMissingWork` | private | B1 |
+| `Medical` | `mBeeper` (`MedicalBeeper`) | private | B5 |
+| `LawEnforcement` | `mBeeper` (`LawEnforcementBeeper`) | private | B5 |
+| `Medical` | emergency handle (name not read yet) | - | B6 |
+| `Sim.Placeholder` | `mSimDescription` | private | existing `Ft4DescField` (`FarSimT4.cs`) |
+| `AlarmManager` and its timer / queue types | queue, items, count, key, value, owner ref, cleared, callback, timers table (`sFhs*`, `FarHoldSims.cs`) | private | Hook A walk, census alarm count |
