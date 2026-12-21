@@ -18,6 +18,9 @@ const stamp = () => new Date().toISOString().slice(0, 19);
 export const readAtt = (f = ATT_FILE): Att[] => { try { const j = JSON.parse(readFileSync(f, 'utf8')); return Array.isArray(j) ? j : []; } catch { return []; } };
 const save = (a: Att[], f: string) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f + '.tmp', JSON.stringify(a, null, 1)); renameSync(f + '.tmp', f); };
 // one open entry per chain + queue + kind: a repeat only refreshes the text
+// mutant: ["repeat opens a duplicate entry", "x.kind === kind && !x.ack)", "x.kind === kind && false)"]
+// mutant: ["ack ignores the chain", "(chain === '--all' || x.chain === chain)", "(true)"]
+// mutant: ["ack count not counted", "x.ack = stamp(); n++;", "x.ack = stamp();"]
 export function addAttention(chain: string, queue: string, kind: Att['kind'], why: string, f = ATT_FILE): void {
   const a = readAtt(f), old = a.find(x => x.chain === chain && x.queue === queue && x.kind === kind && !x.ack);
   if (old) { old.why = why.slice(0, 300); old.at = stamp(); } else a.push({ at: stamp(), chain, queue, kind, why: why.slice(0, 300) });

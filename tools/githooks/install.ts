@@ -23,6 +23,9 @@ export function install(hooksDir: string, mainDir: string, checkOnly = false): R
   for (const h of HOOKS) {
     const f = join(hooksDir, h), want = shimText(h, mainDir);
     const have = existsSync(f) ? readFileSync(f, 'utf8') : null;
+    // mutant: ["foreign hook overwritten", "if (have !== null && !have.includes(MARK)) { out[h] = 'foreign'; continue; }", "if (false) { out[h] = 'foreign'; continue; }"]
+    // mutant: ["check mode writes", "if (checkOnly) { out[h] = 'stale'; continue; }", "if (false) { out[h] = 'stale'; continue; }"]
+    // mutant: ["up-to-date shim rewritten", "if (have === want) { out[h] = 'ok'; continue; }", "if (false) { out[h] = 'ok'; continue; }"]
     if (have === want) { out[h] = 'ok'; continue; }
     if (have !== null && !have.includes(MARK)) { out[h] = 'foreign'; continue; }
     if (checkOnly) { out[h] = 'stale'; continue; }

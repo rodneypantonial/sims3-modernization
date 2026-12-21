@@ -33,6 +33,9 @@ export function readUsage(dir = storeDir()): Usage | null {
   let m = null; try { m = JSON.parse(readFileSync(resolve(dir, 'usage.json'), 'utf8')); } catch { /* none */ }
   return pickUsage(f, m);
 }
+// mutant: ["line cap lifted", "a.lines! <= 2000", "a.lines! <= 200000"]
+// mutant: ["grant never expires", "new Date(r.expires) > now", "true"]
+// mutant: ["manual usage always wins", "Date.parse(manual.time) > file.at", "true"]
 export const validate = (a: { file?: string; lines?: number; why?: string; tried?: string }): string | null =>
   !a.file ? '--file missing' : !(a.lines! > 0 && a.lines! <= 2000) ? '--lines must be 1..2000'
   : (a.why ?? '').trim().length < MIN_WHY ? `--why needs >= ${MIN_WHY} characters (say what the scripts could not answer)`
