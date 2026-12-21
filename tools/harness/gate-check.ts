@@ -25,7 +25,8 @@
 //  7 also-changed  WARN (docs/1015 F7, gap 15): other unmerged dev branches, committed in the last 3 days, that change the same tools/ files
 //  8 side       WARN (docs/1015 F5, gap 4): a merge commit in base..branch whose result for a file both parents changed equals one
 //               parent exactly (the other side's change dropped); a body line 'Side: <file>: <reason>' silences that file
-//  5 household  WARN only: added line with cap/skip/throttle/teleport/defer in .cs/.cpp, no HhExempt / HouseholdExempt within 30 lines
+//  5 household  FAIL (rules-to-code L8, tools/hh-lint.ts): added teleport/fake/save line in .cs/.cpp without IsPlayerSim/HhExempt/HouseholdExempt within 30 lines, or an exemption beside a cap/skip/throttle kind; `hh-allow: <reason>` silences
+//  7 review     ts3-rule-reviewer PASS stamp for the head (probe-out/gate/<sha>.review.json, .claude/hooks/rule-review-stamp.ts); WARN on a lane, FAIL with --full-timing
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,6 +37,7 @@ import { parseArgs } from 'node:util';
 import { acquireHeavy, armMaxHours, claimSingle, sharedDir, needsFullTiming, parseMaxHours, releaseAll, timingDeferredProblem } from '../selftest-lock.ts';
 import { guardExit, killTree, track } from '../proctree.ts';
 import { isSteamGame } from './game-exe.ts';
+import { lintHousehold } from '../hh-lint.ts';
 import { inflightDir, mutantGateRefusal, runMutantsCli, textHash } from './run-mutants.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN';
@@ -48,7 +50,7 @@ export type Ctx = {
   read: (p: string) => string | undefined;                 // file content at the branch head
   added: (p: string) => { line: number; text: string }[];  // added lines of the diff, new-file numbering
   blob: (p: string) => string;
-  stamp: (kind: 'selftest' | 'mutation', key: string) => any | undefined;
+  stamp: (kind: 'selftest' | 'mutation' | 'gate', key: string) => any | undefined;
   buildsAdded: string[];
   dryRun: (queue: string) => { ok: boolean; out: string };
   queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
@@ -84,7 +86,7 @@ export function checkSelftest(c: Ctx): Row {
 }
 
 // mutant: ["hand record passes full-timing", "if (m.ran !== true && c.fullTiming)", "if (m.selfReported && c.fullTiming)"]
-// mutant: ["audit row dropped","checkHousehold(c), checkAudit(c)]","checkHousehold(c)]"]
+// mutant: ["audit row dropped","checkHousehold(c), checkAudit(c), checkReview(c)]","checkHousehold(c)]"]
 // mutant: ["audit violation passes","if (r.status === 0) return { check: 'test-audit'","if (r.status !== 1) return { check: 'test-audit'"]
 // mutant: ["gate moment not passed","'--at', 'gate', '--base'","'--at', 'write', '--base'"]
 // mutant: ["no record passes", "bad.push(`${p}: no mutation record", "ok.push(`${p}: no mutation record"]
@@ -194,18 +196,20 @@ export function checkBuild(c: Ctx): Row {
   return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: [...(miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`]), ...skip] };
 }
 
-const RISK = /\b(cap|skip|throttle|teleport|defer)\w*/i, EXEMPT = /HhExempt|HouseholdExempt|householdtoo/i;
+// 5 household (rules-to-code L8): FAIL, via tools/hh-lint.ts (teleport/fake/save site without exemption; exemption creep onto other kinds)
 export function checkHousehold(c: Ctx): Row {
-  const warn: string[] = [];
-  for (const f of c.changes.filter(x => live(x) && /^(mods|native)\/.*\.(cs|cpp|h)$/.test(x.path))) {
-    const lines = (c.read(f.path) ?? '').split('\n');
-    for (const a of c.added(f.path)) {
-      if (/^\s*(\/\/|\*|\/\*)/.test(a.text) || !RISK.test(a.text)) continue;
-      const w = lines.slice(Math.max(0, a.line - 31), a.line + 30).join('\n');
-      if (!EXEMPT.test(w)) warn.push(`${f.path}:${a.line}: ${a.text.trim().slice(0, 90)}`);
-    }
-  }
-  return { check: 'household', status: warn.length ? 'WARN' : 'PASS', detail: warn.length ? warn.slice(0, 12).concat(warn.length > 12 ? [`... ${warn.length - 12} more`] : []) : ['no unexempted cap/skip/throttle/teleport/defer line'] };
+  const bad: string[] = [];
+  for (const f of c.changes.filter(x => live(x) && /^(mods|native)\/.*\.(cs|cpp|h)$/.test(x.path)))
+    bad.push(...lintHousehold(f.path, (c.read(f.path) ?? '').split('\n'), c.added(f.path)));
+  return { check: 'household', status: bad.length ? 'FAIL' : 'PASS', detail: bad.length ? bad.slice(0, 12).concat(bad.length > 12 ? [`... ${bad.length - 12} more`] : []) : ['no unexempted teleport/fake/save site, no exemption creep'] };
+}
+
+// 7 review (rules-to-code L7): ts3-rule-reviewer stamp for the head (.claude/hooks/rule-review-stamp.ts writes probe-out/gate/<sha>.review.json)
+export function checkReview(c: Ctx): Row {
+  const s = c.stamp('gate', `${c.head}.review`);
+  if (s?.verdict === 'PASS' && s.sha === c.head) return { check: 'review', status: 'PASS', detail: ['ts3-rule-reviewer PASS stamp for the head'] };
+  const why = s ? `reviewer said ${s.verdict} for ${String(s.sha).slice(0, 10)}` : `no probe-out/gate/${c.head.slice(0, 10)}....review.json`;
+  return { check: 'review', status: c.fullTiming ? 'FAIL' : 'WARN', detail: [`${why}: run ts3-rule-reviewer on this head (its last line VERDICT: PASS sha=<head>)${c.fullTiming ? '' : ' before the fold'}`] };
 }
 
 export function checkTip(head: string, tip: string, edits: string[]): Row {
@@ -280,7 +284,7 @@ export function mutantState(mutDir: string): { hashes: Set<string>; inflight: st
   if (existsSync(id)) for (const n of readdirSync(id).filter(x => x.endsWith('.json'))) { try { inflight.push(JSON.parse(readFileSync(join(id, n), 'utf8')).file); } catch { /* torn */ } }
   return { hashes, inflight };
 }
-export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
+export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c), checkReview(c)];
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
@@ -530,10 +534,18 @@ async function selfCheck() {
   ok(checkTip('a', 'b', []).status === 'FAIL' && checkTip('a', 'a', []).status === 'PASS' && checkTip('a', 'a', [' M x']).status === 'WARN', 'tip row');
   // 5 household
   const hh = (text: string, extra = '') => mk({ changes: ch('mods/a/src/B.cs'), read: () => `${extra}\n${text}`, added: () => [{ line: 2, text }] });
-  ok(checkHousehold(hh('int cap = 5;')).status === 'WARN' && checkHousehold(hh('int cap = 5;')).detail[0].startsWith('mods/a/src/B.cs:2'), 'cap without exempt warns');
-  ok(checkHousehold(hh('int cap = 5;', 'if (HhExempt(sim)) return;')).status === 'PASS', 'exempt nearby passes');
-  ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
+  ok(checkHousehold(hh('Teleport(sim, pos);')).status === 'FAIL' && checkHousehold(hh('Teleport(sim, pos);')).detail[0].startsWith('mods/a/src/B.cs:2'), 'teleport without exempt FAILs');
+  ok(checkHousehold(hh('Teleport(sim, pos);', 'if (HhExempt(sim)) return;')).status === 'PASS', 'exempt nearby passes');
+  ok(checkHousehold(hh('int cap = 5;')).status === 'PASS', 'a plain cap needs no exemption (12-17 rule)');
+  ok(checkHousehold(hh('if (HhExempt(sim)) return;', 'int cap = 5;')).status === 'FAIL', 'exemption next to a cap is creep');
+  ok(checkHousehold(hh('// Teleport this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
+  // 7 review stamp (rules-to-code L7)
+  { const rv = (verdict: string, sha: string, fullTiming = false) => checkReview(mk({ fullTiming, stamp: (k, key) => k === 'gate' && key === 'HEADSHA.review' ? { verdict, sha } : undefined, head: 'HEADSHA' }));
+    ok(rv('PASS', 'HEADSHA').status === 'PASS', 'review PASS stamp for the head passes');
+    ok(rv('FAIL', 'HEADSHA').status === 'WARN' && rv('FAIL', 'HEADSHA', true).status === 'FAIL', 'reviewer FAIL: WARN on a lane, FAIL at the fold');
+    ok(rv('PASS', 'OTHER', true).status === 'FAIL', 'stamp for another sha FAILs at the fold');
+    ok(checkReview(mk({ fullTiming: false })).status === 'WARN' && checkReview(mk({ fullTiming: true })).status === 'FAIL', 'no stamp: WARN on a lane, FAIL at the fold'); }
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
   // mutant-left (docs/1015 12-12)
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
