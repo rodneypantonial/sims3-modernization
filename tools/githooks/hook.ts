@@ -144,6 +144,7 @@ function selfCheck() {
   assert.ok(checkMessage('🐛 a\n\nb', code).some(x => /last line/.test(x)), 'no footer');
   assert.ok(checkMessage('🐛 a\n\nb\n\nAssisted with AI\nClaude-Session: https://x', code).some(x => /Claude-Session/.test(x) || /last line/.test(x)), 'trailer');
   assert.ok(checkMessage('🐛 a\n\nb\n\nCo-Authored-By: Claude <n@anthropic.com>\n\nAssisted with AI', code).some(x => /Co-Authored-By/.test(x)), 'co-author');
+  assert.ok(checkMessage('🐛 a\n\nb\n\nsee https://claude.ai/code/session_x\n\nAssisted with AI', code).some(x => /session link/.test(x)), 'session link');
   assert.ok(checkMessage('🐛 a\n\nb\n\nGenerated with tool\n\nAssisted with AI', code).some(x => /Generated/.test(x)), 'generated with');
   assert.ok(checkMessage('🐛 a\n\nAssisted with AI', code).some(x => /body required/.test(x)), 'code commit needs body');
   assert.deepEqual(checkMessage('📝 a\n\nAssisted with AI', docs), [], 'doc-only commit, no body');

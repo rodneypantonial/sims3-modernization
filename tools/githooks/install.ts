@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { strict as assert } from 'node:assert';
 
@@ -49,7 +50,7 @@ function selfCheck() {
 if (process.argv.includes('--self-check')) selfCheck();
 else {
   const quiet = process.argv.includes('--quiet'), check = process.argv.includes('--check');
-  const here = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const here = dirname(fileURLToPath(import.meta.url));
   const common = execFileSync('git', ['-C', here, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
   const r = install(join(common, 'hooks'), resolve(common, '..'), check);
   const bad = Object.entries(r).filter(([, v]) => v === 'stale' || v === 'foreign');
