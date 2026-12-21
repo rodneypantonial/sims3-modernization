@@ -1,6 +1,6 @@
 # Handoff gap2-faraway15-1221 (2026-12-21, EA laptop)
 
-Rerun14 causes are read from its logs. A is changed in the repro (not run in a game), B is a mod problem and NOT fixed.
+Rerun14 causes are read from its logs. A is changed in the repro (not run in a game), B is a mod problem: WIP code, not compiled.
 No selftest-all, mutants, gate, push, chain, propagate or PR #3 post yet.
 
 ## Cause A: repro (verified in the log)
@@ -36,7 +36,27 @@ GroupingSituation {"errors":0,"lot":"28 Hour Wellness Gym",...,"found":0`
 5. Tests: recloudtrigger shape check + mutants (no stale check after the wait, no 2 s bound), householdexempt site pin, docs/416 8c with
    static review and pre-mortem. Do not raise kRetryMs and do not allow the line in the queue.
 
+## Cause B: WIP code (2026-12-21 evening, NOT compiled, NOT tested, NOT run)
+Differs from the design above: `RcRouteClear` is not called again, so there is no Sim scan per frame and no fade on an old walk.
+- Open check, answered from code [verified]: a Sim that starts routing during the wait is not in `sRcRouters`, and no rebuild is needed.
+  The commit of every sliced op runs `RcStale`, then `RtNpcHold(lot)`: a fresh scan of all Sims (on the lot, uses it, route ends there,
+  route crosses it). It refuses the lot. `RcGen` covers household-scope Sims (band, route end, target) and any Sim on the lot.
+  That refusal has no "in flight", so the op ends there and the feed does not ask the lot again; it stays loaded.
+- 60 s limit [verified in code]: `RcBegin` sets `sRcNpcT0` once and `RcStep` compares real time since then, walks included; only paused or
+  save-held time is given back. 10.3 s per walk plus a gap of at most 1 s gives the five retries of the log.
+- `CloudedRecloud.cs` `RcOutIter`, after the facts try block: only with a sliced walk, `yield return false` per step until the cancelled
+  Sims stopped (`RcRoutersLeft`), at most 2 s (`RecloudCore.RouteWaitStep`). All stopped: `RcStale`, `RcObjectsRefusal`, go on.
+  Past 2 s a near Sim passes unless its route crosses the lot; any other one left = today's retry with a fresh walk.
+- No teleport, fake or save change is added. The trigger's own op never cancels, so it never waits. The 60 s limit and allow rule are unchanged.
+- Switch `cloudedrecloudroutewait` / `kCloudedRecloudRouteWait`, default ON. Log line `recloud route-wait lot= sims= left= ms= end=go|retry`.
+- MISSING: counters. No slots reserved, because `docs/registry.md.lock` of the main checkout was held (pid 32068, alive at 22:50).
+  Needed: 3 `fixes` slots (waits, waits that cleared, waits that ended in a retry), bumped where the log line is written.
+- Risk to check: the wait adds up to 2 s to the frozen time (`FrozenPageOutCore.TimedOut`, `kCapUs`, value not read); past it the op is cancelled.
+
 ## Next
-1. Lane builder: cause B, new ts3fixes build, repin rerun15. The current pin (gap2-faraway14-1221-ea169) can fail on B again.
+1. Lane builder: reserve 3 counter slots and bump them; compile; PURE test of `RouteWaitStep` (0 left = go, below 2 s = wait, at 2 s = retry)
+   with mutants; shape checks in tools/selftest/recloudtrigger (`RcStale` after the wait, 2 s bound); householdexempt sites; switch lists
+   (tools/setup/far-on.json, ts3agent switch names); docs/416 8c with static review and pre-mortem; PLAN.md; fix ledger.
+   Then build and register `gap2-faraway15-1221-ea169` and repin rerun15 (still pinned to gap2-faraway14-1221-ea169), dry run.
 2. ts3-merger: selftest-all, mutants of recloud-free.ts, gate, push, chain, propagate.ts, PR #3 post.
 Base 32be3f68f is gated; d5f6ff605 has no gate note. Logs: log-lines.ts needs `--dir .claude/worktrees/gap2-faraway14-1221/probe-out/queue`.
