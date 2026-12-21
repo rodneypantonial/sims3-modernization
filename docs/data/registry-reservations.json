@@ -15303,6 +15303,16 @@
       "what": "clouding all-on 1221",
       "at": "2026-12-21T09:21:34.394Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouding-all-on-1221"
+    },
+    {
+      "id": "ledger-875",
+      "kind": "ledger",
+      "from": 875,
+      "to": 875,
+      "by": "merge-clouding-fold-1221",
+      "what": "situation_clear preconditions (was a second 869)",
+      "at": "2026-12-21T23:16:52.393Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-clouding-fold-1221"
     }
   ]
 }

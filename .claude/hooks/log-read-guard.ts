@@ -87,11 +87,12 @@ export function expandBraces(g: string): string[] {
 }
 export function words(seg: string): string[] { return (seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(w => w.replace(/^["']|["']$/g, '')); }
 // Empties the message of a git commit: text, not a path. Only where bash and PowerShell agree on the quotes: nothing quoted or expanded before it,
-// no backslash, $ or backtick (\x60) in a "message"; a heredoc needs a quoted delimiter.
+// no backslash, $ or backtick (\x60) in a "message"; a heredoc needs a quoted delimiter and ends at the first delimiter line; no PowerShell --% (raw arguments).
 const PLAIN = String.raw`(?:""|[^"'\x60$\\#<>();|&\n\u2018-\u201f])*`;
-const COMMIT = String.raw`^((?:[^"'\x60$\\#<>()\u2018-\u201f]*(?:&&|;|\n))?\s*git\s${PLAIN}\bcommit\b${PLAIN}`;
-const MSG = new RegExp(COMMIT + String.raw`\s(?:-[a-z]*m|--message)[ =])(?:'[^'\u2018-\u201f]+'|"[^"\\$\x60\u2018-\u201f]+"|"\$\(cat <<'(\w+)'\n[\s\S]*?\n\2\n\)")(?=[\s;&]|$)`);
-const MSG_DOC = new RegExp(COMMIT + String.raw`\s)<<'(\w+)'\n[\s\S]*?\n\2(?=\n|$)`);
+const COMMIT = String.raw`^(?![\s\S]*--%)((?:[^"'\x60$\\#<>()\u2018-\u201f]*(?:&&|;|\n))?\s*git\s${PLAIN}\bcommit\b${PLAIN}`;
+const BODY = String.raw`<<'(\w+)'\n(?:(?!\2(?:\n|$))[^\n]*\n)*\2`;
+const MSG = new RegExp(COMMIT + String.raw`\s(?:-[a-z]*m|--message)[ =])(?:'[^'\u2018-\u201f]+'|"[^"\\$\x60\u2018-\u201f]+"|"\$\(cat ${BODY}\n\)")(?=[\s;&]|$)`);
+const MSG_DOC = new RegExp(COMMIT + String.raw`\s)${BODY}(?=\n|$)`);
 export function noMessage(cmd: string): string { let c = cmd.replace(MSG_DOC, '$1'); while (MSG.test(c)) c = c.replace(MSG, '$1""'); return c; }
 const tokens = (t: string) => norm(t).split(/[\s"'`=,;()|<>&{}]+/).filter(Boolean);
 
@@ -129,12 +130,12 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     let skip = false, byOpt = false;
     const drop = new Set<number>(), flags = verb === 'rg' ? '[nilwcFHsovqxazPINS]*' : '[nilwcFHshovqxazPIrRE]*'; // flags without a value
     const eOpt = new RegExp(`^-${flags}e$|^--regexp$`), rgOpt = new RegExp(`^-${flags}[gt]$|^--(i?glob|type)$`);
-    const plain = (v = '') => !/[<`]|^@?\(|\$\(/.test(v); // a pattern that reads nothing itself
+    const plain = (v = '') => !/[<`]|^@?\(|\$\(|\{[^}]*,/.test(v); // a pattern that reads nothing itself; {a,b} becomes two words
     for (let k = i + 1; k < w.length; k++) {
       const x = w[k]; if (skip) { skip = false; continue; }
       if (x === '--') { if (!byOpt) drop.add(k + 1); break; }
       if (x.startsWith('--regexp=')) { byOpt = true; if (plain(x)) drop.add(k); continue; }
-      if (eOpt.test(x) && plain(w[k + 1])) drop.add(k + 1);
+      if (eOpt.test(x) && !byOpt && plain(w[k + 1])) drop.add(k + 1); // the first only: a later -e can be the value of another option
       if (verb === 'rg' && rgOpt.test(x)) { skip = true; continue; }
       if (x.startsWith('-')) { if (/^-[a-zA-Z]*[efmABCdD]$|^--(regexp|file|max-count|include|exclude|after-context|before-context|context)$/.test(x)) { skip = true; if (/^-\w*[ef]$|^--(regexp|file)$/.test(x)) byOpt = true; } continue; }
       if (!byOpt) drop.add(k); break;
@@ -252,6 +253,7 @@ function selfCheck() {
     B('xargs cat', `ls ${L} | xargs cat`, true), B('xargs cat same seg', `xargs cat ${L}`, false), B('grep -r dir', `grep -rn ERR probe-out/queue`, false),
     B('cp log to odd name ok', `cp ${L} /tmp/x/copy.txt`, true), B('cp log keeps name ok', `cp ${L} /tmp/x/job1-ts3native.log`, true), B('cp log to dir ok', `cp ${L} /tmp/x/`, true),
     P('Get-Content log', `Get-Content ${L} -Tail 51`, false), P('gc log', `gc ${L}`, false), P('Select-String log', `Select-String -Path ${L} -Pattern ERR`, false),
+    P('git --% commit then log', `git --% commit --allow-empty -m "x\nGet-Content ${L}\n#"`, false),
     P('ReadAllText', `[IO.File]::ReadAllText('${L}')`, false), P('Get-ChildItem ok', `Get-ChildItem probe-out/queue`, true), P('Get-Content source ok', `Get-Content tools/harness/status.ts`, true),
     B('git add log ok', `git add -f ${L}`, true), B('ls log ok', `ls -la ${L}`, true), B('mv log ok', `mv ${L} ${L}.old`, true), B('wc log ok', `wc -l ${L}`, true), B('rm log ok', `rm ${L}`, true),
     B('git commit msg word head ok', `git commit -m "head of ts3native.log fix"`, true), B('stat log ok', `stat ${L}`, true),
@@ -343,6 +345,8 @@ function selfCheck() {
     B('commit then cat', `git commit -m "x"; cat probe-out/queue/a.log`, false), B('commit -F log', `git commit -F probe-out/queue/a-ts3native.log`, false), B('commit --file= log', `git commit --file=probe-out/queue/a.log`, false),
     B('commit message runs cat', `git commit -m "$(cat probe-out/queue/a.log)"`, false), B('commit message backtick cat', 'git commit -m "`cat probe-out/queue/a.log`"', false),
     B('commit backslash before quote', 'git commit -m "a\\\\"; cat probe-out/queue/a.log; echo "b"', false), B('quoted commit before cat', `echo "git commit -m '"; cat probe-out/queue/a.log; echo "'"`, false),
+    B('heredoc ends at its first delimiter', `git commit --allow-empty -F - <<'EOF'\nEOF\ncat ${L}\nEOF`, false), B('message heredoc ends at its first delimiter', `git commit -m "$(cat <<'EOF'\nx\nEOF\ncat ${L} >&2\ncat <<'EOF'\ny\nEOF\n)"`, false),
+    B('grep -e brace list', `grep -e {x,${L}}`, false), B('grep second -e is a label', `grep -e x --label -e ${L}`, false), B('rg -r takes -e', `rg -e x -r -e ${L}`, false),
     B('heredoc then cat', `git commit -F - <<'EOF'\nx\nEOF\ncat probe-out/queue/a.log`, false), B('commit then loop', `git commit -m "x"; for f in probe-out/queue/*.log; do cat "$f"; done`, false),
     B('grep -e on log', `grep -e "probe-out/queue" ${L}`, false), B('grep -- on log', `grep -- -e ${L}`, false), B('grep -e runs cat', `grep -e "$(cat ${L})" tools/a.ts`, false), B('grep -e stdin log', `grep -e x<${L}`, false),
     B('grep -f log', `grep -f ${L} tools/a.ts`, false), B('grep --include on dir', `grep -rn --include "*.log" x probe-out/queue`, false), B('rg -g on dir', `rg -n -g "*.log" x probe-out/queue`, false), B('rg -tlog on log', `rg -tlog ERR ${L}`, false),

@@ -119,3 +119,11 @@ TODO, in order
 3. Full selftest, one ts3-rule-reviewer (also the two guard branches above), then the gate with --max-hours 3.
 4. No waiver mechanism for the mutation check was found: a text search for "waive" in tools and hooks shows only gateWaived (queue.ts) and auditWaive (test-audit.ts). So the mutation row will FAIL. Report all rows and a proposal to the coordinator BEFORE touching master.
 5. When agreed and every other row passes: fast-forward master, push, refs/notes/gates, PR #3 post with the sha that says mutation runs were waived. The main checkout has uncommitted docs/data changes that are not ours: if they block the fast-forward, stop.
+
+## Update (leg 15)
+- Self-checks added for build-agent.ts and mutate-clouding-native.ts (96848d28e4).
+- Merged bugfix/main-checkout-regs-1222 (efac4409cc): the uncommitted registry, builds and reservation rows of the main checkout. After it: the second row of slot 9590 removed, script-leak-candidates.csv written again by one scan, and the second ledger section 869 (situation_clear) renumbered to 875. The Meteor section keeps 869.
+- Unmerged lanes must renumber where their reservation has the same number as a topic published here: docs 1031, 1035 and 1045, ledger 870, 871 and 872. The numbers published in this fold stay.
+- Rule review of 96848d28e4: FAIL, three new ways to read a log past log-read-guard.ts. Fixed: a heredoc message ends at its first delimiter line, only the first `-e` value counts as a pattern, a `{a,b}` pattern is checked as paths, and PowerShell `--%` turns the message exception off.
+- Known holes in log-read-guard.ts, older than this fold and not fixed: `grep F -e X`, `grep -eX F`, `grep X<F`, `grep {X,F}`, `git grep --no-index X F`, `git commit -m "x" & cat F` (F = a guarded log).
+- Mutation runs are waived for now (Rodney 2026-12-22). The mutation row of the gate stays FAIL; the open files are in fold-1221-mutants-todo.md.
