@@ -2973,3 +2973,4 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-06 | 14:20 | 5h -, 7d 83% | G | sv-clouded-hhplan-c1205c | |
 | 2026-12-06 | 14:33 | 5h -, 7d 83% | G | sv-lane-d-alarms-c1205c | |
 | 2026-12-06 | 20:04 | 5h -, 7d 85% | G | bp-lane-d-alarms-c1205d2 | |
+| 2026-12-21 | 09:26 | 5h 27%, 7d 51% | G | gap2-claims-tied | |
