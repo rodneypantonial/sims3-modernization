@@ -74,6 +74,7 @@ __pycache__/
 *.pyc
 .claude/settings.local.json*
 .claude/local/
+.claude/logs/
 .claude/scheduled_tasks.lock
 native/exitdiag/out/
 
