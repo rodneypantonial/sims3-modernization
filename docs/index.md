@@ -690,5 +690,6 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/1042-memory-decisions-1221.md` (2026-12-21, memory purge, moved): judgment rules and 60 decision records that lived in memory (clouding, far-Sim, Atlas, saves, contributors, measurement rules). Grep it before asking why a design is the way it is.
 - `docs/team.md` (2026-12-21): who owns what (Apex, Dalexlol, Lenovo, compat policy); private facts in `docs/team-private.md` (stripped from the public repo).
 - `.claude/hooks/memory-guard.ts` (2026-12-21): refuses any memory write except MEMORY.md, handoff-live*.md, auto-handoff*, inbox.md; `--self-check` in selftest-all.
+- `.claude/hooks/rgb-off.ts` (2026-12-21): lights off via AlienFX Tools at SessionStart + SubagentStart; `TS3_LIGHTS=on` skips; queue.ts/night-plan.ts keep it off during runs.
 - `docs/1043-mutation-store.md` (2026-12-21, rules-to-code L6, built, NOT RUN): shared mutation-record store on dev branch `records/mutation` (`tools/harness/mutation-store.ts`), `run-mutants.ts --publish`, `gate-check.ts --run-mutants-missing`, `mutation-plan.ts` near/far + PR #3 request marker, `TS3_ROLE=helper` scope guard; Duet poller step open.
 - `docs/1044-frida-ucrt-readback-1220.md`: Frida attach race ("Unable to resolve strcspn", `TS3_CRT_WAIT_S`, ts3probe `wait_for_crt`) and triage-pack stale-log read-back (STALE-LOG)

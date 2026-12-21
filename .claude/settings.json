@@ -115,6 +115,11 @@
             "type": "command",
             "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/chain-attention.ts\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/rgb-off.ts\"",
+            "timeout": 5
           }
         ]
       }
@@ -201,6 +206,11 @@
             "type": "command",
             "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/rule-review-stamp.ts\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir)/../.claude/hooks/rgb-off.ts\"",
+            "timeout": 5
           }
         ]
       }
