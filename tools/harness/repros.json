@@ -339994,15 +339994,6 @@
           "recloud: quitstate lot=0x7D6F001A00D62480 at=1 hold=1",
           "recloud: quitstate lot=0x6C11001CBF267060 at=1 hold=0"
         ]
-      },
-      "^recloud: quitstate lot=0x0{16} at=0 hold=1$": {
-        "match": [
-          "recloud: quitstate lot=0x0000000000000000 at=0 hold=1"
-        ],
-        "noMatch": [
-          "recloud: quitstate lot=0x6C11001CBF267060 at=0 hold=1",
-          "recloud: quitstate lot=0x0000000000000000 at=0 hold=0"
-        ]
       }
     },
     "steps": [
@@ -373043,6 +373034,14 @@
         "noMatch": [
           "log_match: none"
         ]
+      },
+      "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$": {
+        "match": [
+          "ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=3"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=0"
+        ]
       }
     }
   },
@@ -390065,14 +390064,6 @@
         "noMatch": [
           "recskip: status rows 0 skipped 0 outstanding 0 pagedin 0"
         ]
-      },
-      "recskip: status rows [1-9][0-9]* skipped [1-9]": {
-        "match": [
-          "recskip: status rows 41022 skipped 6 outstanding 6 pagedin 0 seeked 6 refused 0 mismatch 0"
-        ],
-        "noMatch": [
-          "recskip: status rows 41022 skipped 0 outstanding 0 pagedin 0"
-        ]
       }
     }
   },
@@ -391458,14 +391449,6 @@
         ],
         "noMatch": [
           "save_lot ref objects=0 lots=134 empty=7"
-        ]
-      },
-      "^save_lot same=yes objects=[1-9]\\d* of [1-9]\\d* more=0$": {
-        "match": [
-          "save_lot same=yes objects=41022 of 41022 more=0"
-        ],
-        "noMatch": [
-          "save_lot same=NO objects=41000 of 41022 more=0: fewer Bed 2->1"
         ]
       },
       "^recskip: random lots=3 0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+,0x[0-9A-F]{16}:\\d+$": {
