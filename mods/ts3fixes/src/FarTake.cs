@@ -58,12 +58,24 @@ namespace Ts3Fixes
             try
             {
                 if (!ShortcutOn("recloudrefusalrelease")) return;
-                int n = sUhRelease.Refused(lot, CbIndex(lot) < 0, answer, timedOut, CbNowUs());
-                if (n == 0) return;
-                PatchCounters()[kUhRelease]++;
-                CbLogBoth("clouded-desim: refusal-release lot=0x" + lot.ToString("X16") + " sims=" + n + " why=" + answer);
+                UhReleased(lot, sUhRelease.Refused(lot, CbIndex(lot) < 0, answer, timedOut, CbNowUs()), answer);
             }
             catch (Exception) { UhCount(UhErrors); }
+        }
+
+        static void UhReleased(ulong lot, int n, string why)
+        {
+            if (n == 0) return;
+            PatchCounters()[kUhRelease]++;
+            CbLogBoth("clouded-desim: refusal-release lot=0x" + lot.ToString("X16") + " sims=" + n + " why=" + why);
+        }
+
+        // once a real second (Ft4Frame), never beside a re-cloud job: takes of a lot that stayed in and was not asked again to an end
+        static void UhStale(long us)
+        {
+            if (sRcJob != null || sRcSlice != null || sFpoIt != null || !ShortcutOn("recloudrefusalrelease")) return;
+            foreach (ulong lot in sUhRelease.Lots())
+                UhReleased(lot, sUhRelease.Stale(lot, CbIndex(lot) < 0, us), "still in after " + RefusalRelease.kStaleUs / 1000000 + " s (stale)");
         }
 
         // docs/410 S1 gate truth: every far-first input in order, the first one off closes the gate. FS-5 (farsimoneinst) and
@@ -164,7 +176,7 @@ namespace Ts3Fixes
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)
                 s.FadeOut(false, true);
                 sUhTakes.Add(t);
-                sUhRelease.Taken(id, lotId);
+                sUhRelease.Taken(id, lotId, CbNowUs());
                 UhCount(UhPending);
                 UdLog("clouded-desim: far-take sim=" + s.FullName + " lot=0x" + lotId.ToString("X16") + " reason=" + reason);
                 return FarTake.Pending;

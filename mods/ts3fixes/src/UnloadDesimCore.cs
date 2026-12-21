@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ts3Fixes
@@ -9,13 +10,44 @@ namespace Ts3Fixes
         public const long kHoldUs = 600000000L;   // = RecloudTriggerCore.kCooldownS
         readonly Dictionary<ulong, ulong> mLot = new Dictionary<ulong, ulong>();   // take -> the lot it was taken for
         readonly Dictionary<ulong, bool> mFree = new Dictionary<ulong, bool>();    // released, wakes once held
+        public const long kStaleUs = 300000000L;   // takes of a lot that stays loaded come back after this, whatever the job answered (real time, a pause counts)
+        readonly Dictionary<ulong, long> mSince = new Dictionary<ulong, long>();   // lot -> its first take not yet given back
         readonly Dictionary<ulong, long> mAt = new Dictionary<ulong, long>();      // lot -> its last release
-        public void Taken(ulong sim, ulong lot) { Gone(sim); if (lot != 0) mLot[sim] = lot; }
+        public void Taken(ulong sim, ulong lot, long nowUs)
+        {
+            Gone(sim);
+            if (lot == 0) return;
+            mLot[sim] = lot;
+            if (!mSince.ContainsKey(lot)) mSince[lot] = nowUs;
+        }
         public int Refused(ulong lot, bool loaded, string answer, bool timedOut, long nowUs)
         {
-            if (!loaded || !UnloadDesimCore.FinalRefusal(answer, timedOut)) return 0;
+            return loaded && UnloadDesimCore.FinalRefusal(answer, timedOut) ? Free(lot, nowUs) : 0;
+        }
+        public ulong[] Lots() { ulong[] l = new ulong[mSince.Count]; mSince.Keys.CopyTo(l, 0); return l; }
+        // asked once a second while no re-cloud job runs: a job that ended in "(retry)" (or threw) and was not asked again
+        public int Stale(ulong lot, bool loaded, long nowUs)
+        {
+            long t;
+            if (!mSince.TryGetValue(lot, out t)) return 0;
+            if (!loaded)   // it went out: these takes are the clouding's, a later page-in is not ours
+            {
+                foreach (ulong s in Of(lot)) mLot.Remove(s);
+                mSince.Remove(lot);
+                return 0;
+            }
+            return nowUs - t >= kStaleUs ? Free(lot, nowUs) : 0;
+        }
+        List<ulong> Of(ulong lot)
+        {
             List<ulong> ids = new List<ulong>();
             foreach (KeyValuePair<ulong, ulong> t in mLot) if (t.Value == lot) ids.Add(t.Key);
+            return ids;
+        }
+        int Free(ulong lot, long nowUs)
+        {
+            List<ulong> ids = Of(lot);
+            mSince.Remove(lot);
             foreach (ulong s in ids) { mLot.Remove(s); mFree[s] = true; }
             if (ids.Count > 0) mAt[lot] = nowUs;
             return ids.Count;
@@ -24,7 +56,7 @@ namespace Ts3Fixes
         public bool Wakes(ulong sim, bool noPh, bool homeOut) { return noPh && !homeOut && mFree.ContainsKey(sim); }
         public bool Holds(ulong lot, long nowUs) { long t; return mAt.TryGetValue(lot, out t) && nowUs - t < kHoldUs; }
         public void Gone(ulong sim) { mLot.Remove(sim); mFree.Remove(sim); }
-        public void Reset() { mLot.Clear(); mFree.Clear(); mAt.Clear(); }
+        public void Reset() { mLot.Clear(); mFree.Clear(); mSince.Clear(); mAt.Clear(); }
     }
 
     // docs/370 §42 Sim-blocked unload, every unload path (born clouding, re-cloud, street cloud, Atlas tiles and paging;

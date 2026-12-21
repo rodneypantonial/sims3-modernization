@@ -306,7 +306,7 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.FinalRefusal(fly, true), "refusal: in flight past the limit is final");
         Eq(false, UnloadDesimCore.FinalRefusal(null, true) || UnloadDesimCore.FinalRefusal("recloud: recloud out lot=0x05", false), "refusal: out is none");
         RefusalRelease rr = new RefusalRelease();
-        rr.Taken(1, 5); rr.Taken(2, 5); rr.Taken(3, 6);
+        rr.Taken(1, 5, 0); rr.Taken(2, 5, 0); rr.Taken(3, 6, 0);
         Eq(0, rr.Refused(5, true, rty, false, 0) + rr.Refused(5, true, fly, false, 0), "release: a retry gives nothing back");
         Eq(false, rr.Wakes(1, true, false) || rr.Holds(5, 0), "release: a retry wakes nobody, holds nothing");
         Eq(0, rr.Refused(5, false, fin, false, 0), "release: not a lot that is out");
@@ -315,17 +315,30 @@ static class UnloadDesimTest
         Eq(true, rr.Wakes(1, true, false) && rr.Wakes(2, true, false) && !rr.Wakes(3, true, false), "release: only that lot's Sims");
         Eq(false, rr.Wakes(1, true, true) || rr.Wakes(1, false, false), "release: not while the home is out, not a placeholder");
         rr.Gone(1); Eq(false, rr.Wakes(1, true, false), "release: wakes once");
-        rr.Taken(2, 7); Eq(false, rr.Wakes(2, true, false), "release: a new take drops the old mark");
+        rr.Taken(2, 7, 0); Eq(false, rr.Wakes(2, true, false), "release: a new take drops the old mark");
         Eq(true, rr.Holds(5, RefusalRelease.kHoldUs - 1) && !rr.Holds(5, RefusalRelease.kHoldUs) && !rr.Holds(6, 0), "release: the lot is held");
         rr.Reset(); Eq(false, rr.Holds(5, 0), "release: a world reset clears it");
         int wakes = 0;   // one hour, asked every 30 s, refused after the takes each time
         for (long t = 0; t < 3600000000L; t += 30000000L)
         {
             if (rr.Holds(5, t)) continue;
-            rr.Taken(1, 5); rr.Refused(5, true, fin, false, t);
+            rr.Taken(1, 5, t); rr.Refused(5, true, fin, false, t);
             if (rr.Wakes(1, true, false)) { wakes++; rr.Gone(1); }
         }
         Eq(6, wakes, "release: no wake loop (once per 10 min at most)");
+        // a job that ended in "(retry)" and is not asked again
+        const long st = RefusalRelease.kStaleUs;
+        rr.Reset(); rr.Taken(1, 5, 0); rr.Taken(2, 5, 100); rr.Taken(3, 6, 100); rr.Refused(5, true, rty, false, 200);
+        Eq(0, rr.Stale(5, true, st - 1), "stale: not before the limit");
+        Eq(2, rr.Stale(5, true, st), "stale: both back, counted from the first take");
+        Eq(true, rr.Wakes(1, true, false) && rr.Wakes(2, true, false) && !rr.Wakes(3, true, false) && rr.Holds(5, st), "stale: that lot's Sims, the lot is held");
+        Eq(0, rr.Stale(5, true, 2 * st), "stale: once");
+        Eq(1, rr.Lots().Length, "stale: only the other lot is left");
+        Eq(0, rr.Stale(6, false, st + 100) + rr.Lots().Length, "stale: a lot that went out is not asked again");
+        Eq(0, rr.Stale(6, true, 3 * st) + rr.Refused(6, true, fin, false, 3 * st), "stale: a lot that went out keeps its takes, also after a later page-in");
+        Eq(true, !rr.Wakes(3, true, false) && rr.Lots().Length == 0, "stale: nothing left to ask");
+        rr.Taken(4, 6, 4 * st); Eq(0, rr.Stale(6, true, 4 * st + 1), "stale: a new take starts a new clock");
+        rr.Reset(); Eq(0, rr.Lots().Length, "stale: a world reset clears it");
 
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;

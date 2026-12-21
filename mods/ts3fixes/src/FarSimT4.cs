@@ -243,7 +243,7 @@ namespace Ts3Fixes
                 long us = CbNowUs();
                 bool near = T4.NearMay(us, sFt4NearUs);
                 // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
-                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }
+                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); UhStale(us); }
                 foreach (ulong id in sFt4.Ids())
                 {
                     SimDescription d;

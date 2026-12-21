@@ -931,20 +931,10 @@ namespace Ts3Fixes
             return " [" + g.GetType().FullName + " lot=" + l + "]";
         }
 
-        // recloudrefusalrelease: before any Sim is taken, a refusal the takes cannot clear: an object on its own (no user, no parent, no
-        // inventory) whose current lot is another lot, or a lot whose Sims were released after a final refusal (loop guard)
-        static string RcBeforeTakes(Lot lot, List<ulong> ids)
+        // recloudrefusalrelease loop guard: a lot whose Sims were released after a final refusal is not taken from again for a while
+        static string RcBeforeTakes(ulong lot)
         {
-            if (!ShortcutOn("recloudrefusalrelease")) return null;
-            if (sUhRelease.Holds(lot.LotId, CbNowUs())) return "its Sims were released after a final refusal, asked again later";
-            foreach (ulong id in ids)
-            {
-                IScriptProxy p = Simulator.GetProxy(new ObjectGuid(id));
-                GameObject g = p == null ? null : p.Target as GameObject;
-                if (g == null || g is Sim || g.HasBeenDestroyed || g.LotCurrent == lot || g.InUse || g.Parent != null || (g.ItemComp != null && g.ItemComp.InventoryParent != null)) continue;
-                return "object " + id.ToString("X16") + ": its current lot is another lot" + RcObjText(g) + " (before the takes)";
-            }
-            return null;
+            return ShortcutOn("recloudrefusalrelease") && sUhRelease.Holds(lot, CbNowUs()) ? "its Sims were released after a final refusal, asked again later" : null;
         }
 
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
@@ -1621,7 +1611,7 @@ namespace Ts3Fixes
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
-                    if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(lot, rkDrop);
+                    if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(id);
                     if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
