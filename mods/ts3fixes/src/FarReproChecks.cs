@@ -253,6 +253,7 @@ namespace Ts3Fixes
             {
                 if (sFnrSim == null || sFnrSim.HasBeenDestroyed) return "WRONG: the tied Sim is gone";
                 FnrRelBack(sFnrSim.SimDescription);
+                sUhWokeFrom.Remove(sFnrId);   // rerun13: the control counts only a home wake after this point
                 // gap2 rerun6: the NPC walked off the lot in rerun5 (control saw lot out, Sim not taken); stop its plans and put it back on the lot
                 sFnrSim.InteractionQueue.CancelAllInteractions();
                 Lot tl = LotManager.GetLot(sFnrLot);
@@ -278,8 +279,11 @@ namespace Ts3Fixes
             {
                 if (sFnrSim == null) return "WRONG: nothing armed (hollow)";
                 bool body = !sFnrSim.HasBeenDestroyed && FnrBodies(sFnrId) == 1, loaded = CbIndex(sFnrLot) < 0, taken = sFt4.Has(sFnrId) || sDs.ContainsKey(sFnrId) || sUhTakes.Exists(t => t.S == sFnrSim);
-                bool ok = mode == "tied" ? FRC.TiedOk(body, loaded, taken, k[kFrb + 5] - sFnrBase, sTieN[UD.kTieRomance], FnrHouseholdHeld()) : FRC.TiedControlOk(loaded, taken, FnrHouseholdHeld());
-                return (ok ? "as expected: " : "WRONG: ") + sFnrSim.FullName + " body " + body + ", lot loaded " + loaded + ", taken " + taken + ", lots kept +" + (k[kFrb + 5] - sFnrBase) + " (" + UdTieState() + ")" + hh;
+                ulong wf;   // rerun13: taken, then woken at its own home by unloaddesimhomewake once this lot was out (tied-clear-arm drops an older entry)
+                bool woke = mode == "tied-control" && sUhWokeFrom.TryGetValue(sFnrId, out wf) && wf == sFnrLot;
+                bool ok = mode == "tied" ? FRC.TiedOk(body, loaded, taken, k[kFrb + 5] - sFnrBase, sTieN[UD.kTieRomance], FnrHouseholdHeld()) : FRC.TiedControlOk(loaded, taken, woke, FnrHouseholdHeld());
+                return (ok ? "as expected: " : "WRONG: ") + sFnrSim.FullName + " body " + body + ", lot loaded " + loaded + ", taken " + (taken || woke) + ", lots kept +" + (k[kFrb + 5] - sFnrBase) + " (" + UdTieState() + ")"
+                    + (mode == "tied-control" ? ", held " + taken + ", woken home from the lot " + woke : "") + hh;
             }
 
             // ---- NPC party hosts put back (Liveness.cs LgHostsBack): EA's own RemoveInvalidHosts on the far hosts

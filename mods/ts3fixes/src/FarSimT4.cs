@@ -124,7 +124,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhRelease.Gone(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);
             }
         }
 
@@ -267,7 +267,7 @@ namespace Ts3Fixes
                         bool hOut = hid != 0 && CbIndex(hid) >= 0;
                         if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
                         ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
-                        if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }
+                        if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0, RcSlicing(from))) { sUhHomeOut[id] = true; sUhFrom.Remove(id); sUhOutFrom[id] = from; }   // rerun13: not while its drop runs
                         if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
                         else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                     }
@@ -277,7 +277,7 @@ namespace Ts3Fixes
                     if (k < 0 || (k == T4.KNear && !near)) continue;
                     if (k == T4.KNear) { near = false; sFt4NearUs = us; }
                     if (k == T4.KNear && cld && !hw && !rw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
-                    if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
+                    if (hw) { ulong of; sUhWokeFrom[id] = sUhOutFrom.TryGetValue(id, out of) ? of : 0; sUhOutFrom.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)" + (sUhWokeFrom[id] != 0 ? " take-lot=0x" + sUhWokeFrom[id].ToString("X16") + " out" : "")); }
                     if (rw) { sUhRelease.Gone(id); PatchCounters()[kUhRelease + 1]++; UdLog("clouded-desim: refusal-release-wake sim=" + d.FullName); }
                     Ft4Wake(d, k);
                     if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go

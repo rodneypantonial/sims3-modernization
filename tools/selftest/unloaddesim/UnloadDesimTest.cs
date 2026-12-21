@@ -294,9 +294,10 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
         Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
         Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");
-        Eq(false, UnloadDesimCore.VisitorOut(true, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
-        Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
-        Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
+        Eq(false, UnloadDesimCore.VisitorOut(true, false, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
+        Eq(true, UnloadDesimCore.VisitorOut(true, true, false), "visitor take, take lot out and its drop ended: counts as out");
+        Eq(false, UnloadDesimCore.VisitorOut(false, true, false), "not a visitor take: never out by the take lot");
+        Eq(false, UnloadDesimCore.VisitorOut(true, true, true), "visitor take, row written but the sliced drop still runs: no wake yet (rerun13 Molly French)");
 
         // recloudrefusalrelease (rerun12: home 6C11001D6BAE29A0)
         const string fin = "recloud: recloud refused lot=0x05: object 01: its current lot is another lot", rty = "recloud: recloud refused lot=0x05: a Sim walks (retry)", fly = "recloud: recloud refused lot=0x05: occupied (desim kept: desim in flight 2)";

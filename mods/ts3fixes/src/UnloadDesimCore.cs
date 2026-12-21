@@ -188,8 +188,12 @@ namespace Ts3Fixes
         // gap2-rerun12 (claims-tied rerun11 12-21: Gus Hart taken as a visitor from a lot whose re-cloud was still in flight, woken
         // the next frame at his home, walked back, and his arrival cancelled the re-cloud: first-arrive-deferred): a visitor take
         // counts as "was out" only once the lot it was taken from is out (clouded), not at the take.
-        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut;","return visitor;"]
-        public static bool VisitorOut(bool visitor, bool fromOut) { return visitor && fromOut; }
+        // far-claims-tied rerun13 (12-22: Molly French taken as a visitor from 0x6C11001CBF267060, far-wake-home 8 log lines before that
+        // lot's "recloud out"): the row is written at OutWrite and the drop then runs in slices (CloudedRecloud.cs sRcSlice), so the take
+        // lot reads out (CbIndex >= 0) while its re-cloud is still in flight. Out = row written and the drop ended (not slicing).
+        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut && !fromDropping;","return visitor && !fromDropping;"]
+        // mutant: ["visitor wake: not while the take lot's drop runs","return visitor && fromOut && !fromDropping;","return visitor && fromOut;"]
+        public static bool VisitorOut(bool visitor, bool fromOut, bool fromDropping) { return visitor && fromOut && !fromDropping; }
         // far-claims-tied rerun13 (recloudrefusalrelease): the end of a re-cloud try. A final refusal keeps the lot loaded, so its takes
         // come back; "(retry)" and " in flight" are asked again (takes stay), unless the op gave up waiting (timedOut).
         public static bool FinalRefusal(string answer, bool timedOut)

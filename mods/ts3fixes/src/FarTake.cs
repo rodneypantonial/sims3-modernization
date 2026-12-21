@@ -46,6 +46,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
         static readonly Dictionary<ulong, bool> sUhHomeOut = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib/System   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
         static readonly Dictionary<ulong, ulong> sUhFrom = new Dictionary<ulong, ulong>();   // gap2-rerun12: held visitor takes -> the lot taken from (counts as out once that lot is out)
+        static readonly Dictionary<ulong, ulong> sUhOutFrom = new Dictionary<ulong, ulong>();   // rerun13: held visitor takes whose take lot went out -> that lot (until the home wake)
+        static readonly Dictionary<ulong, ulong> sUhWokeFrom = new Dictionary<ulong, ulong>();   // rerun13, read by FarReproChecks tied-control only: Sims the home wake woke -> the take lot that went out first (0 = a home out -> in); cleared per world
 
         static readonly RefusalRelease sUhRelease = new RefusalRelease();
         const int kUhRelease = 9678;   // 9678 final refusals that released takes, 9679 Sims woken by it (fixes-9678)
@@ -269,6 +271,8 @@ namespace Ts3Fixes
             sUhNoPh.Clear();
             sUhHomeOut.Clear();
             sUhFrom.Clear();
+            sUhOutFrom.Clear();
+            sUhWokeFrom.Clear();
             sUhRelease.Reset();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
