@@ -392304,6 +392304,51 @@
       {
         "cmd": "set_speed",
         "args": {
+          "speed": "pause"
+        },
+        "waitS": 1,
+        "note": "no running frame at 8:00 before the clock jump (the venue hand and its festival refusal run on unpaused frames)"
+      },
+      {
+        "cmd": "test_env",
+        "args": {
+          "hour": 23
+        },
+        "waitS": 3,
+        "note": "clock to 23:00 of day 0 right after Play, paused, before the first running frame hands the venue lot: run 1 (2026-12-20) handed it at 8:00 and its re-cloud was refused with festival window (markers=1 sub=kEP8_Festival); run 2 jumped to 0:00 of day 1, outside the window, but the marker still held the day-0 Construction set (season=5 target=2 kick=1, vanilla kicks at 3:00), so a kick was pending. 23:00 of day 0 is past the window close (23) and still day 0 (target = Construction = the marker season, no kick). test_env is a Live step (gameplay-preconditions.csv). Realistic mode: only a winter save changes season"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "festival-state:any"
+          ]
+        },
+        "mustMatch": "^festival-state: lot=0x[0-9A-F]{16} ",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "festival-state:any"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " kick=0 venue=[A-Za-z]+ window=0 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20,
+          "hollow": "the festival lot is still inside its window or a season kick is pending after the clock jump (its re-cloud would be refused at once)"
+        },
+        "note": "the EP venue (festival) lot is outside its window with no kick pending, so its re-cloud can wait at the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
           "speed": "normal"
         },
         "note": "re-cloud runs on unpaused frames only"
@@ -392339,7 +392384,25 @@
             "recloud-poll"
           ]
         },
-        "note": "diag: who holds the job slot"
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: running recloud:0x[0-9A-F]{16}"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 5,
+          "hollow": "the venue re-cloud is not in flight at the save (refused or ended; the answer names why)"
+        },
+        "note": "the handed venue lot still runs (paused) before the save; a refusal is final for this world (EvrStep), so it is a hollow run, not a retry"
       },
       {
         "cmd": "reflect_call",
@@ -392525,7 +392588,36 @@
           ]
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^festival-state: lot=0x[0-9A-F]{16} ": {
+        "match": [
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=1 target=1 kick=0 venue=Festival window=0 snap=0 hour=0.05 name=Festival Grounds"
+        ],
+        "noMatch": [
+          "festival-state: REFUSED no lot any"
+        ]
+      },
+      " kick=0 venue=[A-Za-z]+ window=0 ": {
+        "match": [
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=1 target=1 kick=0 venue=Festival window=0 snap=0 hour=0.05 name=Festival Grounds"
+        ],
+        "noMatch": [
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=1 target=1 kick=0 venue=Festival window=1 snap=0 hour=8.02 name=Festival Grounds",
+          "festival-state: lot=0x7D6F001A00D62480 out=0 markers=1 season=1 target=2 kick=1 venue=Festival window=0 snap=0 hour=0.05 name=Festival Grounds"
+        ]
+      },
+      "^recloud: running recloud:0x[0-9A-F]{16}": {
+        "match": [
+          "recloud: running recloud:0x7D6F001A00D62480",
+          "recloud: running recloud:0x7D6F001A00D62480 (waits: paused)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x7D6F001A00D62480: festival window (markers=1 sub=kEP8_Festival)",
+          "recloud: idle"
+        ]
+      }
+    }
   },
   {
     "id": "clouded-recskip-sv-smoke",
