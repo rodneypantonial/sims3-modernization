@@ -2157,6 +2157,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- **Rules-to-code lane L2 (guard rows), 2026-12-21, branch feature/rules-l2-guard-rows-1221, pushed not merged:** hook-side rules in .claude/hooks/orchestrator-guard.ts (night window E1, log guard without off path C6, STATUS guard C8, hygiene rows A3 A6 A7 A8 A9/A13 D2 D7 D10 D14 D15 F3 I4, Agent-tool checks C4 C5 C10 with injected state); open: D8 (track.ts, lane L4), real source for C10 running-agent count and timing job. See docs/handoff/rules-l2-1221.md.
+
 **Clouding switched off, to fix** (open list; a clouding lane never ends at "off", Rodney 2026-12-13; AGENTS.md Hard constraints):
 
 | Switch | Fault | Fix | Owner | Date |

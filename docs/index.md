@@ -3,6 +3,7 @@
 - `tools/githooks/` (2026-12-21, offline, self-checks only): git hooks commit-msg / pre-commit / pre-push in one script `hook.ts` (gitmoji summary, body, last line `Assisted with AI`, no tool trailers, no EA files or personal paths/emails in added lines, branch name, public remote refused) and `install.ts` (shims in the git common dir, run at SessionStart); `.github/workflows/commit-check.yml` runs the message rules on PRs; CONTRIBUTING.md "Commit hooks".
 
 - `.claude/hooks/log-read-guard.ts` (2026-12-17): project hook registered in `.claude/settings.json` (PreToolUse); refuses hand-reading more than 50 lines of raw game logs, rule in AGENTS.md; selftest `node .claude/hooks/log-read-guard.ts --self-check`; off per machine with `.claude/log-guard-off` or `LOG_GUARD_OFF=1`.
+- `docs/handoff/rules-l2-1221.md` (2026-12-21): rules-to-code lane L2 handoff: 21:00-08:00 PHT night window (`.claude/hooks/night-window.ts`), log guard without off switch, STATUS.md guard, new hygiene rows; open rows listed.
 Doc numbers (2026-12-03): Dalexlol's PRs (alexvixell35-stack) take the next free number in 900-999, then 2000-2999; everyone else stays below 900 (maintainers below 500, other contributors 500-899). `node tools/registry.ts reserve doc` and `tools/pr-preflight.ts` apply it (docs/registry.md "Contributor ranges").
 
 - `docs/handoff/auto-clear-probe-1220.md` (2026-12-20, measured): can a Claude Code mod run `/clear` then `/handoff` by itself; probe mod and pseudo-console driver in `tools/claude-clear-probe/`.
