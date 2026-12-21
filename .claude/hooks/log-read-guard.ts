@@ -86,6 +86,13 @@ export function expandBraces(g: string): string[] {
   return m[1].split(',').flatMap(a => expandBraces(g.slice(0, m.index) + a + g.slice(m.index + m[0].length)));
 }
 export function words(seg: string): string[] { return (seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(w => w.replace(/^["']|["']$/g, '')); }
+// Empties the message of a git commit: text, not a path. Only where bash and PowerShell agree on the quotes: nothing quoted or expanded before it,
+// no backslash, $ or backtick (\x60) in a "message"; a heredoc needs a quoted delimiter.
+const PLAIN = String.raw`(?:""|[^"'\x60$\\#<>();|&\n\u2018-\u201f])*`;
+const COMMIT = String.raw`^((?:[^"'\x60$\\#<>()\u2018-\u201f]*(?:&&|;|\n))?\s*git\s${PLAIN}\bcommit\b${PLAIN}`;
+const MSG = new RegExp(COMMIT + String.raw`\s(?:-[a-z]*m|--message)[ =])(?:'[^'\u2018-\u201f]+'|"[^"\\$\x60\u2018-\u201f]+"|"\$\(cat <<'(\w+)'\n[\s\S]*?\n\2\n\)")(?=[\s;&]|$)`);
+const MSG_DOC = new RegExp(COMMIT + String.raw`\s)<<'(\w+)'\n[\s\S]*?\n\2(?=\n|$)`);
+export function noMessage(cmd: string): string { let c = cmd.replace(MSG_DOC, '$1'); while (MSG.test(c)) c = c.replace(MSG, '$1""'); return c; }
 const tokens = (t: string) => norm(t).split(/[\s"'`=,;()|<>&{}]+/).filter(Boolean);
 
 export function decide(input: Input, ctx: Ctx): Verdict {
@@ -118,14 +125,21 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     return { i, verb: norm(w[i] ?? '').split('/').pop()!.toLowerCase().replace(/\.exe$/, '') };
   };
   // grep-family: the pattern word is not a path (grep -n "probe-out" src.ts reads src.ts)
-  const noPattern = (w: string[], i: number) => {
-    let skip = false, byOpt = false, drop = -1;
+  const noPattern = (w: string[], i: number, verb: string) => {
+    let skip = false, byOpt = false;
+    const drop = new Set<number>(), flags = verb === 'rg' ? '[nilwcFHsovqxazPINS]*' : '[nilwcFHshovqxazPIrRE]*'; // flags without a value
+    const eOpt = new RegExp(`^-${flags}e$|^--regexp$`), rgOpt = new RegExp(`^-${flags}[gt]$|^--(i?glob|type)$`);
+    const plain = (v = '') => !/[<`]|^@?\(|\$\(/.test(v); // a pattern that reads nothing itself
     for (let k = i + 1; k < w.length; k++) {
       const x = w[k]; if (skip) { skip = false; continue; }
-      if (x.startsWith('-')) { if (/^-[a-zA-Z]*[efmABCdD]$|^--(regexp|file|max-count|include|exclude|after-context|before-context|context)$/.test(x)) { skip = true; if (/e$|f$|regexp|file/.test(x)) byOpt = true; } continue; }
-      if (!byOpt) drop = k; break;
+      if (x === '--') { if (!byOpt) drop.add(k + 1); break; }
+      if (x.startsWith('--regexp=')) { byOpt = true; if (plain(x)) drop.add(k); continue; }
+      if (eOpt.test(x) && plain(w[k + 1])) drop.add(k + 1);
+      if (verb === 'rg' && rgOpt.test(x)) { skip = true; continue; }
+      if (x.startsWith('-')) { if (/^-[a-zA-Z]*[efmABCdD]$|^--(regexp|file|max-count|include|exclude|after-context|before-context|context)$/.test(x)) { skip = true; if (/^-\w*[ef]$|^--(regexp|file)$/.test(x)) byOpt = true; } continue; }
+      if (!byOpt) drop.add(k); break;
     }
-    return w.filter((_, k) => k !== drop).join(' ');
+    return w.filter((_, k) => !drop.has(k)).join(' ');
   };
   const bash = (cmd: string): Verdict => {
     // X=path; node $X ...: resolve a variable the same command assigns, so own tools keep working through $T/log-lines.ts
@@ -134,12 +148,12 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     if (!mut?.has('approve') && /log-request(\.ts)?["']?\s+(approve|deny)\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (input.agent_id && /log-request(\.ts)?["']?\s+usage\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (/log-requests/i.test(cmd) && !/^\s*(timeout\s+\d+\s+)?node\s+\S*tools\/harness\/log-request\.ts\s+(ask|wait|list)\b/.test(norm(cmd))) return deny(STORE_REASON);
-    if (!mut?.has('loop') && LOOP_READ.test(cmd) && tokens(cmd).some(t => isLog(t) || isDir(t))) return deny();
-    const items = pipeSegs(cmd, mut?.has('quote'));
+    if (!mut?.has('loop') && LOOP_READ.test(noMessage(cmd)) && tokens(cmd).some(t => isLog(t) || isDir(t))) return deny();
+    const items = pipeSegs(noMessage(cmd),mut?.has('quote'));
     for (let idx = 0; idx < items.length; idx++) {
       const seg = items[idx].s;
       const w = words(seg), { i, verb } = lead(w);
-      const text = tokens(/^(grep|egrep|fgrep|rg)$/.test(verb) ? noPattern(w, i) : seg);
+      const text = tokens(/^(grep|egrep|fgrep|rg)$/.test(verb) ? noPattern(w, i, verb) : seg);
       if (!mut?.has('drop') && text.some(isDrop) && !(READERS.has(verb) && !/>\s*\S*to-lenovo/i.test(norm(seg)))) {
         const script = w.slice(i + 1).find(x => !x.startsWith('-') && x !== 'tsx');
         const sender = RUNNERS.has(verb) && !!script && scrR.some(r => r.test(norm(rv(script)))) && !/\s-(e|c|p|command)\b|--eval|--print/i.test(' ' + w.slice(i + 1, i + 3).join(' '));
@@ -147,6 +161,8 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       }
       const logToks = text.filter(isLog), dirToks = text.filter(isDir);
       if (!logToks.length && !dirToks.length) continue;
+      // git commit -F <log> copies the log into the message
+      if (verb === 'git' && w.includes('commit') && w.some((x, k) => tokens(/^(-[a-z]*F|--file)$/.test(x) ? w[k + 1] ?? '' : /^(?:-[a-z]*F|--file=)(.+)/.exec(x)?.[1] ?? '').some(isLog))) return deny();
       if (!mut?.has('script') && RUNNERS.has(verb)) {
         const script = w.slice(i + 1).find(x => !x.startsWith('-') && x !== 'tsx');
         if (script && scrR.some(r => r.test(norm(rv(script)))) && !/\s-(e|c|p|command)\b|--eval|--print/i.test(' ' + w.slice(i + 1, i + 3).join(' '))) continue;
@@ -315,6 +331,21 @@ function selfCheck() {
     B('find logs ok', `find probe-out -name "*.log"`, true), B('sha256sum log ok', `sha256sum ${L}`, true), B('git show log ok', `git show HEAD:probe-out/queue/a.log`, true), P('Test-Path log ok', `Test-Path ${L}`, true), P('Get-FileHash log ok', `Get-FileHash ${L}`, true), B('sha256sum drop ok', `sha256sum C:/ts3-exchange/to-lenovo/x/a.md`, true), B('cp log in repo ok', `cp ${L} ${L}.bak`, true),
     B('own tool with log arg ok', `node tools/harness/queue.ts --check ${L}`, true), B('own tool in tools dir ok', `node tools/selftest-all.ts ${L}`, true), B('own tool pipe grep ok', `node tools/harness/anything.ts ${L} | grep -i fail`, true),
     ['unknown tool ok', 'Glob', { pattern: '**/*.log' }, true, 'a1'],
+    // commands that only name a log path
+    B('commit -m names log', `git commit -m "fix probe-out/queue/a.log guard"`, true), B('commit -m multi-line', `git commit -m "Fix guard\n\ncat probe-out/queue/a.log is refused"`, true),
+    B('commit -m backticks in single quotes', "git commit -m 'stop cat of `probe-out/queue/a.log`'", true), B('commit -m loop words', `git commit -m "wait for the job, do not cat probe-out/queue/a.log"`, true),
+    B('commit -m cat heredoc', `git add x && git commit -m "$(cat <<'EOF'\nstop cat of probe-out/queue/a.log\nEOF\n)"`, true),
+    B('commit heredoc', `git commit -F - <<'EOF'\nFix guard\n\ncat probe-out/queue/a.log stays refused\nEOF`, true),
+    B('grep -e pattern', `grep -n -e "probe-out/queue" tools/a.ts`, true), B('grep --regexp= pattern', `grep -n --regexp="probe-out/queue" tools/a.ts`, true),
+    B('grep -A 3 pattern', `grep -A 3 "probe-out/queue" tools/a.ts`, true), B('grep --include pattern', `grep -rn --include "*.ts" "probe-out/queue" tools`, true), B('grep -rnE pattern', `grep -rnE "probe-out/queue|x" tools/harness`, true),
+    B('rg -g pattern', `rg -n -g "*.ts" "probe-out/queue" tools`, true), B('git grep pattern', `git grep -n "probe-out/queue" tools`, true), B('pipe grep pattern', `git log --oneline | grep "probe-out/queue"`, true),
+    // ... and commands next to them that do read one
+    B('commit then cat', `git commit -m "x"; cat probe-out/queue/a.log`, false), B('commit -F log', `git commit -F probe-out/queue/a-ts3native.log`, false), B('commit --file= log', `git commit --file=probe-out/queue/a.log`, false),
+    B('commit message runs cat', `git commit -m "$(cat probe-out/queue/a.log)"`, false), B('commit message backtick cat', 'git commit -m "`cat probe-out/queue/a.log`"', false),
+    B('commit backslash before quote', 'git commit -m "a\\\\"; cat probe-out/queue/a.log; echo "b"', false), B('quoted commit before cat', `echo "git commit -m '"; cat probe-out/queue/a.log; echo "'"`, false),
+    B('heredoc then cat', `git commit -F - <<'EOF'\nx\nEOF\ncat probe-out/queue/a.log`, false), B('commit then loop', `git commit -m "x"; for f in probe-out/queue/*.log; do cat "$f"; done`, false),
+    B('grep -e on log', `grep -e "probe-out/queue" ${L}`, false), B('grep -- on log', `grep -- -e ${L}`, false), B('grep -e runs cat', `grep -e "$(cat ${L})" tools/a.ts`, false), B('grep -e stdin log', `grep -e x<${L}`, false),
+    B('grep -f log', `grep -f ${L} tools/a.ts`, false), B('grep --include on dir', `grep -rn --include "*.log" x probe-out/queue`, false), B('rg -g on dir', `rg -n -g "*.log" x probe-out/queue`, false), B('rg -tlog on log', `rg -tlog ERR ${L}`, false),
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
     const v = decide({ tool_name: tool, tool_input: ti, agent_id: agent || undefined, cwd: 'C:/r' }, { cfg, grants, now, mut: mut ? new Set([mut]) : undefined });
