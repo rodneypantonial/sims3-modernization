@@ -90,7 +90,7 @@ export function words(seg: string): string[] { return (seg.match(/"[^"]*"|'[^']*
 // no backslash, $ or backtick (\x60) in a "message"; a heredoc needs a quoted delimiter and ends at the first delimiter line; no PowerShell --% (raw arguments).
 const PLAIN = String.raw`(?:""|[^"'\x60$\\#<>();|&\n\u2018-\u201f])*`;
 const COMMIT = String.raw`^(?![\s\S]*--%)((?:[^"'\x60$\\#<>()\u2018-\u201f]*(?:&&|;|\n))?\s*git\s${PLAIN}\bcommit\b${PLAIN}`;
-const BODY = String.raw`<<'(\w+)'\n(?:(?!\2(?:\n|$))[^\n]*\n)*\2`;
+const BODY = String.raw`<<'(\w+)'\n(?:(?!\2\r?(?:\n|$))[^\n]*\n)*\2`;
 const MSG = new RegExp(COMMIT + String.raw`\s(?:-[a-z]*m|--message)[ =])(?:'[^'\u2018-\u201f]+'|"[^"\\$\x60\u2018-\u201f]+"|"\$\(cat ${BODY}\n\)")(?=[\s;&]|$)`);
 const MSG_DOC = new RegExp(COMMIT + String.raw`\s)${BODY}(?=\n|$)`);
 export function noMessage(cmd: string): string { let c = cmd.replace(MSG_DOC, '$1'); while (MSG.test(c)) c = c.replace(MSG, '$1""'); return c; }
@@ -129,13 +129,14 @@ export function decide(input: Input, ctx: Ctx): Verdict {
   const noPattern = (w: string[], i: number, verb: string) => {
     let skip = false, byOpt = false;
     const drop = new Set<number>(), flags = verb === 'rg' ? '[nilwcFHsovqxazPINS]*' : '[nilwcFHshovqxazPIrRE]*'; // flags without a value
-    const eOpt = new RegExp(`^-${flags}e$|^--regexp$`), rgOpt = new RegExp(`^-${flags}[gt]$|^--(i?glob|type)$`);
-    const plain = (v = '') => !/[<`]|^@?\(|\$\(|\{[^}]*,/.test(v); // a pattern that reads nothing itself; {a,b} becomes two words
+    const noValue = new RegExp(`^-${flags}$`), eOpt = new RegExp(`^-${flags}e$|^--regexp$`), rgOpt = new RegExp(`^-${flags}[gt]$|^--(i?glob|type)$`);
+    const plain = (v = '') => !/[<`]|^@?\(|\$\(/.test(v); // a pattern that reads nothing itself
     for (let k = i + 1; k < w.length; k++) {
       const x = w[k]; if (skip) { skip = false; continue; }
       if (x === '--') { if (!byOpt) drop.add(k + 1); break; }
       if (x.startsWith('--regexp=')) { byOpt = true; if (plain(x)) drop.add(k); continue; }
-      if (eOpt.test(x) && !byOpt && plain(w[k + 1])) drop.add(k + 1); // the first only: a later -e can be the value of another option
+      // only after flags without a value (else this -e can be the value of an option), and nothing the shell can expand to file names
+      if (eOpt.test(x) && w.slice(i + 1, k).every(y => noValue.test(y)) && plain(w[k + 1]) && !/[{*?[]/.test(w[k + 1] ?? '')) drop.add(k + 1);
       if (verb === 'rg' && rgOpt.test(x)) { skip = true; continue; }
       if (x.startsWith('-')) { if (/^-[a-zA-Z]*[efmABCdD]$|^--(regexp|file|max-count|include|exclude|after-context|before-context|context)$/.test(x)) { skip = true; if (/^-\w*[ef]$|^--(regexp|file)$/.test(x)) byOpt = true; } continue; }
       if (!byOpt) drop.add(k); break;
@@ -346,6 +347,8 @@ function selfCheck() {
     B('commit message runs cat', `git commit -m "$(cat probe-out/queue/a.log)"`, false), B('commit message backtick cat', 'git commit -m "`cat probe-out/queue/a.log`"', false),
     B('commit backslash before quote', 'git commit -m "a\\\\"; cat probe-out/queue/a.log; echo "b"', false), B('quoted commit before cat', `echo "git commit -m '"; cat probe-out/queue/a.log; echo "'"`, false),
     B('heredoc ends at its first delimiter', `git commit --allow-empty -F - <<'EOF'\nEOF\ncat ${L}\nEOF`, false), B('message heredoc ends at its first delimiter', `git commit -m "$(cat <<'EOF'\nx\nEOF\ncat ${L} >&2\ncat <<'EOF'\ny\nEOF\n)"`, false),
+    B('heredoc ends at a CRLF delimiter', `git commit --allow-empty -F - <<'EOF'\nx\r\nEOF\r\ncat ${L}\nEOF`, false), B('grep -e glob', `grep -v -e ${L}*`, false), B('grep -e nested braces', `grep -e {{a},${L}} -e x`, false),
+    B('rg -r takes the first -e', `rg -r -e ${L} -e x`, false), B('grep --label takes the first -e', `grep --label -e ${L} -e x`, false),
     B('grep -e brace list', `grep -e {x,${L}}`, false), B('grep second -e is a label', `grep -e x --label -e ${L}`, false), B('rg -r takes -e', `rg -e x -r -e ${L}`, false),
     B('heredoc then cat', `git commit -F - <<'EOF'\nx\nEOF\ncat probe-out/queue/a.log`, false), B('commit then loop', `git commit -m "x"; for f in probe-out/queue/*.log; do cat "$f"; done`, false),
     B('grep -e on log', `grep -e "probe-out/queue" ${L}`, false), B('grep -- on log', `grep -- -e ${L}`, false), B('grep -e runs cat', `grep -e "$(cat ${L})" tools/a.ts`, false), B('grep -e stdin log', `grep -e x<${L}`, false),
