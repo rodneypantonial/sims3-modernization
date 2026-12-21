@@ -372903,13 +372903,13 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$"
+          "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot=0x[0-9A-F]{16} n=[1-9][0-9]*$"
         },
         "mustMatch": "^log_match: (?!none$)",
         "until": {
           "cmd": "log_match",
           "args": {
-            "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$"
+            "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot=0x[0-9A-F]{16} n=[1-9][0-9]*$"
           },
           "all": [
             {
@@ -373035,12 +373035,12 @@
           "log_match: none"
         ]
       },
-      "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$": {
+      "^ts3fixes: cloudedborn: meteor draw loaded-only lot=0x[0-9A-F]{16} n=[1-9][0-9]*$": {
         "match": [
-          "ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=3"
+          "ts3fixes: cloudedborn: meteor draw loaded-only lot=0x6C11001CBF267060 n=3"
         ],
         "noMatch": [
-          "ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=0"
+          "ts3fixes: cloudedborn: meteor draw loaded-only lot=0x6C11001CBF267060 n=0"
         ]
       }
     }

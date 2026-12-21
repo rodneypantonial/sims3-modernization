@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-recloud-slot-rerun5-1220 (lane savematrix-slot4-1220): rerun of sv-save-epvenue-pending-slot after the fix: a save that cancels the frozen ep-venue re-cloud (why=save) no longer counts as a final refusal; EvrStep hands the lot again after the save (CloudedReentryCore.EpSaveCut, at most 3 per lot, counter 9586). rerun4 FAIL: our bug (stays in: REFUSED frozen lot cancelled (save)).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
@@ -464,9 +464,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-recloud-slot-rerun8-1221 (lane savematrix-slot4-1220): rerun7 HOLLOW kept2 0 (17 -> 17): the second pass fed ~30 born lots during the venue wait and re-clouded both round owners (ADE9027C0, AEE894380) before their rounds; the round competitors sat at the back of the feed. Repro takes the owners out of the feed before the wait, clears the feed at each round start and checks the owner is still loaded (hollow otherwise).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "gateWaived": "Rodney 2026-12-21 rule: test-only fix (repros.json only: clouded-epvenue-save-pending-sv clears the second-pass feed per slot round and takes the round owners out of it), selftest-all 0 FAIL checked before the start; logged in probe-out/queue/morning-decisions.md. ONE run, not a merge or release gate pass.",
   "edition": "ea",
@@ -475,9 +475,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 10 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

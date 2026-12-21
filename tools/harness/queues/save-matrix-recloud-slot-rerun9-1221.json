@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-recloud-slot-rerun9-1221 (lane savematrix-slot4-1220): rerun8 HOLLOW kept1 0: a must-load page-in flushed the round-1 owner job at the tail of CbStep (RcSliceFlush after Cb2FeedStep), so no competitor could take the slot before EvrStep read. Build savematrix-slot4-1221b adds the test-only race hold (Fixes.sEvrRaceTest, off by default, set ON by the repro for both rounds): the owner read waits up to 10 s until another job has the slot; slice-flush / feed-wait diag lines under the same flag.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
@@ -474,9 +474,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 10 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

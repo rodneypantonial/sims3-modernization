@@ -1,6 +1,6 @@
 {
   "note": "recskip census fix 3 (1220): fix2-r1 FAIL was the repro (pageout step paged the destroyed record back in inside the same call, census 6 vs 7); repro now splits pageout / census / pagein / census, census differs names non-record objects (recskip: census non-record). Fix code unchanged. Source: docs/handoff/recskip-census3-1220.md. Earlier note: recskip census fix 2 (1220): RecordSkip page-in flushes a sliced born page-in first (r1: the pageout step page-in was refused rc=-6 while one was in flight; -7 = world file open failure), RecordSkip step-overs no longer log clouded: create-fail (they ate the 20-line cap), lot-limit take-out fix merged (bugfix/lotlimit-takeout-1220). Repro clouded-recskip-sv now fails on a refused page-in (fail>=1), census differs or outstanding records. Source: recskip-fix-r1 of clouding-recskip-fix-1220, docs/handoff/recskip-census2-1220.md, docs/370 sec. 57.9",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/recskip-census3-1220",
   "edition": "ea",
   "rewind": "off",
@@ -1618,9 +1618,9 @@
     {
       "id": "recskip-fix3-r1",
       "note": "[repro] RecordSkip with the sliced-flush page-in: repro clouded-recskip-sv (mustMatch fail=0 on both page-ins, census differs=0 x4, status outstanding 0). Proving lines: recskip: census lots=3 equal=3 differs=0 (x5), recskip: pagein lots=3 created>0 fail=0 (x2), no negative per-lot page-in rc, no create-fail live=1 line (step-overs no longer log), no live=0 create-fail on the picked lots.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

@@ -1,6 +1,6 @@
 {
   "note": "RERUN of clouding-worldquit-reset-1220 (2026-12-20 run 1 HOLLOW: the festival venue lot was handed at 8:00 and refused at once, festival window). Repro clouding-worldquit-reset-sv now pauses right after Play and jumps the clock to 0:00 in live mode before the first running frame, gates on festival-state window=0 kick=0, and requires recloud-poll running before the save. Builds reused by this queue (no code change, branch bugfix/worldquit-reset2-1220). Correctness check of lane bugfix/lotlimit-takeout-1220: per-world re-cloud state (EP-venue queue and its in-flight lot, lot-limit take-outs) resets at world quit, repro clouding-worldquit-reset-sv (save, quit, load in one game session). EA 1.69, correctness only. Not in rc4.",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/lotlimit-takeout-1220",
   "edition": "ea",
   "rewind": "off",
@@ -308,9 +308,9 @@
     {
       "id": "worldquit-reset2",
       "note": "[forced repro] [est 20 min] Per-world re-cloud state resets at world quit (docs/405 §10.1, EvrReset + audit resets): session 1 new game SV hands the EP venue lot (6272) and saves and quits while its re-cloud waits; session 2 loads that save, in-play trigger off, 6272 must not rise in 150 s. HOLLOW when the lot was never handed or its re-cloud ended before the save. queue.ts logForbid is per line (no session-2 window), so the session-2 check is the 6272 value_check in the repro. No mark skipped world logRequire: CloudedBorn.cs logs it only when the save load reads 0 manifest lots (n == 0), and session 1 writes a manifest; the repro load_save step (until LiveModeState) is the session-2 marker.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

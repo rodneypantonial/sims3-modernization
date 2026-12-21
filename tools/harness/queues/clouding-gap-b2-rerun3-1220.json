@@ -1,6 +1,6 @@
 {
   "note": "Gap B2 rerun 3 (2026-12-20): jobs gapb2-homeskeep + gapb2-generic-decay, lane gapb2-rerun3-1220. Agent ts3agent.package.gapb2-rerun3-1220-ea169 (npc_records sim_placeholder: npc-ledger accepts a far-Sim T4 Sim.Placeholder only with that row flag; homeskeep repro step 32 placeholder read-back, step 48 paused save before the no-allowance check). ts3fixes/asi/ini pins unchanged from clouding-gap-b2-rerun1-1219. generic-decay: chocolatespoil step stays soft (ChocolateFountain is a Store object in Sims3StoreObjects, not installed on this machine: tried=0 = no catalog product); rerun1 FAIL was a lot-limit queued-take-out on Central Park (route cancel in flight 84 s), not touched here. Gap B2 rerun 1 (2026-12-19): jobs gapb2-homeskeep + gapb2-generic-decay only, lane gapb2-homeskeep-decay-1219. Package gapb-rerun2-1219-ea169 (sha 5e16d6cd, FpIdle fix); harness fixes: npc-ledger lost Stranger 0 relationship passes, generic-decay repro retries a guard-cancelled re-cloud. Other pins as clouding-gap-b2-1219. Gap tests B2 (2026-12-19): OFF-by-default clouding switches, EA 1.69 pins clouding-gaps-lenovo-1219-ea169 (asi and ini rc1219d-fold-1219-ea169). Jobs: HomesKeepOccupied, Generic decay/processes (catchupplace test op; the producers job has its own queue, branch test/clouding-b2-producers-1219), RecordSkip, HomesAtLoad. The repros set and read back their switches at run time. Correctness only, rewind off.",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "gateBranch": "bugfix/gapb2-rerun3-1220",
   "edition": "ea",
   "rewind": "off",
@@ -1566,9 +1566,9 @@
     {
       "id": "gapb2-homeskeep",
       "note": "[forced repro] kCloudedHomesKeepOccupied (clouddesimkeep, flipped by the repro patches step, default stays OFF): repro clouded-desim-return-homeskeep-sv. Proving line: desimreturn: state on=1 keep=1 .. homes-kept=[1-9] (the keep counter, read by npc_ledger returns at step 15; on=1 keep=1 alone is only the read-back of the flip). A removal of 0 (npc_ledger hollow: removed 0) reaches the verdict as a plain FAIL: step failed (repro.ts maps no npc_ledger hollow).",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1644,9 +1644,9 @@
     {
       "id": "gapb2-generic-decay",
       "note": "[forced repro] kCloudedGenericDecay (default OFF; set and read back by the repro): repro clouded-catchup-generic-decay-sv. Proving line: clouded-catchup: lot=0x.. mechanisms=(..,)?<callback>:N. HOLLOW at 0 (no catalog item placed / alarm lost over the re-cloud). Unverified: catalog item accepts the hand-armed alarm and the alarm carry keeps it.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

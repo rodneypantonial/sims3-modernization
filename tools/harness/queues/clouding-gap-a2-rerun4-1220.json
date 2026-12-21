@@ -1,5 +1,5 @@
 {
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
@@ -1358,9 +1358,9 @@
     {
       "id": "gapa2-holidaylights",
       "note": "[forced repro] kCloudedHolidayLights: light a loaded NPC home, force its re-cloud, page in, lights kept. HOLLOW (repro hollow steps): no loaded NPC home, re-cloud refused or unfinished, recloud-in asked 0. FAIL: recorded=0, the out / in lines of the lit lot (log_match step) or lights-read engine=0.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1428,9 +1428,9 @@
     {
       "id": "gapa2-protestpage",
       "note": "[forced repro] kCloudedProtestPage: EA protest on a born park or City Hall lot, EA alarm runs StartImprovedProtest.Run, hook pages the lot in. HOLLOW (repro hollow steps): no protest planned, the lot left born before the start, or no 6163 move in the poll window ([guess] a hook miss reads the same). FAIL: the paged=1 line is not for the protest lot.",
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

@@ -4,7 +4,7 @@
   "rewind": "off",
   "rewindReason": "each repro quits to the main menu and loads the world a second time (mark game, then born game): no rewind snapshot covers both loads",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
   "edition": "steam",
   "regexCases": {
     "^ts3native 0\\.36\\.373-cfold1221 ": {
@@ -294,9 +294,9 @@
       "needs": [
         "cloudableLots"
       ],
-      "asi": "game-copy/ts3native.asi.cfold1221-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
