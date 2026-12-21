@@ -56,6 +56,28 @@
    "fixes": [],
    "build": null,
    "source": "PR #3 of sims3-modernization-dev, comment 7884756750"
+  },
+  {
+   "queue": "v036-ea-v036final3-1221",
+   "job": "v036-smoke-ea",
+   "kind": "PASS",
+   "fixes": [
+    "v036-smoke-ea"
+   ],
+   "build": "09baaeb69c",
+   "scope": "full",
+   "source": "PR #3 of sims3-modernization-dev, comments 7898096839 and 7898283441 (Lenovo, pin ts3fixes.package.v036final3-1221-ea169; queue identical to the committed one except a gateWaived key)"
+  },
+  {
+   "queue": "v036-ea-v036final3-1221",
+   "job": "v036-showerpeeplan-ea",
+   "kind": "PASS",
+   "fixes": [
+    "v036-showerpeeplan-ea"
+   ],
+   "build": "09baaeb69c",
+   "scope": "full",
+   "source": "PR #3 of sims3-modernization-dev, comments 7898096839 and 7898283441 (Lenovo, pin ts3fixes.package.v036final3-1221-ea169; queue identical to the committed one except a gateWaived key)"
   }
  ]
 }

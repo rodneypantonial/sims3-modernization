@@ -725,7 +725,8 @@
    "resortpoolhygiene",
    "decayfreezerestore"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1122\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1122\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/DatingFixCore.cs",
@@ -740,7 +741,8 @@
    "attractioncallgate",
    "phonedatecooldown"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1126\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1126\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/DeadTuningCore.cs",
@@ -751,7 +753,8 @@
    "lunacychance",
    "consignskillcurve"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1088\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1088\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/FamilyFixCore.cs",
@@ -764,7 +767,8 @@
    "movesharegiver",
    "movesharegiverhh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1109\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1109\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/LifeStageFixCore.cs",
@@ -779,7 +783,8 @@
    "petaginground",
    "petagingroundhh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1111\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1111\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/LtwFixCore.cs",
@@ -794,7 +799,8 @@
    "ltwcareerhighest",
    "ltwcareerhighesthh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1106\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1106\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/MoveFixCore.cs",
@@ -808,7 +814,8 @@
    "automovelotpick",
    "privatelotcarpool"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1117\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1117\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/MoveHangCore.cs",
@@ -821,7 +828,8 @@
    "movefinishminutes",
    "movefinishnearmeters"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1123\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1123\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/OccultFixCore.cs",
@@ -834,7 +842,8 @@
    "werewolfvoice",
    "zombiegohomehh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1110\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1110\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/PetFixCore.cs",
@@ -855,7 +864,8 @@
    "lazyracing",
    "lazyracinghh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1113\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1113\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/ReactionsCore.cs",
@@ -869,7 +879,8 @@
    "mournguard",
    "mournguardhh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1104\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1104\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/SimbotWaterCore.cs",
@@ -882,7 +893,8 @@
    "mermaidhydrophobic",
    "mermaidhydrophobichh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1089\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1089\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/SocialAvailCore.cs",
@@ -894,7 +906,8 @@
    "frankentopicbot",
    "frankentopicbothh"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1105\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1105\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/SocialRelCore.cs",
@@ -908,7 +921,8 @@
    "contextswitchfun",
    "stcdecayoffender"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1101\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1101\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/SpawnPopCore.cs",
@@ -918,7 +932,8 @@
    "occultpopdenom",
    "mausoleumghostguard"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1118\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1118\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/TraitScanCore.cs",
@@ -931,7 +946,8 @@
    "traitrollconflicts",
    "traitinheritweight"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1102\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1102\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
  },
  {
   "file": "mods/ts3fixes/src/TravelFix1214Core.cs",
@@ -946,6 +962,764 @@
    "dyingtripend",
    "portalboarding"
   ],
-  "reason": "whole-file hunk of the Core file added by \"Import PR #1127\" (git log of the file); the PR's switches from v0.3.6-contributor.json"
+  "reason": "FLAGGED broad (not narrowed 2026-12-21): the whole PR switch list is credited to a whole-file hunk; the file may hold code of only some of them. whole-file hunk of the Core file added by \"Import PR #1127\" (git log of the file); the PR's switches from v0.3.6-contributor.json",
+  "broad": true
+ },
+ {
+  "file": "mods/ts3fixes/src/AlarmSib1205.cs",
+  "at": 274,
+  "item": "hh-audit-1024",
+  "reason": "blame: household exemption removed for alarm teardown, auto"
+ },
+ {
+  "file": "mods/ts3fixes/src/AlarmSib1205.cs",
+  "at": 278,
+  "item": "hh-audit-1024",
+  "reason": "blame: household exemption removed for alarm teardown, auto"
+ },
+ {
+  "file": "mods/ts3fixes/src/AlarmSib1205Core.cs",
+  "at": 6,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): bab430b322 🐛 alarmsib: typed alarm rules"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 469,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 534,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 542,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 1310,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 1332,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 1400,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutLive.cs",
+  "at": 1541,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 335,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 1582,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 1586,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 1600,
+  "item": "hh-audit-1024",
+  "reason": "blame: household exemption removed for alarm teardown, auto"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 1602,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutOffload.cs",
+  "at": 1605,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/AutShadow.cs",
+  "at": 1027,
+  "item": "hh-audit-1024",
+  "reason": "blame: household exemption removed for alarm teardown, auto"
+ },
+ {
+  "file": "mods/ts3fixes/src/Batch582hLogic.cs",
+  "at": 90,
+  "switches": [
+   "midlifetripmerge"
+  ],
+  "reason": "PR #1127 docs/2052 section 4 midlifetripmerge (kMidlifeTripMerge, on)"
+ },
+ {
+  "file": "mods/ts3fixes/src/Batch589Logic.cs",
+  "at": 416,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 2c160e150c 📥 Import PR #485 (Dalexlol)×1 |"
+ },
+ {
+  "file": "mods/ts3fixes/src/BoatRoamCap.cs",
+  "at": 71,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): c6d26cc0b0 📥 Import PR #585 (Dalexlol):"
+ },
+ {
+  "file": "mods/ts3fixes/src/BoatRoamCap.cs",
+  "at": 123,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): c6d26cc0b0 📥 Import PR #585 (Dalexlol):"
+ },
+ {
+  "file": "mods/ts3fixes/src/CallCensus.cs",
+  "at": 199,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 2636c59e8e 📥 Import PR #540 (Dalexlol batch"
+ },
+ {
+  "file": "mods/ts3fixes/src/CelebrityFans.cs",
+  "at": 63,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c1 rows 3-7, 20-43 (UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/CloudedBorn.cs",
+  "at": 784,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): fdb09fd4ed ✨ savestackmap: GoHomeHook and VirtualHomeHook join,"
+ },
+ {
+  "file": "mods/ts3fixes/src/DeadRefsDescRev.cs",
+  "at": 698,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 85a5c65ff9 🐛 deadref travel return: no simler90"
+ },
+ {
+  "file": "mods/ts3fixes/src/EpBatch1bLogic.cs",
+  "at": 567,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 2636c59e8e 📥 Import PR #540 (Dalexlol batch"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 603,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 85d0a68fad 🔧 unseenfbfinish swaps PerformAction only when"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4880,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4892,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/Fixes.cs",
+  "at": 4894,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/FlagWaitCore.cs",
+  "at": 23,
+  "switches": [
+   "flagwait"
+  ],
+  "reason": "Duet PR #3 watcher start flag reset at world quit (kFlagWait)"
+ },
+ {
+  "file": "mods/ts3fixes/src/ObjFailMemo.cs",
+  "at": 50,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/OutfitWait.cs",
+  "at": 180,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit: mutants for 5 Core files, Ou"
+ },
+ {
+  "file": "mods/ts3fixes/src/OutfitWait.cs",
+  "at": 266,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/PaparazziCooldown.cs",
+  "at": 55,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/PenWait.cs",
+  "at": 57,
+  "switches": [
+   "flagwait"
+  ],
+  "reason": "Duet PR #3: KidsWaitWorldQuit also quits the flagwait watcher (kFlagWait)"
+ },
+ {
+  "file": "mods/ts3fixes/src/PenWait.cs",
+  "at": 98,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/PetArrivePoint.cs",
+  "at": 68,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/PetRelax.cs",
+  "at": 115,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/PoolFailMemo.cs",
+  "at": 42,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssist.cs",
+  "at": 357,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): b55a9583de 🐛 Reach snaps: real household"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachAssistCore.cs",
+  "at": 343,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): b55a9583de 🐛 Reach snaps: real household"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachCache.cs",
+  "at": 216,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachDoor.cs",
+  "at": 219,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachMemo.cs",
+  "at": 193,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReachMemoDish.cs",
+  "at": 79,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ReplanDefer.cs",
+  "at": 83,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): f738856fd8 🐛 Drains and one-shot tasks"
+ },
+ {
+  "file": "mods/ts3fixes/src/RouteBackoff.cs",
+  "at": 629,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c3: revert SimRefsDeadSim hou"
+ },
+ {
+  "file": "mods/ts3fixes/src/RouteBackoff.cs",
+  "at": 903,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c3: revert SimRefsDeadSim hou"
+ },
+ {
+  "file": "mods/ts3fixes/src/RouteFixes.cs",
+  "at": 475,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 93a8c03dc5 ⚡️ watchdoglockskip: idle route check skips"
+ },
+ {
+  "file": "mods/ts3fixes/src/RouteSources.cs",
+  "at": 284,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/SaveNames.cs",
+  "at": 39,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 85d0a68fad 🔧 unseenfbfinish swaps PerformAction only when"
+ },
+ {
+  "file": "mods/ts3fixes/src/SaveStackDump.cs",
+  "at": 1,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 3d3f049d0d ✨ Log-only dump of real saved"
+ },
+ {
+  "file": "mods/ts3fixes/src/SavedStacks.cs",
+  "at": 58,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): b44e24ec4e ✨ savestackmap: the hooks that write"
+ },
+ {
+  "file": "mods/ts3fixes/src/SavedStacks.cs",
+  "at": 66,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): c71e88bbbf 🐛 WIP: saved stacks kept at"
+ },
+ {
+  "file": "mods/ts3fixes/src/SeatClash.cs",
+  "at": 268,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): 8e10bc8adb 🚧 Unsavable hook frames, rc4 fix"
+ },
+ {
+  "file": "mods/ts3fixes/src/ServiceFix.cs",
+  "at": 221,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 6972f044bd 🐛 Import PR #1115: service"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShareLanes.cs",
+  "at": 155,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowStageRelease.cs",
+  "at": 107,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowerShareCore.cs",
+  "at": 68,
+  "switches": [
+   "showerpee",
+   "showerpeehh",
+   "showerpeeplan",
+   "showerpeeplanhh"
+  ],
+  "reason": "PeeScope: hh switch scope of showerpee/showerpeeplan (commit b84d7ff659); Steam final2 and EA final3 showerpeeplan jobs ran it"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShowtimeLogic.cs",
+  "at": 219,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/ShuffleboardNpcCap.cs",
+  "at": 63,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/SibHits.cs",
+  "at": 163,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/SibHits.cs",
+  "at": 204,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/SimResetAlarms.cs",
+  "at": 150,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household audit c3: throttles, memos, ca"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenBoatLand.cs",
+  "at": 98,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 235,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 239,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 253,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 527,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1106,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1245,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1259,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1261,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1269,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallback.cs",
+  "at": 1301,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallbackCore.cs",
+  "at": 27,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenFallbackCore.cs",
+  "at": 103,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): f40e1b5e22 📥 Import PR #589 (Dalexlol):"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenSkip.cs",
+  "at": 134,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit ufwhy: rest of the UfWhyCut r"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenSkip.cs",
+  "at": 170,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit ufwhy: rest of the UfWhyCut r"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenThrottle.cs",
+  "at": 74,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 33088be812 ✨ Unseen script throttle: per-Sim"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenThrottle.cs",
+  "at": 191,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenThrottle.cs",
+  "at": 199,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenThrottle.cs",
+  "at": 215,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): a7a7a10b34 ✨ D1 unseenpark: idle unseen"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenTraffic.cs",
+  "at": 192,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 056eb1917a 📥 Import PR #499 (Dalexlol):"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenTraffic.cs",
+  "at": 227,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 056eb1917a 📥 Import PR #499 (Dalexlol):"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenViewers.cs",
+  "at": 207,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenViewers.cs",
+  "at": 251,
+  "switches": [
+   "viewerpushdelta"
+  ],
+  "reason": "commit 73bada4627: viewer push cadence (kViewerPushDelta)"
+ },
+ {
+  "file": "mods/ts3fixes/src/UnseenViewers.cs",
+  "at": 411,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit c4: household exemption dropp"
+ },
+ {
+  "file": "mods/ts3fixes/src/VehicleLeaks.cs",
+  "at": 208,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VehicleLeaks.cs",
+  "at": 452,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 0c7f63596f 🐛 Import PR #368: UI,"
+ },
+ {
+  "file": "mods/ts3fixes/src/VehicleLeaks.cs",
+  "at": 460,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VehicleLeaks.cs",
+  "at": 470,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VehicleLeaks.cs",
+  "at": 485,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VhomeFadeWalk.cs",
+  "at": 86,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VhomeFadeWalk.cs",
+  "at": 242,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/VhomeFadeWalk.cs",
+  "at": 305,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/WakePark.cs",
+  "at": 114,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/WakePark.cs",
+  "at": 117,
+  "item": "hh-audit-1024",
+  "reason": "blame: UfWhyCut"
+ },
+ {
+  "file": "mods/ts3fixes/src/WalkStyleLeak77.cs",
+  "at": 144,
+  "item": "save-stack-savehold",
+  "reason": "save path docs/1016 (old hook bodies kept for saves, SaveHold numbers on sleeping frames, savestackmap dump, G4 hold): fdb09fd4ed ✨ savestackmap: GoHomeHook and VirtualHomeHook join,"
+ },
+ {
+  "file": "mods/ts3fixes/src/WildLotSkip.cs",
+  "at": 56,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "mods/ts3fixes/src/WildLotSkip.cs",
+  "at": 190,
+  "switches": [
+   "wildlotskip"
+  ],
+  "reason": "reflection Invoke replaced by a bound delegate inside WildLotSkip (kWildLotSkip, ships off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/WildLotSkip.cs",
+  "at": 193,
+  "switches": [
+   "wildlotskip"
+  ],
+  "reason": "same delegate swap (kWildLotSkip, ships off)"
+ },
+ {
+  "file": "mods/ts3fixes/src/WindowReachMemo.cs",
+  "at": 93,
+  "item": "hh-audit-1024",
+  "reason": "blame: Household rule docs/1024: group c4 bug"
+ },
+ {
+  "file": "native/ts3native/autshadow-run.cpp",
+  "at": 51,
+  "item": "icall-stub-infra",
+  "reason": "always-on inert icall stubs (icguard.inl, g_icGuardDone), no switch; commits db0ba91e37, ca90565884; reviewed OK in Session 9 (task A)"
+ },
+ {
+  "file": "native/ts3native/autshadow-run.cpp",
+  "at": 1045,
+  "item": "icall-stub-infra",
+  "reason": "always-on inert icall stubs (icguard.inl, g_icGuardDone), no switch; commits db0ba91e37, ca90565884; reviewed OK in Session 9 (task A)"
+ },
+ {
+  "file": "native/ts3native/doorshare.cpp",
+  "at": 164,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit native, 5 of 9 REMOVE rows ed"
+ },
+ {
+  "file": "native/ts3native/hostcalls.cpp",
+  "at": 349,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit native, 5 of 9 REMOVE rows ed"
+ },
+ {
+  "file": "native/ts3native/plandeadline.cpp",
+  "at": 125,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): 47c58bc583 🐛 Import PR #405: sim-cycle"
+ },
+ {
+  "file": "native/ts3native/ts3native.cpp",
+  "at": 4906,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): eb495ba13c 🐛 KdExemptSeen: no KindDeadlines cut"
+ },
+ {
+  "file": "native/ts3native/ts3native.cpp",
+  "at": 6238,
+  "item": "hh-audit-1024",
+  "reason": "blame: HouseholdToo: opt-in switch lift"
+ },
+ {
+  "file": "native/ts3native/ts3native.cpp",
+  "at": 6290,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit native, all REMOVE rows edite"
+ },
+ {
+  "file": "native/ts3native/ts3native.cpp",
+  "at": 7323,
+  "item": "icall-stub-infra",
+  "reason": "always-on inert icall stubs (icguard.inl, g_icGuardDone), no switch; commits db0ba91e37, ca90565884; reviewed OK in Session 9 (task A)"
+ },
+ {
+  "file": "native/ts3native/unseen.cpp",
+  "at": 422,
+  "item": "icall-stub-infra",
+  "reason": "always-on inert icall stubs (icguard.inl, g_icGuardDone), no switch; commits db0ba91e37, ca90565884; reviewed OK in Session 9 (task A)"
+ },
+ {
+  "file": "native/ts3native/unseen.cpp",
+  "at": 424,
+  "item": "icall-stub-infra",
+  "reason": "always-on inert icall stubs (icguard.inl, g_icGuardDone), no switch; commits db0ba91e37, ca90565884; reviewed OK in Session 9 (task A)"
+ },
+ {
+  "file": "native/ts3native/worldpre.cpp",
+  "at": 167,
+  "item": "hh-audit-1024",
+  "reason": "blame: hh-audit native, all REMOVE rows edite"
+ },
+ {
+  "file": "native/ts3native/worldpre.cpp",
+  "at": 179,
+  "item": "hh-audit-1024",
+  "reason": "by code read (not by blame): the hunk removes or adds a household/selected-Sim exemption (docs/1024, 12-17 rule): aeb052a914 📥 Import PR #681 (Dalexlol)×4"
+ },
+ {
+  "file": "mods/ts3fixes/src/CrowdPort.cs",
+  "at": 372,
+  "switches": [
+   "crowdport"
+  ],
+  "reason": "PR #658 (dnf commit dafbfbec5b): CrowdPort exit table change"
+ },
+ {
+  "file": "mods/ts3fixes/src/CelebrityFans.cs",
+  "at": 59,
+  "item": "hh-audit-1024",
+  "reason": "by code read, NEW since c3b4b3e957 (final candidate commits 5a52ec9952, 2462b1bd3f, 52e6b9f8b4): celebwaitreact keeps the released CfGo signature (hook bodies)"
+ },
+ {
+  "file": "mods/ts3fixes/src/CelebrityFans.cs",
+  "at": 65,
+  "item": "hh-audit-1024",
+  "reason": "by code read, NEW since c3b4b3e957 (final candidate commits 5a52ec9952, 2462b1bd3f, 52e6b9f8b4): celebwaitreact: household, selected and unknown-scope pairs keep their saved list"
+ },
+ {
+  "file": "mods/ts3fixes/src/CelebrityFansCore.cs",
+  "at": 34,
+  "item": "hh-audit-1024",
+  "reason": "by code read, NEW since c3b4b3e957 (final candidate commits 5a52ec9952, 2462b1bd3f, 52e6b9f8b4): same: scope test of celebwaitreact"
+ },
+ {
+  "file": "mods/ts3fixes/src/SibHits.cs",
+  "at": 236,
+  "item": "hh-audit-1024",
+  "reason": "by code read, NEW since c3b4b3e957 (final candidate commits 5a52ec9952, 2462b1bd3f, 52e6b9f8b4): fertilitybuff: household, selected and unknown-scope Sims keep EA body (save data)"
+ },
+ {
+  "file": "mods/ts3fixes/src/SibHits.cs",
+  "at": 285,
+  "item": "hh-audit-1024",
+  "reason": "by code read, NEW since c3b4b3e957 (final candidate commits 5a52ec9952, 2462b1bd3f, 52e6b9f8b4): same: fertilitybuff scope test"
  }
 ]

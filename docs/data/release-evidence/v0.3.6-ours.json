@@ -1050,6 +1050,83 @@
    "build": "06be150f13",
    "scope": "full",
    "source": "coordinator triage d928468ec0 (reported PASS; results by path were NOT confirmed by verdict.ts: log-guard refused the .jsonl path)"
+  },
+  {
+   "queue": "v036-steam-v036final2-1221",
+   "job": "v036-smoke-rc5-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-smoke-rc5-steam"
+   ],
+   "build": "f5739722bf",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final2-1221",
+   "job": "v036-showerpeeplan-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-showerpeeplan-steam"
+   ],
+   "build": "f5739722bf",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final2-1221",
+   "job": "v036-showerpeeplan-off-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-showerpeeplan-off-steam"
+   ],
+   "build": "f5739722bf",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final2-1221",
+   "job": "v036-hh-stairhold-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-hh-stairhold-steam"
+   ],
+   "build": "f5739722bf",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final2-1221",
+   "job": "v036-npcstall-venue-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-npcstall-venue-steam"
+   ],
+   "build": "f5739722bf",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final3-1221",
+   "job": "v036-smoke-rc5-steam",
+   "kind": "PASS",
+   "fixes": [
+    "v036-smoke-rc5-steam"
+   ],
+   "build": "09baaeb69c",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final3-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final3-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final3-1221-steam167)"
+  },
+  {
+   "queue": "v036-steam-v036final3-1221",
+   "job": "bgf-forced",
+   "kind": "PASS",
+   "fixes": [
+    "bgf-forced"
+   ],
+   "build": "09baaeb69c",
+   "scope": "full",
+   "source": "coordinator report 2026-12-21 (chain v036-steam-v036final3-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final3-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final3-1221-steam167)"
   }
  ]
 }

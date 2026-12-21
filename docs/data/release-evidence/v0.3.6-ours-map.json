@@ -1344,5 +1344,96 @@
   "buildSha": null,
   "source": "worktree copy (rc1/rc2 queue file):tools/harness/queues/v036-steam-v036rc2-0306.json; repro save-removal-timers-day; pin none (docs/data/builds.json)",
   "note": "vanilla/no-mod control arm (asi none); save-removal timers (docs/1016) plants/alarms checks; code fix, not a --list switch"
+ },
+ {
+  "queue": "v036-steam-v036final2-1221",
+  "job": "v036-smoke-rc5-steam",
+  "switches": [],
+  "level": "ran-on",
+  "buildSha": "f5739722bf",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)",
+  "note": "natural-play smoke on release defaults: hooks complete, errors 0, shipped switches, save+reload; no per-fix counter"
+ },
+ {
+  "queue": "v036-steam-v036final2-1221",
+  "job": "v036-showerpeeplan-steam",
+  "switches": [
+   "kShowerPeePlan",
+   "kShowerPeePlanHh"
+  ],
+  "level": "asserted",
+  "buildSha": "f5739722bf",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)",
+  "note": "repro stepsMustMatch \"showerpee: bladders filled in a shower >=1\" and log line \"ts3fixes: showerpeeplan: ... (household) ... fills the bladder too\""
+ },
+ {
+  "queue": "v036-steam-v036final2-1221",
+  "job": "v036-showerpeeplan-off-steam",
+  "switches": [],
+  "level": "ran-on",
+  "buildSha": "f5739722bf",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)",
+  "note": "switch-off arm: shows the repro separates the arms, proves nothing about the fix"
+ },
+ {
+  "queue": "v036-steam-v036final2-1221",
+  "job": "v036-hh-stairhold-steam",
+  "switches": [],
+  "level": "asserted",
+  "buildSha": "f5739722bf",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)",
+  "note": "hold_stair_wait armed false/true and counters 9549/9551; no listed id claimed"
+ },
+ {
+  "queue": "v036-steam-v036final2-1221",
+  "job": "v036-npcstall-venue-steam",
+  "switches": [
+   "kNpcStallEnd"
+  ],
+  "level": "ran-on",
+  "buildSha": "f5739722bf",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final2-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final2-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final2-1221-steam167)",
+  "note": "only read back as on; not tested (Rodney 2026-12-21)"
+ },
+ {
+  "queue": "v036-steam-v036final3-1221",
+  "job": "v036-smoke-rc5-steam",
+  "switches": [],
+  "level": "ran-on",
+  "buildSha": "09baaeb69c",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final3-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final3-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final3-1221-steam167)",
+  "note": "natural-play smoke on release defaults: hooks complete, errors 0, shipped switches, save+reload; no per-fix counter"
+ },
+ {
+  "queue": "v036-steam-v036final3-1221",
+  "job": "bgf-forced",
+  "switches": [
+   "kBuffGridTick"
+  ],
+  "level": "asserted",
+  "buildSha": "09baaeb69c",
+  "source": "coordinator report 2026-12-21 (chain v036-steam-v036final3-1221; queue tools/harness/queues/v036-steam-v036-steam-v036final3-1221.json on merge/v036-candidate-1220; pin ts3fixes.package.v036final3-1221-steam167)",
+  "note": "ui-buffgridtick-forced-new and -old both PASS (old rule must show the bug)"
+ },
+ {
+  "queue": "v036-ea-v036final3-1221",
+  "job": "v036-smoke-ea",
+  "switches": [],
+  "level": "ran-on",
+  "buildSha": "09baaeb69c",
+  "source": "PR #3 of sims3-modernization-dev, comments 7898096839 and 7898283441 (Lenovo, pin ts3fixes.package.v036final3-1221-ea169; queue identical to the committed one except a gateWaived key)",
+  "note": "natural-play smoke on release defaults: hooks complete, errors 0, shipped switches, save+reload; no per-fix counter"
+ },
+ {
+  "queue": "v036-ea-v036final3-1221",
+  "job": "v036-showerpeeplan-ea",
+  "switches": [
+   "kShowerPeePlan",
+   "kShowerPeePlanHh"
+  ],
+  "level": "asserted",
+  "buildSha": "09baaeb69c",
+  "source": "PR #3 of sims3-modernization-dev, comments 7898096839 and 7898283441 (Lenovo, pin ts3fixes.package.v036final3-1221-ea169; queue identical to the committed one except a gateWaived key)",
+  "note": "repro stepsMustMatch \"showerpee: bladders filled in a shower >=1\" and log line \"ts3fixes: showerpeeplan: ... (household) ... fills the bladder too\""
  }
 ]
