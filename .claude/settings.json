@@ -144,5 +144,16 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "ts3-local": {
+      "source": {
+        "source": "directory",
+        "path": "./.claude/mods"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "auto-clear@ts3-local": true
   }
 }
