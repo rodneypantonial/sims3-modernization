@@ -24,7 +24,7 @@ const SAVE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/, WORLD = /^[A-Za-z0-9][A-Za-z0-
 export type Counts = { total: number; names: Record<string, number> };
 export type LotStore = Map<string, Counts>;
 type Answer = { ok: boolean; result?: string; error?: string };
-type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; maxS?: number; show?: string };
+type Args = { name?: string; world?: string; lot?: string; label?: string; same?: string; lost?: string; maxS?: number; show?: string; fold?: string };
 
 const count = (names: string[], total = names.length): Counts => { const n: Record<string, number> = {}; for (const x of names) n[x] = (n[x] ?? 0) + 1; return { total, names: n }; };
 const fewer = (was: Counts, now: Counts): string[] => [
@@ -48,10 +48,13 @@ export function judge(cmd: string, a: Args, now: Counts, store: LotStore): Answe
   if (a.label) { store.set(`${cmd}/${a.label}`, now); return { ok: true, result: `${cmd} ${a.label} objects=${now.total}${all}${shown}` }; }
   const ref = a.same ?? a.lost, was = ref === undefined ? undefined : store.get(`${cmd}/${ref}`);
   if (!was) return { ok: false, error: `${cmd}: no counts under label ${ref}` };
-  const miss = fewer(was, now), more = fewer(now, was).length;
+  // fold (regex, same only): names matching it count as ONE class on both sides (EA turns planted HarvestPlant into Big Ol' Tree / Ground Vines at load, vanilla control 12-21); the sum may not shrink
+  const folded = (c: Counts): Counts => { if (!a.fold || a.same === undefined) return c; const re = new RegExp(a.fold), n: Record<string, number> = {}; for (const [k, v] of Object.entries(c.names)) { const key = re.test(k) ? '<folded>' : k; n[key] = (n[key] ?? 0) + v; } return { total: c.total, names: n }; };
+  const [wasF, nowF] = [folded(was), folded(now)];
+  const miss = fewer(wasF, nowF), more = fewer(nowF, wasF).length;
   if (a.lost !== undefined) return { ok: true, result: `${cmd} lost=${now.total * 2 < was.total ? 'yes' : 'no'} objects=${now.total} of ${was.total}${all && miss.length ? ` fewer ${miss.length}: ${miss.slice(0, 12).join(', ')}` : ''}` };
   const line = `${cmd} same=${miss.length ? 'NO' : 'yes'} objects=${now.total} of ${was.total} more=${more}`;
-  const gained = Object.entries(now.names).filter(([k, v]) => v > (was.names[k] ?? 0)).map(([k, v]) => `${k} ${was.names[k] ?? 0}->${v}`);
+  const gained = Object.entries(nowF.names).filter(([k, v]) => v > (wasF.names[k] ?? 0)).map(([k, v]) => `${k} ${wasF.names[k] ?? 0}->${v}`);
   return miss.length ? { ok: false, error: `${line}: fewer ${miss.slice(0, 12).join(', ')}${gained.length ? `; more ${gained.slice(0, 12).join(', ')}` : ''}` } : { ok: true, result: line };
 }
 
@@ -136,6 +139,10 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.equal(judge('lot_census', { label: 'h', show: '^Harvest' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Bed: 1 }), st).result, 'lot_census h objects=21 ^Harvest: HarvestPlant=6,HarvestPlantFrostable=14');
   assert.equal(judge('save_lot', { label: 'h2', show: '^Harvest' }, c({ Bed: 1 }), st).result, 'save_lot h2 objects=1 ^Harvest: none');
   assert.equal(judge('lot_census', { same: 'h' }, c({ Bed: 1, SoilAutoPlant: 20 }), st).error, 'lot_census same=NO objects=21 of 21 more=1: fewer HarvestPlant 6->0, HarvestPlantFrostable 14->0; more SoilAutoPlant 0->20');
+  const fold = "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$";
+  assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, true, 'EA class change, same plant count');
+  assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 13 }), st).error, "lot_census same=NO objects=20 of 21 more=0: fewer <folded> 20->19, total 21->20", 'a real plant loss still fails');
+  assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 0, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, false, 'other names still checked');
   for (const bad of [{ name: '../x', world: 'W', lot: '0x6C11001CBF267060' }, { name: 'x', world: '..', lot: '0x6C11001CBF267060' }, { name: 'x', world: 'W', lot: '6C' }]) assert.match(saveLotStep('none', bad, st).error!, /bad name, world or lot/);
   assert.equal(saveLotStep('none', { name: 'x', world: 'W', lot: '0x6C11001CBF267060', label: 'a' }, st).ok, false, 'no save');
   // lot_census: polled until the page-in filled the lot; a silent agent is an error, not an empty lot

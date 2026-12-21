@@ -328925,6 +328925,7 @@
         "soft": "ok",
         "args": {
           "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
           "same": "venue"
         },
         "note": "diagnostic only (rerun2/rerun3: HarvestPlant 6->0, HarvestPlantFrostable 14->0 after the reload): live right after the save, so a loss here is the save path, a loss only after the reload is the file or the load"
@@ -329309,6 +329310,7 @@
         "cmd": "lot_census",
         "args": {
           "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
           "same": "venue",
           "maxS": 120
         },
@@ -329539,6 +329541,7 @@
         "cmd": "lot_census",
         "args": {
           "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
           "same": "venue",
           "maxS": 120
         },
