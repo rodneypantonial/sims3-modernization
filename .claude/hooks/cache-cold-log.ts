@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-// Cold = read ratio below this; backtest probe-out/cache-cold-backtest-1221.md: cold 0.08-0.67, warm >= 0.867.
+// Cold = read ratio below this; one-user backtest (tools/cache-cold-backtest.ts): cold 0.08-0.67, warm >= 0.867.
 const COLD_RATIO = 0.75;
 type Row = Record<string, any>;
 const isToolResultOnly = (c: any) => Array.isArray(c) && c.length > 0 && c.every((b: any) => b?.type === 'tool_result');

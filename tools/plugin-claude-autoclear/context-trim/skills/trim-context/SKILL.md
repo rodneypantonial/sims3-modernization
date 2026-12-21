@@ -21,4 +21,4 @@ Measure first (`wc -c`), then move text, never delete facts that have no other h
 4. Re-measure and report before and after sizes.
 
 ## Context thresholds
-Warning at 120k tokens, auto-clear at 140k, deny at 180k (configurable in `.claude/claude-autoclear.json`: `mainWarn`, `autoClearAt`, `hardLimit`). Past about 70k context, an idle gap longer than the prompt-cache time-to-live (1 hour) makes the next turn rewrite the whole context at about twice the input price, so a handoff plus a fresh start is cheaper.
+Warning at 120k tokens, auto-clear at 140k, deny at 180k (configurable in `.claude/claude-autoclear.json`: `mainWarn`, `autoClearAt`, `hardLimit`). Past about 70k context, an idle gap longer than the prompt-cache time-to-live (1 hour) makes the next turn rewrite the whole context (see the README for the measured cache numbers), so a handoff plus a fresh start is the usual choice.

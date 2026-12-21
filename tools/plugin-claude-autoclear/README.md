@@ -1,6 +1,6 @@
 # claude-autoclear
 
-Claude Code plugins that keep long sessions cheap and recoverable.
+Claude Code plugins that make long sessions recoverable and log cold-cache turns.
 
 | Plugin | What it does |
 |---|---|
