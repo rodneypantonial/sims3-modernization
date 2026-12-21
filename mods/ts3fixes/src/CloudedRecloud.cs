@@ -841,11 +841,9 @@ namespace Ts3Fixes
         }
         static string RcRouteClear(Lot lot)
         {
-            int wait = 0;
+            int wait = 0; RtMovers scan = null;   // the op scan of RtCrossesOp, once per call
             sRcClearLot = lot.LotId;   // docs/370 �136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
-            bool cross = RtCrossOn() && (RtOurs(lot.LotId) || Cb2Feeding(lot.LotId));   // docs/416 sec. 8, also for the §187 feed op (far-claims-tied rerun9)
-            if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // the feed has no last check: its own fresh scan, same step
             foreach (RcRouter x in sRcRouters)
             {
                 long t; bool cancelled = sRcRouteCancel.TryGetValue(x.S, out t);
@@ -853,7 +851,7 @@ namespace Ts3Fixes
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
-                if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
+                if (RtCrossOn() && !x.Household && !x.Reach && !RtCrossesOp(x.S, lot, ref scan)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) return "a tied Sim routes to the lot:" + who + " (retry)";   // clouddesimtied: its interaction and body stay
                 if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) return "a Sim a running situation names routes to the lot:" + who + " (retry)";   // desimsitkeep (K2): household keeps it; others are cancelled below
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
@@ -873,6 +871,28 @@ namespace Ts3Fixes
                 }
             }
             return wait > 0 ? "route cancel in flight " + wait + " (retry)" : null;
+        }
+
+        // cloudedrecloudroutewait: the Sims RcRouteClear cancelled that still hold the lot. One that stopped leaves the list for good: a
+        // new route of any Sim is the commit's question (RtNpcHold, fresh scan). last = the 2 s are over: a near Sim passes as in RouteStep
+        // unless its route crosses the lot (the commit would refuse it). A reach Sim is never faded here: its walk is old, the retry reads it again.
+        const int kRcRw = 9668;   // 9668 waits, 9669 waits that cleared, 9670 waits that ended in the retry
+        static int RcRoutersLeft(Lot lot, List<Sim> left, bool last)
+        {
+            RtMovers scan = null;
+            left.RemoveAll(s =>
+            {
+                try
+                {
+                    if (s.HasBeenDestroyed) return true;
+                    SimRoutingComponent rc = s.SimRoutingComponent;
+                    if (rc == null) return false;   // unreadable: holds
+                    if (!rc.IsRouting) return true;
+                    return last && !sRcRouters.Exists(x => x.S == s && x.Reach) && !(RtCrossOn() && RtCrossesOp(s, lot, ref scan));
+                }
+                catch (Exception) { return false; }
+            });
+            return left.Count;
         }
 
         static string RcSimName(Sim s) { try { return s.FullName; } catch (Exception) { return "?"; } }
@@ -1578,6 +1598,25 @@ namespace Ts3Fixes
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRcOp = keepF; }
+            // docs/handoff/gap2-faraway15-1221.md, cause B: wait here for the cancelled routes instead of a new 10 s walk per retry
+            if (sw != null && why != null && why.StartsWith("route cancel in flight") && ShortcutOn("cloudedrecloudroutewait"))
+            {
+                List<Sim> left = new List<Sim>();
+                foreach (RcRouter x in sRcRouters) if (sRcRouteCancel.ContainsKey(x.S)) left.Add(x.S);
+                long rw0 = CbNowUs(); int rwAll = left.Count, rw;
+                do { yield return false; long rwt = CbNowUs() - rw0; rw = RecloudCore.RouteWaitStep(RcRoutersLeft(lot, left, rwt >= RecloudCore.kRtCeilingUs), rwt); } while (rw == RecloudCore.kRwWait);
+                c[kRcRw]++; c[rw == RecloudCore.kRwGo ? kRcRw + 1 : kRcRw + 2]++;
+                DiagLine("recloud route-wait lot=0x" + id.ToString("X16") + " sims=" + rwAll + " left=" + left.Count + " ms=" + (CbNowUs() - rw0) / 1000 + " end=" + (rw == RecloudCore.kRwGo ? "go" : "retry"));
+                if (rw == RecloudCore.kRwGo)
+                {
+                    string st = RcStale(id, vector, swGen);   // household scope, Sims on the lot, camera, objects: as before the facts
+                    if (st != null) { ans[0] = st; yield break; }
+                    sRcOp = sw.W;
+                    try { why = RcObjectsRefusal(lot, rkDrop); }
+                    catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                    finally { sRcOp = keepF; }
+                }
+            }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
             if (why == null && SgClear(lot, null, "recloud") > 0)
@@ -2852,6 +2891,7 @@ namespace Ts3Fixes
             else if (op.StartsWith("recloud-kind:")) { id = RcPickKind(op.Substring(13)); if (id == 0) return "recloud: REFUSED no loaded lot of kind " + op.Substring(13); }
             if (id == 0) id = RcPick();
             if (kept) sRcNpcPick = id;
+            if (op.StartsWith("recloud-kind:")) StRcHarnessKeep(id);
             if (id == 0) { PatchCounters()[kRcRefused]++; DiagLine("recloud refused: no lot RecloudDecide accepts"); return "recloud: REFUSED no lot RecloudDecide accepts"; }
             return RcOut(id, true);   // docs/370 §114: the drop goes on in RcStep slices
         }

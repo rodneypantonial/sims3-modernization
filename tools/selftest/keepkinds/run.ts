@@ -166,6 +166,8 @@ must(stone.includes('(bnd == null || bnd.HasBeenDestroyed) && CbIndex(pin) >= 0'
 const strc = readFileSync(join(SRC, 'CloudedStoneRecloud.cs'), 'utf8');
 must(strc.includes('static bool StRcOn() { return CbKeepStoneOn() && RkOn() && StonePinOn(); }'), 'stone recloud needs the stone switch, the keep re-cloud and clouding');
 must(strc.includes('if (!CloudedCore.StoneRecloudWant(StRcOn(), loaded, k))') && strc.includes('sRcKeepWant[id] = k;'), 'stone step feeds only a loaded lot whose plan keeps the stone, through the keep op');
+// gap2-festival rerun9: a harness kind pick that is the stone lot gets the same keep (else refused "holds the world's WeatherStone")
+must(strc.includes('if (id == 0 || id != sStonePin || !StRcOn() || sRcKeepWant.ContainsKey(id)) return;') && strc.includes('if (!CloudedCore.StoneRecloudWant(true, loaded, k)) return;') && rc.includes('if (op.StartsWith("recloud-kind:")) StRcHarnessKeep(id);'), 'harness kind pick on the stone lot is fed the K3 keep, only with the stone switches on');
 must(strc.includes('sStRcEpoch = sCbEpoch;') && strc.includes('!sCb2Pending && sCb2Feed.Count == 0'), 'stone step once per load, after the §187 pass and feed');
 must(born.includes('StRcStep();'), 'stone step runs in the born tick');
 must(strc.includes('if (sStRcLot == 0) StRcRetry(r);') && strc.includes('                StRcRetry(ans);') && strc.includes('long w = CloudedCore.StoneRecloudRetryUs(answer, sStRcTries);'), 'stone step retries transient refusals, answered at once or by the op (§215.6)');

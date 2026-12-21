@@ -596,6 +596,10 @@ static class RecloudTest
         Chk(RecloudCore.RouteStep(false, false, true, 2000000L) == RecloudCore.kRtClear, "NPC only routing near after its cancel: no longer holds the lot");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
+        // cloudedrecloudroutewait (docs/416 sec. 8c)
+        Chk(RecloudCore.RouteWaitStep(0, 0L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 1500000L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 2000000L) == RecloudCore.kRwGo, "route wait: no cancelled Sim left = go, at once, within 2 s or at 2 s");
+        Chk(RecloudCore.RouteWaitStep(1, 0L) == RecloudCore.kRwWait && RecloudCore.RouteWaitStep(3, 1999999L) == RecloudCore.kRwWait, "route wait: one left below 2 s = wait");
+        Chk(RecloudCore.RouteWaitStep(1, 2000000L) == RecloudCore.kRwRetry && RecloudCore.RouteWaitStep(1, 9000000L) == RecloudCore.kRwRetry, "route wait: still blocked at 2 s = the old retry");
         // §11.10: objects with no script proxy (sv-smoke-c1205c: 4522001F28A14F00 refused every candidate as "unknown scope")
         Chk(RecloudCore.ProxyKind(true, false) == RecloudCore.kPxScript && RecloudCore.ProxyKind(true, true) == RecloudCore.kPxScript, "a proxy: judged by its script object");
         Chk(RecloudCore.ProxyKind(false, true) == RecloudCore.kPxInitPending, "pre-init proxy only: script init pending, refused (never paged as native-only)");

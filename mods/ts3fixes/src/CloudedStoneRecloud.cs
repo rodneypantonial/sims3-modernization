@@ -178,6 +178,28 @@ namespace Ts3Fixes
             return StRcSame() + e;
         }
 
+        // gap2-festival rerun9: harness recloud-kind:<kind> may pick the stone lot (a world whose only festival lot holds the stone);
+        // it needs the same K3 keep as the stone step, else RecloudDecide refuses "holds the world's WeatherStone". The real re-cloud
+        // paths never pick the stone lot (stays refused) except through StRcTry, so only the harness pick feeds here. Switch: StRcOn().
+        static void StRcHarnessKeep(ulong id)
+        {
+            if (id == 0 || id != sStonePin || !StRcOn() || sRcKeepWant.ContainsKey(id)) return;
+            try
+            {
+                WeatherStone w = WeatherStone.Instance;
+                if (w == null || w.HasBeenDestroyed || w.LotCurrent == null || w.LotCurrent.LotId != id) return;
+                Lot lot = w.LotCurrent;
+                bool loaded = CloudedIc.PagedState(Lo(id), Hi(id)) == -1;
+                bool wbKnown = sCbWbData >= 0 && !Sims3.SimIFace.Environment.HasEditInGameModeSwitch;
+                List<ObjectGuid> cl = CbKeepCloud(lot, wbKnown, CwtSpawnerQuiet(false), null);
+                string k = cl == null ? null : sCbKeepKinds;
+                if (!CloudedCore.StoneRecloudWant(true, loaded, k)) return;
+                sRcKeepWant[id] = k;
+                DiagLine("stonercl: harness pick is the stone lot 0x" + id.ToString("X16") + ", keep fed kind=" + k);
+            }
+            catch (Exception) { }
+        }
+
         static string StRcTry()
         {
             WeatherStone w = WeatherStone.Instance;
