@@ -59,7 +59,7 @@ async function play($: any, on: any, o: { tokens?: number; noDisk?: boolean; dur
   const ask = sent[0].text
   await $.turn.start({ turnId: 't2', text: ask })
   await o.during?.(x)
-  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Next\nwait\n`)
+  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n`)
   await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
   saved()
   await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: 'READY' })
