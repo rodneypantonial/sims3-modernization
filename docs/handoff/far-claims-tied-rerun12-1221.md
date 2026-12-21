@@ -9,3 +9,5 @@ Open:
 1. gate-check: first run hit my own 25 min timeout while waiting for the shared selftest lock (gate-check gap2-rerun7-1220 held it). Rerun started detached, log probe-out/claims-visitor-gate2.log (main checkout). Read its verdict; never restart while it runs (exit 4).
 2. On PASS: `node tools/harness/chain.ts start far-claims-tied-rerun12-1221 --after gap2-faraway-rerun12-1221 --after gapa2-timestatue7-rerun5-1221 tools/harness/queues/far-claims-tied-rerun12-1221.json` from this worktree (check first for a newer chain, e.g. a savematrix rerun), plus one autoshare (pattern C:\ts3wt\_selftest-logs\start-slot4-1221g.cjs).
 3. PR #3 comment (rodneypantonial/sims3-modernization-dev issue 3, GH_TOKEN="$PERSONAL_GITHUB_TOKEN"): cause + fix + rerun12.
+
+- At fold: `unloaddesimhomewake` defaults ON (Rodney standing rule: clouding features ON).
