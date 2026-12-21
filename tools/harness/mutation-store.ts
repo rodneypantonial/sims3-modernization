@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { planInputs, treeIndex } from '../selftest-cache.ts';
 import { parseMutants } from './run-mutants.ts';
 
+// mutant: ["store on another branch", "BRANCH = 'records/mutation'", "BRANCH = 'master'"]
+// mutant: ["store on the public remote", "REMOTE = 'dev'", "REMOTE = 'origin'"]
 export const BRANCH = 'records/mutation';
 export const REMOTE = 'dev';
 const g = (root: string, args: string[], o: { input?: string; env?: NodeJS.ProcessEnv } = {}) =>
@@ -22,6 +24,8 @@ const g = (root: string, args: string[], o: { input?: string; env?: NodeJS.Proce
 export const mutantCount = (src: string) => parseMutants(src).mutants.length;
 // why a record cannot be used for this file content, or undefined when it can
 // mutant: ["stale inputs accepted", "rec.inputs !== inputs", "false"]
+// mutant: ["unknown inputs reject the record", "rec.inputs !== undefined && inputs !== undefined && ", "rec.inputs !== undefined && "]
+// mutant: ["non-object record accepted", "if (!rec || typeof rec !== 'object') return 'no record';", "if (!rec) return 'no record';"]
 // mutant: ["changed mutant count accepted", "rec.mutantCount !== mutantCount(src)", "false"]
 export function recordStale(rec: any, src: string, inputs?: string): string | undefined {
   if (!rec || typeof rec !== 'object') return 'no record';
@@ -42,6 +46,10 @@ export function readStored(root: string, blob: string, remote = REMOTE): any | u
   try { return JSON.parse(g(root, ['show', `refs/remotes/${remote}/${BRANCH}:${blob}.json`])); } catch { return undefined; }
 }
 // push one record; a non-fast-forward (another machine published first) refetches and retries. Names are content hashes, so retries never collide.
+// mutant: ["publish drops earlier records", "if (parent) g(root, ['read-tree', parent], { env });", ""]
+// mutant: ["publish pushes to another ref", "`${c}:refs/heads/${BRANCH}`", "`${c}:refs/heads/master`"]
+// mutant: ["publish pushes a root commit", "...(parent ? ['-p', parent] : [])", "...([])"]
+// mutant: ["publish reports success on failure", "return false;\n  } finally", "return true;\n  } finally"]
 export function publish(root: string, blob: string, rec: object, o: { remote?: string; tries?: number } = {}): boolean {
   const remote = o.remote ?? REMOTE, tries = o.tries ?? 4, idx = join(mkdtempSync(join(tmpdir(), 'mutstore-')), 'index');
   const env = { ...process.env, GIT_INDEX_FILE: idx };
@@ -72,19 +80,26 @@ function selfCheck() {
   ok(/2 mutants|1 mutants/.test(recordStale({ inputs: 'h', mutantCount: 2 }, src, 'h') ?? ''), 'changed mutant count stale');
   ok(recordStale({ killed: 3 }, src, 'h') === undefined, 'older record without inputs accepted');
   ok(recordStale(undefined, src) === 'no record', 'no record');
+  ok(recordStale({ inputs: 'h', mutantCount: 1 }, src, undefined) === undefined, 'inputs unknown here: record kept (non-.ts check)');
+  ok(recordStale('x', src) === 'no record' && recordStale(7, src) === 'no record', 'a non-object record is no record');
+  ok(BRANCH === 'records/mutation' && REMOTE === 'dev', 'store = branch records/mutation on the dev remote, never origin (the public repo on the laptops)');
   // round trip through a local bare repo standing in for the dev remote
   const d = mkdtempSync(join(tmpdir(), 'mutstore-t-'));
   try {
     const bare = join(d, 'bare.git'), a = join(d, 'a'), b = join(d, 'b');
-    execFileSync('git', ['init', '-q', '--bare', bare]);
-    for (const w of [a, b]) { execFileSync('git', ['init', '-q', w]); g(w, ['remote', 'add', REMOTE, bare]); g(w, ['config', 'user.email', 't@t']); g(w, ['config', 'user.name', 't']); }
+    execFileSync('git', ['init', '-q', '--bare', bare], { windowsHide: true });
+    for (const w of [a, b]) { execFileSync('git', ['init', '-q', w], { windowsHide: true }); g(w, ['remote', 'add', REMOTE, bare]); g(w, ['config', 'user.email', 't@t']); g(w, ['config', 'user.name', 't']); }
     ok(!fetchStore(a) && readStored(a, 'x'.repeat(40)) === undefined, 'empty store: nothing to fetch, nothing to read');
     const b1 = 'a'.repeat(40), b2 = 'b'.repeat(40);
     ok(publish(a, b1, { killed: 2, ran: true }, { tries: 2 }), 'first publish creates the branch');
     ok(publish(b, b2, { killed: 5, ran: true }, { tries: 2 }), 'second machine publishes on top of the first');
     ok(readStored(b, b1)?.killed === 2 && readStored(b, b2)?.killed === 5, 'both records in the store');
+    const refs = execFileSync('git', ['--git-dir', bare, 'for-each-ref', '--format=%(refname)'], { encoding: 'utf8', windowsHide: true }).trim();
+    ok(refs === 'refs/heads/records/mutation', `publish writes only refs/heads/records/mutation: ${refs}`);
+    ok(execFileSync('git', ['--git-dir', bare, 'rev-list', '--count', 'refs/heads/records/mutation'], { encoding: 'utf8', windowsHide: true }).trim() === '2', 'each publish is one commit on top of the last');
     fetchStore(a); ok(readStored(a, b2)?.killed === 5 && readStored(a, 'c'.repeat(40)) === undefined, 'other machine sees it after a fetch; unknown blob unread');
     g(a, ['remote', 'set-url', REMOTE, join(d, 'gone.git')]); ok(!publish(a, 'c'.repeat(40), {}, { tries: 1 }), 'unreachable remote: false, no throw');
+    g(b, ['remote', 'remove', REMOTE]); ok(!publish(b, 'd'.repeat(40), {}, { tries: 1 }), 'no dev remote: false (a clone whose dev remote is called origin publishes nothing)');
   } finally { rmSync(d, { recursive: true, force: true }); }
   console.log('mutation-store self-check ok');
 }

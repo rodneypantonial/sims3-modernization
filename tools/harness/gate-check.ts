@@ -346,8 +346,10 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
   return {
     head, tree, slug: slugOf(branch), changes, read: show, added,
     blob: p => git(root, 'rev-parse', `${branch}:${p}`).trim(),
+    // mutant: ["gate inputs never computed", "return w ? inputsHash(w, p) : undefined;", "return undefined;"]
     inputs: p => { const w = worktreeOf(root, branch); return w ? inputsHash(w, p) : undefined; },
     // local record first, then the shared store on the dev remote (fetched once, only when a mutation record is asked for)
+    // mutant: ["store serves selftest stamps", "if (kind !== 'mutation') return undefined;", ""]
     stamp: (kind, key) => {
       try { return JSON.parse(readFileSync(join(main, 'probe-out', kind, `${key}.json`), 'utf8')); } catch { /* not local */ }
       if (kind !== 'mutation') return undefined;
@@ -432,6 +434,7 @@ async function selfCheck() {
     const lane = checkSelftest(mk({ stamp: st() }));
     ok(lane.status === 'PASS' && /incremental: 12 of 626/.test(lane.detail[0]), `lane / RC gate accepts an incremental stamp: ${lane.detail}`);
     ok(checkSelftest(mk({ stamp: st(), fullTiming: true })).status === 'FAIL', 'fold / master / release gate refuses it');
+    ok(checkSelftest(mk({ stamp: st({ ...inc, partial: false, timing: 'run' }), fullTiming: true })).status === 'FAIL', 'fold / master / release gate refuses even a complete incremental stamp with TIMING run');
     ok(checkSelftest(mk({ stamp: st({ ...inc, partial: false }) })).status === 'PASS', 'incremental stamp that selected every script (not partial) passes');
     ok(checkSelftest(mk({ head: 'a'.repeat(40), stamp: st() })).status === 'FAIL', 'baseSha = head (--base HEAD, empty diff) refused');
     ok(checkSelftest(mk({ stamp: st({ ...inc, baseSha: undefined }) })).status === 'FAIL' && checkSelftest(mk({ stamp: st({ ...inc, fail: 1 }) })).status === 'FAIL' && checkSelftest(mk({ stamp: st({ ...inc, scope: undefined }) })).status === 'FAIL', 'incremental stamp without baseSha / with a FAIL / without scope refused'); }
@@ -465,6 +468,34 @@ async function selfCheck() {
   { const c = mut({ ran: true, killed: 3, survived: 0, inputs: 'old' }); c.inputs = () => 'new'; const r = checkMutation(c); ok(r.status === 'FAIL' && /stale/.test(r.detail[0]), 'a record whose selftest inputs changed is stale');
     c.inputs = () => 'old'; ok(checkMutation(c).status === 'PASS', 'same inputs: record valid'); c.inputs = undefined; ok(checkMutation(c).status === 'PASS', 'inputs unknown: record kept');
     const d = mut({ ran: true, killed: 3, survived: 0, mutantCount: 4 }); ok(checkMutation(d).status === 'FAIL', 'a record for another mutant count is stale'); }
+  { // --run-mutants-missing end to end on a temp repo; the store is a local bare repo as remote 'dev' (never the real remote)
+    const d = mkdtempSync(join(tmpdir(), 'gate-missing-')), env0 = process.env.TS3_SELFTEST_FULL;
+    try {
+      const r = join(d, 'r'), bare = join(d, 'bare.git'), G = (...a: string[]) => git(r, ...a).trim();
+      execFileSync('git', ['init', '-q', '--bare', bare], { windowsHide: true }); execFileSync('git', ['init', '-q', '-b', 'master', r], { windowsHide: true });
+      G('config', 'user.email', 't@t'); G('config', 'user.name', 't'); G('remote', 'add', 'dev', bare); mkdirSync(join(r, 'tools', 'selftest'), { recursive: true });
+      // stand-in for the default check (selftest-all --only <file>): passes while the file still says k = 1
+      writeFileSync(join(r, 'tools', 'selftest-all.ts'), "import { readFileSync } from 'node:fs'; process.exit(/k = 1;/.test(readFileSync(process.argv[process.argv.indexOf('--only') + 1], 'utf8')) ? 0 : 1);\n");
+      G('add', '.'); G('commit', '-qm', 'base'); G('checkout', '-qb', 'feature/t');
+      const src = 'export const k = 1;\n// mutant: ["k", "k = 1", "k = 2"]\n';
+      writeFileSync(join(r, 'tools', 'x.ts'), src); writeFileSync(join(r, 'tools', 'selftest', 'y.ts'), `${src}// y\n`); writeFileSync(join(r, 'tools', 'plain.ts'), 'export const p = 1;\n');
+      G('add', '.'); G('commit', '-qm', 'x');
+      const bx = G('rev-parse', 'HEAD:tools/x.ts'), by = G('rev-parse', 'HEAD:tools/selftest/y.ts'), md = join(r, 'probe-out', 'mutation');
+      const rec = (b: string) => { try { return JSON.parse(readFileSync(join(md, `${b}.json`), 'utf8')); } catch { return undefined; } };
+      const store = (b: string) => { try { return JSON.parse(execFileSync('git', ['--git-dir', bare, 'show', `refs/heads/records/mutation:${b}.json`], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })); } catch { return undefined; } };
+      const miss = () => { storeFetched = undefined; return runMissing(r, 'feature/t', 'master'); };
+      delete process.env.TS3_SELFTEST_FULL; ok(miss() === 2 && !rec(bx), '--run-mutants-missing needs TS3_SELFTEST_FULL=1');
+      process.env.TS3_SELFTEST_FULL = '1';
+      ok(miss() === 0 && rec(bx)?.killed === 1 && rec(bx)?.mutantCount === 1 && /^[0-9a-f]{40}$/.test(rec(bx)?.inputs ?? ''), `no record: mutants run, local record with inputs (core file without markers skipped): ${JSON.stringify(rec(bx))}`);
+      ok(store(bx)?.killed === 1 && store(bx)?.inputs === rec(bx).inputs, 'the record is published to the store');
+      ok(!rec(by) && !store(by), 'a non-core file (tools/selftest/) is not run');
+      rmSync(join(md, `${bx}.json`)); ok(miss() === 0 && !rec(bx), 'a valid record in the store only: not run again');
+      writeFileSync(join(md, `${bx}.json`), JSON.stringify({ ...store(bx), mutantCount: 5 })); ok(miss() === 0 && rec(bx)?.mutantCount === 1, 'a stale local record: run again');
+      storeFetched = undefined; const c = build(r, 'feature/t', 'master'); rmSync(join(md, `${bx}.json`));
+      ok(c.stamp('mutation', bx)?.killed === 1 && c.stamp('selftest', bx) === undefined, 'the store answers mutation lookups only, never a selftest stamp');
+      ok(c.inputs?.('tools/x.ts') === store(bx).inputs, 'the gate computes the same inputs hash the run recorded');
+    } finally { if (env0 === undefined) delete process.env.TS3_SELFTEST_FULL; else process.env.TS3_SELFTEST_FULL = env0; storeFetched = undefined; rmSync(d, { recursive: true, force: true }); }
+  }
   ok(checkMutation(mut({ ran: true, killed: 0, survived: 0 })).status === 'FAIL', '0 killed fails');
   ok(checkMutation(mut({ ran: true, killed: 3, survived: 1 })).status === 'FAIL', 'survivor fails');
   ok(checkMutation(mut({ ran: true, killed: 3, survived: 1, equivalent: ['m7'] })).status === 'PASS', 'equivalent survivor passes');
@@ -590,6 +621,13 @@ async function selfCheck() {
 
 // --run-mutants-missing: mutants for the changed core files of <branch> that have no valid record (local or store), published to the store.
 // At fold the merger then finds every record already there. Needs TS3_SELFTEST_FULL=1 like --run-mutants.
+// mutant: ["--run-mutants-missing without the env gate", "if (refusal) { console.error(refusal); return 2; }", ""]
+// mutant: ["non-core files mutated", ".filter(x => live(x) && isCore(x.path))", ".filter(x => live(x))"]
+// mutant: ["file without markers run", "if (!parseMutants(src).mutants.length) continue;", ""]
+// mutant: ["stale record kept", "if (have && !recordStale(have, src, inputs))", "if (have)"]
+// mutant: ["missing record not run", "if (have && !recordStale(have, src, inputs))", "if (true)"]
+// mutant: ["record without inputs", "false, { inputs, publish:", "false, { inputs: undefined, publish:"]
+// mutant: ["record not published", "publish: (b, r) => publish(root, b, r) }));", "publish: undefined }));"]
 function runMissing(root: string, branch: string, base: string): number {
   const refusal = mutantGateRefusal(process.env, false); if (refusal) { console.error(refusal); return 2; }
   const c = build(root, branch, base), wt = worktreeOf(root, branch);

@@ -131,6 +131,9 @@ export const journaledWrite = (jp: string, file: string, orig: string, hashes: s
 // 2026-12-18: mutant runs are a fold / master-gate job (only the ts3-merger agent, hook-enforced, sends TS3_SELFTEST_FULL=1 in the command); lanes test only what changed. --dry only lists.
 // mutant: ["mutants need the env gate", "env.TS3_SELFTEST_FULL === '1' || dry", "true"]
 export const mutantGateRefusal = (env: NodeJS.ProcessEnv, dry: boolean): string | undefined => env.TS3_SELFTEST_FULL === '1' || dry ? undefined : 'REFUSED: mutant runs need TS3_SELFTEST_FULL=1 (sent by the ts3-merger agent at a fold / master gate; lanes run no mutants). --dry lists the mutants without running them.';
+// mutant: ["record without mutantCount", "mutantCount: parseMutants(readFileSync(abs, 'utf8')).mutants.length", "mutantCount: undefined"]
+// mutant: ["record without inputs", "inputs: store.inputs,", "inputs: undefined,"]
+// mutant: ["record not published", "if (store.publish) console.log(", "if (false) console.log("]
 export function runMutantsCli(root: string, rel: string, checkCmd: string | undefined, blobSha: (p: string) => string, mutDir: string, dry = false, store: { inputs?: string; publish?: (blob: string, rec: object) => boolean } = {}): number {
   const abs = resolve(root, rel);
   if (!existsSync(abs)) { console.error(`no such file: ${rel}`); return 2; }
@@ -235,10 +238,25 @@ function selfCheck() {
     const r = JSON.parse(readFileSync(join(md, 'blobx.json'), 'utf8'));
     ok(r.inputs === 'in1' && r.mutantCount === 1 && pub?.[0] === 'blobx' && pub[1].inputs === 'in1', 'record has inputs + mutantCount and is published');
   }
+  { // the CLI end to end in a temp clone: --publish pushes the record to records/mutation of a local bare 'dev' remote; without --publish nothing is pushed
+    const q = join(dir, 'cli'), bare = join(dir, 'cli-bare.git'), G = (...a: string[]) => execFileSync('git', ['-C', q, ...a], { encoding: 'utf8', windowsHide: true }).trim();
+    execFileSync('git', ['init', '-q', '--bare', bare], { windowsHide: true }); execFileSync('git', ['init', '-q', q], { windowsHide: true }); G('config', 'user.email', 't@t'); G('config', 'user.name', 't'); G('remote', 'add', 'dev', bare);
+    mkdirSync(join(q, 'tools')); for (const n of ['x', 'z']) writeFileSync(join(q, 'tools', `${n}.ts`), `const k = 1;\n// mutant: ["k", "k = 1", "k = 2"]\nif (k !== 1) process.exit(1);\n// ${n}\n`);
+    G('add', '.'); G('commit', '-qm', 'x');
+    const cli = (f: string, ...a: string[]) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), f, '--check', `node ${f}`, ...a], { cwd: q, encoding: 'utf8', windowsHide: true, env: { ...process.env, TS3_SELFTEST_FULL: '1', PERSONAL_GITHUB_TOKEN: '' } });
+    const bx = G('hash-object', 'tools/x.ts'), bz = G('hash-object', 'tools/z.ts'), store = (b: string) => { try { return JSON.parse(execFileSync('git', ['--git-dir', bare, 'show', `refs/heads/records/mutation:${b}.json`], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })); } catch { return undefined; } };
+    const r1 = cli('tools/x.ts', '--publish'), loc = JSON.parse(readFileSync(join(q, 'probe-out', 'mutation', `${bx}.json`), 'utf8'));
+    ok(r1.status === 0 && /published to the store/.test(r1.stdout) && store(bx)?.killed === 1 && store(bx)?.ran === true, `--publish: record in the store: ${r1.stdout}${r1.stderr}`);
+    ok(/^[0-9a-f]{40}$/.test(loc.inputs ?? '') && store(bx)?.inputs === loc.inputs && loc.mutantCount === 1, `CLI record carries its inputs hash and mutantCount: ${JSON.stringify(loc)}`);
+    const r2 = cli('tools/z.ts'); ok(r2.status === 0 && existsSync(join(q, 'probe-out', 'mutation', `${bz}.json`)) && store(bz) === undefined && !/published/.test(r2.stdout), 'without --publish: local record only');
+  }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log('run-mutants self-check ok');
 }
 
+// mutant: ["--publish ignored", "publish: v.publish ? (b, r) => publish(root, b, r) : undefined", "publish: undefined"]
+// mutant: ["published without --publish", "publish: v.publish ? (b, r) => publish(root, b, r) : undefined", "publish: (b, r) => publish(root, b, r)"]
+// mutant: ["CLI record without inputs", "{ inputs: inputsHash(root, positionals[0]),", "{ inputs: undefined,"]
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { 'self-check': { type: 'boolean' }, check: { type: 'string' }, dry: { type: 'boolean' }, publish: { type: 'boolean' } } });
   if (v['self-check']) selfCheck();
