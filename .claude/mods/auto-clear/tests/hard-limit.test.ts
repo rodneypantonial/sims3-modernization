@@ -114,6 +114,10 @@ test('an open question is asked again; the status command does not postpone', sl
   const x = await play($, on, { questions: 'Tea or coffee?', after: x => x.$.command.run({ command: 'auto-clear', args: 'status', origin: { kind: 'composer' } }) })
   expect([x.clears, x.args.includes('Tea or coffee?')]).toEqual([1, true])
 })
+test('the /ac alias answers like /auto-clear: the status command does not postpone', slow, async ($: any, on: any) => {
+  const x = await play($, on, { questions: 'Tea or coffee?', after: x => x.$.command.run({ command: 'ac', args: 'status', origin: { kind: 'composer' } }) })
+  expect([x.clears, x.args.includes('Tea or coffee?')]).toEqual([1, true])
+})
 test('after a reload: the messages left on disk are sent once, then the file is empty', slow, async ($: any, on: any) => {
   const x = await play($, on, { left: JSON.stringify([{ kind: 'composer', text: words }]) })
   await x.wait(0)
