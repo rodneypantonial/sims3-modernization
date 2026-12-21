@@ -77,7 +77,7 @@ TODO after loop: Core.cs 9 with --check; commit, push dev; full selftest restamp
 ## Update (leg 13, context stop)
 DONE: first mutant loop ended, tools/selftest-all.ts restored, no inflight journal. npc-ledger.ts line 67 marker is valid JSON now (2ec4b4769a, pushed). Exit codes of that loop are not records: 17 of its files gave a nonzero rc.
 
-RUNNING (kept alive past this leg): `run.sh` in the user temp folder `claude/mut1221/`, progress in `progress.txt` there, ends `ALLDONE`. Per file: `<name>.out.txt` (result), `<name>.reasons.txt` (why each kill failed; --check runs only). It mutates one tracked file at a time: no edits, merges or second loop in this worktree before ALLDONE.
+STOPPED (not running): `run.sh` died with exit 255 in audit/pins.ts by 23:05 UTC, cause unknown, no ALLDONE; its live mutant was restored by hand, its inflight journal is still open (the next run-mutants run should clear it, check that). NOT run: cycle, lot-check, queue, repro, CloudedCreateCore, CloudedReentryCore, RecloudCore; run2.sh covers only cycle and repro of these, so add the other five. Was: `run.sh` in the user temp folder `claude/mut1221/`, progress in `progress.txt` there, ends `ALLDONE`. Per file: `<name>.out.txt` (result), `<name>.reasons.txt` (why each kill failed; --check runs only). It mutates one tracked file at a time: no edits, merges or second loop in this worktree before ALLDONE.
 
 Record table for the 17 (about 23:00 UTC 12-21):
 - Record written, 0 survivors: FarSimWhoCore 11, LivenessCore 33, CloudedSaveGuardCore 48, CloudedSlicedCore 14, UnloadDesimCore 41, npc-ledger 33 killed.
