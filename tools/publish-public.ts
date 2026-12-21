@@ -405,7 +405,7 @@ function run(cmd: string, args: string[], cwd?: string, input?: Buffer | string,
       const what = `${cmd === 'git' ? 'git ' + (args.find(x => /^[a-z]+$/.test(x) && !['core', 'credential'].includes(x)) ?? '') : cmd}`.trim();
       throw new Error(`${what} timed out after ${timeout / 1000} s; public sync skipped, run it by hand: node tools/publish-public.ts sync --yes --message-file <file> (check gh auth status / GH_TOKEN)`);
     }
-    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error/.test(l)).slice(-15).join('\n')}`; // names the failed check
+    if (cmd === process.execPath && e?.stdout) e.message += `\n${String(e.stdout).split(/\r?\n/).filter(l => /FAIL|Error|UNLISTED|VIOLATION|NOT RUN/.test(l)).slice(-15).join('\n')}`; // names the failed check
     throw e;
   }
 }

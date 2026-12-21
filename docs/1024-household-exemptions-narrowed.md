@@ -160,3 +160,7 @@ Compiled, offline selftests only, NOT RUN in game. Four regressions against v0.3
 Left out, undecided: the fifth commit of that branch, `objfailmemo` (a household Sim's failure at a toilet, bed or fridge is never recorded; 13a674eca6). v0.3.5 exempted household Sims fully; a skip for household goes against the 12-17 rule, so Rodney decides. `objfailmemo` keeps the code of the candidate before this fold (applies to every Sim).
 
 Snap-out cut (release rule 12-21): `kBlockedUseHousehold`, `kReachUseHousehold`, `kReachUse2Household` are OFF in v0.3.6 (Instantiator.cs and build-fixes.ts). The walls test was HOLLOW (cap and wall case never reached) and one check failed on a repro error, so the household part is not proven. `kBlockedUse` stays ON. Branch bugfix/blockeduse-snapout-walls-1220 is not folded.
+
+## HouseholdToo (moved from CLAUDE.md, 2026-12-20)
+
+`[Experimental] HouseholdToo` (ts3native.ini, default 0, docs/271) only ever lifted realistic sites, which no longer have an exemption, and it never applied to teleports, fakes or save changes, so it now changes nothing; its code is removed later.

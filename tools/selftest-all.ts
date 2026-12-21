@@ -392,6 +392,19 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
+  'tools/claude-handoff-lab/del.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/facts.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/lab.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/pid.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/probe-hook.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/probe-hook2.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/smoke.ts': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/sum.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-handoff-lab/tr.cjs': 'live handoff lab helper: needs a real claude session, not run offline',
+  'tools/claude-clear-probe/driver/drive.ts': 'live driver of the auto-clear mod: needs a real claude session in a pseudo-console',
+  'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',
+  'tools/claude-clear-probe/mod/hooks/probe.ts': 'probe mod hook, loaded only inside claude; the mod tests exercise the real mod',
+  'tools/claude-handoff-lab/live.ts': 'live handoff lab: needs a real claude session',
   'tools/selftest-clock-trap.mjs': 'preload module of the pure self-checks; tools/selftest-lock.ts --self-check exercises it',
   'tools/selftest-trace-hook.mjs': 'preload module of tools/selftest-trace.ts; its --self-check exercises it',
   'tools/local-re/validate.ts': 'library; run.ts --selftest exercises it',
