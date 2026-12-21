@@ -15103,6 +15103,206 @@
       "what": "Duet reads 12-18 rows",
       "at": "2026-12-18T10:35:51.958Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\s3-duet-reads-1218"
+    },
+    {
+      "id": "doc-1030",
+      "kind": "doc",
+      "from": 1030,
+      "to": 1030,
+      "by": "npchome-fartake-gate",
+      "what": "npchome-fartake-1218",
+      "at": "2026-12-18T23:10:50.295Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\npchome-fartake-1218"
+    },
+    {
+      "id": "doc-1031",
+      "kind": "doc",
+      "from": 1031,
+      "to": 1031,
+      "by": "dxvk321-live-1219",
+      "what": "per-job bridge DXVK swap + 3.2.1 smoke",
+      "at": "2026-12-19T04:04:16.567Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\dxvk321-live-1219"
+    },
+    {
+      "id": "doc-1034",
+      "kind": "doc",
+      "from": 1034,
+      "to": 1034,
+      "by": "lane-builder",
+      "what": "clouded-recloud-farobj-1219",
+      "at": "2026-12-19T05:26:16.719Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouded-recloud-farobj-1219"
+    },
+    {
+      "id": "doc-1035",
+      "kind": "doc",
+      "from": 1035,
+      "to": 1035,
+      "by": "moveapply-repair-1219",
+      "what": "moveapply rollback repair",
+      "at": "2026-12-19T05:45:46.402Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\moveapply-repair-1219"
+    },
+    {
+      "id": "doc-1036",
+      "kind": "doc",
+      "from": 1036,
+      "to": 1036,
+      "by": "meteor-target-tool-1219",
+      "what": "meteor-target-tool",
+      "at": "2026-12-19T11:01:24.540Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "ledger-869",
+      "kind": "ledger",
+      "from": 869,
+      "to": 869,
+      "by": "meteor-target-tool-1219",
+      "what": "meteor-target-tool",
+      "at": "2026-12-19T11:01:24.871Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-1037",
+      "kind": "doc",
+      "from": 1037,
+      "to": 1037,
+      "by": "save-target-preflight",
+      "what": "save-target-preflight-1219",
+      "at": "2026-12-19T12:25:35.112Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-target-preflight-1219"
+    },
+    {
+      "id": "ledger-870",
+      "kind": "ledger",
+      "from": 870,
+      "to": 870,
+      "by": "save-target-preflight",
+      "what": "save-target-preflight-1219",
+      "at": "2026-12-19T12:38:32.383Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-target-preflight-1219"
+    },
+    {
+      "id": "doc-1038",
+      "kind": "doc",
+      "from": 1038,
+      "to": 1038,
+      "by": "clouding-worldquit-diag-1220",
+      "what": "wqdiag",
+      "at": "2026-12-19T23:07:00.235Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouding-worldquit-diag-1220"
+    },
+    {
+      "id": "ledger-871",
+      "kind": "ledger",
+      "from": 871,
+      "to": 871,
+      "by": "save-path-root-cause-1220",
+      "what": "save-path-root-cause",
+      "at": "2026-12-19T23:36:34.917Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\docs-save-path-root-cause-1220"
+    },
+    {
+      "id": "doc-1041",
+      "kind": "doc",
+      "from": 1041,
+      "to": 1041,
+      "by": "save-stack-root-fix-1220",
+      "what": "save-stack-root-fix-1220",
+      "at": "2026-12-19T23:44:31.011Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-stack-root-fix-1220"
+    },
+    {
+      "id": "ledger-872",
+      "kind": "ledger",
+      "from": 872,
+      "to": 872,
+      "by": "save-stack-root-fix-1220",
+      "what": "save-stack-root-fix-1220",
+      "at": "2026-12-19T23:44:31.538Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-stack-root-fix-1220"
+    },
+    {
+      "id": "ledger-873",
+      "kind": "ledger",
+      "from": 873,
+      "to": 873,
+      "by": "save-stack-check-1220",
+      "what": "save-stack-check-1220",
+      "at": "2026-12-20T00:13:52.712Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-stack-check-1220"
+    },
+    {
+      "id": "ledger-874",
+      "kind": "ledger",
+      "from": 874,
+      "to": 874,
+      "by": "recskip-reconcile-1220",
+      "what": "recskip reconcile 1220: children of skipped parents dropped, one refusal",
+      "at": "2026-12-20T00:21:16.836Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recskip-reconcile-1220"
+    },
+    {
+      "id": "fixes-9581",
+      "kind": "fixes",
+      "from": 9581,
+      "to": 9581,
+      "by": "recskip-copyfail-1220",
+      "what": "RecordSkip: save refused when the full copy of the old save fails (count)",
+      "at": "2026-12-20T06:50:35.831Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recskip-copyfail-1220"
+    },
+    {
+      "id": "fixes-9582",
+      "kind": "fixes",
+      "from": 9582,
+      "to": 9582,
+      "by": "recskip-copyfail-1220",
+      "what": "RecordSkip: travel save or unarmed copy written with a warning instead of refused (count)",
+      "at": "2026-12-20T07:07:08.640Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recskip-copyfail-1220"
+    },
+    {
+      "id": "doc-1042",
+      "kind": "doc",
+      "from": 1042,
+      "to": 1042,
+      "by": "rules-l3-memory-1221",
+      "what": "rules-l3-memory-decisions-1221",
+      "at": "2026-12-21T03:06:45.445Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\rules-l3-memory-1221"
+    },
+    {
+      "id": "doc-1043",
+      "kind": "doc",
+      "from": 1043,
+      "to": 1043,
+      "by": "rules-l6-1221",
+      "what": "rules-l6 mutation store",
+      "at": "2026-12-21T04:07:11.189Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\rules-l6-1221"
+    },
+    {
+      "id": "doc-1044",
+      "kind": "doc",
+      "from": 1044,
+      "to": 1044,
+      "by": "merge-rules-l5l8",
+      "what": "frida ucrt readback 1220",
+      "at": "2026-12-21T06:19:15.888Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-rules-l5l8-1221"
+    },
+    {
+      "id": "doc-1045",
+      "kind": "doc",
+      "from": 1045,
+      "to": 1045,
+      "by": "clouding-all-on-1221",
+      "what": "clouding all-on 1221",
+      "at": "2026-12-21T09:21:34.394Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouding-all-on-1221"
     }
   ]
 }
