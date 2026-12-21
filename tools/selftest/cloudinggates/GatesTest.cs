@@ -227,16 +227,37 @@ static class GatesTest
             Eq(live && free && !saving && 100 >= due, CloudedReentryCore.EpHand(live, free, saving, due, 100), "ep hand m=" + m);
         }
         Eq(true, CloudedReentryCore.EpHand(true, true, false, 100, 100), "ep hand: due reached exactly");
-        // docs/405 §10 shared sRcJob (lane B trigger, save-complete feed, harness op): wait, never drop, never loop
-        Eq(3, CloudedReentryCore.EpAfter(true, true, false, false, 1), "ep after: our op runs, wait");
+        // docs/405 §10 shared sRcJob: each owner reads its own op's answer, whoever holds the slot now
+        Eq(3, CloudedReentryCore.EpAfter(true, false, false, false, 1), "ep after: our op runs, wait");
         Eq(3, CloudedReentryCore.EpAfter(true, true, true, true, 0), "ep after: our op runs even if the lot looks out");
-        Eq(0, CloudedReentryCore.EpAfter(true, false, true, false, 1), "ep after: answer lost, lot out = done");
-        Eq(2, CloudedReentryCore.EpAfter(true, false, false, false, 1), "ep after: answer lost once, hand again");
-        Eq(1, CloudedReentryCore.EpAfter(true, false, false, true, 1), "ep after: answer lost twice, stays in (no loop)");
-        Eq(0, CloudedReentryCore.EpAfter(false, false, true, false, 1), "ep after: free, lot out");
-        Eq(1, CloudedReentryCore.EpAfter(false, false, false, false, 1), "ep after: free, refused");
-        Eq(2, CloudedReentryCore.EpAfter(false, false, false, false, 2), "ep after: free, op retry");
-        Eq(0, CloudedReentryCore.EpAfter(false, false, false, true, 0), "ep after: free, answer out");
+        Eq(0, CloudedReentryCore.EpAfter(false, true, false, true, 1), "ep after: no answer, lot out = done");
+        Eq(2, CloudedReentryCore.EpAfter(false, false, false, false, 1), "ep after: no answer once, hand again");
+        Eq(1, CloudedReentryCore.EpAfter(false, false, false, true, 1), "ep after: no answer twice, stays in (no loop)");
+        Eq(1, CloudedReentryCore.EpAfter(false, false, true, false, 1), "ep after: refused");
+        Eq(2, CloudedReentryCore.EpAfter(false, false, true, true, 2), "ep after: op retry");
+        Eq(0, CloudedReentryCore.EpAfter(false, false, true, true, 0), "ep after: answer out");
+        {   // the gap2-epvenue order: the venue job ends, the second pass begins in the same step, the venue queue looks after that
+            JobAnswers j = new JobAnswers();
+            j.Begin("recloud:A"); j.End("recloud:A", "refused (retry)"); j.Begin("recloud:B");
+            Eq("refused (retry)", j.Of("recloud:A"), "answers: A's kept while B runs");
+            Eq(null, j.Of("recloud:B"), "answers: B has none yet");
+            j.End("recloud:B", "out"); Eq("refused (retry)", j.Of("recloud:A"), "answers: B's end leaves A's"); Eq("out", j.Of("recloud:B"), "answers: B's own");
+            j.Begin("recloud:A"); Eq(null, j.Of("recloud:A"), "answers: a new begin drops the old one");
+            j.End(null, "x"); j.End("recloud:A", null); Eq(null, j.Of(null), "answers: null op"); Eq(null, j.Of("recloud:A"), "answers: null answer = none");
+            j.Clear(); Eq(null, j.Of("recloud:B"), "answers: world change");
+        }
+        long ym = CloudedReentryCore.kYieldMaxUs;
+        Eq(false, CloudedReentryCore.SecondYields(false, 0, 0, 100), "second yields: no venue lot queued");
+        Eq(true, CloudedReentryCore.SecondYields(true, 0, 0, 100), "second yields: fresh venue lot");
+        Eq(true, CloudedReentryCore.SecondYields(true, 100, 0, 100), "second yields: gap just over");
+        Eq(false, CloudedReentryCore.SecondYields(true, 101, 0, 100), "second runs in the venue lot's retry gap");
+        Eq(true, CloudedReentryCore.SecondYields(true, 0, 100, 99 + ym), "second yields below the maximum");
+        Eq(false, CloudedReentryCore.SecondYields(true, 0, 100, 100 + ym), "second runs at the maximum (never starved)");
+        Eq(0L, CloudedReentryCore.GiveBack(0, 0, 100), "give back: fresh lot");
+        Eq(0L, CloudedReentryCore.GiveBack(100, 0, 100), "give back: no wait");
+        Eq(50L, CloudedReentryCore.GiveBack(100, 0, 150), "give back: waited 50");
+        Eq(ym, CloudedReentryCore.GiveBack(100, 0, 200 + ym), "give back: capped");
+        Eq(0L, CloudedReentryCore.GiveBack(100, ym, 200), "give back: maximum used up");
 #endif
 #if CREATE
         // ---- creation detector (CloudedCreateCore) ----

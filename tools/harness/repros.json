@@ -202309,7 +202309,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -202495,7 +202500,14 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 85
+          }
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -202556,7 +202568,14 @@
           ],
           "everyS": 3,
           "maxS": 120,
-          "hollow": "no loaded lot re-clouded in 120 s (the answer names the refusal)"
+          "hollow": "no loaded lot re-clouded in 120 s (the answer names the refusal)",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 115
+          }
         }
       },
       {
@@ -202650,7 +202669,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1800
+          "maxS": 1800,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 300
+          }
         }
       },
       {
@@ -337709,7 +337735,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -337809,7 +337840,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 300
         },
         "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
       },
@@ -337918,7 +337950,14 @@
           ],
           "everyS": 2,
           "maxS": 180,
-          "hollow": "the re-cloud job slot never got free"
+          "hollow": "the re-cloud job slot never got free",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "one job slot for the whole game"
       },
@@ -337963,7 +338002,14 @@
           },
           "everyS": 5,
           "maxS": 180,
-          "hollow": "the sliced drop of 0x6C11001CBF267060 never began"
+          "hollow": "the sliced drop of 0x6C11001CBF267060 never began",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 150
+          }
         },
         "note": "sent again while no drop is open (a busy or refused begin); the save below then comes in the middle of the drop"
       },
@@ -383730,5 +383776,1501 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "clouded-epvenue-recloud-slot-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
+    "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
+    "save": "menu",
+    "note": "New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot.",
+    "expect": "9580 rises in both rounds, else HOLLOW; each forced lot logs 'out' or its own refusal; never 'answer lost to' and never an answer that names another lot; no crash, scriptErrorsMax 0. Central Park itself may stay in with its own refusal.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203744"
+          ],
+          "seconds": 240
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328196",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001ADE9027C0 read its answer",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203104"
+          ],
+          "seconds": 240
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328257",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001AEE894380 read its answer",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
+  },
+  {
+    "id": "clouded-epvenue-recloud-slot-control-sv",
+    "bug": "docs/405 §10: on a new game the B4 EP-venue target kept loaded at the mark (Sunset Valley Central Park 0x7D6F001A00D62480) stayed paged in after EA PlaceRequiredEPVenues; the second pass then took the shared job slot and the lot's answer was lost twice (gap2-epvenue, 2026-12-19)",
+    "fix": "ts3fixes CloudedReentryCore.cs / CloudedBorn.cs: each re-cloud queue reads its own job answer (docs/405 §10, counter 9580)",
+    "save": "menu",
+    "note": "CONTROL copy for rc1219d (no 9580 counter): round 2 value_check fails plain (expectFail), no hollow key. New game on Sunset Valley, Play on the family picker: EA places its venues and the real queues run. After the venue lot of EA ended, two rounds force the collision: paused, one lot goes into the ep-venue queue and two into the second-pass feed. The second pass steps back while the venue lot is queued, EvrStep hands it, its job ends in RcStep, and Cb2FeedStep begins the next job in the same step, before EvrStep reads the answer. Round 1 uses a vacant lot that went out on 2026-12-19, round 2 an NPC home that is refused for good. No refusal is changed. Counter 9580 rises only when an owner still reads its own answer after another job had the slot. 2026-12-20: the two held-take value_checks of the control are waits (a hollow there ended the job before the old code could lose the answer).",
+    "expect": "9580 rises in both rounds, else HOLLOW; each forced lot logs 'out' or its own refusal; never 'answer lost to' and never an answer that names another lot; no crash, scriptErrorsMax 0. Central Park itself may stay in with its own refusal.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 2,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203744"
+          ],
+          "seconds": 240
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328436",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy: wait out the take window instead of requiring 2 held takes (old code: a venue lot that goes out on the first take is never retried, so 2 cannot be forced; the proof is the answer-lost line)"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy (rc1219d has no 9580): wait out the window instead of a value_check so round 1 does not fail hollow"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 2,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203104"
+          ],
+          "seconds": 240
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328488",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 240,
+        "note": "control copy: wait out the take window instead of requiring 2 held takes (old code: a venue lot that goes out on the first take is never retried, so 2 cannot be forced; the proof is the answer-lost line)"
+      },
+      {
+        "cmd": "value_check",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born status after the re-cloud"
+      }
+    ]
+  },
+  {
+    "id": "clouded-epvenue-save-pending-sv",
+    "bug": "docs/405 §10: a save while the new-game EP venue lot (Sunset Valley Central Park 0x7D6F001A00D62480) still waits for its re-cloud must hold the whole lot, and the waiting re-cloud must go on after the save",
+    "fix": "ts3fixes CloudedBorn.cs EvrStep (hands nothing during a save, reads its own answer) / CloudedSaveAll.cs",
+    "save": "menu",
+    "note": "New game, Play, then pause as soon as the venue lot was handed (6272). Re-cloud steps do not run while paused, so handed >= 1 with done (6273) and refused (6274) still 0, read before and after the paused save, means the re-cloud was pending during the save; else HOLLOW. The reload runs without our page files: the lot comes from the save alone. No household Sim is named. After the save the waiting venue lot must log its own answer (out or its own refusal, required by the queue job); then the two collision rounds of clouded-epvenue-recloud-slot-sv run.",
+    "expect": "saved file holds objects of the lot; re-cloud out after the save; after the reload the lot is loaded and its live count per object name is not lower than before the save; scriptErrorsMax 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6272]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "done",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "refused",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6274]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 4000000000000000000
+        },
+        "note": "hold: the venue lot waits in the queue (not handed) until released after the save; a hand then a pause raced the one-frame answer (refused 0->1 before the save, 12-21)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue lot was not waiting in the ep-venue queue",
+        "args": {
+          "name": "handed",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sEvrQueue.Count"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 60
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "the job waits while paused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "note": "diag: who holds the job slot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-quitstate"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-quitstate"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: quitstate lot=0x0{16} at=0 "
+            }
+          ],
+          "everyS": 1,
+          "maxS": 3,
+          "hollow": "a drop was already open; that case is clouded-save-during-pageout-sv"
+        },
+        "note": "the lot waits, no drop open"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended before the save",
+        "args": {
+          "name": "done",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended before the save",
+        "args": {
+          "name": "refused",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6274]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^false$",
+        "preNeed": "targetLotIn",
+        "note": "the venue lot is still loaded"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue",
+          "show": "^HarvestPlant"
+        },
+        "note": "live count per object name before the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "savecomplete-hold"
+          ]
+        },
+        "mustMatch": "^clouded-savecomplete: hold$",
+        "note": "the save-complete queue does not compete for the job slot"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveVenue"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "the save while the venue re-cloud waits"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended during the save",
+        "args": {
+          "name": "done",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6273]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "the venue re-cloud had already ended during the save",
+        "args": {
+          "name": "refused",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[6274]"
+            }
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "cmd": "lot_census",
+        "soft": "ok",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
+          "same": "venue"
+        },
+        "note": "diagnostic only (rerun2/rerun3: HarvestPlant 6->0, HarvestPlantFrostable 14->0 after the reload): live right after the save, so a loss here is the save path, a loss only after the reload is the file or the load"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-SaveVenue",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue-file",
+          "show": "HarvestPlant"
+        },
+        "note": "the saved file holds objects of the lot (an empty lot fails)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Clear",
+          "args": []
+        },
+        "note": "rerun2 12-21: the hold also kept born-second-pass household lots in the queue (Tilelicious 0x6C11001AEE894380: a Sim on it, desim in flight 61 s, lot-limit queued-take-out); this case is about the venue lot only, so drop the others and queue the venue alone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "note": "the venue lot 0x7D6F001A00D62480 alone; quoted: a bare number past 2^53 reached the game as 0x7D6F001A00D62400 (rerun3 1221), so the venue never re-clouded"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrDue",
+          "value": 0
+        },
+        "note": "release the hold: the waiting venue lot is handed now and must log its own answer"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedrecloudauto": false
+        },
+        "note": "the in-play trigger does not use the slot, so 9580 can only rise for the ep-venue queue"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "the venue lot of EA's placement ends first (60 s limit plus at most 60 s given back)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346103437248"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001ADE9027C0"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203744"
+          ],
+          "seconds": 240
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328889",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001ADE9027C0 read its answer",
+        "args": {
+          "name": "kept1",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 240
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "note": "no re-cloud job runs while the lots are queued"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "first owner (ep-venue queue): 0x6C11001AEE894380"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203104"
+          ],
+          "seconds": 25
+        },
+        "note": "test-only agent step: each time the venue lot's job has ended it begins the next lot, so another job holds the slot when the owner reads its answer (first lot: 9580 on the fixed code; both: 'answer lost to' on the old code)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held328950",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot before 0x6C11001AEE894380 read its answer",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 100
+        },
+        "soft": "ok",
+        "note": "try 1 of 2 for the second collision; the hard check below needs one of the two"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "kept2b",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          }
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.sEvrQueue.Add",
+          "args": [
+            "7787005346371421056"
+          ]
+        },
+        "note": "try 2: the same first owner 0x6C11001AEE894380 again"
+      },
+      {
+        "cmd": "slot_take",
+        "args": {
+          "pick": 1,
+          "lots": [
+            "7787005350115304416",
+            "7787005354150203104"
+          ],
+          "seconds": 25
+        },
+        "note": "test-only agent step: retry of the second round; the window between the venue job's end and its answer read is one CbStep wide, so a try can miss it (pending-slot 12-20: took 0 of 69)"
+      },
+      {
+        "cmd": "value_mark",
+        "args": {
+          "name": "held2b",
+          "agent": {
+            "cmd": "slot_take",
+            "args": {
+              "status": true
+            }
+          },
+          "path": "same"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "value_check",
+        "soft": "ok",
+        "args": {
+          "name": "kept2b",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 100
+        },
+        "note": "try 2 of 2"
+      },
+      {
+        "cmd": "value_check",
+        "hollow": "no other job took the slot in 2 tries before 0x6C11001AEE894380 read its answer",
+        "args": {
+          "name": "kept2",
+          "agent": {
+            "cmd": "reflect_get",
+            "args": {
+              "path": "Ts3Fixes.Fixes.sCountersCache[9580]"
+            }
+          },
+          "atLeast": 1,
+          "untilS": 1
+        },
+        "note": "hard: the counter rose in try 1 or try 2 of the second round"
+      },
+      {
+        "cmd": "game_state",
+        "args": {},
+        "waitS": 130,
+        "note": "a (retry) answer is tried again up to the limit; then the queue job needs the last line of both lots"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "mark",
+          "world": "SunsetValley",
+          "lot": "0x6C11001ADE9027C0"
+        },
+        "note": "our page folder of this game, for the reload without it; taken after the venue lot was re-clouded (its page exists then; rerun3 took it 1 s after going live, paused: 0 game folders hold a page, want 1)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "away"
+        },
+        "note": "our page files are gone for this load, as for a player who removed the mod data"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-SaveVenue.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the load has only the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x7D6F001A00D62480"
+          ]
+        },
+        "waitS": 2,
+        "note": "a save load may leave the lot deferred (its objects come from the save file): ask for it now"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
+          "same": "venue",
+          "maxS": 120
+        },
+        "note": "live count per object name against the one before the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "9038443088839058560"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "cleanly loaded after the reload"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "back to the menu before the page files return"
+      },
+      {
+        "cmd": "page_files",
+        "args": {
+          "op": "back"
+        },
+        "note": "repro.ts does the same at every exit and at its next start"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SaveVenue"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "epvenue-save-reload-control-sv",
+    "bug": "control for clouded-epvenue-save-pending-sv (rerun2-4 12-21: HarvestPlant 6->0, HarvestPlantFrostable 14->0 on the venue lot after save and reload): the same new game, save and reload with clouding off, nothing held",
+    "fix": "none (control): a loss here is EA or the repro, not clouding",
+    "save": "menu",
+    "note": "Run with Clouded.Born 0 and the release fixes package. lot_census and save_lot show the HarvestPlant counts live before the save and in the saved file.",
+    "expect": "after the reload the venue lot count per object name is not lower than before the save; if it is, the clouded job loss is not ours",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game (first visit): EA places the EP venue lot at Play"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "the job waits while paused"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue",
+          "show": "^HarvestPlant"
+        },
+        "note": "live count per object name before the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveVenueCtl"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "a plain save, nothing waits"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-SaveVenueCtl",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "label": "venue-file",
+          "show": "HarvestPlant"
+        },
+        "note": "the saved file holds objects of the lot (an empty lot fails)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-SaveVenueCtl.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "the load has only the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
+          "same": "venue",
+          "maxS": 120
+        },
+        "note": "live count per object name against the one before the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "back to the menu"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SaveVenueCtl"
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -576,7 +576,7 @@ namespace Ts3Fixes
             if (sFpoRunning) { sFpoCancelWhy = why == "run" || why == "queue" ? "household" : why; return; }
             string w = why == "run" || why == "queue" ? "household" : why;
             FpoFClear(); FpoCancel(id, w); PatchCounters()[kFpo + 13]++;
-            sRcJob = null; sRcJobAnswer = "recloud: REFUSED frozen lot cancelled (" + w + ")"; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
+            RcAnswer(sRcJob, "recloud: REFUSED frozen lot cancelled (" + w + ")"); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             RcStage("done");
         }
 

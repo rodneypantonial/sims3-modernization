@@ -21,7 +21,7 @@ import { recloudAll } from './recloud-all.ts';
 import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, stepRange } from './queue-rewind.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
-import { mustMatchFail, mustMatchOnPoll, mustMatchRetry, verdictFail } from './fixes-require.ts';
+import { mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
 import { armWait, classifyRefusal, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
@@ -50,6 +50,7 @@ let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } 
 // lot (a world-wide counter cannot). Answers "log_match: <last matched line>" or "log_match: none"; also as an until command.
 // mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
 const logMatch = (match: string) => ({ ok: true, result: `log_match: ${logTail(1 << 24, logStart).replace(/\r/g, '').match(new RegExp(match, 'm'))?.[0].split('\n').at(-1) ?? 'none'}` });
+const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const ag = async (c: string, args?: object, timeoutS = 8): Promise<any> => { // timeoutS: a step's own reply timeout, as profile-world.ts
   if (c === 'log_match') return logMatch((args as { match: string }).match);
   const q = new URLSearchParams({ cmd: c, timeout: String(timeoutS * 1000) });
@@ -87,6 +88,9 @@ if ((cmd !== 'run' && cmd !== 'run-many') || !r) { console.error('usage: repro.t
 // mutant: ["an ignored step key runs", "if (ignored.length)", "if (false)"]
 const ignored = ignoredKeys(r, 'repro'); // a key this runner passes over makes a hollow PASS
 if (ignored.length) { console.error(`FAIL: repro ${r.id}: keys repro.ts ignores: ${ignored.join('; ')}`); process.exit(2); }
+// a lot/Sim id as a bare JSON number past 2^53 reaches the game rounded (rerun3 1221: venue 0x7D6F001A00D62480 queued as ...2400): quote it
+const lossy = (r.steps ?? []).filter((s: any) => s.cmd === 'reflect_call' && (s.args?.args ?? []).some((v: unknown) => typeof v === 'number' && !Number.isSafeInteger(v) && Number.isInteger(v)));
+if (lossy.length) { console.error(`FAIL: repro ${r.id}: reflect_call args with an integer past 2^53 (quote it): ${lossy.map((s: any) => s.args.path).join(', ')}`); process.exit(2); }
 
 // clouded_sweep rewind isolation + crash-safe progress (clouded-sweep.ts, docs/370 §81.2): the game-side deps; a resume job
 // (queue.ts <id>-resumeN) passes --sweep-resume
@@ -243,6 +247,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       logEnd: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } } }), l => console.log(`${stamp()} ${l}`))   // args.requireVenues: sweep-venues.ts
     : s.cmd === 'recloud_all' // docs/270 §51: re-cloud every eligible lot (snapshot S2), one managed op at a time
     ? await recloudAll(args ?? {}, { ag, sleep, now: Date.now, out: l => console.log(`${stamp()} ${l}`) })
+    : s.cmd === 'value_mark' || s.cmd === 'value_check' // as profile-world.ts
+    ? await valueWindowStep({ ...s, args }, { log: () => readFileSync(join(BIN, 'ts3native.log'), 'latin1'), ag }, valueMarks)
     : s.cmd === 'walk_target' // a routable Go Here target on the made lot, route-tested first (walk-target.ts)
     ? await walkTarget(args, { ag, log: l => console.log(`${stamp()} ${l}`), now: Date.now })
     : s.cmd === 'npc_ledger' ? await npcLedger(args, ag, join(ROOT, 'probe-out', 'npc-ledger'))
@@ -297,7 +303,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   // mutant: ["a lot FAIL under a missing venue reads hollow", "!res.rows?.some((x: any) => x.kind === 'FAIL')", "true"]
   const sweepHollow = s.cmd === 'clouded_sweep' && !res.rows?.some((x: any) => x.kind === 'FAIL');
   const walkHollow = (s.cmd === 'walk_target' || sweepHollow) && /^hollow: /.test(String(res.error));
-  if (!res.ok && !s.optional && !s.until) { if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
+  if (!res.ok && !s.optional && !s.until) { if (s.cmd === 'value_check' && /^hollow repro: /.test(String(res.error))) await bad(s, stepNo, `FAIL: ${res.error}`); else if (walkHollow) await bad(s, stepNo, `FAIL: hollow repro: ${String(res.error).slice(8)}`); else await bad(s, stepNo, 'FAIL: step failed'); }
   // "mustMatch": the answer must match (as profile-world.ts), e.g. a read-back of a value
   const onPoll = mustMatchOnPoll(s, args); // the until re-sends this step: mustMatch is checked on the answer that met it
   // otherwise the `left 0` race: re-read while the fill drains (mustMatchRetry, master 5d1037613)

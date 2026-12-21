@@ -127,7 +127,7 @@ namespace Ts3Fixes
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -140,7 +140,7 @@ namespace Ts3Fixes
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcQuitHold = false;
             CiUrnsWorldQuit();
-            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null;
+            sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
             AcWorldReset(); MrpWorldReset(); FlWorldReset(); sFlBornMarker.Clear();
         }
@@ -1883,7 +1883,7 @@ namespace Ts3Fixes
             string r;
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
             catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
-            if (sRcJob != null) { sRcJob = null; sRcJobAnswer = r; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
+            if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
             return true;
         }
 
@@ -2715,7 +2715,7 @@ namespace Ts3Fixes
         static void RcHand(string op, long firstUs)
         {
             sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
-            sRcJob = op; sRcJobAnswer = null;
+            sRcJob = op; sRcJobAnswer = null; sRcAnswers.Begin(op);
         }
 
         // ---- begin + poll (docs/370 §29) ----
@@ -2723,6 +2723,15 @@ namespace Ts3Fixes
         // (one sim-thread call, so every fact is read at one moment); "recloud-poll" answers "recloud: running ..." until then,
         // then the op's answer (kept until the next begin). A stall inside the op no longer costs the harness its reply.
         static string sRcJob, sRcJobAnswer;
+        static readonly JobAnswers sRcAnswers = new JobAnswers();
+        static void RcAnswer(string op, string r) { sRcJobAnswer = r; sRcAnswers.End(op, r); }
+        // a queue reads the answer of the op it handed, never the slot's last one (9580: another job had the slot since)
+        static string RcAnswerOf(string op)
+        {
+            string a = sRcAnswers.Of(op);
+            if (a != null && !ReferenceEquals(a, sRcJobAnswer)) PatchCounters()[kRcAnsKept]++;
+            return a;
+        }
         static long sRcT0, sRcRetryAt;
         static int sRcRetries;
 
@@ -2760,7 +2769,7 @@ namespace Ts3Fixes
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
             RcStage("done");
-            sRcJobAnswer = r;
+            RcAnswer(op, r);
         }
 
         // one RcStep slice of the drop; the step after the last slice runs the end checks and answers the op as the one-call drop did
@@ -2785,10 +2794,11 @@ namespace Ts3Fixes
                 r = RcSliceEnd(s, true);
             }
             catch (Exception x) { sRcSlice = null; sRcDamaged = true; RcDropThrew(s, x); FpoRelease(s.Id); r = "recloud: FAIL slice threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
+            string op = sRcJob;
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
             RcStage("done");
-            sRcJobAnswer = r;
+            RcAnswer(op, r);
         }
 
         static string RcRun(string op)
@@ -2969,7 +2979,7 @@ namespace Ts3Fixes
         static long sRcNpcT0, sRcHeldSince;
         // rc1219: every job owner (harness, trigger, ep-venue, save-complete) starts its job here, so the 60 s "in flight" retry window
         // of RcStep counts from this job, not from an older one (a stale sRcNpcT0 refused the first retry: queued-take-out lot=0 ms=193000)
-        static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job; sRcJobAnswer = null; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); }
+        static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job; sRcJobAnswer = null; sRcAnswers.Begin(job); sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); }
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()

@@ -761,3 +761,4 @@ tools/export-plugins.ts SLOW
 tools/selftest/icguard/run.ts PURE
 tools/harness/sweep-venues.ts PURE
 tools/harness/sweep-hhaway.ts PURE
+tools/selftest/slottake/run.ts PURE

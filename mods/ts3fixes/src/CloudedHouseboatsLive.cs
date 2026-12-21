@@ -98,8 +98,9 @@ namespace Ts3Fixes
             HsLiveStep();
             if (sHlOp != 0)
             {
-                if (sRcJob != null) return;
-                HbLog("cloudedhouseboats: live feed port=0x" + sHlOp.ToString("X16") + " answer " + (sRcJobAnswer ?? "recloud: out"));
+                string op = "recloud-unit:0x" + sHlOp.ToString("X16");
+                if (sRcJob == op) return;
+                HbLog("cloudedhouseboats: live feed port=0x" + sHlOp.ToString("X16") + " answer " + (RcAnswerOf(op) ?? "recloud: out"));
                 sHlOp = 0;
             }
             bool due;

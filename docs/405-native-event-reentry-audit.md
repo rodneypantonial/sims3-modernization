@@ -301,6 +301,8 @@ Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 
 - Tests: cloudinggates VEN truth tables for `EpQueue` (16 rows + negative kept), `EpHand` (16 rows + due edge) and `EpAfter` (wait / lost once / lost twice / free answers); 14 core mutants killed; shape checks: `RequiredHook` calls `EvrQueue` right after `RequiredOrig`, `CbStep` calls `EvrStep` before `ScStep` and `RcStep`.
 - Queue `tools/harness/queues/clouded-epvenue-recloud-1211.json` (NOT RUN, not armed): repro `clouded-epvenue-recloud-sv` (new game on Sunset Valley, Play, 90 s at normal speed). Pass: `ep-venue recloud queued=[1-9]`, `ep-venue recloud lot=0x7D6F001A00D62480 out`, at most one answer line for that lot (no loop), no `answer lost to`, switch read-backs, scriptErrorsMax 0, household untouched.
 
+- Changed 2026-12-19 (clouding-recloud-slot-1219, not run in game): the lost-answer rule above is replaced. The answer is kept per op (`JobAnswers`, `RcAnswerOf`) and every queue (ep-venue, save-complete, second pass, houseboats, stone, trigger) reads its own. A due ep-venue lot goes before the next second-pass lot (`SecondYields`, 60 s maximum per second-pass lot); the second pass runs in the venue lot's retry gap. Time a due venue lot waits behind another job is given back to its 60 s retry limit, 60 s at most (`GiveBack`). Counter 9580: answers read after another job had taken the slot. "answer lost to" now means a job that ended with no answer (world quit).
+
 ### 10.1 Static review (diff vs this section)
 - `EvrQueue` runs inside the `RequiredHook` try after `RequiredOrig()`; its own try logs a throw and never skips EA's placement.
 - `EvrStep` returns before any work while `sRcJob` holds our op; it never writes `sRcJob` while another op holds it (`EpHand` jobFree).
@@ -312,3 +314,15 @@ Switch `kCloudedEpVenueRecloud` (ON, clouding rule). Counters 6272 handed, 6273 
 - Central Park can be refused by `RcOut` (a household Sim near it on a new game): "stays in", counted 6274; correct, not a defect.
 - A harness op that reuses the exact string `recloud:0x7D6F001A00D62480` while ours runs is read as ours (same op, same answer).
 - The festival page-in right after the re-cloud costs one page-out + page-in on a new game.
+
+### 10.3 Forced slot collision, test only (2026-12-20, branch `bugfix/epvenue-slot-force-1220`, NOT RUN in game)
+- Design: agent step `slot_take` (`SlotTakeHandlers.cs`) begins the next listed lot through `RcHarness` each time a venue job has ended and the slot is free, so another job holds the slot when the owner reads its answer. Queue `recloud-slot-cand-1219-rerun2-1220`: control, fixed, pending-slot save, save matrix. A HOLLOW control stops its run, so the fixed arm is skipped.
+- Static review (diff read 2026-12-20): start-up only registers the command; the watcher task starts only when a repro calls the step, and ends after its lots, after `seconds`, or when a new call replaces it. It uses the normal `recloud:0x` op, so all re-cloud refusals still apply. No shipped code changes.
+- Pre-mortem: (1) the watcher polls once per `Sleep(1)`; if the owner reads its answer in the same step, no collision happens and the control is HOLLOW. (2) A refused lot is used up, so few usable lots also means HOLLOW. (3) The watcher may still be alive during the save of the pending-slot job and could be written into that harness save (not checked): on a save or load error there, suspect the watcher first. (4) It reads `sEvrJob` and `sRcJob` by reflection; a renamed field reads null and the step does nothing.
+
+### 10.4 slot_take picks lots at run time (bugfix/epvenue-repro-collide-1220, test tooling only, NOT RUN in game)
+
+Cause of the HOLLOW control slot-epvenue-control-rc1219d: the forced lots were household or pinned lots, so the taken job was refused or freed at once and the same venue lot never lost its answer twice (the line "stays in: answer lost to" needs two losses). `slot_take` now picks vacant lots outside the second-pass feed at run time, counts held takes per venue lot and answers a status read-back; the control repro checks `same >= 2` with a hollow reason. Queue recloud-slot-collide-1220 (control + fixed). Handoff docs/handoff/epvenue-repro-collide-1220.md.
+
+Pre-mortem: the status read-back could still show the same count below 2 when every candidate lot is refused; the repro then ends HOLLOW with the status reason (never PASS). The pending-slot save job is not in this queue.
+Static review: SlotTakeCore.cs/SlotTakeHandlers.cs read against CloudedBorn.cs EvrStep (sEvrLost retry, EpAfter second loss); reflection only, no new hook, no shipped code; selftest tools/selftest/slottake 9/9.

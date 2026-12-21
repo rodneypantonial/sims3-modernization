@@ -80,7 +80,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['an unreadable lot is skipped', /catch \(Exception\) \{ v = RecloudTriggerCore\.kSkip; \}/.test(rt)],
   ['camera seen: exception = seen', /try \{ return UfLotSeen\(lot\); \} catch \(Exception\) \{ return true; \}/.test(rt)],
   ['the job is the existing re-cloud op (frozen sliced page-out)', /RcBegin\("recloud:0x" \+ id\.ToString\("X16"\)\);/.test(rt)],
-  ['job answer read with SaveAllCore.After', /SaveAllCore\.After\(sRcJobAnswer, sRtFirst, now\)/.test(rt)],
+  ['job answer read with SaveAllCore.After', /SaveAllCore\.After\(own, sRtFirst, now\)/.test(rt)],
   ['harness ops mark the quiet time (not recloud-auto)', /if \(!op\.StartsWith\("recloud-auto:"\)\) sRtHarnessAt = CbNowUs\(\);/.test(rcl)],
   ['harness dispatch', /if \(op\.StartsWith\("recloud-auto:"\)\) return RtHarness\(op\.Substring\(13\)\);/.test(rcl)],
   ['world load resets the clocks', /sRcNative = -1;\s*\n\s*CbWarpWorldReset\(\);[^\n]*\n\s*RtReset\(\);/.test(rcl)],

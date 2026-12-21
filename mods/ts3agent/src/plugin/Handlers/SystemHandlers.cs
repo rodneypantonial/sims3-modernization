@@ -45,6 +45,7 @@ namespace Ts3Agent
             RegisterServiceLeaveLive(); // ServiceLeaveLiveHandlers.cs, repro service-leave-reset live arms (docs/357 §4)
             RegisterHouseboatLegRepro(); // HouseboatLegReproHandlers.cs, docs/853 §2-§3
             RegisterBoatRoamRepro(); // BoatRoamReproHandlers.cs, docs/853 §4
+            RegisterSlotTake(); // SlotTakeHandlers.cs (test-only)
             RegisterDishCensus(); // DishCensusHandlers.cs, docs/652
             RegisterBuskEgg(); // BuskEggHandlers.cs, docs/375 section 6 (TEST-ONLY busker + egg diag)
             RegisterPetRepro(); // PetReproHandlers.cs, docs/656 §6

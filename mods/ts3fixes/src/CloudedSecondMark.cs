@@ -30,7 +30,8 @@ namespace Ts3Fixes
         static readonly List<ulong> sCb2Feed = new List<ulong>();
         static ulong sCb2FeedLot;
 
-        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2FeedLot = 0; }
+        static void Cb2Reset() { sCb2Defer.Clear(); sCb2Pending = false; sCb2Epoch = -1; sCb2DueAt = 0; sCb2EpKeep = null; sCb2Feed.Clear(); sCb2FeedLot = 0; sCb2YieldAt = 0; }
+        static long sCb2YieldAt;   // first step back for a due ep-venue lot, 0 = none
 
         // pass 1, a lot the household rule deferred: travel-home kinds never come back (§167), the rest is read as the mark reads
         static void Cb2Defer(Lot lot, Dictionary<ulong, bool> markSp)
@@ -176,8 +177,9 @@ namespace Ts3Fixes
             if (sCb2Epoch != sCbEpoch) { sCb2Feed.Clear(); sCb2FeedLot = 0; return; }   // the world quit: candidates belong to another load
             if (sCb2FeedLot != 0)
             {
-                if (sRcJob != null) return;
-                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (sRcJobAnswer ?? "recloud: out"));
+                string op = "recloud:0x" + sCb2FeedLot.ToString("X16");
+                if (sRcJob == op) return;
+                CbDiag("cloudedborn: born-second-pass recloud lot=0x" + sCb2FeedLot.ToString("X16") + " answer " + (RcAnswerOf(op) ?? "recloud: out"));
                 sRcKeepWant.Remove(sCb2FeedLot);
                 sCb2FeedLot = 0;
                 if (sCb2Feed.Count == 0) { CbDiag("cloudedborn: born-second-pass feed done"); return; }
@@ -190,6 +192,9 @@ namespace Ts3Fixes
             }
             catch (Exception) { due = false; }
             if (!due) return;
+            long now = CbNowUs();
+            if (CloudedReentryCore.SecondYields(sEvrQueue.Count > 0, sEvrDue, sCb2YieldAt, now)) { if (sCb2YieldAt == 0) sCb2YieldAt = now; return; }
+            sCb2YieldAt = 0;
             ulong id = sCb2Feed[0];
             sCb2Feed.RemoveAt(0);
             string r = RcHarness("recloud:0x" + id.ToString("X16"));

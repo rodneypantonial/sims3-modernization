@@ -319,6 +319,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/savestackglue/run.ts': CSC,
   'tools/selftest/walkhand/run.ts': CSC,
   'tools/selftest/eggstate/run.ts': CSC,
+  'tools/selftest/slottake/run.ts': CSC,
   'tools/selftest/screenfit/run.ts': CSC,
   'tools/selftest/seasonimposter/run.ts': CSC,
   'tools/selftest/compaction/run.ts': CSC,

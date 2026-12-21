@@ -13,7 +13,12 @@ namespace Ts3Fixes
     // mutant: ["handed during a save","jobFree && !saving && nowUs","jobFree && nowUs"]
     // mutant: ["retry gap ignored","!saving && nowUs >= dueUs","!saving"]
     // mutant: ["lost answer handed for ever","return lostOnce ? 1 : 2;","return 2;"]
-    // mutant: ["our running op not waited for","if (busy && ours) return 3;",""]
+    // mutant: ["our running op not waited for","if (ours) return 3;",""]
+    // mutant: ["second pass never steps back","return venueQueued && nowUs >= dueUs &&","return false &&"]
+    // mutant: ["second pass waits in the retry gap","venueQueued && nowUs >= dueUs &&","venueQueued &&"]
+    // mutant: ["second pass starves","(sinceUs == 0 || nowUs - sinceUs < kYieldMaxUs)","true"]
+    // mutant: ["given back without a maximum","return behind < left ? behind : left;","return behind;"]
+    // mutant: ["old answer read after a new begin","{ m.Remove(op); }","{ }"]
     public static class CloudedReentryCore
     {
         public const string kDestroySrc = "ourdestroy";
@@ -28,14 +33,41 @@ namespace Ts3Fixes
         // hand the next queued lot to the re-cloud job: live mode, job free, no save, its retry gap over
         public static bool EpHand(bool live, bool jobFree, bool saving, long dueUs, long nowUs) { return live && jobFree && !saving && nowUs >= dueUs; }
         // after the hand (sRcJob is shared with the save-complete / second-pass feeds, lane B's trigger and harness ops):
-        // 3 wait (our op still runs), 0 out, 1 stays in, 2 hand again. Another job holding sRcJob means ours ended and its answer
-        // was lost: the lot's state decides, else one more hand (never dropped unseen, never a loop). answerAfter = SaveAllCore.After.
-        public static int EpAfter(bool busy, bool ours, bool lotOut, bool lostOnce, int answerAfter)
+        // 3 wait (our op still runs), 0 out, 1 stays in, 2 hand again. Our answer is kept per op (JobAnswers); a job that ended
+        // with none (world quit): the lot's state decides, else one more hand (never dropped unseen, never a loop). answerAfter = SaveAllCore.After.
+        public static int EpAfter(bool ours, bool lotOut, bool answered, bool lostOnce, int answerAfter)
         {
-            if (busy && ours) return 3;
+            if (ours) return 3;
             if (lotOut) return 0;
-            if (busy) return lostOnce ? 1 : 2;
+            if (!answered) return lostOnce ? 1 : 2;
             return answerAfter;
         }
+
+        // a due ep-venue lot goes before the next second-pass lot; during its retry gap the second pass runs, and it never
+        // steps back longer than kYieldMaxUs (sinceUs = its first step back for this lot, 0 = none yet)
+        public const long kYieldMaxUs = 60000000L;
+        public static bool SecondYields(bool venueQueued, long dueUs, long sinceUs, long nowUs)
+        {
+            return venueQueued && nowUs >= dueUs && (sinceUs == 0 || nowUs - sinceUs < kYieldMaxUs);
+        }
+
+        // time a due lot waited behind another job is given back to its retry limit, kYieldMaxUs in all per lot
+        public static long GiveBack(long dueUs, long givenUs, long nowUs)
+        {
+            if (dueUs <= 0 || nowUs <= dueUs) return 0;
+            long left = kYieldMaxUs - givenUs, behind = nowUs - dueUs;
+            return behind < left ? behind : left;
+        }
+    }
+
+    // the last answer of each re-cloud op, for the queue that handed it: the job slot is shared, so the next job may begin before
+    // the owner looks. One entry per op string (one per lot); the same op's next begin drops it, a world change drops all.
+    public sealed class JobAnswers
+    {
+        readonly System.Collections.Generic.Dictionary<string, string> m = new System.Collections.Generic.Dictionary<string, string>();
+        public void Begin(string op) { m.Remove(op); }
+        public void End(string op, string answer) { if (op != null && answer != null) m[op] = answer; }
+        public string Of(string op) { string a; return op != null && m.TryGetValue(op, out a) ? a : null; }
+        public void Clear() { m.Clear(); }
     }
 }

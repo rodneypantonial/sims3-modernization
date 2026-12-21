@@ -569,7 +569,8 @@ namespace Ts3Fixes
         {
             ulong id = sRtPending; sRtPending = 0; sRtFresh = null;
             long now = CbNowUs();
-            int a = SaveAllCore.After(sRcJobAnswer, sRtFirst, now);
+            string own = RcAnswerOf("recloud:0x" + id.ToString("X16"));
+            int a = SaveAllCore.After(own, sRtFirst, now);
             int[] c = PatchCounters();
             string outs = "";
             if (a == 0)
@@ -582,7 +583,7 @@ namespace Ts3Fixes
                 outs = " home=" + (l.Home ? 1 : 0) + " n=" + l.N + " hour=" + RecloudTriggerCore.InHour(l.Outs, now);
             }
             else { c[kRt + 3]++; sRtCoolUntil[id] = now + (long)(RecloudTriggerCore.CooldownS(a) * 1e6); }
-            string ans = sRcJobAnswer ?? "none";
+            string ans = own ?? "none";
             RtSumAdd(a == 0 ? null : ans, id);
             sRtLast = "lot=0x" + id.ToString("X16") + " " + (a == 0 ? "out" : a == 2 ? "retry" : "stays") + outs + " answer=" + (ans.Length > 160 ? ans.Substring(0, 160) : ans) + (a == 0 ? RtDistText() : "");
             DiagLine("recloud-auto: " + sRtLast);
