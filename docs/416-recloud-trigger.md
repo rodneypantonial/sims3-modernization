@@ -86,6 +86,28 @@ own op). Born-second-pass and agent `recloud:` ops treated every NPC routing wit
 - Tests: tools/selftest/recloudtrigger/run.ts shape check + 3 mutants (scan throw passes, missing Sim passes, other ops ask the stale check);
   householdexempt sites.json pin updated. Queue clouding-gap2-rerun14-faraway-1221.
 
+## 8c. Wait for cancelled routes inside the try (2026-12-21, branch bugfix/gap2-faraway15-1221, NOT RUN)
+gap2-far-away rerun14 [line verified in its log, mechanism inferred from the code]: `lot-limit: queued-take-out lot=0x6C11001AF257C5D0
+ms=67607 limit-ms=60000 end=refused`. Each retry of a born-second-pass take-out repeats the ~10 s sliced walk, meets another passing NPC,
+cancels it and answers "route cancel in flight (retry)", so 60 s hold about 5 tries.
+- `RcOutIter`, sliced walk only: after such an answer the op steps on (`yield return false`) until the cancelled Sims stopped
+  (`RcRoutersLeft`), at most 2 s (`RecloudCore.RouteWaitStep`, `kRtCeilingUs`). All stopped: `RcStale`, `RcObjectsRefusal`, go on.
+  Past 2 s a near Sim passes unless its route crosses the lot; a reach, crossing or unreadable Sim left = the retry of before.
+- Switch `cloudedrecloudroutewait` (`kCloudedRecloudRouteWait`), default ON; off = the whole block is skipped. Counters 9668 waits, 9669
+  cleared, 9670 ended in a retry. Log `recloud route-wait lot= sims= left= ms= end=go|retry`.
+- Static review: no new cancel, teleport, fade, fake or save change; household and unknown-scope routers refuse in `RcRouteClear` before
+  this block. `sRcOp` is restored in `finally`. The one-call path (no `sw`) never enters it. The 60 s limit and the allow rule are unchanged.
+- Pre-mortem:
+  - A Sim starts routing to the lot during the wait: not in `sRcRouters`; the commit's `RcStale` and `RtNpcHold` (fresh scan of all Sims)
+    refuse, the lot stays loaded.
+  - The world changes during the wait: `RcStale` runs again before the op goes on.
+  - The freeze cap (`FrozenPageOutCore.kCapUs`, 30 s): walk ~10 s plus 2 s stays under it; a walk near 28 s would now be cancelled.
+  - The NPC gets a new route at once from its situation: it still counts as left, the op ends in the old retry after 2 s (9670 counts it).
+  - 60 s can still run out when a reach Sim blocks every try: the end is a refusal, the lot stays loaded.
+- Tests: tools/selftest/recloud (`RouteWaitStep` cases, 5 mutants; 203 of 203 caught), recloudtrigger (shape checks, 184 mutants, 0
+  survived), householdexempt (591 sites, 139 of 139). The "docs/399 S2 off path" check counts 9 `if (stepped` texts since 7452da07f, where the
+  10th became `CloudedCore.RecloudSlicedWalk(stepped, ..)`; it pins that call as well. Queue clouding-gap2-rerun15-faraway-1221.
+
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are
 only anchors; no household Sim is touched by the trigger itself.
