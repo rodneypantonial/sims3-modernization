@@ -535,7 +535,7 @@ namespace Ts3Fixes
         {
             EtcWorldQuit();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
-            RcWorldQuit(); VgReset(); ScReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
+            RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
@@ -548,6 +548,7 @@ namespace Ts3Fixes
             CarryReset();   // docs/1001
             CaReset();   // docs/391 MP-1
             StoneReset();   // docs/924 §4 stone pin
+            Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405 §10.1: second-pass feed (lot ids, due times), twin-slot baselines, movie-set parents end with their world (were reset only at a new game's mark)
             if (!CbLive()) return;
             CslArm();
             CdQuit();
@@ -606,7 +607,7 @@ namespace Ts3Fixes
             // after our B4 page-in's native half but before its script init, so 223 old objects stayed beside the new venue. A
             // new game's candidate targets stay loaded (vanilla); only narrows what we cloud. Unknown targets: old B4 path.
             List<ulong> epKeep = null; int epKept = 0;
-            sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrPlacing = false; sEvrJob = null; sEvrLost = false;   // docs/405 §10: this load only
+            EvrReset();   // docs/405 §10: this load only
             try { int rows; int[] vt; if (InWorldSubState.ShouldPlaceRequiredEPVenues()) { epKeep = CbEpTargetList("ep venue mark", out rows, out vt); sEvrPlacing = epKeep != null; } }
             catch (Exception x) { ShortcutLog("cloudedborn: ep venue mark threw " + x.GetType().Name); }
             foreach (Lot lot in LotManager.AllLots)
@@ -2526,6 +2527,9 @@ namespace Ts3Fixes
         static ulong sEvrRunning;
         static bool sEvrPlacing;   // the mark ran on a load where EA places its required venues (new game, its own gate)
         static long sEvrFirst, sEvrDue, sEvrGiven;
+        // lotlimit-takeout-1220: also at world quit; CbMark runs only on a new game's first mark, so a save load kept the last world's
+        // handed lot and its first-try time (queued-take-out lot=0x7D6F001A00D62480 ms=84234 on the first "in flight" answer after a reload)
+        static void EvrReset() { sEvrKept.Clear(); sEvrQueue.Clear(); sEvrRunning = 0; sEvrDue = 0; sEvrFirst = 0; sEvrGiven = 0; sEvrPlacing = false; sEvrJob = null; sEvrLost = false; }
         static void EvrQueue()
         {
             if (!CloudedReentryCore.EpQueue(Instantiator.kCloudedEpVenueRecloud, sEvrPlacing, true, sEvrKept.Count)) return;

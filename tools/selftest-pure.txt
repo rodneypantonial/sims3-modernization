@@ -55,6 +55,7 @@ tools/harness/session-reuse.ts
 tools/harness/snap-report.ts
 tools/harness/snapshot-worlds.ts
 tools/harness/stove-repeat-core.ts
+tools/harness/meteor-target-core.ts
 tools/harness/verify-verdicts.ts
 tools/hook-sites.ts
 tools/indirect-live-vs-static.ts
@@ -759,6 +760,7 @@ tools/harness/mutation-store.ts TIMING
 tools/export-plugins.ts SLOW
 .claude/hooks/config.ts PURE
 tools/selftest/icguard/run.ts PURE
+tools/selftest/worldquitreset/run.ts PURE
 tools/harness/sweep-venues.ts PURE
 tools/harness/sweep-hhaway.ts PURE
 tools/selftest/slottake/run.ts PURE

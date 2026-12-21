@@ -371499,6 +371499,374 @@
     }
   },
   {
+    "id": "meteor-lot-sv",
+    "bug": "docs/380 S6 (kCloudedMeteorSkip) + docs/1036: the random meteor lot draw skips born lots; test-only meteor_lot narrows the draw to one safe loaded lot + born decoys",
+    "fix": "ts3fixes CloudedSpawnerSweep.cs SwHooks.MeteorHook (kCloudedMeteorSkip)",
+    "save": "menu",
+    "note": "TEST ONLY, never in a shipping package, NOT RUN. Throwaway game, never save. NO IMPACT: the meteor is destroyed in the same call that made it (zero ticks; first lightning >= 3 sim min). The blast spread is unbounded (placement radius 10,000,000, lightning/rock/fire spots re-draw with no distance check), so no landing is ever allowed. This proves the random lot DRAW (counter 6014 +1, the hook's own log line names the safe lot, no decoy), not the landing. Off arm: a decoy can be drawn, so the test can fail. Needs EP11.",
+    "expect": "PASS on = counter 6014 moved by 1, hook-call draw = the safe lot, no decoy drawn, meteor destroyed early. Off arm: PASS off arm drew a decoy. Landing is not tested.",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "progress": {
+            "cmd": "game_state",
+            "maxS": 300
+          }
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "game_state",
+            "maxS": 270
+          }
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "progress": {
+            "cmd": "game_state",
+            "maxS": 300
+          }
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "progress": {
+            "cmd": "game_state",
+            "maxS": 300
+          }
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "progress": {
+            "cmd": "game_state",
+            "maxS": 270
+          }
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "the hook runs on the sim thread"
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "pick"
+        },
+        "mustMatch": "\"target\":\"0x[0-9A-F]{16}\"",
+        "hollow": "pick: no safe loaded lot or no born decoy lot",
+        "keep": {
+          "target": "target"
+        },
+        "waitS": 1,
+        "note": "read only: target = a safe loaded lot with no household and no Sim; decoys = born lots with the same checks. Hollow answers never retried on a looser rule"
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "fire",
+          "lot": "{{target}}",
+          "decoys": 8,
+          "switch": "on"
+        },
+        "timeoutS": 30,
+        "waitS": 1,
+        "mustMatch": "\"verdict\":\"(PASS|HOLLOW [^\"]*)\"",
+        "note": "switch ON: EA SpawnMeteorShowerOnRandomLot -> hook -> narrowed draw; PASS = hook-call draw returned the target, no decoy, counter 6014 +1, meteor destroyed < 1 sim min after creation (first lightning is >= 3). no-impact: the meteor is destroyed in the same call. Tests the random lot draw only, NOT the landing (blast spread unbounded)."
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "status"
+        },
+        "waitS": 1,
+        "mustMatch": "\"verdict\":\"PASS\"",
+        "hollow": "on arm not proven: target unsafe at fire, filter not live, hook draw not reached, no counter rise or no lot drawn",
+        "note": "a HOLLOW verdict of the on-arm fire is a hollow repro, a FAIL verdict already stopped the repro above"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$"
+        },
+        "mustMatch": "^log_match: (?!none$)",
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "^ts3fixes: cloudedborn: meteor draw loaded-only lot={{target}} n=[1-9][0-9]*$"
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^log_match: (?!none$)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "hook log line not in ts3native.log (draw passed, log channel lost it)"
+        },
+        "note": "the hook's own log line names the target lot: proves the narrowed draw is live at the hook's call (not only at the agent probe)"
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "fire",
+          "lot": "{{target}}",
+          "decoys": 8,
+          "switch": "off"
+        },
+        "timeoutS": 30,
+        "waitS": 1,
+        "mustMatch": "\"verdict\":\"PASS off arm drew a decoy\"",
+        "until": {
+          "cmd": "meteor_lot",
+          "args": {
+            "op": "fire",
+            "lot": "{{target}}",
+            "decoys": 8,
+            "switch": "off"
+          },
+          "all": [
+            {
+              "path": "verdict",
+              "equals": "PASS off arm drew a decoy"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 60,
+          "failOn": "failed",
+          "hollow": "no decoy drawn in 20 off-arm fires (8/9 each): the switch is not off or the set is wrong"
+        },
+        "note": "OFF arm (kCloudedMeteorSkip off for the call only): EA draws among target + decoys, a decoy should come up (8/9 per fire; the until re-fires every 3 s up to 60 s). Shows the test can fail. no-impact: the meteor is destroyed in the same call. Tests the random lot draw only, NOT the landing (blast spread unbounded)."
+      },
+      {
+        "cmd": "meteor_lot",
+        "args": {
+          "op": "status"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=.*\"failed\":false)(?=.*\"survivor\":false)(?=.*\"restore_fail\":\"\")",
+        "note": "last check: no survivor, no failed restore (a survivor or failed restore is a FAIL; the agent pauses the game, the job ends without a save)"
+      }
+    ],
+    "regexCases": {
+      "\"verdict\":\"(PASS|HOLLOW [^\"]*)\"": {
+        "match": [
+          "{\"verdict\":\"HOLLOW no counter rise\"}",
+          "{\"verdict\":\"PASS\"}"
+        ],
+        "noMatch": [
+          "{\"verdict\":\"FAIL decoy drawn with the switch on\"}"
+        ]
+      },
+      "^(?=.*\"failed\":false)(?=.*\"survivor\":false)(?=.*\"restore_fail\":\"\")": {
+        "match": [
+          "{\"state\":\"done\",\"failed\":false,\"survivor\":false,\"restore_fail\":\"\",\"spawn_error\":\"\"}",
+          "{\"decoys\":5,\"survivor\":false,\"failed\":false,\"x\":1,\"restore_fail\":\"\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"failed\",\"failed\":true,\"survivor\":true,\"restore_fail\":\"\"}",
+          "{\"state\":\"failed\",\"failed\":true,\"survivor\":false,\"restore_fail\":\"method;\"}"
+        ]
+      },
+      "\"target\":\"0x[0-9A-F]{16}\"": {
+        "match": [
+          "{\"state\":\"x\",\"target\":\"0x0E0C00AB12345678\"}"
+        ],
+        "noMatch": [
+          "{\"target\":\"\"}",
+          "{\"hollow\":\"hollow: no safe loaded lot\"}"
+        ]
+      },
+      "\"verdict\":\"PASS\"": {
+        "match": [
+          "\"verdict\":\"PASS\",\"evidence\""
+        ],
+        "noMatch": [
+          "\"verdict\":\"HOLLOW pick\""
+        ]
+      },
+      "\"verdict\":\"PASS off arm drew a decoy\"": {
+        "match": [
+          "\"verdict\":\"PASS off arm drew a decoy\""
+        ],
+        "noMatch": [
+          "\"verdict\":\"NOTE off arm drew target\""
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: hold left [1-9]": {
+        "match": [
+          "cloudedborn: hold left 9"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 0"
+        ]
+      },
+      "^log_match: (?!none$)": {
+        "match": [
+          "log_match: ts3fixes: clouded-catchup: lot=0x0E0C00AB12345678 mechanisms=Plant.EvaluatePlantGrowth:4 dt=48.0h"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
     "id": "clouded-sweep-rh-gap",
     "bug": "docs/370 sec. 77 clouded sweep: every clouded lot of Roaring Heights paged in, re-clouded and paged in again in one session (replaces ~61 separate clouded-* launches per world)",
     "fix": "clouded (Clouded.Born + kCloudedRecloud and the integ switch set)",

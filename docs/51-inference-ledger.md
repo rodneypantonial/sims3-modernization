@@ -10588,3 +10588,15 @@ docs/370 §237 (PROPOSED). F1 to F9 are named in `mods/ts3fixes/src/CloudedVenue
 | I-868-17 | handoff duet-read3-4c | An idle bus is released only by a Sim leaving it, else at the next pickup | code read; the posture-reset trigger is open | the save/load bus check in I-868-14 | n/a | n/a | verified (code), open (trigger) |
 | I-1024-1 | docs/1024 §3 | An ordered activity keeps level UserDirected or the UserDirected flag for its whole life, continuations included | decompile: PieMenu, UpdateLoop, SetAsContinuation, InteractionUtil.CreateInstance | none (read) | n/a | n/a | verified |
 | I-1024-2 | docs/1024 §3 | No ordered novel, invention or other long activity continues through a child with a hard-coded Autonomous level and no continuation push | shared rules read, these classes not read one by one | ordered novel and invention past 12 sim-h, npcstallend on | 4101 counts, log `kept (ordered)` | log `ended` | open (inferred) |
+
+## 869. Meteor on a chosen lot (docs/1036)
+
+Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.cs`, `LotManager.cs`, `FireManager.cs`; `CloudedSpawnerSweep.cs`, agent `PatchHandlers.cs`.
+
+| I-1036-1 | docs/1036 §2, §5 | Good-location search can move the meteor off the drawn lot, but rarely so far that 40 m clearance is too small | streets and sidewalks are allowed in the search flags; the native search radius was not read | log drawn spot, real position and rock positions in the first runs | shift below 15 m | larger shift: raise the clearance | inferred |
+| I-1036-2 | docs/1036 §4 | A `SwapMethod` of `LotManager.SelectRandomLot` at agent load reaches our meteor hook's call | the swap copies the method header; callers compiled before the swap were not checked | probe draws, then drawn lot in the set | always in the set | a lot outside the set: refuse and destroy | inferred |
+| I-1036-3 | docs/1036 §5 | Rocks, burnt tiles, broken and charred objects and Singed buffs from a meteor persist in a save | ordinary object, tile and buff state; only the alarm type and the meteor's own export were read | save and reload a throwaway game after an impact | all still there | some gone | inferred |
+| V-1036-1 | docs/1036 §9 | Placement search radius is 10,000,000 and nothing lowers it; lightning, rock and fire spots re-draw with no distance check | REA read of the 1.67 DLLs (`FindGoodLocationParams` ctor, `GetRandomPositionInBlastZone`); the native cap is unread | - | - | - | verified |
+| V-1036-2 | docs/1036 §9 | Only `RandomMeteorShowerCallback` calls the random lot draw; other trigger paths never draw a lot | REA callers of `SpawnMeteorShowerOnRandomLot` | - | - | - | verified |
+| V-1036-3 | docs/1036 §4 | First lightning is 3 to 6 sim min after `StartAlarm`, which runs inside `TriggerMeteorShowerEvent` | `MeteorShower.cs:295`, `kMeteorShowerMinLightningTime = 3` | - | - | - | verified |
+| V-1036-4 | docs/1036 §9 | I-1036-1 (shift below 15 m, 40 m clearance enough) is refuted: the spread is unbounded | V-1036-1 | - | - | - | verified |
