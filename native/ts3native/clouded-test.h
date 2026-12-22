@@ -1116,6 +1116,43 @@ static void TestClouded() {
         g_clOut.pkg = pkg0, g_clInPageIn = mark;
         ClLmDrop(), CL_WM_PP = rpp;
     }
+    {  // a ledger that cannot be read is never written anew, and does not read as "never had born lots"
+        wchar_t root0[MAX_PATH], tmp[MAX_PATH], lf[MAX_PATH], dir[MAX_PATH], man[MAX_PATH];
+        char world0[sizeof g_clWorld];
+        const ClU64 guid0 = g_clGuid, ticks0 = g_clTicks;
+        const bool live0 = g_clLive, dr0 = g_clDrWorld;
+        const int set0 = g_clSetN, def0 = g_clDefN;
+        wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld);
+        GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clledger-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+        strcpy_s(g_clWorld, "Ledger Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true, g_clSetN = g_clDefN = 0;
+        _snwprintf_s(lf, MAX_PATH, _TRUNCATE, L"%sledger.txt", tmp);
+        assert(ClDir(dir));
+        _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
+        DeleteFileW(lf), DeleteFileW(man);
+        DWORD err = 1;
+        assert(!ClLedger(false, &err) && !err && ClOpenImpl() == 0 && ClManifestWrite() == 0);  // no ledger: never had born lots
+        assert(GetFileAttributesW(man) == INVALID_FILE_ATTRIBUTES);
+        HANDLE h = CreateFileW(lf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);  // held without sharing
+        const char old[] = "Other.world 0000000000000001\n";
+        DWORD put = 0;
+        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, old, sizeof old - 1, &put, NULL));
+        assert(ClLedger(true, &err) && err == ERROR_SHARING_VIOLATION && ClOpenImpl() == -2);
+        assert(ClManifestWrite() == 0 && GetFileAttributesW(man) != INVALID_FILE_ATTRIBUTES);  // unknown: the 0-lot manifest is written
+        CloseHandle(h);
+        DWORD n = 0;
+        u8* p = ClReadAll(lf, &n, &err);
+        assert(p && !err && n == sizeof old - 1 && !memcmp(p, old, n)), free(p);  // the old lines are still there
+        assert(!ClLedger(true, &err) && !err && ClLedger(false, &err) && !err);   // readable again: the line is added
+        p = ClReadAll(lf, &n);
+        assert(p && n > sizeof old - 1 && !memcmp(p, old, sizeof old - 1)), free(p);
+        CoDrain("ledger test");
+        h = CreateFileW(lf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL), CloseHandle(h);
+        assert(!ClReadAll(lf, &n, &err) && !err && !ClLedger(true, &err) && ClLedger(false, &err) && !err);  // an empty file is written
+        CoDrain("ledger test");
+        DeleteFileW(lf), DeleteFileW(man);
+        wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0);
+        g_clGuid = guid0, g_clTicks = ticks0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = set0, g_clDefN = def0;
+    }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
         g_clSet[1].flags |= CL_PAGED, g_clSet[1].ext = 0;

@@ -98,6 +98,8 @@ typedef void* ClP;
 // mutant: ["a load starts inside an open page-out", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClSlInFlight();"]
 // mutant: ["a page with a failed write is used", "if (ctxOk) return 0;", "return 0;"]
 // mutant: ["the refused page stays on disk", "DeleteFileW(temp);", ""]
+// mutant: ["an unreadable ledger is written anew", "u8* p = ClReadAll(f, &n, err);", "u8* p = ClReadAll(f, &n);"]
+// mutant: ["an unreadable ledger reads as no born lots", "return has || e;", "return has;"]
 // mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
 // mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
 // mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
@@ -522,16 +524,23 @@ static DWORD CoNameHash(DWORD h, const wchar_t* s) {  // FNV-1a over a file name
     for (; *s; s++) h = (h ^ (DWORD)*s) * 16777619u;
     return (h ^ '|') * 16777619u;
 }
-static u8* ClReadAll(const wchar_t* path, DWORD* len) {
+// err: 0 = read, empty or no such file (a caller may write it anew); else why the content is unknown
+static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     *len = 0;
+    if (err) *err = 0;
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | (g_coThread ? FILE_SHARE_WRITE | FILE_SHARE_DELETE : 0), NULL, OPEN_EXISTING, 0, NULL);
-    if (f == INVALID_HANDLE_VALUE) return NULL;
+    if (f == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        if (err && e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) *err = e;
+        return NULL;
+    }
     const DWORD n = GetFileSize(f, NULL);
     DWORD got = 0;
     u8* p = n && n < 0x1000000 ? (u8*)malloc(n) : NULL;
     if (p && (!ReadFile(f, p, n, &got, NULL) || got != n)) free(p), p = NULL;
     CloseHandle(f);
     if (p) *len = n;
+    else if (err && n) *err = ERROR_READ_FAULT;
     return p;
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
@@ -606,12 +615,18 @@ static bool ClDir(wchar_t* dir) {  // lw\clouded\<world key>\<guid>
     _snwprintf_s(t, 40, _TRUNCATE, L"\\%016I64x", g_clGuid), wcscat_s(dir, MAX_PATH, t), CreateDirectoryW(dir, NULL);
     return true;
 }
-// `name` under lw\clouded\: true when it holds `line` (whole line); with add, appends it when missing and the file is under max
-static bool ClFileLine(const wchar_t* name, const char* line, bool add, DWORD max) {
+// `name` under lw\clouded\: true when it holds `line` (whole line); with add, appends it when missing and the file is under max.
+// A file that cannot be read is never written (its lines would be lost): *err says why, the answer is false
+static bool ClFileLine(const wchar_t* name, const char* line, bool add, DWORD max, DWORD* err) {
     wchar_t f[MAX_PATH];
+    *err = 0;
     if (!ClRoot() || _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s%s", g_clRoot, name) < 0) return false;
     DWORD n = 0;
-    u8* p = ClReadAll(f, &n);
+    u8* p = ClReadAll(f, &n, err);
+    if (*err) {
+        if (add) Log("clouded: ERROR %S not readable (error %lu): left as it is, line not added", name, *err);
+        return false;
+    }
     const bool has = p && ClLedgerHas((const char*)p, n, line);
     if (add && !has && n < max) {
         const size_t l = strlen(line);
@@ -626,11 +641,16 @@ static bool ClFileLine(const wchar_t* name, const char* line, bool add, DWORD ma
     free(p);
     return has;
 }
-static bool ClLedger(bool add) {  // lw\clouded\ledger.txt "<world key> <guid>": this game and world had manifests
+// lw\clouded\ledger.txt "<world key> <guid>": this game and world had manifests. True too when the ledger cannot be read (*err set):
+// "never had born lots" must not be the answer then
+static bool ClLedger(bool add, DWORD* err = NULL) {
     char wk[128], line[200];
+    DWORD e = 0;
     ClKey(g_clWorld, wk, sizeof wk);
     _snprintf_s(line, sizeof line, _TRUNCATE, "%s %016I64x", wk, g_clGuid);
-    return ClFileLine(L"ledger.txt", line, add, 0xFFFFFFFFu);
+    const bool has = ClFileLine(L"ledger.txt", line, add, 0xFFFFFFFFu, &e);
+    if (err) *err = e;
+    return has || e;
 }
 // docs/370 §49 seen line: printable ASCII only (no line break), at most cap-1 chars; returns the length (0 = nothing to write)
 static size_t ClSeenLine(const char* in, char* out, size_t cap) {
@@ -2641,8 +2661,10 @@ static int ClOpenImpl() {
         FindClose(h);
     }
     if (!any) {
-        if (!ClLedger(false)) return 0;  // never had born lots
-        Log("clouded: born pages-missing: the ledger lists this game and world, its manifest folder is empty");
+        DWORD err = 0;
+        if (!ClLedger(false, &err)) return 0;  // never had born lots
+        if (err) Log("clouded: born pages-missing: ledger not readable (error %lu) and the manifest folder is empty: lots of this save may be missing", err);
+        else Log("clouded: born pages-missing: the ledger lists this game and world, its manifest folder is empty");
         return -2;
     }
     const ClU64 use = ClUse(g_clTicks, exact, best, newest);
@@ -3139,7 +3161,8 @@ static int __cdecl ClIcSeen(const void* line) {
     ClStr(line, raw, sizeof raw);
     if (!ClSeenLine(raw, s, sizeof s)) return 0;
     __try {
-        return ClFileLine(L"clouded-create-seen.txt", s, true, 256 * 1024) ? 0 : 1;
+        DWORD err = 0;
+        return ClFileLine(L"clouded-create-seen.txt", s, true, 256 * 1024, &err) ? 0 : 1;
     } __except (ClFault(GetExceptionInformation())) {
     }
     return -1;
