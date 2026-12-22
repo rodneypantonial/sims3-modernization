@@ -29,3 +29,19 @@ CloudedRecloud.cs, CloudedBorn.cs (CbWorldQuit line) are near bugfix/save-audit-
 
 ## Background runs
 None alive.
+
+## F5: sidecar check (static read of 8cdf506425, no game run) - open, low priority
+Nothing built. This is the only record.
+- [verified] On an async save, FarSaveDone and StoneSidecarSave (called at DisposeSpread.cs:201-204) commit before EA writes: EA's async path (OptionsModel.cs:511-523) queues a task and returns true. Sync saves commit after the write result. Travel saves skip SaveHook, so neither sidecar is committed.
+- [verified] Neither sidecar holds Sims or objects. The far file gives back only a seed, and FscCheck (farsidecar.cpp) detects a stale block. The stone line holds only a lot id and has no mismatch check.
+- [inferred] After a failed async save, or an async Save As followed by loading the old save, a stone that changed lots since then can page in the wrong lot, and EA may spawn a duplicate stone.
+- [verified] Far needs kFarObj, kFarObjLot or kFarObjLotShadow plus [Far] Sidecar=1, all off by default. Stone needs kCloudedBorn and [UserDiag]. One async caller found: NRaas Traveler's Save As before travel (Traveler.cs:239), when its prompt is on.
+- [inferred] v0.3.6 not affected: rc4 and master lack the calls, rc5 was not read.
+- Proposed fix: both functions return while SaveInProgress(); write the stone line from HmSave, which SaveGameHook calls at r == 0, using a version without that guard; leave far out of async saves. Check first: HmSave's other callers and early returns, and whether the SaveHook install (Fixes.cs:578) is conditional.
+- Revisit before the far file ever holds data that cannot be rebuilt: this order would then lose real data.
+
+## Records (third agent)
+- Builds (builds.json, lineage save-small, sha256): asi eb30143bab19, ts3fixes 7a3d0955253b (rebuilt from 8cdf506425), ini b0daf342053a, ts3agent 9e8034f9b30d; files in game-copy/*.save-small-1222.
+- Queues save-small-j31-1222 / g25-1222 dry-run only, not armed. G2-5 has no owned-objects observable for the two households; only job-still-running (hollow) plus round trip.
+- pr-preflight push warning: its default base origin/main is stale, and `git diff` against it overflows (ENOBUFS). Against c12459cb1b: no problems.
+- Left: full gate if not run below, G2-3 mutant (merger).
