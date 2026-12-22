@@ -421,4 +421,41 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
 wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
   [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
 
+// ---- visa days once: EA counts before it asks for the trip home; held back, the trip that goes counts them once ----
+const vd = ['static List<ThDay> ThDaysTake()', 'static void ThDaysApply(List<ThDay> days, int sign)', 'public static void HomeHook()'].map((x) => method(thc, x)).join('\n').replace('public static void HomeHook', 'static void HomeHook');
+const vh = method(thc, 'public void DaysHook(WorldName world, int days)');
+behaviour('visa-days', (body) => `using System;
+using System.Collections.Generic;
+namespace Sims3.Gameplay { public class OneShotFunctionTask { public OneShotFunctionTask(Action a) {} } }
+enum WorldName { A, China, Egypt, France }
+struct ObjectGuid {}
+static class T {
+  class ThDay { public VisaManager Visa; public WorldName World; public int Days; }
+  class VisaManager { public int N; public void DaysOrig(WorldName w, int d) { N += d; } public void UpdateDaysSpentInWorld(WorldName w, int d) { DaysHook(w, d); }
+${body.split('//SPLIT')[1]} }
+  class Sim { public VisaManager VisaManager = new VisaManager(); }
+  class Household { public static Household ActiveHousehold; public List<Sim> AllActors = new List<Sim>(); }
+  static class Simulator { public static object Task; public static int Added; public static object GetTask(ObjectGuid g) { return Task; } public static ObjectGuid AddObject(object o) { Added++; Task = o; return new ObjectGuid(); } }
+  static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
+  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; }
+  static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
+${body.split('//SPLIT')[0]}
+  static int Main() {
+    Sim stays = new Sim(), early = new Sim(); Household.ActiveHousehold = new Household(); Household.ActiveHousehold.AllActors.Add(stays);
+    VisaManager v = stays.VisaManager;
+    v.UpdateDaysSpentInWorld(WorldName.A, 9); v.UpdateDaysSpentInWorld(WorldName.China, 0); if (sThDays.Count != 0) return 1;
+    v.N = 0; v.UpdateDaysSpentInWorld(WorldName.China, 3); early.VisaManager.UpdateDaysSpentInWorld(WorldName.China, 2);
+    HomeHook(); if (v.N != 3 || early.VisaManager.N != 2 || orig != 1 || sThDays.Count != 0 || Simulator.Added != 0) return 2;
+    v.N = 0; work = true; v.UpdateDaysSpentInWorld(WorldName.Egypt, 3); early.VisaManager.N = 0; early.VisaManager.UpdateDaysSpentInWorld(WorldName.Egypt, 2);
+    HomeHook(); if (v.N != 0 || early.VisaManager.N != 2 || orig != 1 || Simulator.Added != 1 || sThHeld.Count != 1 || sThHeld[0].Days != 3 || sThDays.Count != 0) return 3;
+    v.UpdateDaysSpentInWorld(WorldName.Egypt, 4); HomeHook(); if (v.N != 0 || Simulator.Added != 1 || sThHeld.Count != 1 || sThHeld[0].Days != 4) return 4;
+    HomeHook(); if (sThHeld.Count != 1 || sThHeld[0].Days != 4 || orig != 1) return 5;
+    ThDaysApply(sThHeld, 1); if (v.N != 4 || sThDays.Count != 0) return 6;
+    v.N = 0; boom = true; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); if (off != 1 || orig != 1) return 7;
+    on = false; boom = false; v.N = 0; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); return v.N == 5 && orig == 2 && sThDays.Count == 0 ? 0 : 8;
+  }
+}`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', 'ThDaysApply(days, 1);', ';'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
+  ['not-held', 'sThHeld = days;\n', ';\n'], ['newest-ignored', 'else if (days.Count > 0) sThHeld = days;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
+  ['all-actors-off', 'if (d.Visa == s.VisaManager) now.Add(d);', 'now.Add(d);']] as [string, string, string][]).map(([n, a, b]) => [n, swap(vd + '//SPLIT' + vh, a, b)] as [string, string]));
+
 process.exit(failures() === 0 ? 0 : 1);
