@@ -83,3 +83,18 @@ Open:
 - `selftest-trace --stale`: 4 of 33 retraced, stopped (about 9 min each). 29 remain.
 - 11 changed core files without mutant markers: listed in leg 3, open point 5.
 - Still open: leg 3 open points 3, 4, 5. No background run left alive.
+
+## Leg 5 (2026-12-23)
+
+- Review finding fixed: `SbSweep` calls `SaveGate.Reset()` before `SaveThaw()` (the gate was unstamped for twice kStaleMs, so a save left under the dead one is dead too). Shape check + mutant in savebarrier.
+- `repairlostsim` ON (Instantiator.cs, build-fixes.ts). While ON `clearnpc` removes nobody; a failed repair keeps the save refused (open choice, lostsim-repair-1222 Agent 9). No post-build static review, not run in game. No verified-switches entry (tunable only; master default applies).
+- clearnpc selftest was red before this leg (stale copy-step pin, born-urn refusal); that also made every wiring mutant count as killed. Both fixed.
+- The four merge commits with `# Conflicts:` after the trailer (374d8c02ef, c4248d5fbf, 981328aaaf, d42559c1c6) stay: rewriting needs a force push.
+- Build secfold1223d-steam167 (ts3fixes new; asi/ini/agent = secfold1223c bytes, version read-back unchanged). Three save-audit queues repinned (old-build control keeps its pin). Auto repin of other queues: `build/secfold1223d/repin.log` (30 min cap); check refusals before arming.
+- Changed-scope selftest since 7e2e531e86: 70 PASS, 0 FAIL, 31 TIMING deferred; exit 1 from `PURE VIOLATION tools/hh-lint.ts` (not from this leg's diff; open).
+- Mutation runs: driver `build/secfold1223d/mutants.mjs` (31 files, 688 mutants, save-code files first, skips files with a record, 8 h cap), log `build/secfold1223d/mutants.log`, mutates in place. Re-run the same command to resume:
+  `TS3_SELFTEST_FULL=1 node build/secfold1223d/mutants.mjs >> build/secfold1223d/mutants.log 2>&1`
+- Stop (PowerShell), then restore the file a mutant may be left in (after the repin ended):
+  `taskkill /T /F /PID (Get-Content <main checkout>\.claude\worktrees\merge-second-fold-1223\build\secfold1223d\mutants.pid)`
+  `git -C <main checkout>\.claude\worktrees\merge-second-fold-1223 checkout -- mods native tools`
+- 11 changed core files without markers (list only): claude-clear-probe drive, counter-slots, default-branch, export-plugins, git-env, skip-fixed, pr-evidence, pr-preflight, save-merge-real, turbo-compat, worktree-clean.
