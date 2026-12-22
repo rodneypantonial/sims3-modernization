@@ -298,6 +298,11 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.HomeNotIn(false, true), "home wake: a paging-in home is not in");
         Eq(true, UnloadDesimCore.HomeNotIn(true, false), "home wake: a born home is not in");
         Eq(false, UnloadDesimCore.HomeNotIn(false, false), "home wake: a loaded home is in");
+        // the wait ends in every case; the wake is asked again every frame, "was out" stays set. born / loading per frame:
+        // page-in ok, cancelled while queued (row stays), failed (row stays), a later retry, a save flush (all activated)
+        foreach (bool[] fr in new bool[][] { new bool[] { true, false, false }, new bool[] { false, true, false }, new bool[] { false, false, true } })
+            Eq(fr[2], UnloadDesimCore.HomeInWake(true, true, 5UL, UnloadDesimCore.HomeNotIn(fr[0], fr[1]), true), "home wake: born / loading wait, loaded (end or flush) wakes");
+        Eq(true, UnloadDesimCore.HomeNotIn(true, false), "cancelled or failed page-in: the row stays, the home is still out, the next page-in retries");
         Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
         Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
         Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");

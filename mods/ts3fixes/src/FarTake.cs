@@ -40,7 +40,7 @@ namespace Ts3Fixes
             UhTimeout = 7, UhCancel = 8, UhConfirm = 9, UhMust0 = 10, UhErrors = 11, kUhN = 12;
         static readonly int[] sUhN = new int[kUhN];
 
-        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut; public List<FbRec> Buffs; }
+        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut, HomeNotIn; public List<FbRec> Buffs; }
         static readonly List<UhTake> sUhTakes = new List<UhTake>();
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
@@ -134,10 +134,20 @@ namespace Ts3Fixes
             if (sFt4.Has(id)) return true;
             sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
             sFt4.Held(id, SimClock.CurrentTicks);
+            UhHomeOutAtHold(id);
             PatchCounters()[kUhLoadHeld]++;
             UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
             return true;
         }
+
+        // claims-tied r15 gap: a hold the home wake has no out -> in page-in to wait for counts as "was out" from the start (false =
+        // set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take made while the home was not in.
+        static void UhHomeOutAtHold(ulong id) { sUhHomeOut[id] = false; }
+
+        // claims-tied r15 gap: a hold with no out -> in page-in left to wait for counts as "was out" from the start, so the home wake
+        // takes it once the home is in (false = set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take
+        // made while the home was not in.
+        static void UhHomeOutAtHold(ulong id) { sUhHomeOut[id] = false; }
 
         static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
 
@@ -165,6 +175,7 @@ namespace Ts3Fixes
                 if (DhKeeps(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }   // desimsitkeep (K2): a running situation names it; the unload scan keeps the lot, the arrival guard pages in, the teleport gate lets EA's trip run
                 UhTake t = new UhTake(); t.S = s; t.D = d; t.Id = d.SimDescriptionId; t.Lot = lotId; t.L = s.LotCurrent; t.At = s.Position;
                 t.T0 = SimClock.ElapsedTime(TimeUnit.Minutes); t.WasOut = CbIndex(lotId) >= 0;
+                try { Lot h = d.LotHome; t.HomeNotIn = h != null && UnloadDesimCore.HomeNotIn(CbIndex(h.LotId) >= 0, SpiLoading(h.LotId)); } catch (Exception) { }   // an arrival take (reason 6) before the confirm
                 ulong id = t.Id;
                 if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
                 FbCount(s);
@@ -250,6 +261,7 @@ namespace Ts3Fixes
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
                         if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;   // gap2-rerun7/12: unloaddesimhomewake may wake it once the take lot is out and its home is in
+                        if (t.HomeNotIn) UhHomeOutAtHold(t.Id);   // the home may be in again before the first frame sees it out
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
                         sFt4.Held(t.Id, SimClock.CurrentTicks);

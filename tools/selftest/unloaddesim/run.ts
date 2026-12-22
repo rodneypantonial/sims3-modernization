@@ -29,6 +29,7 @@ const born = rdn(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = rdn(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = rdn(join(SRC, 'FarTake.cs'), 'utf8'), fp = rdn(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = rdn(join(SRC, 'Instantiator.cs'), 'latin1');
 const ds = rdn(join(SRC, 'DesimSave.cs'), 'utf8');
+const dsv = rdn(join(SRC, 'DirectSave.cs'), 'utf8');
 const rcl13 = rdn(join(SRC, 'CloudedRecloud.cs'), 'utf8'), fpo13 = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8'), trg13 = rdn(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
 const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = rdn(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
 const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
@@ -56,7 +57,7 @@ const shape: [string, boolean][] = [
     && t4.includes('catch (Exception) { a = UnloadDesimCore.kPhKeep; }') && t4.includes('if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }\n                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;')
     && t4.includes('return keep == 0;')],
   ['G1 belt: orphan rule with exact type, own object, age-up, Sim or record, scope', t4.includes('if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,')
-    && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }')],
+    && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; UhHomeOutAtHold(id); }')],
   ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }')
     && born.includes('PcFinish(k, pf0, pf1, pf2, CbNowUs());\n            if (lot != null) Ft4Orphans(lot, "page-in");') && ud.indexOf('Ft4Orphans(null, "load");') > ud.indexOf('static void UdReinstate()') && ud.indexOf('Ft4Orphans(null, "load");') < ud.indexOf('int r = UdRsDecide(d, home);')],
   ['G1: counters 5558 / 5559', t4.includes('k[kFt4 + 18] = sFt4PhTakes; k[kFt4 + 19] = sFt4Orphans;')],
@@ -70,6 +71,9 @@ const shape: [string, boolean][] = [
   ['gap2-rerun12: a visitor take waits for its take lot to be out, then the home-in wake', ft.includes('if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;')
     && t4.includes('if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0, RcSlicing(from))) { sUhHomeOut[id] = true; sUhFrom.Remove(id); sUhOutFrom[id] = from; }')
     && !ft.includes('sUhHomeOut[t.Id] = true') && ft.includes('sUhFrom.Clear();') && t4.includes('sUhHomeOut.Remove(id); sUhFrom.Remove(id);')],
+  ['claims-tied r15 gap: load, orphan-placeholder and home-not-in takes count as out at the hold; a placeholder take elsewhere is a visitor take', ft.includes('if (t.HomeNotIn) UhHomeOutAtHold(t.Id);')
+    && ft.includes('UhHomeOutAtHold(id);\n            PatchCounters()[kUhLoadHeld]++;') && dsv.includes('UhHomeOutAtHold(id);') && t4.includes('sUhNoPh[id] = true; UhHomeOutAtHold(id); }')
+    && t4.includes('if (UD.VisitorTake(h != null ? h.LotId : 0, lot.LotId)) sUhFrom[e.Key] = lot.LotId;') && t4.includes('hOut || busy, sUhHomeOut.ContainsKey(id)')],
   ['far-claims-tied rerun13: the home wake records the take lot that went out (tied-control), cleared per Sim and per world', t4.includes('if (hw) { ulong of; sUhWokeFrom[id] = sUhOutFrom.TryGetValue(id, out of) ? of : 0; sUhOutFrom.Remove(id);')
     && t4.includes('sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);') && ft.includes('sUhOutFrom.Clear();\n            sUhWokeFrom.Clear();')
     && (t4.match(/sUhWokeFrom\[/g) ?? []).length === 3],
