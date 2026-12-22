@@ -62,7 +62,12 @@ const MUT: [string, string, string][] = [
   ['wait unbounded', '            if (waited < maxWait) return HWait;\n            return HLate;', '            return HWait;'],
   ['no wait (apply half created)', '            if (waited < maxWait) return HWait;\n', ''],
   ['due not kept at creation', '            r.DuePay += s.Pay;\n', ''],
-  ['creation not closed', 'Settle s = Run(r, j, t, now, true);', 'Settle s = Run(r, j, t, now, false);'],
+  ['creation not closed', 'Settle s = Accrue(r, j, t, now, true);', 'Settle s = Accrue(r, j, t, now, false);'],
+  // a throw in EA code (fold review 12-22)
+  ['pay before take', 'long p = TakeDue(r);\n            if (p > 0) pay(p);\n            return p;', 'long p = r.DuePay;\n            if (p > 0) pay(p);\n            return TakeDue(r);'],
+  ['one id stops the later ids', 'Guard("id=0x" + x.ToString("X16"), delegate { one(x); }, err);', 'one(x);'],
+  ['settle throw skips the drop', '            Guard("settle", settle, err);\n            drop();', '            if (Guard("settle", settle, err)) drop();'],
+  ['levels throw skips the re-arm', '            Guard("levels", levels, err);\n            Guard("rearm", arm, err);', '            if (Guard("levels", levels, err)) Guard("rearm", arm, err);'],
   ['creation does not stop the model', '            r.Handed = true;\n', ''],
   ['due paid twice', '            r.DuePay = 0;\n', ''],
 ];
@@ -71,12 +76,12 @@ const MUT: [string, string, string][] = [
 const FC_MUT: [string, string, string][] = [
   ['pay during creation', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH());', 'FC.Settle s = FcSettle(d.SimDescriptionId, d, c, FcNowH(), true);'],
   ['perf written during creation', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH());', 'FC.Settle s = FC.HandCompute(r, FcJob(c), sFcTune, FcNowH()); sFcPerfF.SetValue(c, r.Perf);'],
-  ['apply pays the due without taking it', 'FcPayOut(d, c, FC.TakeDue(r));', 'FcPayOut(d, c, r.DuePay);'],
-  ['apply pays nothing', 'FcPayOut(d, c, FC.TakeDue(r));', 'FC.TakeDue(r);'],
-  ['no wait gate', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }', ''],
-  ['wait not in the next frame', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }', 'if (h == FC.HWait) { hr.Wait++; continue; }'],
-  ['gone pays', 'long due = FC.TakeDue(r);', 'long due = FC.TakeDue(r); FcPayOut(d, c, due);'],
-  ['gone takes the apply path', 'if (h == FC.HGone) { FcHandGone(id, d); continue; }', ''],
+  ['apply pays the due without taking it', 'FC.PayDue(r, delegate(long p) { c.PayOwnerSim((int)Math.Min(p, ', '((FC.PayStep)delegate(long p) { c.PayOwnerSim((int)Math.Min(r.DuePay, '],
+  ['apply pays nothing', 'try { FcPayOut(d, c, r); }', 'try { FC.TakeDue(r); }'],
+  ['no wait gate', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; return; }', ''],
+  ['wait not in the next frame', 'if (h == FC.HWait) { hr.Wait++; sFcDue = true; return; }', 'if (h == FC.HWait) { hr.Wait++; return; }'],
+  ['gone pays', 'long due = FC.TakeDue(r);', 'FcPayOut(d, c, r); long due = FC.TakeDue(r);'],
+  ['gone takes the apply path', 'if (h == FC.HGone) { FcHandGone(id, d); return; }', ''],
   ['ready gate without InWorld', 's.InWorld && ', ''],
   ['holiday not wired', 't.Holiday = FcHoliday;', ''],
   ['holiday cached', 'HolidayManager hm = HolidayManager.Instance;', 'HolidayManager hm = sFcHm ?? (sFcHm = HolidayManager.Instance); static HolidayManager sFcHm;'],
@@ -97,9 +102,9 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['active household never detached (must-be-0)', /d\.Household == Household\.ActiveHousehold\) \{ FcCount\(FcMust0, 1\); return; \}/.test(fc)],
     ['L1 removes alarms like Career.Cleanup, never the virtual Cleanup', /sFcCleanM\.Invoke\(c, null\)/.test(fc) && /"CleanUpAlarmHandles"/.test(fc) && !/\bc\.Cleanup\(\)/.test(fc)
       && ['mRegularWorkDayHourAfterStartHandle', 'mRegularWorkDayFastWalkHandle', 'mRegularWorkDayRunHandle'].every(f => fc.includes(`"${f}"`))],
-    ['pay through EA PayOwnerSim, never to a player', /if \(FcPlayer\(d\)\) FcCount\(FcMust0, 1\);\s*else \{ c\.PayOwnerSim\(/.test(fc) && (fc.match(/\.PayOwnerSim\(/g) ?? []).length === 1],
+    ['pay through EA PayOwnerSim, never to a player', /if \(FcPlayer\(d\)\) \{ FC\.TakeDue\(r\); FcCount\(FcMust0, 1\); return; \}[^]{0,120}FC\.PayDue\(r, delegate\(long p\) \{ c\.PayOwnerSim\(\(int\)Math\.Min\(p, /.test(body(fc, 'static void FcPayOut(')) && (fc.match(/\.PayOwnerSim\(/g) ?? []).length === 1],
     ['performance written into Career.mPerformance', /"mPerformance"/.test(fc) && /sFcPerfF\.SetValue\(c, r\.Perf\)/.test(fc)],
-    ['level changes only with a Sim (docs/349 C-b)', /if \(d\.CreatedSim != null && why != FC\.APlayer\)\s*\{\s*for \(int i = 0; i < r\.Pending; i\+\+\) \{ if \(c\.CurLevel\.NextLevels\.Count == 0\) break; c\.PromoteSim\(\);/.test(fc)
+    ['level changes only with a Sim (docs/349 C-b)', /if \(d\.CreatedSim != null && why != FC\.APlayer\)\s*\{\s*bool done = false;\s*try\s*\{\s*for \(int i = 0; i < r\.Pending; i\+\+\) \{ if \(c\.CurLevel\.NextLevels\.Count == 0\) break; c\.PromoteSim\(\);/.test(fc)
       && /if \(c\.CurLevel\.Level <= 1\) break; c\.DemoteSim\(\);/.test(fc)],
     ['re-arm as Career.OnLoadFixup (false), only with a CareerLoc, only when EA has none armed', /if \(c\.CareerLoc != null && d\.Occupation == c\)\s*\{[^}]*if \(FC\.SetupNeeded\(\(AlarmHandle\)sFcEndF\.GetValue\(c\) != AlarmHandle\.kInvalidHandle\)\) sFcSetupM\.Invoke\(c, new object\[\] \{ false \}\);\s*else FcHCount\(FcKept\);/.test(fc)],
     // creation hand-back (docs/406 §9.8), pre-mortem 8 decision 12-10
@@ -109,10 +114,14 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['creation: amounts only, no pay or performance write (§9.8 pre-mortem 8)', /FC\.Settle s = FC\.HandCompute\(r, FcJob\(c\), sFcTune, FcNowH\(\)\);/.test(body(fc, 'static void FcOnCreation('))
       && !/PayOwnerSim|FcPayOut|FcSettle\(|sFcPerfF\.SetValue|PromoteSim|DemoteSim/.test(body(fc, 'static void FcOnCreation('))],
     ['creation: player / unknown scope never handed back (counted no-op, must-be-0)', /if \(h == FC\.HNone\) \{ if \(player\) FcHCount\(FcHandNoop\); return; \}/.test(fc) && /if \(h == FC\.HMust0\) \{ FcCount\(FcMust0, 1\); return; \}/.test(fc)],
-    ['tick: hand rule per frame, wait = next frame (bounded), gone = log only', /int h = FC\.HandRule\(d\.CreatedSim != null, FcSimReady\(d\), hr\.Wait, sFcTune\.HandWaitMax\);\s*if \(h == FC\.HWait\) \{ hr\.Wait\+\+; sFcDue = true; continue; \}[^\n]*\s*if \(h == FC\.HGone\) \{ FcHandGone\(id, d\); continue; \}\s*hr\.Late = h == FC\.HLate;/.test(fc)],
+    ['tick: hand rule per frame, wait = next frame (bounded), gone = log only', /int h = FC\.HandRule\(d\.CreatedSim != null, FcSimReady\(d\), hr\.Wait, sFcTune\.HandWaitMax\);\s*if \(h == FC\.HWait\) \{ hr\.Wait\+\+; sFcDue = true; return; \}[^\n]*\s*if \(h == FC\.HGone\) \{ FcHandGone\(id, d\); return; \}\s*hr\.Late = h == FC\.HLate;/.test(fc)],
     ['ready: in world, not destroyed, linked, queue and autonomy', /return s != null && !s\.HasBeenDestroyed && s\.InWorld && s\.SimDescription == d && s\.InteractionQueue != null && s\.Autonomy != null;/.test(fc)],
-    ['apply: due paid once with performance, then levels and re-arm (late logged)', /if \(why == FC\.AHanded\)\s*\{\s*FcPayOut\(d, c, FC\.TakeDue\(r\)\);[^\n]*\n\s*sFcPerfF\.SetValue\(c, r\.Perf\);\s*if \(r\.Late\) FcLog\(/.test(fc)
+    ['apply: due paid once with performance, then levels and re-arm (late logged)', /if \(why == FC\.AHanded\)\s*\{\s*try \{ FcPayOut\(d, c, r\); \}[^\n]*\n\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}\s*if \(r\.Late\) FcLog\(/.test(fc)
       && (fc.match(/FC\.TakeDue\(r\)/g) ?? []).length === 2],
+    ['tick: each id guarded in both loops', /FC\.Each\(new List<ulong>\(sFc\.Keys\), delegate\(ulong id\) \{ FcTickOne\(id, on, now\); \}, FcThrew\);/.test(fc)
+      && /FC\.Each\(new List<ulong>\(far\.Keys\), delegate\(ulong id\)[^]{0,200}FcTryDetach\(id, d, now\);\s*\}, FcThrew\);/.test(fc)],
+    ['reattach: guarded steps, the three tables dropped together after the settle', /FC\.Reattach\([^]*FcSettle\(id, d, c, now, true\);\s*\},\s*delegate \{ sFc\.Remove\(id\); sFcDesc\.Remove\(id\); sFcJob\.Remove\(id\); \},/.test(body(fc, 'static void FcReattach('))],
+    ['settle: performance written even when the pay throws', /FcPayOut\(d, c, r\);\s*\}\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}/.test(body(fc, 'static FC.Settle FcSettle('))],
     ['gone: no pay, no levels, log only', /long due = FC\.TakeDue\(r\);/.test(body(fc, 'static void FcHandGone(')) && /FcLog\("handback gone/.test(body(fc, 'static void FcHandGone('))
       && !/PayOwnerSim|FcPayOut|PromoteSim|DemoteSim|sFcSetupM/.test(body(fc, 'static void FcHandGone('))],
     ['counters 6242-6244 in registry', /kFcH = 6242/.test(fc) && /kFcHN = 3/.test(fc) && /\| 6242-6244 \| far-Sim career creation hand-back/.test(reg)],

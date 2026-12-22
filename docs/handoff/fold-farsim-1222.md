@@ -1,13 +1,13 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Item 1 is built (not run in game); items 2-6 have no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1 and 2 are built (not run in game); items 3-6 have no code.** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
 | # | Finding | Checked | Fix |
 |---|---|---|---|
 | 1 | MAJOR save flush loses a failed rebuild | holds | built, selftests and package compile green, not run in game |
-| 2 | MAJOR FcReattach leaves a broken record | holds | not built, design settled below |
+| 2 | MAJOR FcReattach leaves a broken record | holds | built, selftests and package compile green, not run in game |
 | 3 | alarms stripped before the record | holds | not built |
 | 4 | far take: throw after car and items | holds, wider | not built |
 | 5 | demote: throw after car and items | holds, wider | not built |
@@ -55,6 +55,9 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   ran, later ids are served, pay is called once. farcareer/run.ts pins the text of the pay, level and re-arm lines and has
   FC_MUT anchors: update both together.
 
+- As built: `FC.Reattach`, `FC.Each`, `FC.Guard`, `FC.Accrue` and `FC.PayDue` in FarCareerCore.cs. A pay still due when the record is
+  dropped, and a pay EA threw on, count FcLost and are logged (`unpaid=`); neither is retried.
+
 ## 3. FarCareer.cs FcTryDetach 215-224
 - Build `rec` (reads c.Performance) and store sFc, sFcDesc and sFcJob before the first alarm goes.
 - Storing alone is not enough: a throw half way leaves a record with some EA alarms still armed, so both EA and the model run the job. On
@@ -83,6 +86,6 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
 ## Left
-Build 1 and 2 first, one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1 and 2 are done; one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.

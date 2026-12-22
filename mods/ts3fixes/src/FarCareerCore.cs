@@ -103,9 +103,16 @@ namespace Ts3Fixes
         // the creation side: settle to the creation hour (a running shift pro rata), keep the pay for the apply, model stopped
         public static Settle HandCompute(Rec r, Job j, Tune t, double now)
         {
-            Settle s = Run(r, j, t, now, true);
-            r.DuePay += s.Pay;
+            Settle s = Accrue(r, j, t, now, true);
             r.Handed = true;
+            return s;
+        }
+
+        // a settle whose pay waits in the record: a throw before EA's call keeps the amount for the next settle
+        public static Settle Accrue(Rec r, Job j, Tune t, double now, bool close)
+        {
+            Settle s = Run(r, j, t, now, close);
+            r.DuePay += s.Pay;
             return s;
         }
 
@@ -115,6 +122,44 @@ namespace Ts3Fixes
             long p = r.DuePay;
             r.DuePay = 0;
             return p;
+        }
+
+        public delegate void PayStep(long pay);
+        public delegate void Step();
+        public delegate void IdStep(ulong id);
+        public delegate void StepErr(string what, System.Exception e);
+
+        // taken before the call: a throw inside EA's pay may lose the amount, but no retry can pay it twice
+        public static long PayDue(Rec r, PayStep pay)
+        {
+            long p = TakeDue(r);
+            if (p > 0) pay(p);
+            return p;
+        }
+
+        public static bool Guard(string what, Step s, StepErr err)
+        {
+            try { s(); return true; }
+            catch (System.Exception e) { err(what, e); return false; }
+        }
+
+        // one id that throws does not stop the later ids
+        public static void Each(System.Collections.Generic.IEnumerable<ulong> ids, IdStep one, StepErr err)
+        {
+            foreach (ulong id in ids)
+            {
+                ulong x = id;
+                Guard("id=0x" + x.ToString("X16"), delegate { one(x); }, err);
+            }
+        }
+
+        // reattach order: the record is always dropped and the alarms are always armed again, whatever throws before
+        public static void Reattach(Step settle, Step drop, Step levels, Step arm, StepErr err)
+        {
+            Guard("settle", settle, err);
+            drop();
+            Guard("levels", levels, err);
+            Guard("rearm", arm, err);
         }
 
         // the reattach's OnSetupWorkDayAlarms(false) only when none of that kind is armed: EA's re-arm at creation set the end

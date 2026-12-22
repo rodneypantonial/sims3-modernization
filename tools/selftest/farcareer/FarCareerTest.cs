@@ -1,6 +1,7 @@
 // Offline self-check of the far-Sim career step rules (mods/ts3fixes/src/FarCareerCore.cs, docs/406 §8.8).
 // Built and run by run.ts (also once per mutant: every mutant must make this exit non-zero).
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 using FC = Ts3Fixes.FarCareerCore;
 
@@ -16,6 +17,50 @@ static class FarCareerTest
     }
     static FC.Rec Rec(double fromH, float perf) { FC.Rec r = new FC.Rec(); r.Id = 0x1234ABCDUL; r.FromH = fromH; r.Perf = perf; return r; }
     static FC.Tune Fixed(float step) { FC.Tune t = new FC.Tune(); t.PerfLo = step; t.PerfHi = step; return t; }
+
+    // EA code that throws: the record goes, the alarms come back, later ids are served, nothing is paid twice
+    static void Throws()
+    {
+        string[] at = { "none", "settle", "pay", "levels", "rearm" };
+        foreach (string bad in at)
+        {
+            string b = bad, log = ""; int errs = 0, pays = 0;
+            FC.StepErr err = delegate(string w, Exception e) { errs++; log += "!" + w + " "; };
+            Dictionary<ulong, FC.Rec> recs = new Dictionary<ulong, FC.Rec>();
+            for (ulong i = 1; i <= 3; i++) { recs[i] = Rec(0, 0f); recs[i].Id = i; }
+            List<ulong> armed = new List<ulong>();
+            for (int pass = 0; pass < 2; pass++)
+                FC.Each(new List<ulong>(recs.Keys), delegate(ulong id)
+                {
+                    FC.Rec r = recs[id]; bool t = id == 1;
+                    FC.Reattach(
+                        delegate
+                        {
+                            if (t && b == "settle") throw new Exception("settle");
+                            FC.Accrue(r, Office(9, 0), Fixed(5f), 7 * 24, true);
+                            FC.PayDue(r, delegate(long p) { pays++; if (t && b == "pay") throw new Exception("pay"); });
+                        },
+                        delegate { recs.Remove(id); },
+                        delegate { if (t && b == "levels") throw new Exception("levels"); },
+                        delegate { armed.Add(id); if (t && b == "rearm") throw new Exception("rearm"); }, err);
+                }, err);
+            Ok(recs.Count == 0 && armed.Count == 3, "throw in " + b + ": records dropped, alarms armed once each");
+            Ok(errs == (b == "none" ? 0 : 1), "throw in " + b + ": counted once (" + log + ")");
+            Ok(pays == (b == "settle" ? 2 : 3), "throw in " + b + ": no second pay");
+        }
+
+        // the settle of a Sim that stays far: a throw before EA's call keeps the amount, a throw inside it is not retried
+        FC.Rec k = Rec(0, 0f); long got = 0; int calls = 0;
+        FC.Accrue(k, Office(9, 0), Fixed(5f), 2 * 24, false);   // Monday; the pay is never reached
+        FC.Accrue(k, Office(9, 0), Fixed(5f), 3 * 24, false);   // Tuesday
+        try { FC.PayDue(k, delegate(long p) { calls++; got += p; throw new Exception("EA"); }); } catch (Exception) { }
+        FC.PayDue(k, delegate(long p) { calls++; got += p; });
+        Ok(calls == 1 && got == 320 && k.DuePay == 0, "kept pay is paid with the next settle, once (calls " + calls + ", " + got + ")");
+
+        List<ulong> served = new List<ulong>(); string who = "";
+        FC.Each(new ulong[] { 1, 2, 3 }, delegate(ulong id) { if (id == 2) throw new Exception("x"); served.Add(id); }, delegate(string w, Exception e) { who += w; });
+        Ok(served.Count == 2 && served[1] == 3 && who == "id=0x0000000000000002", "tick loop: a throwing id does not stop the later ids (" + who + ")");
+    }
 
     // the FcTick hand-back loop (FarCareer.cs): one HandRule per frame; wait = next frame; gone = due dropped; else due paid once
     static long Apply(FC.Rec r, bool[] hasSim, bool[] ready, int max, out int outcome, out int frames)
@@ -250,6 +295,8 @@ static class FarCareerTest
             // far Sims are never household / selected / unknown: a player record is refused before any settle
             Ok(FC.DetachRule(true, true, true, false, false) == FC.RPlayer, "holiday: household / selected / unknown scope never far");
         }
+
+        Throws();
 
         Console.WriteLine("farcareer selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;

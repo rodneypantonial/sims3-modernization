@@ -74,7 +74,7 @@ function shape(): [string, boolean][] {
     ['switch farrhl1 default ON (clouding fold, kill switch kept) and read', /\[Tunable\] public static bool kFarRhL1 = true;/.test(inst) && /case "farrhl1": return Instantiator\.kFarRhL1;/.test(fx)],
     ['strip reuses the step detach (one call, after its work-day strip)', (fc.match(/FcL1Strip\(id, d, c\);/g) ?? []).length === 1
       && fc.indexOf('FcL1Strip(id, d, c);') > fc.indexOf('f.SetValue(c, AlarmHandle.kInvalidHandle);')],
-    ['re-arm reuses the step reattach (after OnSetupWorkDayAlarms), job-gone path forgets', /sFcSetupM\.Invoke\(c, new object\[\] \{ false \}\);\s*else FcHCount\(FcKept\);\s*\}\s*FcL1Rearm\(id, d, c, armed\);/.test(fc) && /FcL1Rearm\(id, d, c, false\);/.test(fc)],
+    ['re-arm reuses the step reattach (after OnSetupWorkDayAlarms), job-gone path forgets', /sFcSetupM\.Invoke\(c, new object\[\] \{ false \}\);\s*else FcHCount\(FcKept\);\s*\}\s*\}\s*finally \{ FcL1Rearm\(id, d, c, armed\); \}/.test(fc) && /FcL1Rearm\(id, d, c, false\);/.test(fc)],
     ['reset with the step', /FcL1Reset\(\);/.test(fc)],
     ['strip gated by the switch, re-arm is not (restores what was stripped)', /static void FcL1Strip[^]{0,120}if \(!L1On\(\)\) return;/.test(g) && !/static void FcL1Rearm[^]{0,200}L1On\(\)\) return/.test(g)],
     ['household rule: shared predicate FcPlayer + active household = must-be-0', /if \(FcPlayer\(d\) \|\| \(d\.Household != null && d\.Household == Household\.ActiveHousehold\)\) \{ L1Count\(L1Must0, 1\); return; \}/.test(g)],
