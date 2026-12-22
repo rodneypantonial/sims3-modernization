@@ -1,12 +1,12 @@
 # fold-manifest-1222: native review findings of the clouding fold
 
 Branch `bugfix/fold-manifest-1222` from `merge/clouding-fold-1221` @452f90531f, worktree `.claude/worktrees/fold-manifest-1222`.
-**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 belongs to a separate agent.**
+**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 is decided in detail but NOT coded: section "Item 1, decided code".**
 All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another file is named.
 
 | Item | Finding | Status |
 |---|---|---|
-| 1 MAJOR | failed manifest write only logged | confirmed by reading, design below, open points |
+| 1 MAJOR | failed manifest write only logged | **OPEN**, code decided, not written |
 | 2 MAJOR | page accepted with ctx flag 0 | **fixed in a3c6798b2f**, selftest green, not run in game |
 | 3 minor | rows appended without checks | **fixed in de59e73282**, selftest green, not run in game |
 | 4 minor | failed ledger read rewrites the file | **fixed in 75eb923af2**, selftest green, not run in game |
@@ -31,6 +31,19 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 - Open: `SgKeepWrite` notes that Save As over an existing name and the Passport delete the old save before this point, so a refusal there would leave no save at all. Find out how to recognise them; until then they must be written with a warning.
 - Open: when ts3fixes pushes the clock (`ClIcClock`, 3103) relative to the info step, and whether anything between the info step and `ClSavePost` changes the rows or the lots' object counts.
 - Tests: the fake save in clouded-test.h (about 865 to 1000) already runs `SaveGameHook` with `SaveInfoHook`; saveguard selftest for the managed side. New counters: reserve through tools/registry.ts.
+
+## Item 1, decided code (third agent, 2026-12-22; read in the code, NOT written yet)
+The design answers are in the main checkout, `.claude/fold-manifest-re-1222.md`; nothing read so far contradicts them. Native only, except step 7. Line numbers at 3e86b15ae9.
+1. **`ClWriteAll`** (clouded.cpp 553): last parameter `bool sync = false`, `co = !sync && CoFlushOn()`. The pending file passes true.
+2. **`ClNameTicks`** (473): last parameter `bool pend = false`, which also takes the 29 character `born.<16 hex>.pending`. `ClPruneRun` (672): pattern `born.*`, pend = true. `ClOpenImpl` and the test at clouded-test.h 581 keep the default.
+3. **Split `ClManifestWrite`** (2531). `ClManifestPrepare()`: same rows, but `ClSaveRow` runs on the copy `row`; same "nothing to write" rule; writes `born.<ticks>.pending`. State `g_clPend`: -1 failed, 0 nothing to write, 1 written. `ClManifestWrite()` stays the commit, so its callers and tests keep working: if the state is not 1, prepare again (this is the retry); if it is still not 1, delete a `.pending` of this clock and answer -1 or 0. Otherwise `CoBeforeRewrite(txt)` when `CoFlushOn()`, rename with replace + write-through (rename failed: log, leave the `.pending`), then `ClSaveRow` on the live rows without CL_SLDEF, `ClLedger(true)`, `ClPrunePages`, the counter. Reset the state after each save.
+4. **Info step** (`SaveInfoHook`, after the keep copy, before `UdInfoDir`): when r == 0, call a new `ClSaveInfo()` in clouded.cpp (needs `g_clLive` and `g_clGuid`, body in `__try`, a fault = failed; stub beside `ClSavePre` at 3981 for retail). It answers failed; then return `SW_KEEP_REFUSED` only if armed strict, not a travel save, and the folder of `g_swNhd` exists and ends with `.sims3` (`CutLast`, `EndsWithI`, as in `SwKeepCopy`).
+5. **`ClSavePost`** (2615): result 0 = commit. Other result with state 1: commit when `ClStat(nhd)` works and its time is not older than the `.pending` (the 0x11 case; `nhd` is NULL for a travel save), else delete the `.pending`. The defer list stays on result 0 only. Clear the strict arm before the `!g_clLive` return.
+6. **Load**: `g_clLoadNhd` can already be used up by `ClLoadedMark` (played.cpp 259), so note a second copy `g_clOpenNhd` at 1629; clear it when `ClOpenImpl` has used it and in `ClQuitImpl`. In `ClOpenImpl`, before the search for `born.*.txt`: a `.pending` of exactly `g_clTicks` with an .nhd not older than it is renamed to `.txt`, and the rest runs unchanged. Rename failed: read the `.pending` itself, with any = exact = true. Not usable: one log line, the `.txt` is used.
+7. **Arm and result**: `ClCarryImpl` op 15 = arm strict for the next save (answer 1), op 16 = result: 1 or 0 no problem, -1 refused, -2 save written without its manifest. Both go beside op 14, before the `g_clCarryOn` test; no op above 14 is used in ts3fixes or in native (grep). Reset the result at the start of `SaveGameHook`. Managed: a new file `CloudedSaveManifest.cs` with `SgManifestWrite(travel, kind, ea)`, around the `SgKeepWrite` call at CloudedSaveBarrier.cs 213. It arms when `CbLive()`, kind is not kHold and `!Written(travel, kind)`; after the write it asks op 16 and calls `SgNotice` for -1 and -2. This way CloudedSaveGuard.cs is not touched. Check that the ts3fixes build takes new files, and add the file to the list in tools/selftest/saveguard/run.ts.
+- **Tests**: the fake save in clouded-test.h (876 to 1010) with `g_clRoot` on a temp folder and one empty lot in the set. Block the `.pending` by making a folder with the name `born.<ticks>.pending.tmp`. Cases: strict = 11 and the old file untouched; not strict, travel, or no `.sims3` folder = written, result -2; result 0 = `.txt`, no `.pending`; result 0x11 with a new .nhd = `.txt`; result 4 = no `.pending`; load with .nhd newer / older than the `.pending`; prune keeps a page named only by a `.pending`.
+- **Known limit**: rename failed, then a second save at the same clock, then a crash in it: the first save's manifest is lost. Put a `shortcut:` comment there.
+- **Overlap with bugfix/fold-bindcheck-1222** (ad08da632c): it also changes `ClQuitImpl` (2716 and on), the declarations near 102 and 139, and clouded-test.h 792 to 860 and 1196. None of the functions of steps 1 to 5 are in its diff.
 
 ## 3. ClOpenImpl append (2670)
 - Deferred rows can already be in `g_clSet` when the manifest is read (`g_clSetN > g_clDefN` lets them through), so duplicates and more than CL_MAX rows are possible.
@@ -59,3 +72,6 @@ Item 2 ran: `node tools/selftest/bornensure/native-check.ts` (builds selftest.ex
 Items 4, 5, 3 ran: native-check.ts (--clouded) at each commit, saveguard and hook-sites --check on the last one, all green.
 Still to run:
 Native selftest-only build, clouding and save selftests, ts3fixes compile if managed code changes, hook-sites --check. No full selftest, gate, mutants or game run (task rules).
+
+## What a load answer of -2 leads to (2026-12-22, read in the code)
+Ledger not readable + empty manifest folder = -2 also for a game that never had clouded lots. It blocks no save and no load: CloudedBorn.cs 496 to 519 only passes the number on. `CiResWorld`, `CbAdvKeysLoad`, `BsWorldLoaded` and `BuWorldLoaded` treat -2 like 0. One difference, line 510: the first-visit mark runs only for n == 0, so a NEW world visited with an existing game guid is not marked in that load (fewer lots clouded later, nothing lost). A save load never asks for the mark.
