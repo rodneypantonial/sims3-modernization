@@ -39,6 +39,7 @@ const shape: [string, boolean][] = [
   ['edit town blocks the clear', /static string CnBlock\(SimDescription d\)\s*\{[^\n]*\n(\s*\/\/[^\n]*\n)?\s*if \(GameStates\.IsEditTownState\) return "edit town";/.test(cn)],
   ['a relationship without the other Sim blocks the clear', /foreach \(Relationship rel in Relationship\.GetRelationships\(d\)\)\s*if \(rel != null && rel\.GetOtherSimDescription\(d\) == null\) return "relationship without a Sim";/.test(cn)],
   ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null, true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear;')],
+  ['the repair only after the normal tries, behind its switch', ds.includes('if (attempt == 2 && DsRepair(d, at, haveAt)) return true;') && ds.includes('if (!Instantiator.kRepairLostSim) return false;') && src('Instantiator.cs').includes('public static bool kRepairLostSim = false;')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

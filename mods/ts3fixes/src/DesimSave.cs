@@ -264,30 +264,64 @@ namespace Ts3Fixes
         static bool DsMake(SimDescription d, int attempt)
         {
             bool real = false;   // EA's Instantiate was reached with its lot in the world (ClearNpcCore.Tried)
+            bool noSpot = false, haveAt = false;
+            Vector3 at = Vector3.Zero;
             sNoYield++;
             try
             {
                 Lot home = DsHome(d);
-                Vector3 at;
                 if (home == null)
                 {   // only a lost rebuild comes here (DsDecide): its last spot, never on a lot that is out
                     DsRec c;
-                    if (!sDs.TryGetValue(d.SimDescriptionId, out c) || !c.HasAt) return false;
-                    bool lotOut = CbOut(LotManager.GetLotAtPoint(c.At));
-                    if (!FrbAt(d, c.At, !lotOut, "save", out at)) { if (lotOut) return false; at = c.At; }
+                    if (!sDs.TryGetValue(d.SimDescriptionId, out c) || !c.HasAt) noSpot = true;
+                    else
+                    {
+                        bool lotOut = CbOut(LotManager.GetLotAtPoint(c.At));
+                        if (!FrbAt(d, c.At, !lotOut, "save", out at)) { if (lotOut) noSpot = true; else at = c.At; }
+                    }
                 }
                 else if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
-                real = CnReal(d, at);
-                d.Instantiate(at);
+                if (!noSpot)
+                {
+                    haveAt = true;
+                    real = CnReal(d, at);
+                    d.Instantiate(at);
+                }
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
+            if (noSpot) return attempt == 2 && DsRepair(d, at, false);   // no spot: not a try (ClearNpcCore.Tried)
             if (DsHasSim(d)) return true;
             if (attempt == 2) { try { Simulator.Sleep(0); } catch (Exception) { } }
             if (DsHasSim(d)) return true;
+            if (attempt == 2 && DsRepair(d, at, haveAt)) return true;   // only after the normal tries
             sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
             return false;
+        }
+
+        // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
+        static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
+        {
+            if (!Instantiator.kRepairLostSim) return false;
+            Sim before = d.CreatedSim;
+            string what = "";
+            bool ok = ClearNpcCore.Repair(delegate
+            {
+                if (!haveAt) return false;
+                sNoYield++;
+                try { d.Instantiate(at); }
+                finally { sNoYield--; }
+                return DsHasSim(d);
+            }, delegate
+            {
+                Sim s = d.CreatedSim;
+                if (s != null && s != before) s.Destroy();   // a half-built one
+                d.CreatedSim = before;
+            });
+            string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + d.FullName + " reset=" + (what.Length > 0 ? what : "none");
+            ShortcutLog(l); DiagLine(l);
+            return ok;
         }
 
         // the far career's pay and level apply now: the normal hand-back pass waits out a save, so the write would miss them

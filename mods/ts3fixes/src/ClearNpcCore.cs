@@ -87,6 +87,20 @@ namespace Ts3Fixes
         }
 
         // a throw is unknown scope, and that counts as household
+        public delegate bool RepairFn();
+        public delegate void UndoFn();
+        // one repair of a Sim the normal rebuild could not make: a failure or a throw puts the Sim back as it was, and the save refuses
+        // mutant: ["a throw is not caught","catch (Exception) { }   // the repair threw","finally { }"]
+        // mutant: ["a failed repair is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
+        public static bool Repair(RepairFn build, UndoFn undo)
+        {
+            bool ok = false;
+            try { ok = build(); }
+            catch (Exception) { }   // the repair threw
+            if (!ok) try { undo(); } catch (Exception) { }
+            return ok;
+        }
+
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 
         // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
