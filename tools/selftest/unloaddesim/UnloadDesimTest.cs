@@ -295,6 +295,9 @@ static class UnloadDesimTest
         Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false, true), "home wake: placeholder take is T4's");
         Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false, true), "home wake: no home");
         Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, false, false), "home never out (refused re-cloud): no wake");
+        Eq(true, UnloadDesimCore.HomeNotIn(false, true), "home wake: a paging-in home is not in");
+        Eq(true, UnloadDesimCore.HomeNotIn(true, false), "home wake: a born home is not in");
+        Eq(false, UnloadDesimCore.HomeNotIn(false, false), "home wake: a loaded home is in");
         Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
         Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
         Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");

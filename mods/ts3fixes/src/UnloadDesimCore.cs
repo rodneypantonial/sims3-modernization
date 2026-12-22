@@ -179,6 +179,10 @@ namespace Ts3Fixes
         // mutant: ["home wake: only with the switch","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && homeId != 0 && !homeOut && wasOut;"]
         // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && wasOut;"]
         // mutant: ["home wake: only after the home was out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && !homeOut;"]
+        // claims-tied r15 (12-22): Thornton Wolff, woken while his home's sliced page-in ran (born row already gone), was taken again by
+        // the arrival guard (reason 6) and held for good: home in, never seen out again. Loading counts as not in.
+        // mutant: ["home wake: a paging-in home is in","return born || loading;","return born;"]
+        public static bool HomeNotIn(bool born, bool loading) { return born || loading; }
         public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut, bool wasOut) { return noPh && on && homeId != 0 && !homeOut && wasOut; }
         // gap2-rerun7 (claims-tied 12-20: Molly French taken as a visitor from a lot that went out, her own home never out, never woken):
         // a take from another lot than the home starts as "was out" (the home is not what keeps it held); a take from the home itself

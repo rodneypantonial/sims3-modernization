@@ -264,7 +264,7 @@ namespace Ts3Fixes
                     if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
                     {
                         ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
-                        bool hOut = hid != 0 && CbIndex(hid) >= 0;
+                        bool hOut = hid != 0 && UnloadDesimCore.HomeNotIn(CbIndex(hid) >= 0, SpiLoading(hid));   // claims-tied r15: a paging-in home is not in yet (arrival there takes the Sim again)
                         if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
                         ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
                         if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0, RcSlicing(from))) { sUhHomeOut[id] = true; sUhFrom.Remove(id); sUhOutFrom[id] = from; }   // rerun13: not while its drop runs
@@ -272,7 +272,7 @@ namespace Ts3Fixes
                         else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                     }
                     bool rw = false;   // recloudrefusalrelease: its lot stayed in (final re-cloud refusal)
-                    if (k < 0 && d != null && ShortcutOn("recloudrefusalrelease") && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && CbIndex(d.LotHome.LotId) >= 0)) { k = T4.KNear; rw = true; }
+                    if (k < 0 && d != null && ShortcutOn("recloudrefusalrelease") && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)))) { k = T4.KNear; rw = true; }
                     if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                     if (k < 0 || (k == T4.KNear && !near)) continue;
                     if (k == T4.KNear) { near = false; sFt4NearUs = us; }
