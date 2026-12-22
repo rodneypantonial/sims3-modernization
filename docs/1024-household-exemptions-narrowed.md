@@ -101,3 +101,47 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
 - Pre-mortem: lint false positives on words like `cap` in comments inside code blocks or `snap` in unrelated names (tune the word list, use `hh-allow`); a reviewer that omits the verdict line is told once by the stop hook; a doc-only commit after the review changes the head and needs a new stamp.
 - Static review: diff checked against this section; no game code changed.
 - Mutation and Linux check (2026-12-21, Duet, no game): `hh-lint.ts` 34 mutants killed (window edges, hh-allow scope and reason, every site and soft kind, the three constant asserts on a fake tree), `rule-review-stamp.ts` 24 killed (verdict regex anchors and sha length, FAIL stamps, footer, fail-open, commit check, stamp in the main checkout, end to end in a temp repo); 7 gate-check markers for rows 5 and 7 killed by hand on Linux (its self-check stops earlier here at the Windows-only grandchild assert, so its record needs a Windows run). Tree-wide, hh-lint flags 258 lines of master mods/native (171 site, 87 creep) and would have failed 8 of the last 40 master commits touching mods/native; most are false hits (words in trailing comments, strings, switch-name lists, counter names, `savewrite.cpp` save-phase timing, EA's own teleports copied in EA bug fixes, exemptions in a scope helper more than 30 lines away). Expect `hh-allow` lines or a narrower word list on the first lanes that touch those files. [verified: run-mutants records, hhscan]
+
+## hh-lint false hits (F4, 2026-12-22, branch `duet/hh-lint-noise-1222`, tools only, no game run)
+
+Asked by the Alienware (PR #3 task list, item 4), on condition that the noise still reproduces first. Full-tree run, both before and after:
+`node tools/hh-lint.ts --base $(git hash-object -t tree /dev/null)` (every line of tracked mods/native .cs/.cpp/.h counts as added).
+
+- **Reproduced on master `c24905ed4`:** 258 hits, 171 site + 87 creep, the same numbers as Duet's 12-21 scan. False site classes seen again: words in
+  trailing comments (StandWait.cs:248, StandWaitLocked.cs:105), strings and switch-name lists (PatchHandlers.cs:153, Batch582cChecks.cs:71,
+  CheckLiveMap.cs:751), switch constants (Instantiator.cs:167, Fixes.cs:2520), `World.SnapToFloor` height queries (RouteRelax.cs:105,
+  SpawnerMapTag79.cs:113), `savewrite.cpp` save-phase timing names (17 hits there, e.g. :159 `SaveWriteResolve`, :171 `SaveWriteText`), and
+  exemptions in a scope helper more than 30 lines away (CrowdPort.cs:280 via `CpScope`, UnseenFallback.cs:1748/1853 via `UfWhy`).
+- **Fixes in `tools/hh-lint.ts`:** (a) `blankCode` blanks `//` and `/* */` comments, normal and verbatim strings and char literals, line numbers
+  kept; site and exemption words match only code (an exemption named only in a comment or string no longer counts: stricter). (b) `siteWord`: a
+  site word starts at a word or camel-case boundary, never inside a `kName` switch constant; `SnapTo(?!Floor)`; the save kind is
+  `SaveWrite(Hook|Orig)` (the write and its trampoline), not the timing names. (c) `SCOPE_HELPERS` (explicit list: `CpScope` in CrowdPort.cs,
+  `UfWhy` in UnseenFallback.cs): the site's own method (brace scan, innermost) calls the helper directly or through one same-file method, and the
+  helper's body or one same-file callee holds the exemption token. Not by distance; `UfWhyCut` is left off on purpose (household line cut).
+  Creep keeps its kind words on the raw window (comments name the kind there); only its exemption token must be code.
+- **After:** 138 hits, 52 site + 86 creep. Site: (a) removed 94, (b) 22, (c) 4; one new true kind word: apex-test.h:81, a C++ line starting
+  with `*(LONG*)` that the old comment-line skip hid. The 52 left all name a real teleport or the save write: 29 EA teleports kept in EA bug
+  fixes or our hooks on EA's teleport interactions (Batch582c/d, Batch589, GenieBanish, ServiceLeave, SituWatch, InUseDirect, FollowVeh,
+  CheckLiveMap, Fixes.cs:279), 8 in ts3agent test handlers (DanceFloor, Repro), 14 the `[SaveWrite]` hook itself in native code (savewrite.cpp,
+  its selftest and Apex hand-back, install call; native `HhExempt` is gone, so only `hh-allow` can clear them), and CrowdPort.cs:214, the
+  definition of `CpRhTeleport` whose caller is gated. Each needs an `hh-allow: <row>` line or a rule decision, not a narrower lint.
+- **Creep** (vs `docs/data/hh-audit-1217`, exact file:line, data unchanged): 86 = 23 KEEP (14 teleport, 5 fake, 3 save, 1 plain) + 15 NA +
+  17 REMOVE + 31 unclassified (one comment-only token gone: ts3native.cpp:3403). No safe lexical rule for the KEEP/NA rows (NA are labels and
+  counters, KEEP sit beside soft words with no teleport word in 30 lines): left for the Alienware (hh-allow lines citing the row, or reading the
+  audit rows by file:line, which drifts as lines move). StairDup82.cs:115/139 (and :170) still FAIL as creep.
+
+**Pre-mortem:**
+- The brace scan mistakes a block for a method (lambda, initializer, keyword): keywords, `new X(...) {` and `.X(...) {` are refused; a wrong
+  span only matters when it calls a listed helper, and the innermost span is used, so the error makes the lint stricter, not looser.
+- A listed helper is changed to drop the household line: the self-test checks every `SCOPE_HELPERS` entry in its real file and fails.
+- A site method calls `UfWhy` or `CpScope` for another Sim than the one it moves: the helper rule passes it. The rule only says the method asks
+  the scope question; a reviewer still reads the site. Kept to one same-file hop to keep this small.
+- An unusual literal (C++ raw string, digit separator `1'000`) would derail the blanker: none in the tree today (grep 2026-12-22); add the case
+  when the first one lands.
+- Creep still reads kind words from comments, so a comment "no teleport" beside a new exemption hides it (unchanged from L8).
+
+**Static review:** diff read against `c24905ed4` (tools/hh-lint.ts only, plus this section, PLAN line, fix-ledger row, mutation record); no
+game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps its signature, so gate-check row 5 needs no change. Self-test:
+34 new asserts (each fix's false hit gone and true hit kept, helper depth, list, verification, other-file helper, local function, if-block,
+Allman definition line, StairDup82 shape, real-tree helper check). Mutation: 56 markers (34 old, 13 retargeted to the new code text, 22 new),
+56 killed, 0 survived.
