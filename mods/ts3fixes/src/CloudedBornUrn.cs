@@ -36,7 +36,7 @@ namespace Ts3Fixes
 
         sealed class BuPark
         {
-            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged, Back, Failed, NoProxy, Doomed;   // In: attached to its group for the running save; Back: its page-in made the urn, not restored yet; Failed, NoProxy: logged once
+            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged, Back, Failed, NoProxy, Doomed, Gone;   // In: attached to its group for the running save; Back: its page-in made the urn, not restored yet; Failed, NoProxy: logged once
         }
 
         // by urn guid until its page-in; bounded by the world file's urns
@@ -241,6 +241,7 @@ namespace Ts3Fixes
                 Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
                 if (f == null || f == p.Logic) { p.Back = false; continue; }   // not back yet: stays parked, the lookups keep serving it
                 p.Back = true;   // BuSaveAttach leaves it out until restored: the park and the urn share the guid
+                if (p.Guid == sBuTestBreak) continue;   // harness "urnbreak": stays parked and unattached
                 // a detach that throws keeps the park: forgetting it would let a later save carry the urn twice. BuSaveDetach tries again
                 if (p.In || p.Stuck) { BuUnattach(p); if (p.Stuck) continue; }
                 try   // the park goes only once the restore worked: tried again every frame until then, logged once
@@ -250,7 +251,7 @@ namespace Ts3Fixes
                             fi.SetValue(f, fi.GetValue(p.Logic));
                     if (f.DeadSimsDescription != null && f.DeadSimsDescription != p.Desc) { BuRestoreFailed(p, "the urn holds another description"); continue; }
                     f.DeadSimsDescription = p.Desc;
-                    if (p.Desc != null && p.Desc.CreatedSim == null) p.Desc.Fixup();   // Urnstone.OnLoad
+                    if (p.Desc != null && p.Desc.CreatedSim == null && !BuDisposed(p.Desc)) p.Desc.Fixup();   // Urnstone.OnLoad
                     AlarmHandle a = (AlarmHandle)sCiGhostAlarm.GetValue(f);
                     if (p.HadAlarm && p.Desc != null) f.CreateAlarmSpawnGhost();      // removes a creation alarm first
                     else if (a != AlarmHandle.kInvalidHandle) { AlarmManager.Global.RemoveAlarm(a); sCiGhostAlarm.SetValue(f, AlarmHandle.kInvalidHandle); }
@@ -394,6 +395,9 @@ namespace Ts3Fixes
             catch (Exception) { return -1; }
         }
 
+        // SimDescription.Dispose's mark: Fixup() would set the record valid again
+        static bool BuDisposed(SimDescription d) { return d.Household == null && !d.IsValidDescription && sBuGenealogy.GetValue(d) == null; }
+
         static void BuLastTry()
         {
             List<BuPark> bad = new List<BuPark>();
@@ -403,13 +407,15 @@ namespace Ts3Fixes
             {
                 int owner = BuOwnerless(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
                 p.Doomed = owner == 1;
-                if (owner == 0) try { if (p.Desc != null && p.Desc.CreatedSim == null) p.Desc.Fixup(); }
+                p.Gone = p.Desc != null && BuDisposed(p.Desc);
+                if (p.Gone) DiagLine("bornurn: trip home record disposed, not repaired, urn kept urn=0x" + p.Guid.ToString("X16"));
+                else if (owner == 0) try { if (p.Desc != null && p.Desc.CreatedSim == null) p.Desc.Fixup(); }
                     catch (Exception x) { DiagLine("bornurn: repair threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
             }
             BuReattach();
             BuSaveAttach();
             foreach (BuPark p in bad)
-                if (p.In || !sBuParked.ContainsKey(p.Guid)) { p.Doomed = false; BuOutcome(p, 9636, "repaired"); }
+                if (!p.Gone && (p.In || !sBuParked.ContainsKey(p.Guid))) { p.Doomed = false; BuOutcome(p, 9636, "repaired"); }
                 else if (!p.Doomed) BuOutcome(p, 9637, "left broken");
         }
 
@@ -451,6 +457,21 @@ namespace Ts3Fixes
             PatchCounters()[slot]++;
             string l = "bornurn: trip home urn " + what + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " urn=0x" + p.Guid.ToString("X16");
             ShortcutLog(l); DiagLine(l);
+        }
+
+        // ---- harness ops "urnbreak" / "urnmend" (test only): one parked urn is not restored; refuses the active household's dead ----
+        static ulong sBuTestBreak;   // 0 = none; only these ops set it
+
+        static string BuTestOp(bool set)
+        {
+            sBuTestBreak = 0;
+            if (set)
+                foreach (BuPark p in sBuParked.Values)
+                    if (!p.In && p.Desc != null && (p.Desc.Household == null || p.Desc.Household != Household.ActiveHousehold)) { sBuTestBreak = p.Guid; break; }
+            if (!set) BuReattach();
+            string r = set ? (sBuTestBreak == 0 ? "bornurn: testbreak none parked" : "bornurn: testbreak urn=0x" + sBuTestBreak.ToString("X16")) : "bornurn: testmend parked " + sBuParked.Count;
+            DiagLine(r);
+            return r;
         }
 
         // ---- harness op "urns": every dead Sim an urn holds (live urns + held), relationship and family-tree hash ----

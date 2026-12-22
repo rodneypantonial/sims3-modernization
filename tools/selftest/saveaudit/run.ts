@@ -249,14 +249,14 @@ static class T {
 // ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
 const urn = fix('CloudedBornUrn.cs');
 const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)', 'static bool BuTripRefuse()', 'static void BuRestoreFailed(BuPark p, string why)',
-  'static int BuOwnerless(BuPark p, Urnstone f)', 'static void BuLastTry()', 'static void BuDeleteDoomed(List<ulong> written, bool copied)', 'static bool BuInUse(ulong g, Urnstone f)', 'static void BuOutcome(BuPark p, int slot, string what)'].map((m) => method(urn, m)).join('\n');
+  'static bool BuDisposed(SimDescription d)', 'static int BuOwnerless(BuPark p, Urnstone f)', 'static void BuLastTry()', 'static void BuDeleteDoomed(List<ulong> written, bool copied)', 'static bool BuInUse(ulong g, Urnstone f)', 'static void BuOutcome(BuPark p, int slot, string what)'].map((m) => method(urn, m)).join('\n');
 const buStubs = (body: string) => `using System;
 using System.Collections.Generic;
 using System.Reflection;
 namespace Sims3.Gameplay.UI { public class Responder { public static Responder Instance = new Responder(); public Responder OptionsModel { get { return this; } } public bool SaveGameInProgress; } }
 class ObjectGuid { public ulong V; public ObjectGuid(ulong v) { V = v; } }
 class IScriptProxy {}
-class SimDescription { public ulong SimDescriptionId = 7; public object CreatedSim = 1; public bool Player, IsValidDescription = true, Throws; object mGenealogy = 1; public int Fixups; public Action OnFix; public void Fixup() { Fixups++; if (OnFix != null) OnFix(); } public void Drop() { IsValidDescription = false; mGenealogy = null; } }
+class SimDescription { public ulong SimDescriptionId = 7; public object CreatedSim = 1; public bool Player, IsValidDescription = true, Throws; public object Household = "h"; object mGenealogy = 1; public int Fixups; public Action OnFix; public void Fixup() { Fixups++; if (OnFix != null) OnFix(); } public void Drop() { IsValidDescription = false; mGenealogy = null; } }
 class Id2 { public ulong Value; }
 class WorldBuilderDeathComponent { public Id2 ClaimedGrave = new Id2(); }
 class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
@@ -269,7 +269,7 @@ class Alarm { public object GetValue(object o) { return AlarmHandle.kInvalidHand
 class Method { public int Fail; public void Invoke(object o, object[] a) { if (Fail > 0) { Fail--; throw new Exception(); } } }
 static class CloudedIdentityCore { public static bool BornFieldCopies(bool a, bool b, bool c, bool d, string e) { return false; } }
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
-class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed; }
+class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed, Gone; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
 static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } }
 static class T {
@@ -277,7 +277,8 @@ static class T {
   static void ShortcutLog(string s) {} static int logs; static void DiagLine(string s) { if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
   static int sSgSave = 1, told; static void SgNotice(string s) { told++; } static bool sThOut, sThBack, sThLast; static string sThWhy; static Dictionary<ulong, bool> sBuWbClaimed = new Dictionary<ulong, bool>();
-  static bool IsPlayerDesc(SimDescription d) { if (d.Throws) throw new Exception(); return d.Player; }
+  static bool IsPlayerDesc(SimDescription d) { if (d.Throws) throw new Exception(); return d.Player || d.Household == null; }   // the real rule: no household = unknown = household
+  static ulong sBuTestBreak;
   static System.Reflection.FieldInfo sBuGenealogy = typeof(SimDescription).GetField("mGenealogy", BindingFlags.Instance | BindingFlags.NonPublic); static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   static Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>(); static List<ulong> sSgKeepUrn = new List<ulong>();
   ${body}`;
@@ -338,6 +339,12 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     if (Home() || !p.Doomed || !Counts(0, 0, 0) || p.Desc.Fixups != 0) return 5;   // ownerless: marked, nothing gone before the copy
     GameObject.Back = new Urnstone(); Delete(true);
     if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || GameObject.Back.Destroyed != 1 || !Counts(0, 0, 1)) return 6;
+    // the real disposed record (Dispose also nulls the household): never Fixup'd, never "repaired", never deleted
+    foreach (int fail in new int[] { 2, 99 }) {
+      p = Park(); p.Group.Fail = fail; p.Desc.Drop(); p.Desc.Household = null; Home();
+      if (p.Desc.Fixups != 0 || p.Doomed || !Counts(0, 1, 0)) return 30;
+      GameObject.Back = new Urnstone(); Delete(true); if (GameObject.Back.Destroyed != 0 || counters[9638] != 0) return 31;
+    }
     p = Park(); p.Group.Fail = 99; p.Desc = null; Home(); GameObject.Back = new Urnstone(); Delete(true); if (!sBuParked.ContainsKey(1) || GameObject.Back.Destroyed != 0 || !Counts(0, 1, 0)) return 7;   // no record held: unknown, kept
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); Delete(true); if (!sBuParked.ContainsKey(1) || !Counts(0, 1, 0)) return 14;   // not loaded: kept
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); GameObject.Back.InInventory = true; Delete(true); if (GameObject.Back.Destroyed != 0) return 15;
