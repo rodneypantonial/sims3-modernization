@@ -85,7 +85,7 @@ Options compared:
 | B. Host streams bytes into EA's writer through shared memory | 0 for native parts | 2 MB mapped, plus **the OBJS part still has to be written inside `End`** | no: hooks EA's writer, same relocation work |
 | C. Merge after the save | 0 | same as A | no: crash window loses lots |
 | D. Page in, write, drop, lot by lot | all | one lot for the native part, **all lots' managed objects until `End`** | no: impossible as asked |
-| E. Save lots empty + sidecar (`kCloudedSaveComplete=False`) | 0 born / unchanged; changed and F still page in | 0 | **exists today, no code.** Without our mod those lots are empty. Rodney relaxed exactly this for Atlas (11-26) |
+| E. **Rejected by Rodney 2026-12-22.** Save lots empty + sidecar (`kCloudedSaveComplete=False`) | 0 born / unchanged; changed and F still page in | 0 | **exists today, no code.** Without our mod those lots are empty. Rodney relaxed exactly this for Atlas (11-26) |
 
 ## 3. ts3wrap as the helper
 
@@ -162,7 +162,7 @@ Today's reach of the goal: **0% with defaults** for lots, 0% for Sims. Carry-sav
 |---|---|---|---|---|
 | 0a | Fix the carry / save-complete conflict (§1) | 20 | the 5 armed carry queues | - |
 | 0b | **Measure:** log at a save per lot: kind, page file, links (alarms, cleared fields, stacks), MB before and after the page-ins | 25 | 1 | under 20 MB for all lots: do nothing more |
-| 1 | **Smallest step, biggest gain:** option E for born and unchanged lots. Switch exists (`kCloudedSaveComplete`) | 10 | 2 (round trip, no-mod load) | Rodney says no to empty lots without the mod |
+| 1 | **Rejected (Rodney, 2026-12-22): never-changed clouded lots are always saved with their data, never empty.** Was: option E for born and unchanged lots. Switch exists (`kCloudedSaveComplete`) | 10 | 2 (round trip, no-mod load) | Rodney says no to empty lots without the mod |
 | 2 | Offline tool: parse a page and a save's OBJS fully, print coverage by class | 60 | 0 | over 1 in 5 lots unparsable, or over half have links (0b): **drop the merge** |
 | 3 | Offline merge + verifier, as a command-line tool on kept saves | 120 | 2 loads without the mod | any wrong object after 2 fix rounds |
 | 4 | Plugin DLL, hook at `0xAB1363`, fallback | 90 | 6 | save takes longer than the page-ins it replaces |
@@ -174,7 +174,7 @@ New switch `[Clouded] SaveMerge`, default 0.
 **Not Thursday:** the merge (stages 2-5), travel saves, EA. Writing the main save file with our own code needs weeks of
 saved-game checks, not days.
 
-Question for Rodney: may a normal save leave never-changed clouded lots empty for someone who removes our mod? He said yes for
+**Answered 2026-12-22 (Rodney, relayed by the Alienware, PR #3 7944841158): no.** Clouded lots that never changed are never saved empty; they are always saved with their data. The old question: may a normal save leave never-changed clouded lots empty for someone who removes our mod? He said yes for
 Atlas saves (11-26); the 12-05 save-complete default says no for ours.
 
 ## 7. Not checked
@@ -276,7 +276,7 @@ Pick verdicts (step 1), in this order; each non-merge verdict has its own counte
 |---|---|
 | off | either switch off, native not ready, session broken (§10.6) |
 | kind | travel save, move save, travel hold, or the redo pass; only `CloudedSaveGuardCore.kGame` / `kBackground` merge (CloudedSaveGuardCore.cs:106 [v]) |
-| carry / today | an F lot (save-load deferred): the carry path, unchanged. A row without a page file (born): pages in (save-complete) or stays a row (option E), unchanged |
+| carry / today | an F lot (save-load deferred): the carry path, unchanged. A row without a page file (born): pages in (save-complete) (option E is rejected), unchanged |
 | exempt | `CarryExempt(lot)` true: active household's home or lot, a player Sim on the lot, a deed the household holds, household-held objects, unknown (CloudedCarry.cs:27-35 [v]); never merged, also checked again by the core's `npc` word (savemerge.cpp:5 [v]) |
 | warp | `CbWarpPageIn(id)` (CloudedSpecial.cs:139 [v], docs/370 §234) |
 | touched | any live object or any Sim on the lot now (as `CarryTouched`, CloudedCarry.cs:41-44 [v]); kept objects (row `CL_KEEPS`) |
@@ -542,5 +542,5 @@ Wall-clock for Claude with agents (agent build ~10-60 min, live job ~8-15 min); 
 | 7 | Default-on proposal to Rodney (only after 6 and Q2) | 10 | 0 | - |
 | 8 | Later, with Atlas: ts3wrap plugin (§10.8) | 40 | 4 | - |
 
-Total before game runs: about 5 h of agent time. Still unanswered from 12-22 (Rodney): may an unchanged clouded lot be saved empty, with
-its objects only in our page file (option E)? This plan does not need it; the merge writes the objects into the save.
+Total before game runs: about 5 h of agent time. Answered 12-22 (Rodney, PR #3 7944841158): an unchanged clouded lot is never saved empty;
+option E and stage 1 are rejected. This plan does not need them; a lot without a page file pages in.
