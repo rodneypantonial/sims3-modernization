@@ -15,3 +15,10 @@ FarSimT4.cs: home wake and refusal-release wake use `UnloadDesimCore.HomeNotIn(C
 - Gap real [verified in code], closed: load holds (UhHoldAtLoad, DirectSave kHoldFar), orphan placeholders and takes made while the home was not in are marked "was out" (UhHomeOutAtHold); a placeholder take off its home is a visitor take; no wake while a re-cloud job clears the home. Log: far-wake-home gets " at-hold". Counter: the existing kUhWakeHome. Own-home unload takes keep the loop guard.
 - Selftest tools/selftest/unloaddesim/run.ts ok.
 - NOT done: mod build + builds.json pin, destroy-site list, ledger diff line, mods/ts3fixes/README or docs line, propagate.ts add, rerun17 queue + dry-run + test-audit, check of other lanes for the faulty wake code.
+
+## Follow-up 2 (build + queue)
+- WIP did not compile (duplicate UhHomeOutAtHold, UD alias): fixed. Pins: ts3fixes + ts3agent `claims-tied-fix-1223b-ea169`; queue far-claims-tied-rerun17-1223 (gateBranch this branch, gateWaived removed). Dry run 0 fail / 3 warn, test-audit no J lines. No slot, no chain.
+- Ledger diff line: `[no placeholder, held why=.. age-min=.. home-out=0/1 noph=0/1]`, read by FarHoldState. Text only.
+- Pacing [verified in code]: home wakes use the KNear gate (T4.NearMay, kNearGapUs 1 s): at most 1 Sim starts per real second, shared with approach wakes; N load holds drain in about N s. Scope/age/invalid wakes are not gated.
+- Destroy sites [grep, not walked for hold state]: FarSimT4.cs:113 (Forget placeholder), :362 (demote s.Destroy, records at Held), :371 (placeholder rematerialize/destroy), :409 (placeholder to take, record kept, why=placeholder-take); FarTake.cs:196 and UnloadDesim.cs:198 (FadeOut of taken Sim); UnloadDesim.cs:315 is an inventory item.
+- Open: gate (selftest-all, gate-check) by merger; in-game unproven; other lanes not checked for the old wake code.

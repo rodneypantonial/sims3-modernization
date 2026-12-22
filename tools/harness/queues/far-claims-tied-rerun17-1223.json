@@ -1,6 +1,6 @@
 {
   "note": "claims-tied only, rerun 17 (12-23): rerun16 with the bugfix/claims-tied-fix-1223 package (home wake waits for the page-in, at-hold holds count as out). Earlier: claims-tied only, rerun 16 (12-22): the rerun15 queue unchanged; rerun15 ran no job (exit 3, harness lock). claims-tied only, rerun 15 (12-22): rerun14 stopped at step 21 (tied expect fixed WRONG, lots kept +0): farnpc picked Connor Frio's home 0x6C11001C82372890 whose takes had been given back ('refusal-release ... still in after 300 s (stale)' about 5 min before), so the tied re-cloud was answered by the release hold ('its Sims were released after a final refusal, asked again later', CloudedRecloud.cs RcBeforeTakes) before ClearArea could keep the tied Sim. Fix: the NPC home pick (RcHomeRefusal) and farnpc (UhHomeRefusal) skip a home under the release hold (UnloadDesimCore.HomeRefusal held). The rerun14 fix (visitor wake after the drop, tied-control home wake) is untouched and still unproven: rerun14 stopped before tied-control. Rerun14 note kept: claims-tied only, rerun 14 (12-22): rerun13 stopped at step 25 (tied-control WRONG, taken False): Molly French, a visitor taken from the tied lot, was woken at her own home (far-wake-home) while that lot's sliced drop still ran, 8 log lines before its 'recloud out'. Fix: a visitor take counts out only once its take lot's drop ended (UnloadDesimCore.VisitorOut, RcSlicing), and the control counts a home wake from the tied lot as taken (FarReproChecks tied-control, 'held X, woken home from the lot Y'). fixesPackage was built from this branch (docs/405 sec. 31). Rerun13 note kept: recloudrefusalrelease ON, refusal-release log and counters fixes-9678/9679 reported, not required.",
-  "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
+  "agentPackage": "game-copy/ts3agent.package.claims-tied-fix-1223b-ea169",
   "gateBranch": "bugfix/claims-tied-fix-1223",
   "edition": "ea",
   "rewind": "off",
@@ -1040,8 +1040,8 @@
       "note": "Rerun 17 (12-23): rerun15/16 job with the claims-tied-fix-1223 package. Rerun 15: rerun14 FAIL at step 21 (tied expect fixed WRONG: Connor Frio body True, lot loaded True, taken False, lots kept +0; the tied re-cloud answered 'its Sims were released after a final refusal, asked again later'). Expect step 18 farnpc on a home with no release hold and step 21 'lots kept +1 (...romance:1...)'. Rerun 14: rerun13 FAIL at step 25 (tied-control WRONG: Molly French body False, lot loaded False, taken False; far-wake-home native:5697 before recloud out native:5705). Expect the control line \"taken True, ..., held False|True, woken home from the lot True|False\". Rerun 13 (docs/405 sec. 30), same repro as rerun12. Reported, not required: log refusal-release, counters fixes-9678/9679. Rerun 12 after HOLLOW rerun11 (Gus Hart visitor take woken at home while the take-lot re-cloud was in flight; his arrival cancelled it). Fix docs/405 §29. [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen; unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (logRequire), counter 9584 > 0 by far-wake-home (docs/51 I-871-1). HOLLOW if the own log lines never appear.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.claims-tied-fix-1223-ea169",
-      "pinReason": "lane build claims-tied-fix-1223-ea169: built and registered 2026-12-23",
+      "fixesPackage": "game-copy/ts3fixes.package.claims-tied-fix-1223b-ea169",
+      "pinReason": "lane build claims-tied-fix-1223b-ea169: built and registered 2026-12-23",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
