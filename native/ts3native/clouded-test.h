@@ -1211,8 +1211,9 @@ static void TestClouded() {
                         ts3native_counters.saveReady = 0, assert(ClCarryImpl(12, 2) == 0 && !g_swKeepArm && !g_swKeepStrict), ts3native_counters.saveReady = 1;  // no save hooks: not armed
                         assert(ClWriteAll(kn, "old save", 8) && stamp(ft0));
                         assert(ClCarryImpl(12, 2) == 2), save(0, 0);
-                        assert(!g_swKeepArm && !g_swKeepStrict && ClCarryImpl(13, 0) == 1 && g_swKeepRefused == ref1 && copies() == 1);  // copied
+                        assert(!g_swKeepArm && !g_swKeepStrict && ClCarryImpl(13, 0) == 1 && g_swKeepRefused == ref1);
                         assert(ClCarryImpl(17, 0) == 1);  // the copy-only copy is there
+                        assert(copies() == 1);  // copied
                         assert(oldIs("old save") && stamp(ft1) && !CompareFileTime(&ft0, &ft1));  // the old save was not written
                         save(0, 0), assert(oldIs("new save") && copies() == 0);  // the next normal save writes, with no copy
                         assert(ClCarryImpl(17, 0) == 2);  // copies() removed it: deleted by the player, op 17 says so
