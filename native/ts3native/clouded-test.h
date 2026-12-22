@@ -1205,7 +1205,10 @@ static void TestClouded() {
                             _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
                             g_swKeepName[0] = 0, assert(SwKeepNow(root) == -1);  // no name given
                             wcscpy_s(g_swKeepName, L"t\x00e9.sims3"), assert(SwKeepNow(tmp) == -1);
-                            assert(SwKeepNow(root) == 1 && !g_swKeepName[0] && wcsstr(g_swKeepDst, L"\\Saves\\")), RemoveTree(g_swKeepDst);
+                            assert(SwKeepNow(root) == 1 && !g_swKeepName[0] && wcsstr(g_swKeepDst, L"\\Saves\\"));
+                            _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
+                            got_n = 0, q = ClReadAll(got, &got_n);  // read back: the copy holds the old save
+                            assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), RemoveTree(g_swKeepDst);
                         }
                         wcscpy_s(g_swKeepName, L"t\x00e9.sims3");
                         SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepName[0]);  // through the hook; the name ends with its save
