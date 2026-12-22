@@ -147,7 +147,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
 
@@ -155,13 +155,14 @@ namespace Ts3Fixes
         // SaveGameInProgress stays true after a killed save: our gate, entered and gone stale, shows that one is dead
         static bool sSbIdle;
         static int sSbIdleAt, sSbSwept;
+        static bool sSbDead;   // a waiting save was destroyed: EA's SaveGameInProgress may stay true with no save behind it
         static void SbSweep(int now)
         {
-            if (!sSaveBarrier || sSbTravel || SaveGate.Busy(now) || (!SaveGate.Held() && SaveInProgress()) || sThBusy || TravelUtil.PlayerMadeTravelRequest
+            if (!sSaveBarrier || sSbTravel || SaveGate.Busy(now) || (!SaveGate.Held() && !sSbDead && SaveInProgress()) || sThBusy || TravelUtil.PlayerMadeTravelRequest
                 || GameStates.WorldMoveRequested || GameStates.IsTravelling || GameStates.IsEditTownState) { sSbIdle = false; return; }
             if (!sSbIdle) { sSbIdle = true; sSbIdleAt = now; return; }
             if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
-            sSbIdle = false; SaveThaw(); sSbSwept++;
+            sSbIdle = false; sSbDead = false; SaveThaw(); sSbSwept++;
             string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
             ShortcutLog(l); DiagLine(l);
         }
@@ -182,7 +183,12 @@ namespace Ts3Fixes
             if (SbBusy())
             {
                 while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
-                    catch (Sims3.SimIFace.ResetException) { throw; }   // audit J3b-1: this task was destroyed, do not write
+                    catch (Sims3.SimIFace.ResetException)
+                    {   // audit J3b-1: this task was destroyed, do not write
+                        sSbDead = true;
+                        string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
+                        ShortcutLog(d); DiagLine(d); throw;
+                    }
                     catch (Exception) { break; }   // not in a task: the other save cannot go on
                 }
                 string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
@@ -192,6 +198,7 @@ namespace Ts3Fixes
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
             CloudedSaveGuardCore.MoveCancels = move;
             int token = SaveGate.Enter(System.Environment.TickCount);
+            sSbDead = false;
             sThMoveCancel = move;   // stays when the save throws
             bool done = false;
             try
