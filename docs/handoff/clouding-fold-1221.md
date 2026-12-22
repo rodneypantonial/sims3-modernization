@@ -158,3 +158,31 @@ NOT done, in order:
 3. STOP before the gate and master. About 1150 fold commits end in `Claude-Session:` instead of `Assisted with AI`; Rodney was asked for a waiver and has not answered. No history rewrite, no waiver on record. Only the mutation check is waived (Rodney 2026-12-22).
 
 No runs alive.
+
+## Leg 19 (2026-12-22): review findings on 75a65a0b18, status per item
+
+Verify each finding before fixing it. Order: A, S, then R. One logical commit per topic, a selftest case for each MAJOR. No switch value changes, no full selftest, no gate, no master in this leg. Paths are in `mods/ts3fixes/src` unless named. Status is `open` until a commit is named.
+
+First list (rule review):
+- A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: open.
+- A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: open.
+- A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: open.
+- A4 PkgLock text: confirmed, Rodney 2026-12-22, "Keep them as recommended", Mode=1 stays on; the forced EA test is still not run. Status: open.
+- A5 `StackGuardKB=128` marked "Not run in game yet": find a run or name the test. Status: open.
+
+Save/load review:
+- S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: open.
+- S2 MAJOR DesimSave.cs:170: if the check throws, an NPC we removed counts as household scope, SaveMake skips it, Left stays 0, the save goes on without its Sim. DvRecheck does the same after dropping the alarm. Fix: a separate "unreadable" result that refuses game saves. Status: open.
+- S3 MAJOR only with RecordSkip on (default 0) native/ts3native/clouded-recskip-ops.inl:194,217: a failed page-in logs "records are missing from this save", no lot is judged, nothing refuses; CloudedRecSkip.cs:48 swallows throws. Fix: every lot left in g_rkOut is reported short; a throw refuses. Status: open.
+- S4 minor clouded-recskip.inl:185: a record we paged out after reconcile counts as removed by play. Test g_rkOut first. Status: open.
+- S5 minor CloudedSaveBarrier.cs:59-62: a throw in notSettled or snapshot skips the thaw. Move both inside the try. Status: open.
+- S6 minor UnloadDesim.cs:520: DvLoad ignores kDirectSimSave, docs/1004:65 intends that. Keep, one comment line naming the doc. Status: open.
+
+Recloud/born/carry review:
+- R1 MAJOR CloudedRecloud.cs:2224,2225,2235: if one kept item fails to reattach (`why` set at 2154), AcApply, child check, catch-up and season replay are skipped, yet the lot stays live: carried timers are lost and a later save can keep the loss. Fix: skip only on a page-in rc failure. Check whether the save guard already blocks that save. Status: open.
+- R2 MAJOR UnloadDesim.cs:201,546: UdFade swallows every exception; a throw after UdKeepState leaves the Sim alive without its stashed items, and the Fade walker has no ceiling, so ClearArea refuses that lot until world reset. Fix: log, restore the stash, drop the walker after a ceiling. Status: open.
+- R3 MAJOR UnloadDesim.cs:529: with DrOn() off, one throw clears sUdRsLater, every waiting resident stays without a Sim. Fix: per-entry catch. Status: open.
+- R4 minor UnloadDesim.cs:295: a failed family TryToAdd returns the item to a Sim about to be destroyed, unlogged. Use Spare(), log. Status: open.
+- R5 minor CloudedCarry.cs:171: ObjectGroupSaving exception swallowed, carry can still return 1. Return 0. Status: open.
+- R6 minor UnloadDesim.cs:594,600,608: page-in exception unlogged, then the Sim is made on a lot still out. Log it. Status: open.
+- R7 minor: comments say default off, the source is on: UnloadDesim.cs:18, CloudedAlarmCarry.cs:27,28, CloudedRecloud.cs:54. Status: open.
