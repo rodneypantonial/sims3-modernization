@@ -20,6 +20,7 @@ namespace Ts3Fixes
         public delegate void Step(ulong id);
         public delegate bool Check(ulong id);
 
+        public const int kMaxClear = 3;   // lost NPCs one save may clear; above that the save is refused and none is cleared (Rodney 2026-12-22)
         public const int kTries = 3;   // failed real tries (make or read) each of those saves needs, = UD.kSaveTries
 
         sealed class Count { public int N, Attempt, Why; }
@@ -109,7 +110,7 @@ namespace Ts3Fixes
         // game = the player's own save, not a trip, town move or background save. save = the name it is written under, null = unreadable
         public int Plan(bool on, bool game, string save, ICollection<string> blocked)
         {
-            if (!on || !game || Broken != null || string.IsNullOrEmpty(save)) return kRefuse;
+            if (!on || !game || Broken != null || string.IsNullOrEmpty(save) || blocked.Count > kMaxClear) return kRefuse;   // one entry per lost NPC (+1 for a lost household Sim, which refuses anyway)
             foreach (string b in blocked) if (b != null) return kRefuse;
             foreach (Count c in mFails.Values) if (c.N < kLimit) return kCopy;   // lost for the first time: another Sim's copy does not clear it
             return mCopied == save ? kClear : kCopy;

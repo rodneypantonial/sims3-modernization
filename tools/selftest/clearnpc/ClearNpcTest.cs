@@ -22,6 +22,12 @@ static class ClearNpcTest
 
     static int Main()
     {
+        // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is
+        foreach (ulong[] ids in new[] { new ulong[] { 1, 2, 3 }, new ulong[] { 1, 2, 3, 4 } })
+        {
+            C k = new C(); Save(k, 1, ids); Save(k, 2, ids); k.Copied("A", true, 1, 11);
+            Is(ids.Length + " lost", k.Plan(true, true, "A", new string[ids.Length]), ids.Length == 3 ? C.kClear : C.kRefuse);
+        }
         // passing error: a good read starts the count again
         C c = Failed(2); Save(c, 3, None); Save(c, 4, One); Is("passing error", c.Fails(7), 1);
         c = Failed(2); c.Good(7); Is("made again between two saves", c.Fails(7), 0);
