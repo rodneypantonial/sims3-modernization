@@ -522,3 +522,17 @@ Base switches among them (hh twins left out):
 - #1118: `mausoleumghostguard`
 - #1119: `giftodds` (off)
 - #1115: `carpoolreset` (off), `maidbonehildaquit` (off), `maidactiveonly` (off)
+
+## 2026-12-21 forced repros (#1110, #1111, #1113)
+
+From the "In-game proof" section of the PR descriptions (contributor-reported, his build and harness, not re-run by us). All: off BROKEN, on FIXED, errors 0. Counter numbers are his; ours are slots 9591-9609.
+
+| Switch | PR | would / fixed, off -> on |
+|---|---|---|
+| `lazyracing` | [#1113 body](https://github.com/rodneypantonial/sims3-modernization/pull/1113) | 22946=1, 22947 0 -> 1, errors 0 |
+| `zombieflagswap` | [#1110 body](https://github.com/rodneypantonial/sims3-modernization/pull/1110) | 22808=1, 22809 0 -> 1, errors 0 (second batch) |
+| `werewolfvoice` | [#1110 body](https://github.com/rodneypantonial/sims3-modernization/pull/1110) | 22812=1, 22813 0 -> 1, errors 0 |
+| `resurrectmarryable` | [#1111 body](https://github.com/rodneypantonial/sims3-modernization/pull/1111) | 22840=1, 22841 0 -> 1, errors 0 |
+| `lifefruitextend` | [#1111 body](https://github.com/rodneypantonial/sims3-modernization/pull/1111) | 22849=1, 22850 0 -> 1, errors 0 |
+
+No case used a household Sim (`fixed hh` 0), so the `hh` twins are ON as twins, not proven. The lazyracing load repair (22949) and the werewolf way back to human (22828) stayed 0. The PRs list more proven fixes; only these five were turned on (Rodney 2026-12-22).

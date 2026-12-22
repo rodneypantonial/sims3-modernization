@@ -1,7 +1,8 @@
 # Handoff: five proven Dalexlol fixes back on (branch bugfix/dalexlol-proven-1222)
 
-State: To do 1 and 2 are done (counters, result ops, ResetException rethrow, `sOccReverting`); ts3fixes compiles, rc 0. The ten
-switches are STILL OFF and no data file changed. Next: step 5 (switches) with step 6 (data) in one commit, then 7, then 3 and 4.
+State: To do 1, 2, 5 and 6 are done: the ten switches are ON (Rodney 2026-12-22, proof in the PR descriptions). The lazyracing load
+repair now exempts household, selected and unknown-scope horses in code. Open: 3 and 4 (agent steps, forced repros), a registered
+build, and a game run. Mutation rows are waived to 2026-12-25. Lines below that say OFF or "to look up" are older.
 Base f0175da676. Two agents stopped on their context limit.
 
 Slots reserved (`fixes-9591`), PR number to ours: 22946-22949 = 9591-9594 (lazyracing), 22808-22811 = 9595-9598 (zombieflagswap),
@@ -73,3 +74,9 @@ the repro texts and regexCases.
 6. docs/data/v036-keep-return-1220.json (model: commit b3c7636721), verified-switches.json with the PR links,
    docs/handoff/v036-off-and-returned-1221.md, tools/harness/sets/proven-fixes.txt, credit.
 7. ts3fixes and agent compile rc 0, selftests petfix, occultfix, lifestagefix, fix-repro-check, check-live-map, registry check.
+
+## Check after the switch flip (2026-12-22)
+
+Compiles (rc 0, package ccbc2e450a4f, not registered: no game run planned from it). petfix 53/53, occultfix 40/40, lifestagefix 51/51,
+proven-fixes and tuning-defaults self-tests pass. The incremental selftest-all shows three FAIL rows in files this branch does not
+change against 0b8881ef2e: hide-spawns self-check, sibhits (PlayerScopeCore missing in the extracted source), swapinvoke (FarCareerL1.cs:155).

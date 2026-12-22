@@ -12,8 +12,8 @@ using Sims3.UI.Hud;
 namespace Ts3Fixes
 {
     // Life-stage fixes (docs/2037). Eight EA defects in aging, death and pregnancy, each behind a base switch and an `...hh` switch that
-    // widens it to household, selected and unknown-scope Sims. Defaults (Instantiator.cs): on, except npcageoccult and
-    // tripregnancymerge (base and hh OFF); lifespantext (options text only) has no hh switch. simler90's
+    // widens it to household, selected and unknown-scope Sims. Defaults (Instantiator.cs): only resurrectmarryable and
+    // lifefruitextend (base and hh) are ON; lifespantext (options text only) has no hh switch. simler90's
     // core has the same code in every place [verified, decompiled]. Rules: LifeStageFixCore.cs, tools/selftest/lifestagefix.
     // Nothing saved. resurrectmarryable and lifefruitextend count in PatchCounters (would / fixed / errors); the other
     // numbers are statics read by LifeStageFixCheck.

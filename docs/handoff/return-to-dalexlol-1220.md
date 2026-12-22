@@ -1,5 +1,7 @@
 # Return to Dalexlol, v0.3.6 (draft, not posted)
 
+Update 2026-12-22 (Rodney): on after v0.3.6, no longer returned: `kLazyRacing` (#1113), `kZombieFlagSwap`, `kWerewolfVoice` (#1110), `kResurrectMarryable`, `kLifeFruitExtend` (#1111), household twins with them. Proof: forced repro off and on in the PR descriptions (contributor-reported). v0.3.6 itself ships them OFF.
+
 Update 2026-12-20: twelve switches were taken off this list (kLunacyChance, kLovesToSwimScuba, kCareerCloneFresh, kIngrPickFirst, kRegisterAdultOnly, kIceCreamVeg, kBarCrepes, kTofuPrep, kVenueCostFix, kBananaNectar, kNeverSpoil, kAdultOnlyTypo, household twins with them). Their PRs (#1088, #1102, #1112, #1124) record an in-game PASS with the switch off and on (contributor-reported), so they stay ON. The reason given for returning them was wrong.
 
 Thank you for all of these. In v0.3.6 a new fix stays on only when there is a recorded result that is bad with the switch off and good with it on. The switches below ship OFF; the code stays in, and they can go on in a later release once proven. We no longer run these tests ourselves: please send the evidence with the fix. What we need is a repro that runs EA's own method through the hook, in the game, with the switch off and then on, and shows the changed result. Household twins follow their base switch.
@@ -73,15 +75,11 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kPaparazziZeroWeight` (and `kPaparazziZeroWeightHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 
 ## PR #1110
-- `kZombieFlagSwap` (and `kZombieFlagSwapHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kWerewolfVoice` (and `kWerewolfVoiceHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kMermaidTimer` (and `kMermaidTimerHh`): missing an off and on result. What we have: counter rose in natural play soaks (27 soaks, errors=0): shows the fix acted, outcome not judged (weak).
 - `kZombieGoHomeHh`: missing an off and on result. What we have: no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass.
 
 ## PR #1111
-- `kResurrectMarryable` (and `kResurrectMarryableHh`): missing an off and on result. What we have: forced off/on probe PASS but report does not say whether it ran the hook or only the helper.
 - `kTwinGenderDraw` (and `kTwinGenderDrawHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kLifeFruitExtend` (and `kLifeFruitExtendHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 - `kSuperVampElder` (and `kSuperVampElderHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 - `kPetAgingRound` (and `kPetAgingRoundHh`): missing an off and on result. What we have: no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass.
 - `kLifeSpanText`: missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
@@ -101,7 +99,6 @@ Thank you for all of these. In v0.3.6 a new fix stays on only when there is a re
 - `kLittleDogGrowl` (and `kLittleDogGrowlHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
 - `kLitterBoxNausea` (and `kLitterBoxNauseaHh`): missing an off and on result. What we have: no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass.
 - `kFeedTreatSkittish` (and `kFeedTreatSkittishHh`): missing an off and on result. What we have: forced probe calls only the decision step (path=helper); hook path not run.
-- `kLazyRacing` (and `kLazyRacingHh`): missing an off and on result. What we have: no in-game result: listed ON in v0.3.5..c3b4b3e957; PR proof not read in this pass.
 
 ## PR #1117
 - `kBoardingMoveIn` (and `kBoardingMoveInHh`): missing an off and on result. What we have: no off and on result: the case was not built in a game run, or only an offline check exists (our own test is cancelled, Rodney 2026-12-20).

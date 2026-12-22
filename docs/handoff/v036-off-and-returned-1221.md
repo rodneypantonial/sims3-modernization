@@ -2,6 +2,8 @@
 
 Final set = merge/v036-candidate-1220 @b0033df2ee, defaults read from tools/setup/build-fixes.ts and native/ts3native/ts3native.ini [verified by script]. "ON in rc" = ON at c3b4b3e957 or f976232868. No switch is OFF now that was ON in v0.3.5 (0 found). PR = public PR of the contributor fix. Reasons from docs/data/v036-keep-return-1220.json (recheck 2026-12-20). The 12 switches Rodney put back ON on 12-20 (and 5 twins) are ON and not listed.
 
+Update 2026-12-22 (Rodney): on after v0.3.6, no longer returned: `kLazyRacing` (#1113), `kZombieFlagSwap`, `kWerewolfVoice` (#1110), `kResurrectMarryable`, `kLifeFruitExtend` (#1111), household twins with them. Proof: forced repro off and on in the PR descriptions (contributor-reported). v0.3.6 itself ships them OFF.
+
 | Switch | PR | In v0.3.5 | Why OFF |
 |---|---|---|---|
 | kBasementGreetHh | #1017 | OFF | no evidence: no in-game off/on result |

@@ -21,7 +21,7 @@ using Sims3.SimIFace.CAS;
 namespace Ts3Fixes
 {
     // Pet fixes (docs/2038). Nine EA defects in the pet and horse code, each behind a base switch and an `...hh` switch that
-    // widens it to household, selected and unknown-scope Sims and pets. Defaults in v0.3.6 (Instantiator.cs): every pet switch OFF (returned to its contributor). Originally: every base switch on; every
+    // widens it to household, selected and unknown-scope Sims and pets. Defaults in v0.3.6 (Instantiator.cs): every pet switch OFF (returned to its contributor); lazyracing and lazyracinghh ON again since 2026-12-22. Originally: every base switch on; every
     // hh switch on (an EA bug fix that keeps EA's own path) except horsethrowriderhh, OFF (a balance change). simler90's core has the same code in every place [verified,
     // decompiled]. Rules: PetFixCore.cs, tools/selftest/petfix. No counters, nothing of ours saved; the numbers are
     // statics read by PetFixCheck.
@@ -406,7 +406,7 @@ namespace Ts3Fixes
                     if (share <= 0f || d.SkillManager.GetElement(SkillNames.Racing) == null) continue;
                     if (!PetFixCore.LazyDoubled(d.SkillManager.GetSkillGainModifier(SkillNames.Racing), share)) continue;
                     if (!on) { PfCount(kPfLazyWould); continue; }
-                    if (!PetFixCore.Applies(true, ShortcutOn("lazyracinghh"), IsPlayerDesc(d))) continue;
+                    if (!PetFixCore.Applies(true, false, IsPlayerDesc(d))) continue;  // rewrites a saved value: never the player's or unknown-scope horses, lazyracinghh included (docs/1024)
                     d.SkillManager.AddToSkillGainModifier(SkillNames.Racing, share);
                     PfCount(kPfLazyRepaired);
                 }
