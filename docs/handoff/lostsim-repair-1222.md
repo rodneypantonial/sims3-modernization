@@ -107,3 +107,34 @@ Passed: ts3fixes build, ASI build with the native selftest, retail ASI build, cl
 Not run: the new `// mutant:` lines in played.cpp and ClearNpcCore.cs (merger), selftest-all, gate, game. No builds.json entry: B and C change the build again. [inferred] the save's .nhd is noted before `PlayedWorldLoad` runs; if not, the set never counts as complete (safe, but `clearnpc` then removes nobody in a saved town). Check `sealis` in a game run.
 
 Next agent reads: sections B and C of Agent 4 above, then `DesimSave.cs` (`DsMake`, `DsRepair`). Nothing of part A is needed.
+
+## Agent 6 (2026-12-22): B4 built (b15ed06a07), B5 answered, B5-B10 and C not started
+B4 done: `before.Proxy.Dispose()`, then `CreatedSim = null`, undo leaves null once the old body was disposed. A throw is logged with `DsName`.
+Passed: ts3fixes build, clearnpc (shape 34/34), householdexempt (mutations 139/139). Not run: ASI build, native selftest, selftest-all, gate, game. No builds.json entry.
+
+### B5, the two questions
+- **Does `Sleep(0)` yield inside `sNoYield`?** By code, yes. `sNoYield` is only our own static int: `MayYield` and our route code read it, EA's sleep does not. EA's sleep opcode (case 0x1A6, docs/119) asks only whether the running code is the task's own interpreter state. `CnKillOne` already sleeps inside `sNoYield`. The limit is another one: in a nested native-to-managed call the sleep throws or aborts the game (docs/18), and a try/catch does not catch an abort. [inferred until seen in a game run]
+- **What does the drain do with an exception?** [verified, disassembly of the 1.67 exe] `0xD74B20` calls `Dispose` through `mono_runtime_invoke` (`0xEA1090`) with an exception out-pointer. If one is set it goes to the report routine `0xD74100` (read only in part), then `Simulator.DerefObj` still runs and the drain loop goes on. A throw does not stop the drain, and does not come back to us.
+
+### B5, design
+One helper, used by `DsMake` and both builds in `DsRepair`:
+1. Instantiate; log a throw with `DsName(d)`; `DsHasSim(d)` = good.
+2. After a failure: drain once. Drain = `Simulator.Sleep(0)` only when `Simulator.CheckYieldingContext(false) && !sYieldProbe.GetOption2(kNoYield)`, i.e. `MayYield` (RouteBackoff.cs) without its `sNoYield` part. Split that part out, do not copy it. Answer false = could not drain.
+3. After a success: drain only when a build failed earlier in this save (a static flag, cleared in `DsBeforeSave`; also set it when `placeholders` > 0, since `sFt4.Flush` can leave a failed build). A drain after every success would cost one game tick per Sim made. Then test `DsHasSim` again.
+4. Link gone but the body still valid (`Objects.IsValid(made.ObjectId)`): put `CreatedSim` back. Where the drain cannot run, do the same check in `DsResumeTick`: `sDsResume[id].Old` is that body. It must run before its `s == r.Old` test, and that queue is cleared at the next save.
+Open: `CreateObjectWithOverrides` may return the failed Sim. If it does, `Proxy.Dispose()` on it at once needs no drain at all. Not read.
+
+### B6-B10: as in section B above; found while reading
+- B6: `DsMake` ends in two places with `DsRepair` (no spot, and after the tries). Both move to the `UD.SaveMake` delegate. `attempt` runs 1 to 3, the repair belongs to 2. `DirectSave.cs:130` and `HhbSave` call `DsMake` too: `HhbSave` uses attempt 2, so today it repairs a household member before any copy check. That call must lose the repair or get the check of C.
+- B9: `ClearNpcCore.Repair` has its own test in ClearNpcTest.cs and two mutant lines on the catches: change them together.
+
+### C: design, from the code
+- Wait flag `sRpCopy` plus names, reset at the top of `DsBeforeSave` next to `sHhbCopy`. `DsRepair` sets it when the Sim needs the copy and `copied()` is false. After `CnPlan`: `if (sRpCopy && sHhbGame && CnSureNow()) sCnCopy = true;`, exactly as the `sHhbCopy` line.
+- `CnCopy` then sets `sCnAsk`, and `DsRefuse` runs again after the copy. There `ask` must be false while the repair waits (no `sCn.Tell()`), and `DsRefuseText` needs its own text BEFORE `sCn.RefuseText`: "save again: the game then tries to repair <names>", with the copy sentence only for `sCn.HasCopy`. If other Sims are lost for good at the same save, do not promise that the next save works.
+- `copied()` in `HhbSave` holds the full copy test, `Recheck` included. Lift it to a static method and use it for both.
+- `CnSave` returns early without `clearnpc` or `hhbodiless`: add `ShortcutOn("repairlostsim")`, or `sCnName` stays null and no copy is ever made.
+- `CnBlock` with `CnTrace` and `HouseholdPlayed` gives the inputs for "never played". Any throw = needs the copy.
+- `hhbodiless` OFF (proposal): `DsHouseholdSave` keeps its own build; only for ids in its final `lost` list, with `repairlostsim` ON, call the same repair with the same copy test. A repaired id leaves `lost`. Otherwise the save is refused as today.
+- Travel saves and moves: `sHhbGame` is false, so no copy and no repair for those scopes; log it.
+
+Next agent reads: this section, sections B and C of Agent 4, then DesimSave.cs lines 150-400 and 410-560, ClearNpc.cs 48-90 and 236-272. Nothing else is needed before the first edit: not lostsim-static, not UnloadDesimCore beyond `HouseholdFix`, not CloudedSaveBarrier. Build: `node tools/setup/build-fixes.ts`.
