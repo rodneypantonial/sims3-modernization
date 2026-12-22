@@ -16,3 +16,4 @@ Finished (second agent):
 
 Left: slot script `C:\ts3wt\_selftest-logs\fcbt-all.cjs` (selftest base and gate base bbd982043, last gated sha) runs selftest-all, push, dry run, gate, pin check, chain start. Then the mutants (merger / Redemptor).
 - 2026-12-23: fixes package rebuilt from 144b43503 with the kept v0.3.5 alarm hook body, registered as `ts3fixes.package.far-take-child-beeper-1222b-ea169`, queue repinned; agent package unchanged. Slot fcbt3 stops on the moved HEAD, fcbt4 replaces it.
+- 2026-12-23, later: fixes package rebuilt from 9b397cd21 as `ts3fixes.package.far-take-child-beeper-1222c-ea169` (SaveHook_v035 with its v0.3.5 IL, _kept-sums 33 of 33), queue repinned. Package 1222b lacks that fix. Not run in the game.

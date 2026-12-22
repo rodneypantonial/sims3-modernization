@@ -472,7 +472,7 @@
       "note": "Sunset Valley new game, first family: OFF arm, then one child home and one paged doctor / cop home far-taken by the test op, School alarms left to EA (soft), camera jump rebuild. N/A if the world has no NPC home with a child (or a doctor / cop) past R_far with only takeable Sims.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.far-take-child-beeper-1222b-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.far-take-child-beeper-1222c-ea169",
       "pinReason": "REBUILD NEEDED: pin copied from far-child-beeper-census-rerun1-1222 (ts3fixes far-child-beeper-census-1221-ea169); replace with the package built from redemptor/far-take-child-beeper-build-1222",
       "releaseDefaults": true,
       "save": "menu",
