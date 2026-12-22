@@ -43,6 +43,7 @@ const shape: [string, boolean][] = [
   ['a destroyed body is cleaned up before the build and cut off after it', ds.indexOf('before.Dispose();') > 0 && ds.indexOf('before.Dispose();') < ds.indexOf('d.CreatedSim = null;\n') + ds.indexOf('d.CreatedSim = null;') && ds.includes('if (ok && stale) DsCutDescription(before);')],
   ['a repair spot is never on a clouded lot', ds.includes('if (lot == null || CbOut(lot)) return false;') && ds.includes('if (CbOut(LotManager.GetLotAtPoint(at))) return false;')],
   ['the save stamp: another clock must get a no, and an unsent line counts as a yes', ph.includes('bool other = !now || !DiagLine("played: sealis " + (SimClock.CurrentTicks + 1)) || DiagSend(6, 0);') && ph.includes('ClearNpcCore.Stamped(now, other)')],
+  ['a travel world is told apart from a new town', ph.includes('ClearNpcCore.Complete(mark, GameStates.IsNewGame, GameStates.IsTravelling, ')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

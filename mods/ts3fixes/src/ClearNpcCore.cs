@@ -79,10 +79,12 @@ namespace Ts3Fixes
         // mutant: ["an older ts3native passes as stamped","now && !other","now"]
         public static bool Stamped(bool now, bool other) { return now && !other; }
 
-        // the set is complete: it has the "new town" mark, and it is this new town or it carries this save's stamp
-        // mutant: ["a stale played set passes","mark && (newGame || stamped)","mark"]
-        // mutant: ["a set without the mark passes","mark && (newGame || stamped)","newGame || stamped"]
-        public static bool Complete(bool mark, bool newGame, bool stamped) { return mark && (newGame || stamped); }
+        // the set is complete: it has the "new town" mark, and it is this new town or it carries this save's stamp.
+        // A first visit to a travel world is a new game to EA too, but an old set can lie there: only the stamp counts
+        // mutant: ["a stale played set passes","mark && (newGame && !travelling || stamped)","mark"]
+        // mutant: ["a set without the mark passes","mark && (newGame && !travelling || stamped)","newGame && !travelling || stamped"]
+        // mutant: ["a travel world's first visit passes","newGame && !travelling || stamped","newGame || stamped"]
+        public static bool Complete(bool mark, bool newGame, bool travelling, bool stamped) { return mark && (newGame && !travelling || stamped); }
 
         public static string History(bool storeReady, bool complete, bool played, bool trace)
         {

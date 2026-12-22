@@ -89,10 +89,12 @@ static class ClearNpcTest
         Is("repair made it", "" + C.Repair(delegate { return true; }, delegate { undone++; }) + undone, "True0");
         Is("repair failed", "" + C.Repair(delegate { return false; }, delegate { undone++; }) + undone, "False1");
         Is("repair threw", "" + C.Repair(delegate { throw new System.Exception(); }, delegate { undone++; }) + undone, "False2");
-        Is("new town", "" + C.Complete(true, true, false), "True");
-        Is("stamped save", "" + C.Complete(true, false, true), "True");
-        Is("stale set", "" + C.Complete(true, false, false), "False");
-        Is("no mark", "" + C.Complete(false, true, true), "False");
+        Is("new town", "" + C.Complete(true, true, false, false), "True");
+        Is("stamped save", "" + C.Complete(true, false, false, true), "True");
+        Is("stale set", "" + C.Complete(true, false, false, false), "False");
+        Is("no mark", "" + C.Complete(false, true, false, true), "False");
+        Is("first visit to a travel world, old set", "" + C.Complete(true, true, true, false), "False");
+        Is("travel world with the stamp", "" + C.Complete(true, true, true, true), "True");
         Is("stamp: this clock only", "" + C.Stamped(true, false), "True");
         Is("stamp: an older ts3native says yes to every clock", "" + C.Stamped(true, true), "False");
         Is("stamp: a no", "" + C.Stamped(false, false), "False");
