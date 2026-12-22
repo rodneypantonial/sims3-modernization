@@ -29,3 +29,9 @@ Line numbers above are from the audit; re-check each at the code.
 - A3: harness throw after the n-th kept item (one in a container, one on a slot), save, reload; save copy only.
 
 Stray file: .claude/_a3.mjs in this worktree (patch script, untracked; a delete hook refused removal).
+
+## Added by the coordinator: one commit after item 5 (not started, not re-checked)
+World-quit clears from .claude/audit-1222-J3.md (main checkout): J3-1 sSmPend (clear at world quit and world load; can apply an
+old lot-type cleanup to the next save), J3-2 sCiOut, J3-4 sRhHhTrips, J3-3 sRcDamaged (reset for the next world, keep it after a
+native fault). Re-check each at the code first. One selftest that quits a world and checks all four. Skip J3-5 and sRcKeptCancel.
+Note for J3-3: the A3 catch also sets sRcDamaged.
