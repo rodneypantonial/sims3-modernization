@@ -90,3 +90,10 @@ Also seen, not changed: SgRetry's per-lot `catch (Exception)` around CbPageIn wo
 - A cancellable move save is now written after the copy (was refused every time), as the no-scripts rule does.
 - Not run: selftest-all, gate-check, any game run, queue dry-run, mutation record; no AttachObject-failure game repro.
 - pr-preflight vs c12459cb1b: 1 item, 'self-checks of 8 changed scripts FAILED' with 2 PASS, 0 FAIL printed; cause not looked at (run tools/pr-preflight.ts). Also saveguard stubs updated; queue regexes: no queue names the changed log lines.
+
+## Session 6 (12-22): preflight + travel copy
+- Done: preflight cause = UNLISTED tools/selftest/saveaudit/lib.ts, hidden by pr-preflight's filter; both fixed.
+- Done: travel copy (review B above, the `[guess]` is resolved): CloudedNative.KeepFrom + SwTripSource (savewrite.cpp), SgTripSave/TripSave (ts3fixes). C# build, native build + selftest, saveguard 288/288 (run.ts --no-mutants) OK. New cases not run against the old code (old native would answer 1 to the no-name travel save by reading); mutants not run, check the escaped `wcspbrk` mutant comment in savewrite.cpp applies.
+- v0.3.6 (public tag v0.3.6, 20887deade): no SwKeepCopy / SgKeepWrite in native or mods: fault not there.
+- Left: C (CloudedBornUrn.cs:315 log once per urn via CloudedBorn.cs:2768; CloudedBornUrn.cs:244 BuReattach keep the park on a detach throw; correct "retried next save" above, world quit clears parked urns, check the urn is not lost by that), saveaudit/savebarrier cases for C; docs/index.md line if wanted; TS3NATIVE_VERSION bump, re-register asi + package, builds.ts check, pr-preflight --base c12459cb1b; fix ledger / PLAN row for the travel copy.
+- Untracked .claude/_b.mjs, _t3.mjs, _t4.mjs, _*.log: patch scripts and logs.
