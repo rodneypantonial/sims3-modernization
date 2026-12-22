@@ -503,6 +503,49 @@ static void TestClOffload() {
         assert(g_coFlushIdN == CL_MAX && g_coFlushPathN == 0 && g_coSt.flushes == fl + 3 + CL_MAX);
         g_coFlushIdN = 0, g_coSt.fullFlushes = 0, g_coSt.flushFails = ff, g_tcoTimeout = to;
     }
+    // the worker hangs: a page-in and a page-out are refused (-8) after one full wait, nothing changes, and both go on once it is idle
+    {
+        static u8 wm[0xB4], lot[0x430];
+        static DWORD wpp, wl[1], ov[1];
+        const DWORD W = (DWORD)(uintptr_t)wm, L = (DWORD)(uintptr_t)lot, pp0 = CL_WM_PP, ms = g_coDrainMs;
+        const LONG to = g_tcoTimeout, wt = g_coSt.waits, ff = g_coSt.flushFails;
+        const bool live0 = g_clLive;
+        const int n0 = g_clSetN;
+        const ClU64 guid0 = g_clGuid;
+        const ClLot row0 = g_clSet[0];
+        char wn0[sizeof g_clWorld];
+        wchar_t rt0[MAX_PATH];
+        memcpy(wn0, g_clWorld, sizeof wn0), wcscpy_s(rt0, g_clRoot);
+        _snwprintf_s(g_clRoot, MAX_PATH, _TRUNCATE, L"%s\\", dir), strcpy_s(g_clWorld, "n1"), g_clGuid = 7;
+        wpp = W, CL_WM_PP = (DWORD)(uintptr_t)&wpp, wm[0x41] = 1, wl[0] = L, CL_RD(W + 0x9C) = (DWORD)(uintptr_t)wl, CL_RD(W + 0xA0) = (DWORD)(uintptr_t)(wl + 1);
+        CL_RD(L) = CL_LOT_VT, CL_RD(L + 0x48) = 0x51, CL_RD(L + 0x2D0) = 1, CL_RD(L + 0x14) = (DWORD)(uintptr_t)ov, CL_RD(L + 0x18) = (DWORD)(uintptr_t)(ov + 1);
+        memset(&g_clSet[0], 0, sizeof g_clSet[0]), g_clSet[0].id = 0x50, g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 1, g_clSetN = 1, g_clLive = true, ClLmDrop();
+        ClPrep pp = {};
+        CoDrain("test"), g_coDrainMs = 200;
+        assert(!g_coStuck);
+        EnterCriticalSection(&g_coCs);  // holds the worker
+        g_coPageFor = f2, g_coPageId = 0x50, CoPostFlush(f2, NULL, 0), g_coPageFor = NULL;
+        assert(CoPageHeld(0x50) && ClPageInPrep(0x50, pp) == -8 && g_coStuck && g_tcoTimeout == to + 1 && g_coSt.waits == wt + 1);
+        for (int i = 0; i < 3; i++) assert(ClPageInPrep(0x50, pp) == -8);
+        g_clSet[0].flags = 0, g_clSet[0].defer = CL_SLDEF, g_coSnapLeft++;
+        assert(ClPageInPrep(0x50, pp) == -8);
+        g_clInLoad = true, assert(ClPageInPrep(0x50, pp) == -4), g_clInLoad = false;  // load-now goes on (here: no source file)
+        g_coSnapLeft--, g_clSet[0].flags = CL_PAGED, g_clSet[0].defer = 0;
+        g_coPruneLeft++;
+        assert(ClOutBeginImpl(0x51) == -8 && !g_clOut.pkg && ClFind(g_clSet, g_clSetN, 0x51) < 0 && ClLotObjects(L) == 1);
+        g_coPruneLeft--;
+        assert(g_tcoTimeout == to + 1 && g_coSt.waits == wt + 1);  // no second wait
+        assert(!ClRowEnds(-8, 0) && ClExportRc(0, -8) == -8 && ClExportRc(5, 0) == 0 && ClExportRc(-1, 0) == -1);
+        assert(g_clSetN == 1 && g_clSet[0].id == 0x50 && g_clSet[0].gen == 1 && !g_clReq);
+        LeaveCriticalSection(&g_coCs);
+        g_coDrainMs = ms;
+        assert(CoDrain("test") && !g_coStuck && !CoPageHeld(0x50));
+        assert(ClPageInPrep(0x50, pp) == -4);  // it gets to its page now (none here)
+        g_coFlushIds[g_coFlushIdN++] = 0x50;  // left by a faulted job: no timeout, so no refusal
+        assert(ClPageInPrep(0x50, pp) == -4), g_coFlushIdN = 0;
+        g_clSet[0] = row0, g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0, ClLmDrop();
+        memcpy(g_clWorld, wn0, sizeof wn0), wcscpy_s(g_clRoot, rt0), g_tcoTimeout = to, g_coSt.flushFails = ff;
+    }
     // a snapshot copy that cannot be written (folder gone): not ok, no copy left, the source untouched
     {
         CoJob s;

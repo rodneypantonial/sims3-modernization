@@ -2052,6 +2052,7 @@ struct ClPrep {
     DWORD lot, pkg, openUs;
     bool refill, paged, keeps, def;  // def: a save-load deferred row (docs/370 §10.1)
 };
+// -8: the worker still holds the lot's file after a drain that timed out. Nothing is loaded, the row stays, ts3fixes asks again.
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
     g_clPreId = 0, g_clPreN = 0;
@@ -2065,9 +2066,10 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const bool refill = !def && (g_clSet[k].flags & CL_REFILL) != 0, paged = !def && (g_clSet[k].flags & CL_PAGED) != 0;
     // docs/395: a deferred row reads the snapshot (wait for its copy); a page file may still be held for its flush (EA's open
     // must not meet the worker's write handle)
-    if (def && g_coSnapLeft > 0) CoDrain("deferred page-in");
-    else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
-    if (paged) CoPageReady(id);
+    if (def && g_coSnapLeft > 0) {
+        if (!CoDrain("deferred page-in", true) && g_coSnapLeft > 0 && !g_clInLoad) return -8;  // load-now: its reader is gone after the load
+    } else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
+    if (paged && !CoPageReady(id)) return -8;
     const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
@@ -2210,9 +2212,11 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         refill ? " refill (world file changed: counts recorded anew)" : "", defer, g_clSetN);
     return now;
 }
+static int ClExportRc(int done, int rc) { return done < 0 ? -1 : rc == -8 ? rc : 0; }
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: page-in and record it (no census check)
     const ClU64 id = lo | (ClU64)hi << 32;
-    CL_GUARDED(ClDoneImpl(id, ClLoadNowOne(id), 1) >= 0 ? 0 : -1)  // a fault inside still reaches Done, which frees g_clReq
+    int rc = 0;
+    CL_GUARDED(ClExportRc(ClDoneImpl(id, rc = ClLoadNowOne(id), 1), rc))  // a fault inside still reaches Done, which frees g_clReq
 }
 #include "clouded-recskip-ops.inl"  // §57 load hook, index file, page-in / page-out, save
 
@@ -2283,7 +2287,8 @@ static int ClOutBeginImpl(ClU64 id) {
     wchar_t dir[MAX_PATH], name[40];
     if (!ClDir(dir)) return -6;
     if (g_clReq || ClFind(g_clSet, g_clSetN, id) >= 0 || g_clSetN >= CL_MAX) return -7;  // a page-in in flight, already clouded, or the set is full
-    if (g_coPruneLeft > 0) CoDrain("page-out");  // docs/395: a prune runs on the live rows of its post; a page written after it must not meet it
+    // docs/395: a prune runs on the live rows of its post; a page written after it must not meet it
+    if (g_coPruneLeft > 0 && !CoDrain("page-out", true) && g_coPruneLeft > 0) return -8;
     const DWORD gen = ClNextGenIn(dir, id);
     if (!gen) return -8;
     memset(&g_clOut, 0, sizeof g_clOut);

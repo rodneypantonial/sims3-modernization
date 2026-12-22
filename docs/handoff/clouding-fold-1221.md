@@ -188,7 +188,7 @@ Recloud/born/carry review:
 - R7 minor: comments say default off, the source is on: UnloadDesim.cs:18, CloudedAlarmCarry.cs:27,28, CloudedRecloud.cs:54. Status: open.
 
 Native review (lowest priority, N1 before the other minors; files in `native/ts3native/`):
-- N1 minor clouded-offload.inl:387: CoDrain can block the sim thread up to 120 s; on timeout it only logs, then the step runs while the worker may still use the same files. Offload=1 is on. Fix: on timeout skip or defer the page-in or page-out. Status: open, callers read 2026-12-22, NOT coded (context limit). Notes: let CoDrain return false on a timeout and refuse only then (not on CoPageHeld: faulted jobs can leave their entries, the lot would never page in). Callers that can refuse: ClPageInPrep (deferred page-in, CoPageReady) and ClOutBeginImpl. A refused step is tried again, so after one timeout these must not wait 120 s each time. Check first how ts3fixes treats the return code chosen.
+- N1 minor clouded-offload.inl:387: CoDrain can block the sim thread up to 120 s; on timeout it only logs, then the step runs while the worker may still use the same files. Offload=1 is on. Fix: on timeout skip or defer the page-in or page-out. Status: DONE 2026-12-22, not run in game. A page-in or page-out whose drain timed out while the worker still holds its file answers -8 (row, page and lot untouched; load-now is exempt, its reader is gone after the load). After one timeout such a step gets -8 at once until the worker was idle. ts3fixes needs no change: page-in -8 is an ordinary refusal (row kept, 5 s doubling backoff, a save retries it and else asks through the save guard as `page-in failed rc=-8`); page-out -8 is `recloud refused ... native begin -8`. The exported PageIn also returns -8 now; its callers outside this repo were not checked. Fold note: bugfix/fold-bindcheck-1222 changes the same line of ClExportPageIn for -24, keep both codes. Old notes: let CoDrain return false on a timeout and refuse only then (not on CoPageHeld: faulted jobs can leave their entries, the lot would never page in). Callers that can refuse: ClPageInPrep (deferred page-in, CoPageReady) and ClOutBeginImpl. A refused step is tried again, so after one timeout these must not wait 120 s each time. Check first how ts3fixes treats the return code chosen.
 - N2 minor played.cpp ownput/ownend: g_plOwnNewN resets only at ownend, an interrupted send leaves ids that join the next save's list. Reset it and g_plOwnOver at open. Status: open.
 - N3 minor devlist.cpp DlCheck: unbounded forward walk under the lock [inferred]. Cap the count, then skip the repair. Status: open.
 
@@ -287,7 +287,7 @@ R3:
 
 Merged 2026-12-22: bugfix/fold-safetycopy-1222 @825b0c360b (S1 + A2). Only this file conflicted; CloudedSaveBarrier.cs was not touched by either side's conflict. Checks on the merge: selftests unloaddesim, saveguard, savebarrier, directsave and deadrefs, native selftest-only, ts3fixes package compile, hook-sites --check, all green. No full selftest, gate or game run.
 
-A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors. (R1 done 2026-12-22.)
+A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors. (R1 and N1 done 2026-12-22; A3 still open.)
 
 ### R3 done, R2 still open (2026-12-22)
 

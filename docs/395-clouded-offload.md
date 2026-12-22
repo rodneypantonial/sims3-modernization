@@ -127,7 +127,7 @@ check-off test: second pass **21/24 killed**. The 3 survivors are equivalent or 
 | Rename over a file the worker flushes (MoveFileEx REPLACE fails, a write lost) | `CoBeforeRewrite` drains for that path; selftest 40 rewrites in flight |
 | EA opens a page while the worker holds it (share conflict, page-in fails) | paged page-in drains a pending flush / check of that lot (`CoPageReady`); worker opens share all |
 | Deadlock with PkgLock or EA locks | the worker takes no EA lock and calls no EA code; its only lock is its own CS, never held across I/O or a wait; drains wait on the idle event with no lock held |
-| Drain hang | 120 s ceiling, `cloudoff: drain timeout` in logForbid |
+| Drain hang | 120 s ceiling, `cloudoff: drain timeout` in logForbid; a page-in or page-out is then refused (-8) and tried again, without another wait until the worker was idle |
 | Stale verdict served | exact inputs + before/after stat of both files; new gen = new file name; selftest |
 | Snapshot of a .nhd the save rewrites | `ClSavePre` drains; pin by size + mtime |
 | Prune racing a page-out's new generation | `ClOutBeginImpl` drains a pending prune |

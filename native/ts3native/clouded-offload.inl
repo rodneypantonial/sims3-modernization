@@ -345,8 +345,15 @@ static void CoApply(CoJob* j) {
     free(j->bytes);
     free(j);
 }
+static bool g_coStuck;  // a drain timed out and the worker was never idle since: a step that can be refused does not wait again
+static bool CoBusy(DWORD ms) {  // a job is still not run after ms
+    const HANDLE ev[2] = {g_coIdle, g_coPIdle};
+    const DWORD w = WaitForMultipleObjects(2, ev, TRUE, ms);
+    return w == WAIT_TIMEOUT || w == WAIT_FAILED;
+}
 static void CoPoll() {  // apply what the worker finished, in post order
     if (!g_coThread) return;
+    if (g_coStuck && !CoBusy(0)) g_coStuck = false;
     EnterCriticalSection(&g_coCs);
     CoJob* j = g_coDoneHead;
     g_coDoneHead = g_coDoneTail = NULL;
@@ -378,31 +385,36 @@ static DWORD WINAPI CoPoolMain(LPVOID) {
     }
 }
 static DWORD g_coDrainMs = 120000;  // the bound of one drain; only the selftest shortens it
-static void CoDrain(const char* why) {  // waits until every posted job ran, then applies them
-    if (!g_coThread) return;
+// Waits until every posted job ran, then applies them; false = the wait timed out. canRefuse: the caller skips its step on false
+// and is asked again later, so after one timeout it gets false at once until the worker was idle.
+static bool CoDrain(const char* why, bool canRefuse = false) {
+    if (!g_coThread) return true;
     if (!strcmp(why, "world quit")) InterlockedIncrement(&g_coPEpoch);  // read pool: drop what is not running yet
-    const HANDLE ev[2] = {g_coIdle, g_coPIdle};
-    if (WaitForMultipleObjects(2, ev, TRUE, 0) == WAIT_TIMEOUT) {
+    bool late = false;
+    if (CoBusy(0)) {
+        if (canRefuse && g_coStuck) return CoPoll(), false;
         const LONGLONG t = ClQpc();
-        const DWORD w = WaitForMultipleObjects(2, ev, TRUE, g_coDrainMs);  // shortcut: 120 s bound, then the step runs anyway (logged); a hung disk is the only cause seen
+        late = CoBusy(g_coDrainMs);  // shortcut: 120 s bound, then a step that cannot be refused runs anyway (logged); a hung disk is the only cause seen
         const DWORD us = ClUs(ClQpc() - t);
         g_coSt.waits++, g_coSt.waitUs += us;
         CoWait& c = g_coWait[CoWaitIdx(why)];
         c.n++, c.us += us, c.max = us > c.max ? us : c.max;
-        if (w == WAIT_TIMEOUT || w == WAIT_FAILED) Log("cloudoff: drain timeout at %s after %lu us (worker still busy)", why, us);
+        if (late) g_coStuck = true, Log("cloudoff: drain timeout at %s after %lu us (worker still busy)", why, us);
         else if (us > 50000) Log("cloudoff: drain at %s waited %lu us", why, us);
     }
     CoPoll();
+    return !late;
 }
 // a page-in of this lot must not open its page while the worker holds it for a flush: drain first (EA's share mode is not known)
 // (also its check read: EA's share mode for the open is not known [inferred: shares read], so no worker handle meets it)
 static bool CoPageHeld(ClU64 id) { return CoFind64(g_coFlushIds, g_coFlushIdN, id) >= 0 || CoPendFind(id) >= 0; }
-static void CoPageReady(ClU64 id) {
-    if (!g_coThread || !CoPageHeld(id)) return;
+// false = the drain timed out and the worker still holds it. An entry left by a faulted job is no reason to refuse: it never goes.
+static bool CoPageReady(ClU64 id) {
+    if (!g_coThread || !CoPageHeld(id)) return true;
     CoPoll();
-    if (!CoPageHeld(id)) return;
+    if (!CoPageHeld(id)) return true;
     if (CoPendFind(id) >= 0) g_coLateId = id;  // its check is still running: the page-in waits for it (late, moved not saved)
-    CoDrain("paged page-in");
+    return CoDrain("paged page-in", true) || !CoPageHeld(id);
 }
 // the sim thread rewrites `path` (ClWriteAll): MoveFileEx cannot rename over a file the worker still holds for its flush
 static void CoBeforeRewrite(const wchar_t* path) {
