@@ -48,3 +48,49 @@ Seal (with native build and test), repairs a, b, c, d, their switch, selftests a
 - Passed: ts3fixes build, clearnpc selftest, source shape 31/31, native selftest (step 1).
 - NOT run: all mutants (selftest scope guard denies lane agents; `// mutant:` lines are in ClearNpcCore.cs, for the merger), selftest-all, gate-check, native ASI build and builds.json, registry counters (none added), game.
 - Left: static review entry and pre-mortem in a doc, selftest-all, gate, build registration.
+
+## Agent 4 (2026-12-22): findings checked in the code, designs ready, NO code changed
+Stopped on the context limit before the first edit. Everything below is from reading our source at 97f1829e3a; nothing was built or run except where stated. EA facts are in `lostsim-static-1222.md` and were not read again. Part A first, as its own commits. `clearnpc` is ON, so A is live whatever `repairlostsim` says.
+
+### A. Stale set trusted: all three are real
+1. `PlLine` (played.cpp) leaves `g_plAnswer` alone on an unknown line and on a line whose number does not parse (`sealis 0`). `PlayedWorldLoad` sends `ask 1` just before `sealis`, so the old 1 stays.
+   - Native: `g_plAnswer = 0;` as the first statement of `PlLine`. First grep every `DiagSend(6, 0)` reader (PlayedHouseholds, CloudedHouseholdMade, stone lines) for one that reads after `add`, `seal`, `stone` or `ownput`; those lines would now answer 0.
+   - Managed, for an old ASI: `sealis <now>` must answer yes AND `sealis <now + 1>` must answer no.
+2. `Complete(mark, GameStates.IsNewGame, ...)`: pass `GameStates.IsNewGame && !GameStates.IsTravelling`, as the `add 1` line above it already does.
+3. Stamp also needs the save-file mark (`ClSavedMark` / `ClLoadedMark`, clouded.cpp). Traps:
+   - Both calls use up their path. At a save, `PlayedSeal` runs BEFORE `HmSave`, whose `ownend` needs `ClSavedMark`. So `seal` must peek with `ClFileMark(g_swDone)` and not empty it. The non-clouded stub (clouded.cpp about 4134) needs the same helper, returning 0.
+   - At a load, `HmLoad` (`ownsame`) and `PlayedWorldLoad` (`sealis`) can come in either order. Share it: on either question take `ClLoadedMark()`; when not 0 store it in two slots (own, seal); each question reads and zeroes its own slot. Clear both on `open unsaved_...`.
+   - Take the mark for `sealis` only when the clock matches, or the `now + 1` question changes the state.
+   - Store as `# sealnhd <mark>` before the `# seal` line, which must stay last. Mark 0 on either side = no match = never removed.
+   - Tests in played-test.h: unknown line after a yes, `sealis 0`, same clock with another file, no file noted, `seal` then `ownend` both get the mark, `sealis` then `ownsame` and the reverse.
+
+### Selftest expected to be red already
+`tools/selftest/householdexempt/run.ts` lines 125, 213 and 392 look for `PlayedSyncKey(); HmSave();`. Commit 970d83c5a1 put `PlayedSeal();` between them (CloudedBorn.cs 1920). Update the three strings.
+
+### B. DesimSave.cs: all are real by reading, except 5, which rests on the static check
+4. Remove `DsCutDescription`, its call and its shape test in clearnpc/run.ts. Use `before.Proxy.Dispose()` (`before.Dispose()` without a proxy), then `d.CreatedSim = null`. Undo puts `before` back only when it was not disposed, else null.
+5. One shared helper for a build: Instantiate; on failure let the drain run before the next build; on success let it run once more and test `DsHasSim` again. Use it in `DsMake` and in both builds of `DsRepair`. The failed build leaves `CreatedSim` null, so `DsDoomed` cannot tell that a Dispose is waiting: drain without asking. NOT known: whether `Simulator.Sleep(0)` really yields inside `sNoYield` (`DsMake` sleeps outside it, `CnFinish` inside it), and how the native drain handles an exception.
+6. `DsRepair` is called inside `DsMake`, so it runs before `CnPageIn`. Move the call to the `UD.SaveMake` delegate, after `DsMake || (CnPageIn && DsMake)`, attempt 2, and hand `at` / `haveAt` out of `DsMake`. Check `CbOut(LotManager.GetLotAtPoint(at))` and the home always. `CnPageIn` does nothing with `clearnpc` off: then a clouded lot means no repair.
+7. The spot step runs before `sNoYield++`: put the whole build delegate inside it.
+8. `ShortcutOn("repairlostsim")`; add the name to the "take" row of `sUhSw` (FarTake.cs about 557). Check whether a queue regex pins the end of that line.
+9. Log what is swallowed: the Dispose, both Instantiates, the undo (`ClearNpcCore.Repair` hides both its throws; let it hand them back), `SetObjectToReset`. `d.FullName` outside a try: end of `DsRepair`, and also the catch of `DsMake`, `DsHouseholdTick`, `DsHouseholdSave`, the career catch in `DsBeforeSave`. Use `DsName(d)`.
+10. clearnpc/run.ts line 43 adds two indexes, so it can only fail when the Dispose comes very late. Compare positions inside the body of `DsRepair`.
+11. docs/1024: a `DsRepair` row; note that the stamp is written with `repairlostsim` off and that `clearnpc` needs it.
+
+### C. Scope: Rodney 2026-12-22, "Repair household sims too" (passed on by the main agent)
+Replaces the exemption in the brief: no skip guard. `DsRepair` also covers the active household, the selected Sim and Sims of unknown scope. Conditions:
+1. Only a Sim with no working body, checked again right before the repair. A live, linked body is never touched.
+2. Only after the safety copy of the save succeeded; no copy yet or a failed copy = no repair of that Sim, and a log line. This holds for the active household, the selected Sim, unknown scope and households played earlier.
+3. Least change first: its own outfit and own lot; another outfit or a lot-corner spot only when those fail. One log line with the Sim's name per fallback.
+4. Removal stays forbidden for all of them.
+
+Build notes:
+- One predicate, one place, with a comment naming this decision: needs the copy = `CnScope(d) == kPlayer` (a throw counts as player) or `ClearNpcCore.History(...) != null` with the inputs of `CnBlock`. The copy test is `HhbSave`'s `copied()`; share it.
+- (a) `CnSave` sets `sCnName` only with `clearnpc` or `hhbodiless` on: add `repairlostsim`.
+- (b) `CnPlan` answers "refuse" for a played or household Sim, so nobody orders the copy. A flag set by `DsRepair`, read after `CnPlan` like `sHhbCopy`, must set `sCnCopy`.
+- (c) With that copy made, `sCnAsk` makes `DsRefuse` show `AskText`, which says the Sim WILL BE REMOVED, and calls `sCn.Tell()`. For a Sim waiting for its repair `ask` must be false and the text its own.
+- (d) Paths that do not reach `DsMake` today, so moving the call is not enough: with `hhbodiless` off `DsHouseholdSave` builds the member itself, and `UD.SaveMake` skips every Sim whose rule is not `kRsYes` (scope, unreadable).
+- (e) In `HhbSave` the repair goes after the two `DsMake` tries and before the reset, and condition 2 must hold there too.
+
+### Not run
+No build, no selftest, no gate, no builds.json entry, no mutants (merger), no game.
