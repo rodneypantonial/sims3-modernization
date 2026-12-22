@@ -46,3 +46,18 @@ Nothing built. This is the only record.
 - pr-preflight push warning: its default base origin/main is stale, and `git diff` against it overflows (ENOBUFS). Against c12459cb1b: no problems.
 - Left: full gate if not run below, G2-3 mutant (merger).
 - NOT run (context cap): node tools/selftest-all.ts, then gate-check --branch bugfix/save-audit-small-1222 --json. No gate or selftest was running at 8cdf506425+records.
+
+## Review fixes (stopped at the context cap, about 111k)
+Done: item 1 (71f28b834f, .part rename retry; native build + selftest ok), item 4 (06fa5060e2, HhTest byte).
+WIP: log lines for items 2 and 3 committed, managed build NOT run.
+- `ts3fixes: recloud: owner re-ask lot=0x.. household-switch asked=N before=M` (only when a later ask runs under another household)
+- `ts3fixes: cloudedborn: world quit cleared lot-type pending n=N` (only when N > 0)
+
+Left:
+- Repros (tools/harness/repros.json lines 396024-396025, one compact object per line): add a `log_match` step with `mustMatch` "^log_match: <regex>" plus regexCases. hhswitch: after the `recloud out` step (19), require `asked=[1-9][0-9]*`. nextsave: after main_menu (20), before load_save, require `n=[1-9]`. Update `expect` / `note`.
+- Queues save-small-g25 / j31: add the same regex to logRequire and regexCases.
+- j31 old-build arm: copy the job with `*.cfold1222d-steam167` asi/ini/fixesPackage, `expectFail: true`, `expectFailSeen` = a logRequire key `^ts3fixes: cloudedborn: lot-type page-in lot=0x[0-9A-F]{16} to=[^\n]* ok`, `pinReason` (not repinned).
+- G2-5 timing is unproven without a run: a PASS counts (line required), a miss FAILs although the fix may be right. Say so in the ledger `queue` field (docs/data/fix-ledger.jsonl line 487; J3-1 is line 486).
+- Item 5: TS3NATIVE_VERSION (native/ts3native/ts3native.cpp:21) to "0.36.373-savesmall1222"; native build: from native/ts3native, `MSYS2_ARG_CONV_EXCL='*' cmd /c '.\build.cmd C:\ts3wt\save-small-1222\build\small'`; managed: node tools/setup/build-fixes.ts; re-register asi + fixes under lineage save-small; repin both queues and their version regex.
+- Then: selftests householdexempt, savebarrier, worldquitreset, savecleanup, frozenpageout; dry-run both queues; pr-preflight against c12459cb1b.
+Not run: selftest-all, gate. Background runs: none alive.
