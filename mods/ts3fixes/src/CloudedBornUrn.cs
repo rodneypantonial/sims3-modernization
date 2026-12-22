@@ -474,6 +474,35 @@ namespace Ts3Fixes
             return r;
         }
 
+        // ---- harness ops "hhurnmark" / "hhurnref" / "hhurn" (test only, read-only): the urn of a household member who died after
+        // the mark has the same id before and after a trip. Kept for the process session like sBuRefHash
+        static readonly List<ulong> sBuHhMembers = new List<ulong>();
+        static string sBuHhRef = "";
+
+        static string BuHhUrnOp(string op)
+        {
+            if (op == "hhurnmark")
+            {
+                sBuHhMembers.Clear(); sBuHhRef = "";
+                if (Household.ActiveHousehold != null)
+                    foreach (SimDescription d in Household.ActiveHousehold.AllSimDescriptions) sBuHhMembers.Add(d.SimDescriptionId);
+                return "bornurn: hhurn mark members " + sBuHhMembers.Count;
+            }
+            List<ulong> ids = new List<ulong>();
+            foreach (Urnstone u in Sims3.Gameplay.Queries.GetObjects<Urnstone>())
+                if (u != null && !u.HasBeenDestroyed && u.DeadSimsDescription != null && sBuHhMembers.Contains(u.DeadSimsDescription.SimDescriptionId)) ids.Add(u.DeadSimsDescription.SimDescriptionId);
+            foreach (SimDescription d in sCiHeld.Values)
+                if (d != null && sBuHhMembers.Contains(d.SimDescriptionId) && !ids.Contains(d.SimDescriptionId)) ids.Add(d.SimDescriptionId);
+            ids.Sort();
+            string now = "";
+            foreach (ulong id in ids) now += " 0x" + id.ToString("X16");
+            string r;
+            if (op == "hhurnref") { sBuHhRef = now; r = now.Length == 0 ? "bornurn: N/A hhurn not staged" : "bornurn: hhurn ref id" + now; }
+            else r = sBuHhRef.Length == 0 ? "bornurn: N/A hhurn not staged" : "bornurn: hhurn " + (now == sBuHhRef ? "same id" + now : "CHANGED ref" + sBuHhRef + " now" + now);
+            DiagLine(r);
+            return r;
+        }
+
         // ---- harness op "urns": every dead Sim an urn holds (live urns + held), relationship and family-tree hash ----
         // the vanilla reference (op "urnsref", the mark game: every lot in); kept for the process session like sCiMark
         static uint sBuRefHash, sBuRefIds; static int sBuRefAlarms = -1;

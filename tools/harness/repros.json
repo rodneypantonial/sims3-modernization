@@ -396026,7 +396026,7 @@
     "bug": "save-trip-hold-1222: urns of clouded dead Sims over a trip out and home",
     "fix": "CloudedBornUrn.cs, CloudedTravelHold.cs, CloudedSaveGuard.cs",
     "save": "menu",
-    "note": "clouded-travelhome-sv plus urn and funds reads. NOT RUN.",
+    "note": "clouded-travelhome-sv plus urn (household and clouded) and funds reads. NOT RUN.",
     "expect": "urns ref equal after travel home; status left 0",
     "steps": [
       {
@@ -396288,6 +396288,42 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
+            "hhurnmark"
+          ]
+        },
+        "mustMatch": "bornurn: hhurn mark members [1-9]",
+        "soft": true,
+        "note": "(a) household urn: remember the member ids"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "@sim.Household.AllActors[1].Kill",
+          "args": [
+            "Electrocution"
+          ]
+        },
+        "soft": "ok",
+        "note": "(a) one member = no index 1 = not staged (HOLLOW at the next step)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hhurnref"
+          ]
+        },
+        "mustMatch": "bornurn: hhurn ref id 0x[0-9A-F]+",
+        "mustMatchRetryS": 600,
+        "soft": true,
+        "note": "(a) urn id before the trip; never appears = HOLLOW"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
             "urnsref"
           ]
         },
@@ -396453,6 +396489,18 @@
         },
         "mustMatch": "cloudedborn: status left 0 ",
         "note": "SV after the return"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hhurn"
+          ]
+        },
+        "mustMatch": "bornurn: hhurn same id 0x[0-9A-F]+",
+        "soft": true,
+        "note": "(a) home again: same urn id"
       },
       {
         "cmd": "reflect_call",
