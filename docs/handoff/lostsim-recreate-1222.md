@@ -129,3 +129,16 @@ Not read: `ImportContent` line by line, EA 1.69 differences, quit-career history
 ## Decisions for Rodney
 - No outfit is valid: **decided**, recreate with changed clothes and, if needed, a changed face, with a message.
 - Job data unreadable: **decided**, recreate with no job and let the save go on, household Sims included; career and level kept if they read; the message says the job was lost; the safety copy holds the old state.
+
+## Handoff 2026-12-22 (agent 3, context cap)
+
+Done and pushed: facts folded in (I-LR-1 to 6 in docs/51); `bugfix/lostsim-repair-1222` merged at 340319293a; completeness test and failed-build cleanup (`ClearNpcCore.Missing`/`OurFailure`, `DesimSave.cs` `DsBuild`/`DsMissing`/`DsDropBody`/`DsDropFailure`). Enforced only with `repairlostsim` on (the part list is not checked live, I-LR-3); off, a miss is only logged (`body incomplete part=`). Managed build (build-fixes.ts) and clearnpc, savebarrier, saveguard, householdexempt, unloaddesim pass; check-docs-code not rerun after the code step. Also fixed: mutant "put-back after the write" lived on the merged base.
+
+Left: task 4 review minors, then task 5. Nothing of task 4 is edited yet. Plan:
+- `DsWatchTick`: when `d.CreatedSim != null && d.CreatedSim != e.Value.S` and the watched body is still valid, log a second body once and drop the watch.
+- `DsRelink`: add `s.SimDescription != d` to the refusing condition.
+- `DsResumeTick`: `running = GameStates.IsLiveState && Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause`; watch tick only when running; else return if `sDsWatch.Count > 0` (the queue compares the links). The write paths call `DsWatchTick(false)` themselves. Update the run.ts check that expects `DsResumeTick() { DsWatchTick(`.
+- Size count for `sDsWatch`: follow the `Count` class at `FarSimSearch.cs:137`.
+- Native without op 17: add `ClearNpcCore.CannotConfirm(save, carry)` (`CopyIs && HasCopy && Ask(kKeptOp)` neither 1 nor 2); in `DsRepair` then do not add to `sRpWait`, and `SgNotice` once per process that the repair is not run. Test with a carry that answers 0.
+
+Task 5: switch `recreatelostsim`, default OFF, steps in section 4.
