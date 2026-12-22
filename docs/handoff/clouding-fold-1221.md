@@ -369,3 +369,10 @@ Next, in this order:
 3. `node tools/selftest-all.ts --self-check` once by itself with no 240 s limit; if it hangs, find where.
 4. Farsim after a review PASS, then fade-odd and gnome.
 5. Later: the full selftest with TIMING, mutation rows, gate, build registration, repin.
+
+## Leg 22 (2026-12-22): clear-npc fix, fade-odd, gnome state, far-sim
+
+- In: a32d202758, a cherry-pick of 028520e745 (same patch-id, so 028520e745 itself is not an ancestor); merges 2c24478c65 (74dd2d382a), 0c25da9744 (0c0dd7f434), 5ca229c352 (6d6b4ef849).
+- selftest-all `--only` over the checks of the touched files: 19 PASS, 0 FAIL, 0 TIMEOUT; compile gate 19 ok.
+- `selftest-all --self-check` first failed: tools/selftest/clearnpc/run.ts missing from LOCAL_ONLY. Row added; self-check ok. No other check rerun: the edit is that one list row.
+- Not in: bugfix/fold-hh-bodiless-1222, bugfix/fold-waitinglocals-1222. No full selftest with TIMING, gate, build registration or game run on this head.
