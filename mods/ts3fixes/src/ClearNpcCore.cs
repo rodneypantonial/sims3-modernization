@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Ts3Fixes
 {
     // Rodney 2026-12-22: an NPC we removed that stays unreadable or cannot be rebuilt is cleared from the save and counts as dead, so it
-    // does not refuse every save. Pure rules (tools/selftest/clearnpc). Game side: ClearNpc.cs (the copy; the clear is not built).
+    // does not refuse every save. Pure rules (tools/selftest/clearnpc). Game side: ClearNpc.cs.
     public sealed class ClearNpcCore
     {
         // why the save has no Sim for an id
@@ -25,9 +25,11 @@ namespace Ts3Fixes
         string mCopied;            // the save whose old file is copied (or had none)
         string mNoFile;            // the name that had no file at the last save of the player
         bool mNoOld;               // no file now, and none at the save before: "no old save" is proven
+        public bool HasCopy;       // the last copy-only save made a real copy (false: there was no old save)
         public string Broken;      // set = a clear stopped halfway: every later game save is refused
 
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
+        public int Lost { get { return mFails.Count; } }
         public void Good(ulong id) { mFails.Remove(id); }
 
         // once per run of the save step. attempt = one save of the player; a save written again inside the same attempt counts once.
@@ -71,6 +73,7 @@ namespace Ts3Fixes
         public bool Copied(string save, bool armed, int res, uint write)
         {
             mCopied = armed && write != 0 && (res == 1 || (res == 2 && mNoOld)) ? save : null;
+            HasCopy = mCopied != null && res == 1;
             return mCopied != null;
         }
 
@@ -112,6 +115,7 @@ namespace Ts3Fixes
         public string Clear(ulong id, ScopeFn scope, BlockFn block, Step kill, Check stays, Step finish, Check gone)
         {
             if (Broken != null) return Broken;
+            if (kill == null) return "kill not found";
             if (!Npc(scope, id)) return "household";
             string b;
             try { b = block(id); } catch (Exception x) { b = "check threw " + x.GetType().Name; }
@@ -126,6 +130,19 @@ namespace Ts3Fixes
             catch (Exception x) { return Broken = at + " threw " + x.GetType().Name; }
             mFails.Remove(id);
             return null;
+        }
+
+        // the player's texts. names holds "?" for each name that did not read: then nobody is named
+        public static string AskText(int n, string names, bool copied)
+        {
+            bool one = n == 1;
+            string who = string.IsNullOrEmpty(names) || names.Contains("?") ? "" : " (" + names + ")";
+            return "The game cannot read the data of " + (one ? "one neighborhood Sim" : n + " neighborhood Sims") + who + ", so nothing was saved this time. "
+                + (copied ? "A backup copy of your last save was made. " : "") + "If you save again, " + (one ? "this Sim" : "these Sims") + " will be removed from the town as if they had died, and the save will work.";
+        }
+        public static string BrokenText()
+        {
+            return "Removing a neighborhood Sim that could not be read went wrong halfway, so the town can no longer be saved safely. Nothing was saved. Please quit without saving, then load your last save or its backup copy.";
         }
 
         // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not

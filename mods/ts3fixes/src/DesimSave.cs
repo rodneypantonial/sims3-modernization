@@ -241,7 +241,8 @@ namespace Ts3Fixes
         static string DsBeforeSave(bool travel, string kind)
         {
             sDsResume.Clear();
-            sCnCopy = false;
+            sCnCopy = sCnAsk = false;
+            if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
             sDvFading.Clear();
             int placeholders = 0;
@@ -291,8 +292,8 @@ namespace Ts3Fixes
                 return true;
             });
             bool hh = names.Length > 0 || hhLost.Count > 0;
+            if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
-            if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
@@ -321,7 +322,7 @@ namespace Ts3Fixes
             if (!UD.SaveRefuses(travel, names != null)) return false;
             try
             {
-                SimpleMessageDialog.Show("Save not written", "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
+                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sCnAsk ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
             }
             catch (Exception) { }
             return true;

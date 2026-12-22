@@ -70,12 +70,21 @@ static class ClearNpcTest
         Is("another name", c.Sure("B", false), false); c.Written(); Is("written between", c.Sure("B", false), false);
         c.CopyRun("A", nat(2, 1), refuse, out done); Is("deleted, but copied", c.Sure("A", false), true);
 
+        // no copy made, no copy promised
+        c = Failed(1); Is("lost now", c.Lost, 1); c.Copied("A", true, 1, 11); Is("has a copy", c.HasCopy, true); c.Sure("N", false); c.Sure("N", false); c.Copied("N", true, 2, 11); Is("no old save, no copy", c.HasCopy, false);
+        Is("text: name", C.AskText(1, "Ann Lee", true).Contains("one neighborhood Sim (Ann Lee)"), true); Is("text: name unreadable", C.AskText(2, "Ann Lee, ?", true).Contains("Ann"), false);
+        Is("text: copy", C.AskText(1, "", true).Contains("backup copy"), true); Is("text: no copy", C.AskText(1, "", false).Contains("backup"), false);
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };
         Is("changed to household", c.Clear(7, Player, Free, kill, i => false, finish, i => true), "household");
         Is("scope throws now", c.Clear(7, Unknown, Free, kill, i => false, finish, i => true), "household");
         Is("pregnant now", c.Clear(7, Npc, i => "pregnant", kill, i => false, finish, i => true), "pregnant");
+        // the scope changes between the decision (Blocked) and the call: household or selected is the same answer
+        int scope = C.kNpc; C.ScopeFn now = i => scope;
+        Is("decision", c.Blocked(7, C.kMakeFailed, now, Free), null); scope = C.kPlayer; Is("household since the decision", c.Clear(7, now, Free, kill, i => false, finish, i => true), "household");
+        Is("kill not found", c.Clear(7, Npc, Free, null, i => false, finish, i => true), "kill not found");
         Is("nothing touched", did.Count, 0); Is("not broken", c.Broken, null);
         Is("cleared", c.Clear(7, Npc, Free, kill, i => false, finish, i => true), null); Is("kill only", string.Join(",", did.ToArray()), "kill"); Is("count gone", c.Fails(7), 0);
         did.Clear(); Is("early return", c.Clear(7, Npc, Free, kill, i => true, finish, i => true), null); Is("finished", string.Join(",", did.ToArray()), "kill,finish");

@@ -1,12 +1,18 @@
 # fold-clear-npc-1222: clear a lost NPC from the save
 
-Status: **the save wiring is in, behind `kClearLostNpc` (shortcut `clearnpc`), default OFF. The clear itself (EA's kill) is NOT built.** Off = saving as before. On = the first refused save of the player also copies the old save; from the second one on the log says "clear due" and the save is refused as before. Nothing was run in the game.
+Status: **the clear is wired, `kClearLostNpc` (shortcut `clearnpc`) default ON.** Nothing was run in the game. First refused save: copy and a message. Next save: EA's `KillSimExecute` (cached reflection delegate), description disposed, save written. A clear that stops halfway sets `Broken`: every later save EA can refuse is refused until a load. Not covered: trips, the town move and holds, where EA ignores a refusal.
 
-## Next agent
-1. The clear: in `CnPlan` (ClearNpc.cs) at `CN.kClear`, call `sCn.Clear(id, CnScope, CnBlock, kill, stays, finish, gone)` per lost id and leave the id out of `names` in `DsBeforeSave`. `HeldSaveEnd` runs after `CnPlan`, so it then sees the shorter list. Points 8 to 10 under "To build" (own claims, urn, order of calls) still apply.
-2. `sCn.Broken`: `Plan` refuses only when a Sim is lost. The check at the top of `DsBeforeSave` that refuses EVERY later game save, with its own text, is not built (point 6).
-3. The dialog: `CnCopy` knows `done`; `SbRunOnce` shows today's `DsRefuse` text. Add the "save again" text of step 5 there. Then turn the switch on (Instantiator.cs, build-fixes.ts tuning, the shape check in tools/selftest/clearnpc/run.ts) and remove the row in PLAN.md.
-4. **KillSim: no, `PUB_REF` cannot do it as it is.** [run: `publicize.ts Sims3GameplaySystems.dll KillSim` stops with "KillSim: 2 TypeDef rows, want exactly 1"] The two are `Urnstone.KillSim` (nested) and the internal `StoryProgression.KillSim`. The tool also accepts only a nested private type (visibility 3) and writes "nested public"; a top-level internal one is 0 and needs 1 [read]. So publicize.ts needs a name with namespace and the top-level case. The methods are public: `KillSimExecute(SimDescription, SimDescription.DeathType)` [read]. That the game's Mono does not check type visibility is community-reported only (header of publicize.ts). Reflection is the other way.
+## A game test must show
+1. Save 1 with one NPC forced unreadable: log `clearnpc: copy lost=1`, `clearnpc: copy ok`, the message, old save unchanged, copy present.
+2. Save 2: `clearnpc: cleared`, save written; after a load the NPC is not in the town, no urn, family tree shows it dead, relatives and household fine.
+3. The same for: an NPC the player knows (mausoleum: the urn ends within 3 ticks; and a town without one), the last member of a clouded home, a co-worker or boss, an NPC with a car.
+4. Household or selected Sim unreadable: never cleared, save refused. Forced throw in the kill: `BROKEN`, saves refused until a load.
+5. `scriptErrorsMax: 0`; household save data untouched.
+
+## Left and unverified
+- [inferred] `CreateDelegate` on the internal class works in the game's Mono; the urn's Dispose runs inside the 3 ticks; the page-in of the home works at this point of a save; an attached far career (`sFc`) drops itself because the description is invalid.
+- A car away from home is destroyed, one at home stays.
+- Static review, gate, full selftest, queues, build registration: not done. Mutant-running selftests (directsave, savebarrier, deadrefs, householdexempt and others) skipped, so their source-shape checks are unknown.
 
 Decided 2026-12-22: copy at the first refusal, clear at the next save of the player (`kLimit` = 2, counted per Sim: a Sim lost for the first time is not cleared on another Sim's copy). "No old save" (13 answers 2) counts only when the file was also missing at the save before.
 

@@ -12,14 +12,33 @@ using CN = Ts3Fixes.ClearNpcCore;
 
 namespace Ts3Fixes
 {
-    // Rodney 2026-12-22, kClearLostNpc (default off): the game side of ClearNpcCore. The first save refused for an unreadable NPC also
-    // copies the old save. The clear on the next save is NOT built: until then that save is refused as without this switch.
+    // Rodney 2026-12-22, kClearLostNpc: the game side of ClearNpcCore. The first save refused for an unreadable NPC also
+    // copies the old save; the next one clears that NPC with EA's own kill, as dead, and is written.
     public static partial class Fixes
     {
         static readonly CN sCn = new CN();
         static int sCnAttempt;    // saves that came through the game-save hook
         static string sCnName;    // the name this save is written under, null = unreadable
         static bool sCnCopy;      // the last DsBeforeSave refused, and the old save may be copied
+
+        static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
+
+        // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep
+        delegate void CnKillFn(SimDescription d, SimDescription.DeathType t);
+        static CnKillFn sCnKill;
+        static bool sCnKillAsked;
+        static CnKillFn CnKill()
+        {
+            if (sCnKillAsked) return sCnKill;
+            sCnKillAsked = true;
+            try
+            {
+                Type t = typeof(Sims3.Gameplay.StoryProgression.StoryAction).Assembly.GetType("Sims3.Gameplay.StoryProgression.KillSim");
+                sCnKill = (CnKillFn)Delegate.CreateDelegate(typeof(CnKillFn), t.GetMethod("KillSimExecute", new Type[] { typeof(SimDescription), typeof(SimDescription.DeathType) }));
+            }
+            catch (Exception x) { ShortcutLog("clearnpc: EA's kill not found (" + x.GetType().Name + "), no clear: such a save stays refused"); }
+            return sCnKill;
+        }
 
         static bool CnOn() { return ShortcutOn("clearnpc"); }
 
@@ -72,7 +91,65 @@ namespace Ts3Fixes
             return null;
         }
 
-        // once per DsBeforeSave of a player's own save. hh = the household pass also lost a Sim. True = copy the old save
+        // right before the kill: the home is in, or EA's move-out of a last member would work on a lot that is out
+        static string CnHomeIn(SimDescription d)
+        {
+            Lot home = DsHome(d);
+            if (home != null) CbFirst(home, "clear lost npc");
+            return CbOut(home) ? "home is out" : null;
+        }
+
+        // our own claims end first, so nothing makes the Sim again; then EA's kill
+        static void CnKillOne(ulong id, SimDescription d)
+        {
+            Lot home = DsHome(d);
+            Sims3.Gameplay.Objects.Vehicles.Vehicle a, b;
+            sUdCar.TryGetValue(id, out a); sFt4Car.TryGetValue(id, out b);
+            sUdCar.Remove(id); sFt4Car.Remove(id);
+            foreach (Sims3.Gameplay.Objects.Vehicles.Vehicle car in new Sims3.Gameplay.Objects.Vehicles.Vehicle[] { a, b })
+                if (car != null && !car.HasBeenDestroyed && (home == null || car.LotCurrent != home)) car.Destroy();   // a car at home stays with the home
+            sFt4.Drop(id, sFt4Ops);
+            if (sFt4Desc.ContainsKey(id)) sFt4Ops.Forget(id);   // a take without a record
+            sDs.Remove(id); sDsResume.Remove(id); sHeldBack.Remove(id); sDvHold.Remove(d);
+            CnKill()(d, d.IsEP11Bot ? SimDescription.DeathType.Robot : d.IsPet ? SimDescription.DeathType.PetOldAgeGood : SimDescription.DeathType.OldAge);
+        }
+
+        // EA keeps a Sim the player knows: in an urn, or with no mausoleum in no place at all. The damaged description must leave the save
+        static void CnFinish(SimDescription d)
+        {
+            Urnstone u = Urnstone.FindGhostsGrave(d);
+            if (u == null) { d.Dispose(true, false, true); return; }
+            u.Destroy();   // its Dispose, which ends the description, may only run in the next tick
+            for (int k = 0; k < 3 && d.IsValidDescription; k++) Simulator.Sleep(0);
+        }
+
+        static bool CnGone(ulong id, SimDescription d)
+        {
+            MiniSimDescription m = MiniSimDescription.Find(id);
+            return !d.IsValidDescription && d.CreatedSim == null && SimDescription.Find(id) == null && Urnstone.FindGhostsGrave(id) == null && (m == null || m.IsDead);
+        }
+
+        // the cleared ids leave lost; scope and block list are read again for each one right before its kill
+        static void CnClear(List<ulong> lost, Dictionary<ulong, SimDescription> desc)
+        {
+            foreach (ulong id in new List<ulong>(lost))
+            {
+                SimDescription d = desc[id];
+                string name = DsName(d), r;
+                sNoYield++;
+                try
+                {
+                    r = sCn.Clear(id, delegate { return CnScope(d); }, delegate { return CnBlock(d) ?? CnHomeIn(d); }, CnKill() == null ? (CN.Step)null : delegate { CnKillOne(id, d); },
+                        delegate { return d.IsValidDescription; }, delegate { CnFinish(d); }, delegate { return CnGone(id, d); });
+                }
+                finally { sNoYield--; }
+                if (r == null) lost.Remove(id);
+                string l = "clearnpc: " + (r == null ? "cleared" : sCn.Broken != null ? "BROKEN, no more saves" : "not cleared") + " sim=" + name + " id=0x" + id.ToString("X16") + (r == null ? "" : " why=" + r);
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
+
+        // once per DsBeforeSave of a player's own save. hh = the household pass also lost a Sim. True = copy the old save. A cleared id leaves lost
         static bool CnPlan(bool hh, List<ulong> lost, Dictionary<ulong, int> why, Dictionary<ulong, SimDescription> desc)
         {
             sCn.Note(sCnAttempt, lost);
@@ -88,10 +165,11 @@ namespace Ts3Fixes
                 int w; if (!why.TryGetValue(id, out w)) w = CN.kScopeUnreadable;
                 blocked.Add(sCn.Blocked(id, w, delegate(ulong i) { return CnScope(desc[i]); }, delegate(ulong i) { return CnBlock(desc[i]); }));
             }
-            int plan = sCn.Plan(true, true, sure ? name : null, blocked);
-            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear due (not built, refused)" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
+            int plan = sCn.Plan(CnKill() != null, true, sure ? name : null, blocked);
+            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);
+            if (plan == CN.kClear) CnClear(lost, desc);
             return plan == CN.kCopy;
         }
 
@@ -100,6 +178,7 @@ namespace Ts3Fixes
         {
             bool done;
             uint r = sCn.CopyRun(sCnName, CloudedIc.Carry, delegate { return ea(); }, out done);
+            sCnAsk = done;
             string l = "clearnpc: copy " + (done ? "ok" : "FAILED") + " r=" + r + (r == 0 ? " (the game WROTE the save without the Sim)" : "");
             ShortcutLog(l); DiagLine(l);
             return r;
