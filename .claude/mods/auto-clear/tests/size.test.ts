@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { hasLost } from '../hooks/auto-clear'
 
 async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string; status?: string; config?: object; loops?: string; noWrite?: RegExp; refuse?: boolean }) {
   const clock = mock.clock(on)
@@ -28,7 +29,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   on('classic.Stop', () => ({}))
   on('prompt.read', () => value({ text: x.draft }))
   on('prompt.fill', (_: any, e: any) => { x.draft = e.text; return { isFilled: true, text: e.text, cursor: 0 } })
-  on('prompt.submit', (_: any, e: any) => { (e.origin?.kind === 'plugin' || !e.origin ? sent : entered).push(e.origin?.kind === 'plugin' || !e.origin ? e : e.text); return { text: e.text } })
+  on('prompt.submit', (_: any, e: any) => { (e.origin?.kind === 'plugin' || !e.origin ? sent : entered).push(e.origin?.kind === 'plugin' || !e.origin ? e : e.text); if (o.refuse && sent.length === 2) throw new Error('no'); return { text: e.text } })
   on('process.run', (_: any, e: any) => { x.ran.push(e); return value({ exitCode: 0, stdout: '', stderr: '' }) })
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
@@ -89,6 +90,8 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
       await x.wait(0)
       if (x.sent.length < 2) return
       x.first = x.files.get('/p/memory/handoff-live.md')
+      if ((more as any).noTurn) return
+      await (more as any).between?.(x)
       await x.$.turn.start({ turnId: 't2b', text: x.sent[1].text })
       await second(x)
       await x.$.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
@@ -151,4 +154,54 @@ test('only the handoff is too big: the extra request does not ask for a new STAT
   const x = await end(await sized($, on, 'y'.repeat(20_000), '# S\n', undefined, undefined, { config }))
   expect([x.clears, count(x)]).toEqual([1, 2])
   expect(x.sent[1].text).not.toContain('one short current block')
+})
+const archived = (x: any) => /full first version: (\S+)\. /.exec(x.args)?.[1] ?? ''
+const LOOP = '- c1, "7 * * * *", prompt: check the build\n## Report\nand say what failed'
+for (const [what, from] of [['a loop prompt', 'and say what failed'], ['an open question', 'Deploy now, A or B?']] as const) {
+  test(`a second try that drops ${what} is undone`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
+    const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.files.set('/p/memory/handoff-live.md', x.first.replace(/y{99,}/, '').replace(from, 'see above')), undefined, { loops: LOOP, questions: 'Deploy now, A or B?' }))
+    expect([x.clears, x.handoff]).toEqual([1, x.first])
+  })
+}
+test('a good second try stays, and the new session gets the path of the full first version', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.files.set('/p/memory/handoff-live.md', x.first.replace(/y{99,}/, '')), undefined, { loops: LOOP, questions: 'Deploy now, A or B?' }))
+  expect([x.clears, x.handoff]).toEqual([1, x.first.replace(/y{99,}/, '')])
+  expect(x.files.get(archived(x))).toBe(x.first)
+})
+test('hasLost: white space may change, words may not', () => {
+  const text = (loops: string, open: string) => `## Loops\n${loops}\n\n## Agents\nnone\n\n## Open questions\n${open}\n\n## Next\nx\n`
+  expect(hasLost(text(LOOP, 'A?'), text(LOOP.replace(/\n/g, '\n\n'), 'A?\nB?'))).toBe(false)
+  expect(hasLost(text(LOOP, 'A?'), text(LOOP, 'none'))).toBe(true)
+  expect(hasLost(text(LOOP, 'A?'), '')).toBe(true)
+  expect(hasLost('', text('none', 'none'))).toBe(false)
+})
+test('over the hard limit a foreign turn before the extra one postpones the clear, and a later try starts afresh', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await sized($, on, 'y'.repeat(20_000), null, undefined, 190_000, { between: async (x: any) => {
+    await x.$.turn.start({ turnId: 't9', text: 'other work' })
+    await x.$.turn.complete({ turnId: 't9', reason: 'answer', answer: 'x' })
+  } })
+  expect([x.clears, count(x)]).toEqual([0, 2])
+  for (let i = 0; i < 65 && x.sent.length < 3; i++) await x.wait(1000)
+  expect(x.sent[2].text).toMatch(/Save a handoff now/)
+})
+test('a refused extra request: the clear goes on at once with the first handoff', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await sized($, on, 'y'.repeat(20_000), null, undefined, undefined, { refuse: true, noTurn: true })
+  for (let i = 0; i < 10 && !x.clears; i++) await x.wait(1000)
+  expect([x.clears, count(x), x.handoff]).toEqual([1, 2, x.first])
+  expect(x.files.get(archived(x))).toBe(x.first)
+})
+test('an extra request that never starts: the clear goes on after a minute with the first handoff', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, undefined, undefined, { noTurn: true }))
+  expect([x.clears, count(x), x.handoff]).toEqual([1, 2, x.first])
+  expect(x.files.get(archived(x))).toBe(x.first)
+})
+test('no copy of the handoff could be saved: it is not shortened, and the clear goes on', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, undefined, undefined, { noWrite: /handoff-live-archive-/ }))
+  expect([x.clears, count(x), archived(x)]).toEqual([1, 1, ''])
+  expect(x.handoff).toContain('y'.repeat(20_000))
+})
+test('no copy of STATUS.md could be saved: it is not to be changed, nothing is shortened, and the clear goes on', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, '', status, undefined, undefined, { config, noWrite: /status-archive-/ }))
+  expect([x.clears, count(x), archived(x)]).toEqual([1, 1, ''])
+  expect(x.sent[0].text).toContain('3. Do not change STATUS.md: no copy of it could be saved.')
 })

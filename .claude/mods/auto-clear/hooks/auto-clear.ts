@@ -24,6 +24,7 @@ let liveCap = 8192
 let sections: string[] = [] // empty: the layout of the status file is not known, so it is only edited in place and has no size limit
 let isShortening = false // the one extra request for smaller files is out or done
 let firstSaved = '' // the handoff before that request
+let archive = '' // path of the full copy of firstSaved
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
 let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
 let idleDoneAt = 0 // lastActivity of the idle period that was already acted on or skipped
@@ -95,6 +96,15 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
   }
   for (const j of live) if (!text.includes(j.id)) out.push(`${j.what} ${j.id}`)
   return out
+}
+
+/** The rewrite no longer has the whole text of the loops or the open questions, apart from white space. Split at our own headings only: a loop prompt may hold others. */
+export function hasLost(first: string, now: string): boolean {
+  const body = (text: string, h: string) => {
+    const part = text.split(new RegExp(`^## +(?=${HEADINGS.join('|')})`, 'im')).slice(1).find(p => p.toLowerCase().startsWith(h)) ?? ''
+    return part.slice(part.indexOf('\n') + 1).replace(/\s+/g, ' ').trim()
+  }
+  return ['loops', 'open questions'].some(h => !body(now, h).includes(body(first, h)))
 }
 
 /** The handoff with the tasks that started after the request named the live ones, such as a shell of a running agent: the model cannot know their ids. */
@@ -427,6 +437,7 @@ async function ask($: any, isIdle = false) {
   if (bytes(old) > liveCap) await keep($, `${p.memory}/handoff-live-archive-${stamp()}.md`, old)
   const copy = await keepStatus($)
   isShortening = false
+  archive = ''
   const isSame = (await $.session.id()) === sessionId
   // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
   if (typed || !isSame || tokens < (isIdle ? limits.idleCtx : limits.tokens)) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
@@ -468,15 +479,17 @@ ${isHard
 async function shorten($: any, big: string): Promise<boolean> {
   const p = await paths($)
   firstSaved = await read($, p.live)
-  if (!(await keep($, `${p.memory}/handoff-live-archive-${stamp()}.md`, firstSaved))) return false
+  const file = `${p.memory}/handoff-live-archive-${stamp()}.md`
+  if (!(await keep($, file, firstSaved))) return false
   if ((await keepStatus($)) === '') return false
+  archive = file
   isShortening = true
   isOwnPrompt = true
   deadline = Date.now() + 60_000
   seqAtAsk = seq
   const text = `${marker}
 The handoff is saved, but too big: ${big}. Shorten it once, with Read, Write and Edit only, then answer READY. The clear goes on either way, and full copies are already kept.
-${p.live}: the line above stays its first line; keep every heading, every loop with its full prompt, every running id and every open question; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.${big.includes(`${statusName} is `) ? `\n${statusName}: one short current block. ${sectionRule()}` : ''}`
+${p.live}: the line above stays its first line; keep every heading and every running id; copy the sections "## Loops" and "## Open questions" word for word, or the rewrite is undone; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.${big.includes(`${statusName} is `) ? `\n${statusName}: one short current block. ${sectionRule()}` : ''}`
   $.prompt.submit({ text }).catch(() => {
     if (phase === 'asked') void settle($)
   })
@@ -496,9 +509,10 @@ function inUse($: any) {
 /** After the extra request, whatever became of it: go on. */
 async function settle($: any) {
   if (seq !== seqAtAsk) return inUse($)
-  try { // a rewrite that lost the marker, a section or an id is undone
+  try { // a rewrite that lost the marker, a section, an id, a loop prompt or a question is undone
     const file = (await paths($)).live
-    if (jobs && lacks(await read($, file), marker, jobs).length && !lacks(firstSaved, marker, jobs).length) await $.fs.write(file, firstSaved)
+    const now = await read($, file)
+    if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).length && !lacks(firstSaved, marker, jobs).length)) await $.fs.write(file, firstSaved)
   } catch { /* the check before the clear sees it */ }
   const big = await tooBig($)
   if (phase !== 'asked') return // cancelled meanwhile
@@ -557,7 +571,7 @@ async function clear($: any) {
   }
   if (questions) $.ui.log(`auto-clear: still open from before the clear:\n${questions}`)
   isOwnPrompt = true
-  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff. The old conversation: claude --resume ${oldSession}${questions && `\nAsk the user these open questions again at the end of your answer, word for word:\n${questions}`}` })
+  $.command.run({ command: 'handoff', args: `Automatic clear (${marker}). Read ${p.live} first: it is the newest handoff.${archive && ` It was shortened; the full first version: ${archive}.`} The old conversation: claude --resume ${oldSession}${questions && `\nAsk the user these open questions again at the end of your answer, word for word:\n${questions}`}` })
     .catch((err: unknown) => lost($, String(err).slice(0, 120)))
 }
 function lost($: any, why: string, result: 'fail' | 'unknown' = 'fail') {
@@ -828,7 +842,7 @@ export const register: Register = on => {
       if (isOwnPrompt && e.text.includes(marker)) {
         isOwnPrompt = false
         ownTurn = e.turnId
-        if (isHard && phase === 'asked') seqAtAsk = seq // what came before this turn is in its context
+        if (isHard && phase === 'asked' && !isShortening) seqAtAsk = seq // what came before this turn is in its context; the extra request only shortens, so there it postpones
       } else foreign($)
     }
     return next(e)
