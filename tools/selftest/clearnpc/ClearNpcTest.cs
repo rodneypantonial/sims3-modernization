@@ -47,6 +47,9 @@ static class ClearNpcTest
         Is("short: body gone or replaced", C.ShortStale(() => false, false, () => false), true);
         Is("short: we dropped it", C.ShortStale(() => false, true, () => false), false);
         Is("short: dropped, then Sim left", C.ShortStale(() => true, true, () => false), true);
+        Is("short: a throwing read of a broken body holds nothing", C.Holds(() => { throw new NullReferenceException(); }, "posture", (s, x) => { }), false);
+        int r = C.ShortRepair(() => false, () => true, () => true, () => false, () => { throw new NullReferenceException(); }, () => { }, () => true, (s, x) => { });
+        Is("short: a throwing undo stays inside", r, C.kShKept);
         Is("short: unreadable stays", C.ShortStale(() => { throw new NullReferenceException(); }, false, () => true), false);
     }
     static void ShortBody()

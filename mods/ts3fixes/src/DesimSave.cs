@@ -559,6 +559,8 @@ namespace Ts3Fixes
             Sim s = DsHasSim(d) ? d.CreatedSim : null;
             bool selected = false, haveAt = false;
             Vector3 at = Vector3.Zero;
+            // a read that throws on a broken body holds nothing (logged, the safety copy has it): else every save is refused
+            ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: short " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             try
             {
                 return ClearNpcCore.ShortRepair(
@@ -569,8 +571,9 @@ namespace Ts3Fixes
                     {
                         if (s == null) return true;
                         // carried, riding, in a vehicle, ridden or carrying: what is held would go with the body
-                        if (s.Parent != null || s.Posture is Sims3.Gameplay.ActorSystems.SimCarryingObjectPosture) return false;
-                        foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (o.Parent == s) return false;
+                        if (ClearNpcCore.Holds(delegate { return s.Parent != null; }, "parent", threw)
+                            || ClearNpcCore.Holds(delegate { return s.Posture is Sims3.Gameplay.ActorSystems.SimCarryingObjectPosture; }, "posture", threw)
+                            || ClearNpcCore.Holds(delegate { foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (o.Parent == s) return true; return false; }, "riders", threw)) return false;
                         if (PlumbBob.SelectedActor != s) return true;
                         selected = true;
                         foreach (Sim o in Household.ActiveHousehold.Sims)   // never without a selected Sim: no other one, the body stays
@@ -584,16 +587,19 @@ namespace Ts3Fixes
                     delegate
                     {
                         if (s == null) return true;
-                        haveAt = true; at = s.Position;
-                        if (CbOut(LotManager.GetLotAtPoint(at))) haveAt = false;   // never onto a clouded lot
+                        haveAt = ClearNpcCore.Holds(delegate { at = s.Position; return !CbOut(LotManager.GetLotAtPoint(at)); }, "position", threw);   // never onto a clouded lot
                         UdKeepState(s, false);
                         UdCarOff(s, true);
                         List<string> left = new List<string>();
-                        if (s.GetReservedVehicle() != null) left.Add("their car");
-                        Inventory inv = s.Inventory;
-                        if (inv != null)
-                            foreach (Sims3.Gameplay.Interfaces.IGameObject o in inv.FindAll<Sims3.Gameplay.Interfaces.IGameObject>(false))
-                                if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) left.Add(DsItemName(o));
+                        if (ClearNpcCore.Holds(delegate { return s.GetReservedVehicle() != null; }, "car", threw)) left.Add("their car");
+                        ClearNpcCore.Holds(delegate
+                        {
+                            Inventory inv = s.Inventory;
+                            if (inv != null)
+                                foreach (Sims3.Gameplay.Interfaces.IGameObject o in inv.FindAll<Sims3.Gameplay.Interfaces.IGameObject>(false))
+                                    if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) left.Add(DsItemName(o));
+                            return left.Count > 0;
+                        }, "items", threw);
                         if (left.Count == 0) return true;
                         string what = DsName(d) + ": " + string.Join(", ", left.ToArray());
                         sDsShortLeft += (sDsShortLeft.Length > 0 ? "; " : "") + what;
@@ -611,7 +617,7 @@ namespace Ts3Fixes
                         sDsBuilds.Late = true;   // the old body's queued Dispose must not unlink the new one
                     },
                     delegate { return DsRepair(d, at, haveAt); },   // recreate inside, when the repair fails
-                    delegate(string step, Exception x) { ShortcutLog("desimsave: short " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
+                    threw);
             }
             finally { if (selected && DsHasSim(d)) PlumbBob.SelectActor(d.CreatedSim); }
         }

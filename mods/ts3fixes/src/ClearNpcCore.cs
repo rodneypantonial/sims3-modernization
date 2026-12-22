@@ -169,7 +169,7 @@ namespace Ts3Fixes
             if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); }
             return ok ? kReDone : kReFail;
         }
-        static bool Holds(PartFn part, string step, ThrewFn threw)
+        public static bool Holds(PartFn part, string step, ThrewFn threw)
         {
             try { return part(); }
             catch (Exception x) { threw(step, x); return false; }
@@ -221,8 +221,9 @@ namespace Ts3Fixes
         // and keep has put items and car away; else undo, and the body stays
         // mutant: ["a short body goes without a copy","if (!copy()) return kShWait;",""]
         // mutant: ["a busy body is dropped","if (!free()) return kShBusy;",""]
-        // mutant: ["a body goes although items stayed on it","if (!kept) { undo(); return kShKept; }",""]
-        // mutant: ["a failed keep is not undone","{ undo(); return kShKept; }","return kShKept;"]
+        // mutant: ["a body goes although items stayed on it","if (!kept)","if (false)"]
+        // mutant: ["a failed keep is not undone","try { undo(); } catch","try { } catch"]
+        // mutant: ["a failing undo escapes","try { undo(); } catch (Exception x) { threw(\"undo\", x); }","undo();"]
         // mutant: ["a failed rebuild counts as saved","return rebuild() && complete() ? kShDone : kShFailed;","rebuild(); return kShDone;"]
         public const int kShDone = 0, kShWait = 1, kShBusy = 2, kShKept = 3, kShFailed = 4;
         public static int ShortRepair(BodyFn complete, BodyFn copy, BodyFn free, BodyFn keep, UndoFn undo, UndoFn drop, BodyFn rebuild, ThrewFn threw)
@@ -232,7 +233,11 @@ namespace Ts3Fixes
             if (!free()) return kShBusy;
             bool kept = false;
             try { kept = keep(); } catch (Exception x) { threw("keep", x); }
-            if (!kept) { undo(); return kShKept; }
+            if (!kept)
+            {
+                try { undo(); } catch (Exception x) { threw("undo", x); }
+                return kShKept;
+            }
             try
             {
                 drop();

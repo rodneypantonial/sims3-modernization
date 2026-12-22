@@ -301,3 +301,15 @@ Then: selftest cases in tools/selftest/clearnpc (stale rule, may-write rule, Hol
 Live cases: one-Sim household rebuild (HUD, camera, wishes, no starter items, reload), pregnant and pet broken Sim, homeless Sim with a car, bed after rebuild.
 
 selftest-all after fix agent 2: 505 PASS, 3 FAIL (tools/builds.ts, directsave, savecomplete shape), not triaged, unknown whether older than these fixes; stamp VOID (tree changed mid-run). Rerun with --failed.
+
+## Handoff 2026-12-22 (fix agent 3, context cap)
+
+Done:
+- Three selftests: `directsave` and `savecomplete` shape checks were stale (this branch: `!sDsStrict.Holds(this)` guard, `DsWatchTick(false)`); code right, checks tightened. `tools/builds.ts --self-check` still fails: the `fixes.lostsim-recreate-1222` row in builds.json has no `tuningDigest`. Fix: re-register from the final head with `tools/builds.ts`.
+- Throw escaping `ShortRepair`: reads in free/keep go through `ClearNpcCore.Holds` (unreadable = holds nothing), undo wrapped. `UdKeepState`/`UdCarOff` throwing still refuses (items must never be lost). clearnpc 69/69 shape, 45/45 mutants. Managed build not rebuilt since.
+
+Left, nothing edited:
+- One-Sim household (plan item 7 above). Also required: during `ForceSelectActor(null)` `Household.ActiveHousehold` is null, so `PlayerDescRead` (PlayerSims.cs:128) calls the household an NPC (`DvGrant` would note its items). Use `act = Household.ActiveHousehold ?? sDsDeselected` there and in DsRepair's spot fallback. Deselect as last step of keep (false if still selected); finally: `ForceSelectActor(d.CreatedSim)`, check `SelectedActor`, else another member of the captured household, else notice. `Instantiate(at, !sDsNoGrant)` in DsRepair (and the outfit-key call, DsRecreate). Wishes: in drop `d.DnPExportData = new DnPExportData(d)` if the manager exists; after the reselect `NullDnPManager(); SetUpDnPManagerFromExport();` in try. Drop the select-another loop; BusyText loses "or as your only selectable Sim"; update the run.ts "behind copy, free and kept items" shape.
+- Pregnant recreate keeps the maternity map: `DsOutfitPart.Aside` replaces `sCtMaternity` with an empty map; replace it only when null/unreadable, and check `AddOutfit` does not write borrowed outfits into it when `IsUsingMaternityOutfits`.
+- Pet outfit: open, Rodney undecided.
+- Then build-fixes, build registration, selftest-all (no edits while it runs).
