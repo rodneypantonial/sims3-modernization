@@ -150,3 +150,25 @@ Passed: ts3fixes build, clearnpc, householdexempt (139/139), unloaddesim, direct
 Not run: the new `// mutant:` lines (merger), ASI build (no native change), selftest-all, gate, game. No builds.json entry.
 
 Next agent (part C) reads: this section, "C: design" of Agent 6, section C of Agent 4, then DesimSave.cs `HhbSave`, `DsRepair`, `DsBeforeSave` from `UD.SaveMake` on, `DsRefuseText`, `DsRefuse`, and ClearNpc.cs `CnSave`, `CnPlan`, `CnCopy`.
+
+## Agent 8 (2026-12-22): part C planned, NO code changed (context limit)
+
+Still to do: all of part C, selftest cases and mutant lines (C and B5-B10), fix ledger rows, PLAN.md line, builds.json entry, the checks.
+
+### Read this session
+- Copy: `ClearNpc.cs` `CnCopy` -> `ClearNpcCore.CopyRun` -> native `SwKeepCopy` (the same copy `SgKeepWrite` in CloudedSaveGuard.cs uses). It writes `<name>.sims3.keep-<UTC>`, never overwritten, never rotated, and the copy-only save writes nothing. So it is the last saved file. Using it needs NO edit to CloudedSaveGuard.cs (save-audit-fixes-1222 changes `SgKeepWrite` and two other places there).
+- Do not use `SgKeepWrite`: it copies during the write, after the repair would already have run.
+
+### Plan (decided, not built)
+1. `ClearNpcCore`: `public bool CopyThere(string save, Carry carry)` = `CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1`. Stricter than `HhbSave`'s `copied()`: "no old save" (HasCopy false) and a native that cannot say are NOT a copy, so no repair. `CopyRun` already copies again when the answer is not 1.
+2. Predicates in Core with tests: needs copy = scope is not NPC, or `CnPast(d) != null`; a throw = needs copy. May repair body = `CreatedSim` null or `!Objects.IsValid`; a throw = unknown = no repair, log. Check right before the repair; a live body is never touched.
+3. `DsRepair`: replace the `shortcut:` block. When the copy is needed and `!(sHhbGame && CnSureNow() && CopyThere)`: set `sRpCopy`, add the name to `sRpNames`, log, return false, touch nothing. Travel and move saves (`sHhbGame` false): log, no repair.
+4. `DsBeforeSave`: reset both with `sHhbCopy`; after `CnPlan`: `if (sRpCopy && sHhbGame && CnSureNow()) sCnCopy = true;`.
+5. `DsRefuseText`: after `Broken`, BEFORE `sHhbNames` (a homeless member is `kHbLost` there, and `HbRefuseText` would say only "quit"): own repair text "save again: the game then tries to repair <names>", copy sentence only with `sCn.HasCopy`, no promise. `DsRefuse`: `ask` false while `sRpNames` is not empty.
+6. `ClearNpc.CnSave`: also arm for `ShortcutOn("repairlostsim")`.
+7. `HhbSave`: repair delegate = `if (!DsMake(d,1) && !DsMake(d,2, out at, out have)) DsRepair(d, at, have);`. The reset keeps its own `copied()`.
+8. `hhbodiless` OFF: in `DsHouseholdSave`, for each id of `HouseholdMake`'s `lost` list, `DsMake(d,2,out..)` then `DsRepair`; a repaired id leaves `lost`.
+9. Source shape in clearnpc/run.ts: update 'until part C', 'the repair only after the normal tries' (`ds.split('DsRepair(').length`), the `.Instantiate(` count is unchanged.
+
+### Conflict to settle before turning `repairlostsim` on
+Rodney: never remove a broken Sim. `clearnpc` is ON and still removes a never-played NPC after 3 failed saves, also when its repair failed. Proposal: in `CnPlan` pass `on` = false to `sCn.Plan` while `repairlostsim` is ON (not `CnOn()`: it also gates the page-in retry). No default changes. Needs a yes from the main agent.
