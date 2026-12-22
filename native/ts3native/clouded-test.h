@@ -640,6 +640,17 @@ static void TestClouded() {
         f = CL_PAGED, assert(!ClReloadTakes(-1, &f, false));                         // a paged row whose lot is gone: dropped
         f = CL_FOREIGN, assert(!ClReloadTakes(-1, &f, false));                       // written foreign, its lot is gone: dropped
     }
+    {  // a page EA's save context reports as failed: -21, its file gone, no row; the flag set: file and result as before
+        wchar_t pg[MAX_PATH];
+        GetTempPathW(MAX_PATH, pg), wcscat_s(pg, L"ts3n-clctx-test.tmp");
+        const int set0 = g_clSetN;
+        const DWORD gen0 = g_clGen;
+        for (DWORD r = 0; r < 2; r++) {  // EA's return value never decides
+            assert(ClWriteAll(pg, "page", 4) && ClOutCtx(1, 0x99, pg, r) == 0 && GetFileAttributesW(pg) != INVALID_FILE_ATTRIBUTES);
+            assert(ClOutCtx(0, 0x99, pg, r) == -21 && GetFileAttributesW(pg) == INVALID_FILE_ATTRIBUTES);
+        }
+        assert(g_clSetN == set0 && g_clGen == gen0);
+    }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
     assert(ClNoGameYet(0) && !ClNoGameYet(0x1234));

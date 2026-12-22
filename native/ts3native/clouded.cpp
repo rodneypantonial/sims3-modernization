@@ -96,6 +96,8 @@ typedef void* ClP;
 // mutant: ["a lot load-now refused counts as loaded", "ClDoneImpl(id, rc, 1);", "ClDoneImpl(id, 0, 1);"]
 // mutant: ["a nested load takes the buffers of the sliced one", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClOutOpen();"]
 // mutant: ["a load starts inside an open page-out", "return g_clReq || ClSlInFlight() || ClOutOpen();", "return g_clReq || ClSlInFlight();"]
+// mutant: ["a page with a failed write is used", "if (ctxOk) return 0;", "return 0;"]
+// mutant: ["the refused page stays on disk", "DeleteFileW(temp);", ""]
 // mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
 // mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
 // mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
@@ -2319,6 +2321,14 @@ static int ClOutBeginImpl(ClU64 id) {
     if (g_clVerbose) Log("clouded: recloud out-begin lot=0x%016I64X gen=%lu objects=%d", id, gen, ClLotObjects(lot));
     return 0;
 }
+// EA's lot save and table save AND every write into ctx+0x14; their return value is ignored by EA too (docs/51 V-827-6), so it is
+// only logged. 0 = a write failed: the page is never used. Runs before the row and the header; the caller drops the lot only on 0.
+static int ClOutCtx(u8 ctxOk, ClU64 id, const wchar_t* temp, DWORD r) {
+    if (ctxOk) return 0;
+    Log("clouded: recloud out-fail lot=0x%016I64X EA's save context reports a failed write (save 0x%X ctx 0): page refused, lot untouched", id, r & 0xFF);
+    DeleteFileW(temp);
+    return -21;
+}
 // 0 ok; -1 no page-out open; -20 EA's script save cycle did not end; -99 fault; other < 0 failed (page file deleted, row untouched)
 static int ClOutWriteImpl(int count, DWORD census, int same) {
     const bool rhKeeps = ClRhArmTake(g_clOut.id);  // docs/1003: armed for this lot (op 16); taken before any return
@@ -2371,6 +2381,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.temp);
         return -20;
     }
+    if (const int cr = ClOutCtx(ctxOk, id, g_clOut.temp, r)) return cr;
     if (listed) Log("clouded: recloud omit lot=0x%016I64X ids=%d on-lot=%d left-out=%d", id, listed, inVector, g_clOmitted);
     if (!ClOmitOk(listed, g_clOmitOn, inVector, g_clOmitted)) {  // a kept hull or gangway record is in the file: never used
         DeleteFileW(g_clOut.temp);
