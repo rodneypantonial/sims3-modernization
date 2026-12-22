@@ -373,6 +373,7 @@ namespace Ts3Fixes
                 d.CreatedSim = before;
             });
             if (ok && stale) DsCutDescription(before);   // a late Dispose of the old body no longer unlinks the new Sim
+            if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception) { }   // nothing running; the far record and claims end in the caller's success path
             string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + d.FullName + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
             return ok;
