@@ -45,3 +45,4 @@ Nothing built. This is the only record.
 - Queues save-small-j31-1222 / g25-1222 dry-run only, not armed. G2-5 has no owned-objects observable for the two households; only job-still-running (hollow) plus round trip.
 - pr-preflight push warning: its default base origin/main is stale, and `git diff` against it overflows (ENOBUFS). Against c12459cb1b: no problems.
 - Left: full gate if not run below, G2-3 mutant (merger).
+- NOT run (context cap): node tools/selftest-all.ts, then gate-check --branch bugfix/save-audit-small-1222 --json. No gate or selftest was running at 8cdf506425+records.
