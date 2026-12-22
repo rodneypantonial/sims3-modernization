@@ -405,12 +405,17 @@ namespace Ts3Fixes
         // mutant: ["home: active household refused","if (active) return \"active household\";",""]
         // mutant: ["home: pick refusal kept","if (!pickOk) return","if (false) return"]
         // mutant: ["home: keepers refused","if (keepers) return","if (false) return"]
-        public static string HomeRefusal(bool npcHome, bool active, bool clouded, bool pickOk, string pickWhy, bool keepers, string keepRefs)
+        // far-claims-tied rerun14 (12-22: farnpc picked Connor Frio's home 10 min after its takes were released, refusal-release
+        // "still in after 300 s"; the tied re-cloud then answered the release hold, not the tie, lots kept +0): held = the
+        // recloudrefusalrelease hold text (RcBeforeTakes), which the re-cloud asks before ClearArea; a held home is not picked.
+        // mutant: ["home: a released (held) home is picked","if (held != null) return held;",""]
+        public static string HomeRefusal(bool npcHome, bool active, bool clouded, bool pickOk, string pickWhy, string held, bool keepers, string keepRefs)
         {
             if (!npcHome) return "not an NPC home";
             if (active) return "active household";
             if (clouded) return "already out";
             if (!pickOk) return pickWhy ?? "refused";
+            if (held != null) return held;
             if (keepers) return "a household lives here (desim kept: " + keepRefs + ")";
             return null;
         }

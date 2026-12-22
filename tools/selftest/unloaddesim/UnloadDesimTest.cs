@@ -277,13 +277,17 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
 
         // gap2-rerun4: the NPC home pick and recloud-would share one answer; household, festival and tie refusals stay
-        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, false, ""), "home: NPC home accepted");
-        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, false, ""), "home: active household refused");
-        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, false, ""), "home: world lot / no household");
-        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, false, ""), "home: already clouded");
-        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", false, ""), "home: pick refusal (festival) kept");
-        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, false, ""), "home: pick refusal without a reason");
-        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, null, false, ""), "home: NPC home accepted");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, null, false, ""), "home: active household refused");
+        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, null, false, ""), "home: world lot / no household");
+        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, null, false, ""), "home: already clouded");
+        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", null, false, ""), "home: pick refusal (festival) kept");
+        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, null, false, ""), "home: pick refusal without a reason");
+        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+        // far-claims-tied rerun14 (12-22): a home under the refusal-release hold is not picked; it answers the hold, before any keeper
+        Eq("its Sims were released after a final refusal, asked again later", UnloadDesimCore.HomeRefusal(true, false, false, true, null, "its Sims were released after a final refusal, asked again later", true, "keep Connor Frio; "), "home: released (held) home refused, before the keepers (rerun14 Connor Frio)");
+        Eq("its Sims were released after a final refusal, asked again later", UnloadDesimCore.HomeRefusal(true, false, false, true, null, "its Sims were released after a final refusal, asked again later", false, ""), "home: released (held) home refused, no keepers");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, "its Sims were released after a final refusal, asked again later", false, ""), "home: the household refusal comes before the hold");
 
         Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false, true), "home wake: held take, home in");
         Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false, true), "home wake: switch off");

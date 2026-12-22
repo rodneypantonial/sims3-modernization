@@ -203,7 +203,12 @@ const shape: [string, boolean][] = [
   ['far park: the live IdleHook calls FpIdle after QwIdleAfter', liveIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8'))],
   ['far park pin: a live IdleHook without FpIdle is caught (mutant)', !liveIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8').replace(/(public void IdleHook\(\)[\s\S]*?QwIdleAfter\(me\);)\s*FpIdle\(me\);[^\n]*/, '$1'))],
   ['farnpc: UhPlaceNpc asks UhHomeRefusal before it prepares the home, farnpc-visit again after the visitor', /string refused = UhHomeRefusal\(lot\);\r?\n\s*if \(refused != null\) \{ sRcNpcPrepared = 0; return "clouded-desim: farnpc " \+ at \+ " none accepted \(" \+ refused \+ "\)"; \}/.test(ft)
-    && ft.indexOf('string refused = UhHomeRefusal(lot);') < ft.indexOf('sRcNpcPrepared = id;') && ft.includes('string after = UhHomeRefusal(lot);') && ft.includes('if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;')],
+    && ft.indexOf('string refused = UhHomeRefusal(lot);') < ft.indexOf('sRcNpcPrepared = id;') && ft.includes('string after = UhHomeRefusal(lot);') && ft.includes('if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick && held == null)) return null;')],
+  // far-claims-tied rerun14 (12-22): farnpc picked a home under the refusal-release hold; the tied re-cloud answered the hold, not the tie
+  ['far-claims-tied rerun14: the NPC home pick and farnpc refuse a home under the release hold, as the re-cloud does before ClearArea',
+    rcl13.includes('string held = pickOk ? RcBeforeTakes(lot.LotId) : null;') && rcl13.includes('bool keep = pickOk && held == null && UdOn() && UdKeepers(lot, out kr);')
+    && rcl13.includes('return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, held, keep, kr);')
+    && ft.includes('string held = pick ? RcBeforeTakes(lot.LotId) : null;') && ft.includes(': own == hh ? "household home" : held ?? CloudedCore.Name(d)')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -344,6 +349,7 @@ if (process.argv.includes('--mutate')) {
     ['home: active household refused', '            if (active) return "active household";\n', '', 'core'],
     ['home: pick refusal kept', 'if (!pickOk) return pickWhy', 'if (false) return pickWhy', 'core'],
     ['home: keepers refused', 'if (keepers) return "a household', 'if (false) return "a household', 'core'],
+    ['home: a released (held) home is picked (far-claims-tied rerun14)', '    if (held != null) return held;', '    ', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;

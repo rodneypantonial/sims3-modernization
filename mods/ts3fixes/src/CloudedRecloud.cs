@@ -3126,8 +3126,9 @@ namespace Ts3Fixes
             bool active = npcHome && lot.Household == hh, clouded = npcHome && CbIndex(lot.LotId) >= 0;
             int d; string obj = null; bool pickOk = false;
             if (npcHome && !active && !clouded) { pickOk = RcPickOk(lot, out d, out obj); if (!pickOk && obj == null) obj = CloudedCore.Name(d); }
-            string kr = ""; bool keep = pickOk && UdOn() && UdKeepers(lot, out kr);
-            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, keep, kr);
+            string held = pickOk ? RcBeforeTakes(lot.LotId) : null;   // far-claims-tied rerun14: the release hold refuses before ClearArea
+            string kr = ""; bool keep = pickOk && held == null && UdOn() && UdKeepers(lot, out kr);
+            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, held, keep, kr);
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of

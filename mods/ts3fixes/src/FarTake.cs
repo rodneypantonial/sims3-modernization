@@ -342,8 +342,9 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold, own = lot.Household;
                 int d = CloudedCore.kCloudable; string obj = null;
                 bool npc = own != null && !lot.IsWorldLot && CbIndex(lot.LotId) < 0, pick = npc && hh != null && own != hh && RcPickOk(lot, out d, out obj);
-                if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;
-                return !npc ? "no loaded NPC home" : hh == null ? "unknown scope: no active household" : own == hh ? "household home" : CloudedCore.Name(d) + (obj != null ? ": " + obj : "");
+                string held = pick ? RcBeforeTakes(lot.LotId) : null;   // far-claims-tied rerun14: a home under the release hold answers that, not its tie
+                if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick && held == null)) return null;
+                return !npc ? "no loaded NPC home" : hh == null ? "unknown scope: no active household" : own == hh ? "household home" : held ?? CloudedCore.Name(d) + (obj != null ? ": " + obj : "");
             }
             catch (Exception e) { return "unknown scope: " + e.GetType().Name; }
         }
