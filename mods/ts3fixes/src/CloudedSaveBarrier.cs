@@ -58,10 +58,13 @@ namespace Ts3Fixes
         {
             freeze();
             passes = Settle(pass, out settled);
-            if (!settled) notSettled();
-            snapshot();
             uint r = 1;
-            try { r = write(); }
+            try
+            {
+                if (!settled) notSettled();
+                snapshot();
+                r = write();
+            }
             finally
             {
                 if (!Commit(r)) rollback();

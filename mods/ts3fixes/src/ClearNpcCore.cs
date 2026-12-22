@@ -147,6 +147,8 @@ namespace Ts3Fixes
         public uint CopyRun(string save, Carry carry, Write ea, out bool done)
         {
             done = false;
+            // the old file is the one already copied (no write since): another full copy would only fill the disk
+            if (CopyIs(save) && HasCopy) { done = true; return kRefused; }
             bool armed = false;
             try { armed = carry(12, 2, 0) == 2; } catch (Exception) { }
             if (!armed) { mCopied = null; return kRefused; }

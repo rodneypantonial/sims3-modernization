@@ -123,6 +123,10 @@ static class ClearNpcTest
         seq.Clear(); bool threw = false; try { c.CopyRun("A", nat(2, 1), bad, out done); } catch (InvalidOperationException) { threw = true; }
         Is("EA throws: passed on", threw, true); Is("EA throws: request ended", seq[seq.Count - 1], "13:0"); Is("EA throws: no clear", c.Plan(true, true, "A", ok), C.kCopy);
 
+        // an unchanged old save is copied once: no native call, no EA call, still refused
+        c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear(); Is("reuse", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("reuse: done, nothing called", done && seq.Count == 0, true);
+        c.Written(); c.CopyRun("A", nat(2, 1), refuse, out done); Is("written: copied again", seq.Count, 3);
+
         // Save As over an old name: its file is deleted before our hook
         c = Failed(3); Is("old save there", c.Sure("A", true), true); Is("just deleted", c.Sure("A", false), false); Is("missing twice", c.Sure("A", false), true);
         Is("another name", c.Sure("B", false), false); c.Written(); Is("written between", c.Sure("B", false), false);

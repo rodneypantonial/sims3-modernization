@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Objects;
 using Sims3.Gameplay.Roles;
@@ -94,6 +95,8 @@ namespace Ts3Fixes
         // null = EA's kill can run to its end for this NPC. A throw is a refusal too (ClearNpcCore.Blocked)
         static string CnBlock(SimDescription d)
         {
+            // EA's Urnstone.Dispose keeps the description in edit town: CnGone would fail and leave every later save refused
+            if (GameStates.IsEditTownState) return "edit town";
             if (d.CreatedSim != null) return "has a body";
             if (!d.IsValidDescription) return "not valid";
             Household h = d.Household;
@@ -103,7 +106,9 @@ namespace Ts3Fixes
             if (d.AssignedRole is Bouncer || d.AssignedRole is Pianist || d.AssignedRole is KissingBoothAttendant) return "role";
             if (d.Occupation is Medical && !ShortcutOn("medalarmnull")) return "medical job";
             if (d.Genealogy == null || d.SkillManager == null || d.TraitManager == null || d.CareerManager == null) return "part missing";
-            Relationship.GetRelationships(d);   // read only: must not throw
+            // EA's FinalizeSimDeathRelationships reads the other Sim unchecked, halfway through the kill
+            foreach (Relationship rel in Relationship.GetRelationships(d))
+                if (rel != null && rel.GetOtherSimDescription(d) == null) return "relationship without a Sim";
             string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
             if (no != null) return no;
             List<CN.Member> rest = new List<CN.Member>();

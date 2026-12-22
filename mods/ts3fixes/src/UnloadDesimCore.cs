@@ -242,6 +242,8 @@ namespace Ts3Fixes
             return n;
         }
         // EA's travel ignores the save's result and leaves the world: refusing there would lose the whole session
+        // a save step threw: go on only when nothing of ours could be missing from the file
+        public static bool SaveStepGoesOn(int claims, int far, int takes, int armed) { return claims == 0 && far == 0 && takes == 0 && armed == 0; }
         public static bool SaveRefuses(bool travel, bool left) { return left && !travel; }
         // after a game save: ours, not a player's, unseen, and far before or its home still out
         public static bool SaveResume(bool ours, bool player, bool seen, bool wasFar, bool homeOut) { return ours && !player && !seen && (wasFar || homeOut); }

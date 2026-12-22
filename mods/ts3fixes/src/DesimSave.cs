@@ -301,6 +301,14 @@ namespace Ts3Fixes
             if (a != FC.AStay) FcReattach(id, a, FcNowH());
         }
 
+        // a save step that threw: with no Sim removed or armed by us there is nothing to lose, so the save goes on; else SbRunOnce refuses
+        static bool DsStepGoesOn(string step, Exception x)
+        {
+            if (!UD.SaveStepGoesOn(sDs.Count, sFt4Desc.Count, sUhTakes.Count, sDv.Ids.Count)) return false;
+            ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + ", no claims: saving");
+            return true;
+        }
+
         // returns the names still without a Sim (null = all made)
         static string DsBeforeSave(bool travel, string kind)
         {
@@ -333,18 +341,21 @@ namespace Ts3Fixes
             for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
                 try { Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
-            UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
+            try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
+            catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
             catch (Exception x) { names = "?"; ShortcutLog("desimsave: switched-to save pass threw " + x.GetType().Name); }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
-            HeldSaveScan();   // before DvBeforeSave: a giver or father needs its body in the file
+            try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
+            catch (Exception x) { if (!DsStepGoesOn("HeldSaveScan", x)) throw; }
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
             foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc) desc[e.Key] = e.Value;
             List<ulong> far = new List<ulong>(desc.Keys), gone = new List<ulong>(sDs.Keys);
             foreach (KeyValuePair<ulong, DsRec> e in sDs) desc[e.Key] = e.Value.D;
             List<ulong> all = new List<ulong>(desc.Keys);
             bool direct = DvOn(travel);
-            DvBeforeSave(travel, all, desc);   // kDirectSimSave: an armed NPC needs no Sim in the file
+            try { DvBeforeSave(travel, all, desc); }   // kDirectSimSave: an armed NPC needs no Sim in the file
+            catch (Exception x) { if (!DsStepGoesOn("DvBeforeSave", x)) throw; }
             far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             Dictionary<ulong, int> why = new Dictionary<ulong, int>();

@@ -391,3 +391,24 @@ Next, in this order:
 - Tests: 17 checks of the touched files with `--only`, in two runs (9 and 8): 17 PASS, 0 FAIL, 0 TIMEOUT; `--self-check` ok. `--defer-timing` leaves out 8 of these without a FAIL, so they were run again with `--timing`. The first run has no valid stamp (PLAN.md and this file changed during it). The code did not change.
 - Next: adapt feature/clear-npc-gametest-1222 (02495e65e4) to this head, review, merge. Its clear jobs need modal dialogs on (`Told`). Then once: `selftest-trace.ts --stale`, full selftest with TIMING, mutants of the changed core files (`HouseholdFix`, `HbCopy`, `HhSkip` are new and not run), gate-check, a full set build and the repin.
 - Not in: bugfix/fold-waitinglocals-1222, the Lenovo lanes.
+
+## Leg 24 (2026-12-22): safety-net review findings, code only (stopped at context cap)
+
+Fixed in code, not run in game, no mutation run:
+- F1: `ClearNpcCore.CopyRun` reuses a copy while `CopyIs(save) && HasCopy` (cleared by any written save or a load). Existing `.keep-*` files are not touched.
+- F2: `CnBlock` blocks with "edit town" (EA `Urnstone.Dispose` skips the description then).
+- F3: `CnBlock` blocks a relationship whose other Sim is null.
+- F4: `DsBeforeSave` lets the save go on when `UhTick`, `HeldSaveScan` or `DvBeforeSave` throws with no claim, far record, far take or armed direct save (`UnloadDesimCore.SaveStepGoesOn`). By reading, the first two cannot throw in that state, so this mostly covers `DvBeforeSave`.
+- S5: real. A throw in `notSettled`/`snapshot` skipped thaw (freeze flag stuck) and rollback. Both are inside the `try` now; no write happens.
+- F5 and other Leg 19 minors: left.
+
+Checks run: `build-fixes.ts` ok (refs check 0 unresolved), `tools/selftest/clearnpc/run.ts`.
+
+Still to do:
+- Selftest cases with `// mutant:` for F2, F3 (source shape in clearnpc/run.ts), F4 (`SaveStepGoesOn` in unloaddesim) and S5 (savebarrier: throwing notSettled/snapshot still thaws).
+- `PLAN.md` table "Clouding switched off, to fix": rows for `kFarHold`, `kFarObj`, `kFarObjLight`, `kFarObjLot`, `kFarObjApply`, `kFarObjFire`, `[Far] Sidecar=0` (no invented facts; "not known").
+- `docs/index.md`: lines for `fold-manifest-1222`, `cl-hhaway-rerun3-1222`, `fold-clear-npc-1222`, `fold-bindcheck-1222`, `save-as-delete-job-1222`, `clouded-sweep-mv-gnome-1222`, other new docs.
+- `AGENTS.md` Rules: rare save-loss paths are safety nets; review, RE/static analysis and leak check, no game test of their own, do not block a release; must not crash or make a normal save worse (Rodney 2026-12-22).
+- Fix ledger rows.
+- Build ts3agent (`node tools/harness/build-agent.ts`), register ts3fixes and ts3agent builds (lineage `integration`).
+- Touched selftests with `--only` (clearnpc, savebarrier, unloaddesim, directsave, desimrefs, householdexempt), re-review, then full selftest and gate.
