@@ -22,3 +22,6 @@ FarSimT4.cs: home wake and refusal-release wake use `UnloadDesimCore.HomeNotIn(C
 - Pacing [verified in code]: home wakes use the KNear gate (T4.NearMay, kNearGapUs 1 s): at most 1 Sim starts per real second, shared with approach wakes; N load holds drain in about N s. Scope/age/invalid wakes are not gated.
 - Destroy sites [grep, not walked for hold state]: FarSimT4.cs:113 (Forget placeholder), :362 (demote s.Destroy, records at Held), :371 (placeholder rematerialize/destroy), :409 (placeholder to take, record kept, why=placeholder-take); FarTake.cs:196 and UnloadDesim.cs:198 (FadeOut of taken Sim); UnloadDesim.cs:315 is an inventory item.
 - Open: gate (selftest-all, gate-check) by merger; in-game unproven; other lanes not checked for the old wake code.
+
+## Gate slot claimstied1 STOPPED (12-23)
+Fixed: docs (docs/405 §33, PLAN, ledger), save-matrix queue save-matrix-claims-tied-1223 (dry run ran, audit NOT confirmed). Not done: csc retry 5d4ef2b8c (cherry-pick conflicts in tools/selftest/csc-shim.ts, aborted), interaction-sweep-report self-check, gate audit (`test-audit.ts --at gate`), slot claimstied2 (copy claimstied1-all.cjs: new SHA, predecessors all live slots incl. routesavefix2, rerun17 before the matrix in QS), read-only check of the other lanes.

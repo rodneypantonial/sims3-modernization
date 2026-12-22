@@ -587,3 +587,19 @@ Rerun14 stopped at step 21: farnpc picked a home whose far takes had just been g
 Pre-mortem: (1) every NPC home held: farnpc answers none accepted with the hold text; (2) hold expires between the pick and the re-cloud: the re-cloud decides as usual.
 
 Package `ts3fixes.package.far-claims-tied-rerun15-1222-ea169` (0 unresolved on assemblies-ea169). In-game behaviour unproven.
+
+## 33. Far claims-tied rerun 15: the home wake waits for the page-in; load and placeholder holds wake too (2026-12-23, `bugfix/claims-tied-fix-1223`, `ts3fixes.package.claims-tied-fix-1223b-ea169`, queue `far-claims-tied-rerun17-1223`, NOT RUN)
+Cause [verified: native log order + code]: the home read "in" while its sliced page-in still ran, the woken Sim was taken again on arrival and held for good.
+Design (switches `unloaddesimhomewake`, `recloudrefusalrelease`; no new switch or counter): a home is not in while it is born or loading (`HomeNotIn`). Holds with no out-then-in page-in to wait for (load, direct-save load, orphan placeholder, placeholder take, take while the home was not in) start as "was out". No wake while a re-cloud job clears the home.
+
+### 33.1 Static review
+- `sUhHomeOut[id]` is read only after `HomeInWake` returned true, which needs the key.
+- DirectSave.cs: one line on the load path (direct-save load hold), runtime maps only; nothing new is written to a save.
+- Takes from the Sim's own loaded home are not marked, so the wake loop guard stays.
+- Scope and age gates (`MustWake`) unchanged; `FarHoldState` is a test read-back.
+
+### 33.2 Pre-mortem
+- A queued but not started page-in is not "loading": the wake may run early; the born row still reads out, so it waits [verified: review in the handoff].
+- Many load holds wake at once: the shared near gate starts at most 1 Sim per real second.
+- A maker of held Sims missed by the audit stays held: the ledger diff line now names why, age and home-out.
+- Load holds are not forced by the save matrix; in game unproven.
