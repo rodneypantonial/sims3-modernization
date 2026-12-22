@@ -108,6 +108,28 @@ namespace Ts3Fixes
             return ok;
         }
 
+        // part C: every Sim but a never-played NPC is repaired only once a copy of the old save exists. A throw = household
+        public delegate string PastFn();
+        public static bool NeedsCopy(ScopeFn scope, ulong id, PastFn past) { try { return scope(id) != kNpc || past() != null; } catch (Exception) { return true; } }
+        // only a Sim with no working body is repaired; a body that cannot be read may work, so it is left alone
+        public delegate bool BodyFn();
+        public static bool NoBody(BodyFn working, ThrewFn threw)
+        {
+            try { return !working(); }
+            catch (Exception x) { threw("body check", x); return false; }
+        }
+        // a copy the native confirms right now. "No old save" and a native that cannot say are not a copy
+        public bool CopyThere(string save, Carry carry) { return CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1; }
+        // Sims whose repair waits for the copy. only = nobody else is lost at this save, so saving again may work
+        public static string RepairText(string names, bool copied, bool only, bool intact)
+        {
+            string head = names + " could not be put back in the world, so the game was not saved. ";
+            string back = intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.";
+            if (!copied) return head + "They are repaired only after a safety copy of your previous save, and none could be made, so nothing was changed. " + back;
+            head += "They may be Sims you have played, so nothing was changed yet: a safety copy of your previous save was made first. ";
+            return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
+        }
+
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 
         // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
