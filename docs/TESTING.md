@@ -301,3 +301,16 @@ Detached background node scripts (chain, queue, watch, track, gate and selftest 
 - **Kept visible on purpose (23 sites):** GUI launches where SW_HIDE would hide the window (Steam in `queue.ts`, Chrome in `mts-helper/cli/chrome.ts`, the Windows Sandbox in `ci/mod-poller.ts`, the browser open in `report-crash.ts`) and selftest fixture text (`selftest-all.ts` fresh-process cases, `selftest-lock.ts`, `clouded-objdiff.ts`, `proctree.ts` self-check scripts) whose content is the thing under test.
 - **Pre-mortem:** (1) the option hides a window that a human needed (a GUI app or a prompt): every `exe`/browser/Sandbox launch was checked by hand and left alone; (2) `stdio: 'inherit'` children lose their console: with `windowsHide` the output still reaches the parent's handles, only the extra window goes; (3) a call where the options argument is a variable instead of an object literal got `{ ...(x), windowsHide: true }` and was not changed otherwise; (4) the codemod misreads a call inside a string or comment: the diff was read in full and the fixture hits reverted.
 - **Static review:** codemod diff read line by line (108 changed lines, 0 other edits); `node --check` on every touched file; `--self-check` of every touched script that has one (hooks, agent-merge, pr3-watch, claude-tools, merge-driver, release scripts, saved-hook-names, selftest-all, selftest-cache) passes; the new count of unhidden calls is 23, all listed above. No game run needed.
+
+### Second fold mutation lane A: two self-check fixtures and one stale marker (2026-12-23, duet/sfm-a-1223, harness only)
+Mutants of 8 tools files run on `merge/second-fold-1223` 0bd50cc98; all killed (164). Three harness edits were needed first, none in game code:
+- `tools/release/pre-gate.ts` self-check: its temp release tree now copies `tools/git-env.ts`, which `publish-public.ts` and `default-branch.ts` import since dae6c023f (the check FAILed with ERR_MODULE_NOT_FOUND at the base).
+- `tools/selftest-all.ts` LOCAL_ONLY: `tools/selftest/costlines/run.ts` (compiles with csc-shim) is listed, as its own self-check demands (FAILed at the base: "csc selftest not in LOCAL_ONLY").
+- `tools/selftest-all.ts` marker "unclean rerun supersedes": it quoted a negated form that `supersede()` never had (NOT FOUND, counted a survivor); it now mutates the real guard.
+- `tools/setup/build-fixes.ts` must run with the `--check` in its header (tendskip, bunkmakebed, tuning-defaults); the default check is its NO_SELF_CHECK entry and passes every mutant.
+
+**Pre-mortem:**
+- CI now skips costlines as local-only: right, CI has no .NET Framework csc; a machine with csc still runs it.
+- git-env.ts gains an import later: pre-gate's self-check FAILs the same way and names the missing module.
+
+**Static review:** diff read against 0bd50cc98 (pre-gate.ts +1 path in a fixture list, selftest-all.ts +1 LOCAL_ONLY line and one marker line); no game, ini, package or save path touched; both self-checks pass.
