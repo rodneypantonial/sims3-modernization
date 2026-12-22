@@ -396027,18 +396027,9 @@
     "bug": "docs/handoff/recloud-scripttask-refuse-1222.md: the lot save ends script tasks, so a lot with a Threaded object must not be paged out",
     "fix": "ts3fixes CloudedRecloud.cs RcTaskRefusal",
     "save": "menu",
-    "note": "NOT RUN (2026-12-22). Born new game, a BirdCage (script task) placed on lot 0x6C11001CBF267060, one re-cloud of that lot: refused before the save; save and reload.",
-    "expect": "a refused line for lot 0x6C11001CBF267060 naming a script-task object; save and reload clean",
+    "note": "NOT RUN (2026-12-22). Born new game: re-cloud lot 0x6C11001CBF267060 (control), page it in, place a BirdCage (script task), re-cloud again: refused before the save; save and reload.",
+    "expect": "control: lot 0x6C11001CBF267060 re-clouds and pages in; with the BirdCage on it, refused naming the cage's id; save and reload clean",
     "regexCases": {
-      "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": {
-        "match": [
-          "recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
-        ],
-        "noMatch": [
-          "recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
-          "recloud refused lot=0x0908001F397A8970: object 00000000000012AB runs a script task the save would end"
-        ]
-      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -396065,13 +396056,64 @@
           "recloud: running recloud:0x6C11001CBF267060"
         ]
       },
-      "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end$": {
+      "^recloud: recloud out lot=0x6C11001CBF267060 objects=": {
         "match": [
-          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12"
         ],
         "noMatch": [
-          "recloud: recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end",
           "recloud: idle"
+        ]
+      },
+      "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: page-in check in flight (retry)"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end"
+        ]
+      },
+      "^recloud: in asked 1 started 1 ": {
+        "match": [
+          "recloud: in asked 1 started 1 pending 1 deferred 0"
+        ],
+        "noMatch": [
+          "recloud: in asked 1 started 0 pending 0 deferred 0"
+        ]
+      },
+      "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) ": {
+        "match": [
+          "recloud: status out 0 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ],
+        "noMatch": [
+          "recloud: status out 1 reload equal 0 differs 0 pending 0 damaged 0 counters outs 1 in-ok 1 in-differ 0 refused 0"
+        ]
+      },
+      "\"in_lot\":true": {
+        "match": [
+          "{\"id\":\"4779\",\"in_lot\":true}"
+        ],
+        "noMatch": [
+          "{\"id\":\"4779\",\"in_lot\":false}",
+          "{\"id\":\"4779\",\"where\":\"family inventory\"}"
+        ]
+      },
+      "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{cage}}\\) runs a script task the save would end$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id {{cage}}) runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 1) runs a script task the save would end",
+          "recloud: recloud out lot=0x6C11001CBF267060 objects=12"
+        ]
+      },
+      " task-walks [1-9]\\d* task-us-max \\d+ task-us-total \\d+": {
+        "match": [
+          "differs 0 task-walks 3 task-us-max 800 task-us-total 2000"
+        ],
+        "noMatch": [
+          "differs 0 task-walks 0 task-us-max 0 task-us-total 0",
+          "differs 0"
         ]
       }
     },
@@ -396300,25 +396342,6 @@
         "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
       },
       {
-        "cmd": "buy_object",
-        "args": {
-          "type": "BirdCage",
-          "free": true,
-          "must_place": true,
-          "near": "lot:7787005354166349920"
-        },
-        "waitS": 3,
-        "note": "one BirdCage (class match, a Threaded object) on lot 0x6C11001CBF267060"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 30,
-        "note": "let the cage start its script task"
-      },
-      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -396327,7 +396350,7 @@
           ]
         },
         "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
-        "note": "re-cloud the lot that holds the cage"
+        "note": "control, before the cage: the lot must re-cloud, so an over-broad refusal (or a script-task object already there) FAILs"
       },
       {
         "cmd": "reflect_call",
@@ -396348,15 +396371,138 @@
           "all": [
             {
               "path": "",
-              "matches": "^recloud: (?!running )"
+              "matches": "^recloud: recloud out lot=0x6C11001CBF267060 objects="
             }
           ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))",
+            "maxS": 150
+          },
           "everyS": 2,
           "maxS": 180,
           "sameMaxS": 150
         },
-        "mustMatch": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end$",
-        "note": "the job's answer must be the script-task refusal for this lot"
+        "mustMatch": "^recloud: recloud out lot=0x6C11001CBF267060 objects=",
+        "note": "control: paged out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: in asked 1 started 1 ",
+        "note": "page the lot back in"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: status out 0 reload .* in-ok (?:[1-9]\\d* in-differ \\d+|\\d+ in-differ [1-9]\\d*) "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "page-in finished (RcFinish)"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "note": "one BirdCage (a Threaded object) on lot 0x6C11001CBF267060; its id must be the one the refusal names",
+        "mustMatch": "\"in_lot\":true",
+        "keep": {
+          "cage": "id"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "let the cage start its script task"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "re-cloud the lot that now holds the cage"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{cage}}\\) runs a script task the save would end$"
+            }
+          ],
+          "retryOn": {
+            "path": "",
+            "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))",
+            "maxS": 150
+          },
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
+        },
+        "mustMatch": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id {{cage}}\\) runs a script task the save would end$",
+        "note": "the answer must be the script-task refusal of the bought cage"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": " task-walks [1-9]\\d* task-us-max \\d+ task-us-total \\d+",
+        "max": 600,
+        "note": "walk cost of the script-task test: count, longest us, total us"
       },
       {
         "cmd": "save_game",

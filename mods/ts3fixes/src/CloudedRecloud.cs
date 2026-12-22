@@ -87,6 +87,7 @@ namespace Ts3Fixes
     {
         const int kRcOuts = 5230, kRcInOk = 5231, kRcInDiffer = 5232, kRcRefused = 5233, kRcWritten = 5234, kRcRead = 5235;
         const int kRcTask = 9618;   // re-cloud refused: an object the save would write runs a script task
+        const int kRcTaskWalks = 9619, kRcTaskUsMax = 9620, kRcTaskUs = 9621;   // that test's unsliced walk: count, longest us, total us
         const int kRcFxReslot = 6034, kRcFxReslotGone = 6035, kRcFxReslotFailed = 9576;   // docs/370 §217.7 (L1 spare block 6034-6035; failed moved to 9576, fixes-9552: 6036 is readyowndone)
         static readonly string[] kRcGameplay = { "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3StoreObjects" };
 
@@ -182,6 +183,18 @@ namespace Ts3Fixes
         // riding objects. `omit`: ids the save leaves out (houseboat hull and gangway). Sims are not lot content here: other
         // refusals keep a lot with a Sim on it.
         static string RcTaskRefusal(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
+        {
+            long t0 = CbNowUs();
+            try { return RcTaskWalk(id, kinds, omit); }
+            finally
+            {
+                int[] c = PatchCounters();
+                int us = (int)Math.Min(CbNowUs() - t0, int.MaxValue);
+                c[kRcTaskWalks]++; c[kRcTaskUs] += us; if (us > c[kRcTaskUsMax]) c[kRcTaskUsMax] = us;
+            }
+        }
+
+        static string RcTaskWalk(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
         {
             List<ulong> ids = new List<ulong>();
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
@@ -3353,7 +3366,8 @@ namespace Ts3Fixes
             }
             string r = "recloud: status out " + sRcLots.Count + " reload equal " + equal + " differs " + differ + " pending " + pending + " damaged " + (sRcDamaged ? 1 : 0)
                 + " counters outs " + c[kRcOuts] + " in-ok " + c[kRcInOk] + " in-differ " + c[kRcInDiffer] + " refused " + c[kRcRefused] + " written " + c[kRcWritten] + " read " + c[kRcRead]
-                + " pose equal " + poseEqual + " differs " + poseDiffer;
+                + " pose equal " + poseEqual + " differs " + poseDiffer
+                + " task-walks " + c[kRcTaskWalks] + " task-us-max " + c[kRcTaskUsMax] + " task-us-total " + c[kRcTaskUs];
             DiagLine(r);
             return r;
         }

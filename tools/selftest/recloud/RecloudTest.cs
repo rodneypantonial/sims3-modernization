@@ -329,13 +329,13 @@ static class RecloudTest
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
         Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
         // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
-        Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
-        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 runs a script task the save would end", "task: a contained threaded object refuses");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");
         string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); }, null);
         Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
         Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];
-        Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 runs a script task the save would end", "task: an object held two levels down refuses");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 (id 3) runs a script task the save would end", "task: an object held two levels down refuses");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, held) == null, "task: a contents cycle ends");
         Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, o => { throw new InvalidOperationException(); }) == "object 0000000000000001 contents walk threw InvalidOperationException (unknown scope)", "task: a throwing contents walk refuses");
         // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)

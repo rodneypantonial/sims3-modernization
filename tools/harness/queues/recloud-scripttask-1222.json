@@ -45,15 +45,6 @@
         "ts3fixes: settings on: kCloudedRecloudX"
       ]
     },
-    "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": {
-      "match": [
-        "recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
-      ],
-      "noMatch": [
-        "recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
-        "recloud refused lot=0x0908001F397A8970: object 00000000000012AB runs a script task the save would end"
-      ]
-    },
     "clouded: native fault": {
       "match": [
         "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
@@ -217,6 +208,22 @@
       "noMatch": [
         "ts3fixes: recloud refused lot=0x09: near the selected Sim"
       ]
+    },
+    "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id [0-9]+\\) runs a script task the save would end": {
+      "match": [
+        "recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end"
+      ],
+      "noMatch": [
+        "recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)"
+      ]
+    },
+    "recloud out lot=0x6C11001CBF267060 objects=": {
+      "match": [
+        "ts3fixes: recloud out lot=0x6C11001CBF267060 objects=12"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud refused lot=0x6C11001CBF267060: busy"
+      ]
     }
   },
   "rewind": "off",
@@ -251,7 +258,8 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born list .* lots=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": 1
+        "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} \\(id [0-9]+\\) runs a script task the save would end": 1,
+        "recloud out lot=0x6C11001CBF267060 objects=": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

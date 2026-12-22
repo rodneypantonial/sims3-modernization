@@ -450,7 +450,7 @@ namespace Ts3Fixes
                 ulong id = all[i];
                 if (seen.ContainsKey(id)) continue;
                 seen[id] = true;
-                try { if (threaded(id)) return "object " + id.ToString("X16") + " runs a script task the save would end"; }
+                try { if (threaded(id)) return "object " + id.ToString("X16") + " (id " + id + ") runs a script task the save would end"; }
                 catch (Exception x) { return "object " + id.ToString("X16") + " script task probe threw " + x.GetType().Name + " (unknown scope)"; }
                 try { if (inside != null) all.AddRange(inside(id)); }
                 catch (Exception x) { return "object " + id.ToString("X16") + " contents walk threw " + x.GetType().Name + " (unknown scope)"; }

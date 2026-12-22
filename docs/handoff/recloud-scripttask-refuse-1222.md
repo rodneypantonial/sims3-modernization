@@ -54,3 +54,15 @@ Not investigated. No cheap proven way known; build the refusal.
 docs/index.md line, fix-ledger row, queue file for a bird cage lot (write, do not arm), docs/51 entry
 for the two inferences above. Only suites `recloud` and Atlas `pageset`: the clouding fold gate is running, so no
 selftest-all, no TIMING, no game run, no chain start.
+
+## Review minors (2026-12-22, WIP: NOT rebuilt, NOT repinned, NOT run)
+- Refusal has no switch of its own on purpose: it runs only inside the switched re-cloud path.
+- This branch contains H1 (13416aba24).
+- Read counter 9618 against successful outs: many ordinary objects may be Threaded and keep lots loaded.
+- Walk timing 9619-9621 (count, max us, total us), appended to `recloud-status`. No walk sliced or dropped.
+- Repro: control re-cloud of the same lot before the cage, page-in, cage (`in_lot`, id kept), refusal must name `(id {{cage}})`.
+
+### Left to do
+1. Build ts3fixes under a new name (`recloudtask-1222c`), register in builds.json, repin `fixesPackage` in the queue, verify the pin by sha256.
+2. `tools/selftest/recloud/run.ts` with mutants, savecomplete tests, repro/queue harness selftests, check-docs-code, queue dry run (`{{cage}}` in regexCases untested).
+3. Gate, fix-ledger row if wanted. The pinned `-1222b` package lacks the "(id N)" message: the job FAILs on it.
