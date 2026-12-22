@@ -243,6 +243,12 @@ namespace Ts3Fixes
             Ft4Counters();
         }
 
+        static void Ft4Threw(string what, ulong id, long us, Exception e)
+        {
+            sFt4.Errors++; sFt4.Threw(id, us);
+            if (sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: " + what + " id=0x" + id.ToString("X16") + " threw " + e.GetType().Name + ": " + e.Message; ShortcutLog(l); DiagLine(l); }
+        }
+
         // One sim frame on the shadow task, after FS-7's restores (FarSimShadow.cs).
         static void Ft4Frame(long now)
         {
@@ -259,52 +265,62 @@ namespace Ts3Fixes
                 if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }
                 foreach (ulong id in sFt4.Ids())
                 {
-                    SimDescription d;
-                    Sim.Placeholder p;
-                    sFt4Desc.TryGetValue(id, out d);
-                    if (d != null && d.CreatedSim != null)
+                    if (sFt4.Skips(id, us)) continue;
+                    try
                     {
-                        if (sFt4.Built(id, sFt4Ops) && sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: " + d.FullName + " was built by another path; our placeholder removed (P4)"; ShortcutLog(l); DiagLine(l); }
-                        continue;
+                        SimDescription d;
+                        Sim.Placeholder p;
+                        sFt4Desc.TryGetValue(id, out d);
+                        if (d != null && d.CreatedSim != null)
+                        {
+                            if (sFt4.Built(id, sFt4Ops) && sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: " + d.FullName + " was built by another path; our placeholder removed (P4)"; ShortcutLog(l); DiagLine(l); }
+                            continue;
+                        }
+                        bool live = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed;
+                        Vector3 at = live ? p.Position : sFt4Pos.ContainsKey(id) ? sFt4Pos[id] : Vector3.Zero;
+                        // [Steam docs/410 S3, for Dalexlol's review] a clouding take (no placeholder) wakes on the clouding radius, not R_far
+                        bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
+                        int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
+                            live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
+                        bool hw = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
+                        if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
+                        {
+                            ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
+                            bool hOut = hid != 0 && CbIndex(hid) >= 0;
+                            if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
+                            ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
+                            if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }
+                            if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
+                            else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
+                        }
+                        if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
+                        if (k < 0 || (k == T4.KNear && !near)) continue;
+                        if (k == T4.KNear) { near = false; sFt4NearUs = us; }
+                        if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
+                        if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
+                        Ft4Wake(d, k);
+                        if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                     }
-                    bool live = sFt4Ph.TryGetValue(id, out p) && p != null && !p.HasBeenDestroyed;
-                    Vector3 at = live ? p.Position : sFt4Pos.ContainsKey(id) ? sFt4Pos[id] : Vector3.Zero;
-                    // [Steam docs/410 S3, for Dalexlol's review] a clouding take (no placeholder) wakes on the clouding radius, not R_far
-                    bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
-                    int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
-                        live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
-                    bool hw = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
-                    if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
-                    {
-                        ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
-                        bool hOut = hid != 0 && CbIndex(hid) >= 0;
-                        if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
-                        ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
-                        if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }
-                        if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
-                        else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
-                    }
-                    if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
-                    if (k < 0 || (k == T4.KNear && !near)) continue;
-                    if (k == T4.KNear) { near = false; sFt4NearUs = us; }
-                    if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
-                    if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
-                    Ft4Wake(d, k);
-                    if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
+                    catch (Exception e) { Ft4Threw("wake", id, us, e); }   // the later ids still run
                 }
                 if (sFpCore == null) return;
                 foreach (ulong id in Fp.Ids())
                 {
-                    Sim s;
-                    if (!sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || !FpAsleep(s)) continue;
-                    FM.Rec r = sFs.Find(id);
-                    int why = T4.Eligible(Ft4Facts(s, r, now), sFt4.Has(id));
-                    if (why == T4.ROk && DhKeeps(s)) why = T4.RExcl;   // desimsitkeep (K2): a running situation names it; it stays parked (asked only on the frame it would go)
-                    if (why == T4.ROk) { Ft4Demote(s, id, now); break; }  // one a frame
-                    long ep = r != null ? r.EnteredAt : -1, seen;
-                    if (why == T4.RSeen || why == T4.RDwell || (sFt4Tried.TryGetValue(id, out seen) && seen == ep)) continue;  // waits are normal; a refusal counts once a park episode
-                    sFt4Tried[id] = ep;
-                    sFt4.Refuse(why);
+                    if (sFt4.Skips(id, us)) continue;
+                    try
+                    {
+                        Sim s;
+                        if (!sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || !FpAsleep(s)) continue;
+                        FM.Rec r = sFs.Find(id);
+                        int why = T4.Eligible(Ft4Facts(s, r, now), sFt4.Has(id));
+                        if (why == T4.ROk && DhKeeps(s)) why = T4.RExcl;   // desimsitkeep (K2): a running situation names it; it stays parked (asked only on the frame it would go)
+                        if (why == T4.ROk) { Ft4Demote(s, id, now); break; }  // one a frame
+                        long ep = r != null ? r.EnteredAt : -1, seen;
+                        if (why == T4.RSeen || why == T4.RDwell || (sFt4Tried.TryGetValue(id, out seen) && seen == ep)) continue;  // waits are normal; a refusal counts once a park episode
+                        sFt4Tried[id] = ep;
+                        sFt4.Refuse(why);
+                    }
+                    catch (Exception e) { Ft4Threw("park", id, us, e); }   // the later ids still run
                 }
             }
             catch (Exception) { sFt4.Errors++; }
@@ -376,6 +392,7 @@ namespace Ts3Fixes
             {
                 bool going = d.CreatedSim != s || DsDoomed(d);   // thrown after s.Destroy(): EA's Dispose clears CreatedSim a tick later
                 if (sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: demote of " + d.FullName + " threw " + e.GetType().Name + ": " + e.Message + (going ? " (Sim gone, record " : " (Sim stays, record ") + sFt4.Has(id) + ")"; ShortcutLog(l); DiagLine(l); }
+                if (!going) sFt4.Threw(id, CbNowUs());   // or the park loop takes it again next frame, and no other Sim gets its turn
                 if (!sFt4.Has(id) && p != null && !p.HasBeenDestroyed) { try { if (d.CreatedSim == null) p.Rematerialize(); else p.Destroy(); } catch (Exception) { } }
                 if (sFt4.DemoteThrew(id, going, sFt4Ops))   // its Forget gave car and moodlets back
                 {

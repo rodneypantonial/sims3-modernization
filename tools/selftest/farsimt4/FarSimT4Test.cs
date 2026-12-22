@@ -152,6 +152,24 @@ static class FarSimT4Test
             Check(tg.Wake(51, C.KNear, og) == 1 && og.HasSim(51) && tg.Conflicts == 0, "a wake after EA's Dispose makes the Sim");
         }
 
+        // the frame loop with one id that always throws: the others run every frame, the thrower once a window
+        {
+            C tt = new C(); int threw = 0, ran = 0;
+            for (long us = 0; us < 2 * C.kThrewUs; us += C.kThrewUs / 100)
+                foreach (ulong id in new ulong[] { 61, 62, 63 })
+                {
+                    if (tt.Skips(id, us)) continue;
+                    try { if (id == 61) throw new Exception("bad"); ran++; }
+                    catch (Exception) { threw++; tt.Threw(id, us); }
+                }
+            Check(ran == 400 && threw == 2, "frame: the thrower waits out its window, the later ids never do (ran " + ran + ", threw " + threw + ")");
+            C tw = new C();
+            tw.Threw(61, 100); tw.Threw(62, C.kThrewUs);
+            Check(tw.Skips(61, C.kThrewUs + 99) && !tw.Skips(61, C.kThrewUs + 100) && !tw.Skips(62, C.kThrewUs + 100), "frame: a later throw does not stretch the window");
+            tw.Threw(61, 100);
+            Check(!tw.Skips(61, 50), "frame: a clock that went back does not hold an id");
+        }
+
         // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten
         C t3 = new C();
         Ops o3 = new Ops();

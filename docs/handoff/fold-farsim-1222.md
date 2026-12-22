@@ -1,6 +1,6 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Items 1-5 are built (not run in game); item 6 has no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1-6 are built (not run in game).** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
@@ -11,7 +11,7 @@ Everything here is [read in our source] unless marked [inferred]. What makes EA 
 | 3 | alarms stripped before the record | holds | built, selftests and package compile green, not run in game |
 | 4 | far take: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
 | 5 | demote: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
-| 6 | one catch for the whole T4 frame | holds | not built |
+| 6 | one catch for the whole T4 frame | holds | built, selftests and package compile green, not run in game |
 
 UnloadDesim.cs belongs to another agent (UdFade undo, UdReinstateLaterTick catch). Do not edit it. Ask which helper the undo
 exports before items 4 and 5: they need the same undo. No commit of that agent was found in the fold-*-1222 worktrees.
@@ -110,7 +110,14 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   the park loop (283); Errors++ and a line capped by sFt4Lines / kFt4LogCap. Keep `near` as it is (one approach wake a second) and
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
+- As built 2026-12-22: both loops of `Ft4Frame` catch per id (`Ft4Threw`: Errors++, capped log). An id that threw rests up to 10 s real time
+  (`T4.Threw`, `T4.Skips`, `kThrewUs`), then it is tried again. A demote that threw while the Sim stays rests too; before, it was picked again
+  every frame and the `break` kept every other Sim from its demote.
+- While a held id rests, its frame wakes (approach, scope) wait too; the direct wakes (alarm, story, save) do not.
+- Open: `CreatePlaceholder` that answers null throws nothing, so that Sim is still picked every frame.
+
 ## Left
-Items 1-5 are done; one commit per topic. After item 6 run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1-6 are done; one commit per topic. Not run by this lane, for the fold: directsave, savebarrier, belongings, deadrefs and playpick
+(they run mutants), the gate, mutation runs and a game run. The covering selftests: farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.

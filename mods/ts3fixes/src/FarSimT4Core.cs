@@ -168,6 +168,19 @@ namespace Ts3Fixes
             return had;
         }
 
+        // An id that threw in the frame's loops rests until the window ends, so it is not tried (and logged) every frame. The window starts at
+        // its first throw and clears every id at once: a later throw never makes another id wait longer. Real time, as NearMay.
+        public const long kThrewUs = 10000000;
+        readonly Dictionary<ulong, bool> mThrew = new Dictionary<ulong, bool>();
+        long mThrewUs;
+        public void Threw(ulong id, long nowUs) { if (mThrew.Count == 0) mThrewUs = nowUs; mThrew[id] = true; }
+        public bool Skips(ulong id, long nowUs)
+        {
+            if (mThrew.Count == 0) return false;
+            if (nowUs < mThrewUs || nowUs - mThrewUs >= kThrewUs) mThrew.Clear();
+            return mThrew.ContainsKey(id);
+        }
+
         // Save, travel, switch off (docs/340 §3 L2 save rule): every placeholder rebuilt in id order, no budget. Returns how
         // many descriptions are left with no Sim (must be 0 when EA saves).
         public int Flush(IOps ops, bool save) { return Flush(ops, save, null); }
