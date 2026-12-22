@@ -2,8 +2,8 @@
 
 Status: **the clear is wired, `kClearLostNpc` (shortcut `clearnpc`) default ON.** Nothing was run in the game. First refused save: copy and a message. Next save: EA's `KillSimExecute` (cached reflection delegate), description disposed, save written. A clear that stops halfway sets `Broken`: every later save EA can refuse is refused until a load. Not covered: trips, the town move and holds, where EA ignores a refusal.
 
-## Review fixes 2026-12-22: findings read, code NOT changed yet
-**Do not merge or release: finding 1 can kill a healthy NPC, and the switch is ON.** The first agent stopped at its context limit after reading. Everything under "Edit" is a design, not compiled.
+## Review fixes 2026-12-22: findings 1, 2 and 4 built, not run in the game
+**Do not release before the game test: the switch is ON.** Findings 1, 2 and 4 are built and compiled (selftest clearnpc has their cases); 3 and 5 to 9 are as written below, except the tests of 8, which are in.
 
 1. BLOCKER, confirmed [read]. `DsMake`, homeless branch: `FrbAt(ownFirst=false)` goes to `FrbFind`, which has no candidate without a home, so it answers false; `if (lotOut) return false` (and `!c.HasAt`) then leaves before `Instantiate` on all three tries. `why` is kMakeFailed, `CnBlock` passes, `CnHomeIn(null)` passes. The same hole is wider:
    - with a home, a throw in `EntryPoint()` or `GetPositionInRandomLot` also skips `Instantiate`;
@@ -15,14 +15,14 @@ Status: **the clear is wired, `kClearLostNpc` (shortcut `clearnpc`) default ON.*
    Built: `ClearNpcCore.Tried/Tries/Note`, `CnReal`, `CnPageIn`, `CnReadAgain`. A try made while the lot was out is not counted; the lot is paged in and the try is made again.
 2. MAJOR, confirmed [read]. `HeldSaveScan` fills `sHeldNeeded` earlier in the same `DsBeforeSave`, and nothing empties it before `CnPlan`. But the scan swallows a throw halfway, and `HeldDads` returns early when its reflection fields are missing: the list can be incomplete without a sign. Edit: the "still needed" line in `CnBlock`, plus a "scan complete" flag that blocks when it is false. Built: `ClearNpcCore.Needed`, `sHeldScanned`.
 3. Stays ON. Basis: Rodney 2026-12-21, all clouding ON after v0.3.6, fix issues found. **A game test is required before any release.** PLAN.md has no row for this lane yet: add one with this basis and the test.
-4. MINOR, confirmed [read]: `CnClear` checks and kills one id at a time. Edit: first a loop over all ids with scope, `CnBlock` and `CnHomeIn`; any reason = nobody is cleared; the check inside `sCn.Clear` stays.
+4. MINOR, confirmed [read]: `CnClear` checks and kills one id at a time. Edit: first a loop over all ids with scope, `CnBlock` and `CnHomeIn`; any reason = nobody is cleared; the check inside `sCn.Clear` stays. Built: `ClearNpcCore.ClearAll`. A homeless household's teen or older that is lost too no longer counts as the one who stays with the children (`sCnLost`), or the second kill would be blocked after the first.
 5. A cap on Sims cleared at once: not to be built, waits for a decision.
 6. Counters (copies, clears, Broken): not reserved. `node tools/registry.ts reserve fixes 3 --by <who> --what <text>`.
 7. clouding-fold-1221.md updated. The PLAN.md row is still missing (see 3).
 8. Tests to add: put the new decisions in `ClearNpcCore` so ClearNpcTest.cs can run them: too few real tries, needed Sim, incomplete scan, second id blocked = first not killed.
 9. Repro queue: not written. A search found no harness switch that makes one rebuild fail; `desim_save` (ts3agent DesimSaveHandlers.cs) only fades NPCs that have a home. Two test-only arms are needed (homeless NPC claimed as lost with its last spot on a clouded lot; `Instantiate` failing for one chosen NPC), refusing household, selected and unknown scope. Then `node tools/harness/test-audit.ts --at write <queue.json>`.
 
-Not run: compile, selftests, gate.
+Run: ts3fixes compile, selftests clearnpc, deadrefs, directsave, unloaddesim, farrepro, farsimt4, desimrefs, belongings, saveguard. Not run: gate, selftest-all, game.
 
 ## A game test must show
 1. Save 1 with one NPC forced unreadable: log `clearnpc: copy lost=1`, `clearnpc: copy ok`, the message, old save unchanged, copy present.

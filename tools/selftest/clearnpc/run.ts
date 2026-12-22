@@ -21,6 +21,7 @@ const shape: [string, boolean][] = [
   ['after a broken clear every save EA can refuse is refused', ds.includes('if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";')],
   ['no kill found: no clear', cn.includes('sCn.Plan(CnKill() != null, true,') && cn.includes('CnKill() == null ? (CN.Step)null')],
   ['the kill only inside the checked clear', cn.split('CnKillOne(').length === 3 && cn.split('CnKill()(').length === 2],
+  ['every kill goes through the check of all', cn.split('sCn.Clear(').length === 2 && cn.indexOf('CN.ClearAll(lost,') > 0 && cn.indexOf('CN.ClearAll(lost,') < cn.indexOf('sCn.Clear(')],
   ['cleared before the names are joined', ds.indexOf('CnPlan(hh') < ds.indexOf('foreach (ulong id in n.Lost)')],
   ['a make counts only with its lot in, read right before EA\'s call', /real = CnReal\(d, at\);\s*d\.Instantiate\(at\);/.test(ds) && ds.includes('sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);')],
   ['a lot that is out comes in, then the try is made again', ds.includes('if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;')],

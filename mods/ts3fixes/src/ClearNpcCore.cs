@@ -131,15 +131,30 @@ namespace Ts3Fixes
         }
         public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
+        // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,
+        // else the reason; clear answers false = not cleared, and the rest stays.
+        public static string ClearAll(ICollection<ulong> ids, ScopeFn scope, BlockFn block, Check clear)
+        {
+            List<ulong> all = new List<ulong>(ids);
+            foreach (ulong id in all) { string b = Free(id, scope, block); if (b != null) return b; }
+            foreach (ulong id in all) if (!clear(id)) return "stopped";
+            return null;
+        }
+
+        static string Free(ulong id, ScopeFn scope, BlockFn block)
+        {
+            if (!Npc(scope, id)) return "household";
+            try { return block(id); }
+            catch (Exception x) { return "check threw " + x.GetType().Name; }
+        }
+
         // null = cleared. The scope is read again here. Before kill nothing has changed; from kill on every throw and every failed check is Broken.
         // stays: valid with no urn (EA's early return), or an urn that keeps the description; finish: Dispose, or the urn's
         public string Clear(ulong id, ScopeFn scope, BlockFn block, Step kill, Check stays, Step finish, Check gone)
         {
             if (Broken != null) return Broken;
             if (kill == null) return "kill not found";
-            if (!Npc(scope, id)) return "household";
-            string b;
-            try { b = block(id); } catch (Exception x) { b = "check threw " + x.GetType().Name; }
+            string b = Free(id, scope, block);
             if (b != null) return b;
             string at = "kill";
             try

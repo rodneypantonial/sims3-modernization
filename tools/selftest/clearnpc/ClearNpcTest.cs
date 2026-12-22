@@ -119,6 +119,13 @@ static class ClearNpcTest
         Is("cleared", c.Clear(7, Npc, Free, kill, i => false, finish, i => true), null); Is("kill only", string.Join(",", did.ToArray()), "kill"); Is("count gone", c.Fails(7), 0);
         did.Clear(); Is("early return", c.Clear(7, Npc, Free, kill, i => true, finish, i => true), null); Is("finished", string.Join(",", did.ToArray()), "kill,finish");
 
+        // several: all are checked before the first kill
+        ulong[] two = { 7, 8 }; List<ulong> gone = new List<ulong>(); C.Check one = i => { gone.Add(i); return true; };
+        Is("second blocked", C.ClearAll(two, Npc, i => i == 8 ? "home or last spot is out" : null, one), "home or last spot is out"); Is("second household", C.ClearAll(two, i => i == 8 ? C.kPlayer : C.kNpc, Free, one), "household");
+        Is("second check throws", C.ClearAll(two, Npc, i => { if (i == 8) throw new NullReferenceException(); return null; }, one), "check threw NullReferenceException"); Is("first not killed", gone.Count, 0);
+        Is("both free", C.ClearAll(two, Npc, Free, one), null); Is("both killed", gone.Count, 2);
+        gone.Clear(); Is("first kill fails", C.ClearAll(two, Npc, Free, i => { gone.Add(i); return false; }), "stopped"); Is("no second kill", gone.Count, 1);
+
         c = Failed(3); c.Copied("A", true, 1, 11);
         Is("throw midway", c.Clear(7, Npc, Free, boom, i => false, finish, i => true), "kill threw NullReferenceException");
         Is("later saves refused", c.Plan(true, true, "A", ok), C.kRefuse);

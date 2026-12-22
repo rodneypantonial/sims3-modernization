@@ -22,6 +22,8 @@ namespace Ts3Fixes
         static string sCnName;    // the name this save is written under, null = unreadable
         static bool sCnCopy;      // the last DsBeforeSave refused, and the old save may be copied
 
+        static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
+
         static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
 
         // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep
@@ -88,7 +90,8 @@ namespace Ts3Fixes
             if (h.LotHome == null && d.TeenOrAbove)
             {   // EA would dispose the children and pets that stay behind
                 bool other = false, older = false;
-                foreach (SimDescription m in h.AllSimDescriptions) if (m != d) { other = true; older |= m.TeenOrAbove; }
+                foreach (SimDescription m in h.AllSimDescriptions)
+                    if (m != d && !(m.TeenOrAbove && sCnLost.Contains(m.SimDescriptionId))) { other = true; older |= m.TeenOrAbove; }   // one that goes in the same clear looks after nobody
                 if (other && !older) return "last teen or older of a homeless household";
             }
             return null;
@@ -176,7 +179,7 @@ namespace Ts3Fixes
         // the cleared ids leave lost; scope and block list are read again for each one right before its kill
         static void CnClear(List<ulong> lost, Dictionary<ulong, SimDescription> desc)
         {
-            foreach (ulong id in new List<ulong>(lost))
+            string no = CN.ClearAll(lost, delegate(ulong i) { return CnScope(desc[i]); }, delegate(ulong i) { return CnBlock(desc[i]); }, delegate(ulong id)
             {
                 SimDescription d = desc[id];
                 string name = DsName(d), r;
@@ -190,12 +193,15 @@ namespace Ts3Fixes
                 if (r == null) lost.Remove(id);
                 string l = "clearnpc: " + (r == null ? "cleared" : sCn.Broken != null ? "BROKEN, no more saves" : "not cleared") + " sim=" + name + " id=0x" + id.ToString("X16") + (r == null ? "" : " why=" + r);
                 ShortcutLog(l); DiagLine(l);
-            }
+                return r == null;
+            });
+            if (no != null) { no = "clearnpc: clear not finished, left=" + lost.Count + " why=" + no; ShortcutLog(no); DiagLine(no); }
         }
 
         // once per DsBeforeSave of a player's own save. hh = the household pass also lost a Sim. True = copy the old save. A cleared id leaves lost
         static bool CnPlan(bool hh, List<ulong> lost, Dictionary<ulong, int> why, Dictionary<ulong, SimDescription> desc)
         {
+            sCnLost = new List<ulong>(lost);
             foreach (ulong id in lost) { int w; if (why.TryGetValue(id, out w) && w == CN.kReadThrew) CnReadAgain(id, desc[id]); }
             sCn.Note(sCnAttempt, lost, why);
             if (!hh && lost.Count == 0) return false;
