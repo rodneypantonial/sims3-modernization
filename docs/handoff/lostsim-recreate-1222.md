@@ -338,3 +338,13 @@ Rodney 2026-12-23: a pet with no usable outfit gets a stock non-CC EA one, nothi
   4. Repro queue (cat, dog, horse; adult, young, elder; save, reload, same outfit), dry-run only.
   5. Not built: raccoon and deer fixed outfits (refused), unicorn horn, the player message for steps 3-5.
 - Only a game run shows: outfit loads after reload, `IsCustomContent` really flags CC, child and elder look, travel import and dispose of the throwaway record is harmless, `CacheOutfit` persistence.
+
+## Handoff 2026-12-23 (second leg of the pet outfit, context cap)
+
+Done: compile against the game DLLs passes (junction `game-copy` in this worktree to the main checkout: unlink before removing the worktree, use worktree-clean.ts). Pet queue cleared on a new world, pet tick skips a gone pet, `petwait=` in the watched line, 4 pet shapes and 5 mutants (clearnpc 74/74, 50/50), petstock PASS. "Copy failed = no build" is the pure case "no copy changes nothing" plus the copy shape.
+
+Open:
+- Repro queue NOT written. It needs a test-only agent check that does not exist: invalidate a named household pet's outfits (mOutfits, maternity map) and destroy its body, so `hhbodiless` (HhbSave, DesimSave.cs) rebuilds it at the save. Switches: hhbodiless, repairlostsim, recreatelostsim. Then: save refused once, pet built in the next frame, save, reload, same outfit, no CC; cat, dog, horse x child, adult, elder.
+- Check in game: DsPetTick only calls DsRepair; the far record, stash and career hand-back of the save success path wait for the next save.
+- DsRecreate does not itself stop on a null household (only the pet tick does).
+- Mutants of PetStockCore.cs markers: not run (lanes may not). README switch text, gate-check.

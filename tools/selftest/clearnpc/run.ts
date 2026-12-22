@@ -12,7 +12,7 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 // the checks over the sources, `over` = a mutated file
 const shapes = (over: Record<string, string> = {}): [string, boolean][] => {
 const src = (f: string) => over[f] ?? readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
-const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
+const sb = src('CloudedSaveBarrier.cs'), ps = src('PetStock.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
 const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
 // every text is there exactly once, each after the one before
 const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split(p).length === 2 && (i === 0 || t.indexOf(p) > t.indexOf(parts[i - 1])));
@@ -34,6 +34,10 @@ return [
   ['a dropped body keeps its far career record', /DsBuilt\(d\);\s*if \(sDsStrict\.Holds\(d\)\) return;/.test(src('FarCareer.cs')) && ds.includes('FcOnCreation(d);   // DsBuilt') && ds.includes('FcBodyDropped(d); }')],
   ['the repair text before the household one', inOrder(between(ds, 'static string DsRefuseText('), 'ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());', 'if (sHhbNames.Length > 0) return')],
   ['a strict build holds claim, items and car', ds.includes('if (sDsStrict.Holds(d)) return;') && ds.includes('if (!sDsStrict.Strict(d, strict, delegate') && src('UnloadDesim.cs').includes(' && !sDsStrict.Holds(this)) UdRestore(s);') && src('UnloadDesim.cs').includes(' && !sDsStrict.Holds(this)) UdCarBack(')],
+  ['a pet is never borrowed, a healthy one is untouched, a save only queues', inOrder(between(ds, 'static ClearNpcCore.RePart DsOutfitPart('), 'if (d.IsPet)', 'if (p.Read()) return false;', 'if (sDsInSave) { DsPetQueue(d); return false; }', 'w.Made = DsPetStock(d, out w.Note);', 'else if (w.Made == null) w.Made = DsBorrow(d, out w.Note);')],
+  ['no pet outfit is made without the copy', ds.split('DsPetStock(').length === 2 && ps.split('DsPetStock(').length === 2 && between(ds, 'static bool DsRecreate(').includes('return sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); }, parts,')],
+  ['a CC part refuses a pet look, a preset keeps the pet species, age and gender', ps.includes('delegate(int s, DsLook l) { return DsPetClean(l); },') && ps.includes('if (DownloadContent.IsCustomContent(p.Key) ||') && inOrder(between(ps, 'static DsLook DsPetPreset('), 'OutfitUtils.SetOutfit(b, preset, d, false);', 'b.Species = d.Species; b.Age = d.Age; b.Gender = d.Gender;')],
+  ['the queued pet is built one a frame, never in a save, never a gone one, and forgotten on a new world', ds.includes('if (running && !sSaveBarrier && !SaveInProgress()) try { DsPetTick(); }') && inOrder(between(ps, 'static void DsPetTick('), 'sDsPetWait.RemoveAt(0);', 'if (!DsShortLeft(d) && !DsHasSim(d)) DsRepair(d, Vector3.Zero, false);') && between(ds, 'static void DsReset()').slice(0, 500).includes('sDsPetWait.Clear();')],
   ['a body is dropped only after the safety copy', ds.includes('|| sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)), threw = false;')],
   ['a household body: two tries, then the repair', ds.includes('if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }')],
   ['a switched-to member: repaired only behind the switch and only when a make is due', inOrder(ds, 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', 'return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;')],
@@ -135,6 +139,11 @@ const mutants: [string, string, string, string][] = [
   ['switched-to repair of anyone', 'DesimSave.cs', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', ''],
   ['no save name', 'ClearNpc.cs', ' && !ShortcutOn("repairlostsim")) || SbBusy()', ') || SbBusy()'],
   ['a broken Sim is removed', 'ClearNpc.cs', 'CnKill() != null && !ShortcutOn("repairlostsim")', 'CnKill() != null'],
+  ['a pet borrows a resident', 'DesimSave.cs', 'if (d.IsPet)', 'if (false)'],
+  ['a save builds a pet', 'DesimSave.cs', 'if (sDsInSave) { DsPetQueue(d); return false; }', ''],
+  ['a CC part is taken', 'PetStock.cs', 'DownloadContent.IsCustomContent(p.Key) ||', ''],
+  ['a gone pet is built', 'PetStock.cs', '!DsShortLeft(d) && ', ''],
+  ['the pet queue outlives the world', 'DesimSave.cs', 'sDsPetWait.Clear(); ', ''],
   ['repair before the page-in retry', 'DesimSave.cs', '&& !(attempt == 2 && DsRepair(d, at, haveAt))) return false;', ') return false;'],
   ['repair spot on a clouded lot', 'DesimSave.cs', 'if (lot == null || CbOut(lot)) return false;', 'if (lot == null) return false;'],
   ['disposed body linked again', 'DesimSave.cs', 'finally { d.CreatedSim = cut ? null : before; }', 'finally { d.CreatedSim = before; }'],

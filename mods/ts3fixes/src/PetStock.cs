@@ -30,7 +30,7 @@ namespace Ts3Fixes
             if (sDsPetWait.Count == 0) return;
             SimDescription d = sDsPetWait[0];
             sDsPetWait.RemoveAt(0);
-            if (d.IsValidDescription && !DsHasSim(d)) DsRepair(d, Vector3.Zero, false);
+            if (!DsShortLeft(d) && !DsHasSim(d)) DsRepair(d, Vector3.Zero, false);
         }
 
         static List<KeyValuePair<OutfitCategories, ResourceKey>> DsPetStock(SimDescription d, out string from)
