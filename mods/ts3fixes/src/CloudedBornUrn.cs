@@ -359,8 +359,8 @@ namespace Ts3Fixes
             return refuse;
         }
 
-        // the outbound trip hold (sThOut): would every parked urn go into a save now? Attach, count, detach. Not the trip home or
-        // Edit Town: each refused trip home adds the visa days again (docs/handoff/save-trip-hold-1222.md)
+        // the trip holds (sThOut): would every parked urn go into a save now? Attach, count, detach. Not Edit Town. The last round
+        // of the trip home gives way, or a bad urn would keep the household abroad for good: the travel save then keeps the old file
         static bool BuTripRefuse()
         {
             if (!sThOut || sBuParked.Count == 0) return false;
@@ -370,7 +370,8 @@ namespace Ts3Fixes
             BuSaveDetach();
             string l = "bornurn: trip check, parked " + all + " not attached " + left;
             ShortcutLog(l); DiagLine(l);
-            if (left > 0) sThWhy = CloudedSaveGuardCore.UrnTripNotice(left);
+            if (left > 0 && sThBack && sThLast) { PatchCounters()[9634]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
+            if (left > 0) sThWhy = sThBack ? CloudedSaveGuardCore.UrnHomeNotice(left) : CloudedSaveGuardCore.UrnTripNotice(left);
             return left > 0;
         }
 
