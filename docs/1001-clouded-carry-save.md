@@ -182,7 +182,7 @@ dry-deserialized object can be written without a proxy (static check of `Persist
   untouched lots are carried there); it forbids a carry at the travel save.
 - Still not covered: memory comparison by number (b1 against b2 is report only).
 
-## 10. Redo only after our own carry write broke (2026-12-22, lane U3, built, NOT RUN)
+## 10. Redo only after our own carry write broke (2026-12-22, lane U3, not built, NOT RUN)
 
 Branch `duet/carry-redo-1222` off `merge/clouding-fold-1221` 6fe0d3031. C# [not compiled against the game]; native [not compiled]
 (no MSVC here). Finding: Alienware review of 2026-12-22, item b (code reading, verified by them; re-read here [verified in source]).
