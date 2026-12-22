@@ -18,7 +18,7 @@ Settled before: a safety copy before any reset.
 - `UdAway` accepts a null home.
 
 ## Not done / game test needs
-- No counters (design wanted 4), no correctness queue, no `builds.json` entry, no docs/index line, no change-ledger row, PLAN.md not updated.
+- No counters (design wanted 4), no correctness queue, no `builds.json` entry, no change-ledger row, PLAN.md not updated.
 - Test needs: an agent step that takes the body of a test household Sim (with and without home, repair forced to fail), then game save twice, a trip, and a switch read-back of `hhbodiless`. Check the trip warning is still visible after the loading screen (it may not be), and that the copy-only save writes nothing.
 - On a background save a reset never runs (refused until a player's game save copied the old file).
 

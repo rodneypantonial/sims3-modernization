@@ -19,6 +19,11 @@ What each finding became:
 - 8: `UD.HbCopy` and `UD.HhSkip`.
 - Silent save: real by reading. `CnCopy` returns 0 when EA wrote although op 12 answered 2; `savewrite.cpp` names the cause, another mod displacing the save info hook. `SbRunOnce` then shows `ClearNpcCore.WroteText` through `SgNotice`. Not reproduced.
 
+Second review, same day, all by selftest only:
+- The number in `OverText` is now the number of the Sims named (`sCnNamed`); it was the number that used up their tries, so it could read 0.
+- Over the cap (`ClearNpcCore.Over`, read after `Note`) means more than 3 NPCs with 3 failed real tries in this save. Four or more lost for another reason get `StayText`, which names the previous save as the way out. The save is refused in both cases.
+- `DsRefuse` shows the text through `SgNotice` when the dialog was not shown (`EnableModalDialogs` false [verified in the decompiled `SimpleMessageDialog.Show`], or a throw). It does not call `Tell()`, and the notice never says that the next save removes an NPC. The household text keeps "save again: the game then resets", because that reset does not depend on the dialog.
+
 The design below is the text the work was done from.
 
 ## Design per finding
