@@ -3,7 +3,7 @@
   "gateBranch": "bugfix/rc1219d-fpidle-1219",
   "stopQueueOnFail": false,
   "rewind": "off",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
   "regexCases": {
     "^ts3fixes: recloud in lot=0x(A889003472394F50|A889003472394F70|A889003489AB2190|A889003489AB21A0) census=equal ": {
       "match": [

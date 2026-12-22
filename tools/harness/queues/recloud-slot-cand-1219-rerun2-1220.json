@@ -1,6 +1,6 @@
 {
   "note": "rerun2-1220 (one queue): sv-savematrix-recloud-slot with the lots-out proof removed (it cannot force it; r=0 save-report x5 instead), then the 3 slot repros with the slot_take agent step. rerun2-1220: sv-save-epvenue-pending-slot HOLLOW rerun with the slot_take agent step (ts3agent.package.epvenue-slot-force-1220): another re-cloud job takes the slot right after the venue lot job ends, so 9580 rises (fixed) and \"answer lost to\" shows (control). recloud-slot-cand-1219: forced slot collision repro (control on rc1219d ts3fixes, expectFail, then fixed candidate). The Aurora Skies venue sweep is not in this queue: its repro and sweep-venues.ts live on test/clouding-gaps-c-1219, not on this branch. Steam 1.67 pins. First real game result of the re-cloud slot fix (docs/405 §10). No timing. Order: control, fixed, then the save tests, matrix last, so a release chain waits for one short job at most. The control has stopQueueOnFail: a HOLLOW control stops the run, so start it as three chain specs (--only control,fixed / pending-slot / matrix) and only the fixed arm is skipped. Save tests (sv-save-epvenue-pending-slot, sv-savematrix-recloud-slot): CloudedSaveAll.cs changed, a save-path test, full backup first (docs/283 7).",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
   "gateBranch": "bugfix/epvenue-slot-force-1220",
   "rewind": "off",
   "independentJobs": true,

@@ -1,6 +1,6 @@
 {
  "note": "collide-1220: rerun of the control and fixed slot repros with the run-time lot pick in slot_take (vacant, outside the second-pass feed, fallback lots last; status read-back). The control must show 'ep-venue recloud ... stays in: answer lost to' (two held takes for one venue lot, slot_take status same >= 2), else HOLLOW with the status reason. Needs ts3agent.package.epvenue-repro-collide-1220-steam167: BUILD STEP NOT DONE (merger gate was running): node tools/harness/build-agent.ts, copy build/ts3agent.package to game-copy/ts3agent.package.epvenue-repro-collide-1220-steam167, node tools/builds.ts add <file> --name ts3agent.package.epvenue-repro-collide-1220-steam167 --kind ts3agent. Smoke: queue.ts runs it. No timing.",
- "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+ "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
  "gateBranch": "bugfix/epvenue-repro-collide-1220",
  "rewind": "off",
  "independentJobs": true,

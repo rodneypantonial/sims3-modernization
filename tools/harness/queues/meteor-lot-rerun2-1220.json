@@ -4,7 +4,7 @@
   "rewind": "off",
   "rewindReason": "each repro quits to the main menu and loads the world a second time (mark game, then born game): no rewind snapshot covers both loads",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
   "edition": "steam",
   "regexCases": {
     "^ts3native 0\\.36\\.373-cfold1221 ": {

@@ -1,6 +1,6 @@
 {
   "note": "recskip reconcile (1220): the records the picker drops with a skipped parent are reconciled (orphans paged in), one refusal for all short lots at the save, 2048 lot cap. Design docs/handoff/clouding-save-root-cause-1220.md 6.1, handoff docs/handoff/recskip-reconcile-1220.md. Steam 1.67, Apex pair. Arms: smoke, pickold (old picker must show orphans and still save whole), fixed (no orphan, no short), playdel (a play delete stays deleted). Never chain.ts stop.",
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
   "gateBranch": "feature/recskip-reconcile-1220",
   "edition": "steam",
   "rewind": "off",
