@@ -784,7 +784,7 @@ namespace Ts3Fixes
                 SgNotice(CloudedSaveGuardCore.kKeepRefused);
                 return w;   // native failed the info step: the game wrote nothing
             }
-            if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            if (warned && armed == 1) SgNotice(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);
             if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; foreach (ulong id in us) sBuKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
             return w;
         }

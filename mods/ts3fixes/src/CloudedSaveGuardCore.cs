@@ -199,6 +199,10 @@ namespace Ts3Fixes
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";
+        // on a trip only the working copy was written: the save file changes at the first save after the trip
+        public const string kKeepFailedTrip = "The full copy of your save could not be made. The trip goes on and your save file is not changed yet, but your next save writes over it: copy your save folder yourself before you save again.";
+        // the outbound trip hold: a parked urn or grave that does not go into a save
+        public static string UrnTripNotice(int urns) { return "The trip is off: " + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save, so travelling now could lose " + (urns == 1 ? "it and its dead Sim." : "them and their dead Sims."); }
         // A save that needs the full copy is refused when the copy fails (Rodney 2026-12-20 for RecordSkip, docs/370 sec. 57.10; every save since
         // 2026-12-22). strict = native was told to fail the info step itself after a failed copy (res -1). Not a save EA cannot refuse (Written),
         // and not an unarmed copy (the old save may be deleted already: Save As over a name, Passport): those are written and warned (KeepWarned).
