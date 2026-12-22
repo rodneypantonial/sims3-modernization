@@ -160,7 +160,8 @@ using Sims3.SimIFace;
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
-// mutant: ["a failed copy is not tried again", "if (armed != 1 || res == 1 || res == 2 || w == 0 && !travel) { foreach", "if (true) { foreach"]
+// mutant: ["a trip that was never armed counts as copied", "!travel && (armed != 1 || w == 0)", "armed != 1 || !travel && w == 0"]
+// mutant: ["a failed copy is not tried again", "if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach", "if (true) { foreach"]
 // mutant: ["a made copy is made again", "{ foreach (SgEntry e in sh) e.Kept = true;", "{ foreach (SgEntry e in sh) { }"]
 // mutant: ["the player is not told why", "if (sSgAskShort + sSgAskNoScript > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["a short lot is written without a full copy", "if (!r && !e.Kept) sSgKeepShort.Add(e);", ""]
@@ -782,7 +783,7 @@ namespace Ts3Fixes
                 return w;   // native failed the info step: the game wrote nothing
             }
             if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
-            if (armed != 1 || res == 1 || res == 2 || w == 0 && !travel) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; foreach (ulong id in us) sBuKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
+            if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; foreach (ulong id in us) sBuKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
             return w;
         }
 

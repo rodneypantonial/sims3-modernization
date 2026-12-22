@@ -36,7 +36,7 @@ namespace Ts3Fixes
 
         sealed class BuPark
         {
-            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck;   // In: attached to its group for the running save
+            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged;   // In: attached to its group for the running save
         }
 
         // by urn guid until its page-in; bounded by the world file's urns
@@ -239,9 +239,10 @@ namespace Ts3Fixes
             {
                 Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
                 if (f == null || f == p.Logic) continue;   // not back yet: stays parked, the lookups keep serving it
+                // a detach that throws keeps the park: forgetting it would let a later save carry the urn twice. BuSaveDetach tries again
+                if (p.In || p.Stuck) { BuUnattach(p); if (p.Stuck) continue; }
                 sBuParked.Remove(p.Guid);
                 if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
-                if (p.In || p.Stuck) { p.In = p.Stuck = false; p.Logic.DeadSimsDescription = null; try { p.Group.DetachObject(p.Logic); } catch (Exception) { } }
                 try
                 {
                     foreach (FieldInfo fi in typeof(Urnstone).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -295,7 +296,7 @@ namespace Ts3Fixes
             catch (Exception x)
             {   // still attached as far as we know: keeps its description and guid, BuSaveDetach tries again
                 p.Stuck = true; sBuSaveAttached = true;
-                DiagLine("bornurn: detach threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16"));
+                if (!p.Logged) { p.Logged = true; DiagLine("bornurn: detach threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }   // retried every frame
                 return;
             }
             p.In = p.Stuck = false;
@@ -310,10 +311,12 @@ namespace Ts3Fixes
             if (!sBuSaveAttached) return;
             try { if (Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress) return; } catch (Exception) { }
             int n = 0;
-            bool left = false;
-            foreach (BuPark p in sBuParked.Values) if (p.In || p.Stuck) { BuUnattach(p); if (p.In || p.Stuck) left = true; else n++; }
+            bool left = false, freed = false;
+            foreach (BuPark p in sBuParked.Values)
+                if (p.In || p.Stuck) { bool stuck = p.Stuck; BuUnattach(p); if (p.In || p.Stuck) left = true; else { n++; freed |= stuck; } }
             sBuSaveAttached = left;
-            DiagLine("bornurn: save detach " + n);
+            if (n > 0) DiagLine("bornurn: save detach " + n);   // nothing while every detach still throws
+            if (freed) BuReattach();   // its page-in may have passed it over
         }
 
         // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
