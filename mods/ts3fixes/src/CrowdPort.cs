@@ -24,7 +24,8 @@ namespace Ts3Fixes
     // elevator [verified, decompiled PortalComponent.AcquireLaneRouteAction.WaitInLine]
     //   A Sim at the doors asks the doors' line (12 long) for its turn, 15 sim-minutes; a refusal with "timed out" makes
     //   the caller run ElevatorDoorsPortalComponent.TryTeleportSkip (doors open, car free, same direction: the Sim fades
-    //   and is set into the car), as does a car with two riders. Fix, in the line's hook (LdsQueueHook.WaitHook):
+    //   and is set into the car), as does a car with two riders. Household, selected and unknown-scope Sims keep the game's
+    //   line and timeout, crowdporthh or not (docs/1024: the skip is a teleport). Fix, in the line's hook (LdsQueueHook.WaitHook):
     //     - crowd or long wait, and the skip's own conditions hold: the wait is answered "timed out" at once, so the
     //       game's caller runs its own skip;
     //     - else the Sim stands in the line with a short timeout, after which the game tries its skip itself.
@@ -48,7 +49,8 @@ namespace Ts3Fixes
     //   actor) keep the game's line; a crowd there is counted as "other".
     //
     // Horses, riders, Sims carrying a child and toddlers keep the game's code everywhere. Household Sims are in scope
-    // only with crowdporthh (the experimental HouseholdToo flag does not lift this: these are teleports).
+    // only with crowdporthh, and never for the two teleports (elevator skip, enter slot); the experimental HouseholdToo
+    // flag does not lift this.
     // Counters 4550-4565. Check: CrowdPortCheck.
     public static partial class Fixes
     {
@@ -128,7 +130,13 @@ namespace Ts3Fixes
                 float waited = CpElevWaited(a, doors, out e), wait = Instantiator.kCrowdPortWait;
                 bool canSkip = doors.mIsOpen && !car.InUse && a.ExitReason == ExitReason.None
                     && (ep.IsElevatorEmpty() || ep.IsSimGoingUp(a) == ep.IsElevatorGoingUp());
-                int d = CrowdPortCore.Elevator(ShortcutOn("crowdport"), CpScope(a), plain, there, CpMin(), waited, wait, canSkip);
+                // docs/1024: kGo hands the Sim to the game's teleport skip and kWait / kKeep bring it sooner, so household, selected and
+                // unknown-scope Sims are out of scope here whatever crowdporthh says (kExempt, counted once a wait; the game's line and timeout)
+                // mutant: ["elevator exemption dropped", "Elevator(ShortcutOn(\"crowdport\"), !IsPlayerSim(a), plain,", "Elevator(ShortcutOn(\"crowdport\"), CpScope(a), plain,"]
+                // mutant: ["elevator exemption bypassed by crowdporthh", "Elevator(ShortcutOn(\"crowdport\"), !IsPlayerSim(a), plain,", "Elevator(ShortcutOn(\"crowdport\"), ShortcutOn(\"crowdporthh\") || !IsPlayerSim(a), plain,"]
+                // mutant: ["elevator exemption lifted by HouseholdToo", "Elevator(ShortcutOn(\"crowdport\"), !IsPlayerSim(a), plain,", "Elevator(ShortcutOn(\"crowdport\"), !HouseholdExempt(a), plain,"]
+                // mutant: ["elevator exemption always in scope", "Elevator(ShortcutOn(\"crowdport\"), !IsPlayerSim(a), plain,", "Elevator(ShortcutOn(\"crowdport\"), true, plain,"]
+                int d = CrowdPortCore.Elevator(ShortcutOn("crowdport"), !IsPlayerSim(a), plain, there, CpMin(), waited, wait, canSkip);
                 if (d == CrowdPortCore.kGo)
                 {
                     c[kCpElevator]++;
