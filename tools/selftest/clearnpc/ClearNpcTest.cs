@@ -35,6 +35,11 @@ static class ClearNpcTest
     }
     static void Stale()
     {
+        Is("short: never-saved town writes", C.ShortWrites(true, false, () => false), true);
+        Is("short: old native writes", C.ShortWrites(true, true, () => true), true);
+        Is("short: copy still to come refuses", C.ShortWrites(true, true, () => false), false);
+        Is("short: travel save is not ours", C.ShortWrites(false, false, () => true), false);
+        Is("short: unreadable refuses", C.ShortWrites(true, true, () => { throw new NullReferenceException(); }), false);
         Is("short: still there", C.ShortStale(() => false, false, () => true), false);
         Is("short: Sim left", C.ShortStale(() => true, false, () => true), true);
         Is("short: body gone or replaced", C.ShortStale(() => false, false, () => false), true);

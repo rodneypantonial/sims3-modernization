@@ -251,6 +251,21 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
+        // a short body waits for a copy that cannot come (a town never saved, or a native that cannot confirm one): the save is written.
+        // Unreadable = refused, as before
+        // mutant: ["a travel save warns","return game && (","return ("]
+        // mutant: ["a possible copy is not waited for","(!oldFile || cannotConfirm())","true"]
+        public static bool ShortWrites(bool game, bool oldFile, BodyFn cannotConfirm)
+        {
+            try { return game && (!oldFile || cannotConfirm()); }
+            catch (Exception) { return false; }
+        }
+
+        public static string AsItIsText(string name)
+        {
+            return name + " is not complete and was saved as it is: there is no confirmed safety copy, so no repair was tried. Nothing was removed.";
+        }
+
         public static string BusyText(string names, bool intact)
         {
             return names + " could not be repaired while carrying, riding or as your only selectable Sim, so the game was not saved. Nothing was removed. "

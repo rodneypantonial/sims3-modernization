@@ -483,9 +483,11 @@ namespace Ts3Fixes
         // the value is the body that was remembered, null once we dropped it
         static readonly Dictionary<SimDescription, Sim> sDsShort = new Dictionary<SimDescription, Sim>();
         static bool sDsShortBusy;
+        static int sDsShortNamed;
         static void DsShortSave(ref string names)
         {
             sDsShortBusy = false;
+            sDsShortNamed = 0;
             foreach (KeyValuePair<SimDescription, Sim> e in new List<KeyValuePair<SimDescription, Sim>>(sDsShort))
             {
                 SimDescription d = e.Key;
@@ -496,10 +498,17 @@ namespace Ts3Fixes
                     { sDsShort.Remove(d); ShortcutLog("desimsave: short body forgotten sim=" + DsName(d)); continue; }
                     int r = DsShortRepair(d);
                     if (r == ClearNpcCore.kShDone) { sDsShort.Remove(d); continue; }
+                    if (r == ClearNpcCore.kShWait && ClearNpcCore.ShortWrites(sHhbGame, CnFileThere(), delegate { return sCn.CannotConfirm(sCnName, CloudedIc.Carry); }))
+                    {   // no copy can ever come, so refusing would lock the town: written as it is, the body stays for a later repair
+                        ShortcutLog("desimsave: short body saved as it is, no safety copy possible sim=" + DsName(d));
+                        SgNotice(ClearNpcCore.AsItIsText(DsName(d)));
+                        continue;
+                    }
                     if (r == ClearNpcCore.kShWait) DsNoCopy(d);
                     if (r == ClearNpcCore.kShBusy) sDsShortBusy = true;
                     ShortcutLog("desimsave: short body stays refused sim=" + DsName(d) + " why=" + r);
                     DsAddName(ref names, d);
+                    sDsShortNamed++;
                     sCnNamed++;   // RepairText's "only": every name counted
                 }
                 catch (Exception x) { names = "?"; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
@@ -929,7 +938,7 @@ namespace Ts3Fixes
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
-            if (sRpWait.Count == 0 && sDsShort.Count > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, CnFileThere());
+            if (sRpWait.Count == 0 && sDsShortNamed > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, CnFileThere());
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
