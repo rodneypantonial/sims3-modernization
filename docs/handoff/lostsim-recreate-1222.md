@@ -299,3 +299,5 @@ All seven review findings were checked against the code; none is wrong. Fix plan
 Then: selftest cases in tools/selftest/clearnpc (stale rule, may-write rule, Holds) with `// mutant:` lines; clearnpc, unloaddesim, farcareer, farrhl1, savebarrier, saveguard, householdexempt, check-docs-code; build-fixes.ts with `TS3_REF_DIR` = main checkout `game-copy/assemblies`.
 
 Live cases: one-Sim household rebuild (HUD, camera, wishes, no starter items, reload), pregnant and pet broken Sim, homeless Sim with a car, bed after rebuild.
+
+selftest-all after fix agent 2: 505 PASS, 3 FAIL (tools/builds.ts, directsave, savecomplete shape), not triaged, unknown whether older than these fixes; stamp VOID (tree changed mid-run). Rerun with --failed.
