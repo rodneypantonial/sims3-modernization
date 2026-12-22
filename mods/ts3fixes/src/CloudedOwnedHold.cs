@@ -50,8 +50,10 @@ namespace Ts3Fixes
                 Household ah = Household.ActiveHousehold;
                 ulong hh = ah == null ? 0 : ah.HouseholdId;
                 bool switched = seen.Gen >= 0 && seen.Household != hh;   // a later ask of the same take-out, under another household
+                bool genMoved = seen.Gen != sHmGen;
                 int before = seen.Ids.Count, asked = 0;
                 if (CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)) { seen.Ids.Clear(); seen.Gen = sHmGen; seen.Household = hh; }
+                int kept = seen.Ids.Count;   // answers that survived the stale test
                 Dictionary<ulong, bool> spawned = null;
                 List<GameObject> ask = new List<GameObject>();
                 foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null) ask.Add(g); }
@@ -66,7 +68,7 @@ namespace Ts3Fixes
                     seen.Ids[id] = true;
                     asked++;
                 }
-                if (switched) DiagLine("recloud: owner re-ask lot=0x" + lot.LotId.ToString("X16") + " household-switch asked=" + asked + " before=" + before);   // repro clouded-pageout-hhswitch-sv requires it
+                if (switched) DiagLine("recloud: owner re-ask lot=0x" + lot.LotId.ToString("X16") + " household-switch asked=" + asked + " before=" + before + " kept=" + kept + " gen-moved=" + (genMoved ? 1 : 0));   // repro clouded-pageout-hhswitch-sv requires it
                 return null;
             }
             catch (Exception x) { return "owner check threw " + x.GetType().Name + " (unknown scope)"; }

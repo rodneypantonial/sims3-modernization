@@ -134,13 +134,18 @@ namespace Ts3Fixes
         }
 
         static bool sRcQuitHold;   // harness recloud-quithold only, cleared at world quit
+        // test only (recloud-askhold, off): one take-out waits before its write step for a household switch; recloud-askstate reads it
+        static bool sRcAskHold;
+        static string sRcAskState = "none";
+        const long kRcAskHoldUs = 120000000L;   // hard ceiling; a save or quit cancels the freeze before the next step anyway
+
         static void RcWorldQuit()
         {
             HmWorldQuit();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
-            sRcQuitHold = false; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
+            sRcQuitHold = false; sRcAskHold = false; sRcAskState = "none"; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
             RcUnitWorldQuit();
@@ -1614,6 +1619,17 @@ namespace Ts3Fixes
             RcStage("pageset");
             if (why == null) why = RcUnitRefusal(lot, rkKept);   // docs/370 §65.11: the §55 ext word (houseboat unit) is not carried through a page row
             if (why == null) kinds = RcPageSet(sHsKeepPort.ContainsKey(id) ? rkDrop : vector, kept, out why);   // docs/394 §15: a live hull is a token in the page, never a copy
+            if (stepped && why == null && sRcAskHold && ohSeen.Gen >= 0)
+            {
+                sRcAskHold = false; sRcAskState = "holding";
+                for (long h0 = CbNowUs(); sRcAskState == "holding"; )
+                {
+                    Household now = Household.ActiveHousehold;
+                    if (now != null && now.HouseholdId != ohSeen.Household) sRcAskState = "household";
+                    else if (CbNowUs() - h0 > kRcAskHoldUs) sRcAskState = "ceiling";
+                    else { sFpoUs = CbNowUs(); yield return false; }   // the freeze cap does not run while the test holds
+                }
+            }
             if (stepped && why == null)
             {
                 yield return true;   // F step 5 ends here; the rest (gates, native begin, seed, write, detach) is one step: the native write is S7
@@ -2720,6 +2736,8 @@ namespace Ts3Fixes
             // docs/370 §205 harness: a sliced drop stops after its first slice until the world quit (a save still flushes it)
             if (op == "recloud-quithold") { sRcQuitHold = true; return "recloud: quithold on"; }
             if (op == "recloud-quitstate") { RcSlice q = sRcSlice; return "recloud: quitstate lot=0x" + (q != null ? q.Id : 0UL).ToString("X16") + " at=" + (q != null ? q.Next : 0) + " hold=" + (sRcQuitHold ? 1 : 0); }
+            if (op == "recloud-askhold") { sRcAskHold = true; sRcAskState = "none"; return "recloud: askhold on"; }
+            if (op == "recloud-askstate") return "recloud: askstate armed=" + (sRcAskHold ? 1 : 0) + " state=" + sRcAskState;
             if (op.StartsWith("recloud-would:"))   // gap2-rerun4: read only, would the NPC home pick take this lot (agent choose asks per home)
             {
                 ulong wid; if (!RcParse(op.Substring(14), out wid)) return "recloud: REFUSED bad lot id";
