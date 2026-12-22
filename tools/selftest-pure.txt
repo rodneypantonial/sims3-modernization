@@ -516,6 +516,7 @@ tools/port-report.ts PURE-TRAP
 tools/port-run.ts PURE
 tools/port-sigs.ts PURE
 tools/pr-preflight.ts PURE-TRAP
+tools/pr-evidence.ts PURE
 tools/probe/vcache-check.mjs PURE-TRAP
 tools/release-check.ts PURE
 tools/switch-evidence.ts PURE

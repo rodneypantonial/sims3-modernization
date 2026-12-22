@@ -13,6 +13,12 @@
 | worst iteration (ms) | | | |
 | stuck Sims | | | |
 
+Fix switches this PR adds or turns on by default: one row each (a household twin `<switch>hh` without its own row follows its base switch and is listed as "household NOT proven"). Check it with `node tools/pr-evidence.ts <PR number>`; a switch without a full row stays OFF. Values are a plain number (one counter slot) or `slot=value` pairs, errors exactly `0`; the last row of a switch counts.
+
+| Switch | Repro or queue | Counter slots | Switch off | Switch on | Errors |
+|---|---|---|---|---|---|
+| | | | | | |
+
 Crashes during testing: <!-- none, or crash-ledger.ts triage line + xcpt summary -->
 
 ## Checklist
