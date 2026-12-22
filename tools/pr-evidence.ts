@@ -220,7 +220,7 @@ export function check(pr: Pr, fixesCs = ''): { lines: string[]; missing: number;
 function selfCheck() {
   const file = (path: string, ...l: string[]) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,2 +1,9 @@\n${l.join('\n')}\n`;
   const add = (k: string, on = true) => `+        [Tunable] public static bool ${k} = ${on};  // text`;
-  const inst = (...l: string[]) => file('mods/ts3fixes/src/Instantiator.cs', ...l), cs = (...l: string[]) => file('mods/ts3fixes/src/Fixes.cs', ...l);
+  const inst = (...l: string[]) => file('mods/ts3fixes/src/Instantiator.cs', ...l), cs = (...l: string[]) => file(FIXES + 'Fixes.cs', ...l);
   const HEAD = '| Switch | Repro or queue | Counter slots | Switch off | Switch on | Errors |\n|---|---|---|---|---|---|\n';
   type Result = { missing: number; byHand: number; lines: string[] };
   const run = (body: string, diff = inst(add('kFooFix')), who: Partial<Pr> = {}) => check({ author: 'guest', owner: 'boss', body, diff, ...who }, 'case "oldname": return Instantiator.kOldFix;');
@@ -297,7 +297,7 @@ function selfCheck() {
     const r = run('', d); ok(r); assert.equal(r.byHand, 1, d); assert.match(r.lines[0], /^CHECK BY HAND [\w./-]+$/); assert.match(r.lines[1], /not READY/);
   }
   const bin = (p: string) => `diff --git a/${p} b/${p}\nindex 1..2 100644\nBinary files a/${p} and b/${p} differ\n`;
-  assert.throws(() => run(batch, inst(add('kFooFix')) + bin('mods/ts3fixes/src/Fixes.cs')), /binary diff/);
+  assert.throws(() => run(batch, inst(add('kFooFix')) + bin(FIXES + 'Fixes.cs')), /binary diff/);
   ok(run(batch, inst(add('kFooFix')) + bin('docs/a.png')));
 
   // owner and bot by author, never by what the text says
