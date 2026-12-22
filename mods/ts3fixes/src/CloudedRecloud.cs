@@ -1530,7 +1530,7 @@ namespace Ts3Fixes
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
             // before any side effect (freeze reset, ClearArea). A dock lot's omit list is not known yet: the call at the write covers it
             string taskWhy = sHsKeepPort.ContainsKey(id) ? null : RcTaskRefusal(id, null, null);
-            if (taskWhy != null) { c[kRcRefused]++; string sl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(sl); ans[0] = "recloud: " + sl; yield break; }
+            if (taskWhy != null) { c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
             if (stepped)
             {
