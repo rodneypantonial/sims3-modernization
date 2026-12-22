@@ -280,6 +280,7 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };
+            // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
             write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind) ? 11 : CnCopy(ea); };

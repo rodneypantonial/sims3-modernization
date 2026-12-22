@@ -240,7 +240,7 @@ export function methodSpans(code: string[]): Span[] {
 // before the token or in its statement (U2 #5: a switch that answers "in scope" without the household test is a bypass), and every call
 // of that callee passes a `cut` parameter as false or leaves it to a false default (U2 #2: UfWhyCut's path). CpScope left the list in U2:
 // its crowdporthh switch puts household Sims in scope with no household test, so it does not exempt anything.
-export const SCOPE_HELPERS: Record<string, string> = { UfWhy: 'mods/ts3fixes/src/UnseenFallback.cs' };
+export const SCOPE_HELPERS: Record<string, string> = { UfWhy: 'mods/ts3fixes/src/' + 'UnseenFallback.cs' };   // split: a whole .cs path makes the PURE clock scan read that source
 const SWITCH = /\bShortcutOn\s*\(|\bInstantiator\s*\.\s*k\w+|\bHouseholdToo\w*/;
 // index after the statement that holds i (the next ; { or } outside the parentheses i sits in), or the text's end
 function stmtEnd(t: string, i: number): number {

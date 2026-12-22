@@ -135,7 +135,7 @@ interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and
 | 2026-12-22 | Never-played NPCs may still be removed as a last resort. | **our reading, not confirmed by Rodney** |
 
 - `kClearLostNpc` removes only a Sim proven never played: our played set (docs/14 section 8.6) was recorded since the town was a new game, the household is not in it, and no member has lifetime happiness or a visible life event (EA gives both only to selectable Sims). Anything else, or a failed read, keeps the save refused (`ClearNpcCore.History`).
-- `DsRepair` (`repairlostsim`, DesimSave.cs, default ON since 2026-12-23; while ON `kClearLostNpc` removes nobody and a failed repair keeps the save refused): Rodney 2026-12-22, "Repair household sims too". It covers NPCs, households played earlier, the active household, the selected Sim and unknown scope. Conditions: no working body, checked right before the repair; for every scope but a never-played NPC only after the safety copy of the save succeeded; own outfit and lot first; removal stays forbidden. Built (docs/handoff/lostsim-repair-1222.md, Agent 9); not run in game.
+- `DsRepair` (`repairlostsim`, DesimSave.cs, default OFF until a game run or Rodney says otherwise; while ON `kClearLostNpc` removes nobody and a failed repair keeps the save refused): Rodney 2026-12-22, "Repair household sims too". It covers NPCs, households played earlier, the active household, the selected Sim and unknown scope. Conditions: no working body, checked right before the repair; for every scope but a never-played NPC only after the safety copy of the save succeeded; own outfit and lot first; removal stays forbidden. Built (docs/handoff/lostsim-repair-1222.md, Agent 9); not run in game.
 - The played-set stamp (`played: seal`) is written at every save whatever `repairlostsim` says; `clearnpc` needs it. It holds the sim clock and the mark of the saved .nhd; a stamp without a mark, or any other mismatch, means the set is not complete and nobody is removed.
 - EA stores no played flag [verified: decompiled `Household` fields]. So a town started before this build never loses a Sim.
 - [inferred, not run in the game] `GameStates.IsNewGame` is still true at world load of a new game. Limit: a save made under an older save name without the mod keeps the old set's mark; the trace check covers that.
@@ -299,3 +299,7 @@ written to a save. `cscdiff` 0 head-only errors. Self-test: `tools/selftest/crow
 asks neither `CpScope` nor `HouseholdExempt`; its only `Elevator` call passes `!IsPlayerSim(a)` right before the `kGo` branch); the pin
 fails on the `d3651a943` source (2 FAIL); 51 core checks unchanged. Mutation: 10 markers in the file, 10 killed (4 new). hh-lint full
 tree 138 -> 138 (the site had no lint hit: the skip is the game's, called from its own caller).
+
+## Save write gate
+
+The save writer in `CloudedSaveBarrier.cs` refuses (code 11) or writes the whole save for every Sim alike. Nothing is teleported, faked or changed, so it carries no household exemption.
