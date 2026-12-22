@@ -143,7 +143,7 @@ namespace Ts3Fixes
             int[] k = PatchCounters();
             return "farrebuild: state unseen=" + (FrbOn() ? 1 : 0) + " wake=" + (ShortcutOn("clouddesimwake") ? 1 : 0) + " tied=" + (ShortcutOn("clouddesimtied") ? 1 : 0)
                 + " spot=" + k[kFrb] + " waits=" + k[kFrb + 1] + " least=" + k[kFrb + 2] + " claims-woken=" + k[kFrb + 3] + " claim-failed=" + k[kFrb + 4]
-                + " tied-lots=" + k[kFrb + 5] + " elders=" + k[kFrb + 6] + " old=" + k[kFrb + 7] + " claims=" + sDs.Count + " household-held=" + FnrHouseholdHeld() + " watched=" + sDsWatch.Count;
+                + " tied-lots=" + k[kFrb + 5] + " elders=" + k[kFrb + 6] + " old=" + k[kFrb + 7] + " claims=" + sDs.Count + " household-held=" + FnrHouseholdHeld() + " watched=" + sDsWatch.Count + " late-throws=" + sDsLateThrows;
         }
 
         static BuffInstance FnrBuff(Sim s, BuffNames n)

@@ -90,11 +90,13 @@ namespace Ts3Fixes
                 bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim"), threw = false;
                 List<FailureObject> had = strict ? DsFailures() : null;
                 Sim back = null;
+                Exception late = null;
                 sNoYield++;
                 try { back = build(); }
-                catch (Exception x) { threw = true; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
+                catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
                 finally { sNoYield--; }
-                string miss = fresh ? DsMissing(d, back, threw) : null;
+                string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
+                if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
                 if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
                 if (strict && miss != null) { DsDropBody(d); DsDropFailure(had, at); return false; }
                 if (!DsHasSim(d)) return false;
@@ -103,12 +105,12 @@ namespace Ts3Fixes
             }, DsWait, delegate { return DsHasSim(d); }, delegate { return DsRelink(d, made); }, delegate { sDsWatch[d] = new DsWatched { S = made, Left = kDsWatch }; });
         }
         // facts d: only for a body just built. Older bodies keep DsHasSim
-        static string DsMissing(SimDescription d, Sim back, bool threw)
+        // others = after a throw, every other part that is missing ("none" = the body is complete), else null
+        static string DsMissing(SimDescription d, Sim back, bool threw, out string others)
         {
             Sim s = d.CreatedSim;
-            return ClearNpcCore.Missing(
-                new string[] { "returned", "object", "moodmanager", "buffmanager", "autonomy", "motives", "queue", "idle", "balloon", "social", "commoditymap", "lookat", "routing", "inventory", "household", "skills", "traits", "career", "occult" },
-                new ClearNpcCore.PartFn[] {
+            string[] names = new string[] { "returned", "object", "moodmanager", "buffmanager", "autonomy", "motives", "queue", "idle", "balloon", "social", "commoditymap", "lookat", "routing", "inventory", "household", "roster", "skills", "traits", "career", "occult" };
+            ClearNpcCore.PartFn[] parts = new ClearNpcCore.PartFn[] {
                     delegate { return !threw && back != null && back == s; },
                     delegate { return !s.HasBeenDestroyed && Sims3.SimIFace.Objects.IsValid(s.ObjectId) && s.SimDescription == d; },
                     delegate { return s.MoodManager != null; }, delegate { return s.BuffManager != null; },
@@ -117,9 +119,30 @@ namespace Ts3Fixes
                     delegate { return s.ThoughtBalloonManager != null; }, delegate { return s.SocialComponent != null; },
                     delegate { return s.SimCommodityInteractionMap != null; }, delegate { return s.LookAtManager != null; },
                     delegate { return s.SimRoutingComponent != null; }, delegate { return s.InventoryComp != null; },
-                    delegate { return d.Household != null && d.Household.AllSimDescriptions.Contains(d); },
+                    delegate { return d.Household != null; },
+                    delegate { return d.Household.AllSimDescriptions.Contains(d); },
                     delegate { return d.SkillManager != null; }, delegate { return d.TraitManager != null; },
-                    delegate { return d.CareerManager != null; }, delegate { return d.OccultManager != null; } });
+                    delegate { return d.CareerManager != null; }, delegate { return d.OccultManager != null; } };
+            others = null;
+            if (threw)
+            {
+                for (int i = 1; i < parts.Length; i++)
+                    if (ClearNpcCore.Missing(new string[] { names[i] }, new ClearNpcCore.PartFn[] { parts[i] }) != null) others = others == null ? names[i] : others + "," + names[i];
+                if (others == null) others = "none";
+            }
+            return ClearNpcCore.Missing(names, parts);
+        }
+        // EA's Instantiate threw after the body was linked (switch on or off): counted apart from other misses. The detail once a Sim
+        static int sDsLateThrows;
+        const int kDsLateCap = 20;
+        static readonly List<ulong> sDsLateLogged = new List<ulong>();   // at most kDsLateCap
+        static void DsLateThrow(SimDescription d, Exception x, string others, string what)
+        {
+            sDsLateThrows++;
+            if (sDsLateLogged.Count >= kDsLateCap || sDsLateLogged.Contains(d.SimDescriptionId)) return;
+            sDsLateLogged.Add(d.SimDescriptionId);
+            string l = "desimsave: late throw sim=" + DsName(d) + " " + what + " others=" + others + " " + x.GetType().Name + ": " + x.Message + " at " + x.StackTrace;
+            ShortcutLog(l); DiagLine(l);
         }
         // the half-built body of a failed build goes; the description stays as it is. Through the proxy, so the engine's own later
         // Dispose does nothing to a new link

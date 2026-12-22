@@ -142,3 +142,17 @@ Left: task 4 review minors, then task 5. Nothing of task 4 is edited yet. Plan:
 - Native without op 17: add `ClearNpcCore.CannotConfirm(save, carry)` (`CopyIs && HasCopy && Ask(kKeptOp)` neither 1 nor 2); in `DsRepair` then do not add to `sRpWait`, and `SgNotice` once per process that the repair is not run. Test with a carry that answers 0.
 
 Task 5: switch `recreatelostsim`, default OFF, steps in section 4.
+
+## Handoff 2026-12-22 (agent 4, context cap)
+
+Done: task 4 minors (26ed71e7d7); I-LR-3 follow-up (late throw logged and counted, `household`/`roster` separate, parts list unchanged, `returned` still strict only with `repairlostsim` on).
+
+Live test coverage for I-LR-3 (switch off, read `late-throws=` and `desimsave: late throw`): teen, pet, horse, fairy, vampire, witch, mermaid, robot, imaginary friend, playable ghost, service, role, roommate. Not checked statically: EA 1.69 differences, mod hooks on Instantiate, a save during a move or travel.
+
+Left: task 5 `recreatelostsim`, nothing edited. Worked out this session:
+- One call site is enough: in `DsRepair`, after `ClearNpcCore.Repair` returns false, `ok = DsRecreate(d, at, haveAt)`. That covers all three callers and never runs while the repair waits.
+- Move DsRepair's copy wait block into a helper both use; DsRecreate needs the copy for every Sim (no `NeedsCopy` test). Stop when `d.Household == null` or `d.CreatedSim != null`. Drop a failed body with `DsDropBody` (DsBuild already drops it and its FailureObject on a strict miss).
+- Pure core `ClearNpcCore.Recreate`: parts with read test, default, original, and an optional "drop" for an unreadable original (outfit, job, school only; skills, traits, pregnancy have none = refuse). Null managers are filled once and kept across tries. Try suspects one at a time, then the other parts, then all suspects together. Success: put originals back, read, completeness again, only then drop. Undo throws: set `sCn.Broken`.
+- Outfit default without a valid own outfit: borrowing a resident's outfit of the same age, gender and species avoids EA's unread Genetics code; it changes face and hair (Rodney allows). This differs from section 4.
+- Switch: `Instantiator.cs` beside `kRepairLostSim`, `Fixes.cs` case at the `repairlostsim` line, `FarTake.cs` take row (line 557), `tools/setup/build-fixes.ts` line 389 tuning XML.
+- Build needs `TS3_REF_DIR=<main checkout>/game-copy/assemblies`.
