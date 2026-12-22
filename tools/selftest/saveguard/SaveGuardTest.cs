@@ -321,6 +321,7 @@ namespace Ts3Fixes
             SgShortReset(); Ok(sSgPartial.Count == 0, "partial load: world quit clears");
             ShortPageIn();
             SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
+            OnLot = 2; SgPageInEnd(K(10, 3), -24); Ok(sSgNoScript.ContainsKey(10) && SgHold(10) && sSgPartial.Count == 0, "a page-in with a script unbound: no second load, the save asks"); Reset(); OnLot = 2;
             Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; OnLot = 2; SgPageInEnd(K(10, 3), -8);   // the worker holds its file: refused by native, tried again
             Ok(sSgPartial.Count == 0 && !SgHold(10) && SgOut().Count == 1 && SgOutReason(10) == "page-in failed rc=-8", "worker busy: still out, no hold");
             PageInAfter = 1; sSgT0 = 0; Ok(SgRetry(false, new List<ulong>()) == 1 && SgOut().Count == 0, "worker busy: the save retry gets it in");

@@ -12,6 +12,8 @@ export function scratchTargets(user: string, args: { saves?: string[]; placement
   for (const n of args.saves ?? []) {
     if (!/^Repro-[A-Za-z0-9-]+$/.test(n)) throw new Error(`delete_scratch: ${n} is no Repro-* scratch save name`);
     for (const f of [`${n}.sims3`, `${n}.sims3.backup`]) out.push(join(user, 'Saves', f));
+    // the save guard's full copies (savewrite.cpp SwKeepCopy): <name>.sims3.keep-<date>-<time>, of this name only
+    for (const f of list(join(user, 'Saves'))) if (f.startsWith(`${n}.sims3.keep-`) && /\.keep-\d{8}-\d{6}$/.test(f)) out.push(join(user, 'Saves', f));
   }
   if (args.placement) {
     const dir = join(user, 'ts3native', 'atlas');
@@ -64,6 +66,8 @@ if (process.argv[2] === '--self-test') {
   const U = 'U';
   const ls = () => ['0123456789abcdef-89abcdef.place.jsonl', '0123456789abcdef.place.jsonl.tmp', '0123456789abcdef.seed.jsonl', 'x.place.jsonl'];
   assert.deepEqual(scratchTargets(U, { saves: ['Repro-AtlasPark-1126'] }, ls), [join(U, 'Saves', 'Repro-AtlasPark-1126.sims3'), join(U, 'Saves', 'Repro-AtlasPark-1126.sims3.backup')]);
+  const keep = 'Repro-A.sims3.keep-20261222-101112';
+  assert.deepEqual(scratchTargets(U, { saves: ['Repro-A'] }, () => [keep, 'Repro-AB.sims3.keep-20261222-101112', 'Baseline-SV.sims3.keep-20261222-101112', 'Repro-A.sims3.keep-mine']).slice(2), [join(U, 'Saves', keep)]);
   assert.deepEqual(scratchTargets(U, { placement: true }, ls), [join(U, 'ts3native', 'atlas', '0123456789abcdef-89abcdef.place.jsonl'), join(U, 'ts3native', 'atlas', '0123456789abcdef.place.jsonl.tmp')]);
   assert.throws(() => scratchTargets(U, { saves: ['Baseline-SV'] }, ls), /no Repro-\*/);
   assert.throws(() => scratchTargets(U, { saves: ['Repro-..\\x'] }, ls), /no Repro-\*/);

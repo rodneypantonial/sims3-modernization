@@ -229,12 +229,12 @@ static const DWORD CL_CARRY_SITE = TS3A(0x00AB4A06), CL_CARRY_OPEN = TS3A(0x007D
                    CL_CARRY_CLOSE = TS3A(0x007D7840), CL_CARRY_ADDKEY = TS3A(0x007D6E40), CL_CARRY_INVOKE = TS3A(0x00EA1090);
 static const u8 kClCarrySite[12] = {0x8B, 0x06, 0x8B, 0x40, 0x28, 0x51, 0x52, 0x57, 0x8B, 0xCE, 0xFF, 0xD0};
 
-static bool ClSnapPath(wchar_t* out);  // clouded.cpp (lw\clouded\saveload-source.nhd)
+static const wchar_t* ClSnapHeld();  // clouded.cpp (lw\clouded\saveload-source.nhd, only this load's pinned copy)
 // a resource of the held .nhd copy read from the file (header + index only, then the resource's bytes): malloc'd, *len its size
 static u8* ClCarryFileRes(DWORD type, ClU64 inst, DWORD* len) {
     *len = 0;
-    wchar_t path[MAX_PATH];
-    if (!ClSnapPath(path)) return NULL;
+    const wchar_t* path = ClSnapHeld();
+    if (!path) return NULL;
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return NULL;
     u8 *idx = NULL, *stored = NULL, *out = NULL;

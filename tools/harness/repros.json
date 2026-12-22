@@ -391463,6 +391463,239 @@
     }
   },
   {
+    "id": "saveas-delete-check",
+    "bug": "does the delete EA runs before a Save As over an existing name remove the old save? Static reading says no (the name has no .sims3)",
+    "fix": "none: evidence run for the save guard (docs/handoff/save-as-delete-job-1222.md)",
+    "save": "Baseline-SV-Spring",
+    "note": "Correctness only. Writes and removes Repro-SaveAsDel alone. The autopilot dialog setting changes for this job only.",
+    "expect": "the Carry [13,0,0] step answers 1 or 2; anything else is hollow",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SaveAsDel"
+          ]
+        },
+        "note": "left over from a run that failed"
+      },
+      {
+        "cmd": "time",
+        "waitS": 60,
+        "note": "welcome dialogs of the loaded save: the autopilot still answers them here"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.CloudedIc.Carry",
+          "args": [
+            13,
+            0,
+            0
+          ]
+        },
+        "mustMatch": "^0$",
+        "hollow": "the keep result is not 0 before any save: clouding is not live (-1) or a save came first"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveAsDel"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "the old save"
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.Utilities.Localization.LocalizeString",
+          "args": [
+            "Ui/Caption/Options:SaveConfirm",
+            null
+          ]
+        },
+        "keep": {
+          "overwrite": ""
+        },
+        "max": 400,
+        "note": "EA's overwrite question in the game's language"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": false
+        },
+        "mustMatch": "\"dialogs\":false",
+        "note": "the steps below answer EA's two dialogs, not the autopilot"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 60,
+          "hollow": "a dialog was open before Save As"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.CloudedIc.Carry",
+          "args": [
+            12,
+            0,
+            0
+          ]
+        },
+        "mustMatch": "^1$",
+        "hollow": "the copy was not armed (clouding or the save hooks are off)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGame",
+          "args": [
+            false,
+            true,
+            true
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "PuckCommon's Save As, queued as a task so the call does not wait on the dialogs"
+      },
+      {
+        "cmd": "pending_dialogs",
+        "max": 600,
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "open",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "the save name dialog never opened"
+        }
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "#3"
+        },
+        "note": "StringInputDialog: 3 = OK, 4 = Cancel. The name is already filled in"
+      },
+      {
+        "cmd": "pending_dialogs",
+        "max": 600,
+        "until": {
+          "cmd": "pending_dialogs",
+          "all": [
+            {
+              "path": "dialog.text.0",
+              "equals": "{{overwrite}}"
+            }
+          ],
+          "everyS": 1,
+          "maxS": 60,
+          "hollow": "EA never asked to overwrite: the old save was not listed, so its delete did not run"
+        }
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "#2"
+        },
+        "note": "AcceptCancelDialog: 2 = yes (OnButtonClick sets the result true), 3 = no. Yes always calls DeleteSaveFile",
+        "waitS": 5
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.CloudedIc.Carry",
+          "args": [
+            13,
+            0,
+            0
+          ]
+        },
+        "mustMatch": "^[12]$",
+        "hollow": "the save did not reach the copy (0) or the copy failed (-1): no answer",
+        "note": "ANSWER: 1 = the old save was still there, EA's delete did nothing; 2 = it was gone, the delete is real"
+      },
+      {
+        "cmd": "game_state",
+        "mustMatch": "\"save_name\":\"Repro-SaveAsDel(\\.sims3)?\"",
+        "max": 500
+      },
+      {
+        "cmd": "time",
+        "waitS": 20,
+        "note": "the save worker closes its files"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-SaveAsDel"
+          ]
+        },
+        "mustMatch": "deleted [1-9][0-9]*: .*Repro-SaveAsDel\\.sims3"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

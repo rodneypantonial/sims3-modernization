@@ -312,6 +312,7 @@ namespace Ts3Fixes
                 return;
             }
             sSgRc[k.Id] = rc; sSgBeside.Remove(k.Id);
+            if (rc == CloudedSaveGuardCore.kRcUnbound) { SgNoScript(k.Id, "its page-in did not bind every saved script"); return; }   // SgHold: no second load
             if (sSgOff || !CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)))) return;
             int n;
             if (sSgPartial.TryGetValue(k.Id, out n)) { SgLoadedAgain(k, n); return; }   // tried again, still in part: named and counted already
