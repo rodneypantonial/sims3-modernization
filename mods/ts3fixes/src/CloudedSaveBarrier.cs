@@ -265,7 +265,7 @@ namespace Ts3Fixes
             if (sSpiFlight != 0 || sSpiLoading.Count > 0) { work++; SpiFlushAll(travel ? "travel" : "save"); }
             // b. page-ins per policy: deferred lots, changed re-clouded pages (keep rows for the rest), save-complete lots
             work += CslPageInDeferred(travel ? "travel save" : "save");
-            work += RecloudSavePageIn();
+            work += RecloudSavePageInCount();
             work += ScPageInAll(paged);
             // c. checks (replay, twins, data-object sweep, late kills, kept spawns), d. catch-up runs
             work += CbSaveFlush(travel, sSbPassN == 1);

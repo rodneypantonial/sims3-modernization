@@ -2630,13 +2630,17 @@ namespace Ts3Fixes
             try { sRcSavedGuid = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { sRcSavedGuid = 0; }
             sRcSaved.Clear(); sRcSavedPose.Clear();
         }
-        static int RecloudSavePageIn()
+        static int RecloudSavePageInCount()
         {
             if (sRcLots.Count == 0 || !RcNative()) return 0;
             int n = sRcLots.Count;
             RcSavePageInAll(new List<ulong>(sRcLots.Keys));
             return n - sRcLots.Count;
         }
+
+        // only DisposeSaveHook.SaveHook_v035 names it: void, as in v0.3.5, else the kept body's IL gets a pop and no old frame lands
+        // there. Empty: its SaveOrig runs the save barrier, which pages in with clouding frozen (RecloudSavePageInCount)
+        static void RecloudSavePageIn() { }
 
         // one lot (the save guard's retry, bounded by its own clock): its own wait
         static void RcSavePageInLot(ulong id) { sRcSaveWaited = 0; RcSavePageInAll(new List<ulong> { id }); }
