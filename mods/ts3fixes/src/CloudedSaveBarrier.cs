@@ -222,20 +222,25 @@ namespace Ts3Fixes
             finally { SgManifestTell(); }   // after the second write: told once, and only what is true at the end
         }
 
+        // docs/1001 §10: redone only when native says OUR carry write broke (CarryBroke, read before CarryReset); EA's own failure,
+        // its copy over the old save among them, returns the same codes and is not redone: EA's error, the old save and .backup stay
         static uint SbRunTwice(bool travel, string kind, SaveBarrierCore.Write write)
         {
-            int carried;
-            uint r = SbRunOnce(travel, kind, write, out carried);
+            int carried, broke;
+            uint r = SbRunOnce(travel, kind, write, out carried, out broke);
+            if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) { CarryRedoRefuse(r, carried, broke); return r; }
+            if (!CloudedCarryCore.Redo(travel, carried, r, broke)) return r;
+            // native must also have seen neither the backup nor the copy step (no answer = false): past them the old save is no longer whole
             bool untouched = false;
             try { untouched = CloudedIc.Version() >= 3 && CloudedIc.PageInCost(101) == 1; } catch (Exception) { }
-            if (!CloudedCarryCore.Redo(travel, carried, r, untouched)) return r;
-            string l = "clouded carry: save failed r=" + r + " carried=" + carried + ", writing it again with every lot paged in";
+            if (!untouched) return r;
+            string l = "clouded carry: save failed r=" + r + " carried=" + carried + " native=" + CloudedCarryCore.BrokeName(broke) + ", writing it again with every lot paged in";
             ShortcutLog(l); DiagLine(l);
             sCarryRedo = true;
             try
             {
                 uint first = r;
-                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, out carried);
+                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, out carried, out broke);
             }
             finally { sCarryRedo = false; }
             l = "clouded carry: save written again r=" + r;
@@ -245,7 +250,14 @@ namespace Ts3Fixes
 
         static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
         {
-            carried = 0;
+            int broke;
+            return SbRunOnce(travel, kind, write, out carried, out broke);
+        }
+
+        // broke: native's answer whether OUR carry write broke in this save (Carry op 18: 1 / 0; -1 unknown or nothing carried)
+        static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)
+        {
+            carried = 0; broke = -1;
             long t0 = CbNowUs();
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
@@ -309,6 +321,7 @@ namespace Ts3Fixes
                 try { ScAfterSave(paged, travel, r, ms); } catch (Exception) { }   // complete mode: re-cloud queue (game saves only)
                 carried = sCarry.Count;
                 if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
+                broke = carried > 0 ? CarryBroke() : -1;
                 CarryReset();   // docs/1001: carry marks live for one save
             }
             if (r == 0) sCn.Written();

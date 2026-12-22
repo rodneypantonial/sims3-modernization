@@ -33,9 +33,40 @@ namespace Ts3Fixes
         // retry-then-refuse: after `tries` fallback page-ins a lot still out means the save must be refused (never written empty)
         public static bool Refuse(int tries, bool stillOut) { return stillOut && tries >= kRetries; }
 
-        // a failed save that carried lots is written once more, every lot paged in; a travel save never carries and is not retried.
-        // untouched: native saw neither the backup nor the copy step (no answer = false); past them the old save is no longer whole
-        public static bool Redo(bool travel, int carried, uint result, bool untouched) { return !travel && carried > 0 && result != 0 && untouched; }
+        // docs/1001 §10: a failed save that carried lots is written once more, every lot paged in, only when native says OUR carry write
+        // broke (Carry op kBrokeOp: 1 = g_clCarryBroken, 0 = not). EA's own failures, its copy over the old save among them, return the
+        // same codes: a redo there could replace .backup with a partial save, so it is refused (EA's error, the old save and .backup stay).
+        // An older native answers -1 (unknown op), and so does a throw: unknown never redoes. A travel save never carries, not retried.
+        public const int kBrokeOp = 18;   // = native ClCarryImpl op 18
+        // mutant: ["an older native's answer is known", "return answer == 0 || answer == 1;", "return answer != 0 || answer == 0;"]
+        public static bool BrokeKnown(int answer) { return answer == 0 || answer == 1; }
+        // mutant: ["the old rule: any failure with carried lots is redone", "return carried > 0 && nativeKnown && nativeCarryBroken;", "return carried > 0;"]
+        // mutant: ["an unknown answer is trusted", "carried > 0 && nativeKnown && nativeCarryBroken", "carried > 0 && nativeCarryBroken"]
+        // mutant: ["EA's own failure is redone", "nativeKnown && nativeCarryBroken;", "nativeKnown;"]
+        // mutant: ["nothing carried is redone", "return carried > 0 && nativeKnown", "return carried >= 0 && nativeKnown"]
+        public static bool RedoAllowed(int carried, bool nativeCarryBroken, bool nativeKnown) { return carried > 0 && nativeKnown && nativeCarryBroken; }
+        // mutant: ["Redo: travel", "return !travel && result != 0 && RedoAllowed", "return result != 0 && RedoAllowed"]
+        // mutant: ["Redo: good save", "!travel && result != 0 && RedoAllowed", "!travel && RedoAllowed"]
+        // mutant: ["Redo: answer 0 read as broke", "RedoAllowed(carried, broke == 1, BrokeKnown(broke))", "RedoAllowed(carried, broke >= 0, BrokeKnown(broke))"]
+        public static bool Redo(bool travel, int carried, uint result, int broke) { return !travel && result != 0 && RedoAllowed(carried, broke == 1, BrokeKnown(broke)); }
+        // the refused redo (counted, one line per save): a failed save with carried lots that native does not report as our break
+        // mutant: ["RedoRefused: nothing carried counts", "return !travel && carried > 0 && result != 0 && !Redo", "return !travel && result != 0 && !Redo"]
+        // mutant: ["RedoRefused: a good save counts", "carried > 0 && result != 0 && !Redo", "carried > 0 && !Redo"]
+        // mutant: ["RedoRefused: travel counts", "return !travel && carried > 0 && result != 0 && !Redo", "return carried > 0 && result != 0 && !Redo"]
+        public static bool RedoRefused(bool travel, int carried, uint result, int broke) { return !travel && carried > 0 && result != 0 && !Redo(travel, carried, result, broke); }
+        // mutant: ["BrokeName: EA and unknown alike", "answer == 0 ? \"ea\" : \"unknown\"", "\"unknown\""]
+        public static string BrokeName(int answer) { return answer == 1 ? "carry" : answer == 0 ? "ea" : "unknown"; }
+        // mutant: ["RedoRefusedLine: native answer dropped", "\" native=\" + BrokeName(broke)", "\"\""]
+        public static string RedoRefusedLine(uint result, int carried, int broke, int refused)
+        {
+            return "clouded carry: save failed r=" + result + " carried=" + carried + " native=" + BrokeName(broke)
+                + ", not written again (not our carry write: EA keeps the old save and .backup) refused-redos=" + refused;
+        }
+        // PLACEHOLDER: no counter slot reserved (name only, the laptops pick the slot). A slot < 0 is never written.
+        public const int kSlotTbd = -1;
+        public const int kSlotRedoRefused = kSlotTbd;   // name: carryRedoRefused, failed saves with carried lots not written again (not our break)
+        // mutant: ["placeholder slot written", "return slot >= 0;", "return true;"]
+        public static bool SlotReal(int slot) { return slot >= 0; }
         // the second write goes ahead only when no lot is still out; otherwise the first error goes to EA (its save-error message)
         public static bool RedoWrite(int stillOut) { return stillOut <= 0; }
 

@@ -20,6 +20,22 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sCarryTries = new Dictionary<ulong, int>();   // fallback page-ins tried in this save
 
         static bool sCarryRedo;   // the second write of a failed save runs: nothing is carried
+
+        // docs/1001 §10: did OUR carry write break in this save? native op 18 (g_clCarryBroken): 1 yes, 0 no. An older native answers
+        // -1 (unknown op), so does a throw or a native without carry: the save barrier never redoes then (fail safe).
+        static int CarryBroke() { try { return CslNative() && CloudedIc.Version() >= CloudedCarryCore.kIcVersion ? CloudedIc.Carry(CloudedCarryCore.kBrokeOp, 0, 0) : -1; } catch (Exception) { return -1; } }
+
+        // a failed save with carried lots that native does not report as our break: not written again (EA's error, the old save
+        // and .backup stay). Counted (name carryRedoRefused, no slot yet: CloudedCarryCore.kSlotRedoRefused) and one line per save.
+        static int sCarryRedoRefused;   // this session, printed on the line until the counter has a slot
+        static void CarryRedoRefuse(uint r, int carried, int broke)
+        {
+            sCarryRedoRefused++;
+            int slot = CloudedCarryCore.kSlotRedoRefused;   // a variable: no constant -1 index in the build
+            if (CloudedCarryCore.SlotReal(slot)) PatchCounters()[slot]++;
+            string l = CloudedCarryCore.RedoRefusedLine(r, carried, broke, sCarryRedoRefused);
+            ShortcutLog(l); DiagLine(l);
+        }
         static bool CarryOn() { return !sCarryRedo && Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
 
         // household home or property (bought while the lot was out), a household / selected Sim or a household-owned object on the lot,

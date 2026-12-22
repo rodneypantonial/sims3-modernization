@@ -127,6 +127,8 @@ static void TestClCarryWriter() {
     // the thunk's plan: not marked = EA's write; a failure after the pick (or no record) = EA's write and the save marked failed
     assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 2 && ClCarryWritePlan(true, true, true, 0) == 0);
     assert(ClCarryWritePlan(true, true, false, 0) == 2 && ClCarryWritePlan(true, true, true, -5) == 2 && ClCarryWritePlan(false, false, false, -1) == 1);
+    // docs/1001 §10: EA's raw write failure (keys fine, ok = 0) is its own case (2), never our break (1); a key or fault break is ours
+    assert(ClCarryWriteEnd(true, true) == 0 && ClCarryWriteEnd(true, false) == 2 && ClCarryWriteEnd(false, true) == 1 && ClCarryWriteEnd(false, false) == 1);
     {   // ops 7 / 8 on a lot: old indexes, the group, the end mark; new indexes set by object or 0x7FFFFFFF (group), negatives refused
         ClCarryLot c;
         int idx[4] = {300, -1, 0, 0};
@@ -186,7 +188,9 @@ static void TestClCarryFail() {  // a post-pick failure: EA's own write runs onc
     ctx[0x14 / 4] = 1, g_clCarryFakeWrites = 0;
     ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);
     assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0 && g_clCarryBroken == 1);
+    assert(ClCarryImpl(18, 0) == 1);  // docs/1001 §10: op 18 tells managed that OUR carry write broke (the redo is allowed)
     g_clCarryBroken = 0;
+    assert(ClCarryImpl(18, 0) == 0);  // not broken: EA's own failure, no redo
     g_clCarryMarkN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // not marked: EA's write, flag kept
     assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
     g_clCarryMarkN = 1, g_clSetN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // marked but paged in since (docs/1005 section 1): EA's write, flag kept
