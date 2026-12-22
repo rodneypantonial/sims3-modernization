@@ -21,7 +21,7 @@ namespace Ts3Fixes
     // game save the far take resumes (DsResumeTick). Household, selected, unknown scope: never (IsPlayerDesc).
     public static partial class Fixes
     {
-        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; }
+        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; }   // Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
         static readonly Dictionary<ulong, DsRec> sDs = new Dictionary<ulong, DsRec>();         // NPCs we removed (or are fading) this world
         static readonly Dictionary<ulong, DsRec> sDsResume = new Dictionary<ulong, DsRec>();   // made for the save in progress
 
@@ -185,8 +185,10 @@ namespace Ts3Fixes
                 Lot home = d == null ? null : DsHome(d);
                 bool player = DsScope(d);
                 if (!player && DsFades(d)) return UD.kRsUnsure;   // DsBeforeSave could not end it
+                DsRec c;
+                bool lost = d != null && sDs.TryGetValue(d.SimDescriptionId, out c) && c.Lost;
                 return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
-                    d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend));
+                    FarSimT4Core.OddAtSave(lost, d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend)));
             }
             catch (Exception) { return UD.kRsUnsure; }   // unreadable: not touched, and the save refuses (it may be an NPC we removed)
         }
@@ -199,7 +201,14 @@ namespace Ts3Fixes
             {
                 Lot home = DsHome(d);
                 Vector3 at;
-                if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
+                if (home == null)
+                {   // only a lost rebuild comes here (DsDecide): its last spot, never on a lot that is out
+                    DsRec c;
+                    if (!sDs.TryGetValue(d.SimDescriptionId, out c) || !c.HasAt) return false;
+                    bool lotOut = CbOut(LotManager.GetLotAtPoint(c.At));
+                    if (!FrbAt(d, c.At, !lotOut, "save", out at)) { if (lotOut) return false; at = c.At; }
+                }
+                else if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
                 d.Instantiate(at);
             }

@@ -1,13 +1,13 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **No code is changed yet, no test was run.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Item 1 is built (not run in game); items 2-6 have no code.** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
 | # | Finding | Checked | Fix |
 |---|---|---|---|
-| 1 | MAJOR save flush loses a failed rebuild | holds | not built |
-| 2 | MAJOR FcReattach leaves a broken record | holds | not built |
+| 1 | MAJOR save flush loses a failed rebuild | holds | built, selftests and package compile green, not run in game |
+| 2 | MAJOR FcReattach leaves a broken record | holds | not built, design settled below |
 | 3 | alarms stripped before the record | holds | not built |
 | 4 | far take: throw after car and items | holds, wider | not built |
 | 5 | demote: throw after car and items | holds, wider | not built |
@@ -17,6 +17,11 @@ UnloadDesim.cs belongs to another agent (UdFade undo, UdReinstateLaterTick catch
 exports before items 4 and 5: they need the same undo. No commit of that agent was found in the fold-*-1222 worktrees.
 
 ## 1. FarSimT4Core.cs Wake / Flush
+**Built 2026-12-22.** `IOps.Lost` runs before `Forget` on every path. `Ft4Ops.Lost` claims with `DsRec.Lost` and the last spot, and asks
+for the reinstate. `OddAtSave`: a lost rebuild is never "odd" for the save, so it is made or refused by name, also with no home, a
+role, genie or imaginary friend. With no home `DsMake` tries the last spot, never on a lot that is out. Open: a homeless NPC that
+stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12-22) is built on this claim. The car point below stays.
+
 - `Wake` does `mPh.Remove`, `ops.Forget`, then returns 2. `Flush` only counts it. `Forget` removes sFt4Desc, so a callback after
   `Wake` has no description any more. Only `Ft4Wake` (FarSimT4.cs:178) claims.
 - Build: add `void Lost(ulong id)` to `IOps`, called in `Wake` when `!ok`, before `ops.Forget(id)`. Ft4Ops.Lost reads d from
@@ -38,6 +43,12 @@ exports before items 4 and 5: they need the same undo. No commit of that agent w
   settle loop and for the FcTryDetach loop, with FcErrors and the capped FcLog.
 - Pay: `FC.Run` moves FromH and `TakeDue` clears DuePay before PayOwnerSim is called. So a throw may lose a payment but a retry
   cannot pay it twice. Keep that order and never put the amount back. Do not retry Pending after a throw; count FcLost.
+- Pay, settled (2026-12-22), safer than the line above: `FcSettle` adds `s.Pay` to `r.DuePay` after `Run` (early return only when DuePay is
+  0 too), and `FcPayOut(d, c, r)` calls `FC.TakeDue(r)` as the last step before `PayOwnerSim` (for a player: take, FcMust0, no pay). A throw
+  before EA's call keeps the amount for the next settle, a throw inside it is never retried. Write mPerformance in a finally.
+- Keep all three tables until the drop step (they are consistent during the settle), then remove all three together. Move the body of the
+  FcTick loop to a function per id (`continue` becomes `return`). FC_MUT anchors and pins that move: `FcPayOut(d, c, FC.TakeDue(r));`,
+  the `FC.HWait` / `FC.HGone` lines with `continue`. farrhl1/run.ts reads FarCareer.cs too.
 - Other FcReattach callers: DesimSave.cs:221, DirectSave.cs:98 (after its own FcSettle at 96).
 - Test: the game side does not compile offline. Put the step order (settle, drop, levels, re-arm, each guarded) and the per-id
   loop into FarCareerCore with delegates, and test there: settle throws, pay throws, promote throws; the record is gone, the re-arm

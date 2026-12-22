@@ -106,6 +106,19 @@ namespace Ts3Fixes
                 }
                 return d.CreatedSim != null;
             }
+            // The record goes with no Sim: the claim lets the save retry it or refuse by name, the bounded reinstate makes it at home.
+            public void Lost(ulong id)
+            {
+                SimDescription d;
+                if (!sFt4Desc.TryGetValue(id, out d) || d == null) return;
+                DsClaim(d, null);
+                DsRec r = sDs[id];
+                r.Lost = true;
+                r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
+                string l = "farsimt4: " + DsName(d) + " has no Sim after the rebuild, claimed" + (DsHome(d) == null ? " (no home: only a save retries it)" : "");
+                ShortcutLog(l); DiagLine(l);
+                UdReinstateLater(d, d.LotHome);
+            }
             public void Forget(ulong id)
             {
                 Sim.Placeholder p;
@@ -175,7 +188,6 @@ namespace Ts3Fixes
                 long heldAt = sFt4.HeldAt(d.SimDescriptionId);
                 int r = sFt4.Wake(d.SimDescriptionId, kind, sFt4Ops);
                 if (r == 1) Ft4GoLog(d, kind, heldAt);
-                if (r == 2) { DsClaim(d, null); UdReinstateLater(d, d.LotHome); }   // the record is gone: the bounded reinstate makes the Sim at home
                 if (r == 2 || (r == 1 && sFt4Lines++ < kFt4LogCap))
                 {   // ts3native.log too: bp-tpgate-far 1208k could not tell which rule woke a far take (ring only)
                     string l = "farsimt4: " + d.FullName + (r == 1 ? " rebuilt before " : " has no Sim after the rebuild before ") + (kind >= 0 && kind < T4.kK ? T4.kKName[kind] : "world liveness (docs/1002 G1-G3)") + (r == 2 ? " (conflict, must be 0)" : "");

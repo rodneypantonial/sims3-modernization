@@ -20,6 +20,9 @@ static class FarSimT4Test
         public int Rebuilds;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
         public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); return !Broken; }
+        public readonly List<ulong> Claimed = new List<ulong>();
+        public bool LostThrows, LostLate;   // LostLate: a claim after Forget, when the game side has no description any more
+        public void Lost(ulong id) { if (Forgot.Contains(id)) LostLate = true; Claimed.Add(id); if (LostThrows) throw new Exception("claim"); }
         public void Forget(ulong id) { Forgot.Add(id); }
     }
 
@@ -102,6 +105,27 @@ static class FarSimT4Test
         o.Broken = false; o.Lie = true; t.Held(7, 0);
         Check(t.Wake(7, C.KStory, o) == 2 && t.Conflicts == 3, "a rebuild that says ok but leaves no Sim is a conflict (ok && HasSim)");
         o.Lie = false;
+
+        // a failed rebuild in the save flush is claimed before Forget, so the save makes the Sim or refuses by name: 31 with a home, 32 without
+        for (int mode = 0; mode < 3; mode++)   // 0: the rebuild fails, 1: it says ok but leaves no Sim, 2: the claim throws too
+        {
+            C tl = new C(); Ops ol = new Ops();
+            tl.Held(31, 0); tl.Held(32, 0); tl.Held(33, 0);
+            ol.Sims.Add(33);
+            ol.Broken = mode != 1; ol.Lie = mode == 1; ol.LostThrows = mode == 2;
+            Check(tl.Flush(ol, true) == 2 && tl.Count == 0, "lost " + mode + ": both left, the later ids served");
+            Check(string.Join(",", ol.Claimed) == "31,32" && !ol.LostLate && ol.Forgot.Count == 3, "lost " + mode + ": each claimed once, before Forget; one with a Sim is not");
+            Check(tl.Errors == (mode == 2 ? 2 : 0), "lost " + mode + ": a throw in the claim is counted");
+            foreach (bool saveMakes in new bool[] { false, true })
+            {
+                HashSet<ulong> made = new HashSet<ulong>();
+                UnloadDesimCore.SaveCount n = UnloadDesimCore.SaveMake(new ulong[0], ol.Claimed,
+                    delegate (ulong id) { return UnloadDesimCore.SaveDecide(made.Contains(id), false, false, false, C.OddAtSave(true, id == 32)); },
+                    delegate (ulong id, int attempt) { if (saveMakes) made.Add(id); return saveMakes; });
+                Check(string.Join(",", n.Lost) == (saveMakes ? "" : "31,32") && n.Made == (saveMakes ? 2 : 0), "lost " + mode + ": the save makes both or refuses both by name");
+            }
+        }
+        Check(C.OddAtSave(false, true) && !C.OddAtSave(false, false) && !C.OddAtSave(true, true), "odd at save: EA's own Sim-less NPC stays EA's, a lost rebuild does not");
 
         // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten
         C t3 = new C();
