@@ -186,3 +186,30 @@ Recloud/born/carry review:
 - R5 minor CloudedCarry.cs:171: ObjectGroupSaving exception swallowed, carry can still return 1. Return 0. Status: open.
 - R6 minor UnloadDesim.cs:594,600,608: page-in exception unlogged, then the Sim is made on a lot still out. Log it. Status: open.
 - R7 minor: comments say default off, the source is on: UnloadDesim.cs:18, CloudedAlarmCarry.cs:27,28, CloudedRecloud.cs:54. Status: open.
+
+Native review (lowest priority, N1 before the other minors; files in `native/ts3native/`):
+- N1 minor clouded-offload.inl:387: CoDrain can block the sim thread up to 120 s; on timeout it only logs, then the step runs while the worker may still use the same files. Offload=1 is on. Fix: on timeout skip or defer the page-in or page-out. Status: open.
+- N2 minor played.cpp ownput/ownend: g_plOwnNewN resets only at ownend, an interrupted send leaves ids that join the next save's list. Reset it and g_plOwnOver at open. Status: open.
+- N3 minor devlist.cpp DlCheck: unbounded forward walk under the lock [inferred]. Cap the count, then skip the repair. Status: open.
+
+UNREAD, for the next reviewers:
+- Native: clouded.cpp (first), clouded-sliced-ops, -recskip*, -carry, -hbvis, -destroyrec, -journal, -lotquery, -qtdiag, -stubs, the rest of clouded-offload.inl, farsidecar.cpp, treedrop.cpp, carry-records.cpp, savewrite.cpp, monojit*, userdiag.cpp, apex.cpp, counter slots against docs/registry.md.
+- Managed: all kFar*/kUnseen* code, CloudedBorn, RecloudCore and the other Recloud* files, CloudedRecloud.cs 330-1300 and 2527-end, buffs, pregnancy, queues, CloudedIdentity, StashBook.Settle, CloudedCarry*, ClSavePre/Post, CbSaveFlush, RecloudSavePageIn, CbPageIn, SaveCleanup*, SavedStacks, FarSidecar*, CloudedTravelHold.
+
+What leg 19 found. It stopped at its token limit: NO code changed, nothing built, no selftest run. Every item above is still open.
+- A1 is real [read in the code and in EA's decompiled Household; not run in game].
+  - Path: SbRunOnce calls DsBeforeSave and refuses only when that returns names. DsHouseholdSave returns nothing. SaveMake then asks DsDecide, which answers kRsScope for the member, so it is skipped and Left stays 0.
+  - What is lost: the Sim's body, not its SimDescription. In EA's code only Household.PrepareToBecomeActiveHousehold makes a missing member, and cand-review-1213.md (F-D) says its one caller is the household switch. So the member stays missing after the load until the player switches households. It is the same loss an NPC save is refused for.
+  - Three more holes in the same function: a member still doomed in the make pass is only logged; a member that still fades in the make pass (its Destroy threw) is logged as "made at home" although its fade alarm goes into the file; the catch around the call in DsBeforeSave hides a throw.
+  - Fix plan: a rule in UnloadDesimCore that takes the claim ids, a claim delegate (HouseholdClaim) and a make delegate. Per id: make on kHhMake, then ask the claim again; anything but kHhNone, or a throw, is left over. DsHouseholdSave(true) returns those names, the outer catch gives "?". DsBeforeSave joins them to `names`, returns them also when `n.Left == 0`, and skips HeldSaveEnd for a refused game save. SaveRefuses keeps travel written. Away, dead and homeless members (DsHhSkip) stay EA's and never refuse. Nothing is teleported or faked: the make is the one that exists.
+  - Tests: three cases in tools/selftest/unloaddesim/UnloadDesimTest.cs (make fails, make throws, all fine). Source pins to update: unloaddesim/run.ts "switch save" and "only the active household" (it counts `if (!active) continue;`), deadrefs/run.ts:33 (the HeldSaveEnd line).
+- A2 is real [read]. After res = -1 and a successful write the entry is not marked Kept, so the next save announces "A full copy of your save is made first" and logs "copied" for a file that already has the loss. SaveGuardTest.cs "copy failed: tried again at the next save" pins that behaviour. Also: res = 0 with write = 0 tells the player nothing after the notice promised a copy.
+- S1 decides most of A2: when a failed copy refuses the save, the old file is intact and the retry is a true copy. What remains is a save that EA cannot refuse.
+  - 04ded22e17 is NOT in this fold. It has the mechanism: strict arm (Carry op 12, value 1), SW_KEEP_REFUSED in SaveInfoHook, KeepStrict / KeepRefused / KeepWarned, kKeepRefused, counters 9581 and 9582 (check the registry before using them).
+  - There it is on only with RecordSkip. S1 needs it for every game save. KeepStrict excludes only travel saves: check the town move too, because EA ignores that result as well (CloudedSaveGuardCore.Written).
+  - That commit also says why an unarmed copy must not refuse: Save As over a name and Passport delete the old save first.
+- S2: DsDecide returns kRsScope in its catch, and DsPlayer returns true in its own catch, so both need the separate result [read]. The DvRecheck half was not followed into DirectSaveCore.Recheck.
+- A3: the source comments (Instantiator.cs:322-332, docs/346, 350, 358) say what each switch does. kFarHoldShadow, kFarObjShadow, kFarObjLotShadow and kFarObjPulseProbe are marked as diagnostics there, so "off on purpose". For kFarHold, kFarObj, kFarObjLight, kFarObjLot, kFarObjApply and kFarObjFire the comments give no reason for off; the docs were not read. `BesideSkip` and `Sidecar` were not looked at beyond the ini line ts3native.ini:3193.
+- A5: a C-stack headroom check before a fresh interpreter activation (interpdepth.cpp, docs/873 sec. 9). A repro handler exists (StackGuardReproHandlers.cs, tools/harness/repros.json); whether a run exists was not checked.
+
+No runs alive. Next: a fresh agent does A1 + S2, then S1 + A2, S3, R1-R3, then A3-A5, N1 and the minors.
