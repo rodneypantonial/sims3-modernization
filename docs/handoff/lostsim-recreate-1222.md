@@ -2,7 +2,7 @@
 
 Design only, 2026-12-22, no code changed. Branch `bugfix/lostsim-recreate-1222` from cdef412271. Background: `docs/handoff/lostsim-repair-1222.md`, Agent 6 to 9. Rodney 2026-12-22: if the repair fails, recreate the Sim with the same details; the player should not notice. A broken Sim is never simply removed.
 
-[V] = read in EA's decompiled code or ours. [I] = inferred, check before building. EA files: `SimDescription.cs`, `Sim.cs`, `GameObject.cs`, `GlobalFunctions.cs`, `ScriptProxy.cs`, SimIFace `Simulator.cs`.
+[V] = read in EA's decompiled code or ours. [I] = inferred, check before building. EA files: `SimDescription.cs`, `Sim.cs`, `GameObject.cs`, `GlobalFunctions.cs`, `ScriptProxy.cs`, SimIFace `Simulator.cs`. The facts settled afterwards (`lostsim-recreate-facts-1222.md`, a to f) are folded in below.
 
 ## Verdict
 **Option (a): keep the SimDescription object and its ID, replace only the part that stops the build, build again.** The body is made fresh every time anyway, so "retire the old record" is never needed. New next to `DsRepair`: a part of the record may be exchanged, one at a time, each with undo.
@@ -10,7 +10,7 @@ Design only, 2026-12-22, no code changed. Branch `bugfix/lostsim-recreate-1222` 
 ## 1. Why a repair can fail
 How a failure shows:
 - `GameObject.Init` runs `OnCreation`, `PlaceObjectOnLot`, `OnStartup` with no catch [V]. `ScriptProxy.SetLogic` catches only `ResetException` [V]. A script Init that throws ends as an engine create failure, and `GlobalFunctions.CreateFromKeyAndData` then makes a FailureObject [V, native half from docs/200]. `Instantiate` casts it to Sim and gets null [V]. So the cause is probably **not** in our "make threw" log line, and a throwing `OnCreation` does fail the build (open point (d) of Agent 2) [I until seen live].
-- Each such try probably leaves a FailureObject at the spot [I]. The recreate step must find and destroy it, or the save carries it.
+- `CreateFromKeyAndData` leaves a FailureObject at the spot and `Instantiate` drops it without destroying it [V, GlobalFunctions.cs 314-343]; a throw in `Init` ending that way is docs/200 §8.2 [I-LR-1]. Ours only when all three hold: not in the list taken before the build, within 1 m of our spot, `mErrorText` starts with "Missing object resource instance Game". Then `Destroy()`; never touch an older one. `OnCreation` links the body early (Sim.cs 56396) [V]: clear the dead link before each try.
 - After the body is made, `Instantiate` still runs the Homework skill, `OccultManager.SetupForInstantiatedSim`, cause and effect, `HealthManager.Startup` and roommates, without a catch [V]. A throw there leaves a linked, valid, half set up body. `DsHasSim` tests only link and object [V], so **today's repair and normal make can accept a half-built Sim**. The completeness test in section 4 closes that for both.
 
 | Cause | Evidence | Fails again on the same record? | Safe default |
@@ -76,8 +76,8 @@ New `DsRecreate(d, at)`, right after `DsRepair` failed to build (not when it wai
 2. Keep references: outfit table, job, school, each manager, pregnancy, default outfit key, `CreatedSim`.
 3. Read test: each part in its own try. Null or throwing = suspect. Order: outfit, null managers, job, school, one skill, one trait, buffs, pregnancy.
 4. Put the default in for one suspect, then `DsBuild` at a safe spot on a loaded lot. With no suspect, set the parts aside one after another in that order.
-5. Build failed: destroy the half-built body and this try's FailureObject, put the part back, `DsWait`, next suspect. Null managers stay filled until the final undo.
-6. Build worked: **completeness test**: `DsHasSim`; body and record point at each other; inventory, routing, queue, autonomy, motives and buff manager not null; valid visible outfit; still in its household; `SimDescription.Find(id)` is this record. Any miss = step 5.
+5. Build failed: keep the half-built body, `Dispose()` it in its own try, `AlarmManager.OnDispose(body)`, `EventTracker.RemoveSimReferences(body)`, link null (whether the engine disposes is unknown, I-LR-5); destroy this try's FailureObject, put the part back, `DsWait`, next suspect. Without that cleanup a second run doubles pregnancy speed (one hourly alarm per body) and orphans listeners [V]. Null managers stay filled until the final undo.
+6. Build worked: **completeness test** (only for a body just built; older bodies keep `DsHasSim`): `Instantiate` returned without a throw, not null, is `d.CreatedSim`, and `CreatedSim` was null before the call; object valid, not destroyed, `sim.SimDescription` is `d`; not null: `MoodManager`, `BuffManager`, `Autonomy`, `Motives`, `InteractionQueue`, `IdleManager`, `ThoughtBalloonManager`, `SocialComponent`, `SimCommodityInteractionMap`, `LookAtManager` (last in `OnCreation`), `SimRoutingComponent`, `InventoryComp` [V]; `d.Household` holds `d`; `SkillManager`, `TraitManager`, `CareerManager`, `OccultManager` not null. Not conditions (healthy Sims can miss them): lot, worn outfit, posture, job, school, pet or chip manager. Live check per Sim kind: I-LR-3. Any miss = step 5.
 7. Put the original part back on the living Sim and read it again. It reads: keep it, nothing was lost. It throws: keep the default and log which part.
 8. Completeness test again, `SetObjectToReset`, then the caller's success path (far record, stash, career, `sDsResume`).
 9. The barrier writes only when `DsBeforeSave` returns no names; `DsWatchTick` runs right before the write as today.
@@ -107,7 +107,9 @@ So keep refusing. The way out for the player: the safety copy, or quit without s
 | `tools/selftest/clearnpc` | cases below, mutant lines |
 | Harness | test-only setting that breaks one part of one named Sim |
 
-Private fields need reflection [I: check each setter]; a missing field = that part is not tried.
+Managers, `Pregnancy`, `OpportunityHistory`, `ReadBookDataList`, `TravelBuffs`, `AssignedRole`, stats and `Singing` are public fields; `mDefaultOutfitKey`, `SimDescriptionCore.mTraitManager/mOutfits/mMaternityOutfits/mGenealogy` and `CareerManager.mJob/mSchool/mRetiredCareer` are not [V]: static readonly `FieldInfo` with `kInstAll`, null-checked, on the declaring class; a missing field = that part is not tried.
+
+No job: for the build only set `mJob` aside. If the job still throws, on the living body `Occupation.LeaveJob(false, kDebug)` (never `LeaveAllJobs`, it ends school and pension too), no undo from there; if it stops halfway, clear by hand, each part in its own try: career location workers, coworkers and boss in other jobs, alarms, carpool, listener, `mJob` null [V]. School is separate: child or teen, clean the old one, null, `AssignSchool()`; grade is lost, say so. Remaking a job at a read career and level: not read (I-LR-6).
 
 Effort [I]: about 1.5 to 2 h of agent work, one review, two live jobs of about 15 min.
 
@@ -116,12 +118,14 @@ Selftests can prove: order, undo after a throw at every step, no swap without th
 One live case, two arms, on an NPC and a household member: (1) every outfit invalid, (2) a job whose level read throws. Save 1 must be refused and copied, save 2 written. After a load compare by ID: name, age, traits, skills, job level, relationships, parents, household, item count; one record per ID; no FailureObject. A stub that only fails the first N builds proves the flow, not the defaults.
 
 ## Next steps
-1. Settle the [I] items: FailureObject left behind, caller of `PostLoadFixUp`, setters, outfit cache.
+1. Settled in `lostsim-recreate-facts-1222.md`; still inferred: docs/51 I-LR-1 to 6.
 2. Build the completeness test first: it is a gap in today's repair too.
 3. Then `Recreate`, selftests, live case.
 
-Not read: `Pregnancy.Continue`, `SetupForInstantiatedSim`, `ImportContent` line by line, EA 1.69 differences. No docs/51 rows added yet.
+Not read: `ImportContent` line by line, EA 1.69 differences, quit-career history, academic career as the job.
+
+`PostLoadFixUp` (section 5) has no direct caller: `Initializers` calls it by name and swallows every exception, so the load goes on; a `Dispose` that leaves the record in the member list loops for ever [V mechanism, XML entry I-LR-2]. Refusing the save stays right.
 
 ## Decisions for Rodney
-- No outfit is valid: the Sim comes back with the same colours, age and gender but probably another face and other clothes. Accept with a message, or refuse the save? Proposal: accept, name the Sim, keep the copy.
-- The job itself is unreadable: same career at the same level if that reads; else entry level or refuse? Proposal: refuse for household Sims.
+- No outfit is valid: **decided**, recreate with changed clothes and, if needed, a changed face, with a message.
+- Job data unreadable: **decided**, recreate with no job and let the save go on, household Sims included; career and level kept if they read; the message says the job was lost; the safety copy holds the old state.

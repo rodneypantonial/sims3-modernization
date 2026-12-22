@@ -897,3 +897,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/lostsim-repair-1222.md](handoff/lostsim-repair-1222.md): repair a Sim a save cannot rebuild (switch repairlostsim, off) and the played-set save stamp (played: seal / sealis).
 - [handoff/lostsim-static-1222.md](handoff/lostsim-static-1222.md): static check of repairlostsim: stale body, queued Dispose, travelled towns, played-set stamp.
 - [handoff/lostsim-recreate-1222.md](handoff/lostsim-recreate-1222.md): design, recreate a Sim on its own record when the repair fails (switch recreatelostsim, not built): causes, options, order of steps, completeness test, leftovers.
+- [handoff/lostsim-recreate-facts-1222.md](handoff/lostsim-recreate-facts-1222.md): facts for recreatelostsim read in EA's code (failed build, PostLoadFixUp, setters, completeness test, second run, no job) and Rodney's two decisions.

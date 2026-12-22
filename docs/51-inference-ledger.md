@@ -10638,3 +10638,14 @@ Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.c
 - [verified, disassembly of 0xAB1030] A non-zero answer of the save-info call at 0xAB10F6 jumps (0xAB10FF) to 0xAB1150: both save infos are destroyed and the code is returned. The package write (0xAB12AF), the backup (0xAB134E) and the copy into place (0xAB1363) are not reached, the save manager's busy byte (+0x1D) is not set on this path, and 0x742A95's caller returns the code unchanged to the script. It is the path of EA's own info errors.
 - [inferred] The player can save again at once, and Save As under a new name works with a full disk copy missing (no old save of that name: result 2). Not run in game.
 - [verified in code] A travel save, and a town move that CloudedTravelHold cannot stop, are never refused for the copy (`Written`): EA ignores their result.
+
+## Recreate a lost Sim (lostsim-recreate-1222, 2026-12-22; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-LR-1 | handoff lostsim-recreate-facts-1222 a | an engine create failure from a throwing script Init ends as a FailureObject | docs/200 §8.2; GlobalFunctions.cs 314-343 | live arm, one broken record | FailureObject at the spot | no object, or a throw reaches us | open |
+| I-LR-2 | handoff lostsim-recreate-facts-1222 b | an initializer XML entry calls PostLoadFixUp by name | Initializers mechanism read; no direct caller | read the initializer XML | entry found | no entry | open |
+| I-LR-3 | handoff lostsim-recreate-facts-1222 d | every healthy freshly built body of every Sim kind has the listed components | Sim.cs 51921, 52933 | log misses per Sim kind | no miss on healthy Sims | a healthy Sim misses one | open |
+| I-LR-4 | handoff lostsim-recreate-facts-1222 e | a second SetupForInstantiatedSim on a robot does not double hidden traits and skill | AddHiddenElement not read | read AddHiddenElement | guarded | doubles | open |
+| I-LR-5 | handoff lostsim-recreate-facts-1222 e | Dispose runs at most once on a body whose OnCreation threw when we dispose it ourselves | engine behaviour not readable in script code | selftest plus live arm | one Dispose seen | two Disposes | open |
+| I-LR-6 | handoff lostsim-recreate-facts-1222 f | a job can be remade at a read career and level | path not read | selftest, live arm 2, read DoTransferOfOccupation | same career and level after | no such path | open |

@@ -2,7 +2,7 @@
 
 2026-12-22, static, nothing built or run. Belongs to `lostsim-recreate-1222.md` and wins over it where they differ. [V] = read in EA's code, [I] = inferred.
 
-**Not done (context cap):** fold this into the design, add I-LR-1 to 6 below to docs/51, index line for this file, selftest-all.
+Folded into the design and docs/51 (I-LR-1 to 6).
 
 ## Decisions by Rodney
 1. No valid outfit left: recreate with changed clothes and, if needed, a changed face, with a message to the player.
