@@ -134,7 +134,7 @@ namespace Ts3Fixes
             if (sFt4.Has(id)) return true;
             sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
             sFt4.Held(id, SimClock.CurrentTicks);
-            UhHomeOutAtHold(id);
+            sUhWhy[id] = "load"; UhHomeOutAtHold(id);
             PatchCounters()[kUhLoadHeld]++;
             UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
             return true;
@@ -144,6 +144,16 @@ namespace Ts3Fixes
         // takes it once the home is in (false = set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take
         // made while the home was not in.
         static void UhHomeOutAtHold(ulong id) { sUhHomeOut[id] = false; }
+
+        // Test read-back for the npc-ledger diff line (agent npc_records, by reflection): which maker holds the Sim and since when.
+        static readonly Dictionary<ulong, string> sUhWhy = new Dictionary<ulong, string>();
+        public static string FarHoldState(ulong id)
+        {
+            if (sFt4 == null || !sFt4.Has(id)) return "not held";
+            string why; SimDescription d; bool homeOut = false;
+            try { if (sFt4Desc.TryGetValue(id, out d) && d != null && d.LotHome != null) homeOut = UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)); } catch (Exception) { }
+            return "held why=" + (sUhWhy.TryGetValue(id, out why) ? why : "?") + " age-min=" + (int)SimClock.ConvertFromTicks(SimClock.CurrentTicks - sFt4.HeldAt(id), TimeUnit.Minutes) + " home-out=" + (homeOut ? 1 : 0) + " noph=" + (sUhNoPh.ContainsKey(id) ? 1 : 0);
+        }
 
         static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
 
@@ -260,7 +270,7 @@ namespace Ts3Fixes
                         if (t.HomeNotIn) UhHomeOutAtHold(t.Id);   // the home may be in again before the first frame sees it out
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
-                        sFt4.Held(t.Id, SimClock.CurrentTicks);
+                        sFt4.Held(t.Id, SimClock.CurrentTicks); sUhWhy[t.Id] = "take";
                         UhCount(UhHeld);
                         UdLog("clouded-desim: far-held sim=" + t.D.FullName + " lot=0x" + (t.L != null ? t.L.LotId : 0).ToString("X16"));
                     }
@@ -277,7 +287,7 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
-            sUhHomeOut.Clear();
+            sUhHomeOut.Clear(); sUhWhy.Clear();
             sUhFrom.Clear();
             sUhOutFrom.Clear();
             sUhWokeFrom.Clear();

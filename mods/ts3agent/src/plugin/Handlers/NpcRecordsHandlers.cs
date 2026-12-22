@@ -26,6 +26,8 @@ namespace Ts3Agent
             int from = (int)a.Double("from", 0), count = (int)a.Double("count", 25), n = 0;
             List<object> rows = new List<object>();
             Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
+            Type fixes = FindType("Ts3Fixes.Fixes");   // ts3fixes FarHoldState: why a Sim has no body (npc-ledger diff line only)
+            System.Reflection.MethodInfo holdState = fixes == null ? null : fixes.GetMethod("FarHoldState");
             List<Vector3> hh = new List<Vector3>();
             Dictionary<ulong, bool> placeholders = new Dictionary<ulong, bool>();   // babies and toddlers EA stands in for with a ChildPlaceholder (their family is out)
             foreach (CaregiverRoutingMonitor.ChildPlaceholder p in Sims3.Gameplay.Queries.GetObjects<CaregiverRoutingMonitor.ChildPlaceholder>()) if (p != null && p.SimDescription != null) placeholders[p.SimDescription.SimDescriptionId] = true;
@@ -51,6 +53,7 @@ namespace Ts3Agent
                     int b; bodies.TryGetValue(sd.SimDescriptionId, out b);
                     row["child_placeholder"] = placeholders.ContainsKey(sd.SimDescriptionId);
                     row["sim_placeholder"] = simPh.ContainsKey(sd.SimDescriptionId);
+                    if (holdState != null) row["hold"] = holdState.Invoke(null, new object[] { sd.SimDescriptionId });
                     row["bodies"] = b;   // Sim objects with this description: 2 = a duplicate
                     row["home_m"] = Math.Round(near);
                     rows.Add(row);

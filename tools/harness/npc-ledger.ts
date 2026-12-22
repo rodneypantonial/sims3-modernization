@@ -73,7 +73,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; sim_placeholder?: boolean; bodies?: number; home_m?: number; needs?: Record<string, number> };
+export type Row = { id: string | number; name: string; active: boolean; household: string | number; home: string; job: string; age: string; age_days: number; rel: Record<string, string>; sim: boolean; child_placeholder?: boolean; sim_placeholder?: boolean; hold?: string; bodies?: number; home_m?: number; needs?: Record<string, number> };
 export type Ledger = { marked: Record<string, Row>; saved?: Row[]; held?: string[] };
 const key = (r: Row) => String(r.id);
 
@@ -118,7 +118,7 @@ export function check(l: Ledger, rows: Row[], notes: string[] = [], skip: string
     const mustBeIn = held.has(key(b)) || b.sim;
     if (mustBeIn && !a.sim && a.child_placeholder) notes.push(`${who}: no body, EA's ChildPlaceholder stands in (a baby or toddler whose family is out)`);
     else if (mustBeIn && !a.sim && placeholder && a.sim_placeholder === true) notes.push(`${who}: no body, a Sim.Placeholder on its home lot holds it (far-Sim T4)`);
-    else if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}`);
+    else if (mustBeIn && !a.sim && !skip.includes('sim')) out.push(`${who}: record but no Sim, home ${a.home}${a.hold ? ` [${a.sim_placeholder ? '' : 'no '}placeholder, ${a.hold}]` : ''}`);
     for (const f of ['active', 'household', 'home', 'job', 'age', 'age_days'] as const) if (!skip.includes(f) && a[f] !== b[f]) out.push(`${who}: ${f} ${b[f]} -> ${a[f]}`);
     if ((!held.has(key(b)) && !b.active) || skip.includes('rel')) continue;
     for (const [o, v] of Object.entries(b.rel)) {
@@ -409,7 +409,8 @@ if (import.meta.main && process.argv[2] === '--self-check') {
     assert.match(nt.join(), /Leighton Sekemoto \(npc\): no body, a Sim\.Placeholder on its home lot holds it/);
     assert.deepEqual(check(l(), t4({ sim_placeholder: true })), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'no allowance: the second check still fails a held Sim');
     assert.deepEqual(check(l(), t4({ sim_placeholder: false }), [], [], true), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'no placeholder for this Sim: never a blanket pass');
-    assert.deepEqual(check(l(), t4({}), [], [], true), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'an agent without sim_placeholder: FAIL'); }
+    assert.deepEqual(check(l(), t4({}), [], [], true), ['Leighton Sekemoto (npc): record but no Sim, home 6C11001B58EF05C0'], 'an agent without sim_placeholder: FAIL');
+    assert.match(check(l(), t4({ sim_placeholder: false, hold: 'held why=take age-min=3 home-out=0 noph=1' }))[0], /home 6C11001B58EF05C0 \[no placeholder, held why=take age-min=3 home-out=0 noph=1\]$/, 'the hold state is text only: still a FAIL'); }
   { // the step itself: a fake agent, one clouded home that pages in at the second ask
     const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os'), dir = mkdtempSync(join(tmpdir(), 'npcl-'));
     let rows = [R('a', { home: 'F' }), R('b', { home: 'A' })], clouded = 1;

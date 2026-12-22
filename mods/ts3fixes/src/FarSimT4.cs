@@ -125,7 +125,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id); sUhWhy.Remove(id);
             }
         }
 
@@ -337,7 +337,7 @@ namespace Ts3Fixes
                 f.SetValue(p, d);  // as RunDematerialize
                 sFt4Desc[id] = d; sFt4Ph[id] = p; sFt4Pos[id] = s.Position;
                 Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id);  // unhide, SimUpdate back, FS-8 row released while the object id is valid
-                sFt4.Held(id, now);
+                sFt4.Held(id, now); sUhWhy[id] = "placeholder";
                 FocNoteHeld(id, now);  // FarOccultCheck: the armed occult Sim was held (a due alarm may rebuild it minutes later)
                 // EA's Sim.Dispose hands the Sim's reserved vehicle to OnReservingSimDisposed: an owned car, bike or boat is parked
                 // on the home lot or, with no free space, sold: SellBase pays the ACTIVE household and destroys it [verified,
@@ -409,6 +409,7 @@ namespace Ts3Fixes
                 if (a == UnloadDesimCore.kPhTake) { try { p.Destroy(); } catch (Exception) { sFt4.Errors++; a = UnloadDesimCore.kPhKeep; } }
                 if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }
                 sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;
+                sUhWhy[e.Key] = "placeholder-take";
                 try { Lot h = d != null ? d.LotHome : null; if (UD.VisitorTake(h != null ? h.LotId : 0, lot.LotId)) sUhFrom[e.Key] = lot.LotId; } catch (Exception) { }   // as a visitor take (UhTick)
                 if (sFt4PhLines++ < 60) { string l = "farsimt4: placeholder to take sim=" + (d != null ? d.FullName : "?") + " lot=0x" + lot.LotId.ToString("X16"); ShortcutLog(l); DiagLine(l); }
             }
@@ -495,6 +496,7 @@ namespace Ts3Fixes
                         ulong at = p.LotCurrent != null ? p.LotCurrent.LotId : 0;
                         CbDestroyGated(p);
                         if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; UhHomeOutAtHold(id); }
+                        if (rec) sUhWhy[id] = "orphan-placeholder";
                         sFt4Orphans++;
                         if (sFt4PhLines++ < 60) { string l = "farsimt4: orphan placeholder destroyed sim=" + d.FullName + " lot=0x" + at.ToString("X16") + " why=" + why + " record=" + rec; ShortcutLog(l); DiagLine(l); }
                     }
