@@ -482,17 +482,23 @@ namespace Ts3Fixes
             long us = CbNowUs();
             if (us - sUdRsLaterUs < 1000000) return;
             sUdRsLaterUs = us;
-            for (int i = sUdRsLater.Count - 1; i >= 0; i--)
-            {
-                KeyValuePair<SimDescription, Lot> e = sUdRsLater[i];
-                int r = UdRsDecide(e.Key, e.Value);
-                if (!UnloadDesimCore.LaterEnds(r)) continue;
-                ulong hid = e.Value.LotId;
-                if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
-                if (r == UnloadDesimCore.kRsYes && e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;
-                sUdRsLater.RemoveAt(i);
-                if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
-            }
+            // a throw is a failed make: DrFail tries again after kRetRetryS, kRetMaxTries in all
+            UnloadDesimCore.LaterPass<SimDescription, Lot>(sUdRsLater, delegate(SimDescription d, Lot home) { return UdRsLaterOne(d, home, us); },
+                delegate(SimDescription d, Exception x) { return DrFail(d, us, "threw " + x.GetType().Name + ": " + x.Message); });
+        }
+        // one entry of the later list: kRetDrop / kRetMake = it leaves the list
+        static int UdRsLaterOne(SimDescription d, Lot home, long us)
+        {
+            long due;
+            if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;
+            int r = UdRsDecide(d, home);
+            if (!UnloadDesimCore.LaterEnds(r)) return UnloadDesimCore.kRetHome;
+            ulong hid = home.LotId;
+            if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) return UnloadDesimCore.kRetBusy;
+            if (r != UnloadDesimCore.kRsYes) return UnloadDesimCore.kRetDrop;
+            if (d.VirtualLotHome == null && FrbWaits(d, home.EntryPoint(), true)) return UnloadDesimCore.kRetSeen;
+            UdRsMake(d, home, 1);   // no Sim: sUdRsRetry has it now
+            return UnloadDesimCore.kRetMake;
         }
         // the next frame after the pass: each failed make once more if still eligible, then one count line
         static void UdReinstateRetry()
@@ -526,7 +532,7 @@ namespace Ts3Fixes
                     try { DrTick(); } catch (Exception x) { UdLog("desimreturn: tick threw " + x.GetType().Name + ": " + x.Message); }
             }
             else if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
-                try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
+                try { UdReinstateLaterTick(); } catch (Exception x) { UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             try { DhTick(); } catch (Exception x) { UdLog("desimrefs: tick threw " + x.GetType().Name); }   // the pass after EA's Dispose, the clean once per load
             try { DsHouseholdTick(); } catch (Exception x) { UdLog("desimsave: switched-to tick threw " + x.GetType().Name); }   // F9, before UhTick: a take sees the new Sim
             UhTick();   // docs/385 far takes in flight

@@ -318,6 +318,28 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
         Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
 
+        // R3: one entry that throws never costs another resident its return, and is itself tried a bounded number of times
+        List<KeyValuePair<string, int>> later = new List<KeyValuePair<string, int>>();
+        foreach (string name in new[] { "a", "bad", "c", "waits" }) later.Add(new KeyValuePair<string, int>(name, 0));
+        string made = ""; int tries = 0;
+        UnloadDesimCore.LaterStep<string, int> one = delegate(string d, int h)
+        {
+            if (d == "bad") throw new InvalidOperationException();
+            if (d == "waits") return UnloadDesimCore.kRetHome;
+            made += d; return UnloadDesimCore.kRetMake;
+        };
+        UnloadDesimCore.LaterFail<string> fail = delegate(string d, Exception x) { return ++tries >= UnloadDesimCore.kRetMaxTries ? UnloadDesimCore.kRetDrop : UnloadDesimCore.kRetRate; };
+        UnloadDesimCore.LaterPass<string, int>(later, one, fail);
+        Eq("ca", made, "later: the entries beside a throwing one are made");
+        Eq(2, later.Count, "later: the throwing and the waiting entry stay");
+        for (int i = 0; i < 5; i++) UnloadDesimCore.LaterPass<string, int>(later, one, fail);
+        Eq(UnloadDesimCore.kRetMaxTries, tries, "later: a throwing entry is retried, then bounded");
+        Eq("ca", made, "later: nobody made twice");
+        Eq(1, later.Count, "later: only the waiting entry is left");
+        later.Add(new KeyValuePair<string, int>("quit", 0));
+        UnloadDesimCore.LaterPass<string, int>(later, delegate(string d, int h) { later.Clear(); return UnloadDesimCore.kRetMake; }, fail);
+        Eq(0, later.Count, "later: the list cleared during a make (world quit) ends the pass");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

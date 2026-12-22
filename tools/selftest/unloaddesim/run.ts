@@ -42,7 +42,7 @@ const shape: [string, boolean][] = [
   ['rebuild: an unseen spot by UfPosUnseen, a home that is out gives none', frb.includes('if (UfPosUnseen(p, kUfSimRadiusM)) return true;') && frb.includes('if (CbIndex(home.LotId) < 0)')],
   ['rebuild: the wait is bounded', frb.includes('if (!UD.RebuildWaits(FrbFind(d, own, ownFirst, out at), have ? us - w.Since : 0)) { sFrbWaits.Remove(d.SimDescriptionId); return false; }')],
   ['rebuild: the last save try does not look at the view', ds.includes('if (attempt != 1) at = home.EntryPoint();') && ds.includes('else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);')],
-  ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;')
+  ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('d.VirtualLotHome == null && FrbWaits(d, home.EntryPoint(), true)) return UnloadDesimCore.kRetSeen;')
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
@@ -81,6 +81,7 @@ const shape: [string, boolean][] = [
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: on by default (2026-12-13), keep-occupied off', /public static bool kCloudedDesimReturn = true;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
+  ['later (R3): a throw goes to DrFail, waits for its retry time, and never clears the list', ud.includes('return DrFail(d, us, "threw "') && ud.includes('if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;') && ud.split('sUdRsLater.Clear();').length === 2],
   ['return: DrTick in UdTick only with the switch', /if \(DrOn\(\)\)\s*\{[^}]*DrTick\(\)/.test(ud)],
   ['return: scope by IsPlayerDesc, unreadable = scope', /UD\.RetDecide\(hasSim, IsPlayerDesc\(d\), clouded,/.test(dr) && /catch \(Exception\) \{ return UD\.kRsScope; \}/.test(dr)],
   ['return: one make per pass', /rate = !made && us >= due;/.test(dr) && /made = true;/.test(dr)],

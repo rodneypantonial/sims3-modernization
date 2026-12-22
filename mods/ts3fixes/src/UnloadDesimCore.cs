@@ -302,6 +302,22 @@ namespace Ts3Fixes
 
         // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
+        // One pass over the later list, newest first. An entry leaves the list only after its own step says so (made or dropped), so a
+        // throw loses nobody: fail answers whether it is tried again, and the other entries go on. The step may clear the list (world quit).
+        public delegate int LaterStep<K, V>(K d, V home);
+        public delegate int LaterFail<K>(K d, System.Exception x);
+        public static void LaterPass<K, V>(List<KeyValuePair<K, V>> l, LaterStep<K, V> one, LaterFail<K> fail) where K : class
+        {
+            for (int i = l.Count - 1; i >= 0; i--)
+            {
+                KeyValuePair<K, V> e = l[i];
+                int s;
+                try { s = one(e.Key, e.Value); }
+                catch (System.Exception x) { s = fail(e.Key, x); }
+                if (i >= l.Count || l[i].Key != e.Key) return;
+                if (s == kRetDrop || s == kRetMake) l.RemoveAt(i);
+            }
+        }
 
         // docs/handoff/desim-return-1212.md (clouddesimreturn): a claim goes on the return list once its Sim is gone (the caller asked),
         // when it is not far-Sim's, not listed yet, did not use up its tries and the return may make it at all (DrReturnable: scope, dead, odd).
