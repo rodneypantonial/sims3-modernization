@@ -29,6 +29,8 @@ import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-targ
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const LIB = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'repros.json'), 'utf8')) as any[];
+// The generated Atlas strip worlds have no packed lots in their town bin (docs/67 §21.5): game-bin et_lot_cycle finds 0 entries there.
+for (const r of LIB) if (/AtlasStrip_/.test(JSON.stringify(r.steps)) && (r.steps ?? []).some((s: any) => s.cmd === 'et_lot_cycle' && !s.args?.result && !s.args?.library)) throw new Error(`repros.json ${r.id}: et_lot_cycle on an AtlasStrip world needs "library": true`);
 const [cmd, id] = process.argv.slice(2);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toISOString().slice(11, 19);

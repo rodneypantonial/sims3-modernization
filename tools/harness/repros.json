@@ -153909,6 +153909,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "hs1",
           "dwell_ticks": 60
         },
@@ -154190,6 +154191,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "hs1b-pre",
           "dwell_ticks": 60
         },
@@ -154318,6 +154320,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "hs1b-300",
           "dwell_ticks": 60
         },
@@ -154446,6 +154449,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "hs1b-270",
           "dwell_ticks": 60
         },
@@ -154574,6 +154578,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "hs1b-240",
           "dwell_ticks": 60
         },
@@ -154958,6 +154963,7 @@
         "args": {
           "cycles": 1,
           "stay": true,
+          "library": true,
           "prefix": "tp",
           "dwell_ticks": 60
         },
