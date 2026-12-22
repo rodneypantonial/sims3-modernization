@@ -15,6 +15,14 @@ Base: merge/clouding-fold-1221 @c12459cb1b. Audit files (untracked, main checkou
   - Then F2, F3, F4 (details .claude/audit-1222-B2-managed.md in the main checkout).
 - At the end: register build, selftest-all, docs/index.md line, fix ledger rows, one queue file (save copies, not armed), A3 included.
 
+## State after session 3 (12-22); supersedes "Left" above
+- Done, pushed, one commit each, saveaudit + travelhold + savebarrier selftests with mutants PASS: F6 (e50b2de3ba), G1-1 (a14254c93f), G1 (24d1818b09), F2 (94c1e4c621), F3 (25543e80f6).
+- No C# compile and no full selftest-all since F1.
+- Left: F4. Script ready, untracked .claude/_g.mjs (node .claude/_g.mjs f4): its first anchor also matches the mutant comment at the top of CloudedTravelHold.cs, so prefix it with 16 spaces; check the other anchors the same way. F4 real by reading: guard the SaveThaw calls in CloudedTravelHold.cs (ThHomeHold, ThEditStays, BoardHook, F3's two finally blocks) with !SbBusy().
+- Then J3b-1 (.claude/audit-1222-J3b.md), then index line, ledger rows, queue file on save copies (not armed, A3 included), build registration, selftest-all, pr-preflight warnings.
+- F2 note: the travel-save freeze (sSbTravel) is never swept; a killed travel save still stays frozen until world quit.
+- Commit messages: last line exactly "Assisted with AI" (the hook refuses a Claude-Session trailer).
+
 ## Done (session 1)
 - A3 (37a4fcf013): re-checked at the code, real. CloudedRecloud.cs: RcDetach checks all containers, unparents; RcEmpty runs last;
   drop record built before the first step that can throw; catch calls RcDropThrew (hull step too).
