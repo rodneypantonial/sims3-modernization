@@ -56,11 +56,11 @@ console.log(`savebarrier source shape ok (${shape.length} checks)`);
 
 const mutants: [string, string, string][] = [
   ['skip settle', 'passes = Settle(pass, out settled);', 'passes = 0; settled = true;'],
-  ['snapshot before settle', `            passes = Settle(pass, out settled);
-            if (!settled) notSettled();
-            snapshot();`, `            snapshot();
-            passes = Settle(pass, out settled);
-            if (!settled) notSettled();`],
+  ['snapshot before settle', `                passes = Settle(pass, out settled);
+                if (!settled) notSettled();
+                snapshot();`, `            snapshot();
+                passes = Settle(pass, out settled);
+                if (!settled) notSettled();`],
   ['commit on failure', 'public static bool Commit(uint result) { return result == 0; }', 'public static bool Commit(uint result) { return true; }'],
   ['no freeze', '            freeze();\n', ''],
   ['travel thaws', 'return !travel; }', 'return true; }'],

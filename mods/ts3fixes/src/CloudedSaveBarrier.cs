@@ -7,7 +7,7 @@ using Sims3.SimIFace;
 #endif
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveBarrier.cs --check "node tools/selftest/savebarrier/run.ts"
-// mutant: ["freeze and settle outside the try","try\n            {\n                freeze();\n                passes = Settle(pass, out settled);","freeze();\n            passes = Settle(pass, out settled);\n            try\n            {"]
+// mutant: ["freeze outside the try","try\n            {\n                freeze();","freeze();\n            try\n            {"]
 // mutant: ["gate never busy", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return false;"]
 // mutant: ["a destroyed save blocks for good", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return sOwner != 0;"]
 // mutant: ["a free gate is busy", "return sOwner != 0 && unchecked(", "return unchecked("]

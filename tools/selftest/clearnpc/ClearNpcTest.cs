@@ -125,7 +125,7 @@ static class ClearNpcTest
 
         // an unchanged old save is copied once: no native call, no EA call, still refused
         c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear(); Is("reuse", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("reuse: done, only asked", done && string.Join(",", seq.ToArray()) == "17:0", true);
-        c.Written(); c.CopyRun("A", nat(2, 1), refuse, out done); Is("written: copied again", seq.Count, 3);
+        c.Written(); c.CopyRun("A", nat(2, 1), refuse, out done); Is("written: copied again", string.Join(",", seq.ToArray()), "17:0,12:2,ea,13:0");
 
         // the player deleted or moved the copy (2): no reuse, no clear. An older native (-1) cannot say: copied again, or armed on the clearing write
         Func<int, int, C.Carry> kept = (there, arm) => (op, lo, hi) => { seq.Add(op + ":" + lo); return op == C.kKeptOp ? there : arm; };

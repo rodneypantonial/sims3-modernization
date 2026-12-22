@@ -412,3 +412,18 @@ Still to do:
 - Fix ledger rows. Done 2026-12-22.
 - Build ts3agent (`node tools/harness/build-agent.ts`), register ts3fixes and ts3agent builds (lineage `integration`).
 - Touched selftests with `--only` (clearnpc, savebarrier, unloaddesim, directsave, desimrefs, householdexempt), re-review, then full selftest and gate.
+
+## Leg 25 (2026-12-22): the three review fixes and their tests; builds and ledger open (context cap)
+
+Done, committed, not run in game, no mutation run:
+- 1a: native carry op 17 (`SwKeepThere`, path of the last copy-only copy) and `ClearNpcCore.kKeptOp`/`Recheck`. `CopyRun` reuses only on answer 1. Right before a clear or household reset: 2 = copy again; no answer (older native) = a strict copy is armed on the clearing write itself, so saves are not locked. With an older native the unchanged old save is copied again at every refused save.
+- 1b: `freeze` and `Settle` are inside the `try` in `SaveBarrierCore.Run`. A travel save still stays frozen after a throw, as before.
+- 1c: `SaveStepGoesOn` moved above the travel comment.
+- Tests for F2, F3 (source shape only), F4 (`SaveStepGoesOn`; `DsStepGoesOn` callers by shape), S5, 1a. `// mutant:` lines added, F1 too.
+- `--only`-free direct runs: clearnpc, savebarrier (7/7 mutants), unloaddesim, directsave, desimrefs, householdexempt, cloudedcarry.
+
+Still to do:
+- Native build and native selftest (`savewrite.cpp`, `clouded-carry.inl`, `clouded-test.h` op 17 asserts: not compiled yet). Check `docs/` for a carry op list and add op 17.
+- Builds ts3fixes, ts3native, ts3agent; register (lineage `integration`); refs-resolve-check with `--game` at the main checkout's `game-copy/assemblies`.
+- Fix ledger rows for 1a and 1b.
+- Re-review, full selftest, mutants, gate.
