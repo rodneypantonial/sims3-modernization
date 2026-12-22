@@ -1,0 +1,124 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string }) {
+  const clock = mock.clock(on)
+  mock.store(on)
+  mock.env(on, o.env ?? {})
+  const files = new Map([['/p/memory/MEMORY.md', '- [Live](handoff-live.md)\n']])
+  const norm = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+  const value = (v?: unknown) => ({ value: v })
+  const saved = () => {
+    const at = new Date().toISOString()
+    files.set('/p/memory/auto-handoff.md', `- session s1 pid 1 savedAt ${at}: auto-handoff/1-1.md (0 loops)\n`)
+    files.set('/p/memory/auto-handoff/1-1.json', JSON.stringify({ session: 's1', savedAt: at, liveAt: Date.parse(at), loops: [] }))
+    files.set('/p/memory/auto-handoff/1-1.md', `x\nsavedAt: ${at}\n`)
+  }
+  const sent: any[] = []
+  const entered: string[] = []
+  const x: any = { $, sent, entered, files, handoff: '', args: '', draft: '', clears: 0, say: (text: string, kind = 'composer', more = {}) => $.prompt.submit({ text, origin: { kind }, wait: false, ...more }) }
+  let id = 's1'
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('session.info', () => value({ transcriptPath: '/p/s1.jsonl' }))
+  on('session.id', () => value(id))
+  on('session.root', () => value('/r'))
+  on('session.usage', () => value({ context: { tokens: o.tokens ?? 190_000 } }))
+  on('session.load', () => ({ skip: 'bottom' }))
+  on('classic.Stop', () => ({}))
+  on('prompt.read', () => value({ text: x.draft }))
+  on('prompt.fill', (_: any, e: any) => { x.draft = e.text; return { isFilled: true, text: e.text, cursor: 0 } })
+  on('prompt.submit', (_: any, e: any) => { (e.origin?.kind === 'plugin' || !e.origin ? sent : entered).push(e.origin?.kind === 'plugin' || !e.origin ? e : e.text); return { text: e.text } })
+  on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  for (const n of ['command.register', 'ui.toast', 'ui.log', 'ui.status']) on(n, () => value())
+  on('fs.exists', (_: any, e: any) => value(files.has(norm(e.path))))
+  on('fs.read', (_: any, e: any) => value(files.get(norm(e.path))))
+  on('fs.write', (_: any, e: any) => { if (o.noDisk && e.path.includes('held-')) throw new Error('disk'); files.set(norm(e.path), e.text); return value() })
+  on('fs.rename', (_: any, e: any) => { files.set(norm(e.to), files.get(norm(e.from))!); files.delete(norm(e.from)); return value() })
+  on('command.run', { command: 'handoff' }, (_: any, e: any) => { x.args = e.args; return { text: '' } })
+  on('command.run', { command: 'clear' }, async () => {
+    const r = await $.session.load({ messages: [] })
+    if (r.skip !== 'bottom') return { text: r.skip }
+    x.handoff = files.get('/p/memory/handoff-live.md')!
+    x.clears++
+    id = 's2'
+    return { text: '' }
+  })
+  saved()
+  if (o.left) files.set('/p/auto-clear/held-s1.json', o.left)
+  await $.session.start({ isInteractive: true, source: 'startup', cwd: '/p' })
+  await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'x' })
+  x.wait = async (ms: number) => { // the mod reads Date.now() itself
+    for (const end = Date.now() + ms; Date.now() < end;);
+    await clock.advance(1000)
+  }
+  await x.wait(5100)
+  if (o.left) return x
+  const ask = sent[0].text
+  await $.turn.start({ turnId: 't2', text: ask })
+  await o.during?.(x)
+  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Next\nwait\n${(o as any).pad ?? ''}`)
+  await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
+  saved()
+  await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: 'READY' })
+  await o.after?.(x)
+  await clock.advance(3000)
+  if (x.clears) {
+    await $.turn.start({ turnId: 't3', text: x.args })
+    await $.turn.complete({ turnId: 't3', reason: 'answer', answer: 'ok' })
+    await clock.advance(1000)
+  }
+  return x
+}
+const slow = { timeoutMs: 20_000 }
+
+const big = (head: string) => `${head}\n${'y'.repeat(20_000)}\n`
+const status = big('# S\n\n## Standing\n- a\n\n## Now\n### 2026-01-01 00:00 UTC, t')
+/** A first handoff (and STATUS.md) as given; `second` plays the turn of the extra request. */
+async function sized($: any, on: any, pad: string, old: string | null, second: (x: any) => void = () => {}) {
+  return play($, on, {
+    tokens: 150_000,
+    env: { AUTO_CLEAR_WINDOW_MS: '1000' }, // under the hard limit: the real 60 s window would outlast the tests
+    during: async x => { if (old !== null) x.files.set('/r/STATUS.md', old); x.files.set('/p/memory/handoff-live.md', 'previous') },
+    after: async x => {
+      await x.wait(0)
+      if (x.sent.length < 2) return
+      x.first = x.files.get('/p/memory/handoff-live.md')
+      await x.$.turn.start({ turnId: 't2b', text: x.sent[1].text })
+      second(x)
+      await x.$.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
+      const at = new Date().toISOString()
+      x.files.set('/p/memory/auto-handoff.md', `- session s1 pid 1 savedAt ${at}: auto-handoff/1-1.md (0 loops)\n`)
+      x.files.set('/p/memory/auto-handoff/1-1.json', JSON.stringify({ session: 's1', savedAt: at, liveAt: Date.parse(at), loops: [] }))
+      x.files.set('/p/memory/auto-handoff/1-1.md', `x\nsavedAt: ${at}\n`)
+      await x.$.turn.complete({ turnId: 't2b', reason: 'answer', answer: 'done' })
+      await x.wait(61_000 - 55_000)
+    },
+    pad,
+  } as any)
+}
+const copies = (x: any, part: string) => [...x.files].filter(([k]: any) => k.includes(part)).map(([, v]: any) => v)
+const count = (x: any) => x.sent.filter((e: any) => !String(e.text).startsWith('/')).length
+const end = async (x: any) => { for (let i = 0; i < 65 && !x.clears; i++) await x.wait(1000); return x }
+
+test('small files: one request, no extra one', slow, async ($: any, on: any) => {
+  const x = await end(await sized($, on, '', '# S\n'))
+  expect([x.clears, count(x)]).toEqual([1, 1])
+  expect(x.sent[0].text).toMatch(/At most 8192 bytes[\s\S]*At most 12288 bytes\. Its full old text is already kept in \.claude\/status-archive-/)
+})
+test('a big handoff: one extra request naming the size, then the clear goes on, the full text is kept', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null))
+  expect([x.clears, count(x)]).toEqual([1, 2])
+  expect(x.sent[1].text).toMatch(/handoff-live\.md is \d+ bytes \(limit 8192\)/)
+  expect(copies(x, 'handoff-live-archive-')).toContain(x.first)
+})
+test('a big STATUS.md with one block: asked once, copied whole, then cleared', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, '', status, x => x.files.set('/r/STATUS.md', '# S\nshort\n')))
+  expect([x.clears, count(x)]).toEqual([1, 2])
+  expect(x.sent[1].text).toMatch(/STATUS\.md is \d+ bytes \(limit 12288\)/)
+  expect(copies(x, 'status-archive-')).toContain(status)
+})
+test('a second try that breaks the handoff is undone, and the clear goes on', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.files.set('/p/memory/handoff-live.md', 'gone')))
+  expect([x.clears, x.handoff]).toEqual([1, x.first])
+})

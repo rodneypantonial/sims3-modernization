@@ -1,6 +1,6 @@
 // PreToolUse hook for Write and Edit (2026-12-21). Enforces (rules moved here from the handoff skill):
 //   STATUS.md: <= 12288 bytes, exactly the sections Standing, Now, After v0.3.6 (## headings), exactly one "### " block under "## Now".
-//   memory handoff-live.md (inside a memory folder): <= 4096 bytes.
+//   memory handoff-live.md (inside a memory folder): <= 8192 bytes (liveCap).
 // Archive copies (.claude/status-archive-*) are never checked. An Edit that only shrinks an already too big file passes on the size rule.
 // Auto-clear mod: status-trim.ts only moves "### " blocks out of STATUS.md (never grows it, keeps the sections), so it needs no check of its own.
 // Bash/PowerShell: a command that WRITES to STATUS.md / handoff-live.md is refused (the result cannot be computed from a shell line): redirects (> >> 1> &>), tee, cp/mv/install/Copy-Item/Move-Item
@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
 import { loadConfig, merge } from './config.ts';
 
 export const STATUS_CAP = 12288;
-export const LIVE_CAP = 4096;
+export const LIVE_CAP = 8192;
 // Caps, sections and the status file name come from .claude/claude-autoclear.json (hooks/config.ts). No config file = nothing is enforced.
 let cfg = loadConfig();
 const FIX = 'Archive the old file to .claude/status-archive-<MMDD>-<HHMM>.md first (never git add it), then REPLACE the ## Now block with the one new handoff; keep STATUS.md within its size cap. See the handoff skill "Writing a handoff".';
@@ -115,8 +115,8 @@ function selfCheck() {
   assert.ok(run('Edit', S, { old_string: 'body', new_string: 'a\n### b', replace_all: true }, good)?.includes('2 "### "'), 'edit adding block blocked');
   assert.equal(run('Write', 'C:\\repo\\.claude\\status-archive-1221-1000.md', { content: 'x'.repeat(50000) }), null, 'archive allowed');
   assert.equal(run('Write', 'C:\\repo\\docs\\STATUS-template.md', { content: 'x'.repeat(50000) }), null, 'template untouched');
-  assert.ok(run('Write', L, { content: 'x'.repeat(5000) })?.includes('limit 4096'), 'handoff-live 5 KB blocked');
-  assert.equal(run('Write', L, { content: 'x'.repeat(4096) }), null, 'handoff-live at cap');
+  assert.ok(run('Write', L, { content: 'x'.repeat(9000) })?.includes('limit 8192'), 'handoff-live 9 KB blocked');
+  assert.equal(run('Write', L, { content: 'x'.repeat(8192) }), null, 'handoff-live at cap');
   assert.equal(run('Write', 'C:\\repo\\handoff-live.md', { content: 'x'.repeat(5000) }), null, 'outside memory folder untouched');
   assert.equal(decide('Read', { file_path: S }, () => null), null);
   assert.equal(decide('Write', {}, () => null), null, 'no path');

@@ -549,3 +549,10 @@ Branch `feature/auto-clear-hard-limit-1220`. Setting `AUTO_CLEAR_HARD_TOKENS`, d
 - A crash between the clear and the sending: the messages are in "## Arrived late" of the handoff and in the held file, but a fresh session does not send them by itself.
 - A kept message is taken off the disk only after its submit call settles, so a crash in between can send it twice.
 - Not run live: the real auto-handoff hook with the hard limit, real model answers, a picture or a typed command in the handoff turn, the 60 s retry, a reload, several agents at once, loops that fire in the window.
+
+## State 21: size limits (0.3.1, 2026-12-22), unit tests only, NOT run live
+- Limits: handoff-live.md `liveCap` (default raised 4096 to 8192; loops, agents and open questions alone were about 3.6 KB), status file `statusCap` 12288. The mod reads them and `statusSections` from .claude/claude-autoclear.json; its defaults mirror hooks/config.ts.
+- Request states the limits and asks to replace the current block (the old "edit in place, never grow" text conflicted with the size guard, which denies growing an oversized file).
+- Before each request the mod copies the status file to `.claude/status-archive-<time>-full.md`; an oversized old handoff goes to `handoff-live-archive-<time>.md`.
+- After READY both are measured; too big: one extra request, then the clear goes on whatever came of it.
+- status-trim.ts is unchanged except that the mod passes `statusCap` (a single oversized block is already in the full copy).

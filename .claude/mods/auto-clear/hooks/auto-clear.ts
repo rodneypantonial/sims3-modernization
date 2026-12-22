@@ -19,6 +19,11 @@ type Paths = { memory: string; record: string; live: string; prev: string; hook:
 // Module variables outlive a /clear; a reload drops them, and with them any pending clear.
 let phase: Phase = 'idle'
 let statusName = 'STATUS.md' // from .claude/claude-autoclear.json (statusFile)
+let statusCap = 12_288 // bytes; statusCap, liveCap and statusSections of the same file, defaults as in hooks/config.ts
+let liveCap = 8192
+let sections: string[] = []
+let isShortening = false // the one extra request for smaller files is out or done
+let firstSaved = '' // the handoff before that request
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
 let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
 let idleDoneAt = 0 // lastActivity of the idle period that was already acted on or skipped
@@ -193,6 +198,41 @@ async function advise($: any, agentId: string): Promise<string> {
 async function read($: any, file: string): Promise<string> {
   return (await $.fs.exists(file)) ? String(await $.fs.read(file)) : ''
 }
+const bytes = (text: string) => new TextEncoder().encode(text).length
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '')
+/** A full copy, read back. False: not proven to be on disk. */
+async function keep($: any, file: string, text: string): Promise<boolean> {
+  try {
+    await $.fs.write(file, text)
+    return String(await $.fs.read(file)) === text
+  } catch {
+    return false
+  }
+}
+/** Full copy of the status file under .claude/. null: there is none; '': the copy failed. */
+async function keepStatus($: any): Promise<string | null> {
+  try {
+    const root = await $.session.root()
+    const file = `${root}/${statusName}`
+    if (!(await $.fs.exists(file))) return null
+    const name = `.claude/status-archive-${stamp()}-full.md`
+    return (await keep($, `${root}/${name}`, String(await $.fs.read(file)))) ? name : ''
+  } catch {
+    return ''
+  }
+}
+/** The files over their limit; empty when none, or when they cannot be measured: size never holds a clear. */
+async function tooBig($: any): Promise<string> {
+  const out: string[] = []
+  try {
+    const live = (await paths($)).live
+    for (const [name, file, max] of [['handoff-live.md', live, liveCap], [statusName, `${await $.session.root()}/${statusName}`, statusCap]] as const) {
+      const size = bytes(await read($, file))
+      if (size > max) out.push(`${name} is ${size} bytes (limit ${max})`)
+    }
+  } catch { /* not measured */ }
+  return out.join(', ')
+}
 function tell($: any, text: string) {
   $.ui.toast(`auto-clear: ${text}`, { timeoutMs: 15_000 })
   $.ui.log(`auto-clear: ${text}`)
@@ -340,7 +380,7 @@ async function trimStatus($: any): Promise<string> {
   try {
     const file = `${await $.session.root()}/${statusName}`
     if (!(await $.fs.exists(file))) return ''
-    const r = await $.process.run(['node', `${$.plugin.root}/status-trim.ts`, file], { timeoutMs: 10_000 })
+    const r = await $.process.run(['node', `${$.plugin.root}/status-trim.ts`, file, String(statusCap)], { timeoutMs: 10_000 })
     // The script says everything on stdout; stderr also gets warnings of node itself.
     return (r.stdout || (r.exitCode === 0 ? '' : `${statusName} not trimmed: ${r.stderr}`)).trim().slice(0, 300)
   } catch (err) {
@@ -381,6 +421,10 @@ async function ask($: any, isIdle = false) {
   ended = new Set()
   const old = await read($, p.live)
   if (old) await $.fs.write(p.prev, old)
+  // prev is overwritten at the next clear: an oversized handoff also gets a copy of its own
+  if (bytes(old) > liveCap) await keep($, `${p.memory}/handoff-live-archive-${stamp()}.md`, old)
+  const copy = await keepStatus($)
+  isShortening = false
   const isSame = (await $.session.id()) === sessionId
   // The user's /clear, /compact or /resume may have begun during the awaits above: the request would land in the new conversation.
   if (typed || !isSame || tokens < (isIdle ? limits.idleCtx : limits.tokens)) return void end($, 'cancelled', 'the conversation was cleared, compacted or switched')
@@ -397,14 +441,16 @@ async function ask($: any, isIdle = false) {
   const list = jobs === null ? '- not known: call CronList and ListAgents' : jobs.map(j => `- ${j.what}: ${j.id}`).join('\n') || '- none'
   const text = `${isIdle ? 'This session has been idle for a long time and its prompt cache is about to expire.' : 'The context is nearly full.'} Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
-1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). Its first line is exactly:
+1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). At most ${liveCap} bytes (a longer write may be refused); do not repeat what ${statusName} says, and put details of waiting work into ${p.memory}/lanes/<topic>.md with one pointer line here. Loops with full prompts, running ids and open questions always stay in this file. Its first line is exactly:
 ${marker}
 Then these ${HEADINGS.length} headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
 Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Dead ends: attempts that failed and causes ruled out, each with why, so nobody tries them again. Next: the next steps in order, and decisions the user made.
 These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
-3. If ${statusName} exists in the repo root, update it briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is (old blocks are archived for you).
+${copy === null ? `3. There is no ${statusName} to update.` : copy
+    ? `3. Update ${statusName} in the repo root (Read it, then Edit or Write). It holds one current state block: replace that block, add no second one.${sections.length ? ` Keep exactly the sections ${sections.map(s => `"## ${s}"`).join(', ')}, with one "### " block under "## Now".` : ''} At most ${statusCap} bytes. Its full old text is already kept in ${copy}.`
+    : `3. Do not change ${statusName}: no copy of it could be saved.`}
 No secrets in any file. Then answer with the one word READY.
 ${isHard
     ? 'If you asked the user something and they have not answered yet, write that question word for word under "## Open questions", with its options: it is shown again after the clear. Still answer READY.'
@@ -412,6 +458,49 @@ ${isHard
   $.prompt.submit({ text }).catch((err: unknown) => {
     if (phase === 'asked') fail($, `the handoff request was refused (${String(err).slice(0, 120)})`)
   })
+}
+
+/** One more request for smaller files. False: no full copy of them could be saved, so nothing may be cut. */
+async function shorten($: any, big: string): Promise<boolean> {
+  const p = await paths($)
+  firstSaved = await read($, p.live)
+  if (!(await keep($, `${p.memory}/handoff-live-archive-${stamp()}.md`, firstSaved))) return false
+  if ((await keepStatus($)) === '') return false
+  isShortening = true
+  isOwnPrompt = true
+  deadline = Date.now() + 60_000
+  seqAtAsk = seq
+  const text = `${marker}
+The handoff is saved, but too big: ${big}. Shorten it once, with Read, Write and Edit only, then answer READY. The clear goes on either way, and full copies of both files are already kept.
+${p.live}: the line above stays its first line; keep every heading, every loop with its full prompt, every running id and every open question; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.
+${statusName}: one short current block.`
+  $.prompt.submit({ text }).catch(() => {
+    if (phase === 'asked') void settle($)
+  })
+  return true
+}
+function toVerify() {
+  phase = 'verify' // the hook may need a moment to save
+  isOwnPrompt = false
+  seqAtSave = seqAtAsk // anything since the request postpones
+  isHard ||= tokens >= limits.hard
+  deadline = Date.now() + (isHard ? Math.max(30_000, limits.windowMs) : 30_000)
+}
+function inUse($: any) {
+  reset($, limits.retryMs, 'postponed', 'the session is in use')
+  $.ui.toast('auto-clear: postponed, the session is in use')
+}
+/** After the extra request, whatever became of it: go on. */
+async function settle($: any) {
+  if (seq !== seqAtAsk) return inUse($)
+  try { // a rewrite that lost the marker, a section or an id is undone
+    const file = (await paths($)).live
+    if (jobs && lacks(await read($, file), marker, jobs).length && !lacks(firstSaved, marker, jobs).length) await $.fs.write(file, firstSaved)
+  } catch { /* the check before the clear sees it */ }
+  const big = await tooBig($)
+  if (phase !== 'asked') return // cancelled meanwhile
+  if (big) tell($, `still too big after the second try: ${big}. Clearing anyway.`)
+  toVerify()
 }
 
 async function clear($: any) {
@@ -504,7 +593,10 @@ async function tick($: any) {
       if (hold && isOver) status($, `auto-clear: over the hard limit, on hold, ${hold}`)
       if (!hold && !isMainTurn) await ask($)
     } else if (phase === 'asked') {
-      if (now > deadline && !isMainTurn && !ownTurn) fail($, 'the handoff request did not start')
+      if (now > deadline && !isMainTurn && !ownTurn) {
+        if (isShortening) await settle($)
+        else fail($, 'the handoff request did not start')
+      }
     } else if (phase === 'verify') {
       await addLate($)
       if (isHard) await addHeld($)
@@ -568,6 +660,9 @@ export const register: Register = on => {
     try {
       const pc = JSON.parse(await read($, `${await $.session.root()}/.claude/claude-autoclear.json`))
       if (typeof pc.statusFile === 'string' && pc.statusFile) statusName = pc.statusFile
+      if (pc.statusCap > 0) statusCap = pc.statusCap
+      if (pc.liveCap > 0) liveCap = pc.liveCap
+      if (Array.isArray(pc.statusSections)) sections = pc.statusSections.filter((s: unknown) => typeof s === 'string')
       if (pc.autoClearAt > 0) limits.tokens = pc.autoClearAt
       if (pc.hardLimit > 0) limits.hard = pc.hardLimit
     } catch { /* no file or not JSON: defaults */ }
@@ -793,21 +888,19 @@ export const register: Register = on => {
       }
     } else if (phase === 'asked') {
       if (e.reason === 'aborted') cancel($)
+      else if (isShortening) await settle($)
       else if (e.reason !== 'answer') fail($, `the handoff turn ended with ${e.reason}`)
       else if (isHard && !/\bREADY\b/.test(e.answer)) fail($, 'the handoff turn did not answer READY')
       else if (!isHard && /\bHOLD\b/.test(e.answer)) {
         reset($, limits.retryMs, 'postponed', 'a question to the user is open')
         seqAtHold = seq
         tell($, 'not cleared: a question to you is still open. Answer it first.')
-      } else if (seq !== seqAtAsk) { // a message came into the handoff turn: it may not be in the file
-        reset($, limits.retryMs, 'postponed', 'the session is in use')
-        $.ui.toast('auto-clear: postponed, the session is in use')
-      }
+      } else if (seq !== seqAtAsk) inUse($) // a message came into the handoff turn: it may not be in the file
       else {
-        phase = 'verify' // the hook may need a moment to save
-        seqAtSave = seq
-        isHard ||= tokens >= limits.hard
-        deadline = Date.now() + (isHard ? Math.max(30_000, limits.windowMs) : 30_000)
+        const big = await tooBig($)
+        if (phase !== 'asked' || (big && (await shorten($, big)))) return r
+        if (big) tell($, `too big: ${big}. No full copy could be saved, so it is not shortened.`)
+        toVerify()
       }
     }
     return r
