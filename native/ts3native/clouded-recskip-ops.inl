@@ -203,25 +203,36 @@ static int RkSaveCheckAll(RkLiveFn live) {
         RkAddShort(g_rkRecLot[i]);
         Log("clouded: recskip: save-short lot=0x%016I64X missing=%d first=0x%016I64X,0x%016I64X,0x%016I64X,0x%016I64X", g_rkRecLot[i], miss, first[0], first[1], first[2], first[3]);
     }
+    for (int i = 0; i < g_rkOutN; i++) {  // a page-in that failed: short whatever the judge can say (no vanilla-dead list, not reconciled)
+        bool seen = false;
+        for (int j = 0; j < g_rkShortN && !seen; j++) seen = g_rkShortLot[j] == g_rkOut[i].lot;
+        if (seen || !RkAddShort(g_rkOut[i].lot)) continue;
+        InterlockedIncrement(&g_rkSaveShort);
+        Log("clouded: recskip: save-short lot=0x%016I64X still out first=0x%016I64X", g_rkOut[i].lot, g_rkOut[i].obj);
+    }
     Log("clouded: recskip: save-check lots=%d short=%d recskip_save_short=%ld orphans=%ld", g_rkSaveLotN, g_rkShortN, (long)g_rkSaveShort, (long)g_rkOrphans);
     return g_rkShortN;
 }
 // every skipped / paged-out record live again (page-in loop of RkSavePre); the check follows
 static void RkPageAllOut() {
     g_rkSaving = true;
+    __try {
     for (int guard = 0; g_rkOutN && guard < RK_PICK; guard++) {
         const ClU64 lot = g_rkOut[0].lot;
         const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
         InterlockedIncrement(&g_rkSavePageIns);
         if (rc < 0 || g_rkOutN == left) {
-            Log("clouded: recskip save-pagein-fail lot=0x%016I64X rc=%d left=%d (these records are missing from this save)", lot, rc, g_rkOutN);
+            Log("clouded: recskip save-pagein-fail lot=0x%016I64X rc=%d left=%d (these lots are reported short)", lot, rc, g_rkOutN);
             break;
         }
     }
-    g_rkSaving = false;
+    } __finally {
+        g_rkSaving = false;
+    }
 }
 // managed barrier (before CslSaveRefuse): reconcile, page in, judge; the short lots go to the save guard (returns their count)
 static int RkSaveCheckImpl() {
+    g_rkChecked = false;  // still set when the last save was refused after its check
     if (!g_rkOn || !g_rkFor[0]) return -1;
     for (int i = 0; i < g_rkPickN; i++) RkReconcileLot(g_rkPick[i].lot, RkLiveNow);
     RkPageAllOut();
@@ -249,6 +260,7 @@ static void RkSavePost() {
     g_rkSaveLotN = 0;
 }
 
+static int RkSaveCheckGuarded() { CL_GUARDED(RkSaveCheckImpl()) }
 static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
     const ClU64 lot = RkU(lLo, lHi), obj = RkU(a, b);
     if (!g_rkOn) return -1;
@@ -280,7 +292,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
     }
     case 10: return RkReconcileLot(lot, RkLiveNow);  // once per lot, at the first settled point after a skip load
     case 11: return g_rkClosed = true, 1;  // the picker declares its list closed under parent / child
-    case 12: return RkSaveCheckImpl();  // before the write: reconcile, page in, judge; the short lots are 13 / 14
+    case 12: return RkSaveCheckGuarded();  // before the write: reconcile, page in, judge; the short lots are 13 / 14; -99 = a fault, nothing judged
     case 13: return a < (DWORD)g_rkShortN ? (int)(DWORD)g_rkShortLot[a] : 0;
     case 14: return a < (DWORD)g_rkShortN ? (int)(DWORD)(g_rkShortLot[a] >> 32) : 0;
     case 4: return RkLotRows(lot);

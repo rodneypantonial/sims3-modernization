@@ -53,16 +53,25 @@ namespace Ts3Fixes
             {
                 if (!RsOn()) return;
                 int n = RecSkipNative.Pick(12, 0, 0, 0, 0);
+                if (n < -1) throw new InvalidOperationException("native rc=" + n);   // -1 = no world file: nothing was skipped
                 for (int i = 0; i < n; i++)
                 {
                     ulong id = ((ulong)(uint)RecSkipNative.Pick(14, 0, 0, (uint)i, 0) << 32) | (uint)RecSkipNative.Pick(13, 0, 0, (uint)i, 0);
-                    SgNoScript(id, "record skip: records of the lot are missing, see recskip: save-short");
-                    if (!sRsShortIds.Contains(id)) sRsShortIds.Add(id);
+                    RsShort(id, "record skip: records of the lot are missing, see recskip: save-short");
                 }
-                // one refusal for all short lots together: a lot found short after the player was asked is already asked
-                CloudedSaveGuardCore.AskedTogether(sRsShortIds, sSgNoScriptAsked);
             }
-            catch (Exception x) { ShortcutLog("recskip: save check threw " + x.GetType().Name + ": " + x.Message); }
+            catch (Exception x)
+            {
+                ShortcutLog("recskip: save check threw " + x.GetType().Name + ": " + x.Message);
+                RsShort(ulong.MaxValue, "record skip: the save check threw " + x.GetType().Name + ", its lots are unknown");   // no lot's id; 0 is SgOutRefuse's "not known"
+            }
+            // one refusal for all short lots together: a lot found short after the player was asked is already asked
+            CloudedSaveGuardCore.AskedTogether(sRsShortIds, sSgNoScriptAsked);
+        }
+        static void RsShort(ulong id, string why)
+        {
+            SgNoScript(id, why);
+            if (!sRsShortIds.Contains(id)) sRsShortIds.Add(id);
         }
 
         // ids of every lot object that is some object's Parent (slotted or attached without a containment slot)

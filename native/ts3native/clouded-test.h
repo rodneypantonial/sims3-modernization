@@ -528,7 +528,15 @@ static void TestClouded() {
         assert(allShort && g_rkShortN == 100 && g_rkShortLot[0] == 0x1000 && g_rkShortLot[99] == 0x1063);
         g_rkShortN = RK_LOTS;
         assert(!RkAddShort(1) && g_rkShortN == RK_LOTS);  // the list ends only at the lot table's own size
-        g_rkShortN = 0;
+        // S3: a lot whose page-in failed is short without a vanilla-dead list too, once per lot; the judged one is not listed twice
+        g_rkRowN = 0, g_rkRecLotN = 0, g_rkPickN = 0, g_rkDeadOk = false, g_rkOutN = 3;
+        g_rkOut[0].lot = g_rkOut[1].lot = 7, g_rkOut[0].obj = 0xA1, g_rkOut[1].obj = 0xA2, g_rkOut[2].lot = 9, g_rkOut[2].obj = 0xB1;
+        assert(RkSaveCheckAll(fn) == 2 && g_rkShortLot[0] == 7 && g_rkShortLot[1] == 9);
+        g_rkRowN = 4, tl[1] = false, g_rkRecLotN = 1, g_rkRecLot[0] = 7;
+        assert(RkSaveCheckAll(fn) == 2 && g_rkShortLot[0] == 7 && g_rkShortLot[1] == 9);
+        g_rkOutN = 0, g_rkRecLotN = 0;
+        assert(RkSaveCheckAll(fn) == 0);
+        g_rkSaveLotN = 0, g_rkSaveShort = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
         const char* ck = "# 1234 5678\nk 1\ns 7 a1\nd 7 a3\n";
         bool cl = false;
