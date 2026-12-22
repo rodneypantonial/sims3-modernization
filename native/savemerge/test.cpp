@@ -1,7 +1,12 @@
 // Save merge tests on made-up saves in %TEMP% (no EA bytes). `savemerge-test kill <bytes> <job>` is the child that dies midway.
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <psapi.h>
+#else
+#define SAVEMERGE_POSIX_MAIN
+#include "posix.h"  // build.sh on Linux
+#endif
 #include <stdio.h>
 #include <string>
 #include <vector>

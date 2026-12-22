@@ -6,8 +6,12 @@
 //   map <page record> <save record>   for the lot above: a token record of its page = this live record of the save
 //   end
 // All memory is one 8 MB arena; the save's script state (OBJS) is streamed, never whole. Format facts: docs/handoff/save-merge-core-1211.md.
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#else
+#include "posix.h"  // build.sh on Linux
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>

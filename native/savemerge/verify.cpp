@@ -11,6 +11,29 @@
 #include <string>
 #include <vector>
 #include "savemerge.h"
+#ifndef _WIN32  // build.sh on Linux: the verifier's own stand-ins for the MSVC CRT calls below (wide path: UTF-16 or 32 to UTF-8)
+#include <stdarg.h>
+#include <errno.h>
+namespace {
+int _wfopen_s(FILE** f, const wchar_t* p, const wchar_t* m) {
+    std::string s[2];
+    for (int k = 0; k < 2; k++) for (const wchar_t* w = k ? m : p; *w; w++) {
+        uint32_t c = (uint32_t)*w;
+        if (c >= 0xD800 && c < 0xDC00 && w[1] >= 0xDC00 && w[1] < 0xE000) c = 0x10000 + ((c - 0xD800) << 10) + ((uint32_t)*++w - 0xDC00);
+        if (c == '\\') c = '/';
+        if (c < 0x80) s[k] += (char)c;
+        else if (c < 0x800) s[k] += (char)(0xC0 | c >> 6), s[k] += (char)(0x80 | (c & 63));
+        else if (c < 0x10000) s[k] += (char)(0xE0 | c >> 12), s[k] += (char)(0x80 | (c >> 6 & 63)), s[k] += (char)(0x80 | (c & 63));
+        else s[k] += (char)(0xF0 | c >> 18), s[k] += (char)(0x80 | (c >> 12 & 63)), s[k] += (char)(0x80 | (c >> 6 & 63)), s[k] += (char)(0x80 | (c & 63));
+    }
+    *f = fopen(s[0].c_str(), s[1].c_str()); return *f ? 0 : errno;
+}
+int _fseeki64(FILE* f, long long at, int how) { return fseeko(f, (off_t)at, how); }
+long long _ftelli64(FILE* f) { return (long long)ftello(f); }
+const size_t _TRUNCATE = (size_t)-1;
+template <size_t N> int strncpy_s(char (&d)[N], const char* s, size_t) { snprintf(d, N, "%s", s); return 0; }
+}  // namespace
+#endif
 
 namespace {
 using std::string; using std::vector;
