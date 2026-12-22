@@ -126,7 +126,7 @@ static class HhTest
         Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
         Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
         Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
-        // docs/370 §10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
+        // docs/370 ï¿½10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
         Eq(false, CloudedCore.SaveRefuse(0, false), "save barrier: all in: saved");
         Eq(true, CloudedCore.SaveRefuse(1, false), "save barrier: one out: normal save refused (no empty home written)");
         Eq(true, CloudedCore.SaveRefuse(-1, false), "save barrier: unknown count: refused");
@@ -240,6 +240,9 @@ static class HhTest
             Eq(CloudedCore.kOwnNone, CloudedCore.OwnedReason(true, true, true, false, false, true, true), "own reason: a thing on its own owner lot does not hold");
             Eq(CloudedCore.kOwnUnknownOrigin, CloudedCore.OwnLotReason(true), "own reason: on its owner lot, unknown origin holds: unknown origin");
             Eq(CloudedCore.kOwnNone, CloudedCore.OwnLotReason(false), "own reason: on its owner lot, known origin does not hold");
+            Eq(false, CloudedCore.OhStale(3, 3, 0xA, 0xA), "owner answers: same record, same household: kept");
+            Eq(true, CloudedCore.OhStale(3, 3, 0xA, 0xB), "owner answers: switched from household A to B: asked again");
+            Eq(true, CloudedCore.OhStale(3, 4, 0xA, 0xA), "owner answers: record changed: asked again");
             // no relaxing: a reason exactly when OwnedHold holds, for every input
             int differ = 0;
             for (int m = 0; m < 128; m++)

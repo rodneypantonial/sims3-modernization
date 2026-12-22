@@ -189,6 +189,7 @@ function ownedWiring(get: (f: string) => string): string[] {
   need(bare(get('CloudedBorn.cs')).includes('OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;'), 'held: any reason holds the born lot');
   // census: a test op that reads only, every lot of other households and the community, by the take-out's test, no object ids
   need(body(oh, 'public static string CloudedOwnedHoldCheck(').includes('if (op == "census") return OhCensus();'), 'census: the op is wired');
+  need(texts.includes('if (CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh))') && texts.includes('ulong hh = ah == null ? 0 : ah.HouseholdId;'), 'refusal: answers asked again after a household switch');
   const census = body(oh, 'static string OhCensus(');
   order(census, 'census: out lots apart, visited lots settled as the take-out does, every thing and its contents asked, a lot per reason it has',
     'if (!HmForeign(lot)) continue;', 'if (lot.IsCommunityLot) community++;', 'if (HpClouded(lot.LotId)) { lotsOut++; continue; }',
@@ -286,6 +287,7 @@ const MUTS: [string, string, string, string][] = [
   ['CloudedCore.cs', 'own reason: no owner named household owner', 'if (!ownerKnown) return kOwnNoOwner;', 'if (!ownerKnown) return kOwnHouseholdOwner;'],
   ['CloudedCore.cs', 'own reason: household owner named empty or bought home', 'return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;', 'return kOwnEmptyOrBought;'],
   ['CloudedCore.cs', 'own reason: empty or bought home named household owner', 'return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;', 'return kOwnHouseholdOwner;'],
+  ['CloudedCore.cs', 'owner answers kept over a household switch', 'return seenGen != gen || seenHousehold != household;', 'return seenGen != gen;'],
   ['CloudedCore.cs', 'own reason: unknown origin lets go', 'return unknownOrigin ? kOwnUnknownOrigin : kOwnNone;', 'return kOwnNone;'],
   ['CloudedCore.cs', 'own reason: grave named recorded', 'case kOwnGrave: return "grave";', 'case kOwnGrave: return "recorded";'],
   ['CloudedCore.cs', 'own reason: recorded named grave', 'case kOwnRecorded: return "recorded";', 'case kOwnRecorded: return "grave";'],
@@ -360,6 +362,7 @@ const OWN: [string, string, string, string][] = [
   ['CloudedOwnedHold.cs', 'a refusal text keeps the chain record', ': owned by a household lot ("', ': owned by a household lot, still leaves ("'],
   ['CloudedOwnedHold.cs', 'a throw text keeps the chain record', 'return "owner check threw "', 'return "owner check threw, desim in flight "'],
   ['CloudedOwnedHold.cs', 'things in a container not asked', 'HmContents(g, ask);', ''],
+  ['CloudedOwnedHold.cs', 'owner answers kept over a household switch', 'CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)', 'seen.Gen != sHmGen'],
   ['CloudedOwnedHold.cs', 'reason: grave named recorded', 'ah.HouseholdId)) return CloudedCore.kOwnGrave;', 'ah.HouseholdId)) return CloudedCore.kOwnRecorded;'],
   ['CloudedOwnedHold.cs', 'reason: a recorded thing lets go', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnRecorded;', 'if (HmRecorded(g.ObjectId.Value)) return CloudedCore.kOwnNone;'],
   ['CloudedOwnedHold.cs', 'reason: unknown origin not asked', 'if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));', 'if (o == lot) return CloudedCore.kOwnNone;'],

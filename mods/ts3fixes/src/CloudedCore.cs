@@ -2639,6 +2639,8 @@ namespace Ts3Fixes
             if (!ownerKnown) return kOwnNoOwner;
             return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;
         }
+        // the take-out's cleared answers hold only for the record and the active household they were asked against (audit 1222 G2-5)
+        public static bool OhStale(long seenGen, long gen, ulong seenHousehold, ulong household) { return seenGen != gen || seenHousehold != household; }
         // a thing on its owner lot: only an unknown origin holds
         public static int OwnLotReason(bool unknownOrigin) { return unknownOrigin ? kOwnUnknownOrigin : kOwnNone; }
         // the census of one world, one line each, no object ids. lots = the lots of other households and community lots; out = clouded;

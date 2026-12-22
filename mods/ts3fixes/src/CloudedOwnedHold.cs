@@ -35,10 +35,10 @@ namespace Ts3Fixes
         }
 
         // one take-out attempt's owner answer: the objects already found to be no household thing, and the record they were asked against
-        sealed class OhSeen { public long Gen = -1; public Dictionary<ulong, bool> Ids = new Dictionary<ulong, bool>(); }
+        sealed class OhSeen { public long Gen = -1; public ulong Household; public Dictionary<ulong, bool> Ids = new Dictionary<ulong, bool>(); }
 
         // The owner test of a take-out: null = nothing of the household among ids and what they hold. It runs after every other test of its
-        // step; a second call with the same seen asks only what is new since (an object placed, or everything once a household Sim put
+        // step; a second call with the same seen asks only what is new since (an object placed, everything after a household switch, or once a household Sim put
         // anything down: sHmGen). The last call stands in the step that writes, so nothing can be placed after it.
         static string OhRefusal(Lot lot, List<ulong> ids, List<RcKept> slotted, OhSeen seen)
         {
@@ -47,8 +47,9 @@ namespace Ts3Fixes
             {
                 HmLoad();
                 if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);
-                if (seen.Gen != sHmGen) { seen.Ids.Clear(); seen.Gen = sHmGen; }
                 Household ah = Household.ActiveHousehold;
+                ulong hh = ah == null ? 0 : ah.HouseholdId;
+                if (CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)) { seen.Ids.Clear(); seen.Gen = sHmGen; seen.Household = hh; }
                 Dictionary<ulong, bool> spawned = null;
                 List<GameObject> ask = new List<GameObject>();
                 foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null) ask.Add(g); }
