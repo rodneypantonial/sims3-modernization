@@ -463,6 +463,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudHomes value="False" />
     <kCloudedRecloudRouteCross value="True" />
     <kCloudedModGuardLog value="True" />
+    <kCloudedTokenPrune value="False" />
     <kCloudedModGuardG1 value="True" />
     <kCloudedModGuardG2 value="True" />
     <kCloudedCensus value="True" />

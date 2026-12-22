@@ -85,7 +85,7 @@ namespace Ts3Fixes
                 bool on = Instantiator.kCloudedCreateDetect, valid = g != ObjectGuid.InvalidObjectGuid;
                 int act = CloudedCreateCore.Saw(on, valid, on && valid ? CbCount() : 0, sCdOwn > 0, sCdPending.Count, kCdPendingMax);   // CbCount only past the bool (off = no icall)
                 if (act == CloudedCreateCore.kIgnore) return;
-                if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }
+                if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; else TkpSeenFull(); return; }   // §242: a full set is counted and pruned (cloudedtokenprune)
                 if (act == CloudedCreateCore.kDrop) { sCdDropped++; CloudedCreateCore.DropNote(sCdDropLots, 0); return; }
                 CdPending p = new CdPending();
                 p.Id = g; p.Creator = CdCreator(); MgCreatorNote(g, p.Creator);

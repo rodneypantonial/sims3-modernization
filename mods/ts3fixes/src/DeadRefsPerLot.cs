@@ -153,6 +153,7 @@ namespace Ts3Fixes
                 try { DestroyOrig(); } finally { sMgDying = was; }
                 SdiUrnDestroy(this, id);  // docs/359 (SimDescIndex.cs)
                 FpoDestroyNote(this, id);  // docs/399 sec. 14.5 diag (CloudedFrozenPageOut.cs)
+                TkpDestroyed(this, id);  // docs/370 §242: a seen-set id the game destroyed (TokenPrune.cs, cloudedtokenprune; off = one switch lookup)
                 if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;
                 try { if (GameObject.GetObject(new ObjectGuid(id)) == null && sPl.Drop(id)) { int[] c = PatchCounters(); c[1722]++; DrPlGauges(c); } } catch (Exception) { PatchCounters()[410]++; }
             }
