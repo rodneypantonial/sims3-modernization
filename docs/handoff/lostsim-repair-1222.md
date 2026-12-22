@@ -94,3 +94,16 @@ Build notes:
 
 ### Not run
 No build, no selftest, no gate, no builds.json entry, no mutants (merger), no game.
+
+## Agent 5 (2026-12-22): part A built, code head e3cc03b776
+Part A of the Agent 4 section is done, one commit per item. Parts B and C are not started.
+- A1: `PlLine` starts with the answer no. `PlayedWorldLoad` also asks `sealis <clock + 1>`, which must get a no (`ClearNpcCore.Stamped`): an older ASI answers yes to both and does not count.
+- A2: `ClearNpcCore.Complete` takes `travelling`: a first visit to a travel world needs the stamp.
+- A3: `# sealnhd <mark>` next to `# seal`. `seal` peeks at the mark (`ClSavedMarkPeek`), `ownend` still uses it up. `PlLoadedMark` keeps the loaded mark once for `ownsame` and once for `sealis`, in either order. Opening another key or an unsaved game drops what is left.
+- A sidecar stamped by an earlier build of this branch has no mark: it does not count until the town is started new. Nobody is removed there.
+- householdexempt pins the three calls in order; clearnpc checks the order inside `DsRepair`. B4 removes `DsCutDescription`: drop it from that check then.
+
+Passed: ts3fixes build, ASI build with the native selftest, retail ASI build, clearnpc (source shape 33/33), householdexempt (mutations 139/139).
+Not run: the new `// mutant:` lines in played.cpp and ClearNpcCore.cs (merger), selftest-all, gate, game. No builds.json entry: B and C change the build again. [inferred] the save's .nhd is noted before `PlayedWorldLoad` runs; if not, the set never counts as complete (safe, but `clearnpc` then removes nobody in a saved town). Check `sealis` in a game run.
+
+Next agent reads: sections B and C of Agent 4 above, then `DesimSave.cs` (`DsMake`, `DsRepair`). Nothing of part A is needed.
