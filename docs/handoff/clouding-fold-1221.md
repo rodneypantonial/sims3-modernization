@@ -459,3 +459,18 @@ Still to do:
 - All 9 dry runs still rc=2, `V superseded`: asi/ini/fixes pins are older than `cfold1222d`. `ts3fixes.package.cfold1222d-steam167` and `ts3agent.package.cfold1222d-steam167` are registered in `builds.json` but no such file is in `game-copy`, so `repin.ts cfold1222d-steam167` fails.
 - Next: rebuild `ts3fixes` from the head (no `mods/ts3fixes` change since `3b74675393`), register one complete set (asi/ini from `cfold1222d`, agent from `cfold1222e`), let it repin, decide the started queue; full selftest; gate; `ts3-rule-reviewer` on the final head; fast-forward.
 - Main checkout: its uncommitted diff is saved in `.claude/main-uncommitted-1222.patch` (main checkout). Its files are unchanged; recheck for new rows before landing. `propagate.ts fix-pending` writes to the MAIN checkout's ledger even when run from a worktree (set `PROPAGATE_LEDGER`); this leg restored that one accidental write.
+
+## Leg 28 (2026-12-22 about 20:00): build set restored, auto repin running; not landed
+
+- The "missing" cfold1222d ts3fixes and ts3agent were never copied to `game-copy` (bytes are in `build/cfold1222d/`, sha256 match). Copied, and set `cfold1222f-steam167` registered (same bytes: asi/ini/ts3fixes of 1222d, agent of 1222e; `CarrySaveArmed=0` in its ini and in the repo ini).
+- `c12459cb1b`: fix-ledger 737 rows to 485 (only rows equal in every field dropped).
+- Running: `node tools/harness/repin.ts --auto cfold1222f-steam167` (shell pid 50448, kept past the agent; log `probe-out-repin-auto.log` in this worktree root, uncommitted). Do not start a second one. No `--include-pinned` (3+ h).
+- Not done, lane-pinned jobs stay on older builds: queue files with a `pinReason` are listed in `docs/handoff/clouding-fold-1221-lane-pinned.txt` (count in that file).
+
+Next, in order:
+1. Wait for the repin; its last lines must say `0 fail` (rc=0). Commit `tools/harness/queues` and `docs/data/builds.json`.
+2. Decide the started queue `clouded-sweep-mv-gnome-1222` (Leg 27; repin skips it).
+3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, then `gate-check.ts --branch merge/clouding-fold-1221 --base 3b752c3906 --full-timing` (mutation waived by Rodney). A timing-only failure gets one rerun.
+4. `ts3-rule-reviewer` on the final head, changes since `83fe99dff8`; `VERDICT: PASS sha=<head>`.
+5. Fast-forward local master; compare `.claude/main-uncommitted-1222.patch` (main checkout) with its current diff first, discard nothing outside the patch or fold. Push master and this branch to `dev` only (fetch `dev` master `c24905ed40` and merge it, no force).
+6. Then merge `bugfix/usage-cap-100-1222` (`2afd3154f2`); run the checks its files need. Do not merge lostsim-repair, save-audit-fixes, save-audit-small. No PR #3 post.
