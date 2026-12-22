@@ -28,6 +28,9 @@ Base: merge/clouding-fold-1221 @c12459cb1b. Audit files (untracked, main checkou
 - F2 note: the travel-save freeze (sSbTravel) is never swept; a killed travel save still stays frozen until world quit.
 - Commit messages: last line exactly "Assisted with AI" (the hook refuses a Claude-Session trailer).
 
+## Session 5 (12-22)
+Review 3 (03aee24396), 4 (27efac33d8), 5 (ledger + PLAN) done; lane build re-registered. SgRetry note below still open. selftest-all and gate not run.
+
 ## Done (session 1)
 - A3 (37a4fcf013): re-checked at the code, real. CloudedRecloud.cs: RcDetach checks all containers, unparents; RcEmpty runs last;
   drop record built before the first step that can throw; catch calls RcDropThrew (hull step too).
