@@ -7,7 +7,7 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 | Item | Finding | Status |
 |---|---|---|
 | 1 MAJOR | failed manifest write only logged | confirmed by reading, design below, open points |
-| 2 MAJOR | page accepted with ctx flag 0 | **fixed in ITEM2SHA**, selftest green, not run in game |
+| 2 MAJOR | page accepted with ctx flag 0 | **fixed in a3c6798b2f**, selftest green, not run in game |
 | 3 minor | rows appended without checks | confirmed by reading, one open choice |
 | 4 minor | failed ledger read rewrites the file | confirmed by reading, small fix ready to write |
 | 5 minor | nested -2 frees the running load | confirmed by reading for the same lot id only, small fix ready to write |
