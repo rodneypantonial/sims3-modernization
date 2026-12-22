@@ -10,7 +10,7 @@ execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, 
 execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 // the wiring
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
-const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs');
+const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs');
 const shape: [string, boolean][] = [
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = false;') < ds.indexOf('CnPlan(')],
@@ -25,7 +25,8 @@ const shape: [string, boolean][] = [
   ['a make counts only with its lot in, read right before EA\'s call', /real = CnReal\(d, at\);\s*d\.Instantiate\(at\);/.test(ds) && ds.includes('sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);')],
   ['a lot that is out comes in, then the try is made again', ds.includes('if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;')],
   ['every save counts its own tries', ds.indexOf('sCn.Begin();') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCn.Begin();') < ds.indexOf('UD.SaveMake(')],
-  ['the check never pages in', cn.split('CbFirst(').length === 2 && /static bool CnPageIn\([^]*?CbFirst\(/.test(cn) && cn.includes('string spot = CnHomeIn(d);')],
+  ['the check never pages in', cn.split('CbFirst(').length === 2 && /static bool CnPageIn\([^]*?CbFirst\(/.test(cn) && cn.includes('string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));')],
+  ['the scan counts as complete only at its end, with every field found', /sHeldNeeded\.Clear\(\);\s*sHeldScanned = false;/.test(hr) && /\}\s*sHeldScanned = sPregDad != null && sPregCheckDad != null && Household\.sHouseholdList != null && sOwnerOwner != null && sOwnerThief != null;[^\n]*\n\s*\}\s*catch/.test(hr)],
   ['as many tries as the save makes', /kSaveTries = 3;/.test(src('UnloadDesimCore.cs')) && /kTries = 3;/.test(src('ClearNpcCore.cs'))],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];

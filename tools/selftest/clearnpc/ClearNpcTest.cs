@@ -46,6 +46,11 @@ static class ClearNpcTest
         Is("lot out again since", c.Blocked(7, C.kMakeFailed, Npc, i => "home or last spot is out"), "home or last spot is out");
         c.Begin(); Is("tries of the save before", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 0 real tries");
         c = Failed(1); Save(c, 2, One, C.kMakeFailed, 2); Is("second save short of a try", c.Fails(7), 0); Save(c, 3, One); Is("starts again", c.Fails(7), 1);
+        // a giver, thief or father, or a scan that broke off, at the decision and right before the kill
+        Is("not needed", C.Needed(true, false), null); Is("needed", C.Needed(true, true), "still needed");
+        Is("scan broke off", C.Needed(false, false), "scan of the needed Sims incomplete"); Is("scan broke off, already found", C.Needed(false, true) != null, true);
+        c = Failed(3); Is("needed: refused", c.Blocked(7, C.kMakeFailed, Npc, i => C.Needed(true, true)), "still needed");
+        int kills = 0; Is("scan incomplete: not killed", c.Clear(7, Npc, i => C.Needed(false, false), i => kills++, i => false, i => { }, i => true) != null && kills == 0, true);
         // unreadable data: one throw is not enough
         c = new C(); Save(c, 1, One, C.kReadThrew, 1); Is("read threw once", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries"); Is("read threw once: no count", c.Fails(7), 0);
         Save(c, 1, One, C.kReadThrew, 3); Is("read threw each time", c.Blocked(7, C.kReadThrew, Npc, Free), null); Is("read threw: first save copies", c.Plan(true, true, "A", new string[] { null }), C.kCopy);

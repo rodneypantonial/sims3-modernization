@@ -66,6 +66,9 @@ namespace Ts3Fixes
         // a throw is unknown scope, and that counts as household
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 
+        // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
+        public static string Needed(bool scanned, bool needed) { return !scanned ? "scan of the needed Sims incomplete" : needed ? "still needed" : null; }
+
         // null = this id may be cleared. A household Sim never is: its own answer (repair, reset, then refuse) goes in at "household".
         public string Blocked(ulong id, int why, ScopeFn scope, BlockFn block)
         {

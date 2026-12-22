@@ -22,6 +22,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, GameObject> sHeldOwned = new Dictionary<ulong, GameObject>();   // objects whose giver, victim or thief is held
         static readonly Dictionary<ulong, bool> sHeldDads = new Dictionary<ulong, bool>();                // fathers kept by the sweep (count only)
         static readonly Dictionary<ulong, bool> sHeldNeeded = new Dictionary<ulong, bool>();              // givers and fathers, for the save in progress
+        static bool sHeldScanned;              // that list is complete: the scan of this save ran to its end
         static readonly FieldInfo sPregHour = typeof(Pregnancy).GetField("mHourOfPregnancy", kInstAll);
         static readonly FieldInfo sPregShow = typeof(Pregnancy).GetField("kHourToShowPregnantBuff", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
         static readonly Dictionary<ulong, SimDescription> sHeldBack = new Dictionary<ulong, SimDescription>();   // claim ended, relink to do
@@ -115,6 +116,7 @@ namespace Ts3Fixes
         static void HeldSaveScan()
         {
             sHeldNeeded.Clear();
+            sHeldScanned = false;
             if (sDs.Count == 0 && sFt4Desc.Count == 0) return;
             long t0 = CbNowUs();
             try
@@ -131,6 +133,7 @@ namespace Ts3Fixes
                     if (HeldGone(owner)) sHeldNeeded[owner.SimDescription.SimDescriptionId] = true;
                     if (HeldGone(thief)) sHeldNeeded[thief.SimDescription.SimDescriptionId] = true;
                 }
+                sHeldScanned = sPregDad != null && sPregCheckDad != null && Household.sHouseholdList != null && sOwnerOwner != null && sOwnerThief != null;   // without them the loops above skip in silence
             }
             catch (Exception x) { ShortcutLog("heldrefs: save scan threw " + x.GetType().Name); }
             UdLog("heldrefs: save scan needed " + sHeldNeeded.Count + " objects " + sHeldOwned.Count + " ms " + ((CbNowUs() - t0) / 1000.0).ToString("F1"));
@@ -174,7 +177,7 @@ namespace Ts3Fixes
 
         static void HeldReset()
         {
-            sHeldOwned.Clear(); sHeldBack.Clear(); sHeldDads.Clear(); sHeldNeeded.Clear();
+            sHeldOwned.Clear(); sHeldBack.Clear(); sHeldDads.Clear(); sHeldNeeded.Clear(); sHeldScanned = false;
             sHeldGivers = sHeldLinkGiver = sHeldLinkDad = sHeldLost = 0; sHeldLogged = false;
         }
     }

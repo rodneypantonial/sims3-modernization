@@ -83,8 +83,8 @@ namespace Ts3Fixes
             if (d.Occupation is Medical && !ShortcutOn("medalarmnull")) return "medical job";
             if (d.Genealogy == null || d.SkillManager == null || d.TraitManager == null || d.CareerManager == null) return "part missing";
             Relationship.GetRelationships(d);   // read only: must not throw
-            string spot = CnHomeIn(d);
-            if (spot != null) return spot;
+            string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
+            if (no != null) return no;
             if (h.LotHome == null && d.TeenOrAbove)
             {   // EA would dispose the children and pets that stay behind
                 bool other = false, older = false;
