@@ -65,6 +65,7 @@ namespace Ts3Fixes
         // docs/1001 (ic version >= 14): [Clouded] CarrySave. op 0 ready (record + patch table, switch on), 1 a held task stack, 2 mark
         // carried for this save, 3 clear every mark; < 0 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Carry(int op, uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int KeepFrom(string save);   // the save a travel save's full copy takes (savewrite.cpp); 1 taken
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferLoadNow();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Census(int op, uint lo, uint hi, uint count, uint census);   // 0 begin, 1 add, 2 write, 3 read (count 0 = count, else census)
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
@@ -132,6 +133,7 @@ namespace Ts3Fixes
         public static int Bound(int i) { return Fixes.CbLive() ? CloudedNative.Bound(i) : -1; }
         public static uint DeferRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.DeferRow(lo, hi, what) : ~0u; }
         public static int Carry(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Carry(op, lo, hi) : -1; }   // docs/1001, ic >= 14
+        public static int KeepFrom(string save) { return Fixes.CbLive() ? CloudedNative.KeepFrom(save) : -1; }
         public static int DeferLoadNow() { return Fixes.CbLive() ? CloudedNative.DeferLoadNow() : -1; }
         public static uint Census(int op, uint lo, uint hi, uint count, uint census) { return Fixes.CbLive() ? CloudedNative.Census(op, lo, hi, count, census) : 0; }
         public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
@@ -1638,7 +1640,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1874,28 +1876,34 @@ namespace Ts3Fixes
             long t0 = CbNowUs(), waited = 0;
             try
             {
-                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { Simulator.Sleep(0); frames++; }
+                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { SbAlive(); Simulator.Sleep(0); frames++; }
                 waited = CbNowUs() - t0;
                 if (sCbChecks.Count > 0)
                 {
                     if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
-                    foreach (CbCheck k in sCbChecks)
+                    // audit G1: a replay can yield, and CbStep then changes the list: walk a copy, and CbRunChecks leaves the one in replay
+                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))
                     {
+                        if (!sCbChecks.Contains(k)) continue;
                         Lot lot = LotManager.GetLot(k.Id);
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
-                        k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); forced++;
+                        k.Replayed = k.Replaying = true;
+                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }
+                        finally { k.Replaying = false; }
+                        forced++;
                     }
                     // §168: a replayed lot's leftover data object this page-in made goes before the write (BP 1208k: one waiting at
                     // the ceiling was saved); origin known only, and never before EA's world start on a pre-start lot (§146)
-                    foreach (CbCheck k in sCbChecks)
+                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))
                     {
-                        if (!k.Replayed || k.WbdPre == null || (k.PreStart && !sCbWorldStarted)) continue;
+                        if (!sCbChecks.Contains(k) || !k.Replayed || k.WbdPre == null || (k.PreStart && !sCbWorldStarted)) continue;
                         Lot lot = LotManager.GetLot(k.Id);
                         if (lot != null) late += CbWbdLateKill(lot, k);
                     }
                     swept = CbWbdSweep();
                 }
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }   // the save task was destroyed: nothing is written
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : "") + (frames > 0 ? " wait-ms=" + (waited / 1000.0).ToString("F1") : ""));
             return pending - sCbChecks.Count + forced + swept + late;
@@ -2009,7 +2017,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 if (SpiOn() && !sSaveBarrier && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail stops after kMaxMs a frame
                 CbCheck k = sCbChecks[i];
-                if (k.Parked) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause)
+                if (k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
                 pk = k; pt = CbNowUs();
                 // §146: after its twin drop, a pre-start check waits for EA's world start (passes not counted, so the ready test runs again after it)
                 if (k.Replayed && k.PreStart && !sCbWorldStarted && k.Held == 0) k.HeldT0 = CbNowUs();
@@ -2752,6 +2760,7 @@ namespace Ts3Fixes
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2
             if (GameStates.IsTravelling)
             {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
                 if (n > 0 && !sSaveBarrier && GameStates.IsEditTownState) { CbClock(); CbPageAll("edit town", false, null); }

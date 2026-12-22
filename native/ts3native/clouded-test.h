@@ -1184,7 +1184,25 @@ static void TestClouded() {
                     assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
                     save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
                     assert(ClWriteAll(kn, "old save", 8)), save(0, 0), assert(copies() == 0);  // armed for one save only
-                    assert(ClWriteAll(kn, "old save", 8)), SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // a travel save too (F4): the next save after the trip writes its working copy
+                    {   // a travel save's info step holds the working file, not the save: without the name ts3fixes gives, -1 and no copy
+                        assert(ClWriteAll(kn, "old save", 8)), SwKeep(true), save(1, 0), assert(SwKeep(false) == -1 && !g_swKeepArm && copies() == 0);
+                        wchar_t sd[MAX_PATH], ts[MAX_PATH], tw[MAX_PATH], tp[MAX_PATH];
+                        _snwprintf_s(sd, MAX_PATH, _TRUNCATE, L"%sSaves", tmp), _snwprintf_s(ts, MAX_PATH, _TRUNCATE, L"%s\\t\x00e9.sims3", sd);
+                        _snwprintf_s(tw, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", ts), _snwprintf_s(tp, MAX_PATH, _TRUNCATE, L"%s.keep-*", ts);
+                        RemoveTree(sd), assert(CreateDirectoryW(sd, NULL) && CreateDirectoryW(ts, NULL) && ClWriteAll(tw, "old save", 8));
+                        const SYSTEMTIME trt = {2026, 12, 2, 22, 1, 2, 3, 0};
+                        for (const wchar_t* bad : {L"", L".sims3", L"gone.sims3", L"China.world", L"..\\Saves\\t\x00e9.sims3", L"x:y.sims3"})
+                            wcscpy_s(g_swKeepName, bad), assert(SwKeepCopy(kn, trt, true) == -1);
+                        wcscpy_s(g_swKeepName, L"t\x00e9.sims3"), assert(SwKeepCopy(kn, trt, true) == 1);
+                        wchar_t got[MAX_PATH];
+                        _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
+                        DWORD got_n = 0;
+                        u8* q = ClReadAll(got, &got_n);
+                        assert(wcsstr(g_swKeepDst, L"\\Saves\\") && q && got_n == 8 && !memcmp(q, "old save", 8)), free(q);
+                        RemoveTree(g_swKeepDst);
+                        SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepName[0]);  // through the hook; the name ends with its save
+                        RemoveTree(sd);
+                    }
                     SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
                     SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
                     RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name

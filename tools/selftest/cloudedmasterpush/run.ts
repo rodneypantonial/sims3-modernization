@@ -70,7 +70,7 @@ function rules(s: Src, tuning: string): string[] {
   const mp = fin.indexOf('k.ReplayFail += MrpPageIn(lot, id);'), post = fin.indexOf('CbVenueReplay(lot, id);'), rcp = fin.indexOf('if (RcIsOut(id))'), st = fin.indexOf('CbStateMk(lot, id, null, "pagein", CbCarryLedger(id))');
   if (!(mp > 0 && post > 0 && post < mp && mp < rcp && mp < st)) e.push("CbFinish: MrpPageIn after EA's post-load step, before the re-cloud check and the born census");
   if (!between(s.fp, 'static void FpMark(Lot lot, ulong id, Dictionary<ulong, bool> spawned)', 'if (!FpOn()) return;').includes('MrpMark(lot, id, false);')) e.push('FpMark: MrpMark before the identity switch (every born mark site)');
-  const det = s.rc.indexOf('try { detached = RcDetach(kept); }'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSlice sl = new RcSlice();');
+  const det = s.rc.indexOf('sl.Detached = RcDetach(kept, empty);'), mk = s.rc.indexOf('MrpMark(lot, id, true);'), drop = s.rc.indexOf('RcSliceIndex(sl);   // docs/384');
   if (!(det > 0 && mk > det && mk < drop)) e.push('RcOut: MrpMark once the row is written (after the detach), before the drop');
   if ((s.rc.match(/MrpWorldReset\(\);/g) ?? []).length < 2) e.push('world load / quit must drop the marks');
   // kSpeakerReloadFix (docs/370 §173): the same push after a plain save load, own switch, no clouding needed, same scope rule

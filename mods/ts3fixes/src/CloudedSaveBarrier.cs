@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 #if !SAVEBARRIER_TEST
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Visa;
 using Sims3.SimIFace;
 #endif
 
@@ -14,7 +16,7 @@ using Sims3.SimIFace;
 // mutant: ["no refresh", "if (sOwner != 0) sAt = now;", ""]
 // mutant: ["any save frees the gate", "if (sOwner == token) sOwner = 0;", "sOwner = 0;"]
 // mutant: ["gate never left", "if (sOwner == token) sOwner = 0;", ""]
-// mutant: ["reset keeps the gate", "public static void Reset() { sOwner = 0; }", "public static void Reset() { }"]
+// mutant: ["reset keeps the gate", "public static void Reset() { sOwner = sUnder = 0; }", "public static void Reset() { }"]
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "ShortcutLog(l); DiagLine(l); return 11;", "ShortcutLog(l); DiagLine(l);"]
@@ -101,12 +103,15 @@ namespace Ts3Fixes
     public static class SaveGate
     {
         public const int kStaleMs = 60000, kTravelWaitMs = 30000;
-        static int sAt, sOwner, sSeq;   // sOwner 0 = free
+        static int sAt, sOwner, sUnder, sSeq;   // sOwner 0 = free; sUnder: the save a travel save went ahead over
         public static bool Busy(int now) { return sOwner != 0 && unchecked(now - sAt) <= kStaleMs; }
-        public static int Enter(int now) { sAt = now; sOwner = ++sSeq; return sOwner; }
+        public static int Enter(int now) { sUnder = Busy(now) ? sOwner : 0; sAt = now; sOwner = ++sSeq; return sOwner; }
         public static void Alive(int now) { if (sOwner != 0) sAt = now; }
-        public static void Leave(int token) { if (sOwner == token) sOwner = 0; }   // not the gate of a save that went ahead
-        public static void Reset() { sOwner = 0; }
+        // the gate goes back to the save that is still under it. shortcut: two deep, a third save over both forgets the first
+        public static void Leave(int token) { if (sOwner == token) { sOwner = sUnder; sUnder = 0; } else if (sUnder == token) sUnder = 0; }
+        public static bool Shared() { return sUnder != 0; }   // two saves are in: neither thaws under the other
+        public static void Reset() { sOwner = sUnder = 0; }
+        public static bool Held() { return sOwner != 0; }   // entered and never left, stale or not
         // EA ignores a travel save's result, so it waits for the running save and then goes ahead
         public static bool Wait(int now, int since) { return Busy(now) && unchecked(now - since) < kTravelWaitMs; }
     }
@@ -140,11 +145,27 @@ namespace Ts3Fixes
         }
         static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
 
-        static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
-        static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
+        static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
+        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
+
+        // audit F2: a killed save or trip task never thaws, and then no lot pages in. Thaw once nothing has owned the freeze for kStaleMs.
+        // SaveGameInProgress stays true after a killed save: our gate, entered and gone stale, shows that one is dead
+        static bool sSbIdle;
+        static int sSbIdleAt, sSbSwept;
+        static bool sSbDead;   // a waiting save was destroyed: EA's SaveGameInProgress may stay true with no save behind it
+        static void SbSweep(int now)
+        {
+            if (!sSaveBarrier || sSbTravel || SaveGate.Busy(now) || (!SaveGate.Held() && !sSbDead && SaveInProgress()) || sThBusy || TravelUtil.PlayerMadeTravelRequest
+                || GameStates.WorldMoveRequested || GameStates.IsTravelling || GameStates.IsEditTownState) { sSbIdle = false; return; }
+            if (!sSbIdle) { sSbIdle = true; sSbIdleAt = now; return; }
+            if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
+            sSbIdle = false; sSbDead = false; SaveThaw(); sSbSwept++;
+            string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
+            ShortcutLog(l); DiagLine(l);
+        }
 
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
@@ -153,8 +174,6 @@ namespace Ts3Fixes
         {
             int t0 = System.Environment.TickCount;
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
-            CloudedSaveGuardCore.MoveCancels = move;
-            sThMoveCancel = false;
             if (move && !ThTry(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
@@ -163,18 +182,40 @@ namespace Ts3Fixes
             }
             if (SbBusy())
             {
-                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); } catch (Exception) { break; } }   // not in a task: the other save cannot go on
+                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
+                    catch (Sims3.SimIFace.ResetException)
+                    {   // audit J3b-1: this task was destroyed, do not write
+                        sSbDead = true;
+                        string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
+                        ShortcutLog(d); DiagLine(d); throw;
+                    }
+                    catch (Exception) { break; }   // not in a task: the other save cannot go on
+                }
                 string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
                 ShortcutLog(l); DiagLine(l);
             }
-            int token = SaveGate.Enter(System.Environment.TickCount);
+            bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
+            // set only by a save that goes ahead: a refused second save must not change the running town-move save's
+            CloudedSaveGuardCore.MoveCancels = move;
+            int token = SaveGate.Enter(System.Environment.TickCount); sSbDead = false;
             sThMoveCancel = move;   // stays when the save throws
-            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; return r; }
-            finally { SaveGate.Leave(token); }
+            bool done = false;
+            try
+            {
+                uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; done = true;
+                if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
+                return r;
+            }
+            finally
+            {
+                SaveGate.Leave(token);
+                // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
+                if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
+            }
         }
 
-        // docs/1001 §5: EA copies its working file over the old save only after a full success, so a save that failed with carried lots
-        // is written again at once with every lot paged in; the player sees EA's error only if that fails too
+        // docs/1001 §5: a save that failed with carried lots before EA's backup and copy steps is written again at once with every
+        // lot paged in; the player sees EA's error only if that fails too
         static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write)
         {
             try { return SbRunTwice(travel, kind, write); }
@@ -185,7 +226,9 @@ namespace Ts3Fixes
         {
             int carried;
             uint r = SbRunOnce(travel, kind, write, out carried);
-            if (!CloudedCarryCore.Redo(travel, carried, r)) return r;
+            bool untouched = false;
+            try { untouched = CloudedIc.Version() >= 3 && CloudedIc.PageInCost(101) == 1; } catch (Exception) { }
+            if (!CloudedCarryCore.Redo(travel, carried, r, untouched)) return r;
             string l = "clouded carry: save failed r=" + r + " carried=" + carried + ", writing it again with every lot paged in";
             ShortcutLog(l); DiagLine(l);
             sCarryRedo = true;
@@ -223,9 +266,9 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
-            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) ? 11 : CnCopy(ea); };
+            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind) ? 11 : CnCopy(ea); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
@@ -237,6 +280,7 @@ namespace Ts3Fixes
                     {
                         if (!CbLive()) return false;
                         try { return SbPass(travel, paged); }
+                        catch (Sims3.SimIFace.ResetException) { throw; }   // destroyed: rollback, thaw, no write
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name + ": " + x.Message); return !sSgOff; }   // run again (capped); the write's refusal decides
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
@@ -314,6 +358,8 @@ namespace Ts3Fixes
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
+            // audit F6: CbStep may have detached the parked urns while this save waited (a dialog, another save), so attach again (idempotent)
+            if (kind != CloudedSaveGuardCore.kHold) try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
             // complete mode: changed re-clouded lots paged in by D3 re-cloud after the save too (RcOut's rules still decide)
             if (ScOn()) foreach (ulong id in sRcSaved.Keys) if (!paged.Contains(id) && CbIndex(id) < 0 && LotManager.GetLot(id) != null) paged.Add(id);
         }

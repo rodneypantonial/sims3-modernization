@@ -15,6 +15,7 @@ static unsigned __int64 __cdecl ClStubM99() { return (unsigned __int64)(__int64)
 struct ClStubIc { const char* name; int value; };
 #define CL_STUB(n, v) {"Ts3Fixes.CloudedNative::" #n, v}
 static const ClStubIc kClStubs[] = {  // value -1 also answers ListRow's ~0u (none)
+    CL_STUB(KeepFrom, -1),
     CL_STUB(Version, 0),     CL_STUB(Count, 0),        CL_STUB(Id, 0),          CL_STUB(Expect, 0),       CL_STUB(PageIn, -1),
     CL_STUB(Done, -1),       CL_STUB(Mark, -1),        CL_STUB(MarkExt, -1),    CL_STUB(Clock, 0),        CL_STUB(Open, -1),
     CL_STUB(Quit, -1),       CL_STUB(LotCount, -1),    CL_STUB(Log, 0),         CL_STUB(Seen, 1),         CL_STUB(ListRow, -1),

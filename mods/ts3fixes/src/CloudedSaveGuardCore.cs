@@ -180,20 +180,21 @@ namespace Ts3Fixes
         // Review F1 (Rodney: warn, make a full copy of the save, then save). What the player reads, in plain words. lots = how many.
         static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
         // the first refusal of a player's save for lots that would be written as they are
-        public static string AskNotice(int shortLots, int noScriptLots)
+        public static string AskNotice(int shortLots, int noScriptLots, int urns = 0)
         {
-            return "Not saved yet: " + Damage(shortLots, noScriptLots) + " The game keeps your last save. Save again to save the town as it is now; a full copy of your save is made first.";
+            return "Not saved yet: " + Damage(shortLots, noScriptLots, urns) + " The game keeps your last save. Save again to save the town as it is now; a full copy of your save is made first.";
         }
-        static string Damage(int shortLots, int noScriptLots)
+        static string Damage(int shortLots, int noScriptLots, int urns)
         {
             string s = shortLots > 0 ? Lots(shortLots) + " in this town came back with objects missing or doubled." : "";
             if (noScriptLots > 0) s += (s.Length > 0 ? " " : "") + Lots(noScriptLots) + " in this town " + (noScriptLots == 1 ? "has" : "have") + " objects without their saved scripts.";
+            if (urns > 0) s += (s.Length > 0 ? " " : "") + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save: a save made now loses " + (urns == 1 ? "it and its dead Sim." : "them and their dead Sims.");
             return s;
         }
         // right before a save that writes such lots: copy = native took the order to copy the old save first
-        public static string KeepNotice(int shortLots, int noScriptLots, bool copy)
+        public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0)
         {
-            return "Saving the town as it is: " + Damage(shortLots, noScriptLots) + (copy
+            return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns) + (copy
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time)."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
@@ -206,6 +207,20 @@ namespace Ts3Fixes
         public static bool KeepRefused(bool strict, int armed, int res, uint write) { return strict && armed == 1 && res == -1 && write != 0; }
         public static bool KeepWarned(int armed, int res, uint write) { return write == 0 && (armed != 1 || res == -1 || res == 0); }
         public const string kKeepRefused = "The full copy of your save could not be made, so the save was not written. Your last save is untouched. Free some disk space and save again, or use Save As with a new name.";
+        // EA's name of a save is "<name>.sims3", or "<name>.sims3:<world>" for a world inside it (GameStates.SetLoadFileName).
+        // Native checks the name again before it builds a path from it.
+        public static string TripSave(string loaded, string travelData)
+        {
+            foreach (string s in new string[] { loaded, travelData })
+            {
+                if (s == null) continue;
+                int i = s.IndexOf(':');
+                string n = i < 0 ? s : s.Substring(0, i);
+                if (n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase)) return n;
+            }
+            return "";
+        }
+
         // native's answer to a copy (ClIcCarry op 13): 1 copied, 2 no old save of that name (Save As), -1 failed, 0 not reached
         public static string KeepResult(int armed, int res)
         {

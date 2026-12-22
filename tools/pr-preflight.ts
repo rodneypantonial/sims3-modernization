@@ -223,7 +223,7 @@ function checks(dir: string, changed: string[]): Finding[] {
   const scripts = changed.filter(f => /^(tools|mods)\/.*\.(ts|mts|cts|js|mjs|cjs)$/.test(f));
   if (scripts.length) {
     const s = node(['tools/selftest-all.ts', ...scripts.flatMap(f => ['--only', f])]);
-    const fails = (s.stdout + s.stderr).split('\n').filter(l => /\b(FAIL|TIMEOUT|compile error|no self-check)\b/i.test(l));
+    const fails = (s.stdout + s.stderr).split('\n').filter(l => /\b(FAIL|TIMEOUT|UNLISTED|compile error|no self-check)\b/i.test(l) && !/^self-checks: \d+ PASS/.test(l));
     out.push({ kind: 'check', problem: s.status !== 0, text: `self-checks of ${scripts.length} changed script(s): ${s.status === 0 ? 'ok' : 'FAILED: ' + (fails.slice(0, 3).join(' | ') || (s.stdout + s.stderr).trim().split('\n').slice(-2).join(' | '))}` });
   }
   const queues = changed.filter(f => /^tools\/harness\/queues\/[^/]+\.json$/.test(f));

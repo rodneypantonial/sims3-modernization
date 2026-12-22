@@ -897,3 +897,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/lostsim-repair-1222.md](handoff/lostsim-repair-1222.md): repair a Sim a save cannot rebuild (switch repairlostsim, off) and the played-set save stamp (played: seal / sealis).
 - [handoff/lostsim-static-1222.md](handoff/lostsim-static-1222.md): static check of repairlostsim: stale body, queued Dispose, travelled towns, played-set stamp.
 - `docs/handoff/save-audit-small-1222.md` (2026-12-22, NOT RUN in game): save audit 1222 small fixes (J3-1..4, G2-3..5, F5 park gate), queues `save-small-j31-1222` / `save-small-g25-1222`, open F5 sidecar order (FarSaveDone / StoneSidecarSave).
+- `docs/handoff/save-audit-fixes-1222.md` (2026-12-22, branch `bugfix/save-audit-fixes-1222`, NOT RUN in game): save fixes from the design audit (A3, G2-2, F1-F4, F6, G1, G1-1, J3b-1); build `save-audit-1222`, queue `save-audit-1222` (not armed).

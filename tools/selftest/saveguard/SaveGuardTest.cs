@@ -7,6 +7,7 @@ using Sims3.SimIFace;
 
 namespace Sims3.SimIFace
 {
+    public class ResetException : System.Exception {}
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
     public static class Simulator { public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
@@ -20,6 +21,12 @@ namespace Sims3.Gameplay.Abstracts
     }
 }
 namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece : GameObject { } public class Other : GameObject { } }
+namespace Sims3.Gameplay
+{
+    public class TripData { public string mSaveName; }
+    public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; }
+}
+
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
@@ -33,6 +40,8 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Count() { return Fixes.Rows.Count; }
+        public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
+        public static int KeepFrom(string s) { From = s; return FromOk; }
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; return op == 12 ? Armed : op == 13 ? KeepRes : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
@@ -127,6 +136,7 @@ namespace Ts3Fixes
         static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
         public static List<string> Order = new List<string>(), Notices = new List<string>();   // what the full-copy write did, in order; the player's notices
+        static readonly List<ulong> sSgKeepUrn = new List<ulong>(); static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();
         static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
         static bool LiveCb = true;
         static bool CbLive() { return LiveCb; }
@@ -614,6 +624,11 @@ namespace Ts3Fixes
             Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1, "travel save: told, copied (the save after the trip writes it)");
             // a travel save and a town move that EA cannot stop are never refused: written, warned, counted
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(true, "travel save");
+            // the travel copy is of the save by name: LoadFileName, or EA's travel data in a vacation world; an older native is not armed
+            Ok(CloudedIc.From == "Town.sims3" && CloudedSaveGuardCore.TripSave("A.sims3:China_0x1", "B.sims3") == "A.sims3" && CloudedSaveGuardCore.TripSave("China.world", "B.sims3") == "B.sims3" && CloudedSaveGuardCore.TripSave(null, "China.world") == "", "travel copy: the save's name");
+            Sims3.Gameplay.GameStates.LoadFileName = "China.world"; Sims3.Gameplay.GameStates.sTravelDataSet = new Sims3.Gameplay.TripData { mSaveName = "Home.sims3" };
+            Ok(SgTripSave() == "Home.sims3", "travel copy: the home save's name from the travel data"); Sims3.Gameplay.GameStates.LoadFileName = "Town.sims3"; Sims3.Gameplay.GameStates.sTravelDataSet = null;
+            CloudedIc.FromOk = -1; SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && !Did().Contains("carry12"), "travel copy: a native without the call is not armed"); CloudedIc.FromOk = 1; SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Order.Clear();
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581]; w0 = sC[9582];
             Ok(SgKeepWrite(true, "travel save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepFailed, "travel save, copy failed: written, warned, counted");
             CloudedIc.KeepRes = 1; SgBegin(); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "travel save, copy failed: the save file was not touched, the next save copies it");

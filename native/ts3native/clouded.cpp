@@ -3118,7 +3118,7 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
     return -4;
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
-static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+static DWORD __cdecl ClIcPageInCost(int what) { return what == 101 ? (DWORD)SaveNotReplaced() : what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 // docs/1007: EA's live Lot LOD distance, WorldManager [0x11ECBC4]+0xDC (70.0 from the ctor 0xC672A4; Apex LotDetailRange writes it),
 // whole metres rounded up; 0 = no world manager or an implausible value (managed then keeps its 250 m ring)
 static int ClLodDistAt(DWORD wm) {
@@ -3287,6 +3287,18 @@ static int ClMarkKeyStr(const void* ms, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi
     k[n] = 0;
     return ClMarkKeyImpl(k, ClU(lo, hi), ClU(oLo, oHi));
 }
+#ifndef TS3A_RETAIL
+static int ClKeepFrom(const void* ms) {  // EA MonoString {vtable, length, UTF-16 at +8}, kept as is: save names need not be ASCII
+    g_swKeepName[0] = 0;
+    if (!ms || !Readable(ms, 8)) return 1;
+    const int n = *(const int*)((const u8*)ms + 4);
+    if (n <= 0 || n >= MAX_PATH || !Readable((const u8*)ms + 8, (size_t)n * 2)) return 1;  // taken as no name: the copy answers -1
+    memcpy(g_swKeepName, (const u8*)ms + 8, (size_t)n * 2);
+    g_swKeepName[n] = 0;
+    return 1;
+}
+static int __cdecl ClIcKeepFrom(const void* ms) { CL_GUARDED(ClKeepFrom(ms)) }
+#endif
 static int __cdecl ClIcMarkKey(const void* key, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) { CL_GUARDED(ClMarkKeyStr(key, lo, hi, oLo, oHi)) }
 static int ClPageInSyncImpl(ClU64 id);  // clouded-sliced-ops.inl: flushes a sliced page-in in flight first
 static int __cdecl ClIcPageIn(DWORD lo, DWORD hi) { CL_GUARDED(ClPageInSyncImpl(ClU(lo, hi))) }
@@ -3984,6 +3996,7 @@ static const struct { const char* name; const void* fn; } kClIcs[] = {  // file 
         {"Ts3Fixes.CloudedNative::DeferStage", (const void*)ClIcDeferStage}, {"Ts3Fixes.CloudedNative::DeferMatch", (const void*)ClIcDeferMatch},  // docs/370 §10.1
         {"Ts3Fixes.CloudedNative::DeferCount", (const void*)ClIcDeferCount}, {"Ts3Fixes.CloudedNative::Bound", (const void*)ClIcBound},
         {"Ts3Fixes.CloudedNative::Carry", (const void*)ClIcCarry},  // docs/1001
+        {"Ts3Fixes.CloudedNative::KeepFrom", (const void*)ClIcKeepFrom},
         {"Ts3Fixes.CloudedNative::DeferRow", (const void*)ClIcDeferRow},     {"Ts3Fixes.CloudedNative::DeferLoadNow", (const void*)ClIcDeferLoadNow},
         {"Ts3Fixes.CloudedNative::Census", (const void*)ClIcCensus},
         {"Ts3Fixes.CloudedNative::PageInSlice", (const void*)ClIcPageInSlice}, {"Ts3Fixes.CloudedNative::PageInSliced", (const void*)ClIcPageInSliced},  // docs/384 §12.1 / §13
