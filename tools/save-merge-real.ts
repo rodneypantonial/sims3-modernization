@@ -27,7 +27,7 @@ function save(p: string, head: Buffer, res: Res[]) {
 const plain = (r: { type: number; group: number; inst: bigint }, raw: Buffer): Res => ({ type: r.type, group: r.group, inst: r.inst, raw, mem: raw.length, comp: 0 });
 const tmp = file.replace(/\.nhd$/, ''), work = `${tmp}-work.nhd`, page = `${tmp}-page.bin`, jobFile = `${tmp}-job.txt`, out = `${work}.merge`;
 function run(lines: string[]) {
-  rmSync(out, { force: true }); writeFileSync(jobFile, ['savemerge 1', `work ${work}`, `out ${out}`, ...lines, 'end', ''].join('\n'));
+  rmSync(out, { force: true }); writeFileSync(jobFile, ['savemerge 2', `work ${work}`, `out ${out}`, ...lines, 'end', ''].join('\n'));
   const t = Date.now(); let s: string; try { s = execFileSync(exe, ['job', jobFile], { encoding: 'utf8', windowsHide: true }); } catch (e) { s = String((e as { stdout?: string }).stdout) + ((e as { status?: number }).status ?? 'killed'); }
   // the writer's offset table spill (<out>.offs) is deleted by the system when the writer closes it or dies
   if (existsSync(`${out}.offs`)) { rmSync(`${out}.offs`, { force: true }); finding('the writer left its spill file'); }
@@ -93,6 +93,9 @@ for (const { l, x } of pick) {
   const list = [...inPage].sort((a, b) => a - b), dangling = new Map<string, number>(); for (const i of roots) for (const b of back[i]) if (!own.has(b)) { const c = clsOf(O, b); dangling.set(c, (dangling.get(c) ?? 0) + 1); }
   // page numbers: tokens first, so every number differs from the save's; classes and keys in another order too
   const ext = [...new Set(list.flatMap(i => refs[i]).filter(v => !inPage.has(v)))], num = new Map<number, number>(); [...ext, ...list].forEach((v, i) => num.set(v, i));
+  // a token's map line names its live record's class (job format 2, docs/1005 §10.1 step 4); the core takes only object records
+  const notObj = ext.filter(v => o[O.off(v)] !== TAG.Object || / /.test(clsOf(O, v) ?? ' '));
+  if (notObj.length) { console.log(` ${name}: skipped, ${notObj.length} outside record(s) the lot points at are not object records (${clsOf(O, notObj[0])})`); continue; }
   const nc = cr.length, nk = O.keys, usedC = new Set<number>(), usedK = new Set<number>(), keepC = new Set<number>(), keepK = new Set<number>();
   sites.forEach((s, i) => s?.forEach(y => { const mine = own.has(i); if (y.kind === 'cls' || y.kind === 'vcls') (mine ? usedC : keepC).add(y.v); if (y.kind === 'key') (mine ? usedK : keepK).add(y.v); }));
   const band = (c: number) => c < 63 ? 0 : c > 64 && c < 126 ? 1 : c > 128 && c < 8190 ? 2 : -1; // a number's width must not change
@@ -117,7 +120,7 @@ for (const { l, x } of pick) {
   const wh = Buffer.concat([u32(1280), Buffer.from('OBJS'), u32(nc, O.n, at + 4 * O.n, at, at + 4 * O.n + wc.length)]), wObjs = Buffer.concat([wh, ...w, u32s(wo), wc, wk]);
   const empty = Buffer.concat([x.r.subarray(0, x.L.groupAt + 4), u32(4, 0), x.r.subarray(x.L.end)]);
   save(work, orig.head, orig.res.map(r => r === objsRes ? plain(r, wObjs) : r === l ? plain(r, empty) : r));
-  const said = run([`lot ${l.inst.toString(16)} npc ${page}`, ...ext.map((v, i) => `map ${i} ${v}`)]); console.log(` ${name}: new classes ${newC}, new keys ${newK}, tokens ${ext.length}: ${said}`);
+  const said = run([`lot ${l.inst.toString(16)} npc ${page}`, ...ext.map((v, i) => `map ${i} ${v} ${clsOf(O, v)}`)]); console.log(` ${name}: new classes ${newC}, new keys ${newK}, tokens ${ext.length}: ${said}`);
   console.log(`   records that stay but point at the lot's objects, left on an empty record: ${[...dangling].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${v} ${k}`).join(', ') || 'none'}`);
   if (!existsSync(out)) { finding(`${name}: refused`); continue; }
   const m = load(out), before = findings; same(orig.res, m.res, new Set([id(objsRes), id(l)]));

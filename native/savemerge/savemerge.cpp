@@ -1,9 +1,12 @@
 // Save merge writer (docs/1005 section 8). Job file, UTF-8, one entry a line, record numbers 0-based:
-//   savemerge 1
+//   savemerge 2
 //   work <path of EA's closed working copy>
 //   out <path>                    must be <work>.merge and must not exist
 //   lot <hex id> npc <page path>  any word but "npc" refuses the whole job (household, selected and unknown-scope lots)
-//   map <page record> <save record>   for the lot above: a token record of its page = this live record of the save
+//   map <page record> <save record> <class>   for the lot above: a token record of its page = this live record of the save, an
+//                                 object record of that class (the class table's name). The game reads <save record> from EA's own
+//                                 writer after EA listed every object, never through AddObject (docs/1005 §10.1 step 4). Every token
+//                                 the page uses must have one line; a token, or a save record, named twice in one lot refuses.
 //   end
 // All memory is one 8 MB arena; the save's script state (OBJS) is streamed, never whole, and its record offset table goes to a spill
 // file <out>.offs that the system deletes when it is closed. Format facts: docs/handoff/save-merge-core-1211.md.
@@ -33,11 +36,16 @@
 // mutant: ["two script parts accepted", "if (hits != (has ? 1u : 0u))", "if (hits > 1)"]
 // mutant: ["lot not empty in the save accepted", "if (Y.count || Y.end != Y.objs ||", "if ("]
 // mutant: ["live native handle kept", "if (i32() != 0xFFFFFFFF && !dry) REFUSE", "if (false) REFUSE"]
-// mutant: ["unmapped record kept", "if (x < 0) REFUSE(\"a record of the page points", "if (false) REFUSE(\"a record of the page points"]
+// mutant: ["unmapped record kept", "if (x < 0) REFUSE(\"lot %llX: a record of the page points", "if (false) REFUSE(\"lot %llX: a record of the page points"]
 // mutant: ["key tables disagree accepted", "if (!ok) REFUSE(\"key tables of lot", "if (false) REFUSE(\"key tables of lot"]
 // mutant: ["no verify after the write", "if (code == SM_OK) if (const char* bad = SaveMergeVerify(job))", "if (false) if (const char* bad = SaveMergeVerify(job))"]
 // mutant: ["household lot read as a bad line", "else if (!strncmp(s, \"lot \", 4)) REFUSE(\"job: only npc lots are ever merged\");", ""]
 // mutant: ["Sim or household record merged", "for (auto s : NEVER) if (g(s)) REFUSE", "for (auto s : NEVER) if (g(s) && false) REFUSE"]
+// mutant: ["map to a record that is not an object accepted", "if (hd[0] != Object || c >= B.nc", "if (c >= B.nc"]
+// mutant: ["map to a record of another class accepted", "|| !is(B.c[c], m.cn)) REFUSE", ") REFUSE"]
+// mutant: ["save record named by two tokens of a lot accepted", "if (x.save == y.save && x.lot == y.lot) REFUSE", "if (x.save == y.save && x.lot == y.lot && false) REFUSE"]
+// mutant: ["token mapped twice accepted", "if (x.page == y.page && x.lot == y.lot) REFUSE", "if (x.page == y.page && x.lot == y.lot && false) REFUSE"]
+// mutant: ["map line without its class accepted", "if (!*cn || strchr(cn, ' ')) REFUSE", "if (false) REFUSE"]
 
 namespace {
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned u32; typedef unsigned long long u64;
@@ -178,19 +186,28 @@ void objsTables(const u8* offs, const u8* ct, Objs& S, Arena& A) {
 }
 
 // ---- job
-struct Map { u32 page, save; };
+#ifdef SAVEMERGE_TEST
+bool mapChecks() { return !g_smMapChecksOff; }  // off only to feed the verifier a file the writer would refuse
+#else
+bool mapChecks() { return true; }
+#endif
+struct Map { u32 page, save, lot; const char* cn; };  // cn: the class the map line names, inside the job text
 struct Lot { u64 id; wchar_t* page; Map* m; u32 nm, firstNew, kept; u32 cand[1], candAt[1]; int nc; u8 got[1][13]; int group; };
 struct Add { u32 at, tn, len; };
+const Map* g_sortMaps;
+int cmp(u32 a, u32 b) { return a != b ? (a < b ? -1 : 1) : 0; }
+int byToken(const void* a, const void* b) { const Map &x = g_sortMaps[*(const u32*)a], &y = g_sortMaps[*(const u32*)b]; return x.lot != y.lot ? cmp(x.lot, y.lot) : cmp(x.page, y.page); }
+int byRecord(const void* a, const void* b) { const Map &x = g_sortMaps[*(const u32*)a], &y = g_sortMaps[*(const u32*)b]; return x.save != y.save ? cmp(x.save, y.save) : cmp(x.lot, y.lot); }
 
 struct Merge {
     Arena A; File in; HANDLE out, sp; u64 wpos; u8 *wb, *ib, *ring, *sb; u32 wn, sbN, spFirst, spCount; volatile long* cancel;
     wchar_t *work, *outPath; bool made;
-    Lot* lots; u32 nLots;
+    Lot* lots; u32 nLots; Map* mapAll; u32 nMap, *ord, nOrd, mc;  // ord: the maps by (save record, lot), nOrd of them; mc: CopySink's place
     Pkg base; Objs B; Entry* ix; u32 nIx; u32 objsAt;
     u32* newOff; u32 nNew; u8* newCls; u32 newClsN; Add* add; u32 nAdd; u8* newKeys; u32 nNewKeys;
     u8* rec;
     int tscRec; u32 tscAt, tscGot; u8* tscBuf; int saveFree;  // the save's TaskStateCollection: record, body start, first bytes; first free entry
-    Merge() : out(INVALID_HANDLE_VALUE), sp(INVALID_HANDLE_VALUE), wpos(0), sb(0), wn(0), sbN(0), spFirst(0), spCount(0), outPath(0), made(false), nLots(0), nIx(0), nNew(0), newClsN(0), nAdd(0), nNewKeys(0), tscRec(-1), tscAt(0), tscGot(0), tscBuf(0), saveFree(-1) {}
+    Merge() : out(INVALID_HANDLE_VALUE), sp(INVALID_HANDLE_VALUE), wpos(0), sb(0), wn(0), sbN(0), spFirst(0), spCount(0), outPath(0), made(false), nLots(0), mapAll(0), nMap(0), ord(0), nOrd(0), mc(0), nIx(0), nNew(0), newClsN(0), nAdd(0), nNewKeys(0), tscRec(-1), tscAt(0), tscGot(0), tscBuf(0), saveFree(-1) {}
     ~Merge() { if (out != INVALID_HANDLE_VALUE) CloseHandle(out); if (sp != INVALID_HANDLE_VALUE) CloseHandle(sp); }
     Merge(const Merge&) = delete; Merge& operator=(const Merge&) = delete;
     void poll() { if (cancel && *cancel) FAILED_("cancelled"); }
@@ -288,6 +305,7 @@ struct Merge {
     }
 
     void readJob(const wchar_t* path);
+    void mapCheck(u32 ri, const u8* hd);
     void readBase();
     u8* page(Lot& L, File& f, Pkg& k, Objs& S, int*& newRec);
     void records(Lot& L);
@@ -311,8 +329,8 @@ enum { Null, Ref, Bool, Byte, Char, DateTime, Decimal, Double, I16, I32, I64, I8
 const signed char SIZE_[16] = {0, -1, 1, 1, -1, 8, 16, 8, 2, 4, 8, 1, 4, 2, 4, 8};
 
 struct Reloc {
-    Merge& M; Objs& S; const u8* o; const int* newRec; int* keyMap; u8* w; u32 p, end, cp, wn; bool dry;
-    Reloc(Merge& m, Objs& s, const u8* b, const int* nr, int* km, u8* buf) : M(m), S(s), o(b), newRec(nr), keyMap(km), w(buf), p(0), end(0), cp(0), wn(0), dry(false) {}
+    Merge& M; Objs& S; const u8* o; const int* newRec; int* keyMap; u8* w; u32 p, end, cp, wn; bool dry; u64 lot;
+    Reloc(Merge& m, Objs& s, const u8* b, const int* nr, int* km, u8* buf, u64 id) : M(m), S(s), o(b), newRec(nr), keyMap(km), w(buf), p(0), end(0), cp(0), wn(0), dry(false), lot(id) {}
     Reloc& operator=(const Reloc&) = delete;
     void need(u32 k) { if (p > end || k > end - p) throw Bad{"overrun"}; }
     void raw(u32 to) { u32 k = to - cp; if (k > RECBUF - wn) REFUSE("record too big"); memcpy(w + wn, o + cp, k); wn += k; cp = to; }
@@ -333,7 +351,7 @@ struct Reloc {
     Cls& cls(u32 v) { if (v >= S.nc) throw Bad{"class range"}; return S.c[v]; }
     u32 ref() {
         u32 v = i32(); if (v > S.n) throw Bad{"ref range"};
-        if (!dry && v) { int x = newRec[v - 1]; if (x < 0) REFUSE("a record of the page points at a dropped or unmapped record %u", v - 1); emit32((u32)x + 1); }
+        if (!dry && v) { int x = newRec[v - 1]; if (x < 0) REFUSE("lot %llX: a record of the page points at a dropped or unmapped record %u (a token with no map line)", lot, v - 1); emit32((u32)x + 1); }
         return v;
     }
     Cls& cls32() { u32 v = i32(); Cls& c = cls(v); if (!dry) emit32((u32)M.mapClass(c)); return c; }
@@ -464,21 +482,21 @@ struct Reloc {
 u8* Merge::page(Lot& L, File& f, Pkg& k, Objs& S, int*& newRec) {
     Page pg = pageOpen(f, A, L, k); u8* b = load(f, *pg.objs);
     objsHead(b, pg.objs->mem, S); objsTables(b + S.off, b + S.ct, S, A);
-    newRec = A.of<int>(S.n); u32 next = L.firstNew;
+    newRec = A.of<int>(S.n); u32 next = L.firstNew; const bool checks = mapChecks();
     for (u32 i = 0; i < S.n; i++) {
         u32 a = rd(S.offs + 4 * i); newRec[i] = -1;
         if (b[a] == External) {
             u32 q = a + 1, v = 0; u8 c = 128;
             while (c & 128 && q < S.off) c = b[q++], v = v << 7 | (c & 127);
             if (v >= S.nc || S.c[v].nmN < 7 || memcmp(S.c[v].nm + S.c[v].nmN - 7, "RcToken", 7)) REFUSE("page record %u is an unknown external", i);
-            for (u32 j = 0; j < L.nm; j++) if (L.m[j].page == i) { if (newRec[i] >= 0) REFUSE("token %u mapped twice", i); newRec[i] = (int)L.m[j].save; }
+            for (u32 j = 0; j < L.nm; j++) if (L.m[j].page == i) newRec[i] = (int)L.m[j].save;  // one line a token: readBase
             continue;
         }
         if (b[a] == Object && a + 5 <= S.off && rd(b + a + 1) < S.nc && is(S.c[rd(b + a + 1)], "ScriptCore.TaskStateCollection")) continue;
         newRec[i] = (int)next++;
     }
     L.kept = next - L.firstNew;
-    for (u32 j = 0; j < L.nm; j++) if (L.m[j].page >= S.n || b[rd(S.offs + 4 * L.m[j].page)] != External) REFUSE("map names record %u, not a token of lot %llX", L.m[j].page, L.id);
+    for (u32 j = 0; j < L.nm && checks; j++) if (L.m[j].page >= S.n || b[rd(S.offs + 4 * L.m[j].page)] != External) REFUSE("map names record %u, not a token of lot %llX", L.m[j].page, L.id);
     return b;
 }
 
@@ -487,7 +505,7 @@ void Merge::records(Lot& L) {
     const u8* o = page(L, f, k, S, nr);
     if (L.kept > NEW_RECORDS - nNew) REFUSE("too many new records");
     int* km = A.of<int>(S.nk); memset(km, 0xFF, 4 * S.nk);
-    Reloc r(*this, S, o, nr, km, rec);
+    Reloc r(*this, S, o, nr, km, rec, L.id);
     for (u32 i = 0; i < S.n; i++) {
         if (nr[i] < (int)L.firstNew) continue;  // dropped, or a token (live records are below B.n)
         u32 n = r.record(i); newOff[nNew++] = (u32)wpos - objsAt; put(rec, n);
@@ -637,6 +655,7 @@ struct CopySink : Sink {  // records straight to the output; keeps the first byt
             u32 a = M.saveOff(ri); if (a >= e) break;
             for (u32 x = 0; x < 5; x++) if (a + x >= at && a + x < e) hd[x] = p[a + x - at];
             if (a + 5 > e) break;
+            M.mapCheck(ri, hd);
             if (hd[0] != Object || rd(hd + 1) != tsc) continue;
             if (M.tscRec >= 0) REFUSE("the save has two task lists");
             M.tscRec = (int)ri; M.tscAt = a + 5; tscEnd = ri + 1 < M.B.n ? M.saveOff(ri + 1) : M.B.off;
@@ -647,6 +666,14 @@ struct CopySink : Sink {  // records straight to the output; keeps the first byt
         at = e;
     }
 };
+// The save records the maps name, as they stream by: each must be an object record of the class its map line names. EA's own entry
+// for an object listed twice is a reference record (docs/handoff/save-merge-re-1222.md B1), an object that threw an empty record.
+void Merge::mapCheck(u32 ri, const u8* hd) {
+    for (; mc < nOrd && mapAll[ord[mc]].save == ri; mc++) {
+        const Map& m = mapAll[ord[mc]]; u32 c = rd(hd + 1);
+        if (hd[0] != Object || c >= B.nc || !is(B.c[c], m.cn)) REFUSE("lot %llX: map names save record %u, which is not an object of class %s", lots[m.lot].id, ri, m.cn);
+    }
+}
 Entry* must(Entry* e, const char* what) { if (!e) REFUSE("the save has no %s", what); return e; }
 
 void Merge::readBase() {
@@ -656,13 +683,25 @@ void Merge::readBase() {
     spillEnd(); objsTables(0, t.tail, B, A);
     for (u32 i = 0; i < nLots; i++) {
         Lot& L = lots[i];
-        for (u32 j = 0; j < L.nm; j++) if (L.m[j].save >= B.n) REFUSE("map names save record %u of %u", L.m[j].save, B.n);
+        for (u32 j = 0; j < L.nm && mapChecks(); j++) if (L.m[j].save >= B.n) REFUSE("lot %llX: map names save record %u of %u", L.id, L.m[j].save, B.n);
         u32 mark = A.n; Entry* e = must(find(base, T_LOT, 0, L.id), "record for a lot of the job"); u8* r = load(in, *e);
         // an empty record; its group must be a ScriptObjectGroup holding this lot's id (run(), after the records were streamed)
         LotLay Y = lotLayout(r, e->mem, L.id);
         if (Y.count || Y.end != Y.objs || rd(r + Y.group) >= B.n) REFUSE("lot %llX is not empty in the save", L.id);
         L.cand[0] = rd(r + Y.group); L.nc = 1;
         A.n = mark;
+    }
+    if (!mapChecks()) return;
+    ord = A.of<u32>(nMap); nOrd = nMap; for (u32 i = 0; i < nMap; i++) ord[i] = i;
+    g_sortMaps = mapAll; qsort(ord, nOrd, sizeof *ord, byToken);
+    for (u32 i = 1; i < nOrd; i++) {
+        const Map &x = mapAll[ord[i - 1]], &y = mapAll[ord[i]];
+        if (x.page == y.page && x.lot == y.lot) REFUSE("lot %llX: token %u mapped twice", lots[x.lot].id, x.page);
+    }
+    qsort(ord, nOrd, sizeof *ord, byRecord);
+    for (u32 i = 1; i < nOrd; i++) {
+        const Map &x = mapAll[ord[i - 1]], &y = mapAll[ord[i]];
+        if (x.save == y.save && x.lot == y.lot) REFUSE("lot %llX: save record %u is named by two tokens", lots[x.lot].id, x.save);
     }
 }
 void Merge::readJob(const wchar_t* path) {
@@ -671,12 +710,12 @@ void Merge::readJob(const wchar_t* path) {
     auto wide = [&](const char* s) { int k = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, 0, 0); if (k < 2) REFUSE("job: bad path"); wchar_t* w = A.of<wchar_t>(k); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, k); return w; };
     u32 left = 0; for (u32 i = 0; i + 4 < n; i++) left += !memcmp(t + i, "map ", 4);
     if (left > MAX_MAP) REFUSE("job: too many maps");
-    lots = A.of<Lot>(MAX_LOTS); Map* maps = A.of<Map>(left); bool first = true, done = false; work = 0;
+    lots = A.of<Lot>(MAX_LOTS); Map* maps = A.of<Map>(left); mapAll = maps; bool first = true, done = false; work = 0;
     for (char *s = t, *nx; *s && !done; s = nx) {
         char* e = strchr(s, '\n'); nx = e ? e + 1 : s + strlen(s); if (e) *e = 0; else e = nx;
         if (e > s && e[-1] == '\r') e[-1] = 0;
         u64 id = 0; u32 a = 0, b = 0; int k = 0; Lot* L = nLots ? &lots[nLots - 1] : 0;
-        if (first) { if (strcmp(s, "savemerge 1")) REFUSE("job version"); first = false; }
+        if (first) { if (strcmp(s, "savemerge 2")) REFUSE("job version"); first = false; }
         else if (!strncmp(s, "work ", 5) && !work) work = wide(s + 5);
         else if (!strncmp(s, "out ", 4) && !outPath) outPath = wide(s + 4);
         else if (sscanf_s(s, "lot %llx npc %n", &id, &k) == 1 && k && s[k]) {
@@ -685,7 +724,10 @@ void Merge::readJob(const wchar_t* path) {
             L = &lots[nLots++]; memset(L, 0, sizeof *L); L->id = id; L->m = maps; L->page = wide(s + k);
         }
         else if (!strncmp(s, "lot ", 4)) REFUSE("job: only npc lots are ever merged");
-        else if (L && sscanf_s(s, "map %u %u%n", &a, &b, &k) == 2 && !s[k] && left) { Map& m = *maps++; left--; m.page = a; m.save = b; L->nm++; }
+        else if (L && sscanf_s(s, "map %u %u %n", &a, &b, &k) == 2 && k && left) {
+            const char* cn = s + k; if (!*cn || strchr(cn, ' ')) REFUSE("job: a map line without its class");
+            Map& m = *maps++; left--; m.page = a; m.save = b; m.lot = nLots - 1; m.cn = cn; L->nm++; nMap++;
+        }
         else if (!strcmp(s, "end")) done = true;
         else REFUSE("job: bad line");
     }
@@ -721,6 +763,7 @@ void Merge::run() {
     tscBuf = A.get(TSC_CAP);
     for (u32 i = 0; i < nLots; i++) for (int j = 0; j < lots[i].nc; j++) lots[i].candAt[j] = saveOff(lots[i].cand[j]);
     Entry* oe = find(base, T_OBJS, ANY, 0, true); CopySink cs(*this, tsc); stream(in, *oe, cs);
+    if (mc != nOrd) FAILED_("map check: %u of %u maps seen", mc, nOrd);
     if (tscRec >= 0) for (u32 i = 0; saveFree < 0 && i < tscGot / 4; i++) if (taskFree(tscBuf, tscGot, i)) saveFree = (int)i;
     for (u32 i = 0; i < nLots; i++) {
         Lot& L = lots[i]; L.group = -1;
@@ -751,7 +794,7 @@ void Merge::run() {
 }  // namespace
 
 #ifdef SAVEMERGE_TEST
-bool g_smNoLots = false;
+bool g_smNoLots = false, g_smMapChecksOff = false;
 long long g_smWriteBudget = -1, g_smKillAt = -1;
 #endif
 const char* SaveMergeWhy() { return g_why; }

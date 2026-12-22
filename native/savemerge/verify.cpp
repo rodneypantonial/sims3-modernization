@@ -49,6 +49,13 @@ namespace {
 // mutant: ["two objects on one script", "check(scripts.insert(v).second,", "check(true || scripts.insert(v).second,"]
 // mutant: ["lot object count unchecked", "check(o.at.size() == count &&", "check(true ||"]
 // mutant: ["kept resource not compared", "if (A.byte((uint64_t)x.at + i) != M.byte((uint64_t)y.at + i)) throw", "if (false) throw"]
+// mutant: ["page token mapped twice accepted", "check(j.token.insert({pg, to}).second,", "check(true,"]
+// mutant: ["save record mapped twice in a lot accepted", "check(j.live.insert(to).second,", "check(true || j.live.insert(to).second,"]
+// mutant: ["map outside the save accepted", "check(t.second < n0, \"a map names a record outside the save\")", "check(true, \"a map names a record outside the save\")"]
+// mutant: ["map to a record that is not an object of its class accepted", "check(M.byte(va) == 16 && M.word(va + 1) < S.nc && S.cls[M.word(va + 1)].name == l.cname.at(t.first),", "check(va || true,"]
+// mutant: ["map of a page record that is not a token accepted", "check(t.first < Q.n && P.byte(Q.off(t.first)) == 20,", "check(t.first < Q.n || true,"]
+// mutant: ["unmapped token accepted", "if (v && moved && !(*moved)[v - 1]) { if (trial) throw Misread(); throw Wrong", "if (false) { if (trial) throw Misread(); throw Wrong"]
+// mutant: ["job version unchecked", "check(l == \"savemerge 2\", \"job version\")", "check(true, \"job version\")"]
 using std::string; using std::vector;
 typedef vector<uint8_t> Bytes;
 struct Wrong { string what; };
@@ -127,7 +134,7 @@ struct Package {
     Key sole(uint32_t t) { Key k = {0, 0, 0}; int n = 0; for (auto& e : all) if (e.first.t == t) k = e.first, n++; check(n == 1, "not exactly one script state"); return k; }
 };
 
-struct JobLot { uint64_t id; std::wstring page; std::set<uint32_t> live; std::map<uint32_t, uint32_t> token; };
+struct JobLot { uint64_t id; std::wstring page; std::set<uint32_t> live; std::map<uint32_t, uint32_t> token; std::map<uint32_t, string> cname; };
 
 // ---- merged script state
 struct Class { string type, name; vector<string> args; string codes; bool listed; uint64_t sum; };
@@ -168,7 +175,7 @@ struct State {
         check(p == kt, "class table size");
     }
     // One appended record: it must end where the next begins, with every number in range.
-    Bytes rec; size_t at = 0; const JobLot* lot = nullptr; uint32_t lo = 0, hi = 0; bool loose = false;
+    Bytes rec; size_t at = 0; const JobLot* lot = nullptr; uint32_t lo = 0, hi = 0; bool loose = false, trial = false;  // trial: a reading pairs() may drop
     // A record's digest: its plain bytes, and for every number what it stands for (record of the merged file, class, key), so that
     // a page's record and its merged copy, walked one after the other, must give the same one.
     uint64_t dig = 0; const vector<uint32_t>* moved = nullptr;  // moved: page record -> merged record + 1, 0 = dropped
@@ -185,6 +192,8 @@ struct State {
         uint32_t v = u4(); if (v > n) throw Misread();
         // a lot's record may point at its own records and at the live records the job named, at nothing else
         if (v && !loose) check((v - 1 >= lo && v - 1 < hi) || lot->live.count(v - 1), "a merged record points outside its lot");
+        // a page record may point at a token only when the job maps it (the merge drops every other token)
+        if (v && moved && !(*moved)[v - 1]) { if (trial) throw Misread(); throw Wrong{"a page record points at a token the job does not map (unmapped)"}; }
         mix4(v && moved ? (*moved)[v - 1] : v); return v;
     }
     const Class& klass(uint32_t v) { if (v >= nc) throw Misread(); for (char b : cls[v].type) mix((uint8_t)b); return cls[v]; }
@@ -219,11 +228,11 @@ struct State {
     }
     void pairs(const Class& c, int depth) {
         if (c.args.size() != 2) throw Misread();
-        size_t s = at; bool was = loose; uint64_t d = dig;
+        size_t s = at; bool was = loose, wasTrial = trial; uint64_t d = dig;
         for (int way = 0; way < 4; way++) {
             try {
                 for (int pass = 0; pass < 2; pass++) {  // first loose: a wrong reading may hit any number; then for real
-                    loose = pass ? was : true; at = s; dig = d; uint32_t k = big(); mix4(k);
+                    loose = pass ? was : true; trial = pass ? wasTrial : true; at = s; dig = d; uint32_t k = big(); mix4(k);
                     for (; k; k--) for (int x = 0; x < 2; x++) {
                         int code = argument(c.args[x]);
                         if (way >> x & 1) { if (code != 1) throw Misread(); size_t q = at; if (number().type != c.args[x]) throw Misread(); at = q; code = 23; }
@@ -231,8 +240,8 @@ struct State {
                     }
                     if (at != rec.size()) throw Misread();
                 }
-                return;
-            } catch (Misread&) { loose = was; }
+                trial = wasTrial; return;
+            } catch (Misread&) { loose = was; trial = wasTrial; }
         }
         throw Misread();
     }
@@ -372,12 +381,20 @@ void verify(const wchar_t* job) {
         FILE* f = nullptr; check(!_wfopen_s(&f, job, L"rb") && f, "cannot open the job"); string all; char b[4096]; size_t k;
         while ((k = fread(b, 1, sizeof b, f)) > 0) all.append(b, k);
         fclose(f);
+        bool first = true;
         for (size_t s = 0; s < all.size();) {
             size_t e = std::min(all.find('\n', s), all.size()); string l = all.substr(s, e - s); s = e + 1; if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (first) { check(l == "savemerge 2", "job version"); first = false; continue; }
             if (l.rfind("work ", 0) == 0) work = wide(l.substr(5));
             if (l.rfind("out ", 0) == 0) out = wide(l.substr(4));
             if (l.rfind("lot ", 0) == 0) { size_t q = l.find(" npc "); check(q != string::npos, "job lot"); JobLot j; j.id = std::stoull(l.substr(4, q - 4), nullptr, 16); j.page = wide(l.substr(q + 5)); lots.push_back(j); }
-            if (l.rfind("map ", 0) == 0) { check(!lots.empty(), "job map"); uint32_t to = (uint32_t)std::stoul(l.substr(l.rfind(' '))); lots.back().live.insert(to); lots.back().token[(uint32_t)std::stoul(l.substr(4))] = to; }
+            if (l.rfind("map ", 0) == 0) {  // map <page token> <save record> <class>
+                check(!lots.empty(), "job map"); JobLot& j = lots.back(); size_t a = l.find(' ', 4), b = a == string::npos ? a : l.find(' ', a + 1);
+                check(b != string::npos && b + 1 < l.size() && l.find(' ', b + 1) == string::npos, "job map line");
+                uint32_t pg = (uint32_t)std::stoul(l.substr(4, a - 4)), to = (uint32_t)std::stoul(l.substr(a + 1, b - a - 1));
+                check(j.token.insert({pg, to}).second, "a page token mapped twice"); j.cname[pg] = l.substr(b + 1);
+                check(j.live.insert(to).second, "a save record mapped twice in one lot");
+            }
         }
     }
     const uint32_t OBJ = 0x06B981ED, LOT = 0x4D1A5589, KEYS = 0x05ED1226, KG = 0xF0B54D;
@@ -410,7 +427,15 @@ void verify(const wchar_t* job) {
         }
     });
     uint32_t nc0 = le(&h[8]); check(S.n >= n0 && S.nc >= nc0 && S.nk >= nk0 && S.ot >= o0 && le(&h[0]) == 1280, "the save's counts shrank");
-    S.classes(nc0); std::set<uint64_t> fresh; for (uint32_t i = nc0; i < S.nc; i++) fresh.insert(S.cls[i].sum);  // classes no page was seen to bring yet
+    S.classes(nc0);
+    // each map names a record of the save (kept as it was, compared above) that is an object of the class its line names: not the
+    // reference record EA appends for an object listed twice (docs/handoff/save-merge-re-1222.md B1), not an empty one, not another class
+    for (auto& l : lots) for (auto& t : l.token) {
+        check(t.second < n0, "a map names a record outside the save");
+        uint64_t va = (uint64_t)S.base + S.off(t.second);
+        check(M.byte(va) == 16 && M.word(va + 1) < S.nc && S.cls[M.word(va + 1)].name == l.cname.at(t.first), "a map names a save record that is not an object of its class");
+    }
+    std::set<uint64_t> fresh; for (uint32_t i = nc0; i < S.nc; i++) fresh.insert(S.cls[i].sum);  // classes no page was seen to bring yet
     // lots: one record each, objects once in the whole save, scripts inside the appended part
     vector<uint64_t> ids; std::set<uint32_t> scripts; vector<uint32_t> first; uint32_t nextRec = n0;
     for (auto& e : M.all) if (e.first.t == LOT) { Cursor r(M, e.second); lotRead(r, &ids); r.finish(); }
@@ -442,6 +467,7 @@ void verify(const wchar_t* job) {
                 moved[i] = ++nextRec;
             }
             S.hi = nextRec; check(S.hi <= S.n, "records are missing"); Q.moved = &moved;
+            for (auto& t : l.token) check(t.first < Q.n && P.byte(Q.off(t.first)) == 20, "a map names a page record that is not a token");
             for (uint32_t i = 0; i < Q.n; i++) if (P.byte(Q.off(i)) != 20 && moved[i]) { uint64_t want = Q.record(i); check(S.record(moved[i] - 1) == want, "a merged record differs from its page"); }
             Bytes().swap(P.held);
         }
