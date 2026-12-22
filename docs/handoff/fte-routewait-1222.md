@@ -26,3 +26,11 @@ Open:
 
 - `recloudtrigger`: exit 0. `frozenpageout`: exit 0 (core and wiring ok).
 - `recloud`: exit 1. Seen: `FAIL wiring: docs/399 S2 off path` (wants 10 `if (stepped` guards, CloudedRecloud.cs has 9). The same predicate is false on base 55e14c47b (9 there too), so not from this port. Output was cut to the last 8 matching lines: earlier failures and the route-wait mutant lines (first five added) were not seen. Rerun with the full output kept and compare with base.
+
+## Update 2026-12-22 (third agent)
+
+- `recloud` exit 0 after pinning 9 `if (stepped` guards (7452da07f replaced one with `RecloudSlicedWalk`).
+- EA builds registered and staged: `ts3fixes.package.fte-routewait-1222-ea169` (2dcf4e2cbbb7, refs-resolve 0/0/0/0), `ts3agent.package.fte-routewait-1222-ea169` (806eb3183624), lineage far-take-teen-elder-1221.
+- Queue `far-take-teen-elder-rerun3-1221` written, dry run exit 0 (1 WARN: farcensus regex over the check budget, older).
+- `register` auto-repinned the agent pin of the 1221, rerun1 and rerun2 queues; set back by hand (already run). A later `register` of this lineage may move them again.
+- Left: route-wait mutants (merger), Steam builds, slot script `ftrw-all.cjs` + `slots-graph-1222.cjs`, gate-check.
