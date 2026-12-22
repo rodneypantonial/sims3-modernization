@@ -273,8 +273,8 @@ namespace Ts3Fixes
 
         public static string BusyText(string names, bool intact)
         {
-            return names + " could not be repaired while carrying, riding or as your only selectable Sim, so the game was not saved. Nothing was removed. "
-                + "Let them finish (or select another Sim) and save again. " + (intact ? "Your previous save is intact." : "");
+            return names + " could not be repaired while carrying or riding, so the game was not saved. Nothing was removed. "
+                + "Let them finish and save again. " + (intact ? "Your previous save is intact." : "");
         }
 
         // left = belongings or a car that stayed on the body, "" = none

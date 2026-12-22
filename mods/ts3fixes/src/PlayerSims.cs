@@ -125,7 +125,7 @@ namespace Ts3Fixes
         static bool PlayerDescRead(SimDescription d)
         {
             if (d == null) return true;
-            Household h = d.Household, act = Household.ActiveHousehold;
+            Household h = d.Household, act = DsActive();
             Sim c = d.CreatedSim;
             return PlayerScopeCore.PlayerDesc(false, h == null, act == null, h == act, c != null && (c == PlumbBob.SelectedActor || c.IsSelectable));
         }

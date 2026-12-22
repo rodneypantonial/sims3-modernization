@@ -6,6 +6,7 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.DreamsAndPromises;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.EventSystem;
@@ -67,7 +68,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -402,7 +403,7 @@ namespace Ts3Fixes
             try { return DsScope(d); }
             catch (Exception) { return true; }   // unreadable = unknown scope = household
         }
-        static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }   // throws when unreadable
+        static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }   // throws when unreadable
         // our fade still runs: its destroy alarm would go into the file and take the Sim after the load
         static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
@@ -516,6 +517,46 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("desimsave: short bed back threw " + x.GetType().Name + " sim=" + DsName(d)); }
         }
         static int sDsShortNamed;
+        // ForceSelectActor(null) makes ActiveHousehold null. The household it was stays the answer (DsActive) until someone of it is
+        // selected again; sDsReselect = the Sim that was selected. Both outlive a failed rebuild in a one-Sim household
+        static Household sDsDeselected;
+        static SimDescription sDsReselect;
+        static Household DsActive() { return Household.ActiveHousehold ?? sDsDeselected; }
+        // wishes live on the body: exported before the drop, set up again on the next one
+        static readonly Dictionary<ulong, bool> sDsWishes = new Dictionary<ulong, bool>();
+        static bool DsDeselect(SimDescription d)
+        {
+            sDsDeselected = DsActive();
+            sDsReselect = d;
+            PlumbBob.ForceSelectActor(null);
+            return PlumbBob.SelectedActor == null;
+        }
+        // EA's force select returns true even after a swallowed exception: the answer is what is selected now
+        static bool DsSelect(Sim s)
+        {
+            try { if (s == null || s.HasBeenDestroyed) return false; PlumbBob.ForceSelectActor(s); return PlumbBob.SelectedActor == s; }
+            catch (Exception x) { ShortcutLog("desimsave: select threw " + x.GetType().Name); return false; }
+        }
+        static void DsReselect(SimDescription d)
+        {
+            bool ok = DsHasSim(d) && DsSelect(d.CreatedSim);
+            if (!ok && sDsDeselected != null)
+                try { foreach (Sim o in sDsDeselected.Sims) if (ok = DsSelect(o)) break; }
+                catch (Exception x) { ShortcutLog("desimsave: reselect threw " + x.GetType().Name); }
+            if (ok) { sDsDeselected = null; sDsReselect = null; }
+            else ShortcutLog("desimsave: nobody could be selected sim=" + DsName(d));
+        }
+        static void DsWishesBack(SimDescription d)
+        {
+            if (!sDsWishes.ContainsKey(d.SimDescriptionId) || !DsHasSim(d)) return;
+            Sim s = d.CreatedSim;
+            try { s.NullDnPManager(); s.SetUpDnPManagerFromExport(); sDsWishes.Remove(d.SimDescriptionId); }
+            catch (Exception x)
+            {
+                ShortcutLog("desimsave: wishes back threw " + x.GetType().Name + " sim=" + DsName(d));
+                try { s.NullDnPManager(); } catch (Exception) { }   // EA then makes a fresh one
+            }
+        }
         static void DsShortSave(ref string names)
         {
             sDsShortBusy = false;
@@ -574,15 +615,8 @@ namespace Ts3Fixes
                         if (ClearNpcCore.Holds(delegate { return s.Parent != null; }, "parent", threw)
                             || ClearNpcCore.Holds(delegate { return s.Posture is Sims3.Gameplay.ActorSystems.SimCarryingObjectPosture; }, "posture", threw)
                             || ClearNpcCore.Holds(delegate { foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (o.Parent == s) return true; return false; }, "riders", threw)) return false;
-                        if (PlumbBob.SelectedActor != s) return true;
-                        selected = true;
-                        foreach (Sim o in Household.ActiveHousehold.Sims)   // never without a selected Sim: no other one, the body stays
-                        {
-                            if (o == s) continue;
-                            PlumbBob.SelectActor(o);
-                            if (PlumbBob.SelectedActor == o) return true;
-                        }
-                        return false;
+                        selected = PlumbBob.SelectedActor == s;
+                        return true;
                     },
                     delegate
                     {
@@ -600,7 +634,7 @@ namespace Ts3Fixes
                                     if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) left.Add(DsItemName(o));
                             return left.Count > 0;
                         }, "items", threw);
-                        if (left.Count == 0) return true;
+                        if (left.Count == 0) return !selected || DsDeselect(d);   // last: nothing but the drop and the rebuild follows
                         string what = DsName(d) + ": " + string.Join(", ", left.ToArray());
                         sDsShortLeft += (sDsShortLeft.Length > 0 ? "; " : "") + what;
                         ShortcutLog("desimsave: short body keeps " + what);
@@ -611,6 +645,8 @@ namespace Ts3Fixes
                     {
                         DsClaim(d, null);   // a failed rebuild stays ours: made again later
                         DsBedsOff(s);
+                        try { if (s != null && s.DreamsAndPromisesManager != null) { d.DnPExportData = new DnPExportData(d); sDsWishes[d.SimDescriptionId] = true; } }
+                        catch (Exception x) { ShortcutLog("desimsave: wishes of " + DsName(d) + " " + x.GetType().Name); }
                         DsDropBody(d);
                         sDsShort[d] = null;
                         FcBodyDropped(d);
@@ -619,7 +655,12 @@ namespace Ts3Fixes
                     delegate { return DsRepair(d, at, haveAt); },   // recreate inside, when the repair fails
                     threw);
             }
-            finally { if (selected && DsHasSim(d)) PlumbBob.SelectActor(d.CreatedSim); }
+            finally
+            {
+                // the new body, or the old one when it was kept; also a Sim still waiting from an earlier failed rebuild
+                if (sDsReselect == d) DsReselect(d);
+                DsWishesBack(d);
+            }
         }
 
         static string DsItemName(Sims3.Gameplay.Interfaces.IGameObject o)
@@ -664,7 +705,7 @@ namespace Ts3Fixes
                     {
                         bool ready = false, kept = false;
                         Sim made = null;
-                        try { ready = aside(); if (ready) made = d.Instantiate(at); }
+                        try { ready = aside(); if (ready) made = d.Instantiate(at, sDsDeselected == null); }
                         finally { kept = keep(); }   // before the body is judged
                         return ready && kept ? made : null;
                     });
@@ -833,7 +874,7 @@ namespace Ts3Fixes
                     if (!haveAt)
                     {   // no spawn spot: by the lot corners of its home, else of the active home; never on a clouded lot
                         Lot lot = DsHome(d);
-                        if (lot == null || CbOut(lot)) lot = Household.ActiveHousehold == null ? null : Household.ActiveHousehold.LotHome;
+                        if (lot == null || CbOut(lot)) lot = DsActive() == null ? null : DsActive().LotHome;
                         if (lot == null || CbOut(lot)) return false;
                         at = Service.GetPositionNearLotCorners(lot);
                         haveAt = true;
@@ -849,12 +890,12 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("desimsave: old body cleanup threw " + x.GetType().Name + " sim=" + DsName(d)); }
                         d.CreatedSim = null;
                     }
-                    if (DsBuild(d, "repair", at, delegate { return d.Instantiate(at); })) return true;
+                    if (DsBuild(d, "repair", at, delegate { return d.Instantiate(at, sDsDeselected == null); })) return true;
                     // EA destroys the new Sim when the visible outfit is invalid: build in another valid one. The description is not changed
                     foreach (ResourceKey key in DsOtherOutfits(d))
                     {
                         ResourceKey k = key;
-                        if (!DsBuild(d, "repair outfit", at, delegate { return d.Instantiate(at, k); })) continue;
+                        if (!DsBuild(d, "repair outfit", at, delegate { return d.Instantiate(at, k, sDsDeselected == null); })) continue;
                         what += " outfit";
                         return true;
                     }

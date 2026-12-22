@@ -313,3 +313,17 @@ Left, nothing edited:
 - Pregnant recreate keeps the maternity map: `DsOutfitPart.Aside` replaces `sCtMaternity` with an empty map; replace it only when null/unreadable, and check `AddOutfit` does not write borrowed outfits into it when `IsUsingMaternityOutfits`.
 - Pet outfit: open, Rodney undecided.
 - Then build-fixes, build registration, selftest-all (no edits while it runs).
+
+## Handoff 2026-12-22 (agent: one-Sim household, context cap)
+
+Done (one commit): the one-Sim household item. `DsDeselect` is the last step of keep, `DsReselect` checks the pick (new or old body, else another of the stored household), `DsActive()` = `ActiveHousehold ?? sDsDeselected` in `DsScope`, `PlayerDescRead` and the repair spot fallback, no starter items while deselected, wishes exported and set up again, BusyText shortened. Managed build passes; clearnpc 70/70 shape, 45/45 mutants. No game run.
+
+- Correction: `PlayerDescRead` did not read the household as NPC with no active household (`PlayerScopeCore.PlayerDesc` returns true when activeNull). `DsScope` did (`UD.SaveScope`).
+- Limit: the old body can be kept and reselected only up to the drop. A rebuild that fails after the drop (two bodies at once are ruled out) leaves no old body: another household member is selected, in a one-Sim household nobody is; the save is refused, the stored household stays the answer and the next save tries again.
+- Not covered: opportunities. Live only: HUD, camera, pending-destruction callback timing.
+
+Left:
+- Pregnant recreate keeps the maternity map: `DsOutfitPart.Aside` replaces `sCtMaternity` with an empty map; replace it only when null/unreadable, check `AddOutfit` does not write borrowed outfits into it when `IsUsingMaternityOutfits`; selftest case.
+- Register `fixes.lostsim-recreate-1222` from the final head (`tools/builds.ts`; row lacks `tuningDigest`). Build: `TS3_REF_DIR=<main>/game-copy/assemblies node tools/setup/build-fixes.ts`.
+- Full `node tools/selftest-all.ts`, no file edits while it runs; gate-check.
+- Pet outfit: open, Rodney undecided.
