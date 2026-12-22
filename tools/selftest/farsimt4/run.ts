@@ -37,6 +37,8 @@ for (const [src, part] of [[lost, 'DsClaim(d, null);'], [lost, 'r.Lost = true;']
 if (t4.split('DsClaim(d, null);').length !== 2) { console.error('FAIL farsimt4: one claim site in FarSimT4.cs (Ft4Ops.Lost)'); process.exit(1); }
 // A demote that threw (rules: DemoteThrew in the core test): the game side asks whether the Sim goes, then gives back through UdUndo.
 if (!/bool going = d\.CreatedSim != s \|\| DsDoomed\(d\);[\s\S]*?if \(sFt4\.DemoteThrew\(id, going, sFt4Ops\)\)[^\n]*\n\s*\{\n\s*sUdFading\[s\] = [^\n]*\n\s*UdUndo\(s, "demote threw "/.test(t4)) { console.error('FAIL farsimt4: Ft4Demote catch must undo a demote whose Sim stays'); process.exit(1); }
+// The Sim a demote destroyed keeps CreatedSim until the next script tick: the core's Going rule needs DsDoomed, and the demote itself wakes nothing.
+if (!/public bool Going\(ulong id\) \{[^\n]*&& DsDoomed\(d\); \}/.test(t4) || t4.slice(t4.indexOf('static void Ft4Demote('), t4.indexOf('static void Ft4Counters(')).includes('Ft4Wake(')) { console.error('FAIL farsimt4: a wake in the tick of the demote must keep the record'); process.exit(1); }
 // K4 rest (docs/handoff/cand-review-1213.md): the approach wake rebuilt a record of an evicted household (a take, or a placeholder
 // between two flushes). The frame drops such records first, once a second; a take is evicted only when its household is in the bin.
 for (const part of ['if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }', '|| d == null || !Ft4Evicted(d)) return false;',

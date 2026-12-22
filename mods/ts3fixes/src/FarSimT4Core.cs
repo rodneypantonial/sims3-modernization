@@ -59,6 +59,7 @@ namespace Ts3Fixes
         public interface IOps
         {
             bool HasSim(ulong id);          // the description has a Sim object (any path)
+            bool Going(ulong id);           // that Sim is destroyed, but EA's Dispose (it ends HasSim) runs only in the next script tick
             bool Rebuild(ulong id);         // EA's Placeholder.Rematerialize (or Instantiate at the spot); true: a Sim exists after
             void Lost(ulong id);            // no Sim after the rebuild; called before Forget, while the refs still say who and where
             void Forget(ulong id);          // the record left the table: drop the game-side refs, destroy a placeholder object left
@@ -89,6 +90,7 @@ namespace Ts3Fixes
         public int Wake(ulong id, int kind, IOps ops)
         {
             if (!mPh.ContainsKey(id)) return 0;
+            if (ops.Going(id)) return 0;   // the Sim our demote just destroyed, not another path's: still held, a later wake makes the new one
             if (ops.HasSim(id)) { Built(id, ops); return 0; }
             bool ok;
             try { ok = ops.Rebuild(id); } catch (Exception) { ok = false; Errors++; }

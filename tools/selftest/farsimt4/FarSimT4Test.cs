@@ -19,6 +19,8 @@ static class FarSimT4Test
         public bool Broken, Lie;   // Lie: Rebuild reports success but no Sim appears
         public int Rebuilds;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
+        public ulong Doomed;   // destroyed, EA's Dispose not run yet: HasSim still answers true
+        public bool Going(ulong id) { return id == Doomed; }
         public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); return !Broken; }
         public readonly List<ulong> Claimed = new List<ulong>();
         public bool LostThrows, LostLate;   // LostLate: a claim after Forget, when the game side has no description any more
@@ -138,6 +140,16 @@ static class FarSimT4Test
             Check(!td.DemoteThrew(43, true, od) && td.Has(43) && !od.Forgot.Contains(43), "demote threw after the destroy: still held, refs kept");
             od.Sims.Remove(43);
             Check(td.Wake(43, C.KNear, od) == 1 && td.Errors == 3 && td.Conflicts == 0, "demote threw after the destroy: a later wake makes the Sim");
+        }
+
+        // a wake or a flush in the tick of the demote: the destroyed Sim still counts as a Sim, the record must not end on it
+        {
+            C tg = new C(); Ops og = new Ops();
+            og.Sims.Add(51); og.Doomed = 51;
+            tg.Held(51, 0);
+            Check(tg.Wake(51, C.KScope, og) == 0 && tg.Flush(og, false) == 0 && tg.Has(51) && tg.Foreign == 0 && og.Forgot.Count == 0 && og.Rebuilds == 0, "wake right after the destroy: still held, refs kept, no rebuild");
+            og.Sims.Remove(51); og.Doomed = 0;   // EA's Dispose ran
+            Check(tg.Wake(51, C.KNear, og) == 1 && og.HasSim(51) && tg.Conflicts == 0, "a wake after EA's Dispose makes the Sim");
         }
 
         // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten

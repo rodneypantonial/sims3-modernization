@@ -71,6 +71,7 @@ namespace Ts3Fixes
         sealed class Ft4Ops : T4.IOps
         {
             public bool HasSim(ulong id) { SimDescription d; return sFt4Desc.TryGetValue(id, out d) && d != null && d.CreatedSim != null; }
+            public bool Going(ulong id) { SimDescription d; return sFt4Desc.TryGetValue(id, out d) && d != null && DsDoomed(d); }
             public bool Rebuild(ulong id)
             {
                 // Kept synchronous (sNoYield, RouteBackoff.cs): the rebuild creates the Sim, then EA's safe-spot test plans routes
@@ -369,7 +370,7 @@ namespace Ts3Fixes
                 s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
-                if (p.LotCurrent != d.LotHome) { sFt4OffHome++; Ft4Wake(d, T4.KScope); }  // P3 broken: rebuilt at once (must be 0)
+                if (p.LotCurrent != d.LotHome) sFt4OffHome++;  // P3 broken (must be 0): stays held like any other; a wake here still sees the Sim just destroyed
             }
             catch (Exception e)
             {

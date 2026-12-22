@@ -32,7 +32,7 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
 - A description with no home: UdReinstateLater ignores it and DsDecide answers "odd", so that save is not refused. Decide it.
 - Forget also drops the reserved car when there is no Sim (sFt4Car removed, nobody gets it). Same today in Ft4Wake.
 - Test: FarSimT4Test.cs Ops needs Lost; with Broken, Flush must call Lost once per id, before Forget, and serve later ids. Pin
-  in farsimt4/run.ts that Ft4Ops.Lost has both calls. Check for other IOps implementers (only the test one is known).
+  in farsimt4/run.ts that Ft4Ops.Lost has both calls. IOps implementers: Ft4Ops, FarSimT4Test.cs, FarSimBuffsTest.cs.
 
 ## 2. FarCareer.cs FcReattach / FcTick
 - Line 285 removes sFc, sFcDesc and sFcJob; 295 puts back sFc only. A throw in FcSettle or FcPayOut skips 303. The next FcTick
@@ -96,8 +96,14 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
 - Wider b, other than planned: no claim. When the Sim goes anyway (`DsDoomed`, or CreatedSim already changed) the record stays held, as after
   a normal demote. Ending it would give the car to the Sim that is going, and EA parks or sells it then.
 - Not given back: bed ownership and the references DhScrub cleared (as in `UdUndo`).
-- Open, not touched: the "P3 broken" line (`p.LotCurrent != d.LotHome`) calls `Ft4Wake` right after `s.Destroy()`. If CreatedSim is still set,
-  that wake counts the Sim as built by another path and forgets it: no Sim, no claim, car on the Sim that goes. [inferred, read; must be 0]
+- The "P3 broken" line (`p.LotCurrent != d.LotHome`), confirmed and fixed 2026-12-22. EA's `Sim.Destroy` does not touch CreatedSim; `Sim.Dispose`
+  clears it, and that runs in the next script tick [verified, decompiled; V-631-10]. So the `Ft4Wake` right after `s.Destroy()` got true from
+  `HasSim`, and `Built` ended the record: no Sim, no claim, car on the Sim that goes. Fix: `IOps.Going` (`DsDoomed`), and `T4.Wake` keeps the
+  record while it is true. This also covers a flush or another wake in the same tick. The wake on that line is gone.
+- Changed by it: a Sim whose placeholder is not on its home lot is no longer meant to be rebuilt at once. It stays held and wakes like any other
+  (approach, alarm, story, save); `sFt4OffHome` still counts it and must be 0. That the line is ever reached is not seen in a log.
+- Open: a save in the very tick of a demote. The record is kept now, but the drain in DsBeforeSave waits only for Sims in `sDs`, so that save
+  may be refused by name where the Sim was lost without a word before [inferred, read].
 
 ## 6. FarSimT4.cs Ft4Frame 234-299
 - One try covers both loops, so an id that always throws stops every later wake and demote. Catch per id in the wake loop (247) and

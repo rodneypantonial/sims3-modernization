@@ -16,6 +16,7 @@ static class FarSimBuffsTest
         public List<string> Back = new List<string>();
         public float Now; public bool BuildOk = true;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
+        public bool Going(ulong id) { return false; }
         public bool Rebuild(ulong id) { if (BuildOk) Sims.Add(id); return BuildOk; }
         public void Lost(ulong id) { }
         public void Forget(ulong id)
