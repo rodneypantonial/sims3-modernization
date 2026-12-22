@@ -481,3 +481,11 @@ Next, in order:
 - Failures: `slide-allon-pond` and `registry-compare-pond` (require regex `atlas:rebase Rd registry census` matches no format in the pinned build); `recskip-rec2-pickold` 2 rows (pin `game-copy/ts3native.asi.recskip-reconcile2-1220-ea169` not reachable from this worktree).
 - 129 untracked files left in the worktree (likely repin temp files, not checked, not committed).
 - Next: fix or keepPin those jobs, rerun the repin once, then Leg 28 steps 2 to 6.
+
+## Leg 30 (2026-12-22 about 22:20): side merges settled, queue dry runs reworked; gate not rerun, not landed
+
+- WARN `side` 5ca229c352: nothing lost. `git merge-tree --write-tree p1 p2` equals the commit except the added PLAN.md and docs/index.md lines (covers DesimSave.cs, FarSimT4*.cs; two merge bases explain the warning).
+- WARN `side` 961b81347c: p2 is one commit, 4993f45c84, already in p1 as aab64072c6 (same patch; only the builds.json row name differs, clouded-1207r1e vs r1f). Kept p1.
+- Queues: 18 old queues restored to master bytes. They fail dry run on their own audit rules (rewind, wait-progress, order, regex-cases, preflight), so they keep their old pins and LACK the fold fixes. That includes the 4 that had `"repin": false` (8371b09833); the next auto repin may refuse on them again. `rc-v034-smoke-1211` got `gateBranch`, `clouded-sweep-mv-gnome-1222` got `"repin": false` (run record); both dry runs rc=0 with those edits.
+- Incident 22:08-22:13: a review probe (`%TEMP%/rv1222-139392/probe.ts`) set `core.worktree` to its temp dir in the shared `.git/config` and staged its files into the MAIN index (2202 staged deletions, probe.ts added). Removed the key and ran `git reset` (index only) on main; copies in `IdeaProjects/_ts3-backup-1222/`. Find the writer before the next review. Check `git config --get core.worktree` is empty before any git work.
+- Next: full selftest on the new head, gate (`--base 3b752c3906 --full-timing`; no waiver mechanism for the `mutation` row was found in gate-check.ts, so report it, do not edit the gate), `ts3-rule-reviewer` on the final head for the delta since 83fe99dff8, then land (Leg 28 step 5). usage-cap is already merged (7915069050).

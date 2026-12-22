@@ -1,4 +1,5 @@
 {
+  "repin": false,
   "gateBranch": "bugfix/cl-gnome-state-1222",
   "note": "mv rerun of clouded-sweep-venues-hhaway-rerun2-1220: MISMATCH on lot 0x08F3004CBB58CD90 (state=differs n=4, only the pose EA re-rolls in MagicGnome.OnStartup). ts3fixes cl-gnome-state-1222 no longer captures those two fields; expect state=equal on that lot.",
   "rewind": "off",
