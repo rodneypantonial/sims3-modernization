@@ -452,6 +452,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/saveaudit/lib.ts': 'helper of tools/selftest/saveaudit/run.ts, which exercises it',
+  'tools/save-merge-real.ts': 'manual test of native/savemerge on a copy of a real save; needs a save file, nothing to assert offline',
   '.claude/hooks/rgb-off.ts': 'spawns the local AlienFX CLI and always exits 0; no logic to check',
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
   'tools/claude-clear-probe/driver/drive.ts': 'live driver of the auto-clear mod: needs a real claude session in a pseudo-console',
