@@ -92,8 +92,11 @@ export const latestInLine = (log: string, hex: string) => {
   return log.slice(out < 0 ? 0 : out).split(/\r?\n/).findLast(l => (l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)) || l.includes(`recloud in lot=0x${hex} `));
 };
 export const badLines = (log: string, hex: string) => log.split(/\r?\n/).filter(l => l.includes(`0x${hex}`) && BAD_RE.test(l));
-// "recloud in" PASS: census and pose equal, nothing nulled / dangling / unresolved / incomplete / no problem
-export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l);
+// GC-7 "state=differs ... [Stereo.mLastPlayedStation xN]": the stereo's last-station string, which EA's ToggleStereo / PickRandomStation rewrite when
+// the lot comes back and the stereo restarts (decompiled Stereo.cs; a random pick, not a time stamp). Only a group of nothing else is dropped.
+export const STEREO_STATE = /state=differs fields=\d+ n=\d+ \[Stereo\.mLastPlayedStation x\d+\]/g;
+// "recloud in" PASS: census and pose equal, no state=differs left (no state field: the check is off), nothing nulled / dangling / unresolved / incomplete / no problem
+export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l) && !/state=differs/.test(l.replace(STEREO_STATE, ''));
 // a re-cloud refusal by design (RecloudDecide, or the unit's pins: rabbit hole / urnstone, CloudedRecloud.cs) is a SKIP;
 // so are "a Sim refers to the lot" (RecloudDecide rule 11, e.g. a rabbit-hole lot a Sim works at) and the D7 desim keep
 // ("desim kept: keep <Sim>; ": a household / unknown-scope / role Sim holds the lot, UnloadDesim ClearArea). Transient
@@ -492,6 +495,10 @@ async function selfTest() {
   for (const bad of [rin.replace('census=equal', 'census=differs'), rin.replace('pose=equal', 'pose=differs'), rin + ' nulled=1 repaired=0 [x]', rin + ' Dangling=2', rin + ' walk-incomplete', rin + ' unresolved=1 first x', rin + ' problem: page-in rc -3'])
     assert.ok(!recloudInOk(bad), bad);
   assert.ok(recloudInOk(rin + ' differs 0 unresolved=0'));
+  // state field (CloudedRecloudState.cs RsStateIn): equal and a lone stereo station pass, any other loss fails; without the field rin passes above
+  for (const ok of [' state=equal fields=545', ' state=differs fields=892 n=3 [Stereo.mLastPlayedStation x3]']) assert.ok(recloudInOk(rin + ok), ok);
+  for (const bad of [' state=differs fields=892 n=5 [FirePit.mPlaced x5]', ' state=differs fields=892 n=4 [Stereo.mLastPlayedStation x3, FirePit.mPlaced x1]'])
+    assert.ok(!recloudInOk(rin + bad), bad);
   assert.deepEqual(badLines('clouded-ids: lot=0x00000000000000FF differs 0\ncloudedborn: differs lot=0x00000000000000FF rc=0', '00000000000000FF').length, 1);
   assert.deepEqual(fill({ a: ['x{hex}', 'y{lot}'], n: 3 }, '255', '00000000000000FF'), { a: ['x00000000000000FF', 'y255'], n: 3 });
   assert.ok(festivalRefused('recloud: recloud refused lot=0x7D6F001A00D62480: festival (markers=1 sub=kEP8_Festival)'));
@@ -840,6 +847,8 @@ if (process.argv.includes('--self-test') && import.meta.main) await selfTest(); 
 // mutant: ["lot id rounded","BigInt(id).toString(16)","Number(id).toString(16)"]
 // mutant: ["late page-in read as a result","l.includes(`cloudedborn: pagein lot=0x${hex} `) && !pageInLag(l)","l.includes(`cloudedborn: pagein lot=0x${hex} `)"]
 // mutant: ["pose differs passes","/census=equal/.test(l) && /pose=equal/.test(l) && !BAD_RE.test(l)","/census=equal/.test(l)"]
+// mutant: ["state differs passes"," && !/state=differs/.test(l.replace(STEREO_STATE, ''))",""]
+// mutant: ["stereo station fails","l.replace(STEREO_STATE, '')","l"]
 // mutant: ["page-in error code passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/census=equal\\b/.test(l)"]
 // mutant: ["page-in census passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/ rc=0 /.test(l)"]
 // mutant: ["permanent refusal retried","!refusedSkip(t) && /^recloud: recloud refused","/^recloud: recloud refused"]
