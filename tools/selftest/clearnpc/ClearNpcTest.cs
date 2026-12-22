@@ -139,6 +139,9 @@ static class ClearNpcTest
         Is("text: switch off, as it was", C.StayText("Ann", false), "These Sims could not be put back in the world: Ann. Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.");
         Is("text: a way out", C.StayText("Ann", true), C.StayText("Ann", false) + " If this keeps happening, quit without saving and load your previous save.");
 
+        Is("text: written anyway", C.WroteText("Ann Lee").Contains("without Ann Lee,") && C.WroteText("Ann Lee").Contains("load your previous save"), true);
+        Is("text: written anyway, name unreadable", C.WroteText("Ann, ?").Contains("without one or more Sims,"), true);
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };

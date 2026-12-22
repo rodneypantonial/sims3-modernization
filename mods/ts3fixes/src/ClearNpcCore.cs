@@ -219,6 +219,12 @@ namespace Ts3Fixes
             return n + " neighborhood Sims" + who + " could not be put back in the world. That is too many to remove safely, so nothing was saved and nobody was removed. "
                 + "Please quit without saving, then load your previous save.";
         }
+        // the copy-only save was written after all (another mod took the native save hook): the old save went to the game's own backup
+        public static string WroteText(string names)
+        {
+            return "The game wrote this save without " + (string.IsNullOrEmpty(names) || names.Contains("?") ? "one or more Sims" : names)
+                + ", who could not be put back in the world. Please do not save again: quit without saving and load your previous save or its backup copy.";
+        }
         public static string BrokenText()
         {
             return "Removing a neighborhood Sim that could not be read went wrong halfway, so the town can no longer be saved safely. Nothing was saved. Please quit without saving, then load your last save or its backup copy.";

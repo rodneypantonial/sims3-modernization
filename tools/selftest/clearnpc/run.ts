@@ -35,6 +35,7 @@ const shape: [string, boolean][] = [
   ['announced only after the dialog that says so was shown', /bool ask = sCn\.Broken == null && sHhbNames\.Length == 0 && sCnAsk;[^]*?bool shown = ModalDialog\.EnableModalDialogs;[^]*?SimpleMessageDialog\.Show\([^]*?: ask \? ClearNpcCore\.AskText\([^]*?if \(ask && shown\) sCn\.Tell\(\);[^]*?catch/.test(ds) && ds.split('sCn.Tell(').length === 2],
   ['over the cap: its own text, after the household one', cn.includes('sCnOver = lost.Count > CN.kMaxClear;') && /sHhbNames\.Length > 0 \? \([^;]*\) : sCnOver \? ClearNpcCore\.OverText\(sCn\.Lost, names\) : ask \?/.test(ds)],
   ['the default text offers the last save only with the switch', ds.includes(': ClearNpcCore.StayText(names, CnOn()), ModalDialog.PauseMode.PauseSimulator);')],
+  ['a copy-only save that was written tells the player', /if \(copy\)\s*\{\s*carried = 0;[^\n]*\n\s*if \(r == 0\) SgNotice\(ClearNpcCore\.WroteText\(noSim\)\);[^\n]*\n\s*if \(r != 0 && asked\) DsRefuse\(false, noSim\);/.test(sb)],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);
