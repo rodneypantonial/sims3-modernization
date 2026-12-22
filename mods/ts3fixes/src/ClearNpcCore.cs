@@ -114,6 +114,16 @@ namespace Ts3Fixes
         public const int kReOff = 0, kReWait = 1, kReFail = 2, kReDone = 3;
         // one build and its completeness test; calls aside before EA's build and keep after it. false from either = no body
         public delegate bool AttemptFn(RepairFn aside, RepairFn keep);
+        // the player is told what a rebuild changed (Rodney 2026-12-22), pets too. null = nothing did
+        // mutant: ["a lost job is not told","if (job) l.Add(","if (false) l.Add("]
+        public static string RecreatedText(string name, bool outfit, bool job, bool school)
+        {
+            System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
+            if (outfit) l.Add("their clothes changed");
+            if (job) l.Add("their job was lost");
+            if (school) l.Add("their school changed");
+            return l.Count == 0 ? null : name + " was broken and has been rebuilt: " + string.Join(", ", l.ToArray()) + ". The safety copy of your save has the old state.";
+        }
         // copy = the safety copy is confirmed; without it nothing is read or touched. lost = the parts whose default stays. A part that
         // cannot be read keeps its default before the body is judged, so nothing can fail after a body passed
         // mutant: ["the switch is ignored","if (!on) return kReOff;",""]

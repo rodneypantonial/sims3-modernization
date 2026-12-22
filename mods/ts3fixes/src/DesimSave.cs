@@ -588,9 +588,19 @@ namespace Ts3Fixes
                 catch (Exception x) { names = "?"; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
             }
         }
-        static bool DsShortLeft(SimDescription d)
+        static bool DsShortLeft(SimDescription d) { return DsShortGone(d) || sFt4Desc.ContainsKey(d.SimDescriptionId); }
+        static bool DsShortGone(SimDescription d)
         {
-            return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || d.Household == null || sFt4Desc.ContainsKey(d.SimDescriptionId) || UdAway(d, DsHome(d));
+            return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || d.Household == null || UdAway(d, DsHome(d));
+        }
+
+        // a far record whose Sim is built again: the record ends and the resume pass takes the Sim
+        static void DsHandBack(DsRec r)
+        {
+            ulong id = r.D.SimDescriptionId;
+            sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
+            try { DsCareer(id, r.D); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + DsName(r.D)); }
+            r.Old = r.D.CreatedSim; sDsResume[id] = r;
         }
 
         // the short body has lived: it goes only after its items and car are verifiably in the stash and car records, which the
@@ -729,6 +739,8 @@ namespace Ts3Fixes
             string l = "desimsave: recreated sim=" + DsName(d) + " lost=" + (lost.Count > 0 ? string.Join(",", lost.ToArray()) : "none")
                 + (lost.Contains("outfit") ? " outfit-from=" + outfit.Note : "") + (lost.Contains("job") ? " job-was=" + job.Note : "") + (lost.Contains("school") ? " school-was=" + school.Note : "");
             ShortcutLog(l); DiagLine(l);
+            string say = ClearNpcCore.RecreatedText(DsName(d), lost.Contains("outfit"), lost.Contains("job"), lost.Contains("school"));
+            if (say != null) SgNotice(say);
             return true;
         }
 
@@ -753,9 +765,10 @@ namespace Ts3Fixes
             p.Aside = delegate
             {
                 if (w.In) return true;
+                bool reads = ClearNpcCore.Holds(p.Read, "read outfit", delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
                 if (d.IsPet)
                 {   // a working outfit is never replaced, nothing is borrowed; a save does not build, the frame after it does
-                    if (p.Read()) return false;
+                    if (reads) return false;
                     if (sDsInSave) { DsPetQueue(d); return false; }
                     if (w.Made == null) w.Made = DsPetStock(d, out w.Note);
                 }
@@ -763,10 +776,11 @@ namespace Ts3Fixes
                 if (w.Made == null) return false;
                 w.Was = new object[] { f[0].GetValue(d), f[1].GetValue(d), f[2].GetValue(d) };
                 w.In = true;
-                f[0].SetValue(d, new OutfitCategoryMap()); f[1].SetValue(d, new OutfitCategoryMap());
                 List<KeyValuePair<OutfitCategories, ResourceKey>> made = (List<KeyValuePair<OutfitCategories, ResourceKey>>)w.Made;
-                foreach (KeyValuePair<OutfitCategories, ResourceKey> e in made) d.AddOutfit(new SimOutfit(e.Value), e.Key);
-                f[2].SetValue(d, made[0].Value);
+                // an outfit that reads is swapped whole only to test the build (it is put back); one that does not keeps every valid other
+                f[0].SetValue(d, DsMend(reads ? null : w.Was[0] as OutfitCategoryMap, made));
+                f[1].SetValue(d, DsMend(reads ? null : w.Was[1] as OutfitCategoryMap, null));
+                if (reads || !(w.Was[2] is ResourceKey) || !new SimOutfit((ResourceKey)w.Was[2]).IsValid) f[2].SetValue(d, made[0].Value);
                 return true;
             };
             return p;
@@ -803,6 +817,7 @@ namespace Ts3Fixes
                             }
                         }
                         finally { b.Dispose(); }
+                        if (!DsPetClean(new DsLook { Made = made })) continue;   // no CC is borrowed either
                         from = DsName(src);
                         return made;
                     }
@@ -855,7 +870,7 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("desimsave: school threw " + x.GetType().Name + " sim=" + DsName(d)); }
         }
 
-        // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
+        // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed; recreatelostsim (DsRecreate) may change outfits, job and school
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!ShortcutOn("repairlostsim")) return false;
@@ -1000,9 +1015,7 @@ namespace Ts3Fixes
                 Vector3 at; bool haveAt;
                 if (!DsMake(d, attempt, out at, out haveAt) && !(CnPageIn(d) && DsMake(d, attempt, out at, out haveAt))   // a try with its lot out is made again with the lot in
                     && !(attempt == 2 && DsRepair(d, at, haveAt))) return false;   // only after the normal tries
-                sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
-                try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + DsName(d)); }
-                r.Old = d.CreatedSim; sDsResume[id] = r;
+                DsHandBack(r);
                 return true;
             });
             bool hh = names.Length > 0 || hhLost.Count > 0;

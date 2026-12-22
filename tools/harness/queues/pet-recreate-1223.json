@@ -1,5 +1,5 @@
 {
-  "note": "Pet rebuild (recreatelostsim) on a broken household pet, on/off x dog/cat, correctness only, NOT run yet. TS3_PROPAGATE=0: the pins are on purpose. Writes only Repro-PetBreak-* saves. No horse (no way to get one into the active household).",
+  "note": "Pet rebuild (recreatelostsim) on a broken household pet, on/off, dog only (Rodney 2026-12-23: fallback repairs, a smoke repro is enough), correctness only, NOT run yet. TS3_PROPAGATE=0: the pins are on purpose. Writes only Repro-PetBreak-* saves. No horse (no way to get one into the active household).",
   "agentPackage": "game-copy/ts3agent.package.lostsim-recreate-1222b",
   "gateBranch": "bugfix/lostsim-recreate-1222",
   "edition": "steam",
@@ -115,68 +115,6 @@
       },
       "run": {
         "repro": "pet-recreate-dog-off"
-      },
-      "timeoutMin": 40,
-      "scriptErrorsMax": 0,
-      "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
-      },
-      "logForbid": {
-        "^FAIL\\b": 0,
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0
-      }
-    },
-    {
-      "id": "pet-recreate-cat-on",
-      "note": "[est 10 to 15 min] repro pet-recreate-cat-on",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222b",
-      "pinReason": "fixes.lostsim-recreate-1222b has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
-      "releaseDefaults": true,
-      "noiseCheck": false,
-      "save": "Baseline-SV-Spring",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "ini": {
-        "Clouded.Verbose": 0
-      },
-      "run": {
-        "repro": "pet-recreate-cat-on"
-      },
-      "timeoutMin": 40,
-      "scriptErrorsMax": 0,
-      "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
-      },
-      "logForbid": {
-        "^FAIL\\b": 0,
-        "clouded: native fault": 0,
-        "clouded: fault in": 0,
-        "cloudedborn: .* threw": 0
-      }
-    },
-    {
-      "id": "pet-recreate-cat-off",
-      "note": "[est 10 to 15 min] repro pet-recreate-cat-off",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222b",
-      "pinReason": "fixes.lostsim-recreate-1222b has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
-      "releaseDefaults": true,
-      "noiseCheck": false,
-      "save": "Baseline-SV-Spring",
-      "gameArgs": [
-        "-disablestoryprogression"
-      ],
-      "ini": {
-        "Clouded.Verbose": 0
-      },
-      "run": {
-        "repro": "pet-recreate-cat-off"
       },
       "timeoutMin": 40,
       "scriptErrorsMax": 0,

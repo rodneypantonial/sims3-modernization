@@ -1,6 +1,7 @@
 // Which look a pet without a usable outfit gets (Rodney 2026-12-23): the order only, no game calls.
 // Step 1 own other outfit, 2 travel copy, 3 own breed, 4 a parent's breed or look, 5 an EA breed by a fixed seed. No other Sim is borrowed.
 using System;
+using System.Collections;
 
 namespace Ts3Fixes
 {
@@ -35,6 +36,26 @@ namespace Ts3Fixes
                     catch (Exception x) { threw(s, x); }
             }
             return null;
+        }
+
+        public delegate bool OkFn(object entry);
+        // the readable entries stay; an unreadable one gives way to made (once), else goes; an empty list gets made. null = nothing
+        // mutant: ["a readable entry is replaced","if (good) kept.Add(o);","if (good && made == null) kept.Add(o);"]
+        // mutant: ["an unreadable entry stays","if (good) kept.Add(o);","kept.Add(o);"]
+        public static ArrayList Mend(IList old, object made, OkFn ok)
+        {
+            ArrayList kept = new ArrayList();
+            bool used = made == null;
+            if (old != null)
+                foreach (object o in old)
+                {
+                    bool good = false;
+                    try { good = ok(o); } catch (Exception) { }
+                    if (good) kept.Add(o);
+                    else if (!used) { kept.Add(made); used = true; }
+                }
+            if (kept.Count == 0 && !used) kept.Add(made);
+            return kept.Count > 0 ? kept : null;
         }
 
         // the same pet (id, species, age, gender) always lands on the same number

@@ -30,7 +30,10 @@ namespace Ts3Fixes
             if (sDsPetWait.Count == 0) return;
             SimDescription d = sDsPetWait[0];
             sDsPetWait.RemoveAt(0);
-            if (!DsShortLeft(d) && !DsHasSim(d)) DsRepair(d, Vector3.Zero, false);
+            // a far record is no reason to skip: the save that would hand it back is refused until this pet is built
+            if (DsShortGone(d) || DsHasSim(d) || !DsRepair(d, Vector3.Zero, false) || !sFt4Desc.ContainsKey(d.SimDescriptionId)) return;
+            DsRec r = new DsRec(); r.D = d; r.Far = true; r.HasAt = sFt4Pos.TryGetValue(d.SimDescriptionId, out r.At);
+            DsHandBack(r);
         }
 
         static List<KeyValuePair<OutfitCategories, ResourceKey>> DsPetStock(SimDescription d, out string from)
@@ -48,7 +51,7 @@ namespace Ts3Fixes
                     foreach (Genealogy g in d.Genealogy.Parents)
                         if (g != null && g.SimDescription != null && g.SimDescription.Species == d.Species) parents.Add(g.SimDescription);
                 string breed = d.PetManager == null ? null : d.PetManager.BreedName;
-                int[] counts = new int[] { own.Count, 1, breeds.Count, 2 * parents.Count, breeds.Count };
+                int[] counts = new int[] { own.Count, 1, breeds.Count, parents.Count, breeds.Count };
                 int step;
                 DsLook look = PetStockCore.Pick<DsLook>(false, counts,
                     PetStockCore.Seed(d.SimDescriptionId, (uint)d.Species, (uint)d.Age, (uint)d.Gender),
@@ -67,8 +70,7 @@ namespace Ts3Fixes
                         if (s == 3) return breeds[i].BreedLocKey == breed ? DsPetPreset(b, d, breeds[i], 0) : null;
                         if (s == 4)
                         {
-                            SimDescription p = parents[i / 2];
-                            if (i % 2 == 1) return DsPetCopy(b, d, p.GetOutfit(OutfitCategories.Everyday, 0));
+                            SimDescription p = parents[i];   // only the parent's breed: nothing of the parent's outfit (Rodney 2026-12-23)
                             string pb = p.PetManager == null ? null : p.PetManager.BreedName;
                             CASController.BreedOutfit of = breeds.Find(delegate(CASController.BreedOutfit x) { return x.BreedLocKey == pb; });
                             return of == null ? null : DsPetPreset(b, d, of, 0);
@@ -121,7 +123,11 @@ namespace Ts3Fixes
         static DsLook DsPetCopy(SimBuilder b, SimDescription d, SimOutfit src)
         {
             if (src == null || !src.IsValid) return null;
-            return DsPetCache(b, d, delegate { OutfitUtils.SetOutfit(b, src, d, false); }, src.Key);
+            return DsPetCache(b, d, delegate
+            {
+                OutfitUtils.SetOutfit(b, src, d, false);
+                b.Species = d.Species; b.Age = d.Age; b.Gender = d.Gender;   // SetOutfit takes the source's
+            }, src.Key);
         }
 
         static DsLook DsPetPreset(SimBuilder b, SimDescription d, CASController.BreedOutfit breed, ulong coatSeed)
@@ -159,6 +165,29 @@ namespace Ts3Fixes
                 look.Made.Add(new KeyValuePair<OutfitCategories, ResourceKey>(cat, k));
             }
             return look;
+        }
+
+        // the old map with only its unreadable entries gone; made (null = none) takes the place of the first in its category
+        static OutfitCategoryMap DsMend(OutfitCategoryMap old, List<KeyValuePair<OutfitCategories, ResourceKey>> made)
+        {
+            OutfitCategoryMap m = new OutfitCategoryMap();
+            PetStockCore.OkFn ok = delegate(object o) { SimOutfit s = o as SimOutfit; return s != null && s.IsValid; };
+            if (old != null)
+                try
+                {
+                    foreach (System.Collections.DictionaryEntry e in old)
+                    {
+                        object now = null;
+                        if (made != null) foreach (KeyValuePair<OutfitCategories, ResourceKey> n in made) if (n.Key.Equals(e.Key)) now = new SimOutfit(n.Value);
+                        System.Collections.ArrayList l = PetStockCore.Mend(e.Value as System.Collections.IList, now, ok);
+                        if (l != null) m[e.Key] = l;
+                    }
+                }
+                catch (Exception x) { ShortcutLog("desimsave: outfit map threw " + x.GetType().Name); }
+            if (made != null)
+                foreach (KeyValuePair<OutfitCategories, ResourceKey> n in made)
+                    if (!m.ContainsKey(n.Key)) m[n.Key] = PetStockCore.Mend(null, new SimOutfit(n.Value), ok);
+            return m;
         }
 
         // no CC: the game's own answer for every part; a preset look also takes only parts of its preset, its coat or EP5

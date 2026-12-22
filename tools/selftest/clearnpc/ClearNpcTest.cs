@@ -133,6 +133,8 @@ static class ClearNpcTest
 
     static int Main()
     {
+        if (Ts3Fixes.ClearNpcCore.RecreatedText("A", false, false, false) != null || !Ts3Fixes.ClearNpcCore.RecreatedText("A", false, true, false).Contains("job was lost")
+            || !Ts3Fixes.ClearNpcCore.RecreatedText("A", true, false, false).Contains("clothes changed")) { Console.WriteLine("FAIL recreated text"); return 1; }
         // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is
         foreach (ulong[] ids in new[] { new ulong[] { 1, 2, 3 }, new ulong[] { 1, 2, 3, 4 } })
         {

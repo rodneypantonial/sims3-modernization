@@ -382,3 +382,24 @@ Unproven (nothing run in game):
 - "Valid outfit" is checked; no-CC parts and same outfit key after reload are not.
 - reflect_get of `Ts3Fixes.Fixes.sDsRe[i]` returns a bare number.
 - Still open from leg 3: gate-check, README switch line, horses.
+
+## Handoff 2026-12-23 (fifth leg: rule-review findings, code done; context cap)
+
+Rodney 2026-12-23: these repairs are fallbacks, so no extensive game tests; a smoke or simple repro that shows the logic works is enough. Queue pet-recreate-1223 cut to pet-recreate-dog-on/off (cat jobs removed). Review findings all stay in scope (save data).
+
+Done (code, petstock PASS, clearnpc shape 79/79, build-fixes builds):
+1. Copied pet outfit gets the pet's species, age, gender (PetStock.cs DsPetCopy).
+2. Only unreadable outfits are replaced (DesimSave.cs DsOutfitPart, PetStock.cs DsMend, PetStockCore.Mend).
+3. SgNotice after a rebuild that changed clothes, job or school (ClearNpcCore.RecreatedText).
+4. A pet with a far record is built and handed back (DsPetTick, DsShortGone, DsHandBack).
+6. A parent gives only its breed (step 4). The header comment in PetStockCore.cs still says "breed or look".
+7. DsBorrow refuses CC parts. NOT closed: CC coat patterns or blends can pass DsPetClean (only CASPart keys are checked; patterns sit in each part's preset XML, blends in SimOutfit.Blends).
+5 (part): DsRepair comment corrected.
+
+Left:
+- 5: add the `recreatelostsim` row to docs/1024 under "Broken Sim at a save" (changes outfits, job, school of household and selected Sims without an exemption; Rodney decisions 1 and 2 of lostsim-recreate-facts-1222.md, 2026-12-22; 2026-12-23: a broken pet gets a stock non-CC EA outfit closest to the original, no borrowing from another pet, never remove a broken Sim).
+- 8: docs/index.md entry still says "not built"; README switch line. Registry slots 9622-9629 are for the merge.
+- Note finding 7's open CC pattern point in that doc too.
+- Register the build under a new id (tools/builds.ts, with tuningDigest), repin pet-recreate-1223.json. Extra check (other outfits survive, age/species unchanged) only if existing steps in dog-on allow; no new agent steps.
+- selftest-all changed scope without TIMING, test-audit.ts on the queue, gate-check without mutants. The new mutants in clearnpc/petstock (`// mutant:` lines) were not run.
+- Unproven in game: everything. No game run.
