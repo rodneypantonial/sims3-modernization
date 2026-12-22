@@ -434,3 +434,5 @@ Still to do:
 - Native selftest passes end to end (stall watch included); retail flavour builds, map has no `ClCarryImpl` or `SwKeepThere`.
 - Travel save throw, freeze left on: kept. All three `SaveTravel` calls in `GameStates` sit in `catch (Exception)` and the trip goes on to the world quit, which resets the freeze; thawing would let clouding run during teardown. `SaveGame` counts as travel only while worlds are changing (by reading; that no such path stays in the world is inferred).
 - Not done: `// mutant:` lines of 9115190e26..HEAD not run here; no queue repinned (`builds.ts add`, not `register`); re-review, full selftest, mutants, gate.
+- Also fixed: 5e1d4def93 did not compile ts3fixes (`CN` alias used in `DesimSave.cs`); now 3b74675393, clearnpc anchor follows.
+- Builds `ts3native.asi` / `ts3native.ini` / `ts3fixes.package` / `ts3agent.package` `.cfold1222d-steam167` registered (lineage `integration`, commit 3b74675393). refs-resolve-check 0 unresolved.
