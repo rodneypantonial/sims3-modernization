@@ -396020,5 +396020,482 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+  {
+    "id": "save-trip-hold-sv",
+    "bug": "save-trip-hold-1222: urns of clouded dead Sims over a trip out and home",
+    "fix": "CloudedBornUrn.cs, CloudedTravelHold.cs, CloudedSaveGuard.cs",
+    "save": "menu",
+    "note": "clouded-travelhome-sv plus urn and funds reads. NOT RUN.",
+    "expect": "urns ref equal after travel home; status left 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 1: first visit of Egypt from a .world file: every lot loads, cloudedborn writes the skip list (mark) and the adventure keys"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "in Egypt: mark pending until EA's world start is done"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markworld"
+          ]
+        },
+        "soft": true,
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "markworld"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "markworld world=Egypt marked=yes"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 90,
+          "sameMaxS": 75
+        },
+        "note": "wait for the first-visit mark of the vacation world (it runs at the end of EA's world start, as at a new game)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "markforce"
+          ]
+        },
+        "mustMatch": "cloudedborn: markworld world=Egypt marked=yes",
+        "note": "the vacation first-visit mark must have run: markforce runs the same mark only when the load asked for it and EA's hook never fired it (the line says forced=yes then; the mark-world log line still is required)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the Egypt mark: no born lots in game 1",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "maptagpos-base"
+          ]
+        },
+        "mustMatch": "cloudedborn: maptagpos-base stored \\d+",
+        "soft": true,
+        "note": "mark game: map tag positions baseline"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "home world settles (born home lots fill)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urnsref"
+          ]
+        },
+        "mustMatch": "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]",
+        "note": "(b) before the trip: urns of clouded dead Sims; live 0 = not staged = HOLLOW"
+      },
+      {
+        "cmd": "household_funds",
+        "note": "record only: household funds (no cancel is staged, so no refund to check)"
+      },
+      {
+        "timeoutS": 300,
+        "cmd": "travel_vacation",
+        "args": {
+          "world": "egypt",
+          "days": 5
+        },
+        "waitS": 5,
+        "until": {
+          "timeoutS": 300,
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": true
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "game 2: Egypt from the skip list: tomb lots and adventure-key lots born"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "game 2 in Egypt: the base camp was deferred at the mark (sec. 167), so the household lands on a loaded lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900,
+          "sameMaxS": 660
+        },
+        "note": "every born Egypt lot in or cloudable; the base camp never household-born (fix2 left 1)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "Egypt after arrival"
+      },
+      {
+        "cmd": "travel_home",
+        "waitS": 5,
+        "until": {
+          "cmd": "travel_state",
+          "all": [
+            {
+              "path": "on_vacation",
+              "equals": false
+            },
+            {
+              "path": "in_travel",
+              "equals": false
+            },
+            {
+              "path": "household"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 300
+        },
+        "note": "back to Bridgeport: the step that stalled (Pause, no sub-state, in_travel true); travel_state then shows travel_phase and inworld_post_init"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 100
+          }
+        },
+        "note": "live mode entered (InWorldState.Startup finished)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30,
+        "note": "back in Sunset Valley: the family home never born (residential, deferred at the new-game mark)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 15,
+          "maxS": 900,
+          "sameMaxS": 660
+        },
+        "note": "every born SV lot in or cloudable after the return"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left 0 ",
+        "note": "SV after the return"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "urns"
+          ]
+        },
+        "mustMatch": "bornurn: urns ref equal live [1-9]\\d* descs [1-9]\\d* dupdesc 0 ",
+        "note": "(b) home again: same dead Sims (ids, relationship hash, alarms) as before the trip; on a FAIL compare the ids value of the two lines"
+      },
+      {
+        "cmd": "household_funds",
+        "note": "record only: household funds (no cancel is staged, so no refund to check)"
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "bornurn: urns ref \\S+ live [1-9]\\d* descs [1-9]": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0"
+        ],
+        "noMatch": [
+          "bornurn: urns ref none live 0 descs 0 dupdesc 0"
+        ]
+      },
+      "bornurn: urns ref equal live [1-9]\\d* descs [1-9]\\d* dupdesc 0 ": {
+        "match": [
+          "bornurn: urns ref equal live 29 descs 29 dupdesc 0 alarms 29 ghosts 0"
+        ],
+        "noMatch": [
+          "bornurn: urns ref differs live 4 descs 9 dupdesc 0 alarms 9"
+        ]
+      }
+    }
   }
 ]

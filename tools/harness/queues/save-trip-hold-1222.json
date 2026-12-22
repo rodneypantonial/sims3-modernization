@@ -1,0 +1,94 @@
+{
+  "note": "save-trip-hold-1222: one correctness job, trip out and home with urns. NOT ARMED. Missing steps: stage a household member urn (kill_sim on household unchecked); stage an ownerless urn (disposed record, urn paged in); read visa days; stage a cancelled trip (fare refund); list/read save copies.",
+  "stopQueueOnFail": false,
+  "agentPackage": "game-copy/ts3agent.package.cfold1222d-steam167",
+  "gateBranch": "bugfix/save-trip-hold-1222",
+  "edition": "ea",
+  "rewind": "off",
+  "regexCases": {
+    "^ts3native 0\\.36\\.373-saveaudit1222 ": {
+      "match": [
+        "ts3native 0.36.373-saveaudit1222 x"
+      ],
+      "noMatch": [
+        "ts3native 0.36.372 x"
+      ]
+    },
+    "^FAIL\\b": {
+      "match": [
+        "FAIL x"
+      ],
+      "noMatch": [
+        "ok 0 failed 0"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kA, kCloudedTravelHold, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kA, kCloudedBornUrns, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kA, kCloudedSaveComplete, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA"
+      ]
+    }
+  },
+  "jobs": [
+    {
+      "id": "save-trip-hold-urns",
+      "note": "Correctness, SV: trip to Egypt and home. (b) urn of a clouded Sim: urns ref equal after the trip. (c) ownerless urn: NOT staged; record only, any \"bornurn: trip home urn deleted|left broken\" line is read by hand, FAIL only for a delete without a complete save copy. (a) household urn: NOT staged. Visa days, fare refund on cancel, save copy: NOT read (no step). Not staged = HOLLOW for that case, not PASS.",
+      "asi": "game-copy/ts3native.asi.save-trip-hold-1222",
+      "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.save-trip-hold-1222b",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 90,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "Clouded.KeepScriptState": 1,
+        "UserDiag.LinesPerPrefix": 8000,
+        "Clouded.SaveLoad": 1
+      },
+      "run": {
+        "repro": "save-trip-hold-sv"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.373-saveaudit1222 ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ],
+      "scriptErrorsReport": [
+        "^(?![\\s\\S]*(-- Exception --|#\\d+: 0x))[\\s\\S]*Destroyed Object Found: Sims3\\.Gameplay\\.Actors\\.Sim \\("
+      ],
+      "rerunOf": "save-matrix-recloud-slot-rerun9-1221"
+    }
+  ]
+}
