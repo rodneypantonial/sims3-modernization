@@ -415,3 +415,8 @@ Second review of cecc5831d0: FAIL. Nothing below is fixed.
 Closed by the review: age, gender and species; valid outfits kept; player message; far record; a parent gives the breed only. CC coat patterns: removing that CC later should only give a default or missing texture (inferred).
 
 Leg 6 (mechanical): docs, registration of ts3fixes 1222c and the queue repin are done; still not run in game.
+
+## Handoff 2026-12-23 (leg 7: stock clothes for Sims)
+
+Second review finding 1 and 2 fixed (ddf88ebb39): `DsHumanStock`/`DsHumanLook` (PetStock.cs), `PetStockCore.Clothes`/`Dress`/`CleanCopy`, `DsSwap.NoDonor`. Build `fixes.lostsim-recreate-1222d`, queue repinned. Not run in game; no new queue. One step a later smoke could add: point one adult household Sim's outfits at a missing key with every same-age donor in CC, save, reload, check the Everyday is valid and EA-only.
+Unproven: the random-wardrobe bit in `CASPart.CategoryFlags` (if wrong, only EA defaults are used); no yield in `PartSearch`/`AddMissingParts` during a save; how the built clothes look. Finding 3 (maternity map) is still open. Gate-check and mutation record not done for legs 6 and 7.
