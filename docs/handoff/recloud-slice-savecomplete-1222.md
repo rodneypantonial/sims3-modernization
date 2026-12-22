@@ -1,7 +1,7 @@
 # H1: slice the save-complete re-cloud walk (handoff 2026-12-22)
 
 Branch `bugfix/recloud-slice-savecomplete-1222` off `6fe0d30315`, worktree `.claude/worktrees/recloud-slice-1222`.
-State: analysis done, **no code, test, queue or slot reservation yet**. Audit: dev `128d1c6d3`, docs/1056 H1.
+State: built and selftested, NOT RUN in game (sections below; the analysis as first written follows them). Audit: dev `128d1c6d3`, docs/1056 H1.
 Paths below are under `mods/ts3fixes/src/`.
 
 ## Built 2026-12-22 (supersedes "State" above; "To do" 1-6 done)
@@ -46,8 +46,22 @@ Done:
 - Queue: ABBA (a, b, b2, a2 after smoke).
 - Test cases and 3 mutants in `tools/selftest/savecomplete`: compiles, **suite NOT run** (the task allowed only `recloud`).
 
-Left:
-- Build and register `ts3fixes.package.recloudslice*-1222` again (lineage `recloudslice`; on + off with kCloudedSliceSaveComplete=False), stage, repin the queue (it still names the 4d7de36 build, so it does not test these fixes), dry-run it.
-- Run suites `savecomplete` and `recloud`, `check-docs-code.ts`.
-- Finding 2: PLAN.md, fix-ledger row, registry 9614-9617 rows (still "reserved"; 9617 = counted retries), static review and pre-mortem. Only the index line is added. docs/1056 is not on this branch (dev `128d1c6d3`).
+Done after the review fixes: builds `ts3fixes.package.recloudslice-1222b` (on) and `recloudsliceoff-1222b` (off), queue repinned and dry-run (0 fail); suites `savecomplete` (14/14 mutants) and `recloud` (200/200, 45 wiring) pass; PLAN.md, fix ledger, registry rows.
+
+## Static review (diff 6fe0d30315..head, against docs/1056 H1 as summarised above)
+- The switch reaches only the save-complete job (`id == sScRunning`); trigger and feed slicing are unchanged. Switch off: walk, retry rule and freeze cap as before (the step cost counters and the carried `lots=` count differ only in logging).
+- No new teleport, fake or save write: the job is the same re-cloud job, so its household, selected-Sim and unknown-scope refusals apply unchanged.
+- Retries are bounded: 3 counted per lot, each a 60 s window; `sScTries`, `sScDue`, `sScFirst` are cleared per save and hold at most one entry per queued lot.
+- The commit-time NPC hold now covers save-complete too.
+
+## Pre-mortem
+- On arm clouds fewer lots than off: freeze cap `kCapUs` 30 s against a 10-25 s walk. Read `reclouded=`, `refused=`, `walk-retries=`.
+- Every first attempt on a lot with NPCs goes stale (`ClearArea` bumps `RcGen`, inferred): same counters; each such lot costs one retry.
+- The repro's 1800 s wait for `queued=0` is too short for the sliced walk plus retries: smoke job shows it before the ABBA.
+- A lot stays frozen (NPC interactions refused, alarms held) longer than players accept: `recloud-ms` against the off arm; switch off.
+- A second save during the longer re-cloud: queued and running lots carry over (selftest only, no game repro).
+
+## Left
+- Game run: smoke then ABBA (not armed). Gate-check, `selftest-all` incremental and TIMING suites not run (fold gate held the machine).
 - A counted retry's first attempt may log "lot-limit: queued-take-out ... refused" although the lot is tried again (inferred).
+- docs/1056 is not on this branch (dev `128d1c6d3`).

@@ -21,6 +21,7 @@ static class SaveCompleteTest
         const string late = "recloud: REFUSED frozen lot cancelled (frozen-timeout)";
         long hour = t + 3600000000L;
         Check(SaveAllCore.AfterSliced(stale, 0, t, hour) == 2, "stale walk: retried by count, not by time");
+        Check(SaveAllCore.Counted(stale, t, t) && SaveAllCore.AfterSliced(stale, SaveAllCore.kWalkRetries, t, t) == 1, "a stale walk inside 60 s is counted and limited");
         Check(SaveAllCore.AfterSliced(late, SaveAllCore.kWalkRetries - 1, t, hour) == 2, "timed-out walk: retried");
         Check(SaveAllCore.AfterSliced(late, SaveAllCore.kWalkRetries, t, t) == 1, "walk retries have a limit");
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (save)", 0, t, t) == 2, "a freeze a save ended: retried");
