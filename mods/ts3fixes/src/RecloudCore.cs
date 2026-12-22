@@ -440,12 +440,20 @@ namespace Ts3Fixes
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
         // The lot save ends the script task of every Threaded object it writes, so a page-out that fails after it leaves the lot
         // loaded without them: refuse before the save. Not a "(retry)" reason. A probe that throws refuses (unknown scope).
-        public static string TaskRefusal(IEnumerable<ulong> ids, Converter<ulong, bool> threaded)
+        // `inside` (null = none): what an object holds, inventory items and slot children; walked to any depth, each id once.
+        public static string TaskRefusal(IEnumerable<ulong> ids, Converter<ulong, bool> threaded, Converter<ulong, IEnumerable<ulong>> inside)
         {
-            foreach (ulong id in ids)
+            List<ulong> all = new List<ulong>(ids);
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            for (int i = 0; i < all.Count; i++)
             {
+                ulong id = all[i];
+                if (seen.ContainsKey(id)) continue;
+                seen[id] = true;
                 try { if (threaded(id)) return "object " + id.ToString("X16") + " runs a script task the save would end"; }
                 catch (Exception x) { return "object " + id.ToString("X16") + " script task probe threw " + x.GetType().Name + " (unknown scope)"; }
+                try { if (inside != null) all.AddRange(inside(id)); }
+                catch (Exception x) { return "object " + id.ToString("X16") + " contents walk threw " + x.GetType().Name + " (unknown scope)"; }
             }
             return null;
         }

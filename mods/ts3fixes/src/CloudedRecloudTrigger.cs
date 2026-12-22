@@ -342,7 +342,7 @@ namespace Ts3Fixes
                 r = CloudedCore.Decide(f, false, VnOn());   // CbScan's rule for a lot that is out: what it refuses would page straight back in
                 if (r != CloudedCore.kCloudable) return "home: would page back in: " + CloudedCore.Name(r);
             }
-            if (r == CloudedCore.kCloudable) return CbWarpRefusal(lot, false);   // docs/370 §234, before the job clears Sims and routes
+            if (r == CloudedCore.kCloudable) return CbWarpRefusal(lot, false) ?? RcTaskPre(id);   // docs/370 §234, before the job clears Sims and routes
             return (home ? "home: " : "") + CloudedCore.Name(r);
         }
 

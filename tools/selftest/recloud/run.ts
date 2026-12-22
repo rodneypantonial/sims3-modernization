@@ -28,6 +28,9 @@ const MUTATIONS: [string, string, string][] = [
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
   ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
   ['task: a throwing probe passes', 'catch (Exception x) { return "object " + id.ToString("X16") + " script task', 'catch (Exception x) { x.ToString(); if (id == 0) return "object " + id.ToString("X16") + " script task'],
+  ['task: contents not walked', 'if (inside != null) all.AddRange(inside(id));', ''],
+  ['task: a contents cycle never ends', 'if (seen.ContainsKey(id)) continue;', ''],
+  ['task: a throwing contents walk passes', 'catch (Exception x) { return "object " + id.ToString("X16") + " contents walk', 'catch (Exception x) { x.ToString(); if (id == 0) return "object " + id.ToString("X16") + " contents walk'],
   ['lot-race: limits never hit', 'return usedMs >= limitMs; }', 'return false; }'],
   ['lot-race: no hurry before a limit', 'return usedMs * 2 >= limitMs; }', 'return usedMs >= limitMs; }'],
   ['lot-race: a preload counts as late', 'return !preload && nowUs -', 'return nowUs -'],
@@ -251,11 +254,17 @@ console.log(`recloud mutations: ${MUTATIONS.length} of ${MUTATIONS.length} caugh
 // docs/370 §66 wiring (the game DLLs are not loadable here, so the call sites are pinned by text; each check is also run on the
 // pre-fix text and must fail there)
 // docs/412: the save wiring lives in the barrier (CloudedSaveBarrier.cs); the checks see it with CloudedBorn.cs as one text
-const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');
+const born = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n') + '\n' + readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloudTrigger.cs'), 'utf8').replace(/\r\n/g, '\n');
 const rc = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedRecloud.cs'), 'utf8');
 // each part after the one before it (wiring checks of call order)
 const inOrder = (s: string, parts: string[]): boolean => { let at = 0; for (const p of parts) { const i = s.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true; };
 const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string) => [string, string]][] = [
+  ['task: the job pre-check refuses before any side effect, the last one sits before OutBegin', (_b, r) => inOrder(r, ['string taskWhy = RcTaskPre(id);', 'RtNpcHold(lot)', 'ClearArea(lot, "recloud"', 'SgClear(lot, null, "recloud")', 'why = RcTaskRefusal(id, kinds', 'CloudedIc.OutBegin(lo, hi)']),
+    (b, r) => [b, r.replace('string taskWhy = RcTaskPre(id);', 'string taskWhy = null;')]],
+  ['task: the harness pick skips a lot the job refuses', (_b, r) => r.includes('?? RcTaskPre(lot.LotId) : null;\n                return') || r.includes('?? RcTaskPre(lot.LotId) : null;\r\n                return'),
+    (b, r) => [b, r.replace('new OhSeen()) ?? RcTaskPre(lot.LotId)', 'new OhSeen())')]],
+  ['task: the trigger pre-check refuses (no 10 min rewalk)', (b) => b.includes('CbWarpRefusal(lot, false) ?? RcTaskPre(id);'),
+    (b, r) => [b.replace(' ?? RcTaskPre(id);', ';'), r]],
   // AW33: every queue hand-off (save-complete, ep-venue) starts the take-out wait from its lot's first try; the limit line names the op's lot
   ['AW33 queue hand-offs set the begin state', (b, r) => r.includes('sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0;') && b.includes('RcHand(sEvrJob, sEvrFirst);')
       && !/sRcJob = (sEvrJob = )?"recloud:0x"/.test(b) && readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedSaveAll.cs'), 'utf8').includes('RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);'),
@@ -409,7 +418,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209 drop note: NPC acquire only (household untouched)', 'CloudedRhGate.cs', 'if (CbCount() > 0 && od != null && RhScope(od) != CloudedRhLiveCore.kHousehold)', 'if (CbCount() > 0 && od != null)'],
     ['1209 drop note: acquire caller walk capped', 'CloudedRhGate.cs', 'if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);', 'RhLjModCaller(out who, out by);'],
     ['1209f catch-up pick skips a lot the re-cloud refuses', 'CloudedCatchUp.cs', '&& !CxRefused(l) && !(noSpawner', '&& true && !(noSpawner'],
-    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;', 'return false;'],
+    ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
     ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin("recloud:0x" + id.ToString("X16"));', ''],

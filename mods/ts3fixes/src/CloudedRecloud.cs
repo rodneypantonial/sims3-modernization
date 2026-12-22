@@ -189,14 +189,47 @@ namespace Ts3Fixes
             if (kinds != null)
                 foreach (KeyValuePair<ulong, int> e in kinds)
                     if (e.Value >= RecloudCore.kPaged && e.Value <= RecloudCore.kRiding) ids.Add(e.Key);
-            string why = RecloudCore.TaskRefusal(ids, o =>
+            return RecloudCore.TaskRefusal(ids, o =>
             {
                 if (omit != null && omit.ContainsKey(o)) return false;
                 GameObject g = RcObj(o);
                 return g != null && !(g is Sim) && g.GetScriptExecuteType() == ScriptExecuteType.Threaded;
-            });
-            if (why != null) PatchCounters()[kRcTask]++;
-            return why;
+            }, RcInside);
+        }
+
+        // inventory items and slot children of one object (a Sim's are not lot content)
+        static IEnumerable<ulong> RcInside(ulong id)
+        {
+            List<ulong> held = new List<ulong>();
+            GameObject g = RcObj(id);
+            if (g == null || g is Sim) return held;
+            if (g.Inventory != null)
+                foreach (InventoryStack s in g.Inventory.InventoryItems.Values)
+                    if (s != null && s.List != null)
+                        foreach (InventoryItem it in s.List)
+                            if (it != null && it.Object != null) held.Add(it.Object.ObjectId.Value);
+            foreach (Slot s in Slots.GetContainmentSlotNames(g.ObjectId))
+                foreach (ObjectGuid c in Slots.GetChildren(g.ObjectId, s)) held.Add(c.Value);
+            return held;
+        }
+
+        // the task test before any side effect (trigger pre-check, job pre-check, harness picks): no page set yet, so the contents
+        // are walked from the lot vector. A dock's omit list is HsKeepPlan's; a plan that refuses leaves its lot to the job.
+        static string RcTaskPre(ulong id)
+        {
+            try
+            {
+                Dictionary<ulong, bool> omit = null;
+                if (sHsKeepPort.ContainsKey(id))
+                {
+                    List<ulong> vector = new List<ulong>();
+                    int n = CloudedIc.LotCount(Lo(id), Hi(id));
+                    for (int i = 0; i < n; i++) vector.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+                    if (HsKeepPlan(id, vector, out omit) != null) return null;
+                }
+                return RcTaskRefusal(id, null, omit);
+            }
+            catch (Exception x) { return "script task check threw " + x.GetType().Name + " (unknown scope)"; }
         }
 
         static List<string> RcCensus(ulong id, List<ulong> ids)
@@ -1528,9 +1561,9 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
-            // before any side effect (freeze reset, ClearArea). A dock lot's omit list is not known yet: the call at the write covers it
-            string taskWhy = sHsKeepPort.ContainsKey(id) ? null : RcTaskRefusal(id, null, null);
-            if (taskWhy != null) { c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
+            // before any side effect (freeze reset, ClearArea)
+            string taskWhy = RcTaskPre(id);
+            if (taskWhy != null) { c[kRcTask]++; c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
             if (stepped)
             {
@@ -1660,7 +1693,7 @@ namespace Ts3Fixes
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
-            if (why == null) why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null);   // same step as OutBegin / OutWrite
+            if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
@@ -3053,7 +3086,7 @@ namespace Ts3Fixes
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);
                 d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;
                 return d == CloudedCore.kCloudable && obj == null;
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
@@ -3232,7 +3265,7 @@ namespace Ts3Fixes
                 try
                 {
                     int d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                    string obj = d == CloudedCore.kCloudable ? RcObjectsRefusal(lot, ids) : null;
+                    string obj = d == CloudedCore.kCloudable ? RcObjectsRefusal(lot, ids) ?? RcTaskPre(lot.LotId) : null;
                     if (d != CloudedCore.kCloudable || obj != null) { skips.Add(e.Key.ToString("X16") + " " + (obj ?? CloudedCore.Name(d))); continue; }
                 }
                 catch (Exception x) { skips.Add(e.Key.ToString("X16") + " threw " + x.GetType().Name); continue; }
