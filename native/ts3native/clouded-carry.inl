@@ -398,6 +398,8 @@ static const char* ClCarryInstall() {
 static int UdSavePeak(bool start);  // userdiag.cpp
 // mutant: ["an older refusal is still the answer", "return g_clPendRes = 0, g_clPendStrict = id == 1, 1;", "return g_clPendStrict = id == 1, 1;"]
 // mutant: ["any id arms the refusal", "g_clPendStrict = id == 1, 1;", "g_clPendStrict = 1, 1;"]
+// mutant: ["op 18 always says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 1;"]
+// mutant: ["op 18 never says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 0;"]
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
     if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
@@ -405,6 +407,10 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
     if (op == 16) return g_clPendRes;  // its result: 1 / 0 no problem, -1 refused, -2 written without its manifest
     if (op == 17) return SwKeepThere();  // 1 = the copy-only copy is still on disk, 2 = not
+    // docs/1001 §10: did OUR carry write break (ClCarryWrite set g_clCarryBroken)? The managed save barrier redoes a failed save only
+    // then, never on EA's own failure (its copy over the old save returns the same codes). Answered with CarrySave off too; a native
+    // older than this op answers -1 (unknown op), which managed reads as "no redo".
+    if (op == 18) return g_clCarryBroken ? 1 : 0;
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

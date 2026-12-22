@@ -186,7 +186,9 @@ static void TestClCarryFail() {  // a post-pick failure: EA's own write runs onc
     ctx[0x14 / 4] = 1, g_clCarryFakeWrites = 0;
     ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);
     assert(g_clCarryFakeWrites == 1 && (ctx[0x14 / 4] & 0xFF) == 0 && g_clCarryBroken == 1);
+    assert(ClCarryImpl(18, 0) == 1);  // docs/1001 §10: op 18 tells managed that OUR carry write broke (the redo is allowed)
     g_clCarryBroken = 0;
+    assert(ClCarryImpl(18, 0) == 0);  // not broken: EA's own failure, no redo
     g_clCarryMarkN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // not marked: EA's write, flag kept
     assert(g_clCarryFakeWrites == 2 && (ctx[0x14 / 4] & 0xFF) == 1);
     g_clCarryMarkN = 1, g_clSetN = 0, ctx[0x14 / 4] = 1, ClCarryWrite((DWORD)(uintptr_t)lot, 0, (DWORD)(uintptr_t)ctx, 0, 0);  // marked but paged in since (docs/1005 section 1): EA's write, flag kept

@@ -40,10 +40,33 @@ static class CloudedCarryTest
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries, true) ? 1 : 0, 1, "refuse at kRetries");
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries - 1, true) ? 1 : 0, 0, "no refuse below kRetries");
         Eq(CloudedCarryCore.Refuse(9, false) ? 1 : 0, 0, "no refuse once in");
-        Eq(CloudedCarryCore.Redo(false, 1, 12) ? 1 : 0, 1, "failed save with a carried lot is redone");
-        Eq(CloudedCarryCore.Redo(true, 1, 12) ? 1 : 0, 0, "travel not redone");
-        Eq(CloudedCarryCore.Redo(false, 0, 12) ? 1 : 0, 0, "nothing carried: EA's own failure, not redone");
-        Eq(CloudedCarryCore.Redo(false, 1, 0) ? 1 : 0, 0, "a good save is not redone");
+        // docs/1001 §10 (lane U3): redone only when native says OUR carry write broke (op 18 answers 1); EA's own failure (0) and an
+        // older native (-1, unknown op) are not redone. The first two cases FAIL under the old rule (any failure with carried lots).
+        Eq(CloudedCarryCore.Redo(false, 1, 12, 0) ? 1 : 0, 0, "EA's own failure (its copy) with a carried lot is not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 12, -1) ? 1 : 0, 0, "an older native (unknown answer) is not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 12, 2) ? 1 : 0, 0, "an answer other than 0 or 1 is not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 12, 1) ? 1 : 0, 1, "failed save, our carry write broke: redone");
+        Eq(CloudedCarryCore.Redo(true, 1, 12, 1) ? 1 : 0, 0, "travel not redone");
+        Eq(CloudedCarryCore.Redo(false, 0, 12, 1) ? 1 : 0, 0, "nothing carried: not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 0, 1) ? 1 : 0, 0, "a good save is not redone");
+        Eq(CloudedCarryCore.RedoAllowed(1, true, true) ? 1 : 0, 1, "RedoAllowed: carried, broke, known");
+        Eq(CloudedCarryCore.RedoAllowed(1, false, true) ? 1 : 0, 0, "RedoAllowed: EA's own failure");
+        Eq(CloudedCarryCore.RedoAllowed(1, true, false) ? 1 : 0, 0, "RedoAllowed: unknown answer never trusted");
+        Eq(CloudedCarryCore.RedoAllowed(0, true, true) ? 1 : 0, 0, "RedoAllowed: nothing carried");
+        Eq(CloudedCarryCore.BrokeKnown(1) && CloudedCarryCore.BrokeKnown(0) ? 1 : 0, 1, "0 and 1 are known answers");
+        Eq(CloudedCarryCore.BrokeKnown(-1) || CloudedCarryCore.BrokeKnown(2) ? 1 : 0, 0, "-1 and 2 are not");
+        Eq(CloudedCarryCore.kBrokeOp, 18, "native op 18");
+        Eq(CloudedCarryCore.RedoRefused(false, 1, 12, 0) ? 1 : 0, 1, "refused redo counted: EA's own failure");
+        Eq(CloudedCarryCore.RedoRefused(false, 1, 12, -1) ? 1 : 0, 1, "refused redo counted: older native");
+        Eq(CloudedCarryCore.RedoRefused(false, 1, 12, 1) ? 1 : 0, 0, "a redo is not a refusal");
+        Eq(CloudedCarryCore.RedoRefused(false, 0, 12, 0) ? 1 : 0, 0, "nothing carried: no refusal counted");
+        Eq(CloudedCarryCore.RedoRefused(false, 1, 0, 0) ? 1 : 0, 0, "a good save: no refusal counted");
+        Eq(CloudedCarryCore.RedoRefused(true, 1, 12, 0) ? 1 : 0, 0, "travel: no refusal counted");
+        Eq(CloudedCarryCore.SlotReal(CloudedCarryCore.kSlotRedoRefused) ? 1 : 0, 0, "placeholder slot is never written");
+        Eq(CloudedCarryCore.SlotReal(6290) ? 1 : 0, 1, "a real slot is written");
+        Eq(CloudedCarryCore.RedoRefusedLine(12, 3, 0, 1) == "clouded carry: save failed r=12 carried=3 native=ea, not written again (not our carry write: EA keeps the old save and .backup) refused-redos=1" ? 1 : 0, 1, "refused line (EA)");
+        Eq(CloudedCarryCore.RedoRefusedLine(12, 3, -1, 2).Contains(" native=unknown,") ? 1 : 0, 1, "refused line (older native)");
+        Eq(CloudedCarryCore.BrokeName(1) == "carry" ? 1 : 0, 1, "name of 1");
         Eq(CloudedCarryCore.RedoWrite(0) ? 1 : 0, 1, "second write with every lot in");
         Eq(CloudedCarryCore.RedoWrite(1) ? 1 : 0, 0, "no second write with a lot still out");
         // LotT0: carried row t0 kept when > 0 and not after the save clock; else the save clock

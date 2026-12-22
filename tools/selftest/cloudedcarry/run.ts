@@ -20,15 +20,32 @@ const fail = (m: string) => { console.log('FAIL ' + m); bad++; };
 execFileSync(build('cloudedcarry-test.exe', core), [], { stdio: 'inherit' });
 
 const text = readFileSync(core, 'utf8').replace(/\r\n/g, '\n');   // autocrlf checkouts: the multi-line mutant anchors use LF
+// the core's own `// mutant:` lines (gate-check --run-mutants) repeat code texts: masked while a mutant of this list is applied, as
+// tools/harness/run-mutants.ts does, so an anchor is found in the code and never in a marker
+const MARK = /^\s*\/\/ mutant: /;
+const marks: string[] = [];
+const masked = text.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
+const unmask = (t: string) => t.replace(/\u0000M(\d+)\u0000/g, (_, i) => marks[+i]);
 const mutants: [string, string, string][] = [
   ['Why order: travel before exempt', 'if (exempt) return kWhyExempt;\n            if (travel) return kWhyTravel;', 'if (travel) return kWhyTravel;\n            if (exempt) return kWhyExempt;'],
   ['Why: exempt ignored', 'if (exempt) return kWhyExempt;', ''],
   ['Why: touched ignored', 'if (touched) return kWhyTouched;', ''],
   ['Refuse >= to >', 'tries >= kRetries', 'tries > kRetries'],
   ['Refuse ignores stillOut', 'return stillOut && tries', 'return tries'],
-  ['Redo: travel', 'return !travel && carried', 'return carried'],
-  ['Redo: nothing carried', 'carried > 0 && result', 'carried >= 0 && result'],
-  ['Redo: good save', 'carried > 0 && result != 0', 'carried > 0'],
+  ['Redo: travel', 'return !travel && result != 0 && RedoAllowed', 'return result != 0 && RedoAllowed'],
+  ['Redo: nothing carried', 'return carried > 0 && nativeKnown', 'return carried >= 0 && nativeKnown'],
+  ['Redo: good save', '!travel && result != 0 && RedoAllowed', '!travel && RedoAllowed'],
+  ['Redo: the old rule (EA\'s own failure redone)', 'return carried > 0 && nativeKnown && nativeCarryBroken;', 'return carried > 0;'],
+  ['Redo: unknown native answer trusted', 'carried > 0 && nativeKnown && nativeCarryBroken', 'carried > 0 && nativeCarryBroken'],
+  ['Redo: any known answer redoes', 'nativeKnown && nativeCarryBroken;', 'nativeKnown;'],
+  ['Redo: answer 0 read as broke', 'RedoAllowed(carried, broke == 1, BrokeKnown(broke))', 'RedoAllowed(carried, broke >= 0, BrokeKnown(broke))'],
+  ['BrokeKnown: -1 known', 'return answer == 0 || answer == 1;', 'return answer != 0 || answer == 0;'],
+  ['RedoRefused: nothing carried counted', 'return !travel && carried > 0 && result != 0 && !Redo', 'return !travel && result != 0 && !Redo'],
+  ['RedoRefused: good save counted', 'carried > 0 && result != 0 && !Redo', 'carried > 0 && !Redo'],
+  ['RedoRefused: travel counted', 'return !travel && carried > 0 && result != 0 && !Redo', 'return carried > 0 && result != 0 && !Redo'],
+  ['SlotReal: placeholder written', 'return slot >= 0;', 'return true;'],
+  ['refused line: native answer dropped', '" native=" + BrokeName(broke)', '""'],
+  ['BrokeName: EA and unknown alike', 'answer == 0 ? "ea" : "unknown"', '"unknown"'],
   ['RedoWrite: a lot still out', 'return stillOut <= 0;', 'return true;'],
   ['LotT0 clamp dropped', '(saveClock < 0 || rowT0 <= saveClock)', 'true'],
   ['LotT0 > 0 to >= 0', 'rowT0 > 0 &&', 'rowT0 >= 0 &&'],
@@ -57,9 +74,9 @@ const mutants: [string, string, string][] = [
   ['RowT0Bad: unknown clock unchecked', 'return loadClock >= 0 && row', 'return row'],
 ];
 mutants.forEach(([name, from, to], i) => {
-  if (!text.includes(from)) { fail(`mutant anchor missing: ${name}`); return; }
+  if (!masked.includes(from)) { fail(`mutant anchor missing: ${name}`); return; }
   const mut = join(out, `CloudedCarryCore.mut${i}.cs`);
-  writeFileSync(mut, text.replace(from, to));
+  writeFileSync(mut, unmask(masked.replace(from, to)));
   let red = false;
   try { execFileSync(build(`cloudedcarry-mut${i}.exe`, mut), [], { stdio: 'pipe' }); } catch { red = true; }
   if (red) { killed++; console.log(`mutant killed: ${name}`); } else fail(`mutant survived: ${name}`);
@@ -93,9 +110,29 @@ const on = (s: string) => shape.every(([x]) => s.split(x).length === 2);
 for (const [s] of shape) if (on(c.replace(s, ''))) fail('source mutant survived: ' + s); else { killed++; console.log('mutant killed: source ' + s); }
 // the second write of a failed save: carry off, only then, and only with no lot out
 if (c.split('CarryOn() { return !sCarryRedo && ').length !== 2) fail('CarryOn must be off during the second write');
-const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
-for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r)) return r;', 'sCarryRedo = true;', 'finally { sCarryRedo = false; }',
+const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts: the pins use LF
+for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r, broke)) return r;', 'sCarryRedo = true;', 'finally { sCarryRedo = false; }',
   'CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first;', 'carried = sCarry.Count;'])
   if (sb.split(s).length !== 2) fail('save barrier: missing ' + s);
+// docs/1001 §10 (lane U3): the redo asks native whether OUR carry write broke, read before CarryReset; a refusal is counted and
+// logged once per save; an older native's answer (-1) or a throw never redoes
+const redoPins: [string, string][] = [
+  ['if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) { CarryRedoRefuse(r, carried, broke); return r; }', 'a refused redo must be counted and logged, then return EA\'s result'],
+  ['broke = carried > 0 ? CarryBroke() : -1;', 'the native answer must be read for a save that carried lots'],
+  ['broke = carried > 0 ? CarryBroke() : -1;\n                CarryReset();', 'the native answer must be read before CarryReset'],
+];
+for (const [s, why] of redoPins) if (sb.split(s).length !== 2) fail('save barrier: ' + why);
+const redoIdx = sb.indexOf('static uint SbRunTwice('), refIdx = sb.indexOf('CloudedCarryCore.RedoRefused(', redoIdx), doIdx = sb.indexOf('CloudedCarryCore.Redo(travel', redoIdx);
+if (!(redoIdx > 0 && refIdx > redoIdx && doIdx > refIdx)) fail('save barrier: SbRunTwice must refuse before it redoes');
+const cbPins: [string, string][] = [
+  ['static int CarryBroke() { try { return CslNative() && CloudedIc.Version() >= CloudedCarryCore.kIcVersion ? CloudedIc.Carry(CloudedCarryCore.kBrokeOp, 0, 0) : -1; } catch (Exception) { return -1; } }', 'CarryBroke must answer -1 (no redo) without a carry native or on a throw'],
+  ['int slot = CloudedCarryCore.kSlotRedoRefused;', 'the refused-redo counter must use its own slot constant'],
+  ['if (CloudedCarryCore.SlotReal(slot)) PatchCounters()[slot]++;', 'the refused-redo counter must write only a real slot'],
+  ['string l = CloudedCarryCore.RedoRefusedLine(r, carried, broke, sCarryRedoRefused);', 'the refused redo must be logged'],
+];
+for (const [s, why] of cbPins) if (c.split(s).length !== 2) fail(why);
+// source mutants of the redo pins: each must be seen to go
+const sbOk = (t: string) => redoPins.every(([x]) => t.split(x).length === 2);
+for (const [s] of redoPins) if (sbOk(sb.replace(s, ''))) fail('source mutant survived: ' + s); else { killed++; console.log('mutant killed: source ' + s.split('\n')[0].slice(0, 80)); }
 if (!c.includes('w.AddGroup(g);') || !c.includes('sCarryPreSave.Invoke(g, null);')) fail('CarryEmit must save the group as SaveObjectGroup does');
 process.exit(bad ? 1 : 0);
