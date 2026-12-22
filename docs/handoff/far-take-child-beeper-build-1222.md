@@ -9,9 +9,9 @@ Done:
 - Selftest `farchildbeeper` exit 0.
 - far-cb-take-sv does not wait on `recloud out` (no `recloud_free` step, no such pattern), so the census queue's failure does not apply to it. far-cb-census-sv / -bp do mention it.
 
-Left:
-1. `registry.ts reserve fixes 2 --at 9831 --by far-take-child-beeper-build-1222` was started (slow worktree scan): check main checkout registry-reservations.json for `fixes-9831`; not there at handoff. 9617-9656 is reserved there (`fixes-9617`). `--at` may refuse because this branch's own row and source hold 9831.
-2. Results of `recloud`, `recloudtrigger`, `frozenpageout` (st-*.log in the worktree root).
-3. Register `ts3fixes.package.far-take-child-beeper-1222-ea169` and `ts3agent.package.far-take-child-beeper-1222-ea169` (lineage of the queue), copy them to the main game-copy, junction `game-copy` into the worktree. `register` may repin older queues of a shared lineage: check the diff.
-4. Queue `far-take-child-beeper-1222.json`: repin fixesPackage and agentPackage (now census-1221 and gap2-rerun7b-1220), gateBranch to `feature/far-take-child-beeper-build-1222`.
-5. selftest-all (incremental), dry run, then slot script `C:\ts3wt\_selftest-logs\fcbt-all.cjs` like ftrw-all.cjs, naming seasonfu, ftrw, impcp, shrgt, reatiming, farwfix; check with slots-graph-1222.cjs, start last in line. Not written.
+Finished (second agent):
+- Selftests `recloud` 298/0 (random 63/0), `farchildbeeper` 42/0. Earlier logs and build folders moved to `C:\ts3wt\_selftest-logs\fcbt-prev`.
+- Registered `ts3fixes.package` / `ts3agent.package.far-take-child-beeper-1222-ea169` (commit 9b15a2930, lineage far-take-child-beeper-1222), queue repinned, ledger row, dry run exit 0.
+- Counters 9831-9832: the branch registry row holds them.
+
+Left: slot script `C:\ts3wt\_selftest-logs\fcbt-all.cjs` (selftest base and gate base bbd982043, last gated sha) runs selftest-all, push, dry run, gate, pin check, chain start. Then the mutants (merger / Redemptor).
