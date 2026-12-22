@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Ts3Fixes
 {
@@ -17,7 +18,10 @@ namespace Ts3Fixes
     // above D, no out page names that entry: dropping it changes no page-in. A lot without a number (seeded while the switch was
     // off) counts as 0 and blocks every drop while it is out.
     // Seen sets (CloudedCreate.cs sCdSeen, ModGuard.cs sMgCreator): ids of destroyed objects are dropped once a set holds kSeenFrom
-    // entries, or at once after the set reported full; a destroyed id is never in a lot's vector or census again.
+    // entries, or at once after the set reported full; a destroyed id is never in a lot's vector or census again. "No proxy" is not
+    // death: a paged-out object (our re-cloud drop destroys it) has none either and comes back with the same id at page-in, where a
+    // dropped seen id would read as a new object (a false create hit). So an id goes only when proven destroyed (IdDead): EA's
+    // Destroy took it outside our drops (RecordDestroy), no out lot names it (OutIds) and no live object holds the id.
     // Every loop has a cap (kCap entries examined per step, kCap per cleanup); one step per sim step, one pass a minute.
     // Household, selected and unknown-scope Sims: nothing here reads or changes a Sim. Tokens and seen sets are our own bookkeeping;
     // household lots are never re-clouded (CloudedCore.RecloudDecide refuses them), so no household page holds a token.
@@ -37,6 +41,7 @@ namespace Ts3Fixes
         public const int kCap = 2048;          // entries examined per step
         public const long kEveryUs = 60000000; // one pass a minute
         public const int kSeenFrom = 8192;     // a seen set is pruned from this size (cap 32768)
+        public const int kGoneMax = 32768;     // destroyed seen-set ids remembered; a full record stops recording (fewer drops, never a wrong one)
 
         // mutant: ["placeholder slot written", "return slot >= 0;", "return true;"]
         public static bool SlotReal(int slot) { return slot >= 0; }
@@ -44,6 +49,60 @@ namespace Ts3Fixes
         // a dead entry seen at seed count `deadAt` can be dropped once every out lot was seeded after it
         // mutant: ["drop on the observation's own seed", "return deadAt < minOut;", "return deadAt <= minOut;"]
         public static bool Prunable(int deadAt, int minOut) { return deadAt < minOut; }
+
+        // GameObject.Destroy hook, after EA's Destroy: a seen-set id is recorded as destroyed only when EA's Destroy ran outside our
+        // page-out drop and freeze (inDrop: those objects come back with the same ids at page-in), the object reads destroyed, the id
+        // is in a seen set and the record has room
+        // mutant: ["drop destroys recorded", "return !inDrop && destroyed && inSet && count < kGoneMax;", "return destroyed && inSet && count < kGoneMax;"]
+        // mutant: ["record cap ignored", "return !inDrop && destroyed && inSet && count < kGoneMax;", "return !inDrop && destroyed && inSet;"]
+        // mutant: ["ids outside the sets recorded", "return !inDrop && destroyed && inSet && count < kGoneMax;", "return !inDrop && destroyed && count < kGoneMax;"]
+        public static bool RecordDestroy(bool inDrop, bool destroyed, bool inSet, int count) { return !inDrop && destroyed && inSet && count < kGoneMax; }
+
+        // the seen-set verdict: proven destroyed = recorded by RecordDestroy, named by no out lot (OutIds) and no live object under the id
+        // mutant: ["paged-out id dropped", "return gone && !pagedOut && !live;", "return gone && !live;"]
+        // mutant: ["no proxy is death (no record needed)", "return gone && !pagedOut && !live;", "return !pagedOut && !live;"]
+        // mutant: ["live object dropped", "return gone && !pagedOut && !live;", "return gone && !pagedOut;"]
+        public static bool IdDead(bool gone, bool pagedOut, bool live) { return gone && !pagedOut && !live; }
+
+        // "X16:class" census line (RecloudCore.CensusLine) -> its object id
+        // mutant: ["census id misread", "if (line == null || line.Length < 17 || line[16] != ':') return false;", "if (line == null || line.Length < 16) return false;"]
+        public static bool CensusId(string line, out ulong id)
+        {
+            id = 0;
+            if (line == null || line.Length < 17 || line[16] != ':') return false;
+            return ulong.TryParse(line.Substring(0, 16), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out id);
+        }
+
+        // Ids the out lots name (re-clouded lots, CloudedRecloud.cs sRcLots: the drop's ids and the census at page-out). Synced before each
+        // seen-set step: a lot whose record is new or replaced adds its ids; a lot that paged in keeps its ids until the next pass clears
+        // the index (more ids kept for a minute, never fewer).
+        public sealed class OutIds
+        {
+            readonly Dictionary<ulong, object> mLots = new Dictionary<ulong, object>();   // lot -> the record its ids came from
+            readonly Dictionary<ulong, bool> mIds = new Dictionary<ulong, bool>();
+            public int Count { get { return mIds.Count; } }
+            public bool Has(ulong id) { return mIds.ContainsKey(id); }
+            public void Clear() { mLots.Clear(); mIds.Clear(); }
+            // mutant: ["a lot's new record skipped", "if (mLots.TryGetValue(kv.Key, out was) && ReferenceEquals(was, kv.Value)) continue;", "if (mLots.TryGetValue(kv.Key, out was)) continue;"]
+            // mutant: ["drop ids left out", "if (d != null) foreach (ulong id in d) mIds[id] = true;", ""]
+            // mutant: ["census ids left out", "if (c != null) foreach (string ln in c) { ulong id; if (CensusId(ln, out id)) mIds[id] = true; }", ""]
+            public void Sync<T>(Dictionary<ulong, T> lots, Converter<T, List<ulong>> dropped, Converter<T, List<string>> census) where T : class
+            {
+                if (lots == null) return;
+                foreach (KeyValuePair<ulong, T> kv in lots)
+                {
+                    object was;
+                    if (kv.Value == null) continue;
+                    if (mLots.TryGetValue(kv.Key, out was) && ReferenceEquals(was, kv.Value)) continue;
+                    mLots[kv.Key] = kv.Value;
+                    List<ulong> d = dropped(kv.Value);
+                    if (d != null) foreach (ulong id in d) mIds[id] = true;
+                    List<string> c = census(kv.Value);
+                    if (c != null) foreach (string ln in c) { ulong id; if (CensusId(ln, out id)) mIds[id] = true; }
+                }
+            }
+        }
+        public readonly OutIds Out = new OutIds();
 
         sealed class Seen { public int At; public object Obj; }
 
@@ -86,11 +145,13 @@ namespace Ts3Fixes
 
         // a pass runs now: one is in progress, or the minute is up (starts one)
         // mutant: ["passes back to back", "if (nowUs < mNextUs) return false;", ""]
+        // mutant: ["out ids kept across passes", "Out.Clear();   // lots that paged in", "// lots that paged in"]
         public bool Due(long nowUs)
         {
             if (mActive) return true;
             if (nowUs < mNextUs) return false;
             mActive = true; mPhase = 0; mCursor = 0; DeadKept = 0; Passes++;
+            Out.Clear();   // lots that paged in since the last pass stop protecting their ids
             return true;
         }
 
@@ -163,7 +224,7 @@ namespace Ts3Fixes
             mDrop.Clear();
         }
 
-        // One capped step of a seen set (phase 4-5): drops ids whose object is destroyed. Returns the ids dropped.
+        // One capped step of a seen set (phase 4-5): drops ids `dead` answers true for (TokenPrune.cs: IdDead). Returns the ids dropped.
         // mutant: ["live id dropped", "if (dead(kv.Key)) drop.Add(kv.Key);", "drop.Add(kv.Key);"]
         // mutant: ["seen cap ignored", "if (examined >= cap) { more = true; break; }", ""]
         public int StepSeen<K, V>(Dictionary<K, V> set, Predicate<K> dead, List<K> drop, int cap, long nowUs)
@@ -194,7 +255,7 @@ namespace Ts3Fixes
         public void Quit()
         {
             for (int i = 0; i < kMaps; i++) { mDead[i].Clear(); mFor[i] = null; }
-            mLotSeed.Clear(); mDrop.Clear();
+            mLotSeed.Clear(); mDrop.Clear(); Out.Clear();
             mActive = false; mSeenAsk = false; mPhase = mCursor = 0; mNextUs = 0; mSeeds = 0;
         }
 

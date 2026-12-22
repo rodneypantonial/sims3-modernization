@@ -26,6 +26,10 @@ static class TokenPruneTest
         return dropped;
     }
 
+    sealed class OutLot { public List<ulong> Dropped = new List<ulong>(); public List<string> Census = new List<string>(); }
+    static readonly Converter<OutLot, List<ulong>> OutDropped = delegate (OutLot r) { return r.Dropped; };
+    static readonly Converter<OutLot, List<string>> OutCensus = delegate (OutLot r) { return r.Census; };
+
     static Dictionary<ulong, object>[] One(Dictionary<ulong, object> m) { return new Dictionary<ulong, object>[] { m, null, null, null }; }
 
     static void Main()
@@ -184,6 +188,94 @@ static class TokenPruneTest
             Check(!c.Active && c.Due(1), "quit: a pass may start at once in the next world");
             string l = c.Line("quit", 12);
             Check(l.StartsWith("tokenprune: quit passes=") && l.Contains(" tokens=12 ") && l.Contains(" seenfull="), "summary line");
+        }
+
+        // 9. seen-set ids (review 7954082504): only ids proven destroyed go; a paged-out id (no proxy, comes back at page-in) stays
+        {
+            // the destroy record: EA's Destroy outside our drop, of a seen id, with room
+            Check(TokenPruneCore.RecordDestroy(false, true, true, 0), "game destroy of a seen id: recorded");
+            Check(!TokenPruneCore.RecordDestroy(true, true, true, 0), "our page-out drop destroys: not recorded");
+            Check(!TokenPruneCore.RecordDestroy(false, true, false, 0), "id in no seen set: not recorded");
+            Check(!TokenPruneCore.RecordDestroy(false, false, true, 0), "object not destroyed: not recorded");
+            Check(TokenPruneCore.RecordDestroy(false, true, true, TokenPruneCore.kGoneMax - 1) && !TokenPruneCore.RecordDestroy(false, true, true, TokenPruneCore.kGoneMax), "record cap");
+            // the verdict
+            Check(TokenPruneCore.IdDead(true, false, false), "destroyed id (recorded, no out lot, no live object): dropped");
+            Check(!TokenPruneCore.IdDead(false, false, false), "no proxy but no destroy seen (paged out, or unknown): kept");
+            Check(!TokenPruneCore.IdDead(true, true, false), "recorded but an out lot names it: kept");
+            Check(!TokenPruneCore.IdDead(true, false, true), "a live object holds the id again: kept");
+            // census lines
+            ulong cid;
+            Check(TokenPruneCore.CensusId("00000000000000AB:Chair", out cid) && cid == 0xAB, "census id read");
+            Check(!TokenPruneCore.CensusId("00000000000000AB", out cid) && !TokenPruneCore.CensusId("00000000000000ABxChair", out cid) && !TokenPruneCore.CensusId(null, out cid), "not a census line");
+
+            // out-lot index: drop ids and census ids of the lots out now
+            TokenPruneCore c = new TokenPruneCore();
+            Dictionary<ulong, OutLot> lots = new Dictionary<ulong, OutLot>();
+            OutLot a = new OutLot(); a.Dropped.Add(0x100); a.Dropped.Add(0x101); a.Census.Add("0000000000000102:Plant"); lots[0xA] = a;
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            Check(c.Out.Has(0x100) && c.Out.Has(0x101), "a paged-out lot's drop ids are out ids");
+            Check(c.Out.Has(0x102), "a census id (a child that went with its parent) is an out id");
+            Check(!c.Out.Has(0x200), "an id no out lot names is not");
+            OutLot a2 = new OutLot(); a2.Dropped.Add(0x110); lots[0xA] = a2;   // A paged in and out again: a new record
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            Check(c.Out.Has(0x110) && c.Out.Has(0x100), "a lot's new record adds its ids, the old ones stay until the pass ends");
+            lots[0xA] = a;   // the flow below: A is out with the 0x100 record
+
+            // whole flow: one paged-out id and one destroyed id in a set that reported full
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            Dictionary<ulong, bool> gone = new Dictionary<ulong, bool>();
+            Dictionary<ulong, bool> liveIds = new Dictionary<ulong, bool>();
+            seen[0x100] = true;   // made by our page-in of lot A, now paged out: no proxy, not destroyed by the game
+            seen[0x300] = true;   // made by our page-in, destroyed later by the game
+            seen[0x400] = true;   // alive
+            liveIds[0x400] = true;
+            gone[0x300] = TokenPruneCore.RecordDestroy(false, true, seen.ContainsKey(0x300), gone.Count);
+            Check(!TokenPruneCore.RecordDestroy(true, true, seen.ContainsKey(0x100), gone.Count), "the drop of 0x100 is not recorded");
+            Predicate<ulong> dead = delegate (ulong k) { return TokenPruneCore.IdDead(gone.ContainsKey(k), c.Out.Has(k), liveIds.ContainsKey(k)); };
+            List<ulong> drop = new List<ulong>();
+            c.AskSeen();
+            sNow += TokenPruneCore.kEveryUs; c.Due(sNow);
+            Check(!c.Out.Has(0x100), "a new pass starts with an empty out index");
+            for (int i = 0; i < TokenPruneCore.kMaps; i++) c.Skip(sNow);
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            int n = 0;
+            while (c.Active && c.Phase == TokenPruneCore.kMaps) n += c.StepSeen(seen, dead, drop, 2048, sNow);
+            Check(n == 1 && !seen.ContainsKey(0x300), "destroyed id dropped");
+            Check(seen.ContainsKey(0x100), "paged-out id kept");
+            Check(seen.ContainsKey(0x400), "live id kept");
+            // lot A pages in: 0x100 is live again and still in the set, so the page-in's objects are no false create hit
+            lots.Remove(0xA); liveIds[0x100] = true;
+            for (int i = 0; i < 2; i++) c.Skip(sNow);
+            c.AskSeen();
+            sNow += TokenPruneCore.kEveryUs; c.Due(sNow);
+            for (int i = 0; i < TokenPruneCore.kMaps; i++) c.Skip(sNow);
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            n = 0;
+            while (c.Active && c.Phase == TokenPruneCore.kMaps) n += c.StepSeen(seen, dead, drop, 2048, sNow);
+            Check(n == 0 && seen.ContainsKey(0x100), "after its page-in the id is still seen");
+            // the old rule (no proxy = dead) would have dropped 0x100 while it was out
+            Check(TokenPruneCore.IdDead(true, false, false) && !TokenPruneCore.IdDead(false, true, false), "paged out without a destroy record: never dead");
+            // a recorded id named by a lot that has since paged in: dropped at the next pass once no lot names it
+            gone[0x500] = true; seen[0x500] = true; OutLot b = new OutLot(); b.Dropped.Add(0x500); lots[0xB] = b;
+            for (int i = 0; i < 2; i++) c.Skip(sNow);
+            c.AskSeen(); sNow += TokenPruneCore.kEveryUs; c.Due(sNow);
+            for (int i = 0; i < TokenPruneCore.kMaps; i++) c.Skip(sNow);
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            lots.Remove(0xB);
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            while (c.Active && c.Phase == TokenPruneCore.kMaps) c.StepSeen(seen, dead, drop, 2048, sNow);
+            Check(seen.ContainsKey(0x500), "an out lot named it in this pass: kept");
+            for (int i = 0; i < 2; i++) c.Skip(sNow);
+            c.AskSeen(); sNow += TokenPruneCore.kEveryUs; c.Due(sNow);
+            for (int i = 0; i < TokenPruneCore.kMaps; i++) c.Skip(sNow);
+            c.Out.Sync(lots, OutDropped, OutCensus);
+            while (c.Active && c.Phase == TokenPruneCore.kMaps) c.StepSeen(seen, dead, drop, 2048, sNow);
+            Check(!seen.ContainsKey(0x500), "the next pass: no lot names it, dropped");
+            // quit empties the out index
+            lots[0xC] = a; c.Out.Sync(lots, OutDropped, OutCensus);
+            Check(c.Out.Count > 0, "index filled");
+            c.Quit();
+            Check(c.Out.Count == 0, "quit: out index gone");
         }
 
         Console.WriteLine(sFails == 0 ? "tokenprune selftest: PASS" : "tokenprune selftest: " + sFails + " FAIL");

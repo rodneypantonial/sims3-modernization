@@ -18,6 +18,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const read = (n: string) => readFileSync(src(n), 'utf8');
 const tp = read('TokenPrune.cs'), core = read('TokenPruneCore.cs'), rc = read('CloudedRecloud.cs'), born = read('CloudedBorn.cs');
 const cd = read('CloudedCreate.cs'), mg = read('ModGuard.cs'), rt = read('CloudedRecloudTrigger.cs'), inst = read('Instantiator.cs'), fixes = read('Fixes.cs');
+const drpl = read('DeadRefsPerLot.cs');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 const body = (s: string, head: string) => { const i = s.indexOf(head); if (i < 0) return ''; const j = s.indexOf('\n        }\n', i); return s.slice(i, j < 0 ? undefined : j); };
 const quit = body(tp, 'static void TkpWorldQuit()');
@@ -29,7 +30,7 @@ const shape: [string, boolean][] = [
   ['off: the seed records nothing', tp.includes('static void TkpSeedLot(ulong lot) { if (TkpOn()) sTkp.SeedLot(lot); }')],
   ['off: the tick returns at once', /static void TkpTick\(\)\s*\{\s*if \(!TkpOn\(\)\) return;/.test(tp)],
   ['off: a full set is not counted', /static void TkpSeenFull\(\)\s*\{\s*if \(!TkpOn\(\)\) return;/.test(tp)],
-  ['off: quit clears only our own state', /bool on = TkpOn\(\);\s*if \(on\)\s*\{/.test(quit) && (quit.match(/\.Clear\(\)/g) || []).length === 7 && /\}\s*sTkp\.Quit\(\);\s*sTkpCdDrop\.Clear\(\); sTkpMgDrop\.Clear\(\);/.test(quit)],
+  ['off: quit clears only our own state', /bool on = TkpOn\(\);\s*if \(on\)\s*\{/.test(quit) && (quit.match(/\.Clear\(\)/g) || []).length === 8 && /\}\s*sTkp\.Quit\(\);\s*sTkpCdDrop\.Clear\(\); sTkpMgDrop\.Clear\(\); sTkpGone\.Clear\(\);/.test(quit)],
   // quit clears (MEM-M5, MEM-M6): what must survive stays
   ['quit: trips, served orders, seen sets', quit.includes('sRhHhTrips.Clear();') && quit.includes('sSvcDone.Clear();') && quit.includes('sMgCreator.Clear(); sCdSeen.Clear();')],
   ['quit: commute lines kept while a baseline is armed', quit.includes('if (sRhHhCommuteBase == null) { n += sRhHhCommutes.Count; sRhHhCommutes.Clear(); }') && !/sRhHhCommuteBase = [^=]/.test(quit)],
@@ -42,6 +43,13 @@ const shape: [string, boolean][] = [
   ['dead = destroyed game object', tp.includes('GameObject g = o as GameObject; return g != null && g.HasBeenDestroyed;')],
   ['seen prune never during our own creates', tp.includes('else if (sCdOwn > 0) return;')],
   ['an object being made is alive', tp.includes('CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og))') && tp.includes('catch (Exception) { return false; }')],
+  // seen-set ids: proven destroyed only (review 7954082504); a paged-out id (no proxy, same id at page-in) never counts
+  ['seen id dead = recorded destroy, no out lot, no live object', /bool gone = sTkpGone\.ContainsKey\(id\);\s*if \(!gone\) return false;/.test(tp) && tp.includes('bool live = p != null && (g == null || !g.HasBeenDestroyed);') && tp.includes('return TokenPruneCore.IdDead(gone, sTkp.Out.Has(id), live);') && !/if \(p == null\) return true;/.test(tp)],
+  ['destroy record: game destroys only, not our drop or a frozen lot', tp.includes('TokenPruneCore.RecordDestroy(sMgOwn > 0 || sRcSlice != null || sFpoId != 0, g != null && g.HasBeenDestroyed, inSet, sTkpGone.Count)') && /static void TkpDestroyed\(object o, ulong id\)\s*\{\s*if \(id == 0 \|\| !TkpOn\(\)\) return;/.test(tp)],
+  ['destroy hook records after EA\'s Destroy (not a tombstoned one)', /try \{ DestroyOrig\(\); \} finally \{ sMgDying = was; \}[^]*?FpoDestroyNote\(this, id\);[^\n]*\n\s*TkpDestroyed\(this, id\);/.test(drpl) && (drpl.match(/TkpDestroyed\(/g) || []).length === 1 && drpl.indexOf('MgDestroy(this, id)) return;') < drpl.indexOf('TkpDestroyed(this, id)')],
+  ['out ids synced from every out lot before a seen step', tp.includes('else if (!TkpOutSync(c)) return;') && tp.includes('c.Out.Sync(sRcLots, sTkpOutDropped, sTkpOutCensus);') && tp.includes('delegate (RcLot r) { return r.Dropped; }') && tp.includes('delegate (RcLot r) { return r.Census; }')],
+  ['the drop ids are the out lot\'s', rc.includes('r.Dropped = new List<ulong>(s.Vector); r.Dropped.AddRange(s.NativeOnly);') && rc.includes('r.Census = s.Before;')],
+  ['the drop runs inside sMgOwn', /sMgOwn\+\+;[^\n]*\n[^]*?g\.Destroy\(\); s\.Destroyed\+\+;[^]*?finally \{ sMgOwn--;/.test(rc)],
   // call sites
   ['seed numbered right before RcSeed', rc.includes('try { TkpSeedLot(id); seeded = RcSeed(kinds, seedTm); }') && (rc.match(/RcSeed\(kinds, seedTm\)/g) || []).length === 1],
   ['tick at the start of RtStep', /static void RtStep\(\)\s*\{\s*TkpTick\(\);/.test(rt)],

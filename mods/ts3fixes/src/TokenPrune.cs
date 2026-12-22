@@ -18,34 +18,58 @@ namespace Ts3Fixes
     //    unless a harness commute-base baseline is armed (the commute op compares across worlds then), sMgCreator and sCdSeen
     //    (both ids of the world that ends). Our own sightings (they hold object references) and seed numbers end at every quit.
     // 3. Seen sets (switch on): once sCdSeen or sMgCreator holds TokenPruneCore.kSeenFrom ids, or right after one refused an add
-    //    at its 32768 cap (counted), each pass drops the ids whose object is gone or destroyed (an object still being made answers
-    //    through its pre-init proxy and is kept); never while one of our own creates runs (sCdOwn).
+    //    at its 32768 cap (counted), each pass drops the ids proven destroyed (TokenPruneCore.IdDead): EA's Destroy took the id
+    //    outside our page-out drop and freeze (TkpDestroyed, sTkpGone), no out lot names it (sRcLots drop ids and census,
+    //    TokenPruneCore.OutIds) and no live object holds it (an object still being made answers through its pre-init proxy). A
+    //    paged-out object has no proxy either and comes back with the same id at page-in: it is never dropped. Never while one of
+    //    our own creates runs (sCdOwn).
     // Household, selected and unknown-scope Sims: nothing here reads or changes a Sim; see TokenPruneCore.
     public static partial class Fixes
     {
         static readonly TokenPruneCore sTkp = new TokenPruneCore();
         static readonly List<ObjectGuid> sTkpCdDrop = new List<ObjectGuid>();
         static readonly List<ulong> sTkpMgDrop = new List<ulong>();
+        static readonly Dictionary<ulong, bool> sTkpGone = new Dictionary<ulong, bool>();   // seen-set ids EA's Destroy took outside our drops (cap kGoneMax)
         static long sTkpLineAt;
 
         static bool TkpOn() { return ShortcutOn("cloudedtokenprune"); }
 
         static readonly Predicate<object> sTkpDead = delegate (object o) { GameObject g = o as GameObject; return g != null && g.HasBeenDestroyed; };
-        static readonly Predicate<ObjectGuid> sTkpGuidDead = delegate (ObjectGuid g) { return TkpIdDead(g.Value); };
-        static readonly Predicate<ulong> sTkpIdDead = delegate (ulong id) { return TkpIdDead(id); };
+        // an id dropped from one set leaves the destroy record once the other set no longer holds it
+        static readonly Predicate<ObjectGuid> sTkpGuidDead = delegate (ObjectGuid g) { if (!TkpIdDead(g.Value)) return false; if (!sMgCreator.ContainsKey(g.Value)) sTkpGone.Remove(g.Value); return true; };
+        static readonly Predicate<ulong> sTkpIdDead = delegate (ulong id) { if (!TkpIdDead(id)) return false; if (!sCdSeen.ContainsKey(new ObjectGuid(id))) sTkpGone.Remove(id); return true; };
+        static readonly Converter<RcLot, List<ulong>> sTkpOutDropped = delegate (RcLot r) { return r.Dropped; };
+        static readonly Converter<RcLot, List<string>> sTkpOutCensus = delegate (RcLot r) { return r.Census; };
 
-        // gone (no proxy, none being made) or destroyed; unreadable = kept
+        // proven destroyed only (review 7954082504): recorded by TkpDestroyed, named by no out lot, no live object under the id
+        // (a proxy whose target is not a destroyed GameObject counts as live); unreadable = kept
         static bool TkpIdDead(ulong id)
         {
             try
             {
+                bool gone = sTkpGone.ContainsKey(id);
+                if (!gone) return false;   // no destroy seen: kept (a paged-out id lands here)
                 ObjectGuid og = new ObjectGuid(id);
                 IScriptProxy p = CloudedHouseboatsCore.Fallback(Simulator.GetProxy(og), Simulator.GetProxyPreInit(og));
-                if (p == null) return true;
-                GameObject g = p.Target as GameObject;
-                return g != null && g.HasBeenDestroyed;
+                GameObject g = p != null ? p.Target as GameObject : null;
+                bool live = p != null && (g == null || !g.HasBeenDestroyed);
+                return TokenPruneCore.IdDead(gone, sTkp.Out.Has(id), live);
             }
             catch (Exception) { return false; }
+        }
+
+        // DrPlDestroyHook, after EA's Destroy ran (a G2-tombstoned destroy returns before): a seen-set id the game destroyed. Our page-out
+        // drop (sMgOwn, sRcSlice) and a frozen lot (sFpoId) are left out: those objects come back with the same ids at page-in.
+        static void TkpDestroyed(object o, ulong id)
+        {
+            if (id == 0 || !TkpOn()) return;
+            try
+            {
+                GameObject g = o as GameObject;
+                bool inSet = sCdSeen.ContainsKey(new ObjectGuid(id)) || sMgCreator.ContainsKey(id);
+                if (TokenPruneCore.RecordDestroy(sMgOwn > 0 || sRcSlice != null || sFpoId != 0, g != null && g.HasBeenDestroyed, inSet, sTkpGone.Count)) sTkpGone[id] = true;
+            }
+            catch (Exception) { }
         }
 
         // RcOutBody, right before RcSeed: this seed's number for the lot (switch off: nothing)
@@ -78,12 +102,16 @@ namespace Ts3Fixes
                 int phase = c.Phase;
                 if (phase < TokenPruneCore.kMaps) { c.StepMap(TkpMap(phase), sTkpDead, c.MinOut(sRcLots.Keys), TokenPruneCore.kCap, now); }
                 else if (sCdOwn > 0) return;
+                else if (!TkpOutSync(c)) return;   // the out lots' ids, before any seen id is judged
                 else if (phase == TokenPruneCore.kMaps) { if (Instantiator.kCloudedCreateDetect) c.StepSeen(sCdSeen, sTkpGuidDead, sTkpCdDrop, TokenPruneCore.kCap, now); else c.Skip(now); }
                 else { if (MgLogOn()) c.StepSeen(sMgCreator, sTkpIdDead, sTkpMgDrop, TokenPruneCore.kCap, now); else c.Skip(now); }
                 if (!c.Active && now >= sTkpLineAt) { sTkpLineAt = now + 600000000; DiagLine(c.Line("10min", TkpTokens())); }   // a pass ended: at most one line in 10 min
             }
             catch (Exception x) { sTkp.Skip(CbNowUs()); DiagLine("tokenprune: step threw " + x.GetType().Name); }
         }
+
+        // seen-set phases: the ids every out lot names now (drop ids and census at page-out); true = synced
+        static bool TkpOutSync(TokenPruneCore c) { c.Out.Sync(sRcLots, sTkpOutDropped, sTkpOutCensus); return true; }
 
         static int TkpTokens()
         {
@@ -111,7 +139,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("tokenprune: quit threw " + x.GetType().Name); }
             }
             sTkp.Quit();
-            sTkpCdDrop.Clear(); sTkpMgDrop.Clear(); sTkpLineAt = 0;
+            sTkpCdDrop.Clear(); sTkpMgDrop.Clear(); sTkpGone.Clear(); sTkpLineAt = 0;
         }
     }
 }
