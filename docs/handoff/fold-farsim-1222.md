@@ -1,6 +1,6 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Items 1-4 are built (not run in game); items 5-6 have no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1-5 are built (not run in game); item 6 has no code.** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
@@ -10,7 +10,7 @@ Everything here is [read in our source] unless marked [inferred]. What makes EA 
 | 2 | MAJOR FcReattach leaves a broken record | holds | built, selftests and package compile green, not run in game |
 | 3 | alarms stripped before the record | holds | built, selftests and package compile green, not run in game |
 | 4 | far take: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
-| 5 | demote: throw after car and items | holds, wider | not built |
+| 5 | demote: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
 | 6 | one catch for the whole T4 frame | holds | not built |
 
 UnloadDesim.cs belongs to another agent (UdFade undo, UdReinstateLaterTick catch). Do not edit it. Ask which helper the undo
@@ -91,12 +91,20 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
 - Wider b: a throw after s.Destroy() (357-360): CreatedSim is still set until EA's Dispose runs, so Ft4Wake counts it as built by
   another path and forgets it. The NPC then has no Sim and no claim, as in item 1. Use DsDoomed(d) and claim it there.
 
+- As built: `DemoteThrew` in FarSimT4Core.cs decides. No record yet: `Forget` (wider a). Record and the Sim stays: `Built` (car and moodlets
+  back), then `UdUndo` for the items; the Sim is put in `sUdFading` first, as in item 4. The exception is logged, capped.
+- Wider b, other than planned: no claim. When the Sim goes anyway (`DsDoomed`, or CreatedSim already changed) the record stays held, as after
+  a normal demote. Ending it would give the car to the Sim that is going, and EA parks or sells it then.
+- Not given back: bed ownership and the references DhScrub cleared (as in `UdUndo`).
+- Open, not touched: the "P3 broken" line (`p.LotCurrent != d.LotHome`) calls `Ft4Wake` right after `s.Destroy()`. If CreatedSim is still set,
+  that wake counts the Sim as built by another path and forgets it: no Sim, no claim, car on the Sim that goes. [inferred, read; must be 0]
+
 ## 6. FarSimT4.cs Ft4Frame 234-299
 - One try covers both loops, so an id that always throws stops every later wake and demote. Catch per id in the wake loop (247) and
   the park loop (283); Errors++ and a line capped by sFt4Lines / kFt4LogCap. Keep `near` as it is (one approach wake a second) and
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
 ## Left
-Items 1-4 are done; one commit per topic. Item 5 can use `UdUndo` the same way (`sFt4Car` holds the car there). Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1-5 are done; one commit per topic. After item 6 run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.

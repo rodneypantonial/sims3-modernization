@@ -155,6 +155,17 @@ namespace Ts3Fixes
             return true;
         }
 
+        // A demote threw. True: it was held and its Sim stays, so what the demote took goes back. A Sim that goes anyway (going) keeps its
+        // record: forgetting it would hand the car to that Sim and leave the description with no Sim and no claim.
+        public bool DemoteThrew(ulong id, bool going, IOps ops)
+        {
+            Errors++;
+            bool had = Has(id);
+            if (had && going) return false;
+            if (!Built(id, ops)) ops.Forget(id);   // thrown before Held: the refs were set already
+            return had;
+        }
+
         // Save, travel, switch off (docs/340 §3 L2 save rule): every placeholder rebuilt in id order, no budget. Returns how
         // many descriptions are left with no Sim (must be 0 when EA saves).
         public int Flush(IOps ops, bool save) { return Flush(ops, save, null); }

@@ -371,11 +371,16 @@ namespace Ts3Fixes
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
                 if (p.LotCurrent != d.LotHome) { sFt4OffHome++; Ft4Wake(d, T4.KScope); }  // P3 broken: rebuilt at once (must be 0)
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                sFt4.Errors++;
-                if (sFt4.Has(id)) Ft4Wake(d, T4.KScope);
-                else if (p != null && !p.HasBeenDestroyed) { try { if (d.CreatedSim == null) p.Rematerialize(); else p.Destroy(); } catch (Exception) { } }
+                bool going = d.CreatedSim != s || DsDoomed(d);   // thrown after s.Destroy(): EA's Dispose clears CreatedSim a tick later
+                if (sFt4Lines++ < kFt4LogCap) { string l = "farsimt4: demote of " + d.FullName + " threw " + e.GetType().Name + ": " + e.Message + (going ? " (Sim gone, record " : " (Sim stays, record ") + sFt4.Has(id) + ")"; ShortcutLog(l); DiagLine(l); }
+                if (!sFt4.Has(id) && p != null && !p.HasBeenDestroyed) { try { if (d.CreatedSim == null) p.Rematerialize(); else p.Destroy(); } catch (Exception) { } }
+                if (sFt4.DemoteThrew(id, going, sFt4Ops))   // its Forget gave car and moodlets back
+                {
+                    sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // as FarTake.cs: UdUndo ends it, or the ceiling tries once more
+                    UdUndo(s, "demote threw " + e.GetType().Name + ": " + e.Message);
+                }
             }
             Ft4Counters();
         }

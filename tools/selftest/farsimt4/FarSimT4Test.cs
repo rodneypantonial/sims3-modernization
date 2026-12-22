@@ -127,6 +127,19 @@ static class FarSimT4Test
         }
         Check(C.OddAtSave(false, true) && !C.OddAtSave(false, false) && !C.OddAtSave(true, true), "odd at save: EA's own Sim-less NPC stays EA's, a lost rebuild does not");
 
+        // a demote that threw: before the record the refs go; with it a Sim that stays gets its things back, one that goes stays held
+        {
+            C td = new C(); Ops od = new Ops();
+            od.Sims.Add(41); od.Sims.Add(42); od.Sims.Add(43);
+            Check(!td.DemoteThrew(41, false, od) && string.Join(",", od.Forgot) == "41", "demote threw before the record: refs dropped, nothing to give back");
+            td.Held(42, 0);
+            Check(td.DemoteThrew(42, false, od) && !td.Has(42) && string.Join(",", od.Forgot) == "41,42", "demote threw, Sim stays: record ends, things go back");
+            td.Held(43, 0);
+            Check(!td.DemoteThrew(43, true, od) && td.Has(43) && !od.Forgot.Contains(43), "demote threw after the destroy: still held, refs kept");
+            od.Sims.Remove(43);
+            Check(td.Wake(43, C.KNear, od) == 1 && td.Errors == 3 && td.Conflicts == 0, "demote threw after the destroy: a later wake makes the Sim");
+        }
+
         // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten
         C t3 = new C();
         Ops o3 = new Ops();
