@@ -879,3 +879,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/1028-rc1219-lotlimit-wait.md` (2026-12-17, built, selftest only, NOT RUN): queued take-out wait counts unheld time only (`RecloudCore.UnheldT0`, `sRcNpcT0`), fixes `lot-limit: queued-take-out ... end=refused` after a pause or save.
 - `docs/415-cloud-venues-resorts.md` (2026-12-11, built, queues NOT RUN; ledger §810): cloud venues and resorts, SV untagged venue lots (`CloudedVenueType.cs`, `kCloudedVenues`), queue `clouded-venues-resort-1211`.
 - `docs/handoff-precheck-1210.md` (2026-12-10, WIP handoff): `tools/harness/precheck.ts` needs checkers and PreGuard, queue.ts `needs` key (docs/400).
+- `docs/handoff/fold-hh-bodiless-fix-1222.md` (2026-12-22, built, NOT RUN): review findings on `hhbodiless` and `clearnpc`: refusal texts (`OverText`, `StayText`), notice `WroteText` in `SbRunOnce`, `UD.HbCopy`, `UD.HhSkip`.
