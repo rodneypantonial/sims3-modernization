@@ -145,7 +145,7 @@ const SHAPES: [string, string][] = [
   // rerun7: the feed op is marked before its first drive and RcOutIter asks the core which ops slice their walk
   ['CloudedSecondMark.cs', 'sCb2FeedLot = id;   // set before the op'],
   ['CloudedRecloud.cs', 'if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))'],
-  ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }'],
+  ['CloudedSecondMark.cs', 'if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count) + CostLinesCore.MsTail(CbNowUs() - passT0)); return; }'],
 ];
 const srcN: Record<string, string> = {};
 for (const [f, s] of SHAPES) if (!(srcN[f] ??= rd(f).replace(/\r\n/g, '\n')).includes(s)) fail(`wiring shape: ${f}: ${s.split('\n')[0]}`);

@@ -44,17 +44,22 @@ wiring('a3-drop', (s: string) => {
 
 // ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
 const two = method(fix('CloudedSaveBarrier.cs'), 'static uint SbRunTwice(');
+// the real redo gate (docs/1001 §10, native says OUR carry write broke) is cut from CloudedCarryCore.cs, not stubbed
+const core = fix('CloudedCarryCore.cs');
+const gate = ['bool BrokeKnown(', 'bool RedoAllowed(', 'bool Redo(', 'bool RedoRefused(', 'string BrokeName(', 'bool RedoWrite('].map((n) => method(core, 'public static ' + n)).join('\n');
 behaviour('g22-redo', (body) => `using System;
-static class CloudedCarryCore { public static bool Redo(bool travel, int carried, uint r, bool untouched) { return !travel && carried > 0 && r != 0 && untouched; } public static bool RedoWrite(int n) { return n <= 0; } }
+static class CloudedCarryCore { ${gate} }
 static class SaveBarrierCore { public delegate uint Write(); }
 static class CloudedIc { public static int V = 3; public static uint A = 1; public static int Version() { return V; } public static uint PageInCost(int w) { if (A == 9) throw new Exception(); return w == 101 ? A : 0; } }
 static class T {
   static bool sCarryRedo; static int writes;
-  static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int CslDeferCount() { return 0; }
-  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried) { carried = 1; return w(); }
+  static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int CslDeferCount() { return 0; } static void CarryRedoRefuse(uint r, int carried, int broke) {}
+  static int Broke = 1;
+  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried, out int broke) { carried = 1; broke = Broke; return w(); }
   ${body}
   static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
-  static int Main() { return Run(3, 1) == 2 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 ? 0 : 1; }
+  static int Main() { return Run(3, 1) == 2 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 && NotOurs(0) == 1 && NotOurs(-1) == 1 ? 0 : 1; }
+  static int NotOurs(int b) { Broke = b; return Run(3, 1); }
 }`, two, [['retry-always', swap(two, 'bool untouched = false;', 'bool untouched = true;')], ['throw-retries', swap(two, 'catch (Exception) { }', 'catch (Exception) { untouched = true; }')]]);
 wiring('g22-native', (s: string[]) => {
   const e: string[] = [];
@@ -134,8 +139,9 @@ behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
+const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)';   // the body, not the overload
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
-wiring('reset-settle', (s: string) => method(s, 'static uint SbRunOnce(').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
+wiring('reset-settle', (s: string) => method(s, SB_RUN_ONCE).replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
   [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
 const sg = fix('CloudedSaveGuard.cs');
 wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
@@ -175,7 +181,7 @@ static class T {
   }
 }`, sweep, [['no-grace', swap(sweep, 'if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;', '')], ['never', swap(sweep, 'SaveThaw(); sSbSwept++;', 'sSbSwept++;')],
   ['ea-flag-blocks', swap(sweep, '(!SaveGate.Held() && !sSbDead && SaveInProgress())', 'SaveInProgress()')], ['trip-ignored', swap(sweep, '|| sThBusy ', '')],
-  ['dead-blocks', swap(sweep, '!sSbDead && ', '')], ['dead-sticks', swap(sweep, 'sSbDead = false; SaveThaw();', 'SaveThaw();')]]);
+  ['dead-blocks', swap(sweep, '!sSbDead && ', '')], ['dead-sticks', swap(sweep, 'sSbDead = false; SaveGate.Reset(); SaveThaw();', 'SaveGate.Reset(); SaveThaw();')]]);
 wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').includes('SbSweep(System.Environment.TickCount);') ? [] : ['CbStep must sweep the freeze'], fix('CloudedBorn.cs'),
   [['no-sweep', swap(fix('CloudedBorn.cs'), 'SbSweep(System.Environment.TickCount);', '')]]);
 
@@ -300,7 +306,7 @@ static class T {
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
   ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
-wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
+wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
 // ---- a travel save whose copy failed or could not be armed does not count as copied: the old save is still there ----
