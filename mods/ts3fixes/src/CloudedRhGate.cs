@@ -55,33 +55,33 @@ namespace Ts3Fixes
 
         static readonly string[] kRhGateNames = { "acquire", "assign job", "assign school", "desc school", "leave job", "level", "household add", "active household", "creation" };
 
-        // returns the careers lent for the EA call (RhHhUnlend after it), null = nothing lent
-        static List<RhHhLent> RhGate(SimDescription d, int entry, bool targetIsPlayer)
+        // returns the SaveHold number of the careers lent for the EA call (RhHhUnlend after it), 0 = nothing lent
+        static long RhGate(SimDescription d, int entry, bool targetIsPlayer)
         {
             RhHeld h;
-            if (d == null || sRhHeld.Count == 0 || !sRhHeld.TryGetValue(d, out h)) return null;
+            if (d == null || sRhHeld.Count == 0 || !sRhHeld.TryGetValue(d, out h)) return 0;
             int st = sRhHhParked.ContainsKey(d) ? CloudedRhGateCore.kStParked : CloudedRhGateCore.kStHeld;
             bool need = CloudedRhGateCore.Need(entry, RhScope(d), targetIsPlayer, entry == CloudedRhGateCore.kEnCreation && RhGateWindowDue(h));
             int a = CloudedRhGateCore.Gate(st, GameStates.IsLiveState, OnWorker(), sRhGating, need);
             sRhGateRuns++;
-            if ((a & CloudedRhGateCore.kYield) != 0) { sRhGateYields++; return null; }
+            if ((a & CloudedRhGateCore.kYield) != 0) { sRhGateYields++; return 0; }
             string why = "gate " + (entry >= 0 && entry < kRhGateNames.Length ? kRhGateNames[entry] : "?");
             sRhGating = true;
             try
             {
                 if ((a & CloudedRhGateCore.kUnhold) != 0) RhUnhold(d, h);
-                if ((a & CloudedRhGateCore.kPageIn) == 0) return null;
+                if ((a & CloudedRhGateCore.kPageIn) == 0) return 0;
                 RhPageOwn(d, h, why);
                 if (CloudedRhGateCore.Finish(RhBindable(d)) == CloudedRhGateCore.kBind)
                 {
                     sRhHeld.Remove(d);
                     if (RhRebindOne(d, h) > 0) sRhGateBinds++;
-                    return null;
+                    return 0;
                 }
                 sRhGateLends++;
                 return RhHhLend(d, why);
             }
-            catch (Exception x) { ShortcutLog("cloudedborn: rhgate threw " + x.GetType().Name + " " + why); return null; }
+            catch (Exception x) { ShortcutLog("cloudedborn: rhgate threw " + x.GetType().Name + " " + why); return 0; }
             finally { sRhGating = false; }
         }
 
@@ -161,9 +161,9 @@ namespace Ts3Fixes
 
         // AssignJob / AssignSchool: the parked careers the Sim is boss or coworker of, lent without a page-in for the compare
         static readonly FieldInfo sRhBossOf = typeof(CareerManager).GetField("mBossOf", kInstAll), sRhCoworkerAt = typeof(CareerManager).GetField("mCoworkerAt", kInstAll);
-        static List<RhHhLent> RhHhLendPeers(CareerManager cm)
+        static long RhHhLendPeers(CareerManager cm)
         {
-            if (cm == null || sRhHhParked.Count == 0) return null;
+            if (cm == null || sRhHhParked.Count == 0) return 0;
             List<RhHhLent> lent = null;
             try
             {
@@ -188,7 +188,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: rhgate peers threw " + x.GetType().Name); }
-            return lent;
+            return SaveHold.Put(lent);
         }
 
         // ---- gate hooks (before EA's body; creation after it) ----
@@ -229,7 +229,7 @@ namespace Ts3Fixes
                     if (sCkAcqWalks++ < 200) RhLjModCaller(out who, out by);
                     CkDropNote(od, "acquire", who + " via " + by);
                 }
-                List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);
+                long l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);
                 try { return AcqOrig(p); } finally { RhHhUnlend(l); }
             }
             public bool AcqOrig(AcquireOccupationParameters p) { return false; }
@@ -238,20 +238,20 @@ namespace Ts3Fixes
         {
             public void LeaveHook(bool showTNS, Career.LeaveJobReason reason)
             {
-                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 159.1: the gate inside
+                long l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 159.1: the gate inside
                 if (l == kLjSkip) return;
                 try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }
             }
             public void LeaveOrig(bool showTNS, Career.LeaveJobReason reason) { }
             public bool PromHook()
             {
-                List<RhHhLent> l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
+                long l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
                 try { return PromOrig(); } finally { RhHhUnlend(l); }
             }
             public bool PromOrig() { return false; }
             public void DemHook()
             {
-                List<RhHhLent> l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
+                long l = RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
                 try { DemOrig(); } finally { RhHhUnlend(l); }
             }
             public void DemOrig() { }
@@ -260,7 +260,7 @@ namespace Ts3Fixes
         {
             public void XpHook()
             {
-                List<RhHhLent> l = RhGate(((Occupation)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
+                long l = RhGate(((Occupation)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false);
                 try { XpOrig(); } finally { RhHhUnlend(l); }
             }
             public void XpOrig() { }
@@ -271,7 +271,7 @@ namespace Ts3Fixes
             {
                 Household me = (Household)(object)this;
                 Household act = Household.ActiveHousehold;
-                List<RhHhLent> l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd, act == null || act == me);   // no active household = unknown = player
+                long l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd, act == null || act == me);   // no active household = unknown = player
                 try { AddOrig(simDescription); } finally { RhHhUnlend(l); }
             }
             public void AddOrig(SimDescription simDescription) { }
@@ -280,16 +280,18 @@ namespace Ts3Fixes
         {
             public static void ActiveHook(Household newHousehold, bool bForce)
             {
-                List<RhHhLent> all = null;
-                if (newHousehold != null && sRhHeld.Count > 0)
-                    foreach (SimDescription d in new List<SimDescription>(newHousehold.AllSimDescriptions))
-                    {
-                        List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnActiveChange, true);
-                        if (l != null) { if (all == null) all = l; else all.AddRange(l); }
-                    }
+                long all = RhGateActive(newHousehold);
                 try { ActiveOrig(newHousehold, bForce); } finally { RhHhUnlend(all); }
             }
             public static void ActiveOrig(Household newHousehold, bool bForce) { }
+        }
+        static long RhGateActive(Household newHousehold)   // own method: its enumerator must not be in the hook's saved frame
+        {
+            long all = 0;
+            if (newHousehold != null && sRhHeld.Count > 0)
+                foreach (SimDescription d in new List<SimDescription>(newHousehold.AllSimDescriptions))
+                    all = RhHhJoin(all, RhGate(d, CloudedRhGateCore.kEnActiveChange, true));
+            return all;
         }
         // Sim.OnCreation runs CareerManager.OnLoadFixup (FixHook) itself [verified]: the gate follows it, so a far wake / T4 rebuild
         // goes wake -> FixHook -> gate; nothing reads a lend after the body, so a lend is undone at once
@@ -315,7 +317,7 @@ namespace Ts3Fixes
         // the bind: resolved, or rerun when the career is still without a location); every other leave is gated (page in, bind or
         // lend) and runs as before. A blocked relocation waits the same way (its stray Workers entry is removed when it resolves).
         // Never dropped, nothing saved: a deferred call lives in script statics; the career is EA's object unchanged.
-        static readonly List<RhHhLent> kLjSkip = new List<RhHhLent>();   // RhLjEnter answer: skip EA's body (deferred / resolved)
+        const long kLjSkip = -1;   // RhLjEnter answer: skip EA's body (deferred / resolved)
         static readonly Dictionary<Career, int> sRhLjLeave = new Dictionary<Career, int>();                 // career -> LeaveJobReason
         static readonly Dictionary<Career, CareerLocation> sRhLjReloc = new Dictionary<Career, CareerLocation>();   // career -> blocked target
         static readonly Dictionary<Type, bool> sRhLjPartialLogged = new Dictionary<Type, bool>();
@@ -369,12 +371,12 @@ namespace Ts3Fixes
         }
 
         // the outermost leave frame decides; inner frames of the chain only lend (as before). kLjSkip = skip EA's body.
-        static List<RhHhLent> RhLjEnter(Career c, int reason, string why, bool leaveJob)
+        static long RhLjEnter(Career c, int reason, string why, bool leaveJob)
         {
             SimDescription d = c == null ? null : c.OwnerDescription;
-            if (sLjDepth > 0 || d == null) { sLjDepth++; return RhHhParkedOcc(c) ? RhHhLend(d, why) : null; }
+            if (sLjDepth > 0 || d == null) { sLjDepth++; return RhHhParkedOcc(c) ? RhHhLend(d, why) : 0; }
             sLjDepth++;
-            List<RhHhLent> l = null;
+            long l = 0;
             try
             {
                 bool parked = RhHhParkedOcc(c);
@@ -412,12 +414,19 @@ namespace Ts3Fixes
                     return kLjSkip;
                 }
                 if (a == CloudedRhGateCore.kLnGate || leaveJob) l = RhGate(d, CloudedRhGateCore.kEnLeave, false);
-                if (RhHhParkedOcc(c)) { List<RhHhLent> l2 = RhHhLend(d, why); if (l == null) l = l2; else if (l2 != null) l.AddRange(l2); }
+                if (RhHhParkedOcc(c)) l = RhHhJoin(l, RhHhLend(d, why));
             }
-            catch (Exception x) { ShortcutLog("cloudedborn: rhleave threw " + x.GetType().Name + " " + why); if (l == null && RhHhParkedOcc(c)) l = RhHhLend(d, why); }
+            catch (Exception x) { ShortcutLog("cloudedborn: rhleave threw " + x.GetType().Name + " " + why); if (l == 0 && RhHhParkedOcc(c)) l = RhHhLend(d, why); }
             return l;
         }
-        static void RhLjExit(List<RhHhLent> l) { if (sLjDepth > 0) sLjDepth--; RhLjOrphanLeave(l); RhHhUnlend(l); }
+        static void RhLjExit(long l)
+        {
+            List<RhHhLent> lent = SaveHold.Get<List<RhHhLent>>(l);
+            if (l != 0 && lent == null) return;   // a frame saved before the load: its depth and its lend were that session's
+            if (sLjDepth > 0) sLjDepth--;
+            RhLjOrphanLeave(lent);
+            RhHhUnlend(l);
+        }
 
         // docs/370 §199: a leave that ran on a stand-in without its building (rhhh read before init: Urnstone.WorldBuilderDeathProcessSim
         // -> CareerManager.LeaveAllJobs(kDied), sv-careers-park-all 1209) iterated no CareerLoc.Workers; EA's per-worker step of

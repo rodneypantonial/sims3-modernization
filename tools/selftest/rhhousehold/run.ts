@@ -239,7 +239,7 @@ const srcNow: Src = {
   slots: lf(readFileSync(join(SRC, 'CloudedRhGateSlots.cs'), 'utf8')),
 };
 const before = (code: string, entry: string, orig: string) =>
-  new RegExp('List<RhHhLent> \\w+ = RhGate\\([^;]*CloudedRhGateCore\\.' + entry + '[^;]*\\);[^\\n]*\\n\\s*(\\{[^\\n]*\\n\\s*)?try \\{ (return )?' + orig + '\\(').test(code);
+  new RegExp('long \\w+ = RhGate\\([^;]*CloudedRhGateCore\\.' + entry + '[^;]*\\);[^\\n]*\\n\\s*(\\{[^\\n]*\\n\\s*)?try \\{ (return )?' + orig + '\\(').test(code);
 function gatePins(x: Src): string[] {
   const bad: string[] = [];
   const pin = (ok: boolean, what: string) => { if (!ok) bad.push(what); };
@@ -247,7 +247,7 @@ function gatePins(x: Src): string[] {
   pin(before(x.gate, 'kEnAcquire', 'AcqOrig'), 'AcquireOccupation gated before EA');
   // docs/370 sec. 159.1: every outermost leave frame decides before EA's body (LeaveJob gate inside RhLjEnter)
   const enter = (code: string, call: string, orig: string) =>
-    code.split(`List<RhHhLent> l = RhLjEnter(${call});`).slice(1).some(t => /^[^\n]*\n\s*if \(l == kLjSkip\) return;\n\s*try \{ /.test(t) && t.split('\n')[2].includes(`try { ${orig}; } finally { RhLjExit(l); }`));
+    code.split(`long l = RhLjEnter(${call});`).slice(1).some(t => /^[^\n]*\n\s*if \(l == kLjSkip\) return;\n\s*try \{ /.test(t) && t.split('\n')[2].includes(`try { ${orig}; } finally { RhLjExit(l); }`));
   pin(/sRhLjDeferred\+\+;\s*RhLjLog\(/.test(x.gate), 'defer path leaves the depth alone until its skip');
   pin(enter(x.gate, '(Career)(object)this, (int)reason, "leave job", true', 'LeaveOrig(showTNS, reason)'), 'Career.LeaveJob: outermost decision + gate before EA');
   pin(enter(x.hh, '(Career)(object)this, (int)reason, "leave job", false', 'LeaveOrig(reason)'), 'Career.LeaveJobNow: outermost decision before EA');
@@ -258,7 +258,7 @@ function gatePins(x: Src): string[] {
   const slotN = (k: string) => (x.slots.match(new RegExp('public class RhS' + k + '[0-9]{2} ', 'g')) || []).length;
   const slotBody = (k: string, body: string) => x.slots.split('public class RhS' + k).slice(1).filter(t => t.includes(body)).length;
   const inArr = (k: string) => (x.slots.match(new RegExp('typeof[(]RhS' + k + '[0-9]{2}[)]', 'g')) || []).length;
-  for (const [k, body] of [['Ljn', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { O(r); } finally { RhLjExit(l); }'], ['Lj', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { O(showTNS, r); } finally { RhLjExit(l); }'], ['Prom', 'RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { return O(); }'], ['Dem', 'RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { O(); }'], ['Lvl', 'RhGate(((Occupation)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { O(); }']] as [string, string][])
+  for (const [k, body] of [['Ljn', 'long l = RhLjEnter((Career)(object)this, (int)r, "leave job", false); if (l == kLjSkip) return; try { O(r); } finally { RhLjExit(l); }'], ['Lj', 'long l = RhLjEnter((Career)(object)this, (int)r, "leave job", true); if (l == kLjSkip) return; try { O(showTNS, r); } finally { RhLjExit(l); }'], ['Prom', 'RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { return O(); }'], ['Dem', 'RhGate(((Career)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { O(); }'], ['Lvl', 'RhGate(((Occupation)(object)this).OwnerDescription, CloudedRhGateCore.kEnLevel, false); try { O(); }']] as [string, string][])
     pin(slotN(k) > 0 && slotBody(k, body) === slotN(k) && inArr(k) === slotN(k), `every ${k} slot gates before the override body and is in its pool (${slotN(k)})`);
   pin(/foreach \(Assembly a in AppDomain\.CurrentDomain\.GetAssemblies\(\)\)/.test(x.gate) && /catch \(ReflectionTypeLoadException x\) \{ foreach \(Type t in x\.Types\) if \(t != null\) types\.Add\(t\); \}/.test(x.gate), 'every loaded assembly scanned (a partly loadable mod assembly too)');
   pin(/bool done = next < pool\.Length && Patch\(t, name, args, pool\[next\], "H", "O"\);/.test(x.gate) && /next\+\+; sRhLjHookMethods\+\+;/.test(x.gate), 'each override on its own slot');
@@ -267,8 +267,12 @@ function gatePins(x: Src): string[] {
   pin(x.gate.includes('ok &= Patch(typeof(Career), "set_CareerLoc"') && x.gate.includes('public void SetHook(CareerLocation value) { if (RhLjBlockReloc((Career)(object)this, value)) return; SetOrig(value); }'), 'relocation setter hooked before EA');
   pin(/sHkGateLjn = RhLjInstall\(\);/.test(x.gate) && /sHkGateCreate && sHkGateLjn; \}/.test(x.gate), 'pre-init leave hooks required for park (fail closed)');
   // inner frames only lend; the depth always comes back
-  pin(/if \(sLjDepth > 0 \|\| d == null\) \{ sLjDepth\+\+; return RhHhParkedOcc\(c\) \? RhHhLend\(d, why\) : null; \}/.test(x.gate), 'inner leave frames lend only');
-  pin(/static void RhLjExit\(List<RhHhLent> l\) \{ if \(sLjDepth > 0\) sLjDepth--; RhLjOrphanLeave\(l\); RhHhUnlend\(l\); \}/.test(x.gate), 'exit restores depth, owes the orphan-leave step, then unlends');
+  pin(/if \(sLjDepth > 0 \|\| d == null\) \{ sLjDepth\+\+; return RhHhParkedOcc\(c\) \? RhHhLend\(d, why\) : 0; \}/.test(x.gate), 'inner leave frames lend only');
+  pin(/static void RhLjExit\(long l\)\s*\{\s*List<RhHhLent> lent = SaveHold\.Get<List<RhHhLent>>\(l\);\s*if \(l != 0 && lent == null\) return;[^\n]*\n\s*if \(sLjDepth > 0\) sLjDepth--;\s*RhLjOrphanLeave\(lent\);\s*RhHhUnlend\(l\);\s*\}/.test(x.gate), 'exit: nothing for a number without a record, else restores depth, owes the orphan-leave step, then unlends');
+  // docs/1016 sec. 20: the hooks keep a SaveHold number, never the list (the game cannot save it in a sleeping frame)
+  pin(/static long RhHhLend\(SimDescription only, string why\) \{ return only == null \? 0 : SaveHold\.Put\(RhHhLendCore\(only, why\)\); \}/.test(x.hh) && /return SaveHold\.Put\(lent\);/.test(x.gate), 'a lend is a SaveHold record');
+  pin(/static void RhHhUnlend\(long held\)\s*\{\s*List<RhHhLent> lent = SaveHold\.Get<List<RhHhLent>>\(held\);\s*SaveHold\.Drop\(held\);\s*if \(lent == null\) return;/.test(x.hh), 'unlend: Get, Drop, and nothing for a missing record');
+  pin(![x.hh, x.gate, x.slots].some(c => /List<RhHhLent> \w+ = Rh/.test(c)), 'no hook holds the list of lent careers');
   // docs/370 §199: a leave on a stand-in without its building (Urnstone world-builder deaths) gets EA's per-worker step
   { const a = x.gate.indexOf('static void RhLjOrphanLeave('), b = x.gate.indexOf('catch (Exception e) { ShortcutLog("cloudedborn: rhleave orphan cleanup threw', a), body = a > 0 && b > a ? x.gate.slice(a, b) : '';
     pin(body.includes('bool inMgr = cm != null && (cm.Occupation == x.C || cm.School == x.C);') && body.includes('CloudedRhGateCore.OrphanLeaveOwed(x.L.Owner == null, inMgr)'), 'orphan step only after a leave on an ownerless stand-in');
@@ -304,7 +308,7 @@ function gatePins(x: Src): string[] {
   pin(/string ours = typeof\(Fixes\)\.Assembly\.GetName\(\)\.Name;/.test(x.gate) && (x.gate.match(/, ours, out who\)/g) || []).length === 2, 'caller frame skips our hooks (our assembly name to PickCaller on both paths; the chain rule is PickCaller\'s)');
   pin(before(x.gate, 'kEnLevel', 'PromOrig') && before(x.gate, 'kEnLevel', 'DemOrig') && before(x.gate, 'kEnLevel', 'XpOrig'), 'promote / demote / level-up gated before EA');
   pin(before(x.gate, 'kEnHouseholdAdd', 'AddOrig'), 'Household.Add gated before EA');
-  pin(/List<RhHhLent> l = RhGate\(d, CloudedRhGateCore\.kEnActiveChange, true\);[\s\S]{0,200}try \{ ActiveOrig\(newHousehold, bForce\); \}/.test(x.gate), 'active household change gated before EA');
+  pin(/long all = RhGateActive\(newHousehold\);\s*try \{ ActiveOrig\(newHousehold, bForce\); \} finally \{ RhHhUnlend\(all\); \}/.test(x.gate) && /all = RhHhJoin\(all, RhGate\(d, CloudedRhGateCore\.kEnActiveChange, true\)\);/.test(x.gate), 'active household change gated before EA');
   pin(/RhGate\(RhCmOwner\(cm\), CloudedRhGateCore\.kEnAssignJob, false\), p = RhHhLendPeers\(cm\);\s*try \{ return JobOrig\(c\); \}/.test(x.hh), 'AssignJob gated before EA');
   pin(/RhGate\(RhCmOwner\(cm\), CloudedRhGateCore\.kEnAssignSchool, false\), p = RhHhLendPeers\(cm\);\s*try \{ return SchoolOrig\(school\); \}/.test(x.hh), 'AssignSchool gated before EA');
   pin(/RhGate\(d, CloudedRhGateCore\.kEnDescSchool, false\);[^\n]*\n\s*try\s*\{[\s\S]{0,400}return AssignOrig\(debugCreateCareer\);/.test(x.hh), 'SimDescription.AssignSchool gated before EA');
@@ -368,9 +372,9 @@ function gatePins(x: Src): string[] {
 const gNow = gatePins(srcNow);
 for (const b of gNow) { fails++; console.log('FAIL gate pin: ' + b); }
 const gGameMutants: [keyof Src, string, string, string][] = [
-  ['gate', 'delete the acquire gate', 'List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);', 'List<RhHhLent> l = null;'],
-  ['hh', 'Career.LeaveJobNow lends only again', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhHhParkedOcc((Career)(object)this) ? RhHhLend(((Career)(object)this).OwnerDescription, "leave job") : null;'],
-  ['hh', 'School.LeaveJobNow skip ignored', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1\n                if (l == kLjSkip) return;', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1'],
+  ['gate', 'delete the acquire gate', 'long l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);', 'long l = 0;'],
+  ['hh', 'Career.LeaveJobNow lends only again', 'long l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);\n                if (l == kLjSkip) return;', 'long l = RhHhParkedOcc((Career)(object)this) ? RhHhLend(((Career)(object)this).OwnerDescription, "leave job") : 0;'],
+  ['hh', 'School.LeaveJobNow skip ignored', 'long l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1\n                if (l == kLjSkip) return;', 'long l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1'],
   ['gate', 'LeaveJobNow overrides not scanned', 'ok &= RhLjHookAll(types, typeof(Career), "LeaveJobNow"', 'ok &= true || RhLjHookAll(types, typeof(Career), "LeaveJobNow"'],
   ['gate', 'DemoteSim overrides not scanned', 'ok &= RhLjHookAll(types, typeof(Career), "DemoteSim"', 'ok &= true || RhLjHookAll(types, typeof(Career), "DemoteSim"'],
   ['slots', 'one LeaveJobNow slot runs on skip', 'if (l == kLjSkip) return; try { O(r); }', 'try { O(r); }'],
@@ -405,14 +409,17 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'own bind blocked','same, sRhGating || sRhRebind)) return false;', 'same, false)) return false;'],
   ['gate', 'reset keeps deferred calls', 'sRhLjLeave.Clear(); sRhLjReloc.Clear(); sLjDepth = 0;', 'sLjDepth = 0;'],
   ['gate', 'caller is our own hook frame', 'string ours = typeof(Fixes).Assembly.GetName().Name;', 'string ours = "";'],
-  ['gate', 'delete the leave gate', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);', 'List<RhHhLent> l = null;'],
-  ['gate', 'delete the household-add gate', 'List<RhHhLent> l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd,', 'List<RhHhLent> l = RhNo(simDescription, CloudedRhGateCore.kEnHouseholdAdd,'],
-  ['gate', 'delete the active-household gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnActiveChange, true);', 'List<RhHhLent> l = null;'],
+  ['gate', 'delete the leave gate', 'long l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);', 'long l = 0;'],
+  ['gate', 'delete the household-add gate', 'long l = RhGate(simDescription, CloudedRhGateCore.kEnHouseholdAdd,', 'long l = RhNo(simDescription, CloudedRhGateCore.kEnHouseholdAdd,'],
+  ['gate', 'delete the active-household gate', 'all = RhHhJoin(all, RhGate(d, CloudedRhGateCore.kEnActiveChange, true));', ''],
+  ['gate', 'exit lowers the depth of a frame from before the load', 'if (l != 0 && lent == null) return;', ''],
+  ['hh', 'unlend keeps its record', '            SaveHold.Drop(held);\n', ''],
+  ['hh', 'a hook holds the list again', 'long l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);'],
   ['gate', 'delete the creation gate', 'RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));', ''],
   ['hh', 'delete the assign-job gate', 'RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false)', 'null'],
-  ['hh', 'delete the desc-school gate', 'List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);', 'List<RhHhLent> l = null;'],
-  ['gate', 'rebind after the EA body (leave)', 'List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 159.1: the gate inside\n                if (l == kLjSkip) return;\n                try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }', 'LeaveOrig(showTNS, reason);\n                RhLjExit(RhLjEnter((Career)(object)this, (int)reason, "leave job", true));'],
-  ['gate', 'rebind after the EA body (acquire)', 'List<RhHhLent> l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);\n                try { return AcqOrig(p); } finally { RhHhUnlend(l); }', 'bool r = AcqOrig(p); RhHhUnlend(RhGate(od, CloudedRhGateCore.kEnAcquire, false)); return r;'],
+  ['hh', 'delete the desc-school gate', 'long l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);', 'long l = 0;'],
+  ['gate', 'rebind after the EA body (leave)', 'long l = RhLjEnter((Career)(object)this, (int)reason, "leave job", true);   // sec. 159.1: the gate inside\n                if (l == kLjSkip) return;\n                try { LeaveOrig(showTNS, reason); } finally { RhLjExit(l); }', 'LeaveOrig(showTNS, reason);\n                RhLjExit(RhLjEnter((Career)(object)this, (int)reason, "leave job", true));'],
+  ['gate', 'rebind after the EA body (acquire)', 'long l = RhGate(od, CloudedRhGateCore.kEnAcquire, false);\n                try { return AcqOrig(p); } finally { RhHhUnlend(l); }', 'bool r = AcqOrig(p); RhHhUnlend(RhGate(od, CloudedRhGateCore.kEnAcquire, false)); return r;'],
   ['gate', 'creation gate before FixHook', 'CreateOrig();\n                Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));', 'Sim s = (Sim)(object)this;\n                RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));\n                CreateOrig();'],
   ['hh', 'invert the scope test (household rule)', 'if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";', 'if (!RhHhOn() && RhScope(d) != CloudedRhLiveCore.kHousehold) return "rabbit hole bound job";'],
   ['hh', 'invert the scope test (re-cloud park)', 'if (!RhHhOn() && RhScope(d) == CloudedRhLiveCore.kHousehold) return false;', 'if (!RhHhOn() && RhScope(d) != CloudedRhLiveCore.kHousehold) return false;'],
@@ -439,7 +446,7 @@ const gGameMutants: [keyof Src, string, string, string][] = [
   ['gate', 'rhjoin notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it leaves', '//'],
   ['gate', 'rhgate notes no picks', 'CkNotePicks(sCbPickSeen);   // the job it changes', '//'],
   ['proxy', 'drop diag reads Career.Locations', ' + " by " + by;   // no Career Locations', ' + " by " + by + c.Locations.Count;   //'],
-  ['gate', 'orphan step never called', 'sLjDepth--; RhLjOrphanLeave(l); RhHhUnlend(l); }', 'sLjDepth--; RhHhUnlend(l); }'],
+  ['gate', 'orphan step never called', '            RhLjOrphanLeave(lent);\n', ''],
   ['gate', 'orphan step skips held Sims', 'foreach (SimDescription w in sRhHeld.Keys) if (!sRhHhParked.ContainsKey(w)) ws.Add(w);', ''],
   ['gate', 'orphan step keeps the dead boss', 'if (c.Boss == dead) { c.SetBoss(null); boss++; }', ''],
   ['gate', 'orphan step keeps the coworker', 'c.RemoveCoworker(dead);', ''],

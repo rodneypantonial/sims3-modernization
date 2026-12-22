@@ -450,7 +450,7 @@ namespace Ts3Fixes
             public bool AssignHook(bool debugCreateCareer)
             {
                 SimDescription d = (SimDescription)(object)this;
-                List<RhHhLent> l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);   // docs/370 sec. 159: bound (or lent) before EA's body
+                long l = RhGate(d, CloudedRhGateCore.kEnDescSchool, false);   // docs/370 sec. 159: bound (or lent) before EA's body
                 try
                 {
                     School s = d.CareerManager == null ? null : d.CareerManager.School;
@@ -869,7 +869,18 @@ namespace Ts3Fixes
         sealed class RhHhLent { public Career C; public CareerLocation L; public ObjectGuid G; public RhHhLent(Career c, CareerLocation l, ObjectGuid g) { C = c; L = l; G = g; } }
         static readonly FieldInfo sRhCmDesc = typeof(CareerManager).GetField("mSimDescription", kInstAll);
         static int sRhHhEarlyReads;
-        static List<RhHhLent> RhHhLend(SimDescription only, string why) { return only == null ? null : RhHhLendCore(only, why); }
+        // The answer is a SaveHold number (0 = nothing lent): the game cannot save our list in the frame of a hook whose EA body sleeps
+        // (docs/1016 sec. 20). A frame resumed after a load holds a number without a record: nothing to take back, the stand-in was
+        // never saved and Career.OnLoadFixup finds the building again from the owner id.
+        static long RhHhLend(SimDescription only, string why) { return only == null ? 0 : SaveHold.Put(RhHhLendCore(only, why)); }
+        static long RhHhJoin(long a, long b)   // two lends of one hook as one record
+        {
+            if (a == 0) return b;
+            if (b == 0) return a;
+            SaveHold.Get<List<RhHhLent>>(a).AddRange(SaveHold.Get<List<RhHhLent>>(b));
+            SaveHold.Drop(b);
+            return a;
+        }
         static List<RhHhLent> RhHhLendCore(SimDescription only, string why)   // only == null: every parked Sim
         {
             if (sRhHhParked.Count == 0 || (only != null && !sRhHhParked.ContainsKey(only))) return null;
@@ -906,8 +917,10 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: rhhh lend threw " + x.GetType().Name + " why=" + why); }
             return lent;
         }
-        static void RhHhUnlend(List<RhHhLent> lent)
+        static void RhHhUnlend(long held)
         {
+            List<RhHhLent> lent = SaveHold.Get<List<RhHhLent>>(held);
+            SaveHold.Drop(held);
             if (lent == null) return;
             foreach (RhHhLent x in lent) if (sRhLoc.GetValue(x.C) == x.L) { sRhLoc.SetValue(x.C, null); sRhOwner.SetValue(x.C, x.G); }   // a re-set of the same stand (School.LeaveJobNow) keeps the id
         }
@@ -958,7 +971,7 @@ namespace Ts3Fixes
             public GameObject OfficeHook()
             {
                 Occupation o = (Occupation)(object)this;
-                List<RhHhLent> l = RhHhParkedOcc(o) ? RhHhLend(o.OwnerDescription, "office") : null;
+                long l = RhHhParkedOcc(o) ? RhHhLend(o.OwnerDescription, "office") : 0;
                 try { return OfficeOrig(); } finally { RhHhUnlend(l); }
             }
             public GameObject OfficeOrig() { return null; }
@@ -967,19 +980,19 @@ namespace Ts3Fixes
         {
             public Sims3.Gameplay.Interfaces.IMetaObject LocHook()
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "career location");
+                long l = RhHhLend(RhHhDesc((Sim)(object)this), "career location");
                 try { return LocOrig(); } finally { RhHhUnlend(l); }
             }
             public Sims3.Gameplay.Interfaces.IMetaObject LocOrig() { return null; }
             public bool WorklotHook(Lot lotToValidate)
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "worklot bonus");
+                long l = RhHhLend(RhHhDesc((Sim)(object)this), "worklot bonus");
                 try { return WorklotOrig(lotToValidate); } finally { RhHhUnlend(l); }
             }
             public bool WorklotOrig(Lot lotToValidate) { return false; }
             public void GradHook()
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc((Sim)(object)this), "graduation name");
+                long l = RhHhLend(RhHhDesc((Sim)(object)this), "graduation name");
                 try { GradOrig(); } finally { RhHhUnlend(l); }
             }
             public void GradOrig() { }
@@ -988,7 +1001,7 @@ namespace Ts3Fixes
         {
             public static bool GradHook(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting)
             {
-                List<RhHhLent> l = RhHhLend(simDesc, "graduation");
+                long l = RhHhLend(simDesc, "graduation");
                 try { return GradOrig(simDesc, almaMater, doSting); } finally { RhHhUnlend(l); }
             }
             public static bool GradOrig(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting) { return false; }
@@ -997,7 +1010,7 @@ namespace Ts3Fixes
         {
             public bool ReqHook(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data)
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc(s), "opportunity requirement");
+                long l = RhHhLend(RhHhDesc(s), "opportunity requirement");
                 try { return ReqOrig(requirement, s, data); } finally { RhHhUnlend(l); }
             }
             public bool ReqOrig(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data) { return false; }
@@ -1006,19 +1019,19 @@ namespace Ts3Fixes
         {
             public GameObject SetupHook(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject)
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc(Actor), "opportunity setup");
+                long l = RhHhLend(RhHhDesc(Actor), "opportunity setup");
                 try { return SetupOrig(toAdd, Actor, setupType, setupData, ref setupCustomObject); } finally { RhHhUnlend(l); }
             }
             public GameObject SetupOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject) { return null; }
             public GameObject TargetHook(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo)
             {
-                List<RhHhLent> l = RhHhLend(op == null ? null : RhHhDesc(op.Actor), "opportunity target");
+                long l = RhHhLend(op == null ? null : RhHhDesc(op.Actor), "opportunity target");
                 try { return TargetOrig(op, eventInfo); } finally { RhHhUnlend(l); }
             }
             public GameObject TargetOrig(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo) { return null; }
             public GameObject DoneHook(Sims3.Gameplay.Opportunities.Opportunity toAdd)
             {
-                List<RhHhLent> l = RhHhLend(toAdd == null ? null : RhHhDesc(toAdd.Actor), "opportunity completion");
+                long l = RhHhLend(toAdd == null ? null : RhHhDesc(toAdd.Actor), "opportunity completion");
                 try { return DoneOrig(toAdd); } finally { RhHhUnlend(l); }
             }
             public GameObject DoneOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd) { return null; }
@@ -1027,7 +1040,7 @@ namespace Ts3Fixes
         {
             public int CostHook(Sim sim, int normalCost)
             {
-                List<RhHhLent> l = RhHhLend(RhHhDesc(sim), "restaurant cost");
+                long l = RhHhLend(RhHhDesc(sim), "restaurant cost");
                 int ea = 0;
                 try { ea = CostOrig(sim, normalCost); } finally { RhHhUnlend(l); }
                 try { return FodCulinaryCost(sim, normalCost, ea); } catch (Exception) { sFodErrors++; return ea; }  // docs/2044 culinarydiscount (FoodFix.cs swaps this hook when this file does not)
@@ -1039,7 +1052,7 @@ namespace Ts3Fixes
             public void HolidayHook()
             {
                 Career c = (Career)(object)this;
-                List<RhHhLent> l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "holiday bonus") : null;
+                long l = RhHhParkedOcc(c) ? RhHhLend(c.OwnerDescription, "holiday bonus") : 0;
                 try { HolidayOrig(); } finally { RhHhUnlend(l); }
             }
             public void HolidayOrig() { }
@@ -1047,7 +1060,7 @@ namespace Ts3Fixes
             // docs/370 sec. 159.1: the outermost leave frame decides (resolve / defer a mod's pre-init leave, else gate); inner frames lend
             public void LeaveHook(Career.LeaveJobReason reason)
             {
-                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);
+                long l = RhLjEnter((Career)(object)this, (int)reason, "leave job", false);
                 if (l == kLjSkip) return;
                 try { LeaveOrig(reason); } finally { RhLjExit(l); }
             }
@@ -1058,7 +1071,7 @@ namespace Ts3Fixes
         {
             public void LeaveHook(Career.LeaveJobReason reason)
             {
-                List<RhHhLent> l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1
+                long l = RhLjEnter((Career)(object)this, (int)reason, "leave school", false);   // sec. 159.1
                 if (l == kLjSkip) return;
                 try { LeaveOrig(reason); } finally { RhLjExit(l); }
             }
@@ -1072,14 +1085,14 @@ namespace Ts3Fixes
             public bool JobHook(Occupation c)
             {
                 CareerManager cm = (CareerManager)(object)this;
-                List<RhHhLent> g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false), p = RhHhLendPeers(cm);
+                long g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignJob, false), p = RhHhLendPeers(cm);
                 try { return JobOrig(c); } finally { RhHhUnlend(p); RhHhUnlend(g); }
             }
             public bool JobOrig(Occupation c) { return false; }
             public bool SchoolHook(School school)
             {
                 CareerManager cm = (CareerManager)(object)this;
-                List<RhHhLent> g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignSchool, false), p = RhHhLendPeers(cm);
+                long g = RhGate(RhCmOwner(cm), CloudedRhGateCore.kEnAssignSchool, false), p = RhHhLendPeers(cm);
                 try { return SchoolOrig(school); } finally { RhHhUnlend(p); RhHhUnlend(g); }
             }
             public bool SchoolOrig(School school) { return false; }
@@ -1179,7 +1192,7 @@ namespace Ts3Fixes
                 bool ps = RhHhParkedOcc(sc), pj = RhHhParkedOcc(jc);
                 if ((!ps && !pj) || (actor.Occupation != null && jc == null))
                 {
-                    List<RhHhLent> l = ps || pj ? RhHhLend(actor.SimDescription, "car menu") : null;
+                    long l = ps || pj ? RhHhLend(actor.SimDescription, "car menu") : 0;
                     try { AddOrig(iop, actor, target, results); } finally { RhHhUnlend(l); }
                     return;
                 }

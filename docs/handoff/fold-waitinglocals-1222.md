@@ -1,6 +1,16 @@
 # Save-unsafe hook frames in the clouding fold: handoff (2026-12-22), branch bugfix/fold-waitinglocals-1222
 
-Base: bugfix/dalexlol-proven-1222 @00ba27ac4b. Static only, no game run. Step 1 (SaveHold) is done; the hooks still hold the list, so the bug is **not fixed yet**.
+Base: bugfix/dalexlol-proven-1222 @00ba27ac4b. Static only, no game run. SaveHold and the career hooks are done (see "State after the third agent"); 42 other findings and the two extra fixes are open.
+
+## State after the third agent (2026-12-22): read this first
+Done: every rabbit hole career hook and all 128 of 128 slots hold a SaveHold number (`long`, 0 = nothing lent). One commit, because the shared helpers changed their return type and the slots do not compile without it. A number without a record does nothing: no unlend, no change of `sLjDepth`. `RhHhJoin` merges two lends; ActiveHook's loop is in `RhGateActive`. The 12 REAL findings are gone, with 11 lines in known-offenders.txt and 5 `RhHhLent` allow lines. hookbodies: 11 released bodies allowed with reasons (8 keep their opcodes, 3 reset a Sim asleep in an old frame once).
+
+Open, in this order:
+1. Checker: `isOrigName` and the regex in `callersOfOrig` (tools/waiting-hook-locals.ts lines 64 and 72) see only `*Orig`. Let both accept a stub named exactly `O` (all slot classes, RhSLjn and RhSLj too, name it so). Add slot shapes with a list and with a number to Planted.cs: the first must fail, the second pass. Until then the slots are proven by the rhhousehold pins only, not by waitinglocals.
+2. The two holes under "Design for the hooks": the workplace id written back before the save, and the bind after the restore. **Not written.**
+3. The other 42 lines waitinglocals prints for hooks (none is a career hook), the 10 stale allow lines, the selftest-all notice.
+
+Not checked: how the game restores a saved null list into a `long` local of a v0.3.5 frame (read as 0) [inferred]. A frame saved with 0 inside a leave hook still lowers `sLjDepth` after a load if another leave runs at that moment (as before this work).
 
 ## What goes wrong
 When the game saves, it writes the script stack of every sleeping Sim, with each frame's locals, arguments and stack values; a value of our own class, a closure or an enumerator cannot be written, so that Sim's whole task fails to save. At the next load the Sim is reset once and loses the running and queued interactions (docs/1016, docs/51 section 873).
@@ -29,7 +39,7 @@ known-offenders.txt also still lists other RhHh hooks with the same local.
 ## Done: SaveHold never drops a held record (second agent, 2026-12-22)
 The old `Put` cleared the whole table at 4096 records, so a held record could be lost [read]. Now nothing is dropped: the table grows and logs `savehold: LEAK?` at 4096 and at every doubling. The only `Clear` is at world quit; the old comment also named world load, which was wrong [read, Instantiator.cs]. New `SaveHold.All<T>()` lists the held records of one type. Selftest `savehold` passes, including `LimitTests`; Ts3Fixes compiles.
 
-## Design for the hooks (not written)
+## Design for the hooks (shape written; the two holes are not)
 What a save holds [read in decompiled Career.cs]: `mCareerLoc` is `Persistable(false)`, so the stand-in in that field is never saved; only `mCareerLocOwnerGuid` is. At load, `Career.OnLoadFixup` finds the location again from that id. So a frame resumed after a load has nothing to take back: an unknown number must do nothing.
 
 Two holes to close with it:

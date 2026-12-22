@@ -188,3 +188,26 @@ RouteBackoffHook.UfArrive@v0.3.6  as RouteBackoffHook.UfPre
 RouteBackoffHook.UfGhostCut@v0.3.6  as RouteBackoffHook.UfPre
 SpkPlaceHook.PlaceHook@v0.3.6  the hook may sleep in EA's placement (the v0.3.6 comment at SpkBegin says so); a spawner's own task, not a Sim: that one spawn restarts or is lost on load [inferred]. Change: spawn gate (SgGate) and the clouded census note (CbSpawnPlaced)
 SteadyGigHook.MissedHook#locals@v0.3.6  false match: local j is EA's Sims3.Gameplay.Careers.Job, not the new FarCareerCore.Job struct; body unchanged, frames land as before
+# docs/handoff/fold-waitinglocals-1222.md: lend hooks hold a number, not our list (opcodes compared built DLL to built DLL, 2026-12-22)
+RhHhSimHook.LocHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhSimHook.LocHook#locals@v0.3.5  see RhHhSimHook.LocHook
+RhHhSimHook.WorklotHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhSimHook.WorklotHook#locals@v0.3.5  see RhHhSimHook.WorklotHook
+RhHhSimHook.GradHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhSimHook.GradHook#locals@v0.3.5  see RhHhSimHook.GradHook
+RhHhStaticHooks.GradHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhStaticHooks.GradHook#locals@v0.3.5  see RhHhStaticHooks.GradHook
+RhHhOppHook.ReqHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhOppHook.ReqHook#locals@v0.3.5  see RhHhOppHook.ReqHook
+RhHhOppMgrHook.SetupHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhOppMgrHook.SetupHook#locals@v0.3.5  see RhHhOppMgrHook.SetupHook
+RhHhOppMgrHook.TargetHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhOppMgrHook.TargetHook#locals@v0.3.5  see RhHhOppMgrHook.TargetHook
+RhHhOppMgrHook.DoneHook@v0.3.5  local type only: the lent careers became a SaveHold number (docs/1016 sec. 20); opcodes unchanged, so an old frame lands here. Its list was null (a lent list could not be saved), read as 0 = nothing lent [inferred: restore of a null into a long local not run]
+RhHhOppMgrHook.DoneHook#locals@v0.3.5  see RhHhOppMgrHook.DoneHook
+RhHhOfficeHook.OfficeHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; no sleep below it (sleep triage), no old frame exists
+RhHhOfficeHook.OfficeHook#locals@v0.3.5  see RhHhOfficeHook.OfficeHook
+RhHhCareerHook.HolidayHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; a Sim asleep in an old frame resets once on load
+RhHhCareerHook.HolidayHook#locals@v0.3.5  see RhHhCareerHook.HolidayHook
+RhHhCarMenuHook.AddHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; a Sim asleep in an old frame (menu building, not expected to sleep [inferred]) resets once on load
+RhHhCarMenuHook.AddHook#locals@v0.3.5  see RhHhCarMenuHook.AddHook
