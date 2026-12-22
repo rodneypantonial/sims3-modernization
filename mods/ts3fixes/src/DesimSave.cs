@@ -300,15 +300,30 @@ namespace Ts3Fixes
             return false;
         }
 
+        static void DsCutDescription(Sim s)
+        {   // private in EA's Sim: Dispose skips the description when it is null
+            try { typeof(Sim).GetField("mSimDescription", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).SetValue(s, null); }
+            catch (Exception) { }
+        }
+
         // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!Instantiator.kRepairLostSim) return false;
-            Sim before = d.CreatedSim;
             string what = "";
+            // a leftover link to a destroyed body: EA's Instantiate hands that one back instead of building
+            if (DsDoomed(d)) try { Simulator.Sleep(0); } catch (Exception) { }
+            Sim before = d.CreatedSim;
+            bool stale = DsDoomed(d);
             bool ok = ClearNpcCore.Repair(delegate
             {
                 if (!haveAt) return false;
+                if (stale)
+                {   // its cleanup runs now, while the link is still its own (it unlinks whatever the description points at)
+                    what += " link";
+                    try { before.Dispose(); } catch (Exception) { }
+                    d.CreatedSim = null;
+                }
                 sNoYield++;
                 try { d.Instantiate(at); }
                 finally { sNoYield--; }
@@ -319,6 +334,7 @@ namespace Ts3Fixes
                 if (s != null && s != before) s.Destroy();   // a half-built one
                 d.CreatedSim = before;
             });
+            if (ok && stale) DsCutDescription(before);   // a late Dispose of the old body no longer unlinks the new Sim
             string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + d.FullName + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
             return ok;
