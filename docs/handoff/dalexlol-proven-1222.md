@@ -80,3 +80,16 @@ the repro texts and regexCases.
 Compiles (rc 0, package ccbc2e450a4f, not registered: no game run planned from it). petfix 53/53, occultfix 40/40, lifestagefix 51/51,
 proven-fixes and tuning-defaults self-tests pass. The incremental selftest-all shows three FAIL rows in files this branch does not
 change against 0b8881ef2e: hide-spawns self-check, sibhits (PlayerScopeCore missing in the extracted source), swapinvoke (FarCareerL1.cs:155).
+
+## The four FAIL rows fixed (2026-12-22)
+
+All four came from the merge of v0.3.6 into the fold (b423d385ef), not from this branch [verified: same blobs at 0b8881ef2e]:
+
+- hide-spawns: savestacka, savestackb and waitinglocals came from v0.3.6, the lint from the fold. They now use csc-shim.ts, which hides the windows.
+- sibhits: the source check (v0.3.6) compiles PlayerSims.cs members that call PlayerScopeCore; PlayerScopeCore.cs is now compiled in.
+- swapinvoke: seasonfix1214 (v0.3.6) swaps School.RegularWorkDayTwoHourBeforeStartAlarmHandler, which FarCareerL1.cs (fold) called by
+  MethodInfo.Invoke. It now calls the override of the job through Bind and BodyOn. The farrhl1 shape check follows this change. Not run in game.
+- interaction-sweep-report: the merge put 47 v0.3.6 repros after the sweep block; they are before it again, text unchanged.
+
+rgb-off.ts has a self-check of its decision. Open: waitinglocals needs the game assemblies (TS3_REF_DIR); with them it FAILS on fold hooks
+that its v0.3.6 ratchet list does not know (SmLateRun, PwGuarded, FlLotHook, CbHomesHooks, MtHooks and more). Not fixed here.

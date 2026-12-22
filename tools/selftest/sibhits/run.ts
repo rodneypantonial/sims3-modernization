@@ -45,6 +45,6 @@ writeFileSync(extracted, 'using System;\nusing System.Collections.Generic;\nname
 const exe2 = join(dir, 'sibhitssrc-test.exe');
 try {
   execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', '/nowarn:169,414,649,219,168', `/out:${exe2}`,
-    join(import.meta.dirname, 'SibHitsSrcTest.cs'), extracted, join(SRC, 'SibHitsCore.cs')], { stdio: 'inherit' });
+    join(import.meta.dirname, 'SibHitsSrcTest.cs'), extracted, join(SRC, 'SibHitsCore.cs'), join(SRC, 'PlayerScopeCore.cs')], { stdio: 'inherit' });
 } catch { console.log('sibhitssrc: COMPILE FAIL'); process.exit(1); }
 try { execFileSync(exe2, [], { stdio: 'inherit' }); } catch { process.exit(1); }

@@ -4,7 +4,7 @@
 //     clears AllowedLocal, one without a proof is itself an error.
 //  2. Real Ts3Fixes.dll: discovery over every *Orig caller; a method NOT in known-offenders.txt with a finding fails (ratchet).
 //   node tools/selftest/waitinglocals/run.ts
-import { execFileSync } from 'node:child_process';
+import { execFileSync, CSC } from '../csc-shim.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadStandalone } from '../../managed-callgraph.ts';
@@ -15,7 +15,6 @@ import type { Index } from '../../managed-callgraph.ts';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const out = join(ROOT, 'build', 'selftest-waitinglocals');
 mkdirSync(out, { recursive: true });
-const CSC = process.env.TS3_CSC ?? 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
 execFileSync(CSC, ['/nologo', '/target:library', '/optimize+', '/langversion:5', '/out:' + join(out, 'Planted.dll'), join(import.meta.dirname, 'Planted.cs')], { stdio: 'pipe' });
 const fail = (w: string) => { console.error('FAIL ' + w); process.exit(1); };
 const pa = loadStandalone(join(out, 'Planted.dll'), 'Ts3Fixes');

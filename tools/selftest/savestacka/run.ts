@@ -3,12 +3,11 @@
 // 2. Source shape of the REAL BlockedUse.cs / Fixes.cs: the sleeping rule bodies name no class of ours, hold only a token,
 //    release it on a non-normal exit (finally), and every SaveHold.Put sits in a Start helper.
 //   node tools/selftest/savestacka/run.ts
-import { execFileSync } from 'node:child_process';
+import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
-const CSC = 'C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe';
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'savestacka-test.exe');
