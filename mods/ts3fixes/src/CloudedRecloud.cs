@@ -1677,7 +1677,7 @@ namespace Ts3Fixes
             RcStage("seed");
             string seeded;
             long[] seedTm = new long[3];
-            try { seeded = RcSeed(kinds, seedTm); }
+            try { TkpSeedLot(id); seeded = RcSeed(kinds, seedTm); }   // docs/370 §242: this seed's number (cloudedtokenprune; off: nothing)
             catch (Exception x) { seeded = "seed threw " + x.GetType().Name + ": " + x.Message; }
             // the cycle is open: it must be ended whatever the seeding did. Native contract (RC1b native half): a managed exception
             // between OutBegin and OutWrite ends the cycle through OutAbort (no row, no page); else OutWrite.

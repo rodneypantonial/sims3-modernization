@@ -28,6 +28,7 @@ const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
   clearnpc: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): review, static analysis and leak check, no game test of its own; rules in tools/selftest/clearnpc',
+  cloudedtokenprune: 'memory only (docs/370 §242, docs/1056 H15): drops our own bookkeeping (re-cloud tokens no out page can name, dead seen-set ids, world-quit memo maps), no Sim decision to force; rule and wiring in tools/selftest/tokenprune, judged by a 2 h trigger soak (live KB, tokens= / pruned= / deadkept= lines)',
   hhbodiless: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): review, static analysis and leak check, no game test of its own; rules in tools/selftest/unloaddesim',
   stalelevel: 'built from code (player log 1210c): the engine pins a Sim\'s level when a route sets it (TS3W FUN_00C8A0E0, flag 0x80) and only a changed position unpins it; no script call reproduces a route leaving the pin on a wrong level, so no forced repro; rule StaleLevelCore.WantsRefresh in tools/selftest/stalelevel, judged by stalelevellog lines in natural play',
   stalelevelhh: 'household scope of stalelevel (same reason; rule in tools/selftest/stalelevel)',

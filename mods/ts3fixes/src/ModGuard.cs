@@ -39,7 +39,8 @@ namespace Ts3Fixes
         // ---- M ----
         static void MgCreatorNote(ObjectGuid g, string creator)
         {
-            if (!MgLogOn() || sMgCreator.Count >= kMgMax) return;   // shortcut: cap 32768 ids a session; raise if unknown= grows in late play
+            if (!MgLogOn()) return;
+            if (sMgCreator.Count >= kMgMax) { TkpSeenFull(); return; }   // shortcut: cap 32768 ids a session; raise if unknown= grows in late play. docs/370 §242: counted, pruned of dead ids (cloudedtokenprune)
             sMgCreator[g.Value] = (byte)ModGuardCore.WhoCreator(creator);
         }
         static void MgMovedNote(ulong lot) { if (!MgLogOn()) return; int n; sMgMoved.TryGetValue(lot, out n); sMgMoved[lot] = n + 1; }

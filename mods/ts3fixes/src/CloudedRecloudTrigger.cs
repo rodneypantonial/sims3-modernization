@@ -130,6 +130,7 @@ namespace Ts3Fixes
         // CbStep, right after RcStep (so a job of ours that ended this step is read before anything else can start one)
         static void RtStep()
         {
+            TkpTick();   // docs/370 §242: one capped token / seen-set prune step (cloudedtokenprune; off: one bool)
             long t0 = CbNowUs();
             sRtPhase = RtPhase();
             try { RtStepBody(t0); }
