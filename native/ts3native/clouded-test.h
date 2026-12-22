@@ -257,6 +257,168 @@ static void TestClQtDiag() {
     printf("clouded QtDiag tap / windows / stubs and quit-esp line ok\n");
 }
 #endif
+// The born manifest is written before the save as born.<ticks>.pending and renamed to .txt after it (docs/handoff/fold-manifest-1222.md,
+// item 1). Runs through the save hooks with a fake game. The world of the caller holds two empty lots, 0x4F3A21 and 0x99.
+static void TestClPend() {
+    static ClLot set0[CL_MAX];
+    static u8* const pg = (u8*)VirtualAlloc(NULL, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    static wchar_t to[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH], block[MAX_PATH];
+    static DWORD infoR, gameR;
+    static const char* put;   // bytes the copy step leaves in `to` (NULL = the save stops before it)
+    static bool heal, sawPend, sawTxt;  // heal: the disk error is gone when the game writes; saw*: files there before the game's first write
+    wchar_t root0[MAX_PATH], src0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], lf[MAX_PATH], sv[MAX_PATH], nhd[MAX_PATH], gone[MAX_PATH], plain[MAX_PATH];
+    char world0[sizeof g_clWorld];
+    const ClU64 guid0 = g_clGuid, ticks0 = g_clTicks, size0 = g_clSrcSize, time0 = g_clSrcTime, L1 = 0x4F3A21, L2 = 0x99;
+    const bool live0 = g_clLive, dr0 = g_clDrWorld;
+    const int n0 = g_clSetN, def0 = g_clDefN, carry0 = g_clCarryOn, sl0 = g_clSaveLoad, tr0 = g_swTravel;
+    const LONG mode0 = ts3native_counters.saveMode;
+    const auto sg = g_saveGameOrig;
+    const auto si = g_saveInfoOrig;
+    memcpy(set0, g_clSet, sizeof set0), wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld), wcscpy_s(src0, g_clSrc);
+    GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clpend-test\\"), RemoveTree(tmp), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+    strcpy_s(g_clWorld, "Pend Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true, g_clSaveLoad = 0, g_clCarryOn = 0;
+    wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world"), g_clSrcSize = g_clSrcTime = 1;
+    QueryPerformanceFrequency(&g_qpf), ts3native_counters.saveMode = 0;
+    assert(ClDir(dir)), ClPendPath(dir, pend, txt);
+    assert(!wcscmp(pend + wcslen(dir), L"\\born.0000000000000077.pending") && !wcscmp(txt + wcslen(dir), L"\\born.0000000000000077.txt"));
+    _snwprintf_s(block, MAX_PATH, _TRUNCATE, L"%s.tmp", pend), _snwprintf_s(lf, MAX_PATH, _TRUNCATE, L"%sledger.txt", tmp);
+    _snwprintf_s(sv, MAX_PATH, _TRUNCATE, L"%spend.sims3", tmp), _snwprintf_s(nhd, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", sv);
+    _snwprintf_s(gone, MAX_PATH, _TRUNCATE, L"%sgone.sims3\\w.nhd", tmp), _snwprintf_s(plain, MAX_PATH, _TRUNCATE, L"%splain\\w.nhd", tmp);
+    CreateDirectoryW(sv, NULL);
+    auto there = [](const wchar_t* f) { return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES; };
+    auto is = [](const wchar_t* f, const char* want) { DWORD n = 0; u8* q = ClReadAll(f, &n); const bool ok = q && n == strlen(want) && !memcmp(q, want, n); free(q); return ok; };
+    // rows of a manifest file (-1 = none or not readable); the first row's id and flags
+    ClU64 id = 0;
+    DWORD fl = 0;
+    auto rows = [&](const wchar_t* f) -> int {
+        static ClLot r[CL_MAX];
+        DWORD n = 0;
+        u8* q = ClReadAll(f, &n);
+        ClU64 g = 0, t = 0, s = 0, m = 0;
+        wchar_t src[MAX_PATH];
+        const int k = q ? ClParse((const char*)q, n, &g, &t, &s, &m, src, r, CL_MAX) : -1;
+        free(q), id = k > 0 ? r[0].id : 0, fl = k > 0 ? r[0].flags : 0;
+        return k;
+    };
+    auto manifest = [&](const wchar_t* f, ClU64 lot, ClU64 ticks) {  // a one-lot manifest of this game
+        ClLot r = {};
+        char b[600];
+        r.id = lot, r.count = 7;
+        const int len = ClFormat(b, sizeof b, g_clGuid, ticks, 1, 1, L"C:\\none\\Pend Test.world", &r, 1);
+        assert(len > 0 && ClWriteAll(f, b, (DWORD)len));
+    };
+    auto age = [](const wchar_t* f, int sec) {  // the write time of f: a fixed clock plus sec
+        const ClU64 t = 134000000000000000ull + (ClU64)sec * 10000000ull;
+        const FILETIME ft = {(DWORD)t, (DWORD)(t >> 32)};
+        HANDLE h = CreateFileW(f, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        assert(h != INVALID_HANDLE_VALUE && SetFileTime(h, NULL, NULL, &ft)), CloseHandle(h);
+    };
+    auto hold = [](const wchar_t* f) {  // nothing can be renamed over it
+        HANDLE h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+        assert(h != INVALID_HANDLE_VALUE);
+        return h;
+    };
+    auto lots = [&](int n) { memset(g_clSet, 0, sizeof g_clSet), g_clSetN = n, g_clDefN = 0, g_clSet[0].id = L1, g_clSet[1].id = L2; };
+    auto wipe = [&] { RemoveDirectoryW(block), DeleteFileW(pend), DeleteFileW(txt), DeleteFileW(lf); };
+    g_saveInfoOrig = [](void*, void*, u8* info, int, int) -> DWORD { if (to[0]) wcscpy_s((wchar_t*)(info + kInfoNhdPath), 520, to); return infoR; };
+    g_saveGameOrig = [](void*, void*, void*, int travelSave, int) -> DWORD {
+        memset(pg, 0, 0x1000);
+        const DWORD ir = SaveInfoHook(NULL, NULL, pg, 0, travelSave);
+        if (ir) return ir;  // the game writes nothing after a failed info step
+        sawPend = GetFileAttributesW(pend) != INVALID_FILE_ATTRIBUTES, sawTxt = GetFileAttributesW(txt) != INVALID_FILE_ATTRIBUTES;
+        if (heal) RemoveDirectoryW(block);
+        if (put) {
+            wchar_t d[MAX_PATH];
+            wcscpy_s(d, to), CutLast(d), CreateDirectoryW(d, NULL);
+            assert(ClWriteAll(to, put, (DWORD)strlen(put)));
+        }
+        return gameR;
+    };
+    auto save = [&](int travel) { sawPend = sawTxt = false; const DWORD r = SaveGameHook(NULL, NULL, pg + 0x1000, travel, 0); assert(!g_clPend && !g_clPendStrict); return r; };
+
+    // a good save: the manifest is on disk before the game's first write, .txt only after the save
+    lots(1), wcscpy_s(to, nhd), put = "new save";
+    assert(save(0) == 0 && sawPend && !sawTxt && rows(txt) == 1 && id == L1 && !there(pend) && ClCarryImpl(16, 0) == 1);
+    // the first write fails, the one after the save works
+    wipe(), assert(CreateDirectoryW(block, NULL)), heal = true;
+    assert(save(0) == 0 && !sawPend && rows(txt) == 1 && id == L1 && !there(pend) && ClCarryImpl(16, 0) == 1), heal = false;
+    // both fail: written without its manifest; an older .pending of this clock goes, it is not this save's
+    wipe(), manifest(pend, L2, 0x77), assert(CreateDirectoryW(block, NULL));
+    assert(save(0) == 0 && is(nhd, "new save") && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == -2);
+
+    // op 15 / 16, with CarrySave off (g_clCarryOn is 0 here): strict = the save is refused, the old file stays byte for byte
+    assert(ClWriteAll(nhd, "old save", 8) && ClCarryImpl(14, 0) >= 0 && ClCarryImpl(0, L1) == -1);
+    assert(ClCarryImpl(15, 1) == 1 && save(0) == 11 && is(nhd, "old save") && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == -1);
+    assert(ClIcCarry(16, 0, 0) == -1 && ClIcCarry(15, 0, 0) == 1 && ClIcCarry(16, 0, 0) == 0);  // op 15 clears the older -1
+    assert(ClCarryImpl(15, 1) == 1 && ClCarryImpl(15, 0) == 1 && save(0) == 0 && ClCarryImpl(16, 0) == -2 && is(nhd, "new save"));  // id 0: not strict
+    ClCarryImpl(15, 1), assert(save(0) == 11 && save(0) == 0 && ClCarryImpl(16, 0) == -2);  // strict for one save only
+    // strict, but nothing to save or refusing helps nobody: a trip, a new save, a folder that is no save, no path
+    ClCarryImpl(15, 1), assert(save(1) == 0 && ClCarryImpl(16, 0) == -2);
+    ClCarryImpl(15, 1), wcscpy_s(to, gone), assert(save(0) == 0 && ClCarryImpl(16, 0) == -2 && is(gone, "new save"));
+    ClCarryImpl(15, 1), wcscpy_s(to, plain), assert(save(0) == 0 && save(0) == 0 && ClCarryImpl(16, 0) == -2);
+    ClCarryImpl(15, 1), assert(save(0) == 0 && ClCarryImpl(16, 0) == -2);  // its folder is there now
+    ClCarryImpl(15, 1), to[0] = 0, put = NULL, assert(save(0) == 0 && ClCarryImpl(16, 0) == -2);
+    wcscpy_s(to, nhd), put = "new save", wipe();
+    ClCarryImpl(15, 1), assert(save(0) == 0 && rows(txt) == 1 && ClCarryImpl(16, 0) == 1);  // strict and the write works
+    // nothing to write: no problem, no file; with the game in the ledger a 0-lot manifest
+    wipe(), lots(0), ClCarryImpl(15, 1), assert(save(0) == 0 && !there(txt) && !there(pend) && ClCarryImpl(16, 0) == 1);
+    ClLedger(true), assert(save(0) == 0 && sawPend && rows(txt) == 0);
+
+    // the save fails: its .pending goes, the .txt of an earlier save at this clock stays
+    lots(1), wipe(), manifest(txt, L2, 0x77);
+    gameR = 4, put = NULL, assert(ClWriteAll(nhd, "old save", 8)), age(nhd, 0);
+    assert(save(0) == 4 && sawPend && !there(pend) && rows(txt) == 1 && id == L2 && ClCarryImpl(16, 0) == 0);
+    infoR = 4, assert(save(0) == 4 && !there(pend) && rows(txt) == 1 && id == L2 && ClCarryImpl(16, 0) == 0), infoR = 0;
+    // the late error 0x11: the new file is in place, it needs its manifest; not with the old file, not for a trip
+    gameR = 0x11, assert(save(0) == 0x11 && !there(pend) && rows(txt) == 1 && id == L2);
+    put = "new save", assert(save(1) == 0x11 && !there(pend) && rows(txt) == 1 && id == L2);
+    assert(save(0) == 0x11 && !there(pend) && rows(txt) == 1 && id == L1 && ClCarryImpl(16, 0) == 1);
+    gameR = 0;
+
+    // the rename fails: said (-2), the .pending stays for the load
+    manifest(txt, L2, 0x77);
+    HANDLE h = hold(txt);
+    assert(save(0) == 0 && ClCarryImpl(16, 0) == -2 && rows(pend) == 1 && id == L1 && rows(txt) == 1 && id == L2);
+    // load, .pending not renamed either: it is read itself
+    lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L1 && there(pend) && !g_clOpenNhd[0]);
+    CloseHandle(h);
+    // load, .nhd newer or the same age: taken, renamed, in the ledger
+    for (int sec = 10; sec <= 11; sec++) {
+        wipe(), manifest(pend, L1, 0x77), manifest(txt, L2, 0x77), age(pend, 10), age(nhd, sec);
+        lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L1 && !there(pend) && rows(txt) == 1 && id == L1 && ClLedger(false));
+    }
+    // .nhd older (the game stopped before the save was in place), or not known: the .txt counts
+    manifest(pend, L1, 0x77), manifest(txt, L2, 0x77), age(pend, 10), age(nhd, 9);
+    lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend) && !g_clOpenNhd[0]);
+    lots(0), assert(ClOpenImpl() == 1 && g_clSet[0].id == L2 && there(pend));
+    // a .pending of another clock: not taken
+    wipe(), manifest(pend, L1, 0x77), age(pend, 10), age(nhd, 11), g_clTicks = 0x78;
+    lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 0 && there(pend)), g_clTicks = 0x77;
+    // a quit forgets the file of the load
+    lots(0), wcscpy_s(g_clOpenNhd, nhd), ClQuitImpl(), assert(!g_clOpenNhd[0]);
+    strcpy_s(g_clWorld, "Pend Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
+
+    // pages: one that only a .pending names stays, one nobody names goes
+    wchar_t p1[MAX_PATH], p2[MAX_PATH], nm[64];
+    ClPageName(nm, 64, L1, 3), _snwprintf_s(p1, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, nm);
+    ClPageName(nm, 64, L1, 2), _snwprintf_s(p2, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, nm);
+    wipe(), lots(1), g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3;
+    assert(ClWriteAll(p1, "p", 1) && ClWriteAll(p2, "p", 1) && ClManifestPrepare() == 1 && rows(pend) == 1 && (fl & CL_PAGED)), g_clPend = 0;
+    DWORD hash = 0;
+    lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
+    DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
+    // a page that equals the world file: the file says born from the start, the live row only after a good save
+    lots(1), g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3, g_clSet[0].defer = CL_SAME, assert(ClWriteAll(p1, "p", 1));
+    gameR = 4, put = NULL, age(nhd, 0), assert(save(0) == 4 && (g_clSet[0].flags & CL_PAGED) && g_clSet[0].gen == 3 && (g_clSet[0].defer & CL_SAME) && there(p1));
+    gameR = 0, assert(save(0) == 0 && rows(txt) == 1 && !(fl & CL_PAGED) && !(g_clSet[0].flags & CL_PAGED) && !g_clSet[0].defer), CoDrain("pend test"), assert(!there(p1));
+
+    CoDrain("pend test"), RemoveTree(tmp);
+    memcpy(g_clSet, set0, sizeof set0), wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), wcscpy_s(g_clSrc, src0);
+    g_clGuid = guid0, g_clTicks = ticks0, g_clSrcSize = size0, g_clSrcTime = time0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = n0, g_clDefN = def0;
+    g_clCarryOn = carry0, g_clSaveLoad = sl0, g_swTravel = tr0, ts3native_counters.saveMode = mode0, g_saveGameOrig = sg, g_saveInfoOrig = si;
+    g_clPendRes = 0, to[0] = 0;
+    printf("clouded born manifest before the save ok\n");
+}
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
@@ -610,6 +772,8 @@ static void TestClouded() {
         assert(ClSeenLine("", sl, sizeof sl) == 0 && ClSeenLine(NULL, sl, sizeof sl) == 0 && !sl[0]);
     }
     ClU64 nt = 0;
+    assert(!ClNameTicks(L"born.00000a1b2c3d4e5f.pending", &nt) && ClNameTicks(L"born.00000a1b2c3d4e5f.pending", &nt, true) && nt == 0xA1B2C3D4E5Full && ClNameTicks(L"born.00000a1b2c3d4e5f.txt", &nt, true));
+    assert(!ClNameTicks(L"born.00000a1b2c3d4e5f.pending.tmp", &nt, true) && !ClNameTicks(L"born.1.pending", &nt, true));
     assert(ClNameTicks(L"born.00000a1b2c3d4e5f.txt", &nt) && nt == 0xA1B2C3D4E5Full && !ClNameTicks(L"born.00000a1b2c3d4e5f.tmp", &nt) && !ClNameTicks(L"born.1.txt", &nt));
     assert(ClUse(0xA0, true, 0x90, 0xB0) == 0xA0 && ClUse(0xA0, false, 0x90, 0x90) == 0x90 && ClUse(0xA0, false, 0x90, 0xB0) == 0 && ClUse(0xA0, false, 0, 0xB0) == 0);
     // reload plan: same file = born (0); changed size, changed time, unreadable or unknown size = refill (1), never empty
@@ -672,6 +836,17 @@ static void TestClouded() {
         f = CL_PAGED, assert(!ClReloadTakes(-1, &f, false));                         // a paged row whose lot is gone: dropped
         f = CL_FOREIGN, assert(!ClReloadTakes(-1, &f, false));                       // written foreign, its lot is gone: dropped
     }
+    {  // a page EA's save context reports as failed: -21, its file gone, no row; the flag set: file and result as before
+        wchar_t pg[MAX_PATH];
+        GetTempPathW(MAX_PATH, pg), wcscat_s(pg, L"ts3n-clctx-test.tmp");
+        const int set0 = g_clSetN;
+        const DWORD gen0 = g_clGen;
+        for (DWORD r = 0; r < 2; r++) {  // EA's return value never decides
+            assert(ClWriteAll(pg, "page", 4) && ClOutCtx(1, 0x99, pg, r) == 0 && GetFileAttributesW(pg) != INVALID_FILE_ATTRIBUTES);
+            assert(ClOutCtx(0, 0x99, pg, r) == -21 && GetFileAttributesW(pg) == INVALID_FILE_ATTRIBUTES);
+        }
+        assert(g_clSetN == set0 && g_clGen == gen0);
+    }
     g_clPreId = 0, g_clPreN = 0;
     // an unsaved new game has no guid: Open reports no born lots (0, the mark runs) instead of -1 (no mark, clouded-p2-1204 marks 0)
     assert(ClNoGameYet(0) && !ClNoGameYet(0x1234));
@@ -707,7 +882,7 @@ static void TestClouded() {
     assert(!g_clLoadNhd[0]);
     *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)npath, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(npath + wcslen(npath));
     assert(ClWhy(W, L, S, &id, s2, &dfr) != 0 && !g_clLoadNhd[0]);  // no save load
-    ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4 && !wcscmp(g_clLoadNhd, npath)), ctx[0x42] = 0;
+    ctx[0x42] = 1, g_clOpenNhd[0] = 0, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4 && !wcscmp(g_clLoadNhd, npath) && !wcscmp(g_clOpenNhd, npath)), ctx[0x42] = 0;
     assert(!ClLoadedMark() && !g_clLoadNhd[0]);  // used up, no such file
     *(DWORD*)(pkg + 0x24) = (DWORD)(uintptr_t)path, *(DWORD*)(pkg + 0x28) = (DWORD)(uintptr_t)(path + wcslen(path));
     g_clSaveLoad = 1, ctx[0x42] = 1, assert(ClWhy(W, L, S, &id, s2, &dfr) == 4);  // SaveLoad on but ts3fixes never armed its hold: a vanilla save load
@@ -1139,6 +1314,10 @@ static void TestClouded() {
         g_clReq = 0x4F3A21;
         assert(ClDoneImpl(0x4F3A21, 0, 1) == -1 && g_clReq == 0x4F3A21 && g_clSetN == 2);  // A's end before its last slice: the row stays
         g_clSlL.on = false, g_clSlL.id = 0;
+        assert(ClExportPageIn(0x4F3A21, 0) == -1 && g_clReq == 0x4F3A21 && g_clInPageIn == 0x4F3A21 && g_clSetN == 2);  // A asks for itself: its load keeps slot, mark and row
+        ClDoneImpl(0x4F3A21, -99, 1);  // the load faults: its mark goes too
+        assert(!g_clReq && !g_clInPageIn && g_clSetN == 2);
+        g_clReq = 0x4F3A21;  // a mark whose own Done never came: a -2 frees it
         ClDoneImpl(0x4F3A21, -2, 1);
         assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
         // rec2 1220: a sliced page-in a native flush finished keeps g_clReq until its managed Done; recskip borrows that mark only
@@ -1153,7 +1332,73 @@ static void TestClouded() {
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
         g_clOut.pkg = pkg0, g_clInPageIn = mark;
+        {  // the manifest read beside deferred rows: no lot twice, never past CL_MAX, a full set still answers its count
+            static ClLot set0[CL_MAX];
+            wchar_t root0[MAX_PATH], src0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], man[MAX_PATH];
+            char world0[sizeof g_clWorld];
+            const ClU64 guid0 = g_clGuid, ticks0 = g_clTicks, size0 = g_clSrcSize, time0 = g_clSrcTime;
+            const bool live0 = g_clLive, dr0 = g_clDrWorld;
+            const int n0 = g_clSetN, def0 = g_clDefN;
+            memcpy(set0, g_clSet, sizeof set0), wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld), wcscpy_s(src0, g_clSrc);
+            GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clopen-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+            strcpy_s(g_clWorld, "Open Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true;
+            ClLot rows[2] = {};
+            rows[0].id = 0x4F3A21, rows[1].id = 0x99, rows[0].count = rows[1].count = 7;
+            char mbuf[600];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Open Test.world", rows, 2);
+            assert(len > 0 && ClDir(dir));
+            _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
+            assert(ClWriteAll(man, mbuf, (DWORD)len));
+            memset(g_clSet, 0, sizeof g_clSet), g_clSet[0].id = 0x4F3A21, g_clSet[0].defer = CL_SLDEF, g_clSetN = g_clDefN = 1;
+            assert(ClOpenImpl() == 2 && g_clSet[0].defer == CL_SLDEF && !g_clSet[0].count && g_clSet[1].id == 0x99 && g_clSet[1].count == 7);
+            for (int i = 0; i < CL_MAX; i++) g_clSet[i].id = 0x100000 + i, g_clSet[i].defer = CL_SLDEF;
+            g_clSetN = g_clDefN = CL_MAX - 1;  // room for one of the two
+            assert(ClOpenImpl() == CL_MAX && g_clSet[CL_MAX - 1].id == 0x4F3A21);
+            g_clDefN = CL_MAX;
+            assert(ClOpenImpl() == CL_MAX && g_clSet[CL_MAX - 1].id == 0x4F3A21);
+            CoDrain("open test"), DeleteFileW(man);
+            memcpy(g_clSet, set0, sizeof set0), wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), wcscpy_s(g_clSrc, src0);
+            g_clGuid = guid0, g_clTicks = ticks0, g_clSrcSize = size0, g_clSrcTime = time0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = n0, g_clDefN = def0;
+        }
+        TestClPend();
         ClLmDrop(), CL_WM_PP = rpp;
+    }
+    {  // a ledger that cannot be read is never written anew, and does not read as "never had born lots"
+        wchar_t root0[MAX_PATH], tmp[MAX_PATH], lf[MAX_PATH], dir[MAX_PATH], man[MAX_PATH];
+        char world0[sizeof g_clWorld];
+        const ClU64 guid0 = g_clGuid, ticks0 = g_clTicks;
+        const bool live0 = g_clLive, dr0 = g_clDrWorld;
+        const int set0 = g_clSetN, def0 = g_clDefN;
+        wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld);
+        GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clledger-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+        strcpy_s(g_clWorld, "Ledger Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true, g_clSetN = g_clDefN = 0;
+        _snwprintf_s(lf, MAX_PATH, _TRUNCATE, L"%sledger.txt", tmp);
+        assert(ClDir(dir));
+        _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
+        DeleteFileW(lf), DeleteFileW(man);
+        DWORD err = 1;
+        assert(!ClLedger(false, &err) && !err && ClOpenImpl() == 0 && ClManifestWrite() == 0);  // no ledger: never had born lots
+        assert(GetFileAttributesW(man) == INVALID_FILE_ATTRIBUTES);
+        HANDLE h = CreateFileW(lf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);  // held without sharing
+        const char old[] = "Other.world 0000000000000001\n";
+        DWORD put = 0;
+        assert(h != INVALID_HANDLE_VALUE && WriteFile(h, old, sizeof old - 1, &put, NULL));
+        assert(ClLedger(true, &err) && err == ERROR_SHARING_VIOLATION && ClOpenImpl() == -2);
+        assert(ClManifestWrite() == 0 && GetFileAttributesW(man) != INVALID_FILE_ATTRIBUTES);  // unknown: the 0-lot manifest is written
+        CloseHandle(h);
+        DWORD n = 0;
+        u8* p = ClReadAll(lf, &n, &err);
+        assert(p && !err && n == sizeof old - 1 && !memcmp(p, old, n)), free(p);  // the old lines are still there
+        assert(!ClLedger(true, &err) && !err && ClLedger(false, &err) && !err);   // readable again: the line is added
+        p = ClReadAll(lf, &n);
+        assert(p && n > sizeof old - 1 && !memcmp(p, old, sizeof old - 1)), free(p);
+        CoDrain("ledger test");
+        h = CreateFileW(lf, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL), CloseHandle(h);
+        assert(!ClReadAll(lf, &n, &err) && !err && !ClLedger(true, &err) && ClLedger(false, &err) && !err);  // an empty file is written
+        CoDrain("ledger test");
+        DeleteFileW(lf), DeleteFileW(man);
+        wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0);
+        g_clGuid = guid0, g_clTicks = ticks0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = set0, g_clDefN = def0;
     }
     {  // §78.2 PagedExt: only a page row of the live set takes an ext word (houseboat unit through re-cloud)
         const ClLot keep0 = g_clSet[0], keep1 = g_clSet[1];
