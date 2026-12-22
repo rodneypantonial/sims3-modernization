@@ -15,6 +15,7 @@ static class LivenessTest
     static int Main()
     {
         // Target: tunable capped by EA's world-wide demand (ceil); off or no demand = 0
+        Eq("floor cooldown", "True True False False", LivenessCore.Cooling(100, 100, 2400) + " " + LivenessCore.Cooling(199, 100, 2400) + " " + LivenessCore.Cooling(200, 100, 2400) + " " + LivenessCore.Cooling(50, 100, 2400));   // one sim hour; a clock that went back never blocks
         Eq("target off", 0, LivenessCore.Target(0, 20f));
         Eq("target neg", 0, LivenessCore.Target(-1, 20f));
         Eq("target no ea", 0, LivenessCore.Target(8, 0f));
