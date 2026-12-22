@@ -100,6 +100,8 @@ typedef void* ClP;
 // mutant: ["the refused page stays on disk", "DeleteFileW(temp);", ""]
 // mutant: ["an unreadable ledger is written anew", "u8* p = ClReadAll(f, &n, err);", "u8* p = ClReadAll(f, &n);"]
 // mutant: ["an unreadable ledger reads as no born lots", "return has || e;", "return has;"]
+// mutant: ["a nested refusal frees the running load", "if (rc == -2 && g_clReq == id && g_clInPageIn == id) {", "if (false) {"]
+// mutant: ["a fault keeps the page-in mark", "if (rc == -99 && g_clInPageIn == id) g_clInPageIn = 0;", ""]
 // mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
 // mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
 // mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
@@ -252,6 +254,7 @@ static DWORD g_clGen;  // docs/389 N1: bumped at every g_clSet row add / removal
 static wchar_t g_clSrc[MAX_PATH];
 static ClU64 g_clSrcSize, g_clSrcTime;
 static ClU64 g_clReq, g_clGuid, g_clTicks;  // page-in in flight; game guid + clock ticks pushed by ts3fixes
+static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
 static int g_clBsOn, g_clBsN, g_clBsRow;  // docs/370 §64.5 born script state; row: 0 plain born, -2 refill, -3 page file
 static char g_clWorld[128];
 static LONG g_clWhy[17];  // 15 / 16: a deferred row whose object ids are not in the defer list / do not fit the id reserve (docs/418 §9.1) loads whole now; 14: a deferred keep row (docs/370 §218.1) loads from the save, its manifest row clouds the rest; 12: a lot on the record-skip pick list (§57) is never born whole; 13: rabbit-hole row / keep row without the keep load (§201)
@@ -2203,6 +2206,11 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         Log("clouded: ERROR done refused lot=0x%016I64X rc=%d: it still loads in slices", id, rc);
         return -1;
     }
+    if (rc == -2 && g_clReq == id && g_clInPageIn == id) {  // a nested page-in of the lot that loads: only the running load's own Done ends it
+        Log("clouded: nested page-in refused lot=0x%016I64X: its load still runs", id);
+        return -1;
+    }
+    if (rc == -99 && g_clInPageIn == id) g_clInPageIn = 0;  // a fault left it set: a later -2 must free g_clReq again
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (g_clReq == id) g_clReq = 0;  // a refused page-in of another lot leaves the running one its mark
     ClQtDone(id);
@@ -3238,7 +3246,6 @@ static ClU64 g_clRemapOld[CL_REMAP_MAX], g_clRemapNew[CL_REMAP_MAX];
 static int g_clRemapN;
 static ClU64 g_clRemapFail[CL_REMAP_MAX];  // saved ids whose remap failed (object stayed out), this page-in (cleared at its start)
 static int g_clRemapFailN;
-static ClU64 g_clInPageIn;  // the lot of the clouded page-in in progress, 0 outside
 static LONG g_clRedraws, g_clRemapFails, g_clCollisions;  // g_clCollisions: stream creates whose saved id was live (expected 0 with the reserve)
 static bool g_clReserveLive, g_clRemapMgr;  // g_clRemapMgr: ts3fixes asked for the pairs (ops 5, 10, 13), so it drains them
 static_assert(CL_RES_CAP == 1 << 16, "ClResSlot takes the top 16 bits");
@@ -3476,7 +3483,7 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 }
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
-static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until the next page-in (the fault is logForbid)
+static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until its Done (-99) or the next page-in (the fault is logForbid)
     if (ClPageInBusy()) return -2;  // before g_clInPageIn: it belongs to the load that runs
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);

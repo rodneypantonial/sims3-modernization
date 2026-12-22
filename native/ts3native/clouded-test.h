@@ -1100,6 +1100,10 @@ static void TestClouded() {
         g_clReq = 0x4F3A21;
         assert(ClDoneImpl(0x4F3A21, 0, 1) == -1 && g_clReq == 0x4F3A21 && g_clSetN == 2);  // A's end before its last slice: the row stays
         g_clSlL.on = false, g_clSlL.id = 0;
+        assert(ClExportPageIn(0x4F3A21, 0) == -1 && g_clReq == 0x4F3A21 && g_clInPageIn == 0x4F3A21 && g_clSetN == 2);  // A asks for itself: its load keeps slot, mark and row
+        ClDoneImpl(0x4F3A21, -99, 1);  // the load faults: its mark goes too
+        assert(!g_clReq && !g_clInPageIn && g_clSetN == 2);
+        g_clReq = 0x4F3A21;  // a mark whose own Done never came: a -2 frees it
         ClDoneImpl(0x4F3A21, -2, 1);
         assert(!g_clReq && !ClPageInBusy() && g_clSetN == 2);
         // rec2 1220: a sliced page-in a native flush finished keeps g_clReq until its managed Done; recskip borrows that mark only
