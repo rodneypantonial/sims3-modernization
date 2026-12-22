@@ -458,4 +458,60 @@ ${body.split('//SPLIT')[0]}
   ['not-held', 'sThHeld = days;\n', ';\n'], ['newest-ignored', 'else if (days.Count > 0) sThHeld = days;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
   ['all-actors-off', 'if (d.Visa == s.VisaManager) now.Add(d);', 'now.Add(d);']] as [string, string, string][]).map(([n, a, b]) => [n, swap(vd + '//SPLIT' + vh, a, b)] as [string, string]));
 
+// ---- travel fare: EA takes it before the boarding check; a Sim reset while it waits in our hold never gets the refund ----
+const tfare = method(fix('CloudedTravelHoldCore.cs'), 'public sealed class CloudedTravelFare');
+const tf = tfare + '\n' + ['static int ThCost(List<Sim> sims)', 'static void ThPay(Household h, int amount)', 'sealed class ThWatch', 'public static bool BoardHook('].map((x) => method(thc, x)).join('\n').replace('public static bool BoardHook', 'static bool BoardHook');
+behaviour('travel-fare', (body) => `using System;
+using System.Collections.Generic;
+namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
+enum WorldName { A }
+static class TravelUtil { public class SitInCarToTriggerTravel { public int TravelCost; } public class SitInMovingVanToTriggerTravelToUniversity { public int TravelCost; } }
+static class GameStates { public static bool IsWorldShuttingDown, IsGameShuttingDown; }
+class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
+class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
+static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } }
+static class T {
+  static CloudedTravelFare sThFare; static bool sThOut, work = true, held, boards, boom; static string sThWhy; static Action wait; static int mid;
+  static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s) { wait(); return held; }
+  static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
+  static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
+  static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; }
+  static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
+  ${body}
+  // EA has taken 100; the watcher runs for n yields while the Sim waits, the Sim alive or not
+  static int Go(bool h, bool b, bool x, int yields, bool alive) {
+    Household home = new Household(); home.Funds = -100; held = h; boards = b; boom = x; Simulator.Task = null; mid = 9999;
+    List<Sim> sims = new List<Sim> { null, new Sim() }; sims[1].CurrentInteraction = new TravelUtil.SitInCarToTriggerTravel { TravelCost = 100 };
+    wait = delegate {
+      int left = yields; if (Simulator.Task == null) return;
+      Simulator.OnSleep = delegate { if (alive) sThFare.Beat(); if (--left <= 0) GameStates.IsWorldShuttingDown = true; };
+      Simulator.Task(); GameStates.IsWorldShuttingDown = false; mid = home.Funds;
+    };
+    try { Board(home, sims); } catch (Exception) {}
+    return sThFare == null && !sThOut ? home.Funds : 9999;
+  }
+  static void Board(Household h, List<Sim> s) { if (!BoardHook(h, s, WorldName.A, false)) h.Funds += 100; }   // EA's caller refunds a refusal
+  static int Main() {
+    if (Go(true, true, false, 500, true) != -100) return 1;    // waits long, alive, goes: paid once
+    if (Go(true, false, false, 500, true) != 0) return 2;      // EA's check refuses and refunds: nothing from us
+    if (Go(false, false, false, 500, true) != 0) return 3;     // held back: we refund once
+    if (Go(true, true, false, 500, false) != -100) return 4;   // taken for gone, then goes after all: taken again
+    if (Go(true, false, false, 500, false) != 0) return 5;     // taken for gone, then EA refunds: ours taken back
+    if (Go(false, false, false, 500, false) != 0 || mid != 0) return 6;    // gone: refunded while it still waits; held back: only once
+    if (Go(true, true, true, 1, true) != 0 || Go(true, true, true, 500, false) != 0) return 7;   // EA's check throws: we refund, never twice
+    work = false; if (Go(false, false, false, 0, false) != 0) return 8;   // no hold work: nothing tracked, only EA's own refund
+    CloudedTravelFare f = new CloudedTravelFare(7);
+    for (int i = 1; i < CloudedTravelFare.kIdleYields; i++) if (f.Watch() != 0) return 9;
+    if (f.Watch() != 7 || f.Watch() != 0 || !f.Over) return 10;   // the Sim is reset and never comes back: refunded, once
+    f = new CloudedTravelFare(7); for (int i = 0; i < 99; i++) f.Watch(); f.Beat(); if (f.Watch() != 0 || f.Watch() != 0) return 11;
+    TravelUtil.SitInMovingVanToTriggerTravelToUniversity van = new TravelUtil.SitInMovingVanToTriggerTravelToUniversity { TravelCost = 40 };
+    Sim v = new Sim(); v.CurrentInteraction = van; Sim dead = new Sim { HasBeenDestroyed = true, CurrentInteraction = new TravelUtil.SitInCarToTriggerTravel { TravelCost = 5 } };
+    return ThCost(new List<Sim> { dead, v }) == 40 && ThCost(new List<Sim> { new Sim() }) == 0 && ThCost(null) == 0 ? 0 : 12;
+  }
+}`, tf, ([['no-refund-when-gone', 'mBack = true;\n            return mCost;\n        }\n\n        // the boarding', 'mBack = true;\n            return 0;\n        }\n\n        // the boarding'],
+  ['beat-ignored', 'mSeen = mBeat; mIdle = 0; return 0;', 'mSeen = mBeat;'], ['not-taken-again', 'if (returned) return mBack ? -mCost : 0;', 'if (returned) return 0;'],
+  ['double-refund', 'if (mBack) return 0;\n', '\n'], ['throw-kept', 'returned = true;\n', '\n'], ['returned-early', 'int cost = 0;\n', 'int cost = 0; returned = true;\n'],
+  ['no-watcher', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));', ''], ['no-end', 'ThPay(household, fare.End(returned)); ', ''],
+  ['watch-unpaid', 'ThPay(Home, Fare.Watch());', 'Fare.Watch();'], ['dead-sim-cost', ' || s.HasBeenDestroyed', ''], ['van-free', 'if (van != null) return van.TravelCost;', '']] as [string, string, string][]).map(([n, a, b]) => [n, swap(tf, a, b)] as [string, string]));
+
 process.exit(failures() === 0 ? 0 : 1);
