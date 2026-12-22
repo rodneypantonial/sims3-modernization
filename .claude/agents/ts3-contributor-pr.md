@@ -11,7 +11,7 @@ Read first: AGENTS.md, CONTRIBUTING.md, PLAN.md, and the memory rules the prompt
 
 ## First: the evidence check
 Skip drafts, even with evidence: list them as "waiting for ready". Then run `node tools/pr-evidence.ts <PR>` before anything else (exit 2 = not checked, never READY; `CHECK BY HAND <file>` = the tool cannot read that change, read it yourself before the import; `CHECK BY HAND <switch>` = read the later lines, import ON only if none reports a failure). The CI run is advisory, your local run decides.
-- **READY:** read the row against the diff (right counter, not only "the code ran"), then import with the switch ON (`<x>hh: household NOT proven, follows <x>`: say so in the report), selftests only, merge in free time.
+- **READY:** read the row against the diff (a repro result or counters, one is enough; a counter must be the right one, not only "the code ran"), then import with the switch ON (`<x>hh: household NOT proven, follows <x>`: say so in the report), selftests only, merge in free time.
 - **MISSING:** the switch goes OFF (its household twin too; code may stay in) and you draft a PR note that lists what the check says is missing. No repro building, triage or reruns by us. A PR whose switches are all MISSING is not imported: leave it open with the note. Nothing already shipped ON in a release is turned off by this, and a fix we proved ourselves stays ON.
 - Several PRs: import all, then one build and selftest for the batch.
 - A contributor repro that does not trigger in our runs is N/A: no repro fixes, diag builds or reruns. Linux/Wine evidence counts.
