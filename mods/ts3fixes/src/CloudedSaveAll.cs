@@ -29,6 +29,27 @@ namespace Ts3Fixes
             return 1;
         }
 
+        // docs/1056 H1 (kCloudedSliceSaveComplete): a sliced walk that went stale or ran out of freeze time, or a freeze a save ended,
+        // queues the lot again kWalkRetries times (counted, not timed: one attempt takes 10-25 s); every retry walks anew
+        public const int kWalkRetries = 3;
+        public static bool WalkFailed(string a)
+        {
+            return a != null && (a.Contains("walk stale") || a.Contains("cancelled (frozen-timeout)") || a.Contains("cancelled (save)"));
+        }
+
+        public static int AfterSliced(string answer, int triesUsed, long firstUs, long nowUs)
+        {
+            return WalkFailed(answer) ? (triesUsed < kWalkRetries ? 2 : 1) : After(answer, firstUs, nowUs);
+        }
+
+        // a second save keeps the lots still queued: the queued ones first, then the newly paged in, none twice
+        public static List<ulong> Carry(List<ulong> queued, List<ulong> pagedIn)
+        {
+            List<ulong> q = new List<ulong>(queued);
+            foreach (ulong id in pagedIn) if (!q.Contains(id)) q.Add(id);
+            return q;
+        }
+
         public static string Line(int lots, double pageInMs, string recloudMs, string save, int left, int reclouded, int refused)
         {
             return "clouded-savecomplete: lots=" + lots + " pagein-ms=" + pageInMs.ToString("F1") + " recloud-ms=" + recloudMs + " save=" + save
@@ -43,6 +64,8 @@ namespace Ts3Fixes
 
         static readonly List<ulong> sScQueue = new List<ulong>();
         static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>(), sScDue = new Dictionary<ulong, long>();
+        static readonly Dictionary<ulong, int> sScTries = new Dictionary<ulong, int>();   // walk retries used per lot
+        const int kScWalkRetry = 9617;
         static ulong sScRunning;
         static bool ScSlices(ulong id) { return Instantiator.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; }
         static bool sScHold;   // harness savecomplete-hold: the re-cloud waits so a step can read the in state after the save
@@ -51,7 +74,7 @@ namespace Ts3Fixes
         static string sScSave;
         static long sScT0;
 
-        static void ScReset() { SbReset(); sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScRunning = 0; sScHold = false; sScLots = 0; }
+        static void ScReset() { SbReset(); sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScTries.Clear(); sScRunning = 0; sScHold = false; sScLots = 0; }
 
         // save barrier settle pass (docs/412 §3.2.2b / §3.3, CloudedSaveBarrier.cs): complete mode pages every out lot in (the barrier
         // is frozen, so no page-out starts meanwhile); manifest mode pages nothing. Returns the lots paged in this pass.
@@ -83,10 +106,14 @@ namespace Ts3Fixes
                 DiagLine(SaveAllCore.Line(sScLots, sScPageMs, travel ? "skip-travel" : "off", sScSave, sScLeft, 0, 0));
                 return;
             }
-            sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear();
-            sScQueue.AddRange(done);
+            bool keep = Instantiator.kCloudedSliceSaveComplete;
+            List<ulong> next = keep ? SaveAllCore.Carry(sScQueue, done) : done;
+            long first = 0; bool running = keep && sScFirst.TryGetValue(sScRunning, out first);   // ScStep still reads the running lot's answer
+            sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScTries.Clear();
+            sScQueue.AddRange(next);
+            if (running) sScFirst[sScRunning] = first;
             sScT0 = CbNowUs();
-            if (sScQueue.Count == 0) DiagLine(SaveAllCore.Line(sScLots, sScPageMs, "0.0", sScSave, sScLeft, 0, 0));
+            if (sScQueue.Count == 0 && !(keep && sScRunning != 0)) DiagLine(SaveAllCore.Line(sScLots, sScPageMs, "0.0", sScSave, sScLeft, 0, 0));
             else CbEnsureTask();
         }
 
@@ -101,7 +128,9 @@ namespace Ts3Fixes
                 sScRunning = 0;
                 string ans = RcAnswerOf(op);
                 long first; sScFirst.TryGetValue(id, out first);
-                int a = SaveAllCore.After(ans, first, CbNowUs());
+                int tries; sScTries.TryGetValue(id, out tries);
+                int a = Instantiator.kCloudedSliceSaveComplete ? SaveAllCore.AfterSliced(ans, tries, first, CbNowUs()) : SaveAllCore.After(ans, first, CbNowUs());
+                if (a == 2 && Instantiator.kCloudedSliceSaveComplete && SaveAllCore.WalkFailed(ans)) { sScTries[id] = tries + 1; PatchCounters()[kScWalkRetry]++; }
                 if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame
                 else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + ans); }
                 if (sScQueue.Count == 0)

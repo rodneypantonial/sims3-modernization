@@ -53,6 +53,13 @@ function stageOrder(b: string, c: string): [string, boolean][] {
   ];
 }
 shape.push(...stageOrder(sb, csl));
+// docs/1056 H1: the sliced re-cloud after a save
+shape.push(
+  ['slice switch default on', /\[Tunable\] public static bool kCloudedSliceSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSliceSaveComplete value="True" />')],
+  ['only the running save-complete lot slices', /static bool ScSlices\(ulong id\) \{ return Instantiator\.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; \}/.test(sa)],
+  ['second save carries the queue, switch on only', /List<ulong> next = keep \? SaveAllCore\.Carry\(sScQueue, done\) : done;/.test(sa)],
+  ['walk retry is counted', /sScTries\[id\] = tries \+ 1; PatchCounters\(\)\[kScWalkRetry\]\+\+;/.test(sa)],
+);
 // docs/1001 + docs/1005 §1: a lot carry-save took for this save is not paged in by save-complete; every other out lot is. A carried
 // lot that pages in anyway loses its mark and logs the line the carry queues forbid; native writes such a lot live.
 const carryInl = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-carry.inl'), 'utf8');
@@ -100,6 +107,12 @@ const mutants: [string, string, string][] = [
   ['no retry', 'return 2;', 'return 1;'],
   ['null answer counted as done', 'if (answer == null) return 1;', 'if (answer == null) return 0;'],
   ['log key renamed', '" recloud-ms="', '" recloudms="'],
+  ['walk retries forever', 'triesUsed < kWalkRetries ? 2 : 1', '2'],
+  ['stale walk not retried', 'a.Contains("walk stale") || ', ''],
+  ['timed-out walk not retried', 'a.Contains("cancelled (frozen-timeout)") || ', ''],
+  ['save cancel not retried', ' || a.Contains("cancelled (save)")', ''],
+  ['second save drops the queue', 'new List<ulong>(queued)', 'new List<ulong>()'],
+  ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
