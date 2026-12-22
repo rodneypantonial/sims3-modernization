@@ -127,3 +127,18 @@ TODO, in order
 - Rule review of 96848d28e4: FAIL, three new ways to read a log past log-read-guard.ts. Fixed: a heredoc message ends at its first delimiter line, an `-e` value counts as a pattern only after flags without a value and only without `{ * ? [`, and PowerShell `--%` turns the message exception off.
 - Known holes in log-read-guard.ts, older than this fold and not fixed: `grep F -e X`, `grep -eX F`, `grep X<F`, `grep {X,F}`, `git grep --no-index X F`, `git commit -m "x" & cat F` (F = a guarded log).
 - Mutation runs are waived for now (Rodney 2026-12-22). The mutation row of the gate stays FAIL; the open files are in fold-1221-mutants-todo.md.
+
+## Leg 11 (2026-12-22): held for two decisions, not landed
+
+- Fixes head `84134dfbd2` (this note is the commit after it), pushed to dev. Master still `acae22b5f1`.
+- Full selftest with TIMING on `ccbb5fef06`: 750 PASS, 0 FAIL (`probe-out/selftest/fold-1221-full-2.log`). The later commits have no stamp and no review.
+- `dump-stacks.ts` failed once on `4a2046e20c`, reason not logged; passed alone and in the second full run, cause unknown.
+- Rule review on `ccbb5fef06`: FAIL, 3 MAJOR. Fixed since: PLAN.md table rows for five switches, index lines, cut ini comment, stray build hash file.
+- Waits on Rodney, do not act before the coordinator passes on his answer:
+  1. `[PkgLock] Mode=1` in the shipped ini (set in merge `63d8ce21b4`; proof `docs/data/results/2026-11-08-queue-fixes-1109.md` lines 14-19; `PLAN.md:2424` lists it in the 12-10 on-set, `PLAN.md:894` calls it open). Yes: fix the ini comment "Default 0 until ..." and PLAN.md:894. No: Mode=0.
+  2. Waiver for about 1150 commits whose last line is a `Claude-Session:` trailer.
+  3. Off with no documented fault, no PLAN row: `kCloudedGenericProducers`, `kCloudedGenericDecay`, `kCloudedGenericProcesses`, `kCloudedHomesKeepOccupied`, `kDirectSimSave`, `kDirectSimItems`, `kCloudedRecloudHomes`, `kFarSimOccult`. All not proven in game as far as the docs searched say.
+  4. `kUnseenHouseboatView` is ON since `1ea993c1f4`; no approval found, docs/handoff/merge-clouded-cost-1208t.md says never run in game.
+- The five PLAN rows say owner "not assigned": no owner was recorded.
+- Next: apply the answers in ONE commit, push, then on that head `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` (about 23 min), ts3-rule-reviewer after the TIMING phase (its git load can disturb timing checks), gate-check `--full-timing`, fast-forward master (track.ts idle), push dev and `refs/notes/gates`, PR #3 post. Only the mutation check is waived.
+- No runs alive.
