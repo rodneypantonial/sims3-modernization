@@ -90,6 +90,65 @@ namespace Ts3Fixes
             }
         }
 
+        // a Sim with no usable outfit and no clean donor. Own face, skin and hair where an own outfit still reads, CC parts off.
+        // Nothing here yields (runs inside a save): no Genetics. PartSearch directly, EA's cached search can time-slice
+        static List<KeyValuePair<OutfitCategories, ResourceKey>> DsHumanStock(SimDescription d, out string from)
+        {
+            SimBuilder b = new SimBuilder();
+            try
+            {
+                b.TextureSize = 1024u;
+                b.UseCompression = true;
+                List<ResourceKey> own = DsOtherOutfits(d);
+                int step;
+                DsLook look = PetStockCore.Dress<DsLook>(
+                    delegate(int s, int i) { return DsHumanLook(b, d, own.Count > 0 ? new SimOutfit(own[0]) : null, s == 1); },
+                    delegate(int s, DsLook l) { return DsPetClean(l); },
+                    delegate(int s, Exception x) { ShortcutLog("desimsave: stock clothes step " + s + " threw " + x.GetType().Name); },
+                    out step);
+                from = look == null ? "no stock look" : step == 1 ? "random EA clothes" : "EA default clothes";
+                return look == null ? null : look.Made;
+            }
+            finally { b.Dispose(); }
+        }
+
+        static DsLook DsHumanLook(SimBuilder b, SimDescription d, SimOutfit own, bool random)
+        {
+            List<PetStockCore.Part> clothes = null;
+            if (random)
+            {
+                List<PetStockCore.Part> all = new List<PetStockCore.Part>();
+                foreach (CASPart p in new PartSearch())
+                    all.Add(new PetStockCore.Part { Ags = (uint)p.AgeGenderSpecies, Type = (int)p.BodyType, Flags = p.CategoryFlags, Item = p });
+                clothes = PetStockCore.Clothes(all, (uint)d.Age | (uint)d.Gender | (uint)d.Species, (uint)OutfitCategories.Everyday,
+                    PetStockCore.Seed(d.SimDescriptionId, (uint)d.Species, (uint)d.Age, (uint)d.Gender),
+                    delegate(PetStockCore.Part p) { return DownloadContent.IsCustomContent(((CASPart)p.Item).Key); });
+                if (clothes == null) return null;
+            }
+            DsLook look = new DsLook { Made = new List<KeyValuePair<OutfitCategories, ResourceKey>>() };
+            foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked })
+            {
+                b.Clear();
+                if (own != null && own.IsValid)
+                {
+                    OutfitUtils.SetOutfit(b, own, d, false);
+                    b.RemoveParts(BodyTypes.FullBody, BodyTypes.UpperBody, BodyTypes.LowerBody, BodyTypes.Shoes);
+                    foreach (CASPart p in own.Parts) if (DownloadContent.IsCustomContent(p.Key)) b.RemovePart(p);
+                }
+                else b.SkinTone = d.SkinToneKey;
+                b.Species = d.Species; b.Age = d.Age; b.Gender = d.Gender;
+                if (cat == OutfitCategories.Everyday && clothes != null)
+                    foreach (PetStockCore.Part p in clothes) b.AddPart((CASPart)p.Item);
+                OutfitUtils.AddMissingParts(b, cat, false, d, false);   // false = EA's fixed defaults, not a random part
+                OutfitUtils.MakeAgeAppropriate(b, cat, d);
+                b.MorphFat = Math.Max(d.Weight, 0f); b.MorphThin = Math.Max(-d.Weight, 0f); b.MorphFit = d.Fitness;
+                ResourceKey k = b.CacheOutfit("ts3fixes_recreate_" + d.SimDescriptionId + "_" + cat);
+                if (!new SimOutfit(k).IsValid) return null;
+                look.Made.Add(new KeyValuePair<OutfitCategories, ResourceKey>(cat, k));
+            }
+            return look;
+        }
+
         // the pet's other valid outfits, the maternity map included
         static List<ResourceKey> DsPetOwn(SimDescription d)
         {

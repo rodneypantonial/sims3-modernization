@@ -7,6 +7,7 @@ Folded into the design and docs/51 (I-LR-1 to 6).
 ## Decisions by Rodney
 1. No valid outfit left: recreate with changed clothes and, if needed, a changed face, with a message to the player.
 2. Job data unreadable: recreate with no job and let the save go on, household Sims included. Career and level are kept if they still read. The same message says the job was lost. The safety copy holds the old state.
+3. (2026-12-23) No usable own outfit and no clean donor: "Pick a random cas non cc outfit then that is appropriate for the age and gender of the sim." Built: `DsHumanStock` (PetStock.cs) picks a seeded random full body or top and bottom, plus shoes, from the random wardrobe (`PartSearch`, CC parts skipped), own face, skin and hair kept where an own outfit reads (CC parts off); else EA's defaults (`AddMissingParts`, randomize false). No yielding maker is used. A donor with a CC part only outside Everyday gives its clean categories. [I]: random-wardrobe and hidden/hat bits sit in `CASPart.CategoryFlags`; no step here yields.
 
 ## a. Failed build
 - On an engine create failure `CreateFromKeyAndData` makes a FailureObject at the same spot; `Instantiate` drops it without destroying it [V, GlobalFunctions.cs 314-343]. That a throw in `Init` ends that way: docs/200 section 8.2 [I-LR-1].

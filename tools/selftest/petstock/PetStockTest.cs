@@ -17,6 +17,11 @@ static class PetStockTest
 
     static string Join(System.Collections.ArrayList l) { return l == null ? null : string.Join(",", (string[])l.ToArray(typeof(string))); }
 
+    static PetStockCore.Part Cloth(int type, uint ags, string item) { return new PetStockCore.Part { Type = type, Ags = ags, Flags = 2 | 0x200000, Item = item }; }
+    static string Types(System.Collections.Generic.List<PetStockCore.Part> l) { return l == null ? null : string.Join(",", l.ConvertAll(p => p.Type.ToString()).ToArray()); }
+    static string Items(System.Collections.Generic.List<PetStockCore.Part> l) { return l == null ? null : string.Join(",", l.ConvertAll(p => (string)p.Item).ToArray()); }
+    static string Join(System.Collections.Generic.List<string> l) { return l == null ? null : string.Join(",", l.ToArray()); }
+
     static int Main()
     {
         int step;
@@ -44,6 +49,36 @@ static class PetStockTest
         Is("unreadable dropped", Join(PetStockCore.Mend(new[] { "x", "v2" }, null, ok)), "v2");
         Is("empty gets made", Join(PetStockCore.Mend(null, "new", ok)), "new");
         Is("nothing left", PetStockCore.Mend(new[] { "x" }, null, ok), null);
+        // Sims: stock clothes. Ags: age 0x20 adult, 0x40 elder, 0x2 toddler; gender 0x1000 male, 0x2000 female
+        PetStockCore.PartFn cc = delegate(PetStockCore.Part p) { return ((string)p.Item).StartsWith("cc"); };
+        foreach (uint age in new uint[] { 2, 4, 8, 16, 32, 64 })
+            foreach (uint gender in new uint[] { 0x1000, 0x2000 })
+            {
+                var pool = new System.Collections.Generic.List<PetStockCore.Part>();
+                foreach (uint a in new uint[] { 2, 4, 8, 16, 32, 64 })
+                    foreach (uint g in new uint[] { 0x1000, 0x2000 })
+                        foreach (int type in new int[] { 4, 5, 6, 7 }) pool.Add(Cloth(type, a | g, a + "/" + g));
+                for (ulong sd = 0; sd < 6; sd++)
+                {
+                    var got = PetStockCore.Clothes(pool, age | gender | 0x100, 2, sd << 32, cc);
+                    Is("fits " + age + "/" + gender, got != null && got.TrueForAll(p => (string)p.Item == age + "/" + gender), true);
+                    Is("full or top and bottom " + sd, Types(got), sd % 3 == 0 ? "4,7" : "5,6,7");
+                }
+            }
+        const uint am = 0x20 | 0x1000, want = am | 0x100;
+        var mixed = new System.Collections.Generic.List<PetStockCore.Part> { Cloth(4, am, "cc-full"), Cloth(5, am, "cc-top"), Cloth(5, am, "top"), Cloth(6, am, "bottom"), Cloth(7, am | 0x400, "dog-shoe") };
+        for (ulong sd = 0; sd < 5; sd++) Is("CC never picked " + sd, Items(PetStockCore.Clothes(mixed, want, 2, sd * 0x100000101UL, cc)), "top,bottom");
+        Is("top without bottom", PetStockCore.Clothes(new[] { Cloth(5, am, "top") }, want, 2, 0, cc), null);
+        foreach (uint bad in new uint[] { 0, 2, 2 | 0x200000 | 0x400000, 2 | 0x200000 | 0x1000000, 4 | 0x200000 })
+            Is("not from the random wardrobe " + bad, PetStockCore.Clothes(new[] { new PetStockCore.Part { Type = 4, Ags = am, Flags = bad, Item = "x" } }, want, 2, 0, cc), null);
+        PetStockCore.ThrewFn quiet = delegate(int s, Exception x) { };
+        Is("all donors CC: stock", PetStockCore.Dress<string>((s, i) => s == 1 ? "random" : "default", (s, m) => true, quiet, out step), "random");
+        Is("no preset: default", PetStockCore.Dress<string>((s, i) => s == 1 ? null : "default", (s, m) => true, quiet, out step), "default");
+        Is("default step", step, 2);
+        Is("unclean or throwing random: default", PetStockCore.Dress<string>((s, i) => { if (s == 1) throw new Exception(); return "default"; }, (s, m) => true, quiet, out step), "default");
+        PetStockCore.MakeFn<string> own = (i, u) => i == 2 ? null : "cat" + i;
+        Is("CC swimsuit: clean Everyday stays", Join(PetStockCore.CleanCopy<string>(4, own, (i, m) => i != 1)), "cat0,cat3");
+        Is("CC Everyday: not this donor", PetStockCore.CleanCopy<string>(4, own, (i, m) => i != 0), null);
         Console.WriteLine("petstock: " + (sBad == 0 ? "PASS" : sBad + " FAIL"));
         return sBad == 0 ? 0 : 1;
     }

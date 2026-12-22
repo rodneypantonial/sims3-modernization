@@ -745,7 +745,7 @@ namespace Ts3Fixes
         }
 
         // one part set aside: the original values while the default is in (Aside twice keeps the first original), Note for the log
-        sealed class DsSwap { public bool In; public object[] Was; public object Made; public string Note; }
+        sealed class DsSwap { public bool In, NoDonor; public object[] Was; public object Made; public string Note; }
 
         static readonly FieldInfo sDsOutfits = typeof(SimDescriptionCore).GetField("mOutfits", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly FieldInfo sDsDefaultKey = typeof(SimDescription).GetField("mDefaultOutfitKey", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -772,7 +772,12 @@ namespace Ts3Fixes
                     if (sDsInSave) { DsPetQueue(d); return false; }
                     if (w.Made == null) w.Made = DsPetStock(d, out w.Note);
                 }
-                else if (w.Made == null) w.Made = DsBorrow(d, out w.Note);
+                else if (w.Made == null)
+                {   // a clean donor, else stock EA clothes: a Sim is not refused for lack of an outfit
+                    if (!w.NoDonor) w.Made = DsBorrow(d, out w.Note);
+                    w.NoDonor = w.Made == null;
+                    if (w.Made == null) w.Made = DsHumanStock(d, out w.Note);
+                }
                 if (w.Made == null) return false;
                 w.Was = new object[] { f[0].GetValue(d), f[1].GetValue(d), f[2].GetValue(d) };
                 w.In = true;
@@ -786,10 +791,11 @@ namespace Ts3Fixes
             return p;
         }
 
-        // copies for d of the first matching resident's outfits, one a category, Everyday first. null = no match
+        // copies for d of the first matching resident's clean outfits, one a category, Everyday first and required. null = no match
         static List<KeyValuePair<OutfitCategories, ResourceKey>> DsBorrow(SimDescription d, out string from)
         {
             from = "no match";
+            OutfitCategories[] cats = new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked, OutfitCategories.Formalwear, OutfitCategories.Athletic, OutfitCategories.Sleepwear, OutfitCategories.Swimwear, OutfitCategories.Outerwear };
             foreach (Household h in Household.sHouseholdList)
             {
                 if (h == null || h.LotHome == null) continue;
@@ -797,33 +803,42 @@ namespace Ts3Fixes
                     try
                     {
                         if (src == d || src.Age != d.Age || src.Gender != d.Gender || src.Species != d.Species) continue;
-                        SimOutfit first = src.GetOutfit(OutfitCategories.Everyday, 0);
-                        if (first == null || !first.IsValid) continue;
-                        List<KeyValuePair<OutfitCategories, ResourceKey>> made = new List<KeyValuePair<OutfitCategories, ResourceKey>>();
+                        List<List<KeyValuePair<OutfitCategories, ResourceKey>>> got;
                         SimBuilder b = new SimBuilder();
                         try
                         {
                             b.TextureSize = 1024u;
                             b.UseCompression = true;
-                            foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked, OutfitCategories.Formalwear, OutfitCategories.Athletic, OutfitCategories.Sleepwear, OutfitCategories.Swimwear, OutfitCategories.Outerwear })
-                            {
-                                SimOutfit o = src.GetOutfit(cat, 0);
-                                if (o == null || !o.IsValid) continue;
-                                b.Clear();
-                                OutfitUtils.SetOutfit(b, o, d, false);   // no yield
-                                ResourceKey k = b.CacheOutfit("ts3fixes_recreate_" + d.SimDescriptionId + "_" + cat);
-                                if (k == o.Key || !new SimOutfit(k).IsValid) throw new InvalidOperationException("no own copy");
-                                made.Add(new KeyValuePair<OutfitCategories, ResourceKey>(cat, k));
-                            }
+                            got = PetStockCore.CleanCopy<List<KeyValuePair<OutfitCategories, ResourceKey>>>(cats.Length,
+                                delegate(int i, int unused)
+                                {
+                                    OutfitCategories cat = cats[i];
+                                    SimOutfit o = src.GetOutfit(cat, 0);
+                                    // the donor's parts first: nothing is built from a CC outfit
+                                    if (o == null || !o.IsValid || !DsPetClean(DsOne(cat, o.Key))) return null;
+                                    b.Clear();
+                                    OutfitUtils.SetOutfit(b, o, d, false);   // no yield
+                                    ResourceKey k = b.CacheOutfit("ts3fixes_recreate_" + d.SimDescriptionId + "_" + cat);
+                                    if (k == o.Key || !new SimOutfit(k).IsValid) throw new InvalidOperationException("no own copy");
+                                    return DsOne(cat, k).Made;
+                                },
+                                delegate(int i, List<KeyValuePair<OutfitCategories, ResourceKey>> made) { return DsPetClean(new DsLook { Made = made }); });
                         }
                         finally { b.Dispose(); }
-                        if (!DsPetClean(new DsLook { Made = made })) continue;   // no CC is borrowed either
+                        if (got == null) continue;
                         from = DsName(src);
-                        return made;
+                        List<KeyValuePair<OutfitCategories, ResourceKey>> all = new List<KeyValuePair<OutfitCategories, ResourceKey>>();
+                        foreach (List<KeyValuePair<OutfitCategories, ResourceKey>> l in got) all.AddRange(l);
+                        return all;
                     }
                     catch (Exception x) { ShortcutLog("desimsave: outfit of " + DsName(src) + " threw " + x.GetType().Name); }
             }
             return null;
+        }
+
+        static DsLook DsOne(OutfitCategories cat, ResourceKey k)
+        {
+            return new DsLook { Made = new List<KeyValuePair<OutfitCategories, ResourceKey>> { new KeyValuePair<OutfitCategories, ResourceKey>(cat, k) } };
         }
 
         // unreadable job or school = none. The field only, so a failed recreate can put it back
