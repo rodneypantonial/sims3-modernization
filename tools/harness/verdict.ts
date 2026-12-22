@@ -22,7 +22,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { classify, jsonlRowsChecked } from './run-verdict.ts';
-import { sweepRows } from './clouded-sweep.ts';
+import { STEREO_STATE, sweepRows } from './clouded-sweep.ts';
 import { PRE_RE } from './precheck.ts';
 
 const HERE = join(import.meta.dirname, '..', '..');
@@ -62,9 +62,6 @@ const MIS_TERM = String.raw`(?:mismatch\w*|diverg\w*|\w*diffs?\b|\w*Diff\w*)`;
 const MIS_LINE = new RegExp(MIS_TERM + String.raw`[^\n]{0,30}?(?<![A-Za-z0-9])[1-9]\d*|(?<![A-Za-z0-9.])[1-9]\d*\s+` + MIS_TERM, 'i');
 const MIS_ZERO = new RegExp(String.raw`(?<![A-Za-z0-9.])0\s+` + MIS_TERM + '|' + MIS_TERM + String.raw`[:=]?\s*0\b|\bno\s+` + MIS_TERM, 'gi');
 const MIS_LATER = /(?:^|[,;(]|\bthen\b|\bbut\b)\s*[1-9]\d*\s+(?:\w+\s+)?in\s+(?:pass|run|round|cycle|window|arm|step|load|slice)/i;
-// GC-7 "state=differs ... [Stereo.mLastPlayedStation xN]": the stereo's last-station string, which EA's ToggleStereo / PickRandomStation rewrite when
-// the lot comes back and the stereo restarts (decompiled Stereo.cs; a random pick, not a time stamp). Only a group of nothing else is dropped.
-const STEREO_STATE = /state=differs fields=\d+ n=\d+ \[Stereo\.mLastPlayedStation x\d+\]/g;
 export const misLine = (l: string): boolean => {
   l = l.replace(STEREO_STATE, 'state=stereo-station');
   if (!new RegExp(MIS_TERM, 'i').test(l)) return false;

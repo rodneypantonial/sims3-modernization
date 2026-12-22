@@ -58,7 +58,7 @@ namespace Ts3Fixes
                     foreach (object e in fs)
                     {
                         FieldInfo f = sRsPfiInfo.GetValue(e) as FieldInfo;
-                        if (f == null || f.IsStatic || !RecloudCore.StateKind(f.FieldType)) continue;
+                        if (f == null || f.IsStatic || !RecloudCore.StateKind(f.FieldType) || RecloudCore.RerolledAtStartup(t, f.Name)) continue;
                         string k = f.DeclaringType.FullName + "." + f.Name;
                         if (seen.ContainsKey(k)) continue;
                         seen[k] = true;

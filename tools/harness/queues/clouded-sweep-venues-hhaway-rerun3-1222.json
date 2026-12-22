@@ -1,5 +1,6 @@
 {
   "gateBranch": "bugfix/cl-recloud-keepnear-1220",
+  "repin": false,
   "note": "RERUN3 of clouded-sweep-venues-hhaway-rerun2-1220: only hs (HOLLOW, 13 of 15 required; 2 rabbit-hole lots refused twice \"a Sim is on the lot\"). Harness fix in clouded-sweep.ts: with unloaddesim read on and RcRefersLine naming a complete household walk that reaches the lot, that refusal counts as by design. ts3fixes unchanged (1220b); no proof job needed.",
   "rewind": "off",
   "rewindGroupBySave": true,
