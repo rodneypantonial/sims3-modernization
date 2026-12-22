@@ -1,6 +1,6 @@
 {
   "note": "claims-tied only, rerun 10 (12-21): the §187 feed op asks the route-cross check (cloudedrecloudroutecross) before cancelling NPCs that only walk past",
-  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
   "gateWaived": "test-only fix (repros.json maxS 600->1500), Rodney 12-21",
   "gateBranch": "bugfix/far-claims-tied-wake-1221",
   "edition": "ea",
@@ -15,9 +15,9 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
       ]
     },
-    "^ts3native 0\\.36\\.373-cfold1222d ": {
+    "^ts3native 0\\.36\\.375-secfold1223c ": {
       "match": [
-        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
+        "ts3native 0.36.375-secfold1223c 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1035,9 +1035,9 @@
     {
       "id": "gap2-claims-tied",
       "note": "Rerun 11 (second-pass feed wait 600 to 1500 s, timeoutMin 40: 35 of 39 feed lots done at 600 s) of gap2-claims-tied after FAIL rerun9 (lot-limit queued-take-out ms=64399, feed cancelled pass-by NPCs each round). [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen: first game run of repro far-claims-tied-sv. Own log lines required as in night-savemark-1214-ea. HOLLOW if they never appear. gap2-rerun4: unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (step 11 + logRequire), counter 9584 > 0 shown by far-wake-home (docs/51 I-871-1).",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1057,7 +1057,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kFarRebuildUnseen(, |$)": 1,

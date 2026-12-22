@@ -1,14 +1,14 @@
 {
   "note": "save-matrix-recloud-slot-rerun6-1220 (lane savematrix-slot4-1220): rerun5 HOLLOW: the EpSaveCut fix worked (\"cut by the save, handed again after it\"), but the re-handed busy park retried 19x and ended on its own refusal \"a Sim is on the lot\"; meanwhile slot test kept2 saw no change. Repro now waits (log_match, 600 s) for the park answer before the slot tests; logRequire takes out or the lot's own refusal and requires the cut line.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1222d ": {
+    "^ts3native 0\\.36\\.375-secfold1223c ": {
       "match": [
-        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
+        "ts3native 0.36.375-secfold1223c 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -474,9 +474,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -497,7 +497,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,

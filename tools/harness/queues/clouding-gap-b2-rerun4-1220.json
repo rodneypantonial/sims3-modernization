@@ -1,13 +1,13 @@
 {
   "note": "Gap B2 rerun 4 (2026-12-20): lane gapb2-rerun4-1220, ts3fixes gapb2-rerun4-1220-ea169 (ModGuard MgObjects skips noted kids during our own drop Dispose cascade, counter 9579; agent stays gapb2-rerun3-1220-ea169, no 9579 export by decision: the skip is proven by log lines). generic-decay: forbids a why=guard-E3 frozen cancel (any lot: the pick varies between C960 and F2B0) and a `recloud: guard obj entry=E3` line naming a noted kid (noted=1x/x1 = skip missed). homeskeep: repro steps 17 and 32 re-begin recloud-npc on a (retry) refusal (~6 tries in 60 s) and end at the first recloud out (old steps 18,19,35 removed: placeholder check now step 29, paused save step 44). lot-limit 15029/15000 of rerun3 NOT loosened: other-CPU 18-23% the whole job and clock 1.9-3.0 GHz (machine.jsonl), the same lot activated 15 more times tonight in 6.7-14.7 s; a repeat on a quiet machine is a real FAIL. Gap B2 rerun 3 (2026-12-20): jobs gapb2-homeskeep + gapb2-generic-decay, lane gapb2-rerun3-1220. Agent ts3agent.package.gapb2-rerun3-1220-ea169 (npc_records sim_placeholder: npc-ledger accepts a far-Sim T4 Sim.Placeholder only with that row flag; homeskeep repro step 32 placeholder read-back, step 48 paused save before the no-allowance check). ts3fixes/asi/ini pins unchanged from clouding-gap-b2-rerun1-1219. generic-decay: chocolatespoil step stays soft (ChocolateFountain is a Store object in Sims3StoreObjects, not installed on this machine: tried=0 = no catalog product); rerun1 FAIL was a lot-limit queued-take-out on Central Park (route cancel in flight 84 s), not touched here. Gap B2 rerun 1 (2026-12-19): jobs gapb2-homeskeep + gapb2-generic-decay only, lane gapb2-homeskeep-decay-1219. Package gapb-rerun2-1219-ea169 (sha 5e16d6cd, FpIdle fix); harness fixes: npc-ledger lost Stranger 0 relationship passes, generic-decay repro retries a guard-cancelled re-cloud. Other pins as clouding-gap-b2-1219. Gap tests B2 (2026-12-19): OFF-by-default clouding switches, EA 1.69 pins clouding-gaps-lenovo-1219-ea169 (asi and ini rc1219d-fold-1219-ea169). Jobs: HomesKeepOccupied, Generic decay/processes (catchupplace test op; the producers job has its own queue, branch test/clouding-b2-producers-1219), RecordSkip, HomesAtLoad. The repros set and read back their switches at run time. Correctness only, rewind off.",
-  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
   "gateBranch": "bugfix/gapb2-rerun4-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1222d ": {
+    "^ts3native 0\\.36\\.375-secfold1223c ": {
       "match": [
-        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
+        "ts3native 0.36.375-secfold1223c 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1585,9 +1585,9 @@
     {
       "id": "gapb2-homeskeep",
       "note": "[forced repro] kCloudedHomesKeepOccupied (clouddesimkeep, flipped by the repro patches step, default stays OFF): repro clouded-desim-return-homeskeep-sv. Proving line: desimreturn: state on=1 keep=1 .. homes-kept=[1-9] (the keep counter, read by npc_ledger returns at step 15; on=1 keep=1 alone is only the read-back of the flip). A removal of 0 (npc_ledger hollow: removed 0) reaches the verdict as a plain FAIL: step failed (repro.ts maps no npc_ledger hollow). rerun4: recloud-npc retries (retry) refusals for 60 s, stops at the first recloud out.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1607,7 +1607,7 @@
       "timeoutMin": 60,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
         "^ts3fixes: desimreturn: removed=[1-9][0-9]* back=": 1,
         "^ts3fixes: desimreturn: made sim=.+ lot=0x[0-9A-F]{16}": 1,
@@ -1663,9 +1663,9 @@
     {
       "id": "gapb2-generic-decay",
       "note": "[forced repro] kCloudedGenericDecay (default OFF; set and read back by the repro): repro clouded-catchup-generic-decay-sv. Proving line: clouded-catchup: lot=0x.. mechanisms=(..,)?<callback>:N. HOLLOW at 0 (no catalog item placed / alarm lost over the re-cloud). Unverified: catalog item accepts the hand-armed alarm and the alarm carry keeps it. rerun4: no why=guard-E3 frozen cancel and no noted-kid guard obj E3 line (own-cascade skip, docs/402 sec. 11).",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1685,7 +1685,7 @@
       "timeoutMin": 60,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
         "clouded-catchup: lot=0x[0-9A-F]{16} mechanisms=(\\S*,)?(MinorPetTerrarium\\.OnIncreaseDirtiness|ChocolateFountain\\.OnSpoiled):[1-9]": 1
       },

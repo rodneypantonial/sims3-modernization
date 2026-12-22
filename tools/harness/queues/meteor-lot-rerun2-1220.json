@@ -4,13 +4,13 @@
   "rewind": "off",
   "rewindReason": "each repro quits to the main menu and loads the world a second time (mark game, then born game): no rewind snapshot covers both loads",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
   "edition": "steam",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1222d ": {
+    "^ts3native 0\\.36\\.375-secfold1223c ": {
       "match": [
-        "ts3native 0.36.373-cfold1222d (x86) loaded",
-        "ts3native 0.36.373-cfold1222d 2026-12-11 17:40:00"
+        "ts3native 0.36.375-secfold1223c (x86) loaded",
+        "ts3native 0.36.375-secfold1223c 2026-12-11 17:40:00"
       ],
       "noMatch": [
         "ts3native 0.36.337-cc1208wrc7 (x86) loaded",
@@ -294,9 +294,9 @@
       "needs": [
         "cloudableLots"
       ],
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -320,7 +320,7 @@
         "ts3native/lw/clouded/skip"
       ],
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born mark-written lots=[1-9]": 1,

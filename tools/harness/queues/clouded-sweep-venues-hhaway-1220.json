@@ -3,7 +3,7 @@
   "note": "v3 of the clouded venue/world sweeps (docs/handoff/cl-venues-hhaway-1220.md): the household is moved >334 m from the target lots (sweep args hhAway, tools/harness/sweep-hhaway.ts) so RecloudDecide stops refusing them as 'near a household Sim' (cause: kCldFarM 250 m); census need = max(floor 3, listed - refused by design), fewer = HOLLOW with refusal counts. Job 1 = short proof (stopQueueOnFail). Package set rc1219d2-fpidle-1219, correctness only, ~8 h. The -hh repros leave the originals alone (Lenovo uses them).",
   "rewind": "off",
   "rewindGroupBySave": true,
-  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
   "regexCases": {
     "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": {
       "match": [
@@ -71,9 +71,9 @@
         "ts3fixes: settings on: kCloudedBeachesX, kCloudedZ"
       ]
     },
-    "^ts3native 0\\.36\\.373-cfold1222d ": {
+    "^ts3native 0\\.36\\.375-secfold1223c ": {
       "match": [
-        "ts3native 0.36.373-cfold1222d loaded"
+        "ts3native 0.36.375-secfold1223c loaded"
       ],
       "noMatch": [
         "ts3native 0.36.366-savemark1214b loaded",
@@ -303,9 +303,9 @@
       "id": "as-hh-proof-rc1219d2",
       "stopQueueOnFail": true,
       "note": "Proof of the household move: Aurora Skies, first 4 lots only (maxLots 4), census need floor 2; PASS shows `sweep hhAway: household moved` and >=2 census=equal | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: as-venues2-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -331,7 +331,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 2
       },
       "logForbid": {
@@ -371,9 +371,9 @@
     {
       "id": "as-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (1st: FAILED tonight on the count (4 of 10, 'near a household Sim' refusals)) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: as-venues2-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -399,7 +399,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3,
         "^ts3fixes: recloud in lot=0x(AE66005049690820|AE66005049690880|AE66005049690B30|AE66005049690B50|AE66005049690B80) census=equal objects=\\d+/\\d+ ": 1,
         "^ts3fixes: recloud in lot=0x(AE66005104D25510|AE66005099444870|AE66005099444880|AE6600509A6DEF40|AE66005049690700|AE660050ECEF3510|AE66005049690870|AE660050496908D0|AE660050496908F0|AE66005049690BD0|AE66005049690BF0|AE66005049690C10|AE660050BD205E10) census=equal objects=\\d+/\\d+ ": 1
@@ -441,9 +441,9 @@
     {
       "id": "rh-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (night run not reached) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: rh-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -469,7 +469,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {
@@ -508,9 +508,9 @@
     {
       "id": "mh-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (night run not reached) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: mh-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -536,7 +536,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {
@@ -575,9 +575,9 @@
     {
       "id": "st-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (night chain not finished at queue time) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: st-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -603,7 +603,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {
@@ -642,9 +642,9 @@
     {
       "id": "mv-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (night chain not finished at queue time) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: mv-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -670,7 +670,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {
@@ -709,9 +709,9 @@
     {
       "id": "lp-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (night chain not finished at queue time) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: lp-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -737,7 +737,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {
@@ -776,9 +776,9 @@
     {
       "id": "hs-hh-sweep-rc1219d2",
       "note": "Order by tonight's verdict (last: PASSED properly tonight (10 re-clouds), rerun only for the household-away path) | Household moved >334 m from the swept lots (hhAway), census need = max(3, listed - refused by design); original job: hs-world-sweep-rc1219d. Correctness, no timing.",
-      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -804,7 +804,7 @@
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
-        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+        "^ts3native 0\\.36\\.375-secfold1223c ": 1,
         "^ts3fixes: recloud in lot=0x[0-9A-F]{16} census=equal objects=\\d+/\\d+ ": 3
       },
       "logForbid": {

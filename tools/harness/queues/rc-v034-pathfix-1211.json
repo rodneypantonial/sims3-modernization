@@ -2,7 +2,7 @@
  "note": "rc-v034-pathfix-1211 (2026-12-11): v0.3.4 RC release-blocker rerun on set rc-v034-1211b (0.36.338-rc1211b, [DirWatchGuard] watched path scrubbed in ts3native.log): RC smoke (from rc-v034-smoke-1211), then the 3 release-verify-v034-rc1211 jobs that carry the Users forbid, now strict again; bp-s3ss-release-travel keeps the S3SS LotStreamingOptimizations toggle (106c1ef66). Steam, Apex latest + RTX Remix bridge.",
  "rewind": "auto",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.rc-v034-1211b",
+ "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
  "jobs": [
   {
    "id": "bp-rc-v034-smoke-1211b",
