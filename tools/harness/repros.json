@@ -396027,25 +396027,16 @@
     "bug": "docs/handoff/recloud-scripttask-refuse-1222.md: the lot save ends script tasks, so a lot with a Threaded object must not be paged out",
     "fix": "ts3fixes CloudedRecloud.cs RcTaskRefusal",
     "save": "menu",
-    "note": "NOT RUN (2026-12-22). Born new game, fish tanks placed on residential lots, one re-cloud: refused before the save; save and reload.",
-    "expect": "a refused line naming a script-task object; save and reload clean",
+    "note": "NOT RUN (2026-12-22). Born new game, a BirdCage (script task) placed on lot 0x6C11001CBF267060, one re-cloud of that lot: refused before the save; save and reload.",
+    "expect": "a refused line for lot 0x6C11001CBF267060 naming a script-task object; save and reload clean",
     "regexCases": {
-      "recloud refused lot=0x[0-9A-F]{16}: object [0-9A-F]{16} runs a script task the save would end": {
+      "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": {
         "match": [
+          "recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
           "recloud refused lot=0x0908001F397A8970: object 00000000000012AB runs a script task the save would end"
-        ],
-        "noMatch": [
-          "recloud refused lot=0x0908001F397A8970: a Sim routes to the lot (retry)"
-        ]
-      },
-      "^recloud: begun recloud$": {
-        "match": [
-          "recloud: begun recloud"
-        ],
-        "noMatch": [
-          "recloud: REFUSED busy with recloud",
-          "recloud: running recloud",
-          "recloud: begun recloud:0x0908001F397A8970"
         ]
       },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
@@ -396055,6 +396046,32 @@
         ],
         "noMatch": [
           "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "^recloud: begun recloud:0x6C11001CBF267060$": {
+        "match": [
+          "recloud: begun recloud:0x6C11001CBF267060"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud"
+        ]
+      },
+      "^recloud: (?!running )": {
+        "match": [
+          "recloud: idle"
+        ],
+        "noMatch": [
+          "recloud: running recloud:0x6C11001CBF267060"
+        ]
+      },
+      "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end$": {
+        "match": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
+        ],
+        "noMatch": [
+          "recloud: recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
+          "recloud: idle"
         ]
       }
     },
@@ -396254,13 +396271,44 @@
         }
       },
       {
-        "cmd": "place_objects",
+        "cmd": "reflect_call",
         "args": {
-          "lot": "residential",
-          "name": "Fish",
-          "count": 60
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
         },
-        "note": "STRESS: fish tanks / bowls across the residential households (catalogue name filter unverified)"
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^secondpass .* done=True$"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 300
+        },
+        "note": "the second pass uses the same single job slot and may take this lot itself: let it finish"
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BirdCage",
+          "free": true,
+          "must_place": true,
+          "near": "lot:7787005354166349920"
+        },
+        "waitS": 3,
+        "note": "one BirdCage (class match, a Threaded object) on lot 0x6C11001CBF267060"
       },
       {
         "cmd": "set_speed",
@@ -396268,14 +396316,25 @@
           "speed": "normal"
         },
         "waitS": 30,
-        "note": "let the placed objects start their script tasks"
+        "note": "let the cage start its script task"
       },
       {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "recloud"
+            "recloud:0x6C11001CBF267060"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud:0x6C11001CBF267060$",
+        "note": "re-cloud the lot that holds the cage"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-poll"
           ]
         },
         "until": {
@@ -396283,20 +396342,21 @@
           "args": {
             "path": "Ts3Fixes.Fixes.CloudedBornCheck",
             "args": [
-              "recloud"
+              "recloud-poll"
             ]
           },
           "all": [
             {
               "path": "",
-              "matches": "recloud: "
+              "matches": "^recloud: (?!running )"
             }
           ],
-          "everyS": 5,
-          "maxS": 120,
-          "sameMaxS": 100
+          "everyS": 2,
+          "maxS": 180,
+          "sameMaxS": 150
         },
-        "note": "the refusal line is required from the log"
+        "mustMatch": "^recloud: recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end$",
+        "note": "the job's answer must be the script-task refusal for this lot"
       },
       {
         "cmd": "save_game",

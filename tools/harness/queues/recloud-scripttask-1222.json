@@ -1,5 +1,5 @@
 {
-  "note": "NOT ARMED. Re-cloud refusal for script-task objects (fish tanks). Unproven: that a placed tank is Threaded and the catalogue name filter.",
+  "note": "NOT ARMED. Re-cloud refusal for script-task objects (BirdCage on one lot). Unproven: nothing run in game; that the cage lands on the lot.",
   "stopQueueOnFail": true,
   "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
   "gateBranch": "bugfix/recloud-scripttask-refuse-1222",
@@ -45,12 +45,13 @@
         "ts3fixes: settings on: kCloudedRecloudX"
       ]
     },
-    "recloud refused lot=0x[0-9A-F]{16}: object [0-9A-F]{16} runs a script task the save would end": {
+    "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": {
       "match": [
-        "recloud refused lot=0x0908001F397A8970: object 00000000000012AB runs a script task the save would end"
+        "recloud refused lot=0x6C11001CBF267060: object 00000000000012AB runs a script task the save would end"
       ],
       "noMatch": [
-        "recloud refused lot=0x0908001F397A8970: a Sim routes to the lot (retry)"
+        "recloud refused lot=0x6C11001CBF267060: a Sim routes to the lot (retry)",
+        "recloud refused lot=0x0908001F397A8970: object 00000000000012AB runs a script task the save would end"
       ]
     },
     "clouded: native fault": {
@@ -226,7 +227,7 @@
       "note": "Correctness: a lot with a script-task object is refused before the lot save",
       "asi": "game-copy/ts3native.asi.cfold1222d-steam167",
       "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.recloudtask-1222",
+      "fixesPackage": "game-copy/ts3fixes.package.recloudtask-1222b",
       "pinReason": "docs/handoff/recloud-scripttask-refuse-1222.md: ts3fixes build with the refusal; native and agent set cfold1222d/e",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -250,7 +251,7 @@
         "^OK   clouded: born version 1 Born=1 ": 1,
         "clouded: born list .* lots=[1-9]": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "recloud refused lot=0x[0-9A-F]{16}: object [0-9A-F]{16} runs a script task the save would end": 1
+        "recloud refused lot=0x6C11001CBF267060: object [0-9A-F]{16} runs a script task the save would end": 1
       },
       "logForbid": {
         "clouded: native fault": 0,

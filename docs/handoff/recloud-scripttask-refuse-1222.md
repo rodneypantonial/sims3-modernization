@@ -4,7 +4,7 @@ Status: site B built 2026-12-22 (`RcTaskRefusal` in CloudedRecloud.cs, `RecloudC
 
 Static review: the raw native vector is read (kept objects included); no yield between the second test and OutBegin / OutWrite; the reason has no "(retry)"; Sims are skipped (other refusals hold a lot with a Sim); a dock lot is tested only at the write, without its omitted hull.
 
-Pre-mortem: many ordinary objects may be Threaded and keep most lots loaded (watch counter 9618 against outs); the catalogue name filter "Fish" may match nothing; a Threaded object created between the test and the save cannot happen in one sim step.
+Pre-mortem: many ordinary objects may be Threaded and keep most lots loaded (watch counter 9618 against outs); the repro's BirdCage may not land on the lot; a Threaded object created between the test and the save cannot happen in one sim step.
 
 ## Bug
 Saving a lot's objects for page-out ends their running script tasks (0xD803B0, via 0xC6F520, 0x94F280,
@@ -51,6 +51,6 @@ Slotted and inventory objects outside the vector: whether the save writes them i
 Not investigated. No cheap proven way known; build the refusal.
 
 ## Still to do
-docs/index.md line, fix-ledger row, queue file for a fish tank / small pet lot (write, do not arm), docs/51 entry
+docs/index.md line, fix-ledger row, queue file for a bird cage lot (write, do not arm), docs/51 entry
 for the two inferences above. Only suites `recloud` and Atlas `pageset`: the clouding fold gate is running, so no
 selftest-all, no TIMING, no game run, no chain start.

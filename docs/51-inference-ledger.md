@@ -10641,5 +10641,5 @@ Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.c
 
 ## Script tasks ended by the lot save (recloud-scripttask-1222, 2026-12-22)
 - [inferred] A page-out refused or failed after the save leaves small pets, bird cages and marine life frozen until reload. Confirm: run a failed write on a lot with them.
-- [inferred] A placed fish tank or bowl reports `ScriptExecuteType.Threaded`. Confirm: queue `recloud-scripttask-1222` (its refusal line).
+- [inferred] A placed `BirdCage` is refused: the class returns `ScriptExecuteType.Threaded` (V-617-7; `FishTank` / `FishBowlBase` do not), but that `GetScriptExecuteType` of a freshly bought cage reads it is not run. Confirm: queue `recloud-scripttask-1222` (its refusal line).
 - [inferred] Slotted and inventory objects outside the native lot vector are checked too; whether the lot save writes them is not read.
