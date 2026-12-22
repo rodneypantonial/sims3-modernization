@@ -22,12 +22,16 @@ namespace Ts3Fixes
         // lost (destroyed or rebuilt by another path), errors, in view while hidden (go-live rule 2 reason scene), held outfits
         // re-set (fact 2), EA's low-detail hide flag cleared on a hidden Sim (fact 2), given up because the map view opened,
         // give-ups held near a household Sim or a viewer (Hold, F4's hold)
+        // The take's repair after a throw (Take, 2026-12-22): Sim kept and what the take had done given back, Sim gone and held
+        // late, Sim gone and claimed for the save (no far record could be written), Sim gone with neither (must be 0). These four
+        // are in the line only: the reserved slots 9838-9859 hold the first kSlots counters.
         public const int Triggers = 0, Budget = 1, NoCand = 2, NoSpot = 3, Built = 4, Moved = 5, NoPlace = 6, Shown = 7,
             GaveUp = 8, Taken = 9, TakeNo = 10, ShownEarly = 11, Player = 12, SaveShown = 13, SaveTaken = 14, Lost = 15,
-            Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, Held = 21, kK = 22;
+            Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, Held = 21, kSlots = 22,
+            TakeUndone = 22, TakeHeldLate = 23, TakeClaimed = 24, TakeLost = 25, kK = 26;
         public static readonly string[] kName = { "triggers", "budget", "nocand", "nospot", "built", "moved", "noplace", "shown",
             "gaveup", "taken", "takeno", "sceneShownEarly", "player", "saveShown", "saveTaken", "lost", "errors", "inViewHidden",
-            "outfitSet", "lowLod", "mapView", "held" };
+            "outfitSet", "lowLod", "mapView", "held", "takeUndone", "takeHeldLate", "takeClaimed", "takeLost" };
         public readonly long[] K = new long[kK];
         long mLastUs = long.MinValue;
 
@@ -127,6 +131,58 @@ namespace Ts3Fixes
 
         // design "Save safety": mid-fade = fully visible, still hidden = taken far before EA writes
         public static int AtSave(int phase) { return phase == PFading ? AtSaveShow : AtSaveTake; }
+
+        // design F2 step 7, the take far (ScnTake), in this order (PR #3 7949041439 item 1, Alienware's code reading 2026-12-22):
+        //   give:    the reservation and moodlets go to our tables, the queue is cancelled, items and bed are kept (the Sim lives);
+        //   destroy: the Sim is destroyed;
+        //   hold:    the description becomes a named far record (sFt4Desc / sFt4Pos / sUhNoPh, sFt4.Held); runs again safely;
+        //   after:   the far model forgets the Sim (sFsSims, the household-lot list, sFs.Gone).
+        // The record comes right after the destroy, before the model's steps (FS-16's order), so nothing that can throw stands
+        // between them. A throw anywhere (EA's ResetException too, rethrown after the repair):
+        //   the Sim is gone (destroyed, doomed or EA made another): hold again, then the model's steps; if the hold throws again,
+        //     claim the description for the save (DesimSave DsClaim: the save gives it a Sim); else lost (must be 0). Never neither
+        //     without a count;
+        //   the Sim stays: undo gives back what give took (the car, the moodlet record, the items) and ends a record of ours.
+        // Returns TkTaken, TkUndone (the caller shows the Sim as for a refused take), TkHeldLate, TkClaimed or TkLost.
+        public delegate void TakeStep();
+        public delegate bool TakeAsk();
+        public delegate bool TakeRethrow(Exception e);
+        public const int TkTaken = 0, TkUndone = 1, TkHeldLate = 2, TkClaimed = 3, TkLost = 4;
+        // mutant: ["the record after the model's steps", "destroy(); hold(); after();", "destroy(); after(); hold();"]
+        // mutant: ["the base: no repair, refused (Sim lost when destroyed)", "int r = Repair(hold, after, gone, undo, claim);", "int r = TkUndone;"]
+        // mutant: ["a reset skips the repair", "catch (Exception e)", "catch (ArgumentException e)"]
+        // mutant: ["a reset is swallowed", "if (rethrow != null && rethrow(e)) throw;", ""]
+        public int Take(TakeStep give, TakeStep destroy, TakeStep hold, TakeStep after, TakeAsk gone, TakeStep undo, TakeStep claim, TakeRethrow rethrow)
+        {
+            try { give(); destroy(); hold(); after(); return TkTaken; }
+            catch (Exception e)
+            {
+                K[Errors]++;
+                int r = Repair(hold, after, gone, undo, claim);
+                K[r == TkUndone ? TakeUndone : r == TkHeldLate ? TakeHeldLate : r == TkClaimed ? TakeClaimed : TakeLost]++;
+                if (rethrow != null && rethrow(e)) throw;
+                return r;
+            }
+        }
+
+        // never throws; a gone() that throws counts as gone (the safe side: a Sim that may be destroyed gets its name)
+        // mutant: ["a gone Sim is undone", "if (!g) {", "if (true) {"]
+        // mutant: ["a kept Sim is held", "if (!g) {", "if (false) {"]
+        // mutant: ["gone() throwing counts as kept", "catch (Exception) { g = true; }", "catch (Exception) { g = false; }"]
+        // mutant: ["no late hold", "try { hold(); } catch (Exception) { held = false; }", "held = false;"]
+        // mutant: ["no claim", "try { claim(); return TkClaimed; } catch (Exception) { }", ""]
+        // mutant: ["the model's steps throw out of the repair", "try { after(); } catch (Exception) { }", "after();"]
+        static int Repair(TakeStep hold, TakeStep after, TakeAsk gone, TakeStep undo, TakeStep claim)
+        {
+            bool g;
+            try { g = gone(); } catch (Exception) { g = true; }
+            if (!g) { try { undo(); } catch (Exception) { } return TkUndone; }
+            bool held = true;
+            try { hold(); } catch (Exception) { held = false; }
+            if (held) { try { after(); } catch (Exception) { } return TkHeldLate; }
+            try { claim(); return TkClaimed; } catch (Exception) { }
+            return TkLost;
+        }
 
         public void Clear() { Array.Clear(K, 0, kK); mLastUs = long.MinValue; }
 

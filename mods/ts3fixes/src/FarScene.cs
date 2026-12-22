@@ -78,7 +78,8 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
-            if (kScnSlots >= 0) KMirror(sScn.K, kScnSlots, FarSceneCore.kK);
+            // mutant: ["the repair counters written over farwalk's slots", "KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);", "KMirror(sScn.K, kScnSlots, FarSceneCore.kK);"]
+            if (kScnSlots >= 0) KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);   // the take's repair counters are in the line only (no slot)
             if (sampled && sVw.K[FarViewCore.Samples] % kVwTickS == 0) ScnLog(sScn.Line("sum", sScnL.Count));
         }
 
@@ -298,7 +299,14 @@ namespace Ts3Fixes
 
         // FS-16's take steps (Ft4Demote, FarTake.FxTakeForUnload) inline: the reservation leaves the Sim, moodlets and items are
         // kept, the queue is cancelled, the Sim destroyed; the description stays as a far record without placeholder at its
-        // build spot (a footpath, unseen when built), rebuilt by FS-16 like any clouding take. False = refused (scope) or error.
+        // build spot (a footpath, unseen when built), rebuilt by FS-16 like any clouding take. False = refused (scope) or error
+        // with the Sim kept. The steps run in FarSceneCore.Take (PR #3 7949041439 item 1, 2026-12-22): the record is written right
+        // after the destroy, and a throw anywhere is repaired there: a Sim still here gets the car, the moodlet record and its
+        // items back (ScnUndo); a Sim gone ends held, else claimed for the save (DsClaim), never neither (takeLost, must be 0).
+        // mutant: ["a gone Sim counts as refused", "return k != FarSceneCore.TkUndone;", "return k == FarSceneCore.TkTaken;"]
+        // mutant: ["the take before the scope checks", "|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;", ") return false;"]
+        // mutant: ["no claim when the record fails", "delegate { DsClaim(d, null); }", "delegate { }"]
+        // mutant: ["a reset swallowed", "return e is ResetException;", "return false;"]
         static bool ScnTake(ScnRec r)
         {
             Sim s = r.S;
@@ -307,23 +315,48 @@ namespace Ts3Fixes
             if (!Ft4AgeOk(d)) return FsgTakeAway(s, d);   // farscenegroup (F5, FarGroup.cs): FS-16 holds young adults and adults only; F2's own picks are those
             ulong id = d.SimDescriptionId;
             if (sFt4.Has(id)) return false;
+            int k = sScn.Take(
+                delegate
+                {
+                    Sims3.Gameplay.Objects.Vehicles.Vehicle car = s.GetReservedVehicle();
+                    if (car != null) { sFt4Car[id] = car; s.SetReservedVehicle(null); }
+                    List<FbRec> buffs = FbTake(s);
+                    if (buffs != null) sFbHeld[id] = buffs;
+                    try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                    DhScrub(s);
+                    UdKeepState(s);
+                },
+                delegate { s.Destroy(); },
+                delegate { sFt4Desc[id] = d; sFt4Pos[id] = r.Spot; sUhNoPh[id] = true; sFt4.Held(id, SimClock.CurrentTicks); },
+                delegate { sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id); Ft4Counters(); },
+                delegate { return s.HasBeenDestroyed || d.CreatedSim != s || DsDoomed(d); },
+                delegate { ScnUndo(s, d, id); },
+                delegate { DsClaim(d, null); },
+                delegate(Exception e) { return e is ResetException; });
+            if (k != FarSceneCore.TkTaken) ScnLog("take repaired " + (k == FarSceneCore.TkUndone ? "undone" : k == FarSceneCore.TkHeldLate ? "held-late" : k == FarSceneCore.TkClaimed ? "claimed" : "LOST"), r);
+            return k != FarSceneCore.TkUndone;
+        }
+
+        // the take threw and the Sim is still here: what its first step took goes back. A record of ours ends with FS-16's own Forget
+        // (car and moodlets back to this Sim); else the car goes back as Forget gives it, the moodlet record goes (FbTake only read
+        // the moodlets, they are still on the Sim), the items come back from the family inventory. Not given back: the bed and
+        // the references DhScrub cleared (neither is remembered), the cancelled queue. Each step on its own.
+        static void ScnUndo(Sim s, SimDescription d, ulong id)
+        {
+            try { if (sFt4.Has(id)) sFt4.Drop(id, sFt4Ops); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
             try
             {
-                Sims3.Gameplay.Objects.Vehicles.Vehicle car = s.GetReservedVehicle();
-                if (car != null) { sFt4Car[id] = car; s.SetReservedVehicle(null); }
-                List<FbRec> buffs = FbTake(s);
-                if (buffs != null) sFbHeld[id] = buffs;
-                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
-                DhScrub(s);
-                UdKeepState(s);
-                s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
-                sFt4Desc[id] = d; sFt4Pos[id] = r.Spot; sUhNoPh[id] = true;
-                sFt4.Held(id, SimClock.CurrentTicks);
-                Ft4Counters();
-                return true;
+                Sims3.Gameplay.Objects.Vehicles.Vehicle car;
+                if (sFt4Car.TryGetValue(id, out car))
+                {
+                    sFt4Car.Remove(id);
+                    if (FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) s.SetReservedVehicle(car);
+                }
             }
-            catch (ResetException) { throw; }
-            catch (Exception) { sScn.K[FarSceneCore.Errors]++; return false; }
+            catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
+            sFbHeld.Remove(id);
+            try { sUdRestored += sUdStash.Back(id, s.Inventory, sUdStashOps, null); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; }   // no placing: a same-type copy here is the Sim's own
+            try { sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); } catch (Exception) { }
         }
 
         // DisposeSaveHook before EA writes, switch off: mid-fade = fully visible, still invisible = taken far; the list empties

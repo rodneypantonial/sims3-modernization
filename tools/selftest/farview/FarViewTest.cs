@@ -15,6 +15,7 @@ static partial class FarViewTest
         View();
 #if SCENE
         Scene();
+        Take();
 #endif
         Console.WriteLine(sFail == 0 ? "farview selftest: PASS" : "farview selftest: FAIL " + sFail);
         return sFail == 0 ? 0 : 1;

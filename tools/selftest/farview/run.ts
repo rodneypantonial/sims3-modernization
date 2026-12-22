@@ -12,7 +12,7 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'farview-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, '/define:SCENE',
-  join(import.meta.dirname, 'FarViewTest.cs'), join(import.meta.dirname, 'Rule2Test.cs'), src('FarViewCore.cs'), src('FarSceneCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'FarViewTest.cs'), join(import.meta.dirname, 'Rule2Test.cs'), join(import.meta.dirname, 'TakeTest.cs'), src('FarViewCore.cs'), src('FarSceneCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 // game side, pinned by text: reads only, the frustum query is ts3native's code 41, household Sims are never counted
@@ -29,7 +29,7 @@ assert.ok(sh.indexOf('VwFrame(now);') > sh.indexOf('Ft4Frame(now);') && sh.index
 const nat = readFileSync(join(ROOT, 'native', 'ts3native', 'unseenfb.cpp'), 'utf8').replace(/\s+/g, ' ');
 assert.ok(nat.includes('if (code == 41) {') && nat.includes('return UfSphereInView(g_ufQ);'), 'ts3native answers code 41 with the frustum alone');
 // farscene (F2): household scope at every step, one make site, nothing pushed, the save flush, the switch
-const sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/\s+/g, ' ');
+const sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/^\s*\/\/ mutant: .*$/gm, '').replace(/\s+/g, ' ');   // marker lines never satisfy a pin
 assert.ok(sc.includes('static bool ScnOn() { return ShortcutOn("farscene") && VwOn() && FsoLive(); }'), 'farscene needs farview and the live far driver');
 assert.ok(fx.includes('case "farscene": return Instantiator.kFarScene;') && /public static bool kFarScene = false;/.test(ins), 'farscene is OFF in code');
 assert.equal(sc.split('EcMake(').length - 1, 1, 'one make site');
@@ -56,6 +56,15 @@ assert.ok(sc.includes('int h = FarSceneCore.Hold(ScnHoldCm(r.S), r.HoldUs < 0 ? 
 assert.ok(sc.includes('if (st == FarSceneCore.GiveUp) { if (ScnHeld(r, us)) return;'), 'only the no-activity give-up is held');
 assert.ok(sc.indexOf('if (IsPlayerSim(s)) { sScnL.RemoveAt(i);') < sc.indexOf('if (ScnHeld(r, us)) return;') && sc.indexOf('IsMapViewModeEnabled()) { sScnL.RemoveAt(i);') < sc.indexOf('if (ScnHeld(r, us)) return;'), 'household scope and the map view come first, never held');
 assert.ok(!/ScnHeld\(/.test(sc.slice(sc.indexOf('static void ScnSaveFlush()'))), 'the save flush is never held');
+// PR #3 7949041439 item 1 (2026-12-22): the take far runs its steps through FarSceneCore.Take (record right after the destroy,
+// repair on a throw: kept = undone, gone = held or claimed); scope checks stay first; the repair counters are not mirrored
+const tk = sc.slice(sc.indexOf('static bool ScnTake(ScnRec r)'), sc.indexOf('static void ScnSaveFlush()'));
+const tkScope = tk.indexOf('d.CreatedSim != s || IsPlayerSim(s) || IsPlayerDesc(d)) return false;');
+assert.ok(tkScope >= 0 && tkScope < tk.indexOf('sScn.Take('), 'take: household, selected and unknown scope refused before any step');
+assert.ok(/int k = sScn\.Take\( delegate \{ Sims3\.Gameplay\.Objects\.Vehicles\.Vehicle car = s\.GetReservedVehicle\(\);.*UdKeepState\(s\); \}, delegate \{ s\.Destroy\(\); \}, delegate \{ sFt4Desc\[id\] = d; sFt4Pos\[id\] = r\.Spot; sUhNoPh\[id\] = true; sFt4\.Held\(id, SimClock\.CurrentTicks\); \}, delegate \{ sFsSims\.Remove\(id\); FsOffHhLot\(id\); sFs\.Gone\(id\); Ft4Counters\(\); \}, delegate \{ return s\.HasBeenDestroyed \|\| d\.CreatedSim != s \|\| DsDoomed\(d\); \}, delegate \{ ScnUndo\(s, d, id\); \}, delegate \{ DsClaim\(d, null\); \}, delegate\(Exception e\) \{ return e is ResetException; \}\);/.test(tk), 'take: give, destroy, record, model; gone, undo, claim, reset rethrown');
+assert.ok(tk.includes('return k != FarSceneCore.TkUndone;'), 'take: only an undone take counts as refused (a gone Sim is never shown or kept)');
+assert.ok(!/s\.Destroy\(\)/.test(tk.replace('delegate { s.Destroy(); }', '')), 'take: one destroy, inside the core');
+assert.ok(sc.includes('KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);'), 'mirror: the 22 reserved slots only (9860+ is farwalk\'s)');
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');

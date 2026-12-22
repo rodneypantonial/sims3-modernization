@@ -350,6 +350,52 @@ dance floor checks of `farscenepacks-latenight-bp` (NOT RUN).
 Nothing else of line 3 changes: no motive write, queue empty at wake, `VisitLot` stays the only push of every other
 reason.
 
+### 4.3 The scene take far: no Sim lost in the destroy window (2026-12-22, `farscene`, default off)
+
+Finding (Alienware, PR #3 comment 7949041439 item 1, code reading, not reproduced): `ScnTake` (`FarScene.cs`, the take far
+of §4.1 that farscenelease, the give-up and the save flush share) took the car reservation and the moodlets, destroyed
+the Sim, ran the far model's steps (`sFsSims`, the household-lot list, `sFs.Gone`) and only then wrote the far record
+(`sFt4Desc` / `sFt4Pos` / `sUhNoPh`, `sFt4.Held`). A throw after the destroy and before `Held` left a description with
+no Sim, no far record and no save claim: lost to our code, and the car stayed in `sFt4Car` with no record to give it back.
+
+Fix (branch `duet/farsim-scntake-fix-1222` on `duet/farsim-live-schoolbus`): the steps run in `FarSceneCore.Take` (pure,
+selftest `tools/selftest/farview` `TakeTest.cs`), in FS-16's order: give (car and moodlet record to our tables, queue
+cancelled, `DhScrub`, items and bed by `UdKeepState`), destroy, the far record, then the model's steps. The fold's own
+take (`FxTakeForUnload`) was not reused: it fades on EA's alarm and finishes a minute later in `UhTick`, behind the
+`unloaddesimfar` gate, which changes what a scene give-up does; `UdUndo` is fold-only and not on this base. On any throw
+(EA's `ResetException` too, rethrown after the repair):
+- the Sim is gone (destroyed, doomed or the description has another Sim; a `gone` test that throws counts as gone): the
+  record is written again (idempotent), then the model's steps; if the record throws again the description is claimed
+  for the save (`DsClaim(d, null)`, DesimSave gives it a Sim beside its home); counters `takeHeldLate`, `takeClaimed`;
+  neither is `takeLost` (must be 0). `ScnTake` answers true (taken) so no caller shows or keeps a destroyed Sim;
+- the Sim stays: `ScnUndo` ends a record of ours by FS-16's own `Forget`, else puts the reservation back
+  (`FarSimT4Core.CarBack`), drops the moodlet record (`FbTake` only read the moodlets) and brings the items back from the
+  family inventory (`sUdStash.Back`); counter `takeUndone`; `ScnTake` answers false and the caller shows the Sim as for a
+  refused take. Not given back: the bed and the references `DhScrub` cleared (neither is remembered; as the fold's
+  `UdUndo`), and the cancelled queue.
+Every throw also counts `errors`. The four new counters are in the `farscene:` line only: the reserved slots 9838-9859
+hold the first 22 (`FarSceneCore.kSlots`), and 9860 on is farwalk's. Household, selected and unknown-scope Sims are
+refused before any step, as before (`IsPlayerSim`, `IsPlayerDesc`). No hook method changed, nothing of ours in a save.
+[not compiled] NOT RUN.
+
+**Pre-mortem:**
+- The record written before the model's steps changes what the model sees in the same call: it reads neither `sFt4` nor
+  the record there (`sFs.Gone` is the far model's own table), and Ft4Demote already writes the record first.
+- A claim made by the save flush (`ScnSaveFlush` runs inside DisposeSaveHook): if DesimSave's pass ran before it, that
+  description is written with no Sim (EA's own state for an unmade townie); the claim then makes its Sim at the next save.
+  Only after two throws in a row.
+- `gone` true while EA made another Sim of the description: the record is held for a description that has a Sim; FS-16's
+  next wake or the save flush counts it foreign and `Forget` gives the car and moodlets to that Sim.
+- The undo runs during a reset: it only touches our tables and the Sim's reservation and inventory, no wait.
+
+**Static review:** diff read against e821a08d9 (`FarScene.cs` ScnTake / ScnUndo / the mirror, `FarSceneCore.cs` Take /
+Repair / counters, selftest); cscdiff 0 head-only errors, no new unresolved name; selftest: no throw (order), throw at the
+record (held late), model steps throw twice (held, nothing thrown out), record impossible (claimed), claim impossible
+(lost counted), throw in give (car, moodlet record, items back), destroy refused (undone) or after it acted (held), EA
+reset (repaired, rethrown), `gone` throwing (held), undo throwing (no throw out). The test does not compile at the base
+(no seam); the base's behaviour as a mutant (no repair, refused) is killed. Mutants: FarSceneCore.cs 34 killed,
+FarScene.cs 5 killed (source pins).
+
 Household: none of the eight lines can touch a household Sim, because only machine-owned Sims are restored and a
 household Sim is never machine-owned (docs/345 V2). Each repro below also reads the four household counters of
 docs/345 §10 and fails on any non-zero value.
