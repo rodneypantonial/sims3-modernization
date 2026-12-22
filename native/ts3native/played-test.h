@@ -53,11 +53,13 @@ static void TestPlayed() {
     // save stamp: last line of the file, cut off = none; a full set loses the "since new" mark. Unsaved key: no file is written
     txt = "1\n# seal 90\n";
     assert(PlStoneOf(txt, strlen(txt), "# seal ") == 90 && PlStoneOf("1\n# sea", 8, "# seal ") == 0);
+    txt = "1\n# sealnhd 44\n# seal 90\n";
+    assert(PlStoneOf(txt, strlen(txt), "# seal ") == 90 && PlStoneOf(txt, strlen(txt), "# sealnhd ") == 44);
     auto ans = [](const char* l) { PlLine(l); return g_plAnswer == 1; };
     PlLine("open unsaved_seal w");
     assert(!ans("sealis 50"));
     PlLine("add 1"), PlLine("seal 50");
-    assert(ans("sealis 50") && !ans("sealis 49") && ans("ask 1"));
+    assert(g_plSeal == 50 && !ans("sealis 50") && ans("ask 1"));  // no save file known at the save: matches nothing
     // a line that is not known or has no valid number never keeps the "yes" of the line before (docs/handoff/lostsim-repair-1222.md A1)
     for (const char* l : {"sealis 0", "sealis", "sealis x", "sealwhat 50", "seal 0", "saveas ../x w", ""}) assert(ans("ask 1") && !ans(l));
     char add[32];
@@ -103,6 +105,27 @@ static void TestPlayed() {
     assert(has("ownhas 4096") && !has("ownhas 4097") && !same(a));  // a cut list is never whole
     PlLine("ownput 9"), wcscpy_s(g_swDone, a), PlLine("ownend");
     assert(same(a));  // the cut does not stick
+
+    // the save stamp: the clock and the bytes of the save. "ownend" / "ownsame" need the same mark and still get it, in either order
+    auto note = [](const wchar_t* f) { wcscpy_s(g_clLoadNhd, f); };
+    PlLine("open unsaved_1 1"), PlLine("add 1");
+    put(a, "town one"), put(b, "town one");
+    PlLine("ownput 7"), wcscpy_s(g_swDone, a), PlLine("seal 50");
+    assert(!wcscmp(g_swDone, a)), PlLine("ownend"), assert(!g_swDone[0]);
+    assert(g_plSealNhd && g_plSealNhd == g_plOwnNhd);
+    note(b), assert(!has("sealis 51") && !wcscmp(g_clLoadNhd, b));                  // a wrong clock leaves the mark
+    assert(has("sealis 50") && !has("sealis 51") && has("ownsame"));                // sealis first
+    assert(!has("sealis 50") && !has("ownsame"));                                   // each once per load
+    note(b), assert(has("ownsame") && has("sealis 50") && !has("ownsame"));         // ownsame first
+    assert(!has("sealis 50"));                                                      // no file noted
+    note(L"C:\\no\\such.nhd"), assert(!has("sealis 50") && !has("ownsame"));         // not readable
+    put(b, "town two");                                                             // same sidecar name, same clock, another town
+    note(b), assert(!has("sealis 50") && !has("ownsame") && has("ask 1"));
+    note(a), assert(has("ownsame")), PlLine("open unsaved_1 1");                    // a new game drops the mark kept for sealis
+    assert(!g_plLoadMark[0] && !g_plLoadMark[1]);
+    PlLine("seal 50"), note(a), assert(g_plSeal == 50 && !g_plSealNhd && !has("sealis 50"));  // the save's file was not known: no match
+    assert(has("ownsame") == false && !g_clLoadNhd[0]);
+    PlLine("open unsaved_1 1");
     DeleteFileW(a), DeleteFileW(b);
     g_plOwnN = 0, g_plOwnNhd = 0, g_plOpen = open0, g_plKey[0] = 0;
 #endif
