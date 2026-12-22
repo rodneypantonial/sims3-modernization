@@ -2,6 +2,7 @@
   "note": "Rerun 1 of far-take-teen-elder-1221, fte-sv only (fte-savematrix passed 12-21; no mod change since). far-take teen/elder correctness (docs/1040), first run",
   "agentPackage": "game-copy/ts3agent.package.far-take-teen-elder-1221-ea169",
   "gateBranch": "feature/far-take-teen-elder-1221",
+  "gateWaived": "test-only fix (repro, queue, harness, selftest, doc; no mods/ or native/ change): Rodney 12-21 standing rule, rerun after selftest 0 FAIL, no gate wait",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
