@@ -379282,10 +379282,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
+          "maxS": 1800,
           "sameMaxS": 150
         },
-        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): fte-sv 12-21 timed out with the feed still moving (36 of 39 lots answered in 605 s, the 37th mid-walk at the cut: ts3native.log 5364-5365; 57 feed attempts, each a sliced walk of 7 to 11.5 s since docs/405 §26); sameMaxS 150 still fails a feed that stops"
       },
       {
         "cmd": "reflect_call",
