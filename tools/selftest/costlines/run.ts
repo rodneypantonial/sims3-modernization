@@ -15,11 +15,11 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
   join(import.meta.dirname, 'CostLinesTest.cs'), src('CostLinesCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
-const read = (n: string) => readFileSync(src(n), 'utf8');
+const read = (n: string) => readFileSync(src(n), 'utf8').replace(/\r\n/g, '\n');   // a CRLF checkout reads like LF
 const rc = read('CloudedRecloud.cs'), fhs = read('FarHoldSims.cs'), fh = read('FarHold.cs'), born = read('CloudedBorn.cs');
 const sa = read('CloudedSaveAll.cs'), csl = read('CloudedSaveLoad.cs'), sm = read('CloudedSecondMark.cs'), ud = read('UnloadDesim.cs'), fpo = read('CloudedFrozenPageOut.cs');
 const core = read('CostLinesCore.cs');
-const sliced = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-sliced-ops.inl'), 'utf8');
+const sliced = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-sliced-ops.inl'), 'utf8').replace(/\r\n/g, '\n');
 const shape: [string, boolean][] = [
   ['every slot is the placeholder (names only)', (core.match(/public const int kSlot\w+ = kSlotTbd;/g) || []).length === 8 && core.includes('public const int kSlotTbd = -1;')],
   ['counter writes only through a real slot', /static void CostCounter\(int slot, long v, bool max\)\s*\{\s*if \(!CostLinesCore\.SlotReal\(slot\)\) return;/.test(rc)],
