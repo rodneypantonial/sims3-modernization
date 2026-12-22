@@ -12,7 +12,7 @@ const MAX_FAILS = 3
 const HARD_RETRY_MS = 60_000 // at the hard limit the context grows on, so the long pause does not hold there
 const OF_USER = ['composer', 'bridge', 'slack-ping'] // sent again as the user's own words; everything else as a message of this mod
 
-type Job = { id: string; what: string }
+type Job = { id: string; what: string; prompt?: string }
 type Phase = 'idle' | 'asked' | 'verify' | 'countdown' | 'clearing' | 'resuming'
 type Paths = { memory: string; record: string; live: string; prev: string; hook: string; index: string }
 
@@ -25,6 +25,8 @@ let sections: string[] = [] // empty: the layout of the status file is not known
 let isShortening = false // the one extra request for smaller files is out or done
 let firstSaved = '' // the handoff before that request
 let shortTurn = '' // the turn of that request, also after a cancel
+let shortWrote: string | undefined // the handoff as that turn last wrote it
+let mainTurn = '' // the latest main turn
 let archive = '' // path of the full copy of firstSaved
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
 let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
@@ -87,13 +89,31 @@ export function idleCheck(idleMs: number, ctx: number, idleMin: number, minCtx: 
   return ctx >= minCtx ? 'go' : 'small'
 }
 
+const headingsAt = (text: string, h: string) => [...text.matchAll(new RegExp(`^## +${h}`, 'gim'))].map(m => m.index!)
+/** The text without the kept messages, which may hold any heading. */
+const ownPart = (text: string) => text.split('\n## Arrived late\nThe auto-clear mod')[0]!
+/** Where the real heading starts, or -1. A loop prompt may hold any of ours: the first "Loops" and the last of each other one count. */
+const realAt = (text: string, h: string) => headingsAt(ownPart(text), h).at(h === 'Loops' ? 0 : -1) ?? -1
+/** The body of the real section, up to the next real heading. */
+function section(text: string, h: string): string {
+  const from = realAt(text, h)
+  if (from < 0) return ''
+  const to = Math.min(...HEADINGS.map(n => realAt(text, n)).filter(i => i > from), ownPart(text).length)
+  return text.slice(from, to).replace(/^.*\n?/, '').trim()
+}
+
+const isNone = (body: string) => !body || /^\W*none\W*$/i.test(body)
+
 /** What a saved handoff lacks; empty when it is complete. */
 export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
   const out = text.includes(mark) ? [] : ['the marker line of this session']
-  const parts = text.split(/^## +/m).slice(1)
+  // A heading in a loop prompt does not count: the known prompts are left out, and a real one follows the sections before it.
+  const bare = live.reduce((t, j) => j.prompt ? t.split(j.prompt).join('(prompt)') : t, text)
+  let after = -1
   for (const h of HEADINGS) {
-    const part = parts.find(p => p.toLowerCase().startsWith(h.toLowerCase()))
-    if (!part || !part.slice(part.indexOf('\n') + 1).trim() || !part.includes('\n')) out.push(`section "${h}"`)
+    const at = realAt(bare, h)
+    if (at <= after || !section(bare, h)) out.push(`section "${h}"`)
+    else after = at
   }
   for (const j of live) if (!text.includes(j.id)) out.push(`${j.what} ${j.id}`)
   return out
@@ -102,17 +122,17 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
 /**
  * The rewrite no longer has the whole text of the loops or the open questions, apart from white space.
  * A loop prompt may hold any of our headings, so each section runs from its outermost heading to the last heading of the next one.
- * A section that cannot be found that way in the rewrite counts as lost.
+ * A section that cannot be found that way in the rewrite counts as lost, and so does any section that had content and now has none.
  */
 export function hasLost(first: string, now: string): boolean {
-  const at = (text: string, h: string) => [...text.matchAll(new RegExp(`^## +${h}`, 'gim'))].map(m => m.index!)
   const body = (text: string, from: number, to: number) => text.slice(from, to).replace(/^.*\n?/, '').replace(/\s+/g, ' ').trim()
+  if (HEADINGS.some(h => !isNone(section(first, h)) && isNone(section(now, h)))) return true
   return ([['Loops', 0, 'Agents'], ['Open questions', -1, 'Half-done']] as const).some(([h, nth, next]) => {
-    const [a, b] = [at(first, h), at(now, h)]
+    const [a, b] = [headingsAt(first, h), headingsAt(now, h)]
     const from = a.at(nth)
     if (from === undefined) return false
     if (b.length < a.length) return true // the one that is left may be the copy in a prompt
-    const [end, to] = [at(first, next).at(-1) ?? -1, at(now, next).at(-1) ?? -1]
+    const [end, to] = [headingsAt(first, next).at(-1) ?? -1, headingsAt(now, next).at(-1) ?? -1]
     return to < b.at(nth)! || !body(now, b.at(nth)!, to).includes(body(first, from, end > from ? end : first.length))
   })
 }
@@ -120,7 +140,8 @@ export function hasLost(first: string, now: string): boolean {
 /** The handoff with the tasks that started after the request named the live ones, such as a shell of a running agent: the model cannot know their ids. */
 export function withLate(text: string, late: readonly Job[]): string {
   const lines = late.filter(j => !text.includes(j.id)).map(j => `- ${j.what.split(' ')[0]} ${j.id}: started while this file was written, most likely by an agent named here. Nothing to do unless that agent is gone.\n`)
-  return text.replace(/^## +Agents[^\n]*\n/im, head => head + lines.join(''))
+  const at = realAt(text, 'Agents')
+  return at < 0 ? text : text.slice(0, at) + text.slice(at).replace(/^.*\n/, head => head + lines.join(''))
 }
 
 /** The handoff with the kept messages in it, each word for word. */
@@ -131,9 +152,8 @@ export function withHeld(text: string, kept: readonly { kind: string; text: stri
 }
 /** The section "Open questions"; empty when it says none. */
 export function openQuestions(text: string): string {
-  const part = text.split(/^## +/m).slice(1).find(p => p.toLowerCase().startsWith('open questions')) ?? ''
-  const body = part.slice(part.indexOf('\n') + 1).trim()
-  return /^\W*none\W*$/i.test(body) ? '' : body
+  const body = section(text, 'Open questions')
+  return isNone(body) ? '' : body
 }
 /** On disk before a message is dropped: a reload or a crash then finds it. */
 function persist($: any, id = ''): Promise<void> {
@@ -466,7 +486,7 @@ async function ask($: any, isIdle = false) {
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
 1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). At most ${liveCap} bytes (a longer write may be refused); do not repeat what ${statusName} says, and put details of waiting work into ${p.memory}/lanes/<topic>.md with one pointer line here. Loops with full prompts, running ids and open questions always stay in this file. Its first line is exactly:
 ${marker}
-Then these ${HEADINGS.length} headings, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
+Then these ${HEADINGS.length} headings, in this order, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
 Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Dead ends: attempts that failed and causes ruled out, each with why, so nobody tries them again. Next: the next steps in order, and decisions the user made.
 These still run and their ids must all be in the file:
 ${list}
@@ -494,6 +514,7 @@ async function shorten($: any, big: string): Promise<boolean> {
   if ((await keepStatus($)) === '') return false
   archive = file
   isShortening = true
+  shortWrote = undefined
   isOwnPrompt = true
   deadline = Date.now() + 60_000
   seqAtAsk = seq
@@ -521,7 +542,11 @@ async function undo($: any): Promise<string> {
   try {
     const file = (await paths($)).live
     const now = await read($, file)
-    if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).length && !lacks(firstSaved, marker, jobs).length)) await $.fs.write(file, firstSaved)
+    // A complete handoff that the extra turn did not write is someone else's newer one: keep it.
+    const isForeign = now !== shortWrote && (shortWrote !== undefined || !now.includes(marker)) && !lacks(now, '', []).length
+    if (isForeign) return ''
+    const had = jobs ? lacks(firstSaved, marker, jobs) : []
+    if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).some(g => !had.includes(g)))) await $.fs.write(file, firstSaved)
     return ''
   } catch (err) {
     return `the shortened handoff could not be checked or undone (${String(err).slice(0, 120)}). The full one: ${archive}`
@@ -855,6 +880,7 @@ export const register: Register = on => {
   on('turn.start', ($, e, next) => {
     if (!e.agentId) {
       isMainTurn = true
+      mainTurn = e.turnId
       if (isShortening && e.text.startsWith(marker)) shortTurn = e.turnId
       if (isOwnPrompt && e.text.includes(marker)) {
         isOwnPrompt = false
@@ -873,6 +899,9 @@ export const register: Register = on => {
       if (tool === 'CronDelete') deleted.add(String(id))
       if (tool === 'TaskStop') ended.add(String(task_id))
     }
+    const path = String((e as { file_path?: unknown }).file_path ?? '')
+    if (shortTurn && mainTurn === shortTurn && !e.agentId && (tool === 'Write' || tool === 'Edit') && path.endsWith('handoff-live.md') && r.deny === undefined && !r.isError)
+      shortWrote = await read($, path).catch(() => undefined)
     if (e.agentId && r.deny === undefined && !r.isError) {
       const text = await advise($, e.agentId).catch(() => '') // advice only: never fails the call
       if (text) return { ...r, context: [...(r.context ?? []), text] }
@@ -885,7 +914,7 @@ export const register: Register = on => {
       const crons = e.session_crons
       const tasks = e.background_tasks
       jobs = crons && tasks
-        ? [...crons.map(c => ({ id: c.id, what: `loop "${c.schedule}"` })), ...tasks.map(t => ({ id: t.id, what: `${t.type} "${t.description}"` }))]
+        ? [...crons.map(c => ({ id: c.id, what: `loop "${c.schedule}"`, prompt: c.prompt })), ...tasks.map(t => ({ id: t.id, what: `${t.type} "${t.description}"` }))]
         : null
       last = crons && tasks ? { loops: crons, tasks } : null
     }

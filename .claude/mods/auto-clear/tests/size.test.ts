@@ -34,6 +34,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   on('process.run', (_: any, e: any) => { x.ran.push(e); return value({ exitCode: 0, stdout: '', stderr: '' }) })
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
+  on('tool.call', () => ({ result: 'ok', text: 'ok' }))
   for (const n of ['command.register', 'ui.toast', 'ui.log', 'ui.status']) on(n, () => value())
   on('fs.exists', (_: any, e: any) => value(files.has(norm(e.path))))
   on('fs.read', (_: any, e: any) => value(files.get(norm(e.path))))
@@ -95,7 +96,7 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
       await (more as any).between?.(x)
       await x.$.turn.start({ turnId: 't2b', text: x.sent[1].text })
       await second(x)
-      await x.$.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
+      await x.$.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: (more as any).tasks ?? [] })
       const at = new Date().toISOString()
       x.files.set('/p/memory/auto-handoff.md', `- session s1 pid 1 savedAt ${at}: auto-handoff/1-1.md (0 loops)\n`)
       x.files.set('/p/memory/auto-handoff/1-1.json', JSON.stringify({ session: 's1', savedAt: at, liveAt: Date.parse(at), loops: [] }))
@@ -182,6 +183,31 @@ for (const [what, second, more] of [
     expect([x.clears, live(x) === x.first]).toEqual([0, true])
   })
 }
+test('a newer complete handoff that someone else wrote during the extra request is kept', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const newer = `newer\n## Loops\nnone\n## Agents\nnone\n## Open questions\nnone\n## Half-done\nnone\n## Dead ends\nnone\n## Next\ntheirs\n`
+  const x = await sized($, on, 'y'.repeat(20_000), null, async x => {
+    lossy(x)
+    await x.$.tool.call({ tool: 'Write', file_path: '/p/memory/handoff-live.md', content: live(x) })
+    await x.say('wait')
+    x.files.set('/p/memory/handoff-live.md', newer)
+  }, undefined, { questions: 'Deploy now, A or B?' })
+  expect(live(x)).toBe(newer)
+})
+for (const [what, more] of [['', {}], [', also when the first one lacked the id of a newer task', { tasks: [{ id: 'sh9', type: 'shell', status: 'running', description: 'd' }] }]] as const) {
+  test(`a second try that drops only "## Dead ends" is undone${what}`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
+    const x = await sized($, on, 'y'.repeat(20_000), null, async x => {
+      x.files.set('/p/memory/handoff-live.md', x.first.replace('## Dead ends\nnone\n', ''))
+      await x.say('wait')
+    }, undefined, more)
+    expect(live(x)).toBe(x.first)
+  })
+}
+test('hasLost: a section that had content and is now "none"', () => {
+  const text = (agents: string, half: string, dead: string, next: string) => `## Loops\nnone\n## Agents\n${agents}\n## Open questions\nnone\n## Half-done\n${half}\n## Dead ends\n${dead}\n## Next\n${next}\n`
+  const first = text('a1 builds the thing', 'x', 'y', 'z')
+  expect(hasLost(first, text('a1', 'x short', 'y', 'z'))).toBe(false)
+  for (const now of [text('none', 'x', 'y', 'z'), text('a1', 'None.', 'y', 'z'), text('a1', 'x', ' ', 'z'), text('a1', 'x', 'y', 'none')]) expect(hasLost(first, now)).toBe(true)
+})
 test('the undo cannot be written: no clear', { timeoutMs: 100_000 }, async ($: any, on: any) => {
   const o: any = { questions: 'Deploy now, A or B?' }
   const x = await sized($, on, 'y'.repeat(20_000), null, x => { lossy(x); o.noWrite.test = (p: string) => p.endsWith('handoff-live.md') }, undefined, Object.assign(o, { noWrite: { test: () => false } }))

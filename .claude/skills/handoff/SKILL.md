@@ -9,7 +9,7 @@ description: Resume work after /clear or in a new session from the saved handoff
 2. ListAgents: agents from before /clear may own work, never restart it. CronList: recreate recorded active loops and ones marked NOT RUNNING with CronCreate (same cron, exact prompt) unless the end condition is met or the user stopped it (then CronDelete the job id, the error is expected). Self-paced (restart with /loop): use the loop skill. MISSED one-shot: ask first. Prompt marked ALTERED or CUT: take the original from CronList or ask. Never two copies of a loop. Tell the user which loop.
 3. One read-only Sonnet agent checks live state (game and chain status, verdicts, gates, branch heads, PR comments), naming the source of each fact. Skip if nothing runs and no result is pending, or game runs are paused.
 4. Tell the user briefly: running, finished, next, needs decision.
-5. Continue the next tasks through sub-agents. No STATUS.md edits mid-session unless Rodney asks (handoffs only at auto-clear). Recorded decisions stand; unapproved ones need OK. Text after `/handoff` = priority or correction.
+5. Continue the next tasks through sub-agents. No STATUS.md edits mid-session unless the user asks (handoffs only at auto-clear). Recorded decisions stand; unapproved ones need OK. Text after `/handoff` = priority or correction.
 
 ## Writing a handoff
 
