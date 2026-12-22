@@ -142,3 +142,19 @@ TODO, in order
 - The five PLAN rows say owner "not assigned": no owner was recorded.
 - Next: apply the answers in ONE commit, push, then on that head `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` (about 23 min), ts3-rule-reviewer after the TIMING phase (its git load can disturb timing checks), gate-check `--full-timing`, fast-forward master (track.ts idle), push dev and `refs/notes/gates`, PR #3 post. Only the mutation check is waived.
 - No runs alive.
+
+## Leg 12b (2026-12-22): PLAN rows and PkgLock text done, selftest and review open
+
+This replaces the "Waits on Rodney" and "Next" lists of leg 11. The head is the commit that holds this note, pushed to dev. NOT on master.
+
+- Established: the full selftest that finished 09:31 PHT on `ccbb5fef06` ended 750 PASS, 0 FAIL, 0 TIMEOUT, TIMING run. `dump-stacks.ts` and `queue-wiring-selftest.ts` both passed in it, so `dump-stacks.ts` failed once, not twice; that cause is still unknown.
+- `84134dfbd2` had already added the three index lines, removed the stray build stamp and completed the RouteSnap ini comment. `1593b92187` changed only this handoff.
+- This commit: PLAN.md rows for eight more off switches (missing live proof), owner Alienware on all rows, a list of the switches that are off on purpose, the `kUnseenHouseboatView` note, and factual PkgLock text in PLAN.md and the ini. No switch value changed. Rodney's confirmation of PkgLock Mode=1 is PENDING.
+- Decided (Rodney, passed on by the coordinator): the next step is all clouding ON with fixes; the tests in those rows go in that chain.
+
+NOT done, in order:
+1. Nothing heavy beside it: `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` on this head (about 23 min, run_in_background, log in probe-out/selftest/).
+2. After it ends: a fresh ts3-rule-reviewer on the head. It must put its reading time into C# and native code that touches saves, switch defaults and household scope, and state what it did not read.
+3. STOP before the gate and master. About 1150 fold commits end in `Claude-Session:` instead of `Assisted with AI`; Rodney was asked for a waiver and has not answered. No history rewrite, no waiver on record. Only the mutation check is waived (Rodney 2026-12-22).
+
+No runs alive.
