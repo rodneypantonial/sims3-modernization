@@ -1130,11 +1130,11 @@ static void TestClouded() {
             strcpy_s(g_clWorld, "Open Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true;
             ClLot rows[2] = {};
             rows[0].id = 0x4F3A21, rows[1].id = 0x99, rows[0].count = rows[1].count = 7;
-            char buf[600];
-            const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Open Test.world", rows, 2);
+            char mbuf[600];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Open Test.world", rows, 2);
             assert(len > 0 && ClDir(dir));
             _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
-            assert(ClWriteAll(man, buf, (DWORD)len));
+            assert(ClWriteAll(man, mbuf, (DWORD)len));
             memset(g_clSet, 0, sizeof g_clSet), g_clSet[0].id = 0x4F3A21, g_clSet[0].defer = CL_SLDEF, g_clSetN = g_clDefN = 1;
             assert(ClOpenImpl() == 2 && g_clSet[0].defer == CL_SLDEF && !g_clSet[0].count && g_clSet[1].id == 0x99 && g_clSet[1].count == 7);
             for (int i = 0; i < CL_MAX; i++) g_clSet[i].id = 0x100000 + i, g_clSet[i].defer = CL_SLDEF;

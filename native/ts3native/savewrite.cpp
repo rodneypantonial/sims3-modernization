@@ -392,6 +392,7 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 
 // --- call-site hooks (sim thread) ---
 static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
+static bool ClSaveInfo(const wchar_t* nhd, bool travel);  // clouded.cpp: this save's born manifest, before the save writes; true = refuse the save
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
@@ -546,6 +547,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
             return SW_KEEP_REFUSED;
         }
     }
+    if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);
     UdPhase("write (package)");

@@ -469,9 +469,10 @@ static int ClDbpf(const u8* p, size_t n, DWORD type, ClU64 inst, DWORD* size, DW
     }
     return (int)count;
 }
-// clock ticks from "born.<16 hex>.txt"
-static bool ClNameTicks(const wchar_t* name, ClU64* t) {
-    return wcslen(name) == 25 && !_wcsnicmp(name, L"born.", 5) && !_wcsicmp(name + 21, L".txt") && swscanf_s(name + 5, L"%16I64x", t) == 1;
+// clock ticks from "born.<16 hex>.txt"; pend: "born.<16 hex>.pending" too (a manifest written before its save, ClManifestPrepare)
+static bool ClNameTicks(const wchar_t* name, ClU64* t, bool pend = false) {
+    const size_t n = wcslen(name);
+    return ((n == 25 && !_wcsicmp(name + 21, L".txt")) || (pend && n == 29 && !_wcsicmp(name + 21, L".pending"))) && !_wcsnicmp(name, L"born.", 5) && swscanf_s(name + 5, L"%16I64x", t) == 1;
 }
 // the manifest a load reads: its own clock time, else the newest earlier one only when nothing is newer (no save came after it)
 static ClU64 ClUse(ClU64 ticks, bool exact, ClU64 best, ClU64 newest) { return exact ? ticks : best && newest == best ? best : 0; }
@@ -549,14 +550,14 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     return p;
 }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
-// the bytes, the rename and the result are the sim thread's as before
-static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n) {
+// the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
+static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {
     wchar_t tmp[MAX_PATH];
     if (_snwprintf_s(tmp, MAX_PATH, _TRUNCATE, L"%s.tmp", path) < 0) return false;
     HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD put = 0;
-    const bool co = CoFlushOn();
+    const bool co = !sync && CoFlushOn();
     if (co) CoBeforeRewrite(path);  // docs/395: a flush of this path still holding it
     const bool ok = WriteFile(f, data, n, &put, NULL) && put == n && (co || FlushFileBuffers(f));
     CloseHandle(f);
@@ -564,6 +565,10 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n) {
     if (co) CoPostFlush(path, data, n);
     return true;
 }
+// The manifest is written before the save as born.<ticks>.pending (ClManifestPrepare, the info step) and renamed to .txt after it
+// (ClManifestWrite). g_clPend: -1 failed, 0 nothing to write, 1 written.
+static int g_clPend, g_clPendN;          // g_clPendN: its lots
+static int g_clPendStrict, g_clPendRes;  // ClCarryImpl op 15 (this save is refused when the .pending fails) / op 16 (ClSavePost)
 static bool ClStat(const wchar_t* path, ClU64* size, ClU64* time) {
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (!GetFileAttributesExW(path, GetFileExInfoStandard, &a)) return false;
@@ -677,12 +682,12 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
-    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*", dir);  // .pending too: its save may be the one a load finds
     HANDLE h = FindFirstFileW(pat, &d);
     if (h != INVALID_HANDLE_VALUE) {
         do {
             ClU64 t = 0, gid, tk, sz, tm;
-            if (!ClNameTicks(d.cFileName, &t)) continue;
+            if (!ClNameTicks(d.cFileName, &t, true)) continue;
             _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
             DWORD len = 0;
             u8* p = ClReadAll(f, &len);
@@ -1604,6 +1609,7 @@ static bool ClStaysIn(DWORD flags, bool keepOn, int cloudCount) {
 // docs/2016: the .nhd the running save load reads, noted at each of its lots (also with SaveLoad off)
 // mutant: ["the loaded file is not noted", "wcscpy_s(g_clLoadNhd, src);  // noted", "(void)0;"]
 static wchar_t g_clLoadNhd[MAX_PATH];
+static wchar_t g_clOpenNhd[MAX_PATH];  // the same file for ClOpenImpl: ClLoadedMark can use g_clLoadNhd up before it
 static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the next question never gets an older file
     const ClU64 m = path[0] ? ClFileMark(path) : 0;
     path[0] = 0;
@@ -1626,7 +1632,7 @@ static int ClWhy(DWORD wm, DWORD lot, DWORD set, ClU64* id, wchar_t* src, bool* 
     if (type != 0 && type != 1) return 10;
     const DWORD sc = set && Readable((const void*)(uintptr_t)set, 0x40) ? ClScriptCtx((const u8*)(uintptr_t)set) : 0;
     const bool saveLoad = sc && CL_RB(sc + 0x42);  // BeginLoadObjects ran (type slot +4 0x9501F0 sets it): a save load
-    if (saveLoad && ClSource(lot, src, true) && ClNhdFile(src)) wcscpy_s(g_clLoadNhd, src);  // noted
+    if (saveLoad && ClSource(lot, src, true) && ClNhdFile(src)) wcscpy_s(g_clOpenNhd, src), wcscpy_s(g_clLoadNhd, src);  // noted
     if (!sc || (saveLoad && !(g_clSaveLoad && g_clArmed)) || (!saveLoad && (CL_RB(sc + 0x40) || CL_RB(sc + 0x41)))) return 4;
     if (!ClSource(lot, src, true)) return g_clSrcVt = ClPkgVt(lot), 5;
     if (saveLoad) {
@@ -2482,6 +2488,7 @@ static ClU64 g_clHeld[CL_MAX];
 static int g_clHeldN;
 static LONG g_clSbNet;  // docs/412 §3.2.4: ClSavePre's nets that did work (a save-barrier bug); read as PageInCost(100), always on
 static void ClSavePre() {  // empty born lots get imposter-dirty lot+0xBA 0 for the save (no empty imposter baked), 1 again after
+    g_clPend = 0, g_clPendRes = 0;
     if (!g_clLive) return;
     CoDrain("native save"), CoSummary("save");  // docs/395: the snapshot copy reads the .nhd the save rewrites; the last prune is done
     __try {
@@ -2528,31 +2535,78 @@ static bool ClReloadTakes(int objects, DWORD* flags, bool exact) {
     if (objects > 0 && (exact || (*flags & CL_PAGED))) *flags |= CL_FOREIGN;
     return objects > 0 && (*flags & CL_FOREIGN);
 }
-static int ClManifestWrite() {
+static void ClPendPath(const wchar_t* dir, wchar_t* pend, wchar_t* txt) {
+    _snwprintf_s(pend, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.pending", dir, g_clTicks);
+    _snwprintf_s(txt, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
+}
+// before the save writes anything: this save's manifest as born.<ticks>.pending, flushed. Returns the new g_clPend
+static int ClManifestPrepare() {
     ClLot keep[CL_MAX];
     int n = 0;
+    g_clPend = -1, g_clPendN = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const DWORD lot = ClFindLot(g_clSet[i].id);
         if (g_clSet[i].defer & CL_SLDEF) continue;  // a deferred lot is never a born lot (ts3fixes pages them all in before the save)
-        ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
-        // D3 backstop: ts3fixes pages changed lots in before EA's save; one still clouded keeps its page and paged row
-        if (g_clSet[i].flags & CL_PAGED) Log("clouded: save kept paged lot=0x%016I64X gen=%lu (page-in before save did not run)", g_clSet[i].id, g_clSet[i].gen);
         ClLot row = g_clSet[i];
+        ClSaveRow(&row);  // the live row follows at the commit
+        // D3 backstop: ts3fixes pages changed lots in before EA's save; one still clouded keeps its page and paged row
+        if (row.flags & CL_PAGED) Log("clouded: save kept paged lot=0x%016I64X gen=%lu (page-in before save did not run)", row.id, row.gen);
         if (ClManifestRow(lot ? ClLotObjects(lot) : -1, &row.flags)) keep[n++] = row;
     }
-    wchar_t dir[MAX_PATH];
+    wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
     // a save with no empty born lot still writes a 0-lot manifest when the ledger lists this game, so its load never falls back
     // to an older manifest naming lots filled since
-    if (!n && (!ClDir(dir) || !ClLedger(false))) return 0;
+    if (!n && (!ClDir(dir) || !ClLedger(false))) return g_clPend = 0;
     if (n && !ClDir(dir)) return -1;
     static char buf[CL_MAX * 64 + MAX_PATH * 3 + 200];
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
-    wchar_t f[MAX_PATH];
-    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
-    if (len <= 0 || !ClWriteAll(f, buf, (DWORD)len)) return -1;
+    ClPendPath(dir, pend, txt);
+    if (len <= 0 || !ClWriteAll(pend, buf, (DWORD)len, true)) {
+        Log("clouded: ERROR born manifest %S not written (error %lu)", ClRel(pend), GetLastError());
+        return -1;
+    }
+    g_clPendN = n;
+    return g_clPend = 1;
+}
+static void ClPendDrop() {  // its save did not reach the disk, or it could not be written anew: never taken for a later one
+    wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
+    if (ClDir(dir)) ClPendPath(dir, pend, txt), DeleteFileW(pend);
+}
+// after the save: the .pending becomes this save's manifest. Lots in it, 0 nothing to write, -1 failed
+static int ClManifestWrite() {
+    if (g_clPend != 1 && ClManifestPrepare() != 1) return ClPendDrop(), g_clPend;  // no info step, or it failed there: once more
+    wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
+    if (!ClDir(dir)) return -1;
+    ClPendPath(dir, pend, txt);
+    if (CoFlushOn()) CoBeforeRewrite(txt);  // docs/395: a flush of this path still holding it
+    if (!MoveFileExW(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        // shortcut: the .pending stays and the load takes it, but a second save at the same clock writes over it: a crash in that save
+        // loses the first save's manifest. Number the .pending files if that is ever seen.
+        Log("clouded: ERROR born manifest %S not renamed (error %lu): left for the load", ClRel(pend), GetLastError());
+        return -1;
+    }
+    for (int i = 0; i < g_clSetN; i++)
+        if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
     ClLedger(true), ClPrunePages(dir);  // manifests never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own; orphan pages go
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
-    return n;
+    return g_clPendN;
+}
+// SaveInfoHook, before the save writes anything. True = refuse this save: its manifest cannot be written, ts3fixes asked for the refusal,
+// and the old save is still there (Save As over a name deletes it before this point; a trip goes on whatever the result)
+static bool ClSaveInfo(const wchar_t* nhd, bool travel) {
+    if (!g_clLive || !g_clGuid) return false;
+    __try {
+        ClManifestPrepare();
+    } __except (ClFault(GetExceptionInformation())) {
+        g_clPend = -1;
+    }
+    if (g_clPend >= 0 || !g_clPendStrict || travel || !nhd[0]) return false;
+    wchar_t d[MAX_PATH];
+    wcscpy_s(d, nhd), CutLast(d);
+    if (!EndsWithI(d, L".sims3") || GetFileAttributesW(d) == INVALID_FILE_ATTRIBUTES) return false;
+    Log("clouded: save REFUSED, its born manifest cannot be written: nothing is written, the old save stays");
+    g_clPendRes = -1;
+    return true;
 }
 // defer list staging (ts3fixes at its save pre-hook, rows of lots that pass its checks); written at a successful save
 static ClLot g_clStage[CL_MAX];
@@ -2614,21 +2668,32 @@ static void ClDeferWrite(const wchar_t* nhd) {
 }
 static void ClSavePost(DWORD result, const wchar_t* nhd) {
     if (result) g_clStageN = -1;  // sec. 233: rows staged for a save that failed must not be written by the next one
+    g_clPendStrict = 0;  // this save only
     if (!g_clLive) return;
     int n = 0;
+    bool commit = result == 0;
     __try {
+        if (result && g_clPend == 1) {  // a late error (0x11) can come after the new file is in place: it needs its manifest
+            wchar_t dir[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
+            ClU64 sz = 0, tp = 0, tn = 0;
+            if (ClDir(dir)) ClPendPath(dir, pend, txt), commit = nhd && ClStat(pend, &sz, &tp) && ClStat(nhd, &sz, &tn) && tn >= tp;
+            if (!commit) ClPendDrop();
+        }
+        if (commit && g_clGuid) g_clPendRes = -2;  // until it is there
         for (int i = 0; i < g_clHeldN; i++) {
             const DWORD lot = ClFindLot(g_clHeld[i]);
             if (lot && !CL_RB(lot + 0xBA)) CL_RB(lot + 0xBA) = 1;
         }
         g_clHeldN = 0;
         RkSavePost();  // recskip: counts after the write
-        n = result == 0 && g_clGuid ? ClManifestWrite() : 0;
+        n = commit && g_clGuid ? ClManifestWrite() : 0;
+        if (commit) g_clPendRes = n < 0 ? -2 : 1;
         if (result == 0 && g_clSaveLoad) ClDeferWrite(nhd);
     } __except (ClFault(GetExceptionInformation())) {
         n = -99;
     }
-    if (n || g_clSetN) Log("clouded: born manifest-%s lots=%d result=%lu clock=%016I64x", n < 0 ? "fail" : result ? "skip" : "written", n, result, g_clTicks);
+    g_clPend = 0;
+    if (n || g_clSetN) Log("clouded: born manifest-%s lots=%d result=%lu clock=%016I64x", n < 0 ? "fail" : !commit ? "skip" : "written", n, result, g_clTicks);
 }
 
 // a load from a save: the manifest of this game and clock time fills the set. -2 = manifests should exist, none usable
@@ -2649,6 +2714,23 @@ static int ClSetAdd(const ClLot& row) {
     g_clSet[g_clSetN++] = row, g_clGen++;
     return 0;
 }
+// a .pending of exactly this clock: the game or the PC stopped between the save and its rename, or the rename failed. It counts when
+// the loaded .nhd is not older than it (that save was written after it): renamed to .txt; true = not renamed, read `pend` itself
+static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
+    wchar_t nhd[MAX_PATH], txt[MAX_PATH];
+    ClU64 sz = 0, tp = 0, tn = 0;
+    wcscpy_s(nhd, g_clOpenNhd), g_clOpenNhd[0] = 0;  // used
+    ClPendPath(dir, pend, txt);
+    if (!ClStat(pend, &sz, &tp)) return false;
+    if (!nhd[0] || !ClStat(nhd, &sz, &tn) || tn < tp) {
+        Log("clouded: born pending not used %S: %s", ClRel(pend), tn ? "the loaded save is older" : "the loaded save file is not known");
+        return false;
+    }
+    const bool ok = MoveFileExW(pend, txt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+    Log("clouded: born pending taken %S renamed=%d (error %lu)", ClRel(pend), ok ? 1 : 0, ok ? 0 : GetLastError());
+    ClLedger(true);  // the commit that did not run would have added it
+    return !ok;
+}
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
@@ -2665,7 +2747,9 @@ static int ClOpenImpl() {
     if (!ClDir(dir)) return -1;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*.txt", dir);
     ClU64 best = 0, newest = 0, t = 0;
-    bool any = false, exact = false;
+    wchar_t pend[MAX_PATH];
+    const bool readPend = ClPendTake(dir, pend);
+    bool any = readPend, exact = readPend;
     WIN32_FIND_DATAW d;
     HANDLE h = FindFirstFileW(pat, &d);
     if (h != INVALID_HANDLE_VALUE) {
@@ -2685,7 +2769,8 @@ static int ClOpenImpl() {
         return -2;
     }
     const ClU64 use = ClUse(g_clTicks, exact, best, newest);
-    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
+    if (readPend) wcscpy_s(f, pend);
+    else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
     DWORD n = 0;
     u8* p = use ? ClReadAll(f, &n) : NULL;
     static ClLot lots[CL_MAX];
@@ -2782,7 +2867,7 @@ static int ClQuitImpl() {
     g_clB7N = 0;
     ClSnapDrop();
     g_clDefN = 0, g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefFor[0] = 0, g_clStageN = -1, g_clBoundN = 0, g_clInLoad = false;
-    g_clNhd[0] = 0, g_clNhdWorld[0] = 0, g_clNhdPkg = 0;  // docs/370 §10.3: the next world records its own source
+    g_clNhd[0] = 0, g_clNhdWorld[0] = 0, g_clNhdPkg = 0, g_clOpenNhd[0] = 0;  // docs/370 §10.3: the next world records its own source
     memset(g_clWhy, 0, sizeof g_clWhy), g_clSrcVt = 0;
     return n;
 }
@@ -3979,6 +4064,7 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_query_version() { ret
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __int64) { return -1; }
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
+static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
 static unsigned __int64 ClLoadedMark() { return 0; }

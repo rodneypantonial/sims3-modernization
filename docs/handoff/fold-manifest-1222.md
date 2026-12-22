@@ -1,12 +1,12 @@
 # fold-manifest-1222: native review findings of the clouding fold
 
 Branch `bugfix/fold-manifest-1222` from `merge/clouding-fold-1221` @452f90531f, worktree `.claude/worktrees/fold-manifest-1222`.
-**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 is decided in detail but NOT coded: section "Item 1, decided code".**
+**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 is HALF done: native part written, managed part and tests open, section "Item 1, state".**
 All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another file is named.
 
 | Item | Finding | Status |
 |---|---|---|
-| 1 MAJOR | failed manifest write only logged | **OPEN**, code decided, not written |
+| 1 MAJOR | failed manifest write only logged | **OPEN**: native half written, untested; managed half and tests missing (section "Item 1, state") |
 | 2 MAJOR | page accepted with ctx flag 0 | **fixed in a3c6798b2f**, selftest green, not run in game |
 | 3 minor | rows appended without checks | **fixed in de59e73282**, selftest green, not run in game |
 | 4 minor | failed ledger read rewrites the file | **fixed in 75eb923af2**, selftest green, not run in game |
@@ -31,6 +31,14 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 - Open: `SgKeepWrite` notes that Save As over an existing name and the Passport delete the old save before this point, so a refusal there would leave no save at all. Find out how to recognise them; until then they must be written with a warning.
 - Open: when ts3fixes pushes the clock (`ClIcClock`, 3103) relative to the info step, and whether anything between the info step and `ClSavePost` changes the rows or the lots' object counts.
 - Tests: the fake save in clouded-test.h (about 865 to 1000) already runs `SaveGameHook` with `SaveInfoHook`; saveguard selftest for the managed side. New counters: reserve through tools/registry.ts.
+
+## Item 1, state (fourth agent, 2026-12-22): native written, managed part and tests open
+- [x] Steps 1 to 6 and the native half of step 7 (ops 15 and 16). Native selftest and `--clouded` pass, but only the old cases: **no test covers the new code yet**.
+- [ ] Managed half of step 7: `CloudedSaveManifest.cs`, the call at CloudedSaveBarrier.cs 213, the `files` list in tools/selftest/saveguard/run.ts (line 13), and the exact text of line 213 in tools/selftest/householdexempt/run.ts 131. Until then nothing arms op 15: **a failed manifest is still only logged** (it is tried once more after the save).
+- [ ] All cases of the **Tests** row below, and `// mutant:` rows for the new code.
+- Differences from the decided text: `ClSaveInfo(nhd, travel)` holds the whole refusal test, so savewrite.cpp has one new line; op 15 takes id 1 = strict, other = not strict, and resets the result, so call it with 0 for a travel save or town move before the write (op 16 is then never an older save's answer); skip kHold; the result is also reset in `ClSavePre`; a `.pending` taken at a load adds the ledger line.
+- To decide while writing the managed part: `CloudedCarryCore.Redo` writes again after ANY failed save with carried lots, so also after our refusal (11): the player may get the notice twice.
+- clouded-test.h 1133: local `buf` renamed to `mbuf`; the selftest did not compile at 7dfb51b7bc (C4456 with /WX).
 
 ## Item 1, decided code (third agent, 2026-12-22; read in the code, NOT written yet)
 The design answers are in the main checkout, `.claude/fold-manifest-re-1222.md`; nothing read so far contradicts them. Native only, except step 7. Line numbers at 3e86b15ae9.
