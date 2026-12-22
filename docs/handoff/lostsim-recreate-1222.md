@@ -348,3 +348,24 @@ Open:
 - Check in game: DsPetTick only calls DsRepair; the far record, stash and career hand-back of the save success path wait for the next save.
 - DsRecreate does not itself stop on a null household (only the pet tick does).
 - Mutants of PetStockCore.cs markers: not run (lanes may not). README switch text, gate-check.
+
+## Handoff 2026-12-23 (third leg of the pet outfit, context cap; reading only, no code)
+
+Leg 2's selftest-all ended: build/selftest.log, 116 PASS, 0 FAIL, 44 TIMING deferred (log closed 06:05:31, commit c038cee344 is 06:05:42; no rerun since). Queue, agent check, README switch line and gate-check are NOT done.
+
+Save flow for a household pet with empty outfit maps and no body, read in DesimSave.cs, CloudedSaveBarrier.cs, PetStock.cs (no game run):
+1. Switches: `hhbodiless` is on by default; set `repairlostsim` 1 and `recreatelostsim` 1 (control 0).
+2. Save 1: no copy of the old save yet, so refused, and the copy is made (HhbSave, `kHbNeedCopy`).
+3. Save 2: copy there; the recreate only queues the pet (`sDsInSave`), so refused again.
+4. Dismiss the dialog, run unpaused: `DsPetTick` builds (`petwait=` 1 then 0, a `recreated sim=` line).
+5. Save 3 is written; reload and check the pet and its outfit. Save 1 must be to an existing Repro-* name (the copy needs an old file).
+Control: every save refused, pet stays bodiless, no `recreated sim=` line. So the dialog count differs from the leg 2 note ("save refused once").
+
+Agent check to build (mods/ts3agent/src/plugin/Handlers, beside DesimSaveHandlers.cs):
+- Household pet: `pet_adopt {active: true, species: "dog"|"cat"}` exists (PetHandlers.cs). No such path for a horse.
+- `pet_break {id}`: empty `SimDescriptionCore.mOutfits` and the maternity map (field: `sCtMaternity` in ts3fixes), then `CreatedSim.Destroy()`. Accept only the id this run's pet_adopt returned: the test tooling rule refuses household Sims otherwise.
+- `pet_state {id}`: body valid, Everyday outfit valid, no `IsCustomContent` part, outfit key.
+- Not checked: what EA's Instantiate does with completely empty outfit maps (throw or destroy); whether an EA outfit cache or the pool refills the maps.
+- Not read yet: queue format for save and reload (`save_game`, `save_result`, `load_save` exist).
+
+Point 3 (quit between the refused save and the next one), [I] from the same reading, not traced: a queued pet means that save failed to build it, so HhbSave / DsShortSave name it and the save is refused. Nothing is written, so the disk keeps the old save and a quit loses only unsaved play. Exception: travel, move and hold saves write despite it (`DsRefuse(travel || sSgMove || kHold)` returns false). There the pet is written without a body, and whether its far record, stash items and career survive in that file is still unchecked. DsPetTick itself calls only DsRepair.
