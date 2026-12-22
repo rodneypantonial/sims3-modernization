@@ -1899,6 +1899,7 @@ namespace Ts3Fixes
                     swept = CbWbdSweep();
                 }
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }   // the save task was destroyed: nothing is written
             catch (Exception x) { ShortcutLog("cloudedborn: save flush threw " + x.GetType().Name); }   // never block a save
             CbDiag("cloudedborn: save-flush " + (travel ? "travel" : "game") + " pending=" + pending + " frames=" + frames + " left=" + sCbChecks.Count + " forced=" + forced + " swept=" + swept + (late > 0 ? " late=" + late : "") + (frames > 0 ? " wait-ms=" + (waited / 1000.0).ToString("F1") : ""));
             return pending - sCbChecks.Count + forced + swept + late;

@@ -110,10 +110,11 @@ static class T {
 // ---- G1-1: a long check drain keeps the save gate alive ----
 const flush = method(fix('CloudedBorn.cs'), 'static int CbSaveFlush(bool travel, bool first)');
 const g1stubs = (body: string, main: string) => `using System; using System.Collections.Generic;
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
 class Lot {} class ObjectGuid {} class Dict : Dictionary<ObjectGuid, bool> {}
 class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public List<ObjectGuid> Dropped; public Dictionary<ObjectGuid, bool> WbdPre; }
 static class LotManager { public static Lot GetLot(ulong id) { return new Lot(); } }
-static class Simulator { public static void Sleep(int n) {} }
+static class Simulator { public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; } }
 static class GameStates { public static bool IsEditTownState; }
 static class CloudedCore { public static bool SaveDrainMore(bool t, int pending, int frames) { return pending > 0 && frames < 3; } public static bool SaveForceReplay(bool inWorld, bool replayed) { return inWorld && !replayed; } }
 static class T {
@@ -129,6 +130,16 @@ static class T {
   static int Main() { ${main} }
 }`;
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); Simulator', 'Simulator')]]);
+
+// ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
+behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
+  [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
+const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
+wiring('reset-settle', (s: string) => method(s, 'static uint SbRunOnce(').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
+  [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
+const sg = fix('CloudedSaveGuard.cs');
+wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
+  [['swallowed', swap(sg, pass + ' catch (Exception) { } }   // not in a task: wall', 'catch (Exception) { } }   // not in a task: wall')]]);
 
 // ---- G1: a check list that changes while a replay yields does not cut the flush short ----
 const g1main = 'CbCheck a = K(1); K(2); K(3); bool held = false; onReplay = delegate(ulong id) { if (id == 1) { held = a.Replaying; sCbChecks.RemoveAt(1); K(4); } }; CbSaveFlush(false, true); return held && !a.Replaying && replays == 2 && sCbChecks[1].Replayed ? 0 : 1;';

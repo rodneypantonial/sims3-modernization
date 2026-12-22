@@ -274,6 +274,7 @@ namespace Ts3Fixes
                     {
                         if (!CbLive()) return false;
                         try { return SbPass(travel, paged); }
+                        catch (Sims3.SimIFace.ResetException) { throw; }   // destroyed: rollback, thaw, no write
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name + ": " + x.Message); return !sSgOff; }   // run again (capped); the write's refusal decides
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
