@@ -44,7 +44,9 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['items: starter copies are not stashed', /!DirectSaveCore\.ItemStash\(DvItemsOn\(\), DvGranted\([^;]*continue;/.test(u)],
     ['items: only a starter copy goes', /DirectSaveCore\.ItemDropCopy\(DvItemsOn\(\), DvGranted\([^;]*!fresh\.Contains\(x\)\)/.test(u)],
     ['items: a used starter copy is the Sim\'s own (same inventory entry, not in use)', /FindItemListNotInUse\(o\.GetType\(\), null, null\)\) if \(it\.Object == o\) return l\.Contains\(it\);\s+return false;/.test(g) && /sDvGranted\[[^;]*FindItemListNotInUse\(typeof\(Sims3\.Gameplay\.Abstracts\.GameObject\), null, null\);/.test(g)],
-    ['items: the restore only touches a Sim just made', /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(u)],
+    ['items: the restore only touches a Sim just made', /if \(s != null && !had && sUdStash\.Count > 0 && !sDsStrict\.Holds\(this\)\) UdRestore\(s\);/.test(u)
+      // a body still judged gets its items in DsAccept, and only a build that found no Sim is judged
+      && /bool fresh = d\.CreatedSim == null, strict = fresh &&/.test(d) && /delegate \{ DsAccept\(d\); \}\)\) return false;/.test(d)],
     ['items: no item data in the file', !/mInventoryItemsWhileInPassport/.test(g + u + d)],
     ['items: notes go with the world', /sUdStash\.Clear\(\);[^}]*sDvGranted\.Clear\(\);/.test(u)],
   ];
@@ -59,6 +61,8 @@ console.log('directsave source shape ok');
 // mutant: ["recheck before the write not asked","/DvRecheck\\([^?]*\\) \\? write\\(\\)/.test(s)","true"]
 // mutant: ["household exemption of the granted note not asked","/DvItemsOn\\(\\) && !IsPlayerDesc\\(d\\) && [^;]*sDvGranted\\[/.test(g)","true"]
 const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] = [
+  ['restore on a Sim that was there', 'ud', '!had && sUdStash.Count > 0 && ', 'sUdStash.Count > 0 && '],
+  ['a Sim that was there is judged and gets the items', 'ds', 'strict = fresh &&', 'strict ='],
   ['alarm left behind: clear keeps it', 'core', 'try { remove(id); if (!armed(id)) Ids.Remove(id); }', 'try { Ids.Remove(id); }'],
   ['alarm left behind: failed add', 'core', 'remove(id); Ids.Remove(id); Why[kError]++;', 'Ids.Remove(id); Why[kError]++;'],
   ['alarm left behind: one throw stops the rest', 'core', 'catch (System.Exception) { }', 'catch (System.Exception) { break; }'],
