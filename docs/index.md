@@ -884,3 +884,12 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff-precheck-1210.md` (2026-12-10, WIP handoff): `tools/harness/precheck.ts` needs checkers and PreGuard, queue.ts `needs` key (docs/400).
 - `docs/handoff/fold-hh-bodiless-1222.md` (2026-12-22, built, NOT RUN): household Sim whose body our code lost at save time: Rodney's decisions, switch `hhbodiless` (`HhbSave`, `UD.HouseholdFix`: repair, copy, reset at home, else refuse), clear cap `kMaxClear = 3`, game test needs.
 - `docs/handoff/fold-hh-bodiless-fix-1222.md` (2026-12-22, built, NOT RUN): review findings on `hhbodiless` and `clearnpc`: refusal texts (`OverText`, `StayText`), notice `WroteText` in `SbRunOnce`, `UD.HbCopy`, `UD.HhSkip`.
+- `docs/handoff/fold-manifest-1222.md` (2026-12-22, built, not run in game): native review findings of the clouding fold (`clouded.cpp` items 1-5).
+- `docs/handoff/fold-bindcheck-1222.md` (2026-12-22, built, not run in game): native review findings: clouded bind count, snapshot copy job check, "Save As".
+- `docs/handoff/fold-clear-npc-1222.md` (2026-12-22, built, not run in game): `kClearLostNpc` (`clearnpc`, default ON) clears a lost NPC from the save; review findings.
+- `docs/handoff/fold-farl1-1222.md` (2026-12-22, built, not run in game): managed review findings: `farrhl1` work alarms in a save, `sTgVisits` reset.
+- `docs/handoff/fold-safetycopy-1222.md` (2026-12-22, branch `bugfix/fold-safetycopy-1222`): a failed safety copy refuses the save (findings S1, A2; counters 9581, 9582).
+- `docs/handoff/fold-savematrix-1222.md` (2026-12-22, not run in game): route-cross filter for every re-cloud op and the savematrix slot 4 rerun11 queue.
+- `docs/handoff/cl-hhaway-rerun3-1222.md` (2026-12-22, chain run): hhaway rerun3, two lots refused with a Sim on the lot under `unloaddesim`; `clouded-sweep.ts` counts them as by design.
+- `docs/handoff/save-as-delete-job-1222.md` (2026-12-22, written, never run): does EA's delete before Save As remove the old save? Repro `saveas-delete-check`, queue `saveas-delete-1222`.
+- `docs/data/results/2026-12-22-queue-clouded-sweep-mv-gnome-1222.md` (2026-12-22, run): queue `clouded-sweep-mv-gnome-1222`, gnome sweep result rows (`mv-hh-sweep-rc1219d2`); see `docs/handoff/cl-gnome-state-1222.md`.

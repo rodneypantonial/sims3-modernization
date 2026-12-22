@@ -166,7 +166,7 @@ Verify each finding before fixing it. Order: A, S, then R. One logical commit pe
 First list (rule review):
 - A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: FIXED 2026-12-22 (commit "Save refuses when a removed Sim is missing"): a household member still fading, doomed, not made, or whose claim or make throws is named and the game save is refused with the NPC notice; not run in game.
 - A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: FIXED, merged 2026-12-22 from bugfix/fold-safetycopy-1222 (docs/handoff/fold-safetycopy-1222.md); not run in game.
-- A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: open.
+- A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: rows added 2026-12-22 for all but `BesideSkip` (no row) and `kFarHoldShadow` (diagnostic).
 - A4 PkgLock text: confirmed, Rodney 2026-12-22, "Keep them as recommended", Mode=1 stays on; the forced EA test is still not run. Status: open.
 - A5 `StackGuardKB=128` marked "Not run in game yet": find a run or name the test. Status: open.
 
@@ -406,9 +406,9 @@ Checks run: `build-fixes.ts` ok (refs check 0 unresolved), `tools/selftest/clear
 
 Still to do:
 - Selftest cases with `// mutant:` for F2, F3 (source shape in clearnpc/run.ts), F4 (`SaveStepGoesOn` in unloaddesim) and S5 (savebarrier: throwing notSettled/snapshot still thaws).
-- `PLAN.md` table "Clouding switched off, to fix": rows for `kFarHold`, `kFarObj`, `kFarObjLight`, `kFarObjLot`, `kFarObjApply`, `kFarObjFire`, `[Far] Sidecar=0` (no invented facts; "not known").
-- `docs/index.md`: lines for `fold-manifest-1222`, `cl-hhaway-rerun3-1222`, `fold-clear-npc-1222`, `fold-bindcheck-1222`, `save-as-delete-job-1222`, `clouded-sweep-mv-gnome-1222`, other new docs.
-- `AGENTS.md` Rules: rare save-loss paths are safety nets; review, RE/static analysis and leak check, no game test of their own, do not block a release; must not crash or make a normal save worse (Rodney 2026-12-22).
-- Fix ledger rows.
+- `PLAN.md` table "Clouding switched off, to fix": rows for `kFarHold`, `kFarObj`, `kFarObjLight`, `kFarObjLot`, `kFarObjApply`, `kFarObjFire`, `[Far] Sidecar=0` (no invented facts; "not known"). Done 2026-12-22.
+- `docs/index.md`: lines for `fold-manifest-1222`, `cl-hhaway-rerun3-1222`, `fold-clear-npc-1222`, `fold-bindcheck-1222`, `save-as-delete-job-1222`, `clouded-sweep-mv-gnome-1222`, other new docs. Done 2026-12-22.
+- `AGENTS.md` Rules: rare save-loss paths are safety nets; review, RE/static analysis and leak check, no game test of their own, do not block a release; must not crash or make a normal save worse (Rodney 2026-12-22). Done 2026-12-22.
+- Fix ledger rows. Done 2026-12-22.
 - Build ts3agent (`node tools/harness/build-agent.ts`), register ts3fixes and ts3agent builds (lineage `integration`).
 - Touched selftests with `--only` (clearnpc, savebarrier, unloaddesim, directsave, desimrefs, householdexempt), re-review, then full selftest and gate.
