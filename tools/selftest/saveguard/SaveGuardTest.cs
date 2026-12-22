@@ -35,7 +35,9 @@ namespace Ts3Fixes
         public static int Count() { return Fixes.Rows.Count; }
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
-        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; return op == 12 ? Armed : op == 13 ? KeepRes : -1; }
+        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; return op == 12 ? Armed : op == 13 ? KeepRes : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
+        static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
         public static int LotCount(uint lo, uint hi) { if (Fixes.LineThrows) throw new InvalidOperationException(); return Fixes.OnLot; }
         public static ulong Id(int i) { return Fixes.Rows[i]; }
@@ -636,9 +638,37 @@ namespace Ts3Fixes
             Reset(); Notices.Clear(); Order.Clear();
         }
 
+        // CloudedSaveManifest.cs: the list of clouded lots written with every save
+        static void ListCases()
+        {
+            SgWriteFn no = delegate { Order.Add("refused"); return 11; };
+            Reset(); Notices.Clear(); Order.Clear(); CloudedIc.ListRes = 1;
+            Ok(SgManifestWrite(false, "save", W0) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 1, "list: a normal save is armed to be refused, before the write");
+            SgManifestTell(); Ok(Notices.Count == 0, "list: written, nobody told");
+            CloudedIc.ListRes = -1;
+            Ok(SgManifestWrite(false, "save", no) == 11 && Notices.Count == 0 && Logged("could not be written kind=save: save refused, the old file stays write=11"), "list failed: the refusal goes to EA, not told before the second write");
+            Ok(SgManifestWrite(false, "save", no) == 11, "list failed: the second write refused too");
+            SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list failed: told once for both writes");
+            Notices.Clear(); SgManifestWrite(false, "save", no); CloudedIc.ListRes = 1; SgManifestWrite(false, "save", W0); SgManifestTell();
+            Ok(Notices.Count == 0, "list failed, the second write went well: never told that nothing was saved");
+            CloudedIc.ListRes = -1; SgManifestWrite(false, "save", no); CloudedIc.ListRes = 0; SgManifestWrite(false, "save", no); SgManifestTell();
+            Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list failed, the second write not reached: still told");
+            Notices.Clear(); CloudedIc.ListRes = -2;
+            Ok(SgManifestWrite(true, "travel save", W0) == 0 && CloudedIc.ListStrict == 0, "list failed, travel save: never refused"); SgManifestTell();
+            Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was saved, but"), "list failed, travel save: warned");
+            Notices.Clear(); SgManifestWrite(false, CloudedSaveGuardCore.kMove, W0); SgManifestTell(); Ok(CloudedIc.ListStrict == 0 && Notices.Count == 1, "list failed, town move: written, warned");
+            CloudedSaveGuardCore.MoveCancels = true; CloudedIc.ListRes = 1; SgManifestWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(CloudedIc.ListStrict == 1, "town move that can be stopped: refused like any save"); CloudedSaveGuardCore.MoveCancels = false;
+            CloudedIc.ListRes = -1; Notices.Clear(); Order.Clear();
+            Ok(SgManifestWrite(false, CloudedSaveGuardCore.kHold, W0) == 0 && Did() == "write", "travel hold: writes nothing, not armed");
+            LiveCb = false; Ok(SgManifestWrite(false, "save", W0) == 0 && Did() == "write", "not live: not armed"); LiveCb = true;
+            CloudedIc.ListArmed = -1; Ok(SgManifestWrite(false, "save", W0) == 0 && Did() == "carry15,write", "older native: its answer is not used"); CloudedIc.ListArmed = 1;
+            SgManifestTell(); Ok(Notices.Count == 0, "hold, not live, older native: nobody told");
+            Reset(); Order.Clear();
+        }
+
         public static int Main()
         {
-            Core(); SavedIds(); Game(); KeepCases();
+            Core(); SavedIds(); Game(); KeepCases(); ListCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

@@ -32,12 +32,13 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 - Open: when ts3fixes pushes the clock (`ClIcClock`, 3103) relative to the info step, and whether anything between the info step and `ClSavePost` changes the rows or the lots' object counts.
 - Tests: the fake save in clouded-test.h (about 865 to 1000) already runs `SaveGameHook` with `SaveInfoHook`; saveguard selftest for the managed side. New counters: reserve through tools/registry.ts.
 
-## Item 1, state (fourth agent, 2026-12-22): native written, managed part and tests open
+## Item 1, state (fifth agent, 2026-12-22): native and managed written, native tests open
 - [x] Steps 1 to 6 and the native half of step 7 (ops 15 and 16). Native selftest and `--clouded` pass, but only the old cases: **no test covers the new code yet**.
-- [ ] Managed half of step 7: `CloudedSaveManifest.cs`, the call at CloudedSaveBarrier.cs 213, the `files` list in tools/selftest/saveguard/run.ts (line 13), and the exact text of line 213 in tools/selftest/householdexempt/run.ts 131. Until then nothing arms op 15: **a failed manifest is still only logged** (it is tried once more after the save).
+- [x] Managed half of step 7: `CloudedSaveManifest.cs` (`SgManifestWrite` around `SgKeepWrite`, ops 15 and 16), saveguard cases (`ListCases`, one shape check), the text in householdexempt. The build takes new files by itself. No native change.
 - [ ] All cases of the **Tests** row below, and `// mutant:` rows for the new code.
 - Differences from the decided text: `ClSaveInfo(nhd, travel)` holds the whole refusal test, so savewrite.cpp has one new line; op 15 takes id 1 = strict, other = not strict, and resets the result, so call it with 0 for a travel save or town move before the write (op 16 is then never an older save's answer); skip kHold; the result is also reset in `ClSavePre`; a `.pending` taken at a load adds the ledger line.
-- To decide while writing the managed part: `CloudedCarryCore.Redo` writes again after ANY failed save with carried lots, so also after our refusal (11): the player may get the notice twice.
+- Notice only once: `SgManifestWrite` only notes the answer, `SgManifestTell` speaks at the end of `SbRunRedo` (its old body is now `SbRunTwice`), after a second write by `CloudedCarryCore.Redo`. Second write went well = no notice; second write refused, failed or not reached = one notice.
+- **The native-tests agent must still do**: the open box above (cases of the **Tests** row, `// mutant:` rows for the native code), also op 15 / 16 through `ClCarryImpl` with CarrySave off (they must answer before the `g_clCarryOn` test) and op 15 clearing an older -1. Not run yet: the `// mutant:` rows of CloudedSaveManifest.cs, savebarrier, cloudedcarry and travelhold after the `SbRunRedo` split, and any game run (a refused save as the player sees it: EA's own error plus our notice).
 - clouded-test.h 1133: local `buf` renamed to `mbuf`; the selftest did not compile at 7dfb51b7bc (C4456 with /WX).
 
 ## Item 1, decided code (third agent, 2026-12-22; read in the code, NOT written yet)

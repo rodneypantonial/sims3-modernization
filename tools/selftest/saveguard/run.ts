@@ -10,7 +10,7 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'saveguard-test.exe');
-const files = ['CloudedSaveGuard.cs', 'CloudedSaveGuardCore.cs', 'CloudedCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'];
+const files = ['CloudedSaveGuard.cs', 'CloudedSaveManifest.cs', 'CloudedSaveGuardCore.cs', 'CloudedCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'];
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 
@@ -24,6 +24,7 @@ const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the refusal in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /CslSaveRefuse\(travel, kind, notSettled\) \| SgRefuse\(travel, kind\)\) return 11;/.test(sb.replace('| SgRefuse(travel, kind)))', '| SgRefuse(travel, kind))'))],
+  ['the list of clouded lots: around every write, told once after the second one', /return 11; return SgManifestWrite\(travel, kind, delegate \{ return SgKeepWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
   ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],
   // load-now fills the lists before CbWorldLoaded, which also runs ScReset / SbReset: a refusal must outlive every reset but world quit
