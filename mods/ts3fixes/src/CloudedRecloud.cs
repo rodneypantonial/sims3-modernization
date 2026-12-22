@@ -1154,25 +1154,32 @@ namespace Ts3Fixes
 
         // Before the first destroy: no kept item may die with its container. The container's old Inventory is emptied (EA's
         // dispose then destroys nothing); its interaction map is let go undisposed (the page holds its own copy). A kept
-        // slotted child leaves its slot. Returns how many.
-        static int RcDetach(List<RcKept> kept)
+        // slotted child leaves its slot. Returns how many. Every check and UnParent runs first; the inventories to empty
+        // come back in `empty` for RcEmpty, the last step before the destroys: a throw on the way leaves them full.
+        static int RcDetach(List<RcKept> kept, List<Inventory> empty)
         {
             if (sRcItemsField == null) sRcItemsField = typeof(Inventory).GetField("mItems", BindingFlags.Instance | BindingFlags.NonPublic);
             if (sRcItemsField == null) throw new InvalidOperationException("Inventory.mItems not found");
-            int n = 0;
             Dictionary<ulong, bool> done = new Dictionary<ulong, bool>();
             foreach (RcKept k in kept)
             {
-                if (k.Kind == RecloudCore.kKeptSlotted) { k.Item.UnParent(); n++; continue; }
-                n++;
-                if (done.ContainsKey(k.Container)) continue;
+                if (k.Kind == RecloudCore.kKeptSlotted || done.ContainsKey(k.Container)) continue;
                 done[k.Container] = true;
                 Inventory inv = RcContainerInventory(k.Container);
                 if (inv == null) throw new InvalidOperationException("container " + k.Container.ToString("X16") + " has no inventory");
+                empty.Add(inv);
+            }
+            foreach (RcKept k in kept) if (k.Kind == RecloudCore.kKeptSlotted) k.Item.UnParent();
+            return kept.Count;
+        }
+
+        static void RcEmpty(List<Inventory> empty)
+        {
+            foreach (Inventory inv in empty)
+            {
                 sRcItemsField.SetValue(inv, new Dictionary<uint, InventoryStack>());
                 inv.CommodityInteractionMap = null;
             }
-            return n;
         }
 
         static bool RcHolds(Inventory inv, GameObject item)
@@ -1709,29 +1716,11 @@ namespace Ts3Fixes
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
             if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
-            string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
-            if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); { ans[0] = "recloud: FAIL " + hullWhy; yield break; } }
-            CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
-            FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
-            CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);
-            // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
-            RcStage("detach");
-            int detached;
-            try { detached = RcDetach(kept); }
-            catch (Exception x)
-            {
-                sRcDamaged = true;   // the row is written and some containers may be emptied already: unknown state
-                DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL detach " + x.GetType().Name);
-                { ans[0] = "recloud: FAIL detach"; yield break; }
-            }
-            AcCapture(lot, id, rkDrop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
-            CphNote(lot, id, rkDrop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
-            if (stepped) FpoGlobalRehold(id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
-            MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
-            FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
+            // the row is written: the lot is out for every reader. Its drop record is built before the first step that can throw,
+            // so a throw from here on books the lot through RcDropThrew (page-in and save bring the rest)
             RcSlice sl = new RcSlice();
             if (rkKept != null)
             {
@@ -1740,13 +1729,40 @@ namespace Ts3Fixes
             }
             sl.RkKept = rkKept;
             sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
-            sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.Detached = detached; sl.State = rsState;
-            sl.OutsideDead = RcDeadOutside();
+            sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
-            try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
-            RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
-            RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
+            string dropFail = null;
+            try
+            {
+                string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
+                if (hullWhy != null) throw new InvalidOperationException(hullWhy);
+                CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
+                FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
+                CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
+                // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
+                RcStage("detach");
+                List<Inventory> empty = new List<Inventory>();
+                sl.Detached = RcDetach(kept, empty);
+                AcCapture(lot, id, rkDrop);   // §217.6: a kept object keeps its alarms live   // docs/clouded-mutations-objtime.md §4: persisted alarms of the paged objects, before the drop clears them
+                CphNote(lot, id, rkDrop);   // §4.4: the home's babies and toddlers without a body, checked at the page-in
+                if (stepped) FpoGlobalRehold(id);   // S3: the Global timers of the lot objects wait again until the drop ends (a flush or the last slice)
+                MrpMark(lot, id, true);   // docs/370 §166: the dependents' master-fed state (speaker effects), checked at the page-in
+                FlCapture(lot, id);   // docs/370 §164: festival snapshot (marker season, name, venue, hours), memory only
+                sl.OutsideDead = RcDeadOutside();
+                try { RcFxDiag(id, fieldRefs, "out"); } catch (Exception x) { DiagLine("recloud fx-diag lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }   // §142
+                RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
+                RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
+                RcEmpty(empty);   // last: nothing after it can throw before the destroys, whose catch books the lot
+            }
+            catch (Exception x)
+            {
+                sRcDamaged = true;
+                dropFail = "FAIL drop " + x.GetType().Name + ": " + x.Message;
+                DiagLine("recloud: out lot=0x" + id.ToString("X16") + " " + dropFail);
+                RcDropThrew(sl, x);
+            }
+            if (dropFail != null) { ans[0] = "recloud: " + dropFail; yield break; }
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
             // written and the lot is out for every reader from here on; a reader of its objects flushes the rest first (RcSliceFlush)

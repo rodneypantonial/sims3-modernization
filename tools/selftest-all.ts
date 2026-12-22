@@ -269,6 +269,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/modguard/run.ts': CSC,
   'tools/selftest/nraascompat/run.ts': CSC,
   'tools/selftest/savebarrier/run.ts': CSC,
+  'tools/selftest/saveaudit/run.ts': CSC,
   'tools/selftest/saveguard/run.ts': CSC,
   'tools/selftest/savekept/run.ts': CSC,
   'tools/selftest/travelhold/run.ts': CSC,
