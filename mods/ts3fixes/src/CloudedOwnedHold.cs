@@ -49,6 +49,8 @@ namespace Ts3Fixes
                 if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);
                 Household ah = Household.ActiveHousehold;
                 ulong hh = ah == null ? 0 : ah.HouseholdId;
+                bool switched = seen.Gen >= 0 && seen.Household != hh;   // a later ask of the same take-out, under another household
+                int before = seen.Ids.Count, asked = 0;
                 if (CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)) { seen.Ids.Clear(); seen.Gen = sHmGen; seen.Household = hh; }
                 Dictionary<ulong, bool> spawned = null;
                 List<GameObject> ask = new List<GameObject>();
@@ -62,7 +64,9 @@ namespace Ts3Fixes
                     if (g is Sims3.Gameplay.Actors.Sim || seen.Ids.ContainsKey(id)) continue;
                     if (OhHousehold(g, lot, ah, ref spawned) != CloudedCore.kOwnNone) return "object " + id.ToString("X16") + ": owned by a household lot (" + g.GetType().Name + ")";
                     seen.Ids[id] = true;
+                    asked++;
                 }
+                if (switched) DiagLine("recloud: owner re-ask lot=0x" + lot.LotId.ToString("X16") + " household-switch asked=" + asked + " before=" + before);   // repro clouded-pageout-hhswitch-sv requires it
                 return null;
             }
             catch (Exception x) { return "owner check threw " + x.GetType().Name + " (unknown scope)"; }
