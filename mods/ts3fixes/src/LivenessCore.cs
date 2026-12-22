@@ -34,6 +34,9 @@ namespace Ts3Fixes
 
         // Floor target: the tunable count, capped by EA's own world-wide desired Sim count for this hour
         // (MetaAutonomyManager.GetTotalSimsRequired). Off (<= 0) or no EA demand: 0.
+        // floor: a T4 candidate whose build failed waits one sim hour, so it does not block the others
+        public static bool Cooling(long now, long failedAt, long ticksPerDay) { return now >= failedAt && now - failedAt < ticksPerDay / 24; }
+
         public static int Target(int floor, float eaTotal)
         {
             if (floor <= 0 || eaTotal <= 0f) return 0;

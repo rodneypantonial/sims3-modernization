@@ -97,6 +97,43 @@ static class FarRhL1Test
         Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 0.5, 0.5f, 3f, GD, true), "gamepush: window crossing midnight is never due");
         Ok(!L1.GameDayPushDue(L1.KGameDay, 5 * 24 + 22.0, 22f, 3f, GD, true), "gamepush: game past midnight is never due");
 
+        // save while stripped: a small career model, alarms as counts; the write sees them, afterwards they are off again
+        foreach (string how in new string[] { "ok", "fails", "throws" })
+        {
+            int gd = 0, dem = 0, seenGd = -1, seenDem = -1, put = 0; uint r = 99;
+            try
+            {
+                r = L1.SaveWrite(delegate { put = L1.SaveMask(L1.KGameDay | L1.KDemotion, true, gd > 0, true, dem > 0); if ((put & L1.KGameDay) != 0) gd += 5; if ((put & L1.KDemotion) != 0) dem++; },
+                    delegate { seenGd = gd; seenDem = dem; if (how == "throws") throw new InvalidOperationException(); return how == "ok" ? 0u : 11u; },
+                    delegate { if ((put & L1.KGameDay) != 0) gd = 0; if ((put & L1.KDemotion) != 0) dem = 0; });
+            }
+            catch (InvalidOperationException) { r = 77; }
+            Ok(seenGd == 5 && seenDem == 1, "save " + how + ": the write has the alarms");
+            Ok(gd == 0 && dem == 0, "save " + how + ": stripped again");
+            Ok(r == (how == "ok" ? 0u : how == "fails" ? 11u : 77u), "save " + how + ": result passed on");
+        }
+        Ok(L1.SaveMask(L1.KCarpool, true, false, true, false) == 0, "save: only what was stripped");
+        Ok(L1.SaveMask(L1.KGameDay | L1.KDemotion, true, true, true, true) == 0, "save: armed already = no second one");
+        Ok(L1.SaveMask(L1.KGameDay | L1.KDemotion, false, false, false, false) == 0, "save: no metric, not imminent");
+
+        // load repair acts once, never on a player Sim, never a second alarm
+        {
+            int gd = 0, dem = 0, acts = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                int m = L1.RepairMask(false, true, true, gd > 0, gd, true, dem > 0, dem);
+                if (m != 0) acts++;
+                if ((m & L1.KGameDay) != 0) gd += 5;
+                if ((m & L1.KDemotion) != 0) dem++;
+            }
+            Ok(acts == 1 && gd == 5 && dem == 1, "repair: acts once");
+        }
+        Ok(L1.RepairMask(true, true, true, false, 0, true, false, 0) == 0, "repair: player never");
+        Ok(L1.RepairMask(false, true, true, false, 5, true, false, 1) == 0, "repair: timers there = not missing");
+        Ok(L1.RepairMask(false, true, true, true, 0, true, true, 0) == 0, "repair: handles there = not missing");
+        Ok(L1.RepairMask(false, false, true, false, 0, false, false, 0) == 0, "repair: no Sim, not imminent");
+        Ok(L1.RepairMask(false, true, false, false, 0, false, false, 0) == 0, "repair: no win-loss metric");
+
         Console.WriteLine("farrhl1 selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;
     }

@@ -59,7 +59,8 @@ namespace Ts3Fixes
         const ulong kLgSlotVisit = 0x1002;   // own draw slots (G2), far from FarSimModel's
 
         static bool LgFloorOn() { return ShortcutOn("farsimfloor") && sFs != null && FsoLive(); }
-        static void LgReset() { sLg.Clear(); sLgForVenue.Clear(); sLgHour = -1; sLaHostSpot.Clear(); sLaLast = null; EcReset(); }
+        static readonly Dictionary<ulong, long> sLgFailed = new Dictionary<ulong, long>();   // floor: T4 id -> tick of the last failed build
+        static void LgReset() { sLgFailed.Clear(); sLg.Clear(); sLgForVenue.Clear(); sLgHour = -1; sLaHostSpot.Clear(); sLaLast = null; EcReset(); }
         // far-park-crowd-1213: Sims the floor woke for a venue while the radius count was met. Such a Sim is often inside the radius at
         // once, so "near" would drop it from the pending count before EA's count for the venue has it, and a venue whose visits are
         // refused would drain every far Sim. It stays pending until it is on that lot or in its use list (or 2 sim hours).
@@ -84,6 +85,7 @@ namespace Ts3Fixes
         }
         static int LgTakeExcl(Sim s, SimDescription d) { int x = FsExcl(s); return x != FM.XNone ? x : LgClubExcl(d); }
 
+        static bool sLgClubLogged;
         static void LgFrame(long now)
         {
             sLgFrame++;
@@ -98,9 +100,13 @@ namespace Ts3Fixes
                 int hour = (int)SimClock.HoursPassedOfDay;
                 if (hour != sLgHour)
                 {
-                    if (club) LgClubScan();
-                    if (sLgHour >= 0) DiagLine(sLg.Line("hour"));
-                    sLgHour = hour;
+                    bool first = sLgHour < 0;
+                    sLgHour = hour;   // before the scan: one that throws is tried again next hour, not every frame
+                    if (club)
+                        try { LgClubScan(); }
+                        catch (ResetException) { throw; }
+                        catch (Exception x) { sLg.K[LivenessCore.Errors]++; if (!sLgClubLogged) { sLgClubLogged = true; DiagLine("liveness: club scan threw " + x.GetType().Name + ": " + x.Message); } }
+                    if (!first) DiagLine(sLg.Line("hour"));
                 }
                 if (sLgFrame % 10 != 0 || sFs == null || sFsViewers.Count == 0 || !sLg.BudgetOk(sLgFrame)) return;
                 if (ev && EcTick(now)) return;   // a festival in view before the floor (EventCrowd.cs)
@@ -408,6 +414,8 @@ namespace Ts3Fixes
             foreach (ulong id in sFt4.Ids())
             {
                 int dist;
+                long failed;
+                if (sLgFailed.TryGetValue(id, out failed) && LivenessCore.Cooling(now, failed, sFs.C.TicksPerDay)) continue;
                 if (!sLg.IsPending(id) && LgIdle(id) && LgT4(id, out dist) != null) c.Add(new LivenessCore.Cand(id, LivenessCore.CT4, dist));
             }
             List<EventCrowdCore.Cand> away = LaCands(venue.GetCenterPosition(), true);
@@ -430,7 +438,8 @@ namespace Ts3Fixes
                     int dist;
                     SimDescription d = LgT4(x.Id, out dist);
                     if (d == null) continue;
-                    if (!LgWakeT4(d, venue, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) return true;
+                    if (!LgWakeT4(d, venue, LivenessCore.FWakeT4, LivenessCore.FPush, LivenessCore.FPushNo)) { sLgFailed[x.Id] = now; return true; }   // not built: the next candidate gets the next turn
+                    sLgFailed.Remove(x.Id);
                     sLg.Woke(x.Id, now);
                     if (forVenue) sLgForVenue[x.Id] = venue;
                     return true;

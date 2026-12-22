@@ -300,7 +300,9 @@ namespace Ts3Fixes
                 CreateOrig();
                 Sim s = (Sim)(object)this;
                 RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));
+                TgBuilt(s.SimDescription);
                 FcOnCreation(s.SimDescription);   // far career hand-back (catches its own errors)
+                FcL1Repair(s.SimDescription);     // after the hand-back; skips a Sim the hand-back re-arms next frame
             }
             public void CreateOrig() { }
         }

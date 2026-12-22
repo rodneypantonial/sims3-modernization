@@ -159,6 +159,8 @@ namespace Ts3Fixes
         // ---- far arm (unloaddesimfar) ----
         sealed class TgVisit { public ulong Id; public Lot Lot; public Vector3 Dest; public float Due; }
         static readonly List<TgVisit> sTgVisits = new List<TgVisit>();
+        static void TgVisitsReset() { sTgVisits.Clear(); }   // world quit (FrbReset, from UdReset): the Lots go with the world
+        static void TgBuilt(SimDescription d) { if (d != null && sTgVisits.Count > 0) sTgVisits.RemoveAll(v => v.Id == d.SimDescriptionId); }   // the trip ended with the hold
 
         // far-Sim takes the Sim (FX-1 v2 TakeForUnload, reason 5 = trip to a clouded lot). The lot is not unloading: the take
         // holds no lot (t.Lot 0) and has no walk-off lot (t.L null: past the take window the Sim simply stays, reset).
