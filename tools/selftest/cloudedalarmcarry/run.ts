@@ -28,7 +28,7 @@ if ((ac.match(/AcScopeOk\(lot\)/g) ?? []).length < 2) fail('capture and apply mu
 if (!ac.includes('Household.ActiveHousehold != null')) fail('unknown scope (no active household) must refuse');
 // order: capture before the drop, apply before the catch-up
 const rc = src('CloudedRecloud.cs');
-const cap = rc.indexOf('AcCapture(lot, id, rkDrop);'), drop = rc.indexOf('RcSlice sl = new RcSlice();');
+const cap = rc.indexOf('AcCapture(lot, id, rkDrop);'), drop = rc.indexOf('RcStage("destroy");');
 if (!(cap > 0 && cap < drop)) fail('RcOut: AcCapture must run before the drop');
 const fin = between(rc, 'static void RcFinish(CbCheck k, Lot lot)', 'RcHullRebind();');
 const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxRecloud(lot, k.Id, r.OutT');

@@ -50,9 +50,9 @@ const ROWS: Row[] = [
   // the same read when it does not go through the sliced read swap: ErrorTrap appends to its live list (sec. 229 "without that swap")
   { id: 'errortrap-noswap', kind: 'list', reader: 'foreach', change: 'add', expect: 'throws',
     anchors: [['CloudedReadSlice.cs', 'try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }']] },
-  // our page-in checks: CbPageIn appends; the save flush walks it live and calls into replays (a page-in from there would throw)
-  { id: 'cbchecks-saveflush', kind: 'list', reader: 'foreach', change: 'add', expect: 'throws',
-    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', 'k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); forced++;']] },
+  // our page-in checks: CbPageIn appends; the save flush walks a copy, so a page-in from a replay cannot break it
+  { id: 'cbchecks-saveflush', kind: 'list', reader: 'copy', change: 'add', expect: 'ok',
+    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', 'foreach (CbCheck k in new List<CbCheck>(sCbChecks))'], ['CloudedBorn.cs', 'try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }']] },
   // held post-load lots: walked over a copy of the keys
   { id: 'ensureheld', kind: 'dict', reader: 'copy', change: 'remove', expect: 'ok',
     anchors: [['CloudedBorn.cs', 'foreach (ulong id in new List<ulong>(sCbEnsureHeld.Keys))']] },
@@ -98,7 +98,7 @@ console.log('pageincollections ok');
 // mutant: ["errortrap list grown in place", "id: 'errortrap-list', kind: 'list', reader: 'foreach', change: 'swap'", "id: 'errortrap-list', kind: 'list', reader: 'foreach', change: 'add'"]
 // mutant: ["errortrap dict walked over a copy", "reader: 'foreach', change: 'add', outer: true", "reader: 'copy', change: 'add', outer: true"]
 // mutant: ["read without the swap counted safe", "id: 'errortrap-noswap', kind: 'list', reader: 'foreach', change: 'add'", "id: 'errortrap-noswap', kind: 'list', reader: 'foreach', change: 'swap'"]
-// mutant: ["page-in checks walked over a copy", "id: 'cbchecks-saveflush', kind: 'list', reader: 'foreach'", "id: 'cbchecks-saveflush', kind: 'list', reader: 'copy'"]
+// mutant: ["page-in checks walked live", "id: 'cbchecks-saveflush', kind: 'list', reader: 'copy'", "id: 'cbchecks-saveflush', kind: 'list', reader: 'foreach'"]
 // mutant: ["held lots walked live", "id: 'ensureheld', kind: 'dict', reader: 'copy'", "id: 'ensureheld', kind: 'dict', reader: 'foreach'"]
 // mutant: ["lot objects walked live", "id: 'lot-objects', kind: 'list', reader: 'array'", "id: 'lot-objects', kind: 'list', reader: 'foreach'"]
 // mutant: ["mailbox fixup changes nothing", "id: 'mailbox-invisible', kind: 'list', reader: 'foreach', change: 'remove'", "id: 'mailbox-invisible', kind: 'list', reader: 'foreach', change: 'none'"]

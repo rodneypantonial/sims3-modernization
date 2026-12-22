@@ -63,7 +63,7 @@ const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipel
 if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
 if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
-if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
+if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
 const pkAt = rc.indexOf('if (SpiPark(k)) continue;'), rmAt = rc.indexOf('sCbChecks.RemoveAt(i);');
 if (pkAt < 0 || pkAt > rmAt) fail('CbRunChecks: park before the check is removed and CbFinish runs');
 const act = between(sl, 'static void SpiActivate(ulong id, string path)', 'static void SpiFlushAll(');
