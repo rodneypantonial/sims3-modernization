@@ -1,7 +1,7 @@
 {
   "note": "claims-tied only, rerun 15 (12-22): rerun14 stopped at step 21 (tied expect fixed WRONG, lots kept +0): farnpc picked Connor Frio's home 0x6C11001C82372890 whose takes had been given back ('refusal-release ... still in after 300 s (stale)' about 5 min before), so the tied re-cloud was answered by the release hold ('its Sims were released after a final refusal, asked again later', CloudedRecloud.cs RcBeforeTakes) before ClearArea could keep the tied Sim. Fix: the NPC home pick (RcHomeRefusal) and farnpc (UhHomeRefusal) skip a home under the release hold (UnloadDesimCore.HomeRefusal held). The rerun14 fix (visitor wake after the drop, tied-control home wake) is untouched and still unproven: rerun14 stopped before tied-control. Rerun14 note kept: claims-tied only, rerun 14 (12-22): rerun13 stopped at step 25 (tied-control WRONG, taken False): Molly French, a visitor taken from the tied lot, was woken at her own home (far-wake-home) while that lot's sliced drop still ran, 8 log lines before its 'recloud out'. Fix: a visitor take counts out only once its take lot's drop ended (UnloadDesimCore.VisitorOut, RcSlicing), and the control counts a home wake from the tied lot as taken (FarReproChecks tied-control, 'held X, woken home from the lot Y'). fixesPackage was built from this branch (docs/405 sec. 31). Rerun13 note kept: recloudrefusalrelease ON, refusal-release log and counters fixes-9678/9679 reported, not required.",
   "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
-  "gateBranch": "bugfix/far-claims-tied-rerun13-1222",
+  "gateBranch": "bugfix/far-claims-tied-rerun15-1222",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
@@ -1041,7 +1041,7 @@
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.far-claims-tied-rerun15-1222-ea169",
-      "pinReason": "rebuild needed: ts3fixes far-claims-tied-rerun15-1222-ea169 from redemptor/far-claims-tied-rerun13-1222-fix2-1222 (NPC home pick and farnpc skip a home under the refusal-release hold); not built or registered yet",
+      "pinReason": "lane build far-claims-tied-rerun15-1222-ea169: built and registered 2026-12-22",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

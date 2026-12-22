@@ -580,3 +580,10 @@ Queue clouding-gap-b2-rerun1-1219 (EA): both jobs FAIL; detail in docs/handoff/g
 - gapb2-generic-decay: the chocolatespoil step was already soft; `tried=0` = no catalog product named "chocolate" (ChocolateFountain is a Store object, docs/51 I-870-2). Left as is. The job FAILed on a never-allowed `lot-limit: queued-take-out lot=0x7D6F001A00D62480 ms=84234` (Central Park, not the picked lot; re-cloud refused while an EA route cancel stayed in flight). Not fixed on this lane: it may FAIL again.
 - Rerun queue clouding-gap-b2-rerun3-1220 (the two jobs, ts3fixes/asi/ini pins as rerun1, agent = new build).
 
+## 32. Far claims-tied rerun 14 FAIL: farnpc picked a home under the refusal-release hold (2026-12-22, `bugfix/far-claims-tied-rerun15-1222`, queue `far-claims-tied-rerun15-1222`, NOT RUN)
+
+Rerun14 stopped at step 21: farnpc picked a home whose far takes had just been given back (refusal-release, stale), so the tied re-cloud answered the release hold before ClearArea could keep the tied Sim. Fix (Redemptor, 0e6eddb9a): the NPC home pick (`UnloadDesimCore.HomeRefusal`, new `held` argument) and farnpc (`UhHomeRefusal`) refuse a home under the hold (`RcBeforeTakes`, read only; off with `recloudrefusalrelease`). No new switch, no counter, nothing saved; the active household and unknown scope are refused before the hold is asked, as before. Static review of the diff: only refusals are added.
+
+Pre-mortem: (1) every NPC home held: farnpc answers none accepted with the hold text; (2) hold expires between the pick and the re-cloud: the re-cloud decides as usual.
+
+Package `ts3fixes.package.far-claims-tied-rerun15-1222-ea169` (0 unresolved on assemblies-ea169). In-game behaviour unproven.
