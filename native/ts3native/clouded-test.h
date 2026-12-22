@@ -1220,7 +1220,8 @@ static void TestClouded() {
         dw[1] = 1, assert(ClDbpf(pkd, pl, CL_T_OBJECTS, 0x31, &sz) == -1);
     }
     g_clSetN = 0;
-    assert(ClQuitImpl() == 0 && g_clSetN == 0);
+    g_clOmitN = 1;
+    assert(ClQuitImpl() == 0 && g_clSetN == 0 && g_clOmitN == 0);
     {  // docs/370 §65.8 id reserve set, redraw loop and page-in remap (fake generator / ReserveId)
         assert(ClReserveImpl(0, 0, 0) == 0 && ClReserveImpl(3, 0, 0) == 0);
         assert(ClReserveImpl(1, 0x10, 0x5) == 1 && ClReserveImpl(1, 0x10, 0x5) == 0 && ClReserveImpl(1, 1, 0) == -1);

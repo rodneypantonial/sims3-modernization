@@ -2734,7 +2734,7 @@ static int ClQuitImpl() {
     ClJnQuit();  // docs/389 N2: before ClDrQuit closes the world gate
     ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
-    g_clRckN = 0, g_clRckKeptN = 0;  // §217.6: session only
+    g_clRckN = 0, g_clRckKeptN = 0, g_clOmitN = 0;  // §217.6: session only
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;
