@@ -164,4 +164,25 @@ static class T {
 wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').includes('SbSweep(System.Environment.TickCount);') ? [] : ['CbStep must sweep the freeze'], fix('CloudedBorn.cs'),
   [['no-sweep', swap(fix('CloudedBorn.cs'), 'SbSweep(System.Environment.TickCount);', '')]]);
 
+// ---- F3: a trip that throws leaves no freeze and no travel request ----
+const thc = fix('CloudedTravelHold.cs');
+const f3 = method(thc, 'static void ThHomeTask()') + '\n' + method(thc, 'public static void EditHook(').replace('public static', 'static');
+behaviour('f3-trip', (body) => `using System;
+enum WorldName { A }
+static class T {
+  static bool frozen, request, on = true;
+  static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string s) { return true; } static void ThEditStays() {}
+  static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
+  static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
+  static bool boom; static void EditOrig(WorldName w, bool b) { if (boom) throw new Exception(); }
+  ${body}
+  static bool Threw(Action a) { try { a(); return false; } catch (Exception) { return true; } }
+  static int Main() {
+    request = true; ThHomeTask(); if (!frozen || !request) return 1;
+    boom = true; if (!Threw(ThHomeTask) || frozen || request) return 2;
+    if (!Threw(delegate { EditHook(WorldName.A, false); }) || frozen) return 3;
+    boom = false; EditHook(WorldName.A, false); return frozen ? 0 : 4;
+  }
+}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { ThHomeOff(); SaveThaw(); }', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok) SaveThaw();', '')]]);
+
 process.exit(failures() === 0 ? 0 : 1);

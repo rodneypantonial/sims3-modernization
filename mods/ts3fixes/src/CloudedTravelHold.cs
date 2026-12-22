@@ -181,7 +181,9 @@ namespace Ts3Fixes
             finally { if (!go) ThHomeOff(); }
             if (!go) return;
             SaveFreeze("travel home");
-            ThHooks.HomeOrig();
+            bool ok = false;
+            try { ThHooks.HomeOrig(); ok = true; }
+            finally { if (!ok) { ThHomeOff(); SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
         }
 
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
@@ -299,12 +301,15 @@ namespace Ts3Fixes
 
             public static void EditHook(WorldName world, bool back)
             {
-                if (ThOn())
+                bool froze = ThOn();
+                if (froze)
                 {
                     if (!ThWaitTry("edit other town")) { ThEditStays(); return; }
                     SaveFreeze("edit other town");
                 }
-                EditOrig(world, back);
+                bool ok = false;
+                try { EditOrig(world, back); ok = true; }
+                finally { if (froze && !ok) SaveThaw(); }   // audit F3
             }
             public static void EditOrig(WorldName world, bool back) { }   // GameStates.EditWorld
         }

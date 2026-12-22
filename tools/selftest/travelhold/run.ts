@@ -19,7 +19,7 @@ const shape: [string, boolean][] = [
   ['a stuck trip is EA\'s own cancel, before its boarding check', /if \(!ThWaitTry\("travel"\)\) (\{ ThLog\([^\n]*\); )?return false;( \})?\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go\) SaveThaw\(\); \}/.test(th)],
   ['a refused town move stops and is no longer requested', /if \(!cancel \|\| saved\) \{ MoveOrig\(sim, info, saved\); return; \}\n\s*GameStates\.WorldMoveRequested = false;/.test(th)],
-  ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*SaveThaw\(\);/.test(th)],
+  ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*bool ok = false;\n\s*try \{ ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*SaveThaw\(\);/.test(th)],
   ['the last round of the trip home loads beside, and only that round', /sThLast = !CloudedTravelHoldCore\.HomeAgain\(round\);\n[^\n]*finally \{ sThLast = false; \}/.test(th) && /\(travel \|\| sSgMove \|\| sThLast\)\) left = SgLastTry/.test(rd('CloudedSaveGuard.cs'))],
   ['edit town is held before its state is set and stays open when stuck', /"EditWorld", new Type\[\]/.test(th) && /if \(!ThWaitTry\("edit other town"\)\) \{ ThEditStays\(\); return; \}/.test(th) && /h\.SetValue\(null, true\)/.test(th) && /m\.Invoke\(puck, new object\[\] \{ false \}\)/.test(th)],
   ['the dry run never commits', /const uint kThDry = 0xFFFFFFFE;/.test(th) && /delegate \{ return kThDry; \}/.test(th)],
