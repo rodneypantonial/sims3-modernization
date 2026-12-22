@@ -33,7 +33,7 @@ const nat = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded.cpp'), 'utf8
 const shape: [string, boolean][] = [
   ['both forwarders run the barrier', /SaveGameHook\([^]{0,700}return SbRun\(travel, [^;]*SaveGameOrig\(info, bIsTravelling\)/.test(born) && /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save", delegate \{ uint r = SaveTravelOrig\(\); SaveNamesLog\("save"\); return r; \}\);/.test(born)],
   ['game side uses the pure order', /r = SaveBarrierCore\.Run\(travel,/.test(sb)],
-  ['settle pass: in-flight, page-ins, checks, catch-up', /RcSliceFlushAny\([^]{0,400}SpiFlushAll\([^]{0,400}CslPageInDeferred\([^]{0,80}RecloudSavePageIn\(\);[^]{0,60}ScPageInAll\(paged\);[^]{0,200}CbSaveFlush\(travel, sSbPassN == 1\);[^]{0,300}CxDrainAll\(/.test(sb)],
+  ['settle pass: in-flight, page-ins, checks, catch-up', /RcSliceFlushAny\([^]{0,400}SpiFlushAll\([^]{0,400}CslPageInDeferred\([^]{0,80}RecloudSavePageInCount\(\);[^]{0,60}ScPageInAll\(paged\);[^]{0,200}CbSaveFlush\(travel, sSbPassN == 1\);[^]{0,300}CxDrainAll\(/.test(sb)],
   ['snapshot: clock, save snap, defer list', /static void SbSnapshot[^]{0,300}CbClock\(\);[^]{0,200}CbSaveSnapTake\(\);[^]{0,200}CslStageStep\(kind\);/.test(sb)],
   ['freeze read: CbStep', /if \(n <= 0 \|\| sSaveBarrier\) return;/.test(born)],
   ['freeze read: RcStep', /StepRuns\(sRcJob != null, RcPaused\(\), sSaveBarrier \|\| SaveInProgress\(\)\)/.test(rc)],

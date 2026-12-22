@@ -92,7 +92,6 @@ DrPlDestroyHook.DestroyHook@v0.3.5  GameObject.Destroy is synchronous; does not 
 DoorGenHouseholdHook.AddHook@v0.3.5  Household.Add is synchronous; does not yield
 LeaveJobDisposeHook.LeaveHook@v0.3.5  Career.LeaveJob is synchronous; does not yield
 EtdHook.PerformHook@v0.3.5  ErrorTrap dereference Perform is a synchronous scan; does not yield
-FhAlarmHook.SimHook@v0.3.5  AlarmManager.Simulate: alarm callbacks run without a yielding context [inferred]; nothing in the body yields
 FoLotHook.ReactHook@v0.3.5  Lot.UpdateReactions is a synchronous per-lot update; does not yield
 FoLotHook.DoorHook@v0.3.5  Lot.UpdateDoorPrivacy is synchronous; does not yield
 FtaHook.AdultTestHook@v0.3.5  FieldTripSituation.FindRandomAdultTest is a predicate; does not yield

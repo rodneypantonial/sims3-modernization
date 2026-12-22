@@ -309,7 +309,7 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace('World.RemoveObjectFromObjectManager(new ObjectGuid(no)); Simulator.DestroyObject(new ObjectGuid(no)); ', '')]],
   ['§114 sliced drop: RcStep runs one slice per step with the budget', (_b, r) => r.includes('if (sRcSlice != null) { RcSliceStep(); return; }') && r.includes('RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return; }') && r.includes('return RcOut(id, true);'),
     (b, r) => [b, r.replace('RcSliceTick(s, RtBudget(s.Id, RecloudCore.kSliceBudgetUs)); return; }', 'RcSliceTick(s, long.MaxValue); return; }')]],
-  ['§114 a save flushes a sliced drop first (barrier pass a, before the re-cloud page-in)', (b, _r) => inOrder(b, ['RcSliceFlushAny(travel ? "travel" : "save");', 'work += RecloudSavePageIn();']),
+  ['§114 a save flushes a sliced drop first (barrier pass a, before the re-cloud page-in)', (b, _r) => inOrder(b, ['RcSliceFlushAny(travel ? "travel" : "save");', 'work += RecloudSavePageInCount();']),
     (b, r) => [b.replace('RcSliceFlushAny(travel ? "travel" : "save");', ''), r]],
   ['a refused page write (any rc but -20 / -99) reattaches and leaves before the drop', (_b, r) => inOrder(r, ['rc = CloudedIc.OutWrite(', 'if (rc != 0) { CiReattach(id);', 'yield break; }', 'RcStage("detach");']),
     (b, r) => [b, r.replaceAll('if (rc != 0) { CiReattach(id);', 'if (rc != 0) {')]],

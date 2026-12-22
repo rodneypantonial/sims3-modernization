@@ -49,17 +49,18 @@ Left out (allow.txt, `@v0.3.4` lines):
 
 ## 5. The v0.3.5 -> clouding-1216-main diff (hookbodies, default base, 2026-12-16)
 
-117 FAILs inherited from the clouding line. 16 methods can hold a sleeping frame and keep their v0.3.5 body as `<Method>_v035` [verified: hookbodies PASS; not compiled yet]:
+117 FAILs inherited from the clouding line. 17 methods can hold a sleeping frame and keep their v0.3.5 body as `<Method>_v035` (FhAlarmHook.SimHook added 2026-12-23) [verified: hookbodies PASS; compiled on EA 1.69 on the fix branch, checksum as v0.3.5]:
 
 | Hook | Why a frame can sleep in it |
 |---|---|
 | BuRouteHook.RouteHook | Route (walk) yields |
 | GoToWorkStaleHook.PushHook | inside PushOrig (as _v034) |
 | CbSaveHook.SaveGameHook / SaveTravelHook | CbSaveFlush sleeps (save drain) |
-| DisposeSaveHook.SaveHook | RecloudSavePageIn -> RcSavePageInOne sleeps |
+| DisposeSaveHook.SaveHook | RecloudSavePageIn -> RcSavePageInOne sleeps. The int version is now `RecloudSavePageInCount`; an empty void `RecloudSavePageIn` stays for the kept body only (a changed return type adds a `pop`, so the checksum differs while the source text is equal; hookbodies cannot see that) [compiled 2026-12-23: SaveHook_v035 0xcf61b3bd as v0.3.5; savekept pins the body and the void callee] |
 | CpExitHook.ExitHook | RabbitHole.AnimateExitRabbitHole animates and routes |
 | GoHomeHook.RunHook / ShellArrive | GoHome.Run; ShellArrive calls RunOrig and WaitForCarpool |
 | RouteBackoffHook.BtAfter / BtBoat | BtBoat steps 3/4 sleep (boat route, get-out) |
 | RouteBackoffHook.UbGo, UfArrive, UfGhostCut, UfLeave, UfPre, UfTeleport (4 args) | UfHold / sim.DoRoute |
+| FhAlarmHook.SimHook | AlarmManager.Simulate -> InvokeYieldingAlarm (docs/data/swap-stack-audit.csv); it was wrongly allowed as "does not yield" until 2026-12-23. The frame sleeps inside SimOrig, the last call of the body: on wake-up it only returns |
 
-Allowed (allow.txt `@v0.3.5`, which counts against every DEFAULT_BASES name): the 50 MtHooks / MtShellHooks map-tag hooks and stubs (UI, static -> instance form), and 50 hooks whose v0.3.5 body and target never yield (synchronous EA methods, native calls, load-time code; checked against every v0.3.5 function that sleeps, routes or holds). `#locals` lines for allowed bodies (no old frame resumes) and SteadyGigHook.MissedHook (name clash with FarCareerCore.Job, not its local). VnInst.RunHook / RunOrig are unchanged against v0.3.5 (landing kept; VnRunGate design untouched).
+Allowed (allow.txt `@v0.3.5`, which counts against every DEFAULT_BASES name): the 50 MtHooks / MtShellHooks map-tag hooks and stubs (UI, static -> instance form), and 49 hooks whose v0.3.5 body and target never yield (synchronous EA methods, native calls, load-time code; checked against every v0.3.5 function that sleeps, routes or holds). `#locals` lines for allowed bodies (no old frame resumes) and SteadyGigHook.MissedHook (name clash with FarCareerCore.Job, not its local). VnInst.RunHook / RunOrig are unchanged against v0.3.5 (landing kept; VnRunGate design untouched).
