@@ -44,6 +44,7 @@ namespace Ts3Fixes
         static readonly List<ulong> sScQueue = new List<ulong>();
         static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>(), sScDue = new Dictionary<ulong, long>();
         static ulong sScRunning;
+        static bool ScSlices(ulong id) { return Instantiator.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; }
         static bool sScHold;   // harness savecomplete-hold: the re-cloud waits so a step can read the in state after the save
         static int sScLots, sScReclouded, sScRefused, sScLeft;
         static double sScPageMs;

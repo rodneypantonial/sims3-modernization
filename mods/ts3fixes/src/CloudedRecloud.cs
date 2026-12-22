@@ -1489,7 +1489,7 @@ namespace Ts3Fixes
             // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
             RcSlicedWalk sw = null; long swGen = 0;
             // docs/370 §187 / rerun7: the born-second-pass feed op slices its walk too (two unsliced ~41k-object household walks per refused attempt before)
-            if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))
+            if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id), ScSlices(id)))
             {
                 RcStage("walk-sliced");
                 swGen = RcGen(id);
