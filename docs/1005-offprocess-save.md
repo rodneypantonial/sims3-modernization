@@ -70,8 +70,9 @@ every field: the class table gives field codes, and about 15 custom formatters n
 lists, hashtables, queues, stacks, strings, script group, Lot, Terrain, SocialRule, shared objects) [verified list]. A class with any
 other formatter = that lot pages in.
 
-**The game must supply:** for each token of each page, the live object's number in *this* save, by calling `PersistWriter.AddObject` on it
-before `End` (it returns the number at once [verified]). About 4 bytes per token: tens of KB per save [inferred].
+**The game must supply:** for each token of each page, the live object's number in *this* save. **Superseded 12-22 (§10.1 step 4):** not
+by `PersistWriter.AddObject`, which returns a wrong number for an object already listed (handoff save-merge-re-1222 B1), but by a
+lookup in EA's own writer after `End`. About 4 bytes per token: tens of KB per save [inferred].
 
 **The hard rest, not solved:** (a) the lot's alarm manager and (b) live objects whose fields were cleared at page-out belong to *live*
 records. Their lists must gain entries for the merged objects, i.e. the host must edit records EA just wrote. Safe first rule: a lot with
@@ -241,6 +242,10 @@ now, off process later.** The merge of §8 runs in ts3native on a worker thread,
 (`SaveCopyHook`, §8.1); the sim thread waits with a ceiling. The same `SaveMergeRun(job, &cancel)` becomes a ts3wrap plugin later
 (§10.8) for saves over the in-process 8 MB cap. Static plan only: nothing here is built or run. Base `duet/save-merge-1222` @e85e45cee;
 every file:line below is at that sha. [v] = verified in code or in a doc's verified row, [i] = inferred, [new] = to build.
+**Revised 12-22 (lane T2)** for the Alienware's static read (`docs/save-merge-re-1222` @65b2c3b22, docs/handoff/save-merge-re-1222.md,
+"[v RE]" below = verified there in IL, decompile or disassembly, not re-read here): the token table moved out of EA's per-lot write to
+after `End` (B1, step 4), the job format is 2 (map lines carry the class, checked by the core), and a redo runs only after our own
+refusal (B2, §10.3). Core changes of this revision: branch `duet/save-merge-tokens-1222`, savemerge.cpp / verify.cpp / test.cpp.
 
 Names used below: **S** = `Saves\<name>.sims3` (the old save, a folder), **B** = `S.backup`, **W** = EA's working copy
 `<TS3 user folder>\CurrentGame.sims3` (docs/15 step 3; its location is [i] there), **W/nhd** = the world file in it, **M** =
@@ -254,21 +259,52 @@ EA's folder copy can never carry it into S; same volume as the backup temp folde
 | 1 | **Pick**, settle pass 1, before any page-in: one verdict per row of the clouded set, first hit wins (table below). Picked lots: native mark (lot, gen), managed `sSmPlan[id] = gen` | sim (managed, inside `SbRun`) | [new] `SmPickAll(travel, kind)` called at CloudedSaveBarrier.cs:289, ahead of `CslPageInDeferred` / `RecloudSavePageIn` / `ScPageInAll` (:289-291 [v]); sticks for the save |
 | 2 | Settle as today; every page-in path skips planned lots (§10.7, six places); a planned lot that pages in anyway leaves the plan | sim | `SbPagedNote` (CloudedSaveBarrier.cs:132-140 [v]) also drops the merge mark [new] |
 | 3 | Snapshot, guard, EA's write starts | sim | unchanged |
-| 4 | **Token -> index table.** At the per-lot write of a marked lot: EA's own write of the empty live lot, then managed `SaveMergeEmit1(lo, hi)` through `mono_runtime_invoke` (as `CarryEmit15`): for each *referenced* token of the lot's page (list from the page scan, §10.5) resolve the live object through the live maps and call `PersistWriter.AddObject(obj)`; each (page record, save record) pair goes to native by an op. Any miss: `ctx+0x14 = 0` | sim, inside the writer session | per-lot write site `CL_CARRY_SITE`, thunk `ClCarryWrite` (clouded-carry.inl:228, 337-381 [v]); carry already calls managed there "between BeginSaveObjects and EndSaveObjects" (CloudedCarry.cs:123-124 [v]); `ctx+0x14 = 0` aborts the save before backup and copy, old save kept (docs/51 I-827-5 [v]) |
+| 4 | **Token -> index table, after EA listed and wrote every object.** Around EA's `EndSaveObjects` (LoadSaveManager.cs:446 [v RE]): just before it, managed `SaveMergeGrab()` keeps its own reference to the current writer (`mObjectGroupWriter`, read by reflection as `RcSeed` does, CloudedRecloud.cs:1383-1384 [v]); just after it returns (`End` has listed and serialized every record; numbers never change once given, handoff Q6 [v RE]), managed `SaveMergeTable()` takes, for each *referenced* token of each planned lot's page (list from the page scan, §10.5), the live object (live maps, as the pick) and reads its number from the writer's visited table by **lookup only** (`mVisited`, the field `RcSeed` binds, CloudedRecloud.cs:1386-1390 [v]; value = slot + 1, `VisitedIndex`, RecloudCore.cs:916 [v]), then hands native (page record, value - 1, `GetType().FullName`) by an op, and drops the writer reference in `finally`. **Never `AddObject` or `GetObjectIndex` for a token.** Not found, a generic or static kind, or an op error: native marks the job refused and names the lot (`smTokMiss`); the copy hook then returns 0 (§10.3) | sim, inside EA's native world save, after `End`, before W is closed | [new] a native wrap of EA's End invoke in the script save context (the sibling of the Begin invoke, docs/399 §18.2 item 2; the End site is not in our docs: RE item, §10.5); `SaveMergeGrab` / `SaveMergeTable` bound by name with the `CarryEmit15` handshake (clouded-carry.inl:210-213 [v]); the table stays in native memory (12 bytes a line + a class-name pool, at most 65,536 lines) until step 7. The per-lot write site is no longer used by the merge: a planned lot gets EA's own write of the empty live lot, as any lot |
 | 5 | EA serializes (`End`), commits and closes W (docs/15 steps 5-6) | sim | unchanged |
 | 6 | Backup step: B = copy of S, flushed (docs/15 step 8; our worker copy, savewrite.cpp:249-281 [v]) | sim + backup worker | unchanged |
-| 7 | **Copy hook entry.** Stray guard (any `*.merge` in W: delete; cannot = return 0). No plan: EA's copy as today. Plan: wait (max 2 s) for page flushes in flight of planned lots; write J (`savemerge 1`, `work W/nhd`, `out W/nhd.merge`, per lot `lot <id> npc <page path>` then its `map` lines, `end`; savemerge.cpp:1-7 [v]); note W/nhd size and write time; free disk >= 2 x W/nhd + 16 MB, else return 0; start the worker (256 KB stack reservation, as the backup worker, savewrite.cpp:243) | sim | `SaveCopyHook` (savewrite.cpp:611-621 [v]) [new body] |
+| 7 | **Copy hook entry.** Stray guard (any `*.merge` in W: delete; cannot = return 0). No plan: EA's copy as today. Plan: job refused at step 4, or no complete table for this save (a save serial set by `SaveMergeTable` on success): return 0 (§10.3). Else wait (max 2 s) for page flushes in flight of planned lots; write J from the native table (`savemerge 2`, `work W/nhd`, `out W/nhd.merge`, per lot `lot <id> npc <page path>` then its lines `map <page record> <save record> <class>`, `end`; job format 2, savemerge.cpp head comment on this branch); note W/nhd size and write time; free disk >= 2 x W/nhd + 16 MB, else return 0; start the worker (256 KB stack reservation, as the backup worker, savewrite.cpp:243) | sim | `SaveCopyHook` (savewrite.cpp:611-621 [v]) [new body] |
 | 8 | `SaveMergeRun(J, &cancel)`: writer, then verifier; writes only M, deletes it on any code but OK (savemerge.cpp:702-714 [v]) | **merge worker** (plain C++, no game call) | core [v built, offline] |
 | 9 | Sim thread waits: `WaitForSingleObject(worker, 10000)` under `UdWait("the save merge worker")`. Timeout: `cancel = 1`, wait max 2 s more (the core polls on every 64 KB, savemerge.cpp:171, 186, 195 [v]); still alive = session broken | sim | [new] |
 | 10 | OK and W/nhd unchanged: `MoveFileExW(M, W/nhd, REPLACE_EXISTING + WRITE_THROUGH)`, then EA's copy (step 9 of docs/15) and EA's final step. Anything else: **EA's copy is not called**, the hook returns 0 (§10.3) | sim | [new] |
 | 11 | After EA's save returns: marks and maps cleared, J deleted, one log line, counters; `ClSavePost` writes manifest and defer list with the merged lots as lots in the file (§10.7) | sim | `SaveGameHook` (savewrite.cpp:494-545 [v]), `ClSavePost` (clouded.cpp:2724 [v]) |
 | 12 | Managed: `r != 0` with merged lots = written again with no merge and every lot paged in (§10.3) | sim | `SbRunTwice` (CloudedSaveBarrier.cs:184-201 [v]) |
 
-Why the table is built inside EA's write: the writer exists only there (`BeginSaveObjects` makes a new writer each call, docs/51
-V-827-11 [v]) and `AddObject` must run before `End` (§0 [v]). Why only referenced tokens: a page-out gives *every* outside object a
+Why after `End` and lookup only (12-22, B1): `PersistWriter.AddObject` on an object that is already listed appends a reference record
+at N and returns N-1, the record before it [v RE, IL and PersistWriter.cs]. A table built by `AddObject` (the 12-22 morning plan)
+therefore pointed at an unrelated record when the token's object was already listed, and when we listed it first, EA's own later
+`SaveObject` / `SaveObjectGroup` for that live object got N-1 and the load binds the wrong script object (`BindLoadedObject`, a plain
+index): the save succeeds, every index is valid, the verifier cannot see it. A lookup adds nothing to the writer, so EA's numbering stays
+exactly vanilla. Why after `End` and not at the start of `EndSaveObjects` (the handoff's fix): at the start only the roots that native
+listed through `SaveObject` / `SaveObjectGroup` are numbered; `End` appends every object first reached through a field (docs/26 §1.2
+[v]), so a token for an object that is not a root (a `SimDescription` or `Household` is likely one [i]) would always miss there. A
+number given before `End` is the same after it (Q6 [v RE]). Why lookup and not `GetObjectIndex`: the handoff reads it as "0 = not
+saved", docs/26 §1.2 [v] says it adds the object on a miss (`TryAdd`); the lookup is right either way (open item, §10.5). The writer
+exists from `BeginSaveObjects` (a new one each call, docs/51 V-827-11 [v]) until `EndSaveObjects` nulls the static: we hold our own
+reference across the call. Why only referenced tokens: a page-out gives *every* outside object a
 token record (CloudedRecloud.cs:1375-1376 [v], "whether the lot refers to it or not"), thousands per page, and the core takes at most
 65,536 `map` lines per job (`MAX_MAP`, savemerge.cpp:21 [v]); an unreferenced token record is simply dropped by the core (no map =
 `newRec -1`, savemerge.cpp:425-433 [v]), and a reference to a dropped record refuses (handoff save-merge-core-1211 design 4).
+
+**The core checks the table [v built and run offline, `duet/save-merge-tokens-1222`; no game].** Job format 2: each `map` line names
+the class of the live object (`Type.FullName`; token kinds are never generic, `RcTokenFor`, CloudedRecloud.cs:1301-1316 [v]). The
+writer (savemerge.cpp: `readBase`, `Merge::mapCheck` as the save's OBJS streams by) and the verifier (verify.cpp, its own parser, no
+shared code) each refuse, with the lot id in the reason:
+
+| Map line | Writer | Verifier |
+|---|---|---|
+| names EA's reference record for an object listed twice, an empty record, or a record of another class | `not an object of class` | `not an object of its class` |
+| a page token named twice in one lot (a duplicate line) | `token N mapped twice` | `a page token mapped twice` |
+| one save record named by two tokens of one lot (one live object has one token per page, `RcSeed` [v]; two lots may share one) | `named by two tokens` | `mapped twice in one lot` |
+| a save record past the save's records | `map names save record N of M` | `outside the save` |
+| a page record that is not a token | `not a token` | `not a token` |
+| a token the page uses with no line (its object was not in the save: step 4 refuses first) | `a record of the page points at a dropped or unmapped record` | `unmapped` |
+| a line without its class, or job format 1 | `without its class`, `job version` | `job map line`, `job version` |
+
+Every case ends REFUSED with no `.merge` left. The verifier's column is tested on files the writer wrote with its own checks off
+(`g_smMapChecksOff`, test builds only), or on a good file against a changed job. That EA's entry for a repeat listing is a top-level
+`Ref` record (tag 1 + a 4-byte index) and a thrown record an empty `Null` one is how the fixtures model them [i]; the check refuses any
+record that is not an object of the named class, so the exact form does not matter. **Not caught offline:** two live objects of one
+class swapped (two Sims): the B1 game test and the mod-off load census (§10.9).
 
 Pick verdicts (step 1), in this order; each non-merge verdict has its own counter (§10.6):
 
@@ -297,18 +333,22 @@ step 8, savewrite.cpp:7-8). The copy step deletes S and copies W into it (docs/1
 is incomplete, covered only by B. **What EA does not give:** anything about W's content. EA would copy an unmerged W over S without a
 blink. So the merge adds one rule, and every step below rests on it:
 
-> **Invariant.** With one or more lots planned, EA's copy is called only after the swap succeeded on an M the verifier passed, and W/nhd
-> did not change since the job started. Every other outcome returns 0 without calling it. No `.merge` file is in W when EA's copy runs.
+> **Invariant.** With one or more lots planned, EA's copy is called only after the swap succeeded on an M the verifier passed, the
+> token table of this save was complete and not refused (step 4), and W/nhd did not change since the job started. Every other outcome
+> returns 0 without calling it and sets `g_smOurZero` (§10.3). No `.merge` file is in W when EA's copy runs. **A redo runs only after
+> our own 0**, never after EA's copy was called (B2).
 
 | Kill, crash or full disk at | On disk afterwards | The game loads |
 |---|---|---|
-| Pick, page-ins, EA's write (before W is closed) | S whole; W partial; B the previous backup | S (vanilla) [v] |
+| Pick, page-ins, EA's write (before W is closed), including the token table after `End` (step 4: native memory only, nothing on disk) | S whole; W partial; B the previous backup | S (vanilla) [v] |
+| Token miss at step 4, the save goes on | W whole **without the planned lots**; the job is marked refused; no J yet | the copy hook returns 0 without EA's copy (S kept, `S.bad` = W), then the redo; a kill on the way = the rows below |
 | Backup step | S whole; B partial or gone | S (vanilla) [v] |
 | J written, worker starting | S whole; B = S; W whole **without the planned lots** (EA wrote them empty); J | S. W is never offered: the next load copies S over W (`LoadCopyHook`, savewrite.cpp:388-392, same copy function in the other direction [v]; that it deletes W first is [i] from docs/15 step 9). J: deleted at the next copy hook |
 | During the merge | as above + M partial, its header still zero (written last, savemerge.cpp:653 [v]): not a valid package | S; M is wiped with W at the next load [i] and by the stray guard at the next copy hook [new] |
 | Full disk in the merge | the core's write fails, FAILED, M deleted (savemerge.cpp:712 [v]); hook returns 0; S.bad = W without the lots; the redo then also needs disk | S (the redo's own failure = EA's error, S kept, V-827-11 [v]) |
 | At the swap rename | W/nhd is the unmerged or the merged file, never half (one directory entry in one folder [i]: NTFS behaviour, Windows does not document it as atomic) | S |
 | After the swap, during EA's copy | S deleted or partial; B = old S, flushed; W/nhd merged and complete | B, as after any vanilla crash in the copy [v docs/15]. Unchanged by us |
+| EA's copy **fails** (disk full, a locked file) after the swap | S gone or partial (EA deletes the folder first, then copies file by file [v RE, B2]); B = old S; W merged | B. **No redo** (§10.3): a second save would run the backup step again over B with the partial S |
 | During EA's final step | S merged and complete | S |
 | Power cut after a success | M was flushed twice by the core (savemerge.cpp:688-689 [v]) before the rename (write-through); EA flushes every copied file; `[SaveFlush]` deferral as today (savewrite.cpp:284-291 [v]) | as today |
 
@@ -326,13 +366,25 @@ the forwarder again, on the same sim thread that is still inside the first one; 
 merge result before EA writes. Chosen, in two layers:
 
 1. **Decide before EA writes** whatever can be decided (the pick, §10.1), so a failure after the pick is rare.
-2. **After the pick, fail the save and let the barrier write it again.** A token miss in the per-lot write sets `ctx+0x14 = 0` (EA
-   aborts before backup and copy, I-827-5 [v]); REFUSED, FAILED, timeout, a changed W/nhd, a failed swap or an undeletable stray M at the
-   copy hook return 0 (V-835-4 [v]). EA returns an error to the forwarder; S untouched. `SbRunTwice` (CloudedSaveBarrier.cs:184-201 [v])
-   then redoes: `CloudedCarryCore.Redo(travel, carried, r)` (CloudedCarryCore.cs:37 [v]) is called with `carried + merged`; a flag
-   `sSmRedo` (as `sCarryRedo`) makes every pick answer "kind", so every lot pages in as today; `RedoWrite` keeps the rule that no lot may be
-   out.
-3. The lot the core names (its lot-level refusals carry the lot id, e.g. savemerge.cpp:436, 604, 608 [v]; `SaveMergeWhy`) goes to
+2. **After the pick, fail the save and let the barrier write it again, but only when our hook refused.** A token miss or no complete
+   table (step 4), REFUSED, FAILED, timeout, a changed W/nhd, a failed swap or an undeletable stray M at the copy hook: the hook returns
+   0 **without calling EA's copy** (V-835-4 [v]; EA's failure path then copies W to `S.bad` and leaves S, handoff Q1 [v RE]) and sets the
+   native flag `g_smOurZero` [new], cleared at every hook entry. The 12-22 morning route for a token miss (`ctx+0x14 = 0` at the per-lot
+   write, I-827-5) is gone: the table is now built after `End`, where that per-lot context no longer exists, so the miss can only fail at
+   the copy hook (after the backup step, which is harmless: B = S). EA returns an error to the forwarder. `SbRunTwice`
+   (CloudedSaveBarrier.cs:184-201 [v]) redoes only when the op `SaveMergeOurZero()` [new], read after EA's save returned, answers 1:
+   `CloudedCarryCore.Redo(travel, carried, r)` (CloudedCarryCore.cs:37 [v]) is called with `carried + merged`; a flag `sSmRedo` (as
+   `sCarryRedo`) makes every pick answer "kind", so every lot pages in as today; `RedoWrite` keeps the rule that no lot may be out.
+2a. **No redo after EA's own copy failed (B2, handoff save-merge-re-1222 [v RE]).** EA's copy deletes S first and then copies file by
+   file; a failure (disk full, a locked file) leaves S gone or partial, B the only good copy, and returns the same code as our refusal,
+   so `SbRunTwice` cannot tell the two apart from `r`. A second save runs EA's backup step again when the world file exists in S: it
+   deletes B and copies the partial S over it, so the last good save is lost. Hence the flag: with `g_smOurZero` clear and `r != 0` (EA's
+   copy was called and failed): no redo, B kept, log `save merge: EA's copy failed, no redo; <name>.backup kept` (file names only),
+   counter `smEaCopyFail`, the player sees EA's own error. **The same hole is in today's carry redo** (`Redo` runs on any `r != 0` with
+   carried lots, CloudedSaveBarrier.cs:187-188 [v]); carry is off by default (`CarrySaveArmed` 0, clouded.cpp:4108 [v]), so it is an open item for
+   the carry path, not this build.
+3. The lot the core or step 4 names (the core's lot-level refusals carry the lot id, e.g. savemerge.cpp:436, 604, 608 [v], and on
+   this branch every map refusal starts `lot <id>:`; `SaveMergeWhy`) goes to
    `sSmRefused` for the session; a save-level refusal (cap, OBJS size, job) turns merging off for the session. So one double write per
    cause per session at most.
 4. **Second failure:** EA's own "save failed" message, S untouched (V-827-11 [v]); counter `smRedoFailed`.
@@ -377,6 +429,15 @@ Rule: **any of these, or not knowing, = that lot pages in.**
 | Objects kept beside the page (`CL_KEEPS`, docs/370 §86) | row flags; the core refuses a non-empty saved record (savemerge.cpp:608 [v]) |
 | Pages never captured from a real run. The handoff cites "docs/51 I-827-6"; no such row exists in docs/51 at the base [v, grep]: the page format stays [i] | stage 0b capture; merge stays default off until real pages put back |
 
+**Save-level open items (12-22, from the Alienware's read; they block native stage 3, not a lot):**
+
+| Item | Why it matters | Settles it |
+|---|---|---|
+| The native LoadSaveManager's field `+0x18`: a counted object that EA releases only after a failed write (handoff, not traced) | if it, or anything else, keeps an open handle or a cached index of W/nhd, the swap fails (our 0, then the redo) or later reads use the old offsets | an RE read before the swap code is written; until then `SaveMerge` stays absent from every ini |
+| Where the script save context invokes `EndSaveObjects` (the step 4 wrap), and whether `End` clears `mVisited` | step 4 needs a site around EA's call; if `End` clears the table, the lookup runs in the before-call instead (roots only: every token whose object is not a root then refuses its lot, safe but fewer merges) | RE read (REA, Ghidra) |
+| `GetObjectIndex` on a miss: adds the object (docs/26 §1.2 [v]) or answers 0 (handoff B1 fix) | the design never calls it, so neither answer breaks it; the two docs must agree before anyone else uses it | IL re-read, then fix the wrong doc |
+| EA ignores the result of its own package commit (handoff Q1 [v RE]) | a disk-full commit can reach the copy step in the unmodded game, so W can be short | the core reads every resource of W within its file size (`readIndex`, truncated entries refuse) and the verifier compares every kept resource of M with W; a short W refuses, our 0, the redo |
+
 **Page scan [new]:** `SaveMergeScan(page)` in `native/savemerge`: the writer's own page reader and relocation walk in a dry mode
 (no output), returning a verdict and the referenced token records (page record, kind, id). It runs on the clouded offload worker after
 each page-out and, after a load, once per paged row; the result is cached per (guid, lot, gen) in native memory (a few hundred bytes a
@@ -402,12 +463,12 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 
 ### 10.6 Switches and counters
 
-- **Native `[Clouded] SaveMerge=0`** (ts3native.ini, default 0; needs `[SaveWrite] Enabled=1` and clouding on): installs the per-lot
-  write site when `CarrySaveArmed=1` **or** `SaveMerge=1` (`ClCarryInstall`, clouded-carry.inl:383-398 [v], today gated by the carry arm,
-  :209), the page scan on the offload worker, the copy-hook merge and the ops. Its "ready" answer is 1 only when: our copy-site call is
-  still in place (re-read the site's rel32 at each pick: another mod may have displaced it), the per-lot site is installed, the emitter
-  is bound by name (`SaveMergeEmit1`, the same handshake as `CarryEmit15`, clouded-carry.inl:210-213 [v]), no merge worker is alive,
-  the session is not broken, and the build is Steam 1.67.
+- **Native `[Clouded] SaveMerge=0`** (ts3native.ini, default 0; needs `[SaveWrite] Enabled=1` and clouding on): installs the wrap of
+  EA's End invoke (step 4; since the 12-22 revision the merge no longer needs the per-lot write site, which stays the carry path's,
+  `ClCarryInstall`, clouded-carry.inl:383-398 [v]), the page scan on the offload worker, the copy-hook merge and the ops. Its "ready"
+  answer is 1 only when: our copy-site call is still in place (re-read the site's rel32 at each pick: another mod may have displaced
+  it), the End wrap is installed, `SaveMergeGrab` and `SaveMergeTable` are bound by name (the `CarryEmit15` handshake,
+  clouded-carry.inl:210-213 [v]), no merge worker is alive, the session is not broken, and the build is Steam 1.67.
 - **ts3fixes tunable `kCloudedSaveMerge`** (default False in code and package; shortcut `cloudedsavemerge`; needs `cloudedborn` and the
   re-cloud). A lot is picked only when the tunable and shortcut are on **and** native answers ready. Either off = today's path: no
   mark, no emit, the copy hook does what it does today.
@@ -416,8 +477,8 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 - **Test only**, absent from every ini: `[Clouded] SaveMergeFailTest=1` (the run answers FAILED: the redo must succeed), `=2` (the redo
   fails too: S byte-identical), `=3` (the worker stalls 15 s: timeout path), `=4` (the swap counts as failed).
 - **Counters** (names only; slots are taken in docs/registry.md when built, none reserved here). Native: `smSaves` (saves with a plan),
-  `smLots` (lots in a written save), `smRefused`, `smFailed`, `smTimeouts`, `smSwapFails`, `smEmitFails` (token miss in the per-lot
-  write), `smStray` (a `.merge` found in W at a copy hook), `smScanDone`, `smScanBad`, `smLastMs`, `smMaxMs`, `smPeakKb`. Managed:
+  `smLots` (lots in a written save), `smRefused`, `smFailed`, `smTimeouts`, `smSwapFails`, `smTokMiss` (a token not found after `End`,
+  or no complete table at the copy hook), `smEaCopyFail` (EA's own copy failed after a swap: no redo, B2), `smStray` (a `.merge` found in W at a copy hook), `smScanDone`, `smScanBad`, `smLastMs`, `smMaxMs`, `smPeakKb`. Managed:
   `smPicked`, one `smPageIn*` per pick verdict (off, kind, exempt, warp, touched, pagecheck, scan, links, tokens, refused, cap), `smRedo`,
   `smRedoFailed`. Log lines: `save merge: plan lots=N`, `save merge: OK lots=N ms= peak-kb=`, `save merge: REFUSED|FAILED|TIMEOUT
   why=` (file names only, never paths, as `Tail`, savewrite.cpp:44), `savemerge pick lot=0x.. verdict=`.
@@ -428,8 +489,11 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 ### 10.7 Fit
 
 - **Carry-save (docs/1001):** F lots have no page file and keep the carry path; merge lots are paged rows. A row that is both refuses the
-  pick [new check; that none exists is [i]]. Both use the per-lot write site: `ClCarryWrite` checks the carry mark first, then the merge
-  mark (a merge lot gets EA's own write plus the emit).
+  pick [new check; that none exists is [i]]. Since the 12-22 revision only carry uses the per-lot write site; a merge lot gets EA's own
+  write of its empty live lot and its tokens are read after `End` (step 4). **Carry and B1:** the carry path also calls managed code
+  inside the writer session (CloudedCarry.cs:123 [v]); whether it lists an already-listed object (the wrong-index case of B1) is not
+  checked: check it before `CarrySaveArmed=1` (handoff open item). A save with carried and merged lots: carry writes its lots in the
+  per-lot site, so they are listed before `End`; a merged lot's token for a carried lot's object then finds that object's own number.
 - **Save-complete** (`kCloudedSaveComplete`, ON in code, docs/1005 §1): it pages every out row in, carried lots excepted, so without
   these edits the merge has nothing to do. Exactly these places change [new], all reading one `SmPlanned(id)`:
   1. CloudedSaveAll.cs:62 `ScPageInAll`: skip `sCarry` **or** planned lots; :69 `sScLeft` subtracts planned lots too.
@@ -472,12 +536,16 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 **Offline (no game).**
 1. Core: `native/savemerge/build.cmd` (268 checks, x86 + x64 today [v handoff]) plus: the verifier's "no class of ours" check; the
    page scan mode on fixtures (sleeping task, FailureObject, static token referenced, unreferenced tokens only, token mapped twice);
-   cancel in mid-write leaves no M. Mutants for each (`gate-check.ts --run-mutants`), all killed.
+   cancel in mid-write leaves no M. Mutants for each (`gate-check.ts --run-mutants`), all killed. **Done 12-22 (T2):** the token
+   table fixtures of §10.1 (object listed twice, empty record, another class, duplicate line, one save record for two tokens, index out
+   of range, a used token without a line, a line without its class, format 1), each REFUSED with no M, on writer and verifier
+   (`bash native/savemerge/build.sh`: 310 checks, 0 FAIL on x64 and x86; numbers in docs/handoff/save-merge-tokens-1222.md).
 2. Real pages, after stage 0b: `tools/save-merge-real.ts` put-back on copies of the run's save and pages; pass = lots equal, 0
    findings, verifier passes, `tools/save-objs.ts` reads the merged file with 0 unread.
 3. Native game side, pure, in the ts3native selftest: `SmCopyPlan(planned, code, timedOut, workSame, swapOk, stray)` -> EA copy or
    fail, with mutants "copy without a swap", "copy after a timeout", "copy with a stray .merge", "plan cleared before the copy", "wait
-   without a ceiling"; the job writer (UTF-8, line order, J outside W); the broken flag stays.
+   without a ceiling", "copy with a refused table", "J without a complete table"; `SmRedoOk(ourZero, r, merged)` with the mutant "redo
+   after EA's own copy failed" (B2); the job writer (UTF-8, line order, J outside W, format 2 with the class); the broken flag stays.
 4. Managed pure `SaveMergeCore` (new selftest `tools/selftest/savemerge`): verdict order (exempt can never reach merge; mutant "exempt
    lot picked"), `Redo` with merged lots, kinds, switch combination. The savebarrier, savecomplete and saveguard selftests gain the
    planned-lot skips of §10.7.
@@ -492,6 +560,8 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 | `save-merge-measure-1222` | fold build, measure on | Q1-Q5 answered, pages captured, no household line |
 | `save-merge-roundtrip-bp`, `-sv` | SaveMerge on vs off | `save merge: OK lots>=1`, fewer lots paged in than off; reload with mod: each merged lot once (census = page census, no duplicate ids); load without the mod: the lots have their objects; no class of ours, 0 unread records |
 | `save-merge-redo` | FailTest=1 | first write fails, redo `r=0`, S complete, `smRedo=1`, `S.bad` not in the load menu |
+| `save-merge-token-twice` (B1) | a planned lot whose page holds a token for an object EA also writes as a root (a Sim or an object of a live lot) and one reached only through a field | `smTokMiss=0`; reload: each token's field binds the same live object as before the save (census by object id), no record past the save's count |
+| `save-merge-ea-copy-fail` (B2) | the harness holds a file of S open without sharing during the save, so EA's own copy fails after the swap | EA's save error; `smEaCopyFail=1`, `smRedo=0`; B byte-identical before and after (harness hash); the next load offers B |
 | `save-merge-both-fail` | FailTest=2 | EA's save error; S byte-identical (harness save hash); B present |
 | `save-merge-timeout` | FailTest=3 | TIMEOUT within 12 s, no M left, redo good |
 | `save-merge-kill` | FailTest=3, game killed in the stall | S byte-identical; next load good; no M after it |
@@ -502,6 +572,14 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 | `save-merge-3day` | 3 sim days with lots out, save, reload | catch-up from the page-out T0 |
 
 **Pre-mortem.**
+- **Token index wrong** (B1, a 0/1-based slip, a changed EA writer, or an object EA replaced with an empty record): our records point
+  at another live record, the save loads and binds the wrong objects, every index valid. Mitigation: no `AddObject` / `GetObjectIndex`
+  for a token (lookup after `End` only), the class on each map line checked by writer and verifier against the save record (not a
+  reference record, not an empty one, not another class), one save record per lot at most once, every used token must have a line;
+  residual: two live objects of one class swapped (two Sims) passes offline, so `save-merge-token-twice` and the mod-off load census
+  gate default-on.
+- **A redo destroys the last good save** (B2): only our own 0 redoes (`g_smOurZero`), a mutant on that pure rule, and
+  `save-merge-ea-copy-fail` with B hashed before and after.
 - A wrong page-format belief shared by scan, writer and verifier: offline passes, the game loads wrong objects. Mitigation: real pages
   (Q4), the mod-off load in the round trip, merge default off until both pass.
 - The manifest still lists a merged lot as paged: the next load doubles or drops it. Mitigation: §10.7 change, round trip "each merged
@@ -519,7 +597,10 @@ scan median over **20 ms** or max over **100 ms** per page-out [proposed numbers
 - Address space: the 8 MB arena plus the verifier in a process near 4 GB. Mitigation: they never run together (handoff 1212), the
   memory queue, cap = page in.
 
-**Static review** (this plan against the code at e85e45cee): the copy site is ours and runs after W is closed and B is made
+**Static review** (this plan against the code at e85e45cee; step 4, §10.2 and §10.3 re-reviewed 12-22 against the Alienware's handoff):
+the token table adds nothing to EA's writer (a lookup after `End`), so EA's numbering is vanilla; a token miss can no longer abort at
+the per-lot write and fails at the copy hook with our own 0 instead; a redo needs that 0 (B2); the job and the core agree on format 2
+and the core refuses every map line that does not name an object record of its class. The copy site is ours and runs after W is closed and B is made
 (savewrite.cpp:7-9, 611-621); a 0 return there leaves S [v V-835-4]; the per-lot site already calls managed inside the writer session
 (CloudedCarry.cs:123-148); the redo exists and only needs the merged count (CloudedSaveBarrier.cs:187-188); every page-in path that
 would empty a merge plan is listed in §10.7 (ScPageInAll, RcSaveLoad, SgOut / SgRetry / CslSaveRefuse, SbNotSettled, SbPagedNote);
@@ -535,10 +616,10 @@ Wall-clock for Claude with agents (agent build ~10-60 min, live job ~8-15 min); 
 |---|---|---|---|---|
 | 1 | Stage 0b on the fold build + page capture step; queue file | 20 | 1 (`save-merge-measure-1222`) | any §10.5 stop rule |
 | 2 | Core: page scan mode, "no class of ours", fixtures, mutants; real-page put-back on the captured pages | 60 | 0 | over 1 in 5 real pages refused |
-| 3 | Native: core linked as its own `/EHsc` unit, worker and copy-hook sequence, stray guard, swap, J writer, ops, per-lot site branch, `SaveMerge` and FailTest switches, counters, scan on the offload worker, `ClSavePost` change; selftest + mutants | 90 | 0 | - |
-| 4 | Managed: `SaveMergeCore` + selftest, `SmPickAll`, `SaveMergeEmit1`, the six §10.7 edits, `Redo`, tunable, counters; cscdiff | 90 | 0 | - |
+| 3 | Native: core linked as its own `/EHsc` unit, worker and copy-hook sequence, stray guard, swap, J writer (format 2) from the native table, the End-invoke wrap and its ops (table lines, refuse, `SaveMergeOurZero`), `SaveMerge` and FailTest switches, counters, scan on the offload worker, `ClSavePost` change; selftest + mutants. Needs the §10.5 save-level RE items first | 90 | 0 | an RE item says the swap or the End wrap cannot be made safe |
+| 4 | Managed: `SaveMergeCore` + selftest, `SmPickAll`, `SaveMergeGrab` / `SaveMergeTable` (lookup only), the six §10.7 edits, `Redo` only on our own 0, tunable, counters; cscdiff | 90 | 0 | - |
 | 5 | Paperwork (PLAN line, fix ledger, registry slots), gate-check, selftest-all; builds registered | 30 | 0 | - |
-| 6 | Game: round trip BP + SV, redo, both-fail, timeout, kill, household, travel, Save As / older, memory, 3-day | - | 12 (about 2.5-3 h of queue) | a merged lot loads wrong after 2 fix rounds; the save takes longer than the page-ins it replaces |
+| 6 | Game: round trip BP + SV, redo, both-fail, timeout, kill, household, travel, Save As / older, memory, 3-day, token-twice (B1), EA copy failure (B2) | - | 14 (about 3-3.5 h of queue) | a merged lot loads wrong after 2 fix rounds; the save takes longer than the page-ins it replaces |
 | 7 | Default-on proposal to Rodney (only after 6 and Q2) | 10 | 0 | - |
 | 8 | Later, with Atlas: ts3wrap plugin (§10.8) | 40 | 4 | - |
 
