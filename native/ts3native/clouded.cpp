@@ -3624,6 +3624,11 @@ static int ClDeferMatchPure(ClU64 lg, ClU64 lt, ClU64 g, ClU64 t) { return lg &&
 // refuses a changed file: -4). Removed at world quit.
 static wchar_t g_clSnap[MAX_PATH];
 static bool ClSnapPath(wchar_t* out) { return ClRoot() && _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%ssaveload-source.nhd", g_clRoot) > 0; }
+// this load's own copy, still the file the pin names; else NULL (a leftover of an earlier session is never read)
+static const wchar_t* ClSnapHeld() {
+    ClU64 s = 0, t = 0;
+    return g_clSnap[0] && ClStat(g_clSnap, &s, &t) && s == g_clDefSize && t == g_clDefTime ? g_clSnap : NULL;
+}
 static void ClSnapDrop() {
     if (g_coSnapLeft > 0) CoDrain("snapshot drop");  // docs/395: a copy still running
     else CoPoll();  // or done and not applied yet
@@ -3646,15 +3651,16 @@ static void ClSnapTake() {
         CoJob* j = g_coSnapLeft > 0 ? NULL : CoNew(CO_SNAP);
         if (j) {
             wcscpy_s(j->a, g_clDefSrc), j->size = g_clDefSize, j->time = g_clDefTime, j->apply = ClSnapApply;
-            if (ClSnapPath(to)) wcscpy_s(j->b, to);
+            if (ClSnapPath(to)) DeleteFileW(to), wcscpy_s(j->b, to);  // a leftover goes first
             CoPost(j);
         }
         return;
     }
     ClU64 s0 = 0, t0 = 0, s1 = 0, t1 = 0, cs = 0, ct = 0;
     const LONGLONG q = ClQpc();
+    if (ClSnapPath(to)) DeleteFileW(to);  // a leftover goes first
     const bool pin = ClStat(g_clDefSrc, &s0, &t0) && s0 == g_clDefSize && t0 == g_clDefTime;
-    const bool ok = pin && ClSnapPath(to) && CopyFileW(g_clDefSrc, to, FALSE) && ClStat(g_clDefSrc, &s1, &t1) && s1 == s0 && t1 == t0 && ClStat(to, &cs, &ct) && cs == s0;
+    const bool ok = pin && to[0] && CopyFileW(g_clDefSrc, to, FALSE) && ClStat(g_clDefSrc, &s1, &t1) && s1 == s0 && t1 == t0 && ClStat(to, &cs, &ct) && cs == s0;
     if (ok) wcscpy_s(g_clSnap, to), wcscpy_s(g_clDefFrom, to), g_clDefSize = cs, g_clDefTime = ct;
     else if (pin && to[0]) DeleteFileW(to);
     Log("clouded: saveload source snapshot %s size=%I64u us=%lu %S%s", ok ? "ok" : "FAILED", s0, ClUs(ClQpc() - q), ClRel(g_clDefSrc),

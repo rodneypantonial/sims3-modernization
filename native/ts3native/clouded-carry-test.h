@@ -213,11 +213,19 @@ static void TestClCarryFile() {  // ClCarryFileRes: header + index + the one res
     DWORD put = 0;
     assert(h != INVALID_HANDLE_VALUE && WriteFile(h, f, 137, &put, NULL) && put == 137), CloseHandle(h);
     DWORD len = 0;
+    const ClU64 ds = g_clDefSize, dt = g_clDefTime;
+    wchar_t snap0[MAX_PATH];
+    wcscpy_s(snap0, g_clSnap), g_clSnap[0] = 0;
+    assert(ClStat(path, &g_clDefSize, &g_clDefTime) && !ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len));  // a leftover: no snapshot of this load
+    wcscpy_s(g_clSnap, path);
+    g_clDefSize++, assert(!ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len)), g_clDefSize--;  // not the pinned file
+    g_clDefTime++, assert(!ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len)), g_clDefTime--;
     u8* r = ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len);
     assert(r && len == 5 && !memcmp(r, "abcde", 5)), free(r);
     assert(!ClCarryFileRes(0x05ED1226, 0x0000001200000034ull, &len) && len == 0);  // absent resource
     DeleteFileW(path), RemoveDirectoryW(g_clRoot);
     assert(!ClCarryFileRes(0x4D1A5589, 0x0000001200000034ull, &len));  // no file
+    wcscpy_s(g_clSnap, snap0), g_clDefSize = ds, g_clDefTime = dt;
     wcscpy_s(g_clRoot, keep);
 }
 static void TestClCarry() {

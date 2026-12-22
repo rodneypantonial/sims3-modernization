@@ -746,7 +746,9 @@ static void TestClouded() {
         static const char body[] = "DBPF test body";
         assert(ClWriteAll(nsrc, body, sizeof body));
         wcscpy_s(g_clDefSrc, nsrc), wcscpy_s(g_clDefFrom, nsrc), assert(ClStat(nsrc, &g_clDefSize, &g_clDefTime));
-        g_clDefSize++, ClSnapTake(), assert(!g_clSnap[0] && !wcscmp(g_clDefFrom, nsrc)), g_clDefSize--;  // the .nhd changed: no copy, original pinned
+        wchar_t left[MAX_PATH];
+        assert(ClSnapPath(left) && ClWriteAll(left, "old", 3));  // a leftover copy goes even when this load gets none
+        g_clDefSize++, ClSnapTake(), assert(GetFileAttributesW(left) == INVALID_FILE_ATTRIBUTES && !g_clSnap[0] && !wcscmp(g_clDefFrom, nsrc)), g_clDefSize--;  // the .nhd changed: no copy, original pinned
         g_clDefN = 1, g_clDefGuid = 7, g_clDefTicks = 9;
         assert(ClIcDeferMatch(7, 0, 9, 0) == 1 && g_clSnap[0] && !wcscmp(g_clDefFrom, g_clSnap));  // match: page-ins read the copy
         assert(ClPageFrom(true) == g_clDefFrom && ClPageFrom(false) == g_clSrc);  // a deferred page-in opens the copy, a born one the world file
