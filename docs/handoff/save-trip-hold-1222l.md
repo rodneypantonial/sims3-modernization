@@ -1,5 +1,6 @@
 # Handoff 12: save-trip-hold-1222 (context cap, WIP)
 
+## FIRST: urn already linked, counted "not attached" (coordinator, found by reading 7950b9f638; not confirmed, not fixed) `BuReattach` (CloudedBornUrn.cs ~253) links `DeadSimsDescription` before the steps that can throw (~254-258). After a throw the urn holds its record but stays parked: an ordinary dead Sim passes `BuMayDestroy` (good urn destroyed), a household or live Sim ghost blocks the trip for nothing. Rule: loaded urn `DeadSimsDescription == p.Desc` = fine, no block, no destroy; one shared test used by `BuTripRefuse` and `BuMayDestroy`; a selftest case each (throw after the link: urn kept, trip goes). Note `BuMayDestroy` currently allows that case (`f.DeadSimsDescription != p.Desc` refuses only another record), and the `bu-lasttry` destroy cases rely on a throwing `sCiUrnMaterial` after the link, so they need a new way to fail. Other block cases unchanged. 
 ## Done
 - ts3fixes compiles (`node tools/setup/build-fixes.ts`, exit 0, refs-resolve-check clean). Fixes: `var` for Inventory, `kCloudedUrnTestOps` in TUNING_XML.
 - Point 4: cancel points did exist between destroy and travel save: `BoardOrig` (EA's boarding check can refuse or throw), then
