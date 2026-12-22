@@ -1,3 +1,21 @@
+# fhalarm-v035-body-1223: continue here (SaveHook_v035 fix, 2026-12-23)
+
+Stopped on the context limit after step 1. **Nothing compiled, no lane merged, no package built.** The older text below still gives the lanes, SHAs and slot rules; its lane HEADs are unchanged.
+
+- Done on this branch: `RecloudSavePageIn` (int) is now `RecloudSavePageInCount` (CloudedRecloud.cs, CloudedSaveBarrier.cs, selftests recloud, savebarrier, savekept). A new empty `static void RecloudSavePageIn()` is called by `SaveHook_v035` only; the save barrier inside SaveOrig does the page-in.
+- The int version came with 505afeb0b (2026-12-11), the kept body with 821a7ebdf (2026-12-16).
+- Selftests: savekept, savebarrier and hookbodies (exit 0) ran; recloud: base checks and mutants 1-83 as expected, run not finished at the commit (kb-recloud.log).
+- `_kept-sums.mjs` on the OLD wide DLL: 14 of 14 `_v034` ok, 18 of 19 `_v035` ok; SaveHook_v035 is the only bad one.
+- v0.3.6 (origin/release/v0.3.6, dev/merge/v036-final-1220) and dev/master: SaveHook source equal to v0.3.5, callee still void, no kept body needed there: no such fault. The clouding fold has it (dev/merge/clouding-fold-1221, dev/merge/v036-into-fold-1222) and needs this branch.
+
+Next:
+1. Compile here: `TS3_REF_DIR=C:/Users/<user>/IdeaProjects/sims-3-modernization/game-copy/assemblies-ea169 TS3_BUILD_DIR=<worktree>/build-ea169 node tools/setup/build-fixes.ts` (this worktree has no game-copy link, so refs-resolve-check may skip or need `--game`). Then `node C:/ts3wt/_selftest-logs/_kept-sums.mjs C:/ts3wt/fhalarm-body-1223 <new dll> C:/ts3wt/fcbt-1222/build/v035-ea/Ts3Fixes.dll`: must exit 0. Do not commit build-ea169.
+2. Permanent check (small, not started): recorded checksums as numbers (tag, method id, sum), compared and tested for uniqueness by a check that build-fixes.ts calls right after refs-resolve-check on every build. Steam and EA v0.3.5 packages are both in game-copy (`ts3fixes.package.v035-final4-1215-{ea169,steam167}`): check first that both give the same sums.
+3. Merge into narrow and wide, build as `...-1222c-ea169`, builds.json rows, queue pins; copy the wide row to nraas and repin. Watch for a leftover `|||||||` marker in PLAN.md.
+4. Per lane: hookbodies, _kept-sums, queue dry runs, selftest-all `--list --changed --base`. Then the slots (below).
+
+---
+
 # fhalarm-v035-body-1223 handoff
 
 Branch `bugfix/fhalarm-v035-body-1223`, worktree `C:/ts3wt/fhalarm-body-1223`, base 834bfa153. Merged into the three lanes below; all pushed, all worktrees clean. No game run.

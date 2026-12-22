@@ -100,7 +100,7 @@ namespace Ts3Fixes
             do
             {
                 if (++n == 1) RcSaveBegin();
-                work = RecloudSavePageIn();
+                work = RecloudSavePageInCount();
                 foreach (CbCheck k in sCbChecks) if (!k.Replayed) { k.Replayed = true; k.Dropped = new List<ObjectGuid>(); work++; }
             } while (work > 0 && n < 4);
             return n;
@@ -159,13 +159,13 @@ namespace Ts3Fixes
             Reset(); for (ulong i = 1; i < 6; i++) Add(i, true, i % 2 == 0).Visible = 0; Settle();
             Ok(sCbChecks.Count == 0 && Frames <= CloudedCore.kCheckMaxPasses + 4, "five stuck lots over two passes cost one cap (" + Frames + ")");
             Ok(Log.Exists(l => l.StartsWith("recloud save wait lots=") && l.Contains(" frames=" + (CloudedCore.kCheckMaxPasses - 1) + " ") && l.Contains(" ms=") && l.Contains(" unready=2 ")), "the wait is in the log with its frames and time");
-            RcSaveBegin(); a = Add(9, true, true); a.Visible = 0; a.InitFrames = 20; RecloudSavePageIn();
+            RcSaveBegin(); a = Add(9, true, true); a.Visible = 0; a.InitFrames = 20; RecloudSavePageInCount();
             Ok(a.SeenAtFinish == 3, "the next save has its own cap");
             Reset(); a = Add(1, false, false); a.State = 16; Settle();
             Ok(!Log.Exists(l => l.StartsWith("recloud save wait")), "no wait line when nothing waited");
-            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageIn(); int f0 = Frames; b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 2; RecloudSavePageIn();
+            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageInCount(); int f0 = Frames; b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 2; RecloudSavePageInCount();
             Ok(b.SeenAtFinish == 3 && Frames - f0 <= 2, "a lot loaded after the cap was used still gets its two passes");
-            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageIn(); b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 20; RcSavePageInLot(2);
+            Reset(); RcSaveBegin(); a = Add(1, true, true); a.Visible = 0; RecloudSavePageInCount(); b = Add(2, false, false); b.State = 0x00800000; b.Visible = 0; b.InitFrames = 20; RcSavePageInLot(2);
             Ok(b.SeenAtFinish == 3, "a late retry of one lot has its own cap");
 
             // lots that are out: as before

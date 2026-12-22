@@ -56,7 +56,7 @@ Left out (allow.txt, `@v0.3.4` lines):
 | BuRouteHook.RouteHook | Route (walk) yields |
 | GoToWorkStaleHook.PushHook | inside PushOrig (as _v034) |
 | CbSaveHook.SaveGameHook / SaveTravelHook | CbSaveFlush sleeps (save drain) |
-| DisposeSaveHook.SaveHook | RecloudSavePageIn -> RcSavePageInOne sleeps |
+| DisposeSaveHook.SaveHook | RecloudSavePageIn -> RcSavePageInOne sleeps. The int version is now `RecloudSavePageInCount`; an empty void `RecloudSavePageIn` stays for the kept body only (a changed return type adds a `pop`, so the checksum differs while the source text is equal; hookbodies cannot see that) [checksum after the fix not compiled yet] |
 | CpExitHook.ExitHook | RabbitHole.AnimateExitRabbitHole animates and routes |
 | GoHomeHook.RunHook / ShellArrive | GoHome.Run; ShellArrive calls RunOrig and WaitForCarpool |
 | RouteBackoffHook.BtAfter / BtBoat | BtBoat steps 3/4 sleep (boat route, get-out) |
