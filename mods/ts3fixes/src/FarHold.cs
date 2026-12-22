@@ -63,6 +63,15 @@ namespace Ts3Fixes
                 SimOrig();
             }
             public void SimOrig() { }  // receives AlarmManager.Simulate
+
+            // FhAlarmHook.SimHook as released in v0.3.5, kept unused: a lot task saved asleep in it lands here by its IL checksum (SsRemap,
+            // docs/1021-old-hook-bodies.md §5). Frozen: its code stays as released (tools/selftest/hookbodies).
+            public void SimHook_v035()
+            {
+                if (sFhGen != FarSwGen()) FhRefresh();
+                if (FarHoldCore.Lots != 0 && (sFhOn || sFhShadow) && FhSkip(this)) return;
+                SimOrig();
+            }
         }
 
         // docs/346 §3.2 step 2 for one manager; true = do not simulate it this call.
