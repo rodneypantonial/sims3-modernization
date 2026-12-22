@@ -3630,6 +3630,10 @@ static void ClSnapDrop() {
 }
 // docs/395 [Clouded] Offload snap: the sim-thread end of a worker copy (CoRunSnap = the file steps below), same line
 static void ClSnapApply(CoJob* j) {
+    if (wcscmp(j->a, g_clDefSrc) || j->size != g_clDefSize || j->time != g_clDefTime) {  // posted by an earlier load: never this load's source
+        Log("clouded: saveload source snapshot of an earlier load ignored %S", ClRel(j->a));
+        return;
+    }
     const bool ok = j->ok == 1, pin = j->r[3] != 0;
     if (ok) wcscpy_s(g_clSnap, j->b), wcscpy_s(g_clDefFrom, j->b), g_clDefSize = j->r[1], g_clDefTime = j->r[2];
     Log("clouded: saveload source snapshot %s size=%I64u us=%lu %S%s", ok ? "ok" : "FAILED", j->r[0], j->us, ClRel(j->a),

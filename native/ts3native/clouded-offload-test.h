@@ -384,6 +384,18 @@ static void TestClOffload() {
         assert(!wcscmp(g_clSnap, want) && !wcscmp(g_clDefFrom, want) && g_clDefSize == s0 && TcoHas(want));
         ClSnapDrop();
         assert(!g_clSnap[0] && !TcoHas(want));
+        for (int i = 0; i < 3; i++) {  // a finished copy of another load (source, size or time differs): not taken
+            wcscpy_s(g_clDefSrc, src), wcscpy_s(g_clDefFrom, src), ClStat(src, &g_clDefSize, &g_clDefTime);
+            static CoJob sj;
+            wcscpy_s(sj.a, src), wcscpy_s(sj.b, want), sj.size = g_clDefSize, sj.time = g_clDefTime, sj.ok = 1, sj.r[1] = 1, sj.r[2] = 2, sj.r[3] = 1;
+            if (i == 0) wcscat_s(g_clDefSrc, L"x");
+            else if (i == 1) g_clDefSize++;
+            else g_clDefTime++;
+            const ClU64 s1 = g_clDefSize, t1 = g_clDefTime;
+            ClSnapApply(&sj);
+            assert(!g_clSnap[0] && !wcscmp(g_clDefFrom, src) && g_clDefSize == s1 && g_clDefTime == t1);
+        }
+        wcscpy_s(g_clDefSrc, src), ClStat(src, &g_clDefSize, &g_clDefTime);
         g_clDefSize++, ClSnapTake(), ClSnapDrop();  // pin off (the .nhd changed): no copy, nothing left
         assert(!g_clSnap[0] && !TcoHas(want) && g_coSnapLeft == 0);
         wcscpy_s(g_clRoot, root), g_clDefSrc[0] = 0, g_clDefFrom[0] = 0, g_clDefSize = g_clDefTime = 0;
