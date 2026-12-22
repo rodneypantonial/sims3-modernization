@@ -68,3 +68,7 @@ Rodney 2026-12-01: the Apex launcher "Send logs" / "Report a problem" button (Ap
 
 **Why:** player bug reports with logs, without players needing GitHub.
 **How to apply:** any relay change goes through PR + manual deploy; never print secrets; Rodney's AWS CLI profile is `rodney@pantonial.dev` (still root keys, advise IAM/SSO).
+
+### contributor-pr-release-pinning
+
+While a release is in flight and its source is not pinned on a `release/` branch: contributor PRs get read-only triage, no import.
