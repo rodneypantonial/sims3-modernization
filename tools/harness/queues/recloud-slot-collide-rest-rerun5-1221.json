@@ -1,6 +1,6 @@
 {
   "note": "collide-rest rerun1: only the pending-save job; its second round now has 2 tries (slot_take missed the one-CbStep window in the first run: took 0 of 69), hard check needs a collision in one of them. | rerun2 12-21: epvenue repro holds the venue lot in the queue (sEvrDue) instead of racing a pause (ad01787aa3). | rerun4 12-21: rerun3 FAIL was the repro: sEvrQueue.Add got the venue id as a bare JSON number, rounded to 0x7D6F001A00D62400, so the venue never re-clouded; id quoted, repro.ts refuses such args, plus a soft live census right after the save (HarvestPlant loss: save path vs reload). | rerun5 12-21: rerun4 FAIL = venue HarvestPlant 6->0 / HarvestPlantFrostable 14->0 after reload (the venue never went out: recloud refused all session, in asked 1 started 0) plus one lot-limit queued-take-out refusal from 2x100 s slot holds on one lot. Census and save_lot now show HarvestPlant counts live and in the save file, a loss names what came instead, round-2 holds 25 s, and a clouding-off control job (same new game, save, reload) decides EA vs ours. | rerun5 fold: census same= counts HarvestPlant, HarvestPlantFrostable, Big Ol' Tree, Ground Vines as one class (EA turns plants into trees/vines at load, vanilla control v036-plant-vanilla-1221), so the control job is dropped.",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/collide-rest-fix-1220",
   "rewind": "off",
   "independentJobs": true,
@@ -1100,9 +1100,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 15 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

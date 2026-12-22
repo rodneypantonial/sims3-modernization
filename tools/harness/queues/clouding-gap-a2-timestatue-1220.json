@@ -1,7 +1,7 @@
 {
   "note": "Rerun of clouding-gap-a2-rerun2-1219 gapa2-timestatue (lane gapa2-timestatue-1220): rerun2 SOFT FAIL game-1 verify (read 0 s after arrival raced EA async BuildStatue tasks: 2 equal 3 differs, nothing of ours acted) and HOLLOW trip 2 (statue lot paged in by a venue queue before the arrival pass: pass served=0 born-lots=0). Repro now polls every verify until differs 0 (max 120 s) and on trip 2 re-clouds the statue lot (preload ring off), resets the cached born statue list (reflect_set, test only) and forces the pass. No code change: pins as rerun2. Correctness only, ~45 min.",
   "gateBranch": "bugfix/gapa2-timestatue-1220",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
@@ -1359,9 +1359,9 @@
     {
       "id": "gapa2-timestatue",
       "note": "[forced repro] kCloudedTimeStatue: intro forced (kPortalIntroStartTime=0, EA SetupIntroAlarm queues TrySpawnTimePortal on a task), trip to Oasis Landing, statue lot born, pass serves buffs. HOLLOW (repro hollow steps): no time portal, or the trip-2 arrival pass served nothing (statue lot not born). FAIL: verify differs, no replay line with built=1 (a replay that threw no longer satisfies it), a cloudedtimestatue throw.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

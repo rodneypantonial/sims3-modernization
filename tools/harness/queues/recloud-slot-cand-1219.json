@@ -1,6 +1,6 @@
 {
   "note": "recloud-slot-cand-1219: forced slot collision repro (control on rc1219d ts3fixes, expectFail, then fixed candidate). The Aurora Skies venue sweep is not in this queue: its repro and sweep-venues.ts live on test/clouding-gaps-c-1219, not on this branch. Steam 1.67 pins. First real game result of the re-cloud slot fix (docs/405 §10). No timing. Save tests (sv-savematrix-recloud-slot, sv-save-epvenue-pending-slot, from save-matrix-recloud-slot-1219-ea) run FIRST: CloudedSaveAll.cs changed, a save-path test, full backup first (docs/283 7).",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/recloud-slot-cand-1219",
   "rewind": "off",
   "independentJobs": true,

@@ -1,6 +1,6 @@
 {
   "note": "recskip census fix (1220): RecordSkip pick never skips a record with slotted or attached children (bistro candles, plant fruit: their records were created at load without their parent and dropped, clouded: create-fail); census after a page-in is a separate repro step after a 5 s settle. Source: gapb2-recordskip-r2 of clouding-gap-b2-rerun2-1219, docs/handoff/recskip-census-1220.md",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/recskip-census-1220",
   "edition": "ea",
   "rewind": "off",
@@ -1586,9 +1586,9 @@
     {
       "id": "recskip-fix-r1",
       "note": "[repro] kCloudedRecordSkip pick-side fix: repro clouded-recskip-sv with census steps after pagein and after pageout+pagein (5 s settle). Proving lines: recskip: census lots=3 equal=3 differs=0 (x4), no clouded: create-fail lot= line, per-lot census differs 0.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

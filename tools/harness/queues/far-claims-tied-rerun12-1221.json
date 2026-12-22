@@ -1,6 +1,6 @@
 {
   "note": "claims-tied only, rerun 12 (12-21): visitor take counts out only once its take lot is out (sUhFrom, UnloadDesimCore.VisitorOut, unloaddesimhomewake ON via repro patch)",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/far-claims-tied-wake-1221",
   "edition": "ea",
   "rewind": "off",
@@ -1034,9 +1034,9 @@
     {
       "id": "gap2-claims-tied",
       "note": "Rerun 12 after HOLLOW rerun11 (Gus Hart visitor take woken at home while the take-lot re-cloud was in flight; his arrival cancelled it). Fix docs/405 §29. [forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen; unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (logRequire), counter 9584 > 0 by far-wake-home (docs/51 I-871-1). HOLLOW if the own log lines never appear.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

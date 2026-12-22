@@ -1,7 +1,7 @@
 {
   "note": "Rerun 12 of gap2-festival only (rerun10 HOLLOW: recloud refused, festival kick pending after hour-only test_env clock jumps restarted the season at day 0). Repro clouded-festival-sv now keeps the season on repro steps 13-15, 28-31, 34, 36-39 (af5c199fb). Same builds as rerun10. Was: Rerun 10 of gap2-festival only (rerun9 HOLLOW: recloud refused holds the world WeatherStone). ts3fixes repinned to gap2-rerun10-1221-ea169. Was: Rerun 9 of gap2-festival only (clouding-gap2-rerun8-festival-1221: venue_hours jump failed, Central Park has no hours of operation). Repro clouded-festival-sv now jumps with test_env hour 23 (clock to ~23:36, past the festival close) before each re-cloud. Same pins as rerun8. Rerun 8 of gap2-festival only (clouding-gap2-rerun7-1220 job gap2-festival HOLLOW: EA 3:00 kick re-armed FestivalTNS, recloud refused festival notice pending). Repro clouded-festival-sv jumps to the festival close +5 min (venue_hours jump close) before each re-cloud. Same pins as rerun7 (repro-only change). Other rerun7 non-PASS jobs (claims-tied, far-away) triaged separately. Was: Rerun 7 of gap2 (clouding-gap2-rerun6-1220), lane bugfix/gap2-rerun7-1220, docs/405 §26: destroy-gate forced repro (harness op destroygate-probe, test switch dgprobetest set only by the repro patches step, read back by a bad-lot probe step that must answer REFUSED bad lot, not REFUSED test switch of",
   "gateWaived": "repro-only fix af5c199fb (no lane code, no build change); same builds as rerun10; selftest 0 FAIL on the lane head",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "auditWaive": {
     "unregistered-pin": "the pins are registered in this lane branch builds.json (pushed); master does not carry the rows until the fold, and the chain audit reads master"
   },
@@ -1038,9 +1038,9 @@
     {
       "id": "gap2-festival",
       "note": "Rerun 8: Rerun 7. [forced repro] kCloudedFestivalLots: first game run of repro clouded-festival-sv. Own log lines required as in clouded-festival-followups-1209. HOLLOW if they never appear.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

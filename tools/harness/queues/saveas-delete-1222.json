@@ -1,6 +1,6 @@
 {
   "note": "Does EA's delete before Save As remove the old save? One correctness job, no timing. Answer = the repro step reflect_call CloudedIc.Carry [13,0,0]: 1 = the old save was still there (the delete did nothing), 2 = it was gone (the delete is real), anything else = HOLLOW. EA's path is proven by the overwrite question answered yes and two finished saves. Handoff docs/handoff/save-as-delete-job-1222.md.",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/fold-bindcheck-1222",
   "edition": "steam",
   "rewind": "off",

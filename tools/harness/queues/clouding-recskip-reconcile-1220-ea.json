@@ -1,6 +1,6 @@
 {
   "note": "EA COPY of clouding-recskip-reconcile-1220.json for the EA app 1.69.47 laptop (TS3_MACHINE=ea-laptop TS3_LAUNCH=ea), correctness only, plain DXVK, no Apex / bridge. Build set recskip-reconcile-1220-ea169 (native from ebba1279d0 with /DTS3A_TABLE, rc ini of tools/ea-ini.ts, ts3fixes and ts3agent byte-identical to steam167). NOT gated, test-only, not run in game. recskip reconcile (1220): the records the picker drops with a skipped parent are reconciled (orphans paged in), one refusal for all short lots at the save, 2048 lot cap. Design docs/handoff/clouding-save-root-cause-1220.md 6.1, handoff docs/handoff/recskip-reconcile-1220.md. Arms: smoke, pickold (old picker must show orphans and still save whole), fixed (no orphan, no short), playdel (a play delete stays deleted). Never chain.ts stop.",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "test/ea-recskip-reconcile-1220",
   "edition": "ea",
   "rewind": "off",

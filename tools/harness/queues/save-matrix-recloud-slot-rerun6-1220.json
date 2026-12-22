@@ -1,7 +1,7 @@
 {
   "note": "save-matrix-recloud-slot-rerun6-1220 (lane savematrix-slot4-1220): rerun5 HOLLOW: the EpSaveCut fix worked (\"cut by the save, handed again after it\"), but the re-handed busy park retried 19x and ended on its own refusal \"a Sim is on the lot\"; meanwhile slot test kept2 saw no change. Repro now waits (log_match, 600 s) for the park answer before the slot tests; logRequire takes out or the lot's own refusal and requires the cut line.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
@@ -474,9 +474,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

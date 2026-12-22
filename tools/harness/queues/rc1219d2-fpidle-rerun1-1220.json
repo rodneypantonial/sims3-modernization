@@ -3,7 +3,7 @@
   "gateBranch": "bugfix/rc1219d-fpidle-1219",
   "stopQueueOnFail": false,
   "rewind": "off",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
   "regexCases": {
     "^ts3fixes: recloud in lot=0x(A889003472394F50|A889003472394F70|A889003489AB2190|A889003489AB21A0) census=equal ": {
       "match": [
@@ -817,9 +817,9 @@
     {
       "id": "bp-farpark-fs10-force-rc1219d2",
       "note": "[est 15 min] Far parking really happens on the FpIdle-restored build. One load (Baseline-BP), repro farsim-fs10-force: off arm (farsim on, farsimt3/farhold off) must show no live driver and nothing parked; on arm (farsim + farsimt3 + farhold set by the repro patches step) up to 4 run-time-picked NPCs farther than R_far are forced far; step \"whole expect fixed\" and the park checks throw unless at least one parked, so the job FAILs if FpIdle (the park point) never runs. Household and selected Sims are refused by the check. Defaults of every far switch stay off; the repro turns them on and its cleanup turns them off. Rerun1 1220: the five-family HOLLOW was a counter-mapping gap (camelCase patches keys have no family prefix with _; the run had no fixesRequire proof counter), not a hollow repro: FpIdle parked 13 Sims (log: parked expect). farHoldParks>=1 is now the proof counter; farobj and farHub dropped from fixesReport (their switches are not on in this job).",
-      "asi": "game-copy/ts3native.asi.secfold1223d-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223d-steam167",
+      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
       "releaseDefaults": true,
       "save": "Baseline-BP",
       "gameArgs": [

@@ -4,7 +4,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## Unreleased
 
-- **A Sim a save cannot rebuild is repaired, not removed (`kRepairLostSim`, on).** The game repairs what stops the rebuild; for a household or played Sim only after a full copy of the save was made. While this is on, no NPC is removed from the save (`kClearLostNpc` removes nobody); if the repair fails, the save stays refused. Not yet tested in game.
+- **Repair for a Sim a save cannot rebuild (`kRepairLostSim`, off by default).** When on, the game repairs what stops the rebuild instead of removing the Sim; for a household or played Sim only after a full copy of the save was made, and no NPC is removed from the save (`kClearLostNpc` removes nobody). When off, never-played NPCs can still be removed after failed saves. Not yet tested in game.
 
 ## v4.0.0 (2026-12-19, clouding release)
 
