@@ -24,6 +24,7 @@ using Sims3.SimIFace;
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]
+// mutant: ["a sweep over two dead saves never thaws", "SaveGate.Reset(); SaveThaw(); sSbSwept++;", "SaveThaw(); sSbSwept++;"]
 // mutant: ["the world load clears the refusals", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; SgShortReset(); SaveGate.Reset(); ThReset(); }"]
 namespace Ts3Fixes
 {
@@ -162,7 +163,8 @@ namespace Ts3Fixes
                 || GameStates.WorldMoveRequested || GameStates.IsTravelling || GameStates.IsEditTownState) { sSbIdle = false; return; }
             if (!sSbIdle) { sSbIdle = true; sSbIdleAt = now; return; }
             if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
-            sSbIdle = false; sSbDead = false; SaveThaw(); sSbSwept++;
+            // Reset first: nobody stamped the gate all this time (a live save under it would), so a save left under it is dead too
+            sSbIdle = false; sSbDead = false; SaveGate.Reset(); SaveThaw(); sSbSwept++;
             string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
             ShortcutLog(l); DiagLine(l);
         }

@@ -2,6 +2,10 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## Unreleased
+
+- **A Sim a save cannot rebuild is repaired, not removed (`kRepairLostSim`, on).** The game repairs what stops the rebuild; for a household or played Sim only after a full copy of the save was made. While this is on, no NPC is removed from the save (`kClearLostNpc` removes nobody); if the repair fails, the save stays refused. Not yet tested in game.
+
 ## v4.0.0 (2026-12-19, clouding release)
 
 Lot clouding is on by default in this release. Status: release candidate. The in-game test chain for this exact build is not finished, so nothing below is marked verified, and there is no new speed or memory number (the README table is still from v0.3.1).

@@ -19,7 +19,7 @@ const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split
 const between = (t: string, a: string) => t.slice(t.indexOf(a));
 const link = ds.slice(ds.indexOf('static uint DsWriteLinked('), ds.indexOf('static Lot DsHome('));
 return [
-  ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;')],
+  ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && link.split('DsWatchTick(').length === 2 && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;')],
   ['a waiting repair refuses; no wait on a travel save or with no old save', repair.includes('bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);') && /"no copy of the old save yet" : [^;]*\);\s*return false;/.test(repair)],
   ['every save starts with nobody waiting, and a waiting repair asks for the copy', inOrder(between(ds, 'static string DsBeforeSave('), 'sRpNames = ""; sRpWait.Clear();', 'CnOn()) sCnCopy = CnPlan(', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;')],
   ['the repair text before the household one', inOrder(between(ds, 'static string DsRefuseText('), 'ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());', 'if (sHhbNames.Length > 0) return')],
@@ -27,11 +27,12 @@ return [
   ['a switched-to member: repaired only behind the switch and only when a make is due', inOrder(ds, 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', 'return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;')],
   ['the save name is read for the repair too', cn.includes('!ShortcutOn("repairlostsim")) || SbBusy()) return;')],
   ['a destroy that throws still drops the link', repair.includes('finally { d.CreatedSim = cut ? null : before; }')],
+  ['repairlostsim is ON by default, tunable XML too', src('Instantiator.cs').includes('kRepairLostSim = true;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kRepairLostSim value="True" />')],
   ['the switch is in the take row', src('FarTake.cs').includes('repairlostsim')],
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
   ['a check that threw copies nothing', sb.includes('noSim = "?"; sCnCopy = false;')],
-  ['copy step after the guards, never SgKeepWrite', /if \(copy\) write = delegate \{ asked = true; if \(!CbLive\(\)\) return 11; RsSaveCheck\(\); return CslSaveRefuse\([^)]*\) \| SgRefuse\([^)]*\) \? 11 : CnCopy\(ea\); \};/.test(sb)],
+  ['copy step after the guards, never SgKeepWrite', /if \(copy\) write = delegate \{ asked = true; if \(!CbLive\(\)\) return 11; RsSaveCheck\(\); return CslSaveRefuse\([^)]*\) \| SgRefuse\([^)]*\) \| BuSaveRefuse\([^)]*\) \? 11 : CnCopy\(ea\); \};/.test(sb)],
   ['the refusal is not written again', /if \(copy\)\s*\{\s*carried = 0;/.test(sb) && sb.indexOf('carried = 0;   //') > sb.indexOf('carried = sCarry.Count;')],
   ['scope: household, selected, unknown', cn.includes('DsScope(d) || PlayerDescRead(d) || (sel != null && sel.SimDescription == d) ? CN.kPlayer : CN.kNpc')],
   ['after a broken clear every save EA can refuse is refused', ds.includes('if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";')],
@@ -55,7 +56,7 @@ return [
   ['edit town blocks the clear', /static string CnBlock\(SimDescription d\)\s*\{[^\n]*\n(\s*\/\/[^\n]*\n)?\s*if \(GameStates\.IsEditTownState\) return "edit town";/.test(cn)],
   ['a relationship without the other Sim blocks the clear', /foreach \(Relationship rel in Relationship\.GetRelationships\(d\)\)\s*if \(rel != null && rel\.GetOtherSimDescription\(d\) == null\) return "relationship without a Sim";/.test(cn)],
   ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear;')],
-  ['the repair only after the normal tries, behind its switch', ds.split('DsRepair(').length === 5 && inOrder(ds.slice(ds.indexOf('UD.SaveMake(')), '!(CnPageIn(d) && DsMake(', '&& !(attempt == 2 && DsRepair(d, at, haveAt))) return false;') && ds.includes('if (!ShortcutOn("repairlostsim")) return false;') && src('Instantiator.cs').includes('public static bool kRepairLostSim = false;')],
+  ['the repair only after the normal tries, behind its switch', ds.split('DsRepair(').length === 5 && inOrder(ds.slice(ds.indexOf('UD.SaveMake(')), '!(CnPageIn(d) && DsMake(', '&& !(attempt == 2 && DsRepair(d, at, haveAt))) return false;') && ds.includes('if (!ShortcutOn("repairlostsim")) return false;')],
   ['a destroyed body is cleaned up through its proxy before the build', inOrder(repair, 'cut = true;', 'before.Proxy.Dispose(); else before.Dispose();', 'd.CreatedSim = null;', 'd.Instantiate(at);', 'd.Instantiate(at, k);')],
   ['every build of a save goes through DsBuild, only the tick makes one itself', (ds.match(/\.Instantiate\(/g) ?? []).length === 6 && (ds.match(/DsBuild\(d, [^\n]*\.Instantiate\(/g) ?? []).length === 5],
   ['no sleep where it aborts the game', ds.split('Simulator.Sleep(0)').length === 3 && ds.includes('if (CanYield()) Simulator.Sleep(0);') && ds.includes('if (!CanYield()) break; Simulator.Sleep(0);')],
