@@ -565,6 +565,28 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync
     if (co) CoPostFlush(path, data, n);
     return true;
 }
+// mutant: ["the pending manifest is flushed by the worker", "!ClWriteAll(pend, buf, (DWORD)len, true)", "!ClWriteAll(pend, buf, (DWORD)len)"]
+// mutant: ["a failed manifest is not tried again", "if (g_clPend != 1 && ClManifestPrepare() != 1) return", "if (g_clPend != 1) return"]
+// mutant: ["a manifest that failed twice leaves an old .pending", "return ClPendDrop(), g_clPend;", "return g_clPend;"]
+// mutant: ["a .pending newer than the loaded save is taken", " || tn < tp) {", ") {"]
+// mutant: ["a .pending as old as the loaded save is not taken", "|| tn < tp) {", "|| tn <= tp) {"]
+// mutant: ["a .pending that cannot be renamed is not read", "return !ok;", "return false;"]
+// mutant: ["a .pending taken at a load is not in the ledger", "ClLedger(true);  // the commit that did not run", "// the commit that did not run"]
+// mutant: ["the late error leaves no manifest", "commit = nhd && ClStat(pend, &sz, &tp) && ClStat(nhd, &sz, &tn) && tn >= tp;", "commit = false;"]
+// mutant: ["a late error with the old file writes a manifest", "ClStat(nhd, &sz, &tn) && tn >= tp;", "ClStat(nhd, &sz, &tn);"]
+// mutant: ["a failed save leaves its .pending", "if (!commit) ClPendDrop();", ""]
+// mutant: ["pages of a .pending are pruned", "if (!ClNameTicks(d.cFileName, &t, true)) continue;", "if (!ClNameTicks(d.cFileName, &t)) continue;"]
+// mutant: ["a trip is refused", "!g_clPendStrict || travel || !nhd[0]", "!g_clPendStrict || !nhd[0]"]
+// mutant: ["a save is refused unasked", "g_clPend >= 0 || !g_clPendStrict ||", "g_clPend >= 0 ||"]
+// mutant: ["any folder counts as a save folder", "!EndsWithI(d, L\".sims3\") || GetFileAttributesW(d)", "GetFileAttributesW(d)"]
+// mutant: ["a save with no old save is refused", "!EndsWithI(d, L\".sims3\") || GetFileAttributesW(d) == INVALID_FILE_ATTRIBUTES", "!EndsWithI(d, L\".sims3\")"]
+// mutant: ["the refusal stays armed", "g_clPendStrict = 0;  // this save only", "// this save only"]
+// mutant: ["a save without its manifest reads as good", "if (commit) g_clPendRes = n < 0 ? -2 : 1;", "if (commit) g_clPendRes = 1;"]
+// mutant: ["the live row changes before the save", "ClSaveRow(&row);  // the live row follows", "ClSaveRow(&g_clSet[i]), row = g_clSet[i];  // the live row follows"]
+// mutant: ["the live row never follows the file", "if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);", ""]
+// mutant: ["the loaded file is not noted for the open", "wcscpy_s(g_clOpenNhd, src), ", ""]
+// mutant: ["the loaded file is used twice", "g_clOpenNhd[0] = 0;  // used", "// used"]
+// mutant: ["a quit keeps the loaded file", "g_clNhdPkg = 0, g_clOpenNhd[0] = 0;", "g_clNhdPkg = 0;"]
 // The manifest is written before the save as born.<ticks>.pending (ClManifestPrepare, the info step) and renamed to .txt after it
 // (ClManifestWrite). g_clPend: -1 failed, 0 nothing to write, 1 written.
 static int g_clPend, g_clPendN;          // g_clPendN: its lots

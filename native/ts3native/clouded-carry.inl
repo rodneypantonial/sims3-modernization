@@ -396,6 +396,8 @@ static const char* ClCarryInstall() {
 }
 
 static int UdSavePeak(bool start);  // userdiag.cpp
+// mutant: ["an older refusal is still the answer", "return g_clPendRes = 0, g_clPendStrict = id == 1, 1;", "return g_clPendStrict = id == 1, 1;"]
+// mutant: ["any id arms the refusal", "g_clPendStrict = id == 1, 1;", "g_clPendStrict = 1, 1;"]
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
     if (op == 12 || op == 13) return SwKeep(op == 12, op == 12 && id == 1);

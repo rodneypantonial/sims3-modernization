@@ -221,6 +221,21 @@ static void TestClOffload() {
     free(p);
     CoDrain("test");
     assert(g_coSt.flushes == 2 && g_coSt.flushFails == 0 && g_coSt.verDiff == 0 && g_coSt.verOk + g_coSt.verSkip == 2 && g_coFlushPathN == 0);
+    {   // the manifest before a save is flushed here, not on the worker: the save writes over the old file next
+        wchar_t r0[MAX_PATH], d[MAX_PATH], pend[MAX_PATH], txt[MAX_PATH];
+        char w0[sizeof g_clWorld];
+        const ClU64 gu0 = g_clGuid, tk0 = g_clTicks;
+        const int sn0 = g_clSetN;
+        wcscpy_s(r0, g_clRoot), strcpy_s(w0, g_clWorld);
+        GetTempPathW(MAX_PATH, g_clRoot), wcscat_s(g_clRoot, L"ts3n-clpendsync-test\\"), CreateDirectoryW(g_clRoot, NULL);
+        strcpy_s(g_clWorld, "Sync Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clSetN = 0;
+        assert(ClDir(d)), ClPendPath(d, pend, txt), ClLedger(true), CoDrain("test");
+        const LONG f0 = g_coSt.flushes;
+        assert(ClManifestPrepare() == 1 && g_coFlushPathN == 0), CoDrain("test");
+        assert(g_coSt.flushes == f0 && GetFileAttributesW(pend) != INVALID_FILE_ATTRIBUTES);
+        RemoveTree(g_clRoot), memset(&g_coSt, 0, sizeof g_coSt), g_coSt.flushes = 2, g_clPend = 0;
+        wcscpy_s(g_clRoot, r0), strcpy_s(g_clWorld, w0), g_clGuid = gu0, g_clTicks = tk0, g_clSetN = sn0;
+    }
     // snapshots apply in post order, after the worker ran them; drain waits for both
     for (int i = 0; i < 3; i++) {
         CoJob* s = CoNew(CO_SNAP);

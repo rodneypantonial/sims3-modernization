@@ -1,7 +1,7 @@
 # fold-manifest-1222: native review findings of the clouding fold
 
 Branch `bugfix/fold-manifest-1222` from `merge/clouding-fold-1221` @452f90531f, worktree `.claude/worktrees/fold-manifest-1222`.
-**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 is HALF done: native part written, managed part and tests open, section "Item 1, state".**
+**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 is written on both sides with native tests, section "Item 1, state".**
 All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another file is named.
 
 | Item | Finding | Status |
@@ -32,13 +32,13 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 - Open: when ts3fixes pushes the clock (`ClIcClock`, 3103) relative to the info step, and whether anything between the info step and `ClSavePost` changes the rows or the lots' object counts.
 - Tests: the fake save in clouded-test.h (about 865 to 1000) already runs `SaveGameHook` with `SaveInfoHook`; saveguard selftest for the managed side. New counters: reserve through tools/registry.ts.
 
-## Item 1, state (fifth agent, 2026-12-22): native and managed written, native tests open
-- [x] Steps 1 to 6 and the native half of step 7 (ops 15 and 16). Native selftest and `--clouded` pass, but only the old cases: **no test covers the new code yet**.
+## Item 1, state (fifth agent, 2026-12-22): native and managed written, native tests added by the sixth agent
+- [x] Steps 1 to 6 and the native half of step 7 (ops 15 and 16). Native selftest and `--clouded` pass, new cases below included.
 - [x] Managed half of step 7: `CloudedSaveManifest.cs` (`SgManifestWrite` around `SgKeepWrite`, ops 15 and 16), saveguard cases (`ListCases`, one shape check), the text in householdexempt. The build takes new files by itself. No native change.
-- [ ] All cases of the **Tests** row below, and `// mutant:` rows for the new code.
+- [x] All cases of the **Tests** row below: `TestClPend` in clouded-test.h (through the save hooks with a fake game, `ClOpenImpl` and `ClPruneRun`), the worker-off flush in clouded-offload-test.h, `g_clOpenNhd` in the `ClWhy` case. No bug found in the new code. 26 `// mutant:` rows (clouded.cpp 22, savewrite.cpp 2, clouded-carry.inl 2): each anchor matches once, **none was run**.
 - Differences from the decided text: `ClSaveInfo(nhd, travel)` holds the whole refusal test, so savewrite.cpp has one new line; op 15 takes id 1 = strict, other = not strict, and resets the result, so call it with 0 for a travel save or town move before the write (op 16 is then never an older save's answer); skip kHold; the result is also reset in `ClSavePre`; a `.pending` taken at a load adds the ledger line.
 - Notice only once: `SgManifestWrite` only notes the answer, `SgManifestTell` speaks at the end of `SbRunRedo` (its old body is now `SbRunTwice`), after a second write by `CloudedCarryCore.Redo`. Second write went well = no notice; second write refused, failed or not reached = one notice.
-- **The native-tests agent must still do**: the open box above (cases of the **Tests** row, `// mutant:` rows for the native code), also op 15 / 16 through `ClCarryImpl` with CarrySave off (they must answer before the `g_clCarryOn` test) and op 15 clearing an older -1. Not run yet: the `// mutant:` rows of CloudedSaveManifest.cs, savebarrier, cloudedcarry and travelhold after the `SbRunRedo` split, and any game run (a refused save as the player sees it: EA's own error plus our notice).
+- **Still open**: all mutant rows (waived until 12-25): the 26 native ones, CloudedSaveManifest.cs, and the savebarrier and cloudedcarry checks after the `SbRunRedo` split (their run.ts runs mutants by itself). No game run of a refused save as the player sees it (EA's own error plus our notice). travelhold/run.ts passes (17 checks, 22 shape checks). refs-resolve-check does not read TS3_REF_DIR: in a worktree without the game-copy junction give it `--game <main>/game-copy/assemblies <main>/game-copy/simler90/ref`.
 - clouded-test.h 1133: local `buf` renamed to `mbuf`; the selftest did not compile at 7dfb51b7bc (C4456 with /WX).
 
 ## Item 1, decided code (third agent, 2026-12-22; read in the code, NOT written yet)

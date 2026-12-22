@@ -529,6 +529,8 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
 
 static bool FlushDeferOn() { return ts3native_counters.flushReady && ts3native_counters.flushMode == 1; }
 
+// mutant: ["the manifest is not written before the save", "if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;", ""]
+// mutant: ["the info step hides a trip", "ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)", "ClSaveInfo(g_swNhd, false)"]
 static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int travelSave) {
     UdPhase("info (save paths)");
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
