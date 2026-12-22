@@ -2,7 +2,20 @@
 
 Base: merge/clouding-fold-1221 @c12459cb1b. Audit files (untracked, main checkout): .claude/audit-1222-SUMMARY.md section 2, -G1/-G2/-G3.md.
 
-## Done
+## State after session 2 (12-22); read this first
+- game-copy junction made in this worktree (remove only via cleanup.ts / worktree-clean.ts). A3 compiles: tools/setup/build-fixes.ts OK, refs-resolve 0.
+- Done: A3 (37a4fcf013), G2-2 (0c5c7ae5a3; managed + native, native/ts3native/build.cmd build + selftest OK), F1 (commit after it).
+- Tests: tools/selftest/saveaudit/run.ts holds A3, G2-2, F1 cases; cloudedcarry, travelhold updated. Full selftest-all NOT run yet.
+- Left, re-checked at the code, not yet edited:
+  - F6: call BuSaveAttach() (idempotent) in SbSnapshot (CloudedSaveBarrier.cs), skip kind == kHold; CbStep's BuSaveDetach (CloudedBorn.cs:2761)
+    can detach while save A waits in a dialog. BuSaveAttach is CloudedBornUrn.cs:260.
+  - G1-1: SbAlive() inside the check drain loop, CloudedBorn.cs:1875.
+  - G1: CbSaveFlush (CloudedBorn.cs:1880, :1888) walk new List<CbCheck>(sCbChecks), skip !sCbChecks.Contains(k); new CbCheck.Replaying
+    (class at :1639) set in try/finally around CbWorldStartReplay; CbRunChecks (:2009) skips it. Test: cut CbSaveFlush, stub replay mutates the list.
+  - Then F2, F3, F4 (details .claude/audit-1222-B2-managed.md in the main checkout).
+- At the end: register build, selftest-all, docs/index.md line, fix ledger rows, one queue file (save copies, not armed), A3 included.
+
+## Done (session 1)
 - A3 (37a4fcf013): re-checked at the code, real. CloudedRecloud.cs: RcDetach checks all containers, unparents; RcEmpty runs last;
   drop record built before the first step that can throw; catch calls RcDropThrew (hull step too).
   Selftest tools/selftest/saveaudit (lib.ts: method(), behaviour(), wiring() for the next fixes); cloudedmasterpush wiring rule updated.
