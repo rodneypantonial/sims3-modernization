@@ -133,6 +133,9 @@ static class ClearNpcTest
         Is("text: name", C.AskText(1, "Ann Lee", true).Contains("one neighborhood Sim (Ann Lee)"), true); Is("text: name unreadable", C.AskText(2, "Ann Lee, ?", true).Contains("Ann"), false);
         Is("text: copy", C.AskText(1, "", true).Contains("backup copy"), true); Is("text: no copy", C.AskText(1, "", false).Contains("backup"), false);
 
+        Is("text: over the cap", C.OverText(4, "Ann, Bo, Cy, Di").StartsWith("4 neighborhood Sims (Ann, Bo, Cy, Di) could") && C.OverText(4, "Ann").Contains("load your previous save") && !C.OverText(4, "Ann").Contains("save again"), true);
+        Is("text: over the cap, name unreadable", C.OverText(4, "Ann, ?").Contains("Ann"), false);
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };

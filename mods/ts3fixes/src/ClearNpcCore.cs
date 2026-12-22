@@ -206,6 +206,13 @@ namespace Ts3Fixes
             return "The game cannot read the data of " + (one ? "one neighborhood Sim" : n + " neighborhood Sims") + who + ", so nothing was saved this time. "
                 + (copied ? "A backup copy of your last save was made. " : "") + "If you save again, " + (one ? "this Sim" : "these Sims") + " will be removed from the town as if they had died, and the save will work.";
         }
+        // more lost than one save may clear: saving again cannot help, so the way out is the last save
+        public static string OverText(int n, string names)
+        {
+            string who = string.IsNullOrEmpty(names) || names.Contains("?") ? "" : " (" + names + ")";
+            return n + " neighborhood Sims" + who + " could not be put back in the world. That is too many to remove safely, so nothing was saved and nobody was removed. "
+                + "Please quit without saving, then load your previous save.";
+        }
         public static string BrokenText()
         {
             return "Removing a neighborhood Sim that could not be read went wrong halfway, so the town can no longer be saved safely. Nothing was saved. Please quit without saving, then load your last save or its backup copy.";
