@@ -457,7 +457,6 @@ static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
-static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
@@ -479,6 +478,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
+static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
 static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; op 14 = refusals so far)
     if (!arm) {
         if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
