@@ -570,6 +570,7 @@
  {"file":"CloudedOwnedHold.cs","text":"if (u != null && CloudedCore.GraveHold(ah != null, u.mOriginalHouseholdId, ah == null ? 0 : ah.HouseholdId)) return CloudedCore.kOwnGrave;","cls":"exempt","test":"cloudedcensus OwnedHold / GraveHold cases + mutants, householdexempt shapes (docs/2016)"},
  {"file":"CloudedOwnedHold.cs","text":"ulong hh = ah == null ? 0 : ah.HouseholdId;","cls":"read","test":"householdexempt OhStale cases + mutant, owned wiring (audit 1222 G2-5)"},
 {"file":"CloudedOwnedHold.cs","text":"if (CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)) { seen.Ids.Clear(); seen.Gen = sHmGen; seen.Household = hh; }","cls":"read","test":"householdexempt OhStale cases + mutant, owned wiring (audit 1222 G2-5)"},
+{"file":"CloudedOwnedHold.cs","text":"bool switched = seen.Gen >= 0 && seen.Household != hh; // a later ask of the same take-out, under another household","cls":"read","test":"log only; repro clouded-pageout-hhswitch-sv requires its line"},
 {"file":"CloudedOwnedHold.cs","text":"Household h = o == null ? null : o.Household;","cls":"read","test":"cloudedcensus OwnedHold / GraveHold cases + mutants, householdexempt shapes (docs/2016)"},
  {"file":"CloudedOwnedHold.cs","text":"Household ah = Household.ActiveHousehold;","cls":"read","test":"cloudedcensus OwnedHold / GraveHold cases + mutants, householdexempt shapes (docs/2016)"},
  {"file":"CloudedOwnedHold.cs","text":"Household ah = Household.ActiveHousehold;","cls":"harness","test":"harness op of repro cloudedownedhold-guitar"},
