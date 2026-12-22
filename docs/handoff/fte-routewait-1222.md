@@ -21,3 +21,8 @@ Open:
 - registry.md next free is 9671+. `registry.ts check`: same output as base 55e14c47b, exit 1 on both.
 - Selftests `recloud`, `recloudtrigger`, `frozenpageout`: run started by the second agent, results not read yet (rerun them if no result is recorded below).
 - Left: the three selftest results, route-wait mutants, EA builds (ts3fixes + agent), queue rerun3 + dry run, slot script.
+
+### Selftest results (2026-12-22)
+
+- `recloudtrigger`: exit 0. `frozenpageout`: exit 0 (core and wiring ok).
+- `recloud`: exit 1. Seen: `FAIL wiring: docs/399 S2 off path` (wants 10 `if (stepped` guards, CloudedRecloud.cs has 9). The same predicate is false on base 55e14c47b (9 there too), so not from this port. Output was cut to the last 8 matching lines: earlier failures and the route-wait mutant lines (first five added) were not seen. Rerun with the full output kept and compare with base.
