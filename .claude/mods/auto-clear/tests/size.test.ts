@@ -1,10 +1,11 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string }) {
+async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string; status?: string }) {
   const clock = mock.clock(on)
   mock.store(on)
   mock.env(on, o.env ?? {})
   const files = new Map([['/p/memory/MEMORY.md', '- [Live](handoff-live.md)\n']])
+  if (o.status !== undefined) files.set('/r/STATUS.md', o.status)
   const norm = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
   const value = (v?: unknown) => ({ value: v })
   const saved = () => {
@@ -57,7 +58,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   const ask = sent[0].text
   await $.turn.start({ turnId: 't2', text: ask })
   await o.during?.(x)
-  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Next\nwait\n${(o as any).pad ?? ''}`)
+  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n${(o as any).pad ?? ''}`)
   await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
   saved()
   await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: 'READY' })
@@ -79,7 +80,8 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
   return play($, on, {
     tokens: 150_000,
     env: { AUTO_CLEAR_WINDOW_MS: '1000' }, // under the hard limit: the real 60 s window would outlast the tests
-    during: async x => { if (old !== null) x.files.set('/r/STATUS.md', old); x.files.set('/p/memory/handoff-live.md', 'previous') },
+    status: old ?? undefined,
+    during: async x => { x.files.set('/p/memory/handoff-live.md', 'previous') },
     after: async x => {
       await x.wait(0)
       if (x.sent.length < 2) return

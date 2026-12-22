@@ -556,3 +556,5 @@ Branch `feature/auto-clear-hard-limit-1220`. Setting `AUTO_CLEAR_HARD_TOKENS`, d
 - Before each request the mod copies the status file to `.claude/status-archive-<time>-full.md`; an oversized old handoff goes to `handoff-live-archive-<time>.md`.
 - After READY both are measured; too big: one extra request, then the clear goes on whatever came of it.
 - status-trim.ts is unchanged except that the mod passes `statusCap` (a single oversized block is already in the full copy).
+
+**Open (2026-12-22): do not merge.** tests/size.test.ts: 1 of 4 passes; the 3 cases with the second request do not clear ("postponed, the session is in use" after about 60 s). Inferred: the second turn.start is not recognised as the mod own turn (isOwnPrompt / marker check), so foreign() raises seq and settle() postpones; test fault or mod fault not decided. Next: log isOwnPrompt and e.text in turn.start in a scratch copy, run only the big-handoff test (about 80 s). The other 39 mod tests passed at 6cda09202.
