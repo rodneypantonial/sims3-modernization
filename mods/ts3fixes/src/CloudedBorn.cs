@@ -1872,7 +1872,7 @@ namespace Ts3Fixes
             long t0 = CbNowUs(), waited = 0;
             try
             {
-                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { Simulator.Sleep(0); frames++; }
+                while (CloudedCore.SaveDrainMore(travel, first ? sCbChecks.Count : sCbChecks.FindAll(c => !c.Replayed).Count, frames)) { SbAlive(); Simulator.Sleep(0); frames++; }
                 waited = CbNowUs() - t0;
                 if (sCbChecks.Count > 0)
                 {

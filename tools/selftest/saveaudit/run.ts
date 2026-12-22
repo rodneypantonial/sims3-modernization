@@ -105,4 +105,27 @@ static class T {
   static int Main() { SbSnapshot(false, "save", new List<ulong>()); int a = attached; SbSnapshot(false, "hold", new List<ulong>()); return a == 1 && attached == 1 ? 0 : 1; }
 }`, snap, [['no-attach', swap(snap, 'try { BuSaveAttach(); }', 'try { }')], ['hold-attaches', swap(snap, 'if (kind != CloudedSaveGuardCore.kHold) try', 'try')]]);
 
+// ---- G1-1: a long check drain keeps the save gate alive ----
+const flush = method(fix('CloudedBorn.cs'), 'static int CbSaveFlush(bool travel, bool first)');
+const g1stubs = (body: string, main: string) => `using System; using System.Collections.Generic;
+class Lot {} class ObjectGuid {} class Dict : Dictionary<ObjectGuid, bool> {}
+class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public List<ObjectGuid> Dropped; public Dictionary<ObjectGuid, bool> WbdPre; }
+static class LotManager { public static Lot GetLot(ulong id) { return new Lot(); } }
+static class Simulator { public static void Sleep(int n) {} }
+static class GameStates { public static bool IsEditTownState; }
+static class CloudedCore { public static bool SaveDrainMore(bool t, int pending, int frames) { return pending > 0 && frames < 3; } public static bool SaveForceReplay(bool inWorld, bool replayed) { return inWorld && !replayed; } }
+static class T {
+  static readonly List<CbCheck> sCbChecks = new List<CbCheck>(); static readonly Dictionary<ObjectGuid, bool> sCbWbdOurs = new Dictionary<ObjectGuid, bool>(), sCbWbdForeign = new Dictionary<ObjectGuid, bool>();
+  static bool sCbFreezeChecks, sCbWorldStarted; static int sCdOwn, alive, replays; static Dictionary<ulong, bool> sCbEnsureHeld = new Dictionary<ulong, bool>();
+  static Action<ulong> onReplay = delegate { };
+  static void WalkHandSave() {} static void CiTreeWatchLog(string s) {} static void CtsTick() {} static void CbEnsureLate(string s, bool b) {} static bool CbLive() { return true; }
+  static long CbNowUs() { return 0; } static void CbWbdNote(Dictionary<ObjectGuid, bool> a, Dictionary<ObjectGuid, bool> b) {} static void SbAlive() { alive++; }
+  static List<ObjectGuid> CbDropArchTwins(Lot l, ulong id) { return null; } static int CbWorldStartReplay(Lot l, uint f) { replays++; onReplay((ulong)f); return 0; }
+  static int CbWbdLateKill(Lot l, CbCheck k) { return 0; } static int CbWbdSweep() { return 0; } static void ShortcutLog(string s) { Console.WriteLine(s); } static void CbDiag(string s) {}
+  static CbCheck K(uint id) { CbCheck k = new CbCheck(); k.Id = id; k.Flags = id; sCbChecks.Add(k); return k; }
+  ${body}
+  static int Main() { ${main} }
+}`;
+behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); Simulator', 'Simulator')]]);
+
 process.exit(failures() === 0 ? 0 : 1);
