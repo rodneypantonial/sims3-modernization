@@ -449,3 +449,13 @@ Still to do:
 - Gate: `gate-check.ts --branch merge/clouding-fold-1221 --base 3b752c3906 --full-timing` finished, shell exit 0 (that is the pipeline's, not the gate's). Read `rc=` in `probe-out/gate-fix5.log` and its failing rows. Mutants not run (waived by Rodney).
 - Next: read the gate log; commit this section (then `selftest-all.ts --carry --timing` if the gate needs a stamp on the new tree); review; only then fast-forward master.
 - Master: `3b752c3906` is an ancestor, so fast-forward is possible by history. Main checkout has uncommitted `docs/ai-usage.md`, `docs/data/builds.json`, `docs/data/change-ledger/2026-12.jsonl`, `docs/data/registry-reservations.json`, `docs/data/script-leak-candidates.csv`, `docs/registry.md`; untouched, they may block the fast-forward.
+
+## Leg 27 (2026-12-22): ledger and reservations fixed; queues still fail on a missing build file; not landed
+
+- `probe-out/gate-fix5.log` (head `6fe0d30315`): FAIL `mutation` (waived), `review` (no stamp), `build+queues`. The gate was NOT rerun after this leg.
+- `bb0dca4149`: fix-ledger. 63 flagged rows got their branch tip, 47 union-merge twins of rows marked dead on 12-21 took `dead: true`. Plain `fix-pending` was not kept: it would have revived those twins. `pending-ledger` is gone from all 9 dry runs. The fold ledger has 737 rows against 260 on master (keep-both duplicates); dedupe is open.
+- `e2b4d19fef`: reservations `fixes-9591`, `-9610`, `-9614`, `ledger-876`, `-877` unioned from the main checkout. NOT taken: `ledger-875` of `route-landmarks-1222` (the fold uses 875 for situation_clear; that lane must renumber). Older wording of three `docs/registry.md` rows was not taken either.
+- `eec40fa135`: 8 queues repinned to `cfold1222e` (agent only). `clouded-sweep-mv-gnome-1222` is started, so `repin.ts` skips it.
+- All 9 dry runs still rc=2, `V superseded`: asi/ini/fixes pins are older than `cfold1222d`. `ts3fixes.package.cfold1222d-steam167` and `ts3agent.package.cfold1222d-steam167` are registered in `builds.json` but no such file is in `game-copy`, so `repin.ts cfold1222d-steam167` fails.
+- Next: rebuild `ts3fixes` from the head (no `mods/ts3fixes` change since `3b74675393`), register one complete set (asi/ini from `cfold1222d`, agent from `cfold1222e`), let it repin, decide the started queue; full selftest; gate; `ts3-rule-reviewer` on the final head; fast-forward.
+- Main checkout: its uncommitted diff is saved in `.claude/main-uncommitted-1222.patch` (main checkout). Its files are unchanged; recheck for new rows before landing. `propagate.ts fix-pending` writes to the MAIN checkout's ledger even when run from a worktree (set `PROPAGATE_LEDGER`); this leg restored that one accidental write.
