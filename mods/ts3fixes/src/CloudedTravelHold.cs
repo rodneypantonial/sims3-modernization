@@ -394,9 +394,9 @@ namespace Ts3Fixes
                 try
                 {
                     List<ThDay> days = ThDaysTake();
-                    bool work;
+                    bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
                     sThOut = true;
-                    try { work = ThWork(); } finally { sThOut = false; }
+                    try { work = ThWork(); } finally { sThOut = was; }
                     if (work)
                     {
                         if (Simulator.GetTask(sThHome) == null)

@@ -261,7 +261,7 @@ class Id2 { public ulong Value; }
 class WorldBuilderDeathComponent { public Id2 ClaimedGrave = new Id2(); }
 class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
 namespace Sims3.Gameplay { public class Queries { public static object[] All = new object[0]; public static X[] GetObjects<X>() where X : class { return Array.ConvertAll(All, o => (X)o); } } }
-class Urnstone { public SimDescription DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public int Destroyed; public void Destroy() { Destroyed++; } }
+class Urnstone { public SimDescription DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public bool InInventory; public int Destroyed; public void Destroy() { Destroyed++; } }
 static class GameObject { public static Urnstone Back; public static X GetObject<X>(ObjectGuid g) where X : class { return g.V == 1 ? Back as X : null; } }
 enum AlarmHandle { kInvalidHandle }
 class AlarmManager { public static AlarmManager Global = new AlarmManager(); public void RemoveAlarm(AlarmHandle a) {} }
@@ -338,7 +338,9 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     if (Home() || !p.Doomed || !Counts(0, 0, 0) || p.Desc.Fixups != 0) return 5;   // ownerless: marked, nothing gone before the copy
     GameObject.Back = new Urnstone(); Delete(true);
     if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || GameObject.Back.Destroyed != 1 || !Counts(0, 0, 1)) return 6;
-    p = Park(); p.Group.Fail = 99; p.Desc = null; Home(); Delete(true); if (sBuParked.ContainsKey(1) || !Counts(0, 0, 1)) return 7;   // never had a Sim
+    p = Park(); p.Group.Fail = 99; p.Desc = null; Home(); GameObject.Back = new Urnstone(); Delete(true); if (!sBuParked.ContainsKey(1) || GameObject.Back.Destroyed != 0 || !Counts(0, 1, 0)) return 7;   // no record held: unknown, kept
+    p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); Delete(true); if (!sBuParked.ContainsKey(1) || !Counts(0, 1, 0)) return 14;   // not loaded: kept
+    p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); GameObject.Back.InInventory = true; Delete(true); if (GameObject.Back.Destroyed != 0) return 15;
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); Delete(false);
     if (!sBuParked.ContainsKey(1) || GameObject.Back.Destroyed != 0 || !Counts(0, 1, 0)) return 8;   // no copy: kept
     p = Park(); p.Group.Fail = 99; p.Desc.Throws = true; Home(); if (p.Doomed || !Counts(0, 1, 0)) return 9;   // unreadable: kept
@@ -346,13 +348,13 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); GameObject.Back.DeadSimsDescription = new SimDescription(); Delete(true);
     if (GameObject.Back.Destroyed != 0 || !Counts(0, 1, 0)) return 11;   // the paged-in urn has an owner
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); GameObject.Back.MyGhost = 1; Delete(true); if (GameObject.Back.Destroyed != 0) return 12;
-    p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); Sim s = new Sim(); s.WorldBuilderDeath = new WorldBuilderDeathComponent(); s.WorldBuilderDeath.ClaimedGrave.Value = 1; Sims3.Gameplay.Queries.All = new object[] { s }; Delete(true);
+    p = Park(); p.Group.Fail = 99; p.Desc.Drop(); Home(); GameObject.Back = new Urnstone(); Sim s = new Sim(); s.WorldBuilderDeath = new WorldBuilderDeathComponent(); s.WorldBuilderDeath.ClaimedGrave.Value = 1; Sims3.Gameplay.Queries.All = new object[] { s }; Delete(true);
     if (!sBuParked.ContainsKey(1) || !Counts(0, 1, 0)) return 13;   // claimed: Dispose would destroy the Sim
     return 0;
   }
 }`, bu, [['no-last-try', swap(bu, 'try { BuLastTry(); }', 'try { }')], ['every-round', swap(bu, 'if (sThBack && sThLast) try', 'try')], ['no-repair', swap(bu, 'p.Desc.Fixup(); }', '{} }')],
   ['unreadable-goes', swap(bu, 'catch (Exception) { return -1; }', 'catch (Exception) { return 1; }')], ['player-goes', swap(bu, 'IsPlayerDesc(d) || ', 'IsPlayerDesc(d) && false || ')], ['urn-not-asked', swap(bu, 'f == null ? null : f.DeadSimsDescription', 'null')],
-  ['no-copy-goes', swap(bu, '!copied || ', '')], ['claimed-goes', swap(bu, '|| BuInUse(g, f)) {', ') {')], ['ghost-goes', swap(bu, '|| f != null && f.MyGhost != null', '')],
+  ['no-copy-goes', swap(bu, '!copied || ', '')], ['claimed-goes', swap(bu, '|| BuInUse(g, f)) {', ') {')], ['ghost-goes', swap(bu, 'f.MyGhost != null || ', '')], ['inventory-goes', swap(bu, ' || f.InInventory', '')], ['no-record-goes', swap(bu, 'if (p.Desc == null) return -1;', '')],
   ['held-stays', swap(bu, 'if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);\n                    BuOutcome', 'BuOutcome')]]);
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
@@ -406,10 +408,10 @@ static class T {
   static int Main() {
     if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0)) return 1;
     if (!Marked(true, 1, 1, 0) || !Marked(true, 1, 2, 0)) return 2;
-    deleted = ""; Marked(true, 1, 1, 0); Marked(true, 1, -1, 0); Marked(true, -1, 0, 0); Marked(false, 1, 1, 0); if (deleted != "ynn") return 4;
+    deleted = ""; Marked(true, 1, 1, 0); Marked(true, 1, -1, 0); Marked(true, -1, 0, 0); Marked(false, 1, 1, 0); Marked(true, 1, 1, 5); if (deleted != "ynnn") return 4;   // no delete after a failed write
     return Marked(false, -1, 0, 0) && Marked(false, 1, -1, 0) && !Marked(false, 1, -1, 5) ? 0 : 3;   // an ordinary save writes over the old one
   }
-}`, keep, [['delete-without-copy', swap(keep, 'res == 1);', 'true);')], ['unarmed-trip-marked', swap(keep, '!travel && (armed != 1 || w == 0)', 'armed != 1 || !travel && w == 0')], ['failed-trip-marked', swap(keep, 'res == 1 || res == 2 ||', 'res != 0 ||')]]);
+}`, keep, [['delete-without-copy', swap(keep, 'res == 1 && w == 0);', 'true);')], ['delete-after-failed-write', swap(keep, ' && w == 0);', ');')], ['unarmed-trip-marked', swap(keep, '!travel && (armed != 1 || w == 0)', 'armed != 1 || !travel && w == 0')], ['failed-trip-marked', swap(keep, 'res == 1 || res == 2 ||', 'res != 0 ||')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
 const sf = method(sbs, 'static void SaveFreeze(string why)');

@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 const SRC = join(resolve(import.meta.dirname, '..', '..', '..'), 'mods', 'ts3fixes', 'src');
 type Shape = 'foreach' | 'copy' | 'array' | 'index';          // the reader: live enumerator, over a copy, over a GetObjects array, by index to Count
 type Change = 'add' | 'remove' | 'set' | 'swap' | 'none';     // the page-in: Add, Remove/RemoveAll, indexer set (Dictionary), field replaced by a new object
-type Row = { id: string; kind: 'list' | 'dict'; reader: Shape; change: Change; outer?: boolean; expect: 'ok' | 'throws'; anchors: [string, string][] };
+type Row = { id: string; kind: 'list' | 'dict'; reader: Shape; change: Change; outer?: boolean; expect: 'ok' | 'throws'; anchors: [string, string | RegExp][] };
 
 // Mono 2.x shape: one version counter per collection object; an enumerator remembers it at start and checks it at every MoveNext
 class Coll {
@@ -52,7 +52,7 @@ const ROWS: Row[] = [
     anchors: [['CloudedReadSlice.cs', 'try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }']] },
   // our page-in checks: CbPageIn appends; the save flush walks a copy, so a page-in from a replay cannot break it
   { id: 'cbchecks-saveflush', kind: 'list', reader: 'copy', change: 'add', expect: 'ok',
-    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', 'foreach (CbCheck k in new List<CbCheck>(sCbChecks))'], ['CloudedBorn.cs', 'try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }']] },
+    anchors: [['CloudedBorn.cs', 'sCbFails.Remove(id); sCbBackoff.Remove(id); sCbChecks.Add(k);'], ['CloudedBorn.cs', /foreach \(CbCheck k in new List<CbCheck>\(sCbChecks\)\)\s*\{[^{}]*SaveForceReplay/], ['CloudedBorn.cs', 'try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }']] },
   // held post-load lots: walked over a copy of the keys
   { id: 'ensureheld', kind: 'dict', reader: 'copy', change: 'remove', expect: 'ok',
     anchors: [['CloudedBorn.cs', 'foreach (ulong id in new List<ulong>(sCbEnsureHeld.Keys))']] },
@@ -78,7 +78,7 @@ let bad = 0;
 const fail = (s: string) => { bad++; console.log('FAIL ' + s); };
 const src = new Map<string, string>();
 const read = (f: string) => src.get(f) ?? src.set(f, readFileSync(join(SRC, f), 'utf8')).get(f)!;
-const has = (f: string, t: string) => read(f).includes(t);
+const has = (f: string, t: string | RegExp) => typeof t === 'string' ? read(f).includes(t) : t.test(read(f));
 if (has('CloudedBorn.cs', 'pageincollections: no such text')) fail('anchor check: finds a text that is not there');
 for (const r of ROWS) {
   const got = walk(r);
@@ -106,4 +106,4 @@ console.log('pageincollections ok');
 // mutant: ["one-shot list changed in our walk", "id: 'alarm-oneshots', kind: 'list', reader: 'foreach', change: 'none'", "id: 'alarm-oneshots', kind: 'list', reader: 'foreach', change: 'add'"]
 // mutant: ["catch-up fires inside its walk", "id: 'catchup-timers', kind: 'dict', reader: 'foreach', change: 'none'", "id: 'catchup-timers', kind: 'dict', reader: 'foreach', change: 'add'"]
 // mutant: ["live walk never breaks", "if (c.ver !== v0) return 'throws';", "if (false) return 'throws';"]
-// mutant: ["anchor check always true", "const has = (f: string, t: string) => read(f).includes(t);", "const has = (f: string, t: string) => true;"]
+// mutant: ["anchor check always true", "const has = (f: string, t: string | RegExp) =>", "const has = (f: string, t: string | RegExp) => true ||"]

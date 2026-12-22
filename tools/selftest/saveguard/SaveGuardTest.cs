@@ -136,7 +136,7 @@ namespace Ts3Fixes
         static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
         public static List<string> Order = new List<string>(), Notices = new List<string>();   // what the full-copy write did, in order; the player's notices
-        static readonly List<ulong> sSgKeepUrn = new List<ulong>(); static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();
+        static readonly List<ulong> sSgKeepUrn = new List<ulong>(); static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>(); static void BuDeleteDoomed(List<ulong> u, bool copied) {}
         static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
         static bool LiveCb = true;
         static bool CbLive() { return LiveCb; }

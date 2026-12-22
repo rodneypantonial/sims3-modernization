@@ -380,12 +380,13 @@ namespace Ts3Fixes
         }
 
         // ---- an urn the trip home cannot take: repaired if it can be, else left broken; deleted only without an owner ----
-        // 1 = no dead Sim's record is left behind it (never one, or disposed), 0 = owned, -1 = unreadable (kept, unknown scope = household).
+        // 1 = the dead Sim's record was disposed, 0 = owned, -1 = no record held or unreadable (kept, unknown scope = household).
         // Judged before any Fixup; a household or selected Sim's record always counts as owned
         static int BuOwnerless(BuPark p, Urnstone f)
         {
             try
             {
+                if (p.Desc == null) return -1;
                 foreach (SimDescription d in new SimDescription[] { p.Desc, f == null ? null : f.DeadSimsDescription })
                     if (d != null && (IsPlayerDesc(d) || d.IsValidDescription || sBuGenealogy.GetValue(d) != null)) return 0;
                 return 1;
@@ -424,9 +425,9 @@ namespace Ts3Fixes
                 try
                 {
                     Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(g));
-                    if (f == p.Logic) f = null;   // its page-in has not made the urn
-                    if (!copied || p.In || p.Stuck || BuOwnerless(p, f) != 1 || BuInUse(g, f)) { BuOutcome(p, 9637, "left broken"); continue; }
-                    if (f != null) { f.DeadSimsDescription = null; f.Destroy(); }
+                    if (f == p.Logic) f = null;   // its page-in has not made the urn: not loaded, kept
+                    if (!copied || f == null || p.In || p.Stuck || BuOwnerless(p, f) != 1 || BuInUse(g, f)) { BuOutcome(p, 9637, "left broken"); continue; }
+                    f.DeadSimsDescription = null; f.Destroy();
                     sBuParked.Remove(g);
                     if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
                     BuOutcome(p, 9638, "deleted");
@@ -442,7 +443,7 @@ namespace Ts3Fixes
                 WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
                 if (wb != null && wb.ClaimedGrave.Value == g) return true;
             }
-            return sBuWbClaimed.ContainsKey(g) || f != null && f.MyGhost != null;
+            return sBuWbClaimed.ContainsKey(g) || f != null && (f.MyGhost != null || f.InInventory);
         }
 
         static void BuOutcome(BuPark p, int slot, string what)
