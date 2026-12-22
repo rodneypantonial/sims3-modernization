@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // Rodney 2026-12-22: an NPC we removed that stays unreadable or cannot be rebuilt is cleared from the save and counts as dead, so it
+    // does not refuse every save. Pure rules (tools/selftest/clearnpc). NOT wired to the game side yet: docs/handoff/fold-clear-npc-1222.md.
+    public sealed class ClearNpcCore
+    {
+        // why the save has no Sim for an id
+        public const int kScopeUnreadable = 0, kReadThrew = 1, kFadeStuck = 2, kMakeFailed = 3;
+        public const int kLimit = 3;   // failed save attempts in a row before anything is cleared [assumed value]
+
+        // Refuse = as without this rule. Copy = write nothing, only copy the old save. Clear = the copy is confirmed.
+        public const int kRefuse = 0, kCopy = 1, kClear = 2;
+
+        public const int kNpc = 0, kPlayer = 1;   // player = household, selected or unknown scope
+        public delegate int ScopeFn(ulong id);
+        public delegate string BlockFn(ulong id);   // null = may be cleared, else the reason it may not (pregnant, ...)
+        public delegate void Step(ulong id);
+        public delegate bool Check(ulong id);
+
+        sealed class Count { public int N, Attempt; }
+        readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
+        string mCopied;            // the save whose old file is copied (or had none)
+        public string Broken;      // set = a clear stopped halfway: every later game save is refused
+
+        public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
+        public void Good(ulong id) { mFails.Remove(id); }
+
+        // once per run of the save step. attempt = one save of the player; a save written again inside the same attempt counts once.
+        // An id that is not lost now was read or made: its count starts again.
+        public void Note(int attempt, ICollection<ulong> lost)
+        {
+            foreach (ulong id in new List<ulong>(mFails.Keys)) if (!lost.Contains(id)) mFails.Remove(id);
+            foreach (ulong id in lost)
+            {
+                Count c;
+                if (!mFails.TryGetValue(id, out c)) mFails[id] = c = new Count();
+                else if (c.Attempt == attempt) continue;
+                c.Attempt = attempt; c.N++;
+            }
+        }
+
+        // a throw is unknown scope, and that counts as household
+        public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
+
+        // null = this id may be cleared. A household Sim never is: its own answer (repair, reset, then refuse) goes in at "household".
+        public string Blocked(ulong id, int why, ScopeFn scope, BlockFn block)
+        {
+            if (why == kScopeUnreadable) return "scope unreadable";
+            if (!Npc(scope, id)) return "household";
+            if (Fails(id) < kLimit) return "try " + Fails(id) + " of " + kLimit;
+            if (why == kFadeStuck) return "its body cannot be ended";   // EA's kill destroys the same body and would stop halfway
+            try { return block(id); }
+            catch (Exception x) { return "check threw " + x.GetType().Name; }
+        }
+
+        // All or nothing: one Sim that may not be cleared refuses the save anyway, so none is cleared for it.
+        // game = the player's own save, not a trip, town move or background save. save = the name it is written under, null = unreadable
+        public int Plan(bool on, bool game, string save, ICollection<string> blocked)
+        {
+            if (!on || !game || Broken != null || string.IsNullOrEmpty(save)) return kRefuse;
+            foreach (string b in blocked) if (b != null) return kRefuse;
+            return mCopied == save ? kClear : kCopy;
+        }
+
+        // the answer of the copy-only save. armed: native took the copy-only order; write: EA's result; res: 1 copied, 2 no old save of that name
+        public bool Copied(string save, bool armed, int res, uint write)
+        {
+            mCopied = armed && write != 0 && (res == 1 || res == 2) ? save : null;
+            return mCopied != null;
+        }
+        public void Written() { mCopied = null; }   // the old save is a new one now: the copy is not of it
+
+        // null = cleared. The scope is read again here. Before kill nothing has changed; from kill on every throw and every failed check is Broken.
+        // stays: valid with no urn (EA's early return), or an urn that keeps the description; finish: Dispose, or the urn's
+        public string Clear(ulong id, ScopeFn scope, BlockFn block, Step kill, Check stays, Step finish, Check gone)
+        {
+            if (Broken != null) return Broken;
+            if (!Npc(scope, id)) return "household";
+            string b;
+            try { b = block(id); } catch (Exception x) { b = "check threw " + x.GetType().Name; }
+            if (b != null) return b;
+            string at = "kill";
+            try
+            {
+                kill(id);
+                at = "finish"; if (stays(id)) finish(id);
+                at = "check"; if (!gone(id)) return Broken = "still there after the clear";
+            }
+            catch (Exception x) { return Broken = at + " threw " + x.GetType().Name; }
+            mFails.Remove(id);
+            return null;
+        }
+
+        // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not
+        public void Reset(bool travelling) { mFails.Clear(); mCopied = null; if (!travelling) Broken = null; }
+    }
+}
