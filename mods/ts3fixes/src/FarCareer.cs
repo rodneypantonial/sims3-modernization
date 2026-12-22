@@ -44,7 +44,7 @@ namespace Ts3Fixes
     //   Save: nothing of ours is saved; the Career object is the far state (docs/406 §8.5). Records are runtime only.
     // Counters [6207-6218] (docs/registry.md): detached, settles, shifts, pay, promotes applied, demotes applied,
     // reattached, alarms re-armed, refused player (first sight), pending lost, must-be-0 (a player Sim reached a detach,
-    // pay or reattach step), errors. [6242-6244]: creation hand-backs, player-scope creations (no-op, never a record), EA's
+    // pay or reattach step), errors. Pending lost also counts a pay EA threw on and a pay still due at the drop. [6242-6244]: creation hand-backs, player-scope creations (no-op, never a record), EA's
     // re-armed work-day set kept at a reattach (none added).
     public static partial class Fixes
     {
@@ -139,29 +139,41 @@ namespace Ts3Fixes
             {
                 if (!FcReflect()) return;
                 bool on = FcOn();
-                foreach (ulong id in new List<ulong>(sFc.Keys))
-                {
-                    SimDescription d = sFcDesc[id];
-                    Career c = d == null ? null : d.Occupation as Career;
-                    int a = FC.ReattachRule(d != null && d.IsValidDescription, c != null && c == sFcJob[id] && c.CurLevel != null,
-                        FcPlayer(d), d != null && d.CreatedSim != null, FcHeld(id), on, sFc[id].Handed);
-                    if (a == FC.AStay) { FcSettle(id, d, c, now, false); continue; }
-                    if (a == FC.AHanded)
-                    {
-                        FC.Rec hr = sFc[id];
-                        int h = FC.HandRule(d.CreatedSim != null, FcSimReady(d), hr.Wait, sFcTune.HandWaitMax);
-                        if (h == FC.HWait) { hr.Wait++; sFcDue = true; continue; }   // next frame again, bounded
-                        if (h == FC.HGone) { FcHandGone(id, d); continue; }
-                        hr.Late = h == FC.HLate;
-                    }
-                    FcReattach(id, a, now);
-                }
+                FC.Each(new List<ulong>(sFc.Keys), delegate(ulong id) { FcTickOne(id, on, now); }, FcThrew);
                 Dictionary<ulong, SimDescription> far = on ? FcFarSet() : null;
                 if (far != null)
-                    foreach (KeyValuePair<ulong, SimDescription> kv in far)
-                        if (!sFc.ContainsKey(kv.Key)) FcTryDetach(kv.Key, kv.Value, now);
+                    FC.Each(new List<ulong>(far.Keys), delegate(ulong id)
+                    {
+                        SimDescription d;
+                        if (!sFc.ContainsKey(id) && far.TryGetValue(id, out d)) FcTryDetach(id, d, now);
+                    }, FcThrew);
             }
             catch (Exception e) { FcCount(FcErrors, 1); FcLog("tick threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        static void FcThrew(string what, Exception e)
+        {
+            FcCount(FcErrors, 1);
+            if (e.InnerException != null) e = e.InnerException;   // MethodInfo.Invoke wraps EA's exception
+            FcLog(what + " threw " + e.GetType().Name + ": " + e.Message);
+        }
+
+        static void FcTickOne(ulong id, bool on, double now)
+        {
+            SimDescription d = sFcDesc[id];
+            Career c = d == null ? null : d.Occupation as Career;
+            int a = FC.ReattachRule(d != null && d.IsValidDescription, c != null && c == sFcJob[id] && c.CurLevel != null,
+                FcPlayer(d), d != null && d.CreatedSim != null, FcHeld(id), on, sFc[id].Handed);
+            if (a == FC.AStay) { FcSettle(id, d, c, now, false); return; }
+            if (a == FC.AHanded)
+            {
+                FC.Rec hr = sFc[id];
+                int h = FC.HandRule(d.CreatedSim != null, FcSimReady(d), hr.Wait, sFcTune.HandWaitMax);
+                if (h == FC.HWait) { hr.Wait++; sFcDue = true; return; }   // next frame again, bounded
+                if (h == FC.HGone) { FcHandGone(id, d); return; }
+                hr.Late = h == FC.HLate;
+            }
+            FcReattach(id, a, now);
         }
 
         // the creation hook (shared with §159, CloudedRhGate.cs); here, in the tuned phase, so kFarCareer is the ini value
@@ -212,18 +224,42 @@ namespace Ts3Fixes
                 return;
             }
             if (d.Household != null && d.Household == Household.ActiveHousehold) { FcCount(FcMust0, 1); return; }   // belt and braces
-            sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
-            foreach (FieldInfo f in sFcHandles)
+            FC.StepErr err = delegate(string what, Exception e) { FcThrew("detach " + what + " id=0x" + id.ToString("X16"), e); };
+            bool ok = FC.Detach(
+                delegate
+                {
+                    FC.Rec rec = new FC.Rec();
+                    rec.Id = id; rec.FromH = now; rec.Perf = c.Performance;
+                    sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
+                    FcCount(FcDetached, 1);
+                },
+                delegate
+                {
+                    sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
+                    foreach (FieldInfo f in sFcHandles)
+                    {
+                        AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
+                        f.SetValue(c, AlarmHandle.kInvalidHandle);
+                    }
+                    FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
+                },
+                delegate { FcClearRest(c, err); },
+                delegate { FcReattach(id, FC.AReleased, now); }, err);
+            if (ok) FcLog("detach sim=" + d.FullName + " job=" + c.GetType().Name + " level=" + c.CurLevel.Level + " perf=" + c.Performance.ToString("0.0"));
+        }
+
+        // after a strip that threw: every work-day alarm goes and the end handle reads invalid, else FC.SetupNeeded keeps a partial set
+        static void FcClearRest(Career c, FC.StepErr err)
+        {
+            FC.Guard("clear work day", delegate { sFcCleanM.Invoke(c, null); }, err);
+            List<FieldInfo> all = new List<FieldInfo>(sFcHandles);
+            all.Add(sFcEndF);
+            foreach (FieldInfo x in all)
             {
-                AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
+                FieldInfo f = x;
+                FC.Guard("clear " + f.Name, delegate { AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c)); }, err);
                 f.SetValue(c, AlarmHandle.kInvalidHandle);
             }
-            FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
-            FC.Rec rec = new FC.Rec();
-            rec.Id = id; rec.FromH = now; rec.Perf = c.Performance;
-            sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
-            FcCount(FcDetached, 1);
-            FcLog("detach sim=" + d.FullName + " job=" + c.GetType().Name + " level=" + c.CurLevel.Level + " perf=" + c.Performance.ToString("0.0"));
         }
 
         static FC.Job FcJob(Career c)
@@ -241,21 +277,31 @@ namespace Ts3Fixes
         static FC.Settle FcSettle(ulong id, SimDescription d, Career c, double now, bool close)
         {
             FC.Rec r = sFc[id];
-            FC.Settle s = FC.Run(r, FcJob(c), sFcTune, now, close);
-            if (s.Shifts == 0 && s.Pay == 0) return s;
+            FC.Settle s = FC.Accrue(r, FcJob(c), sFcTune, now, close);
+            if (s.Shifts == 0 && r.DuePay == 0) return s;
             FcCount(FcSettles, 1); FcCount(FcShifts, s.Shifts);
-            if (s.Holidays > 0) FcLog("settle holiday days=" + s.Holidays + " sim=" + d.FullName);
-            FcPayOut(d, c, s.Pay);
-            sFcPerfF.SetValue(c, r.Perf);
+            try
+            {
+                if (s.Holidays > 0) FcLog("settle holiday days=" + s.Holidays + " sim=" + d.FullName);
+                FcPayOut(d, c, r);
+            }
+            finally { sFcPerfF.SetValue(c, r.Perf); }
             if (s.Cut) FcLog("settle cut at " + sFcTune.MaxDays + " days sim=" + d.FullName);
             return s;
         }
 
-        static void FcPayOut(SimDescription d, Career c, long pay)
+        static void FcPayOut(SimDescription d, Career c, FC.Rec r)
         {
-            if (pay <= 0) return;
-            if (FcPlayer(d)) FcCount(FcMust0, 1);
-            else { c.PayOwnerSim((int)Math.Min(pay, int.MaxValue), GotPaidEvent.PayType.kCareerNormalPay); FcCount(FcPay, pay); }
+            if (r.DuePay <= 0) return;
+            if (FcPlayer(d)) { FC.TakeDue(r); FcCount(FcMust0, 1); return; }
+            bool paid = false;
+            try
+            {
+                long pay = FC.PayDue(r, delegate(long p) { c.PayOwnerSim((int)Math.Min(p, int.MaxValue), GotPaidEvent.PayType.kCareerNormalPay); });
+                paid = true;
+                FcCount(FcPay, pay);
+            }
+            finally { if (!paid) FcCount(FcLost, 1); }   // never put back: EA may have paid before it threw
         }
 
         // hand-back apply gate: the Sim EA's creation made is in the world with its queue and autonomy (Sim.OnCreation done, placed)
@@ -277,53 +323,78 @@ namespace Ts3Fixes
             FcLog("handback gone sim=" + d.FullName + " (no Sim at the apply) unpaid=" + due + " " + FC.Line(r));
         }
 
+        // Does not throw for a live job: each step is guarded, so the record goes and the alarms come back whatever EA code throws.
         static void FcReattach(ulong id, int why, double now)
         {
             FC.Rec r = sFc[id];
             SimDescription d = sFcDesc[id];
             Career c = sFcJob[id];
-            sFc.Remove(id); sFcDesc.Remove(id); sFcJob.Remove(id);
             if (why == FC.AGone)
             {
+                sFc.Remove(id); sFcDesc.Remove(id); sFcJob.Remove(id);
                 if (r.Pending != 0) FcCount(FcLost, 1);
                 FcL1Rearm(id, d, c, false);   // FarCareerL1.cs: forget the stripped kinds (job or description gone)
                 FcLog("drop sim=" + (d != null ? d.FullName : "?") + " (job or description gone) " + FC.Line(r));
                 return;
             }
-            try
+            int from = -1;
+            bool armed = false;
+            FC.StepErr err = delegate(string what, Exception e) { FcThrew("reattach " + what + " id=0x" + id.ToString("X16"), e); };
+            FC.Reattach(
+                delegate
+                {
+                    if (why == FC.AHanded)
+                    {
+                        try { FcPayOut(d, c, r); }   // settled at the creation, paid here once, with the levels and the re-arm
+                        finally { sFcPerfF.SetValue(c, r.Perf); }
+                        if (r.Late) FcLog("handback late sim=" + d.FullName + " (not set up after " + r.Wait + " frames, applied anyway)");
+                    }
+                    else if (why != FC.APlayer) FcSettle(id, d, c, now, true);
+                },
+                delegate { sFc.Remove(id); sFcDesc.Remove(id); sFcJob.Remove(id); },   // together, after the settle that reads them
+                delegate
+                {
+                    from = c.CurLevel.Level;
+                    if (d.CreatedSim != null && why != FC.APlayer)
+                    {
+                        bool done = false;
+                        try
+                        {
+                            for (int i = 0; i < r.Pending; i++) { if (c.CurLevel.NextLevels.Count == 0) break; c.PromoteSim(); FcCount(FcPromotes, 1); }
+                            for (int i = 0; i < -r.Pending; i++) { if (c.CurLevel.Level <= 1) break; c.DemoteSim(); FcCount(FcDemotes, 1); }
+                            done = true;
+                        }
+                        finally
+                        {
+                            if (!done) FcCount(FcLost, 1);   // not retried: EA may have changed the level before it threw
+                            sFcPerfF.SetValue(c, r.Perf);   // EA's SetLevel reset it to 0; the model's value is the one after the last change
+                        }
+                    }
+                    else if (r.Pending != 0) FcCount(FcLost, 1);
+                },
+                delegate
+                {
+                    try
+                    {
+                        if (c.CareerLoc != null && d.Occupation == c)
+                        {
+                            armed = true; FcCount(FcRearmed, 1);   // the set is armed after the reattach (EA's or ours)
+                            // only if none of this kind is armed: a creation's Career.OnLoadFixup re-armed EA's set already (docs/406 §9.7)
+                            if (FC.SetupNeeded((AlarmHandle)sFcEndF.GetValue(c) != AlarmHandle.kInvalidHandle)) sFcSetupM.Invoke(c, new object[] { false });
+                            else FcHCount(FcKept);
+                        }
+                    }
+                    finally { FcL1Rearm(id, d, c, armed); }   // FarCareerL1.cs: game days, demotion, carpool, go-to-work one-shot
+                }, err);
+            FcCount(FcReattached, 1);
+            if (r.DuePay > 0) FcCount(FcLost, 1);   // a throw before EA's call, and the record is gone
+            FC.Guard("log", delegate
             {
-                sFc[id] = r;   // FcSettle reads the record
-                if (why == FC.AHanded)
-                {
-                    FcPayOut(d, c, FC.TakeDue(r));   // settled at the creation, paid here once, with the levels and the re-arm
-                    sFcPerfF.SetValue(c, r.Perf);
-                    if (r.Late) FcLog("handback late sim=" + d.FullName + " (not set up after " + r.Wait + " frames, applied anyway)");
-                }
-                else if (why != FC.APlayer) FcSettle(id, d, c, now, true);
-                sFc.Remove(id);
-                int from = c.CurLevel.Level;
-                if (d.CreatedSim != null && why != FC.APlayer)
-                {
-                    for (int i = 0; i < r.Pending; i++) { if (c.CurLevel.NextLevels.Count == 0) break; c.PromoteSim(); FcCount(FcPromotes, 1); }
-                    for (int i = 0; i < -r.Pending; i++) { if (c.CurLevel.Level <= 1) break; c.DemoteSim(); FcCount(FcDemotes, 1); }
-                    sFcPerfF.SetValue(c, r.Perf);   // EA's SetLevel reset it to 0; the model's value is the one after the last change
-                }
-                else if (r.Pending != 0) FcCount(FcLost, 1);
-                bool armed = false;
-                if (c.CareerLoc != null && d.Occupation == c)
-                {
-                    armed = true; FcCount(FcRearmed, 1);   // the set is armed after the reattach (EA's or ours)
-                    // only if none of this kind is armed: a creation's Career.OnLoadFixup re-armed EA's set already (docs/406 §9.7)
-                    if (FC.SetupNeeded((AlarmHandle)sFcEndF.GetValue(c) != AlarmHandle.kInvalidHandle)) sFcSetupM.Invoke(c, new object[] { false });
-                    else FcHCount(FcKept);
-                }
-                FcL1Rearm(id, d, c, armed);   // FarCareerL1.cs: game days, demotion, carpool, go-to-work one-shot
-                FcCount(FcReattached, 1);
-                string line = "reattach sim=" + d.FullName + " why=" + FC.kAName[why] + " level=" + from + "->" + c.CurLevel.Level + " " + FC.Line(r) + " rearmed=" + armed;
+                string line = "reattach sim=" + d.FullName + " why=" + FC.kAName[why] + " level=" + from + "->" + c.CurLevel.Level + " " + FC.Line(r) + " rearmed=" + armed
+                    + (r.DuePay > 0 ? " unpaid=" + r.DuePay : "");
                 sFcBack[id] = line;
                 FcLog(line);
-            }
-            catch (Exception e) { FcCount(FcErrors, 1); FcLog("reattach threw " + e.GetType().Name + ": " + e.Message); }
+            }, err);
         }
 
         static void FcReset()

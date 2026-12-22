@@ -19,6 +19,8 @@ static class FarSimT4Test
         public bool Broken, Lie;   // Lie: Rebuild reports success but no Sim appears
         public int Rebuilds;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
+        public ulong Doomed;   // destroyed, EA's Dispose not run yet: HasSim still answers true
+        public bool Going(ulong id) { return id == Doomed; }
         public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); return !Broken; }
         public readonly List<ulong> Claimed = new List<ulong>();
         public bool LostThrows, LostLate;   // LostLate: a claim after Forget, when the game side has no description any more
@@ -126,6 +128,47 @@ static class FarSimT4Test
             }
         }
         Check(C.OddAtSave(false, true) && !C.OddAtSave(false, false) && !C.OddAtSave(true, true), "odd at save: EA's own Sim-less NPC stays EA's, a lost rebuild does not");
+
+        // a demote that threw: before the record the refs go; with it a Sim that stays gets its things back, one that goes stays held
+        {
+            C td = new C(); Ops od = new Ops();
+            od.Sims.Add(41); od.Sims.Add(42); od.Sims.Add(43);
+            Check(!td.DemoteThrew(41, false, od) && string.Join(",", od.Forgot) == "41", "demote threw before the record: refs dropped, nothing to give back");
+            td.Held(42, 0);
+            Check(td.DemoteThrew(42, false, od) && !td.Has(42) && string.Join(",", od.Forgot) == "41,42", "demote threw, Sim stays: record ends, things go back");
+            td.Held(43, 0);
+            Check(!td.DemoteThrew(43, true, od) && td.Has(43) && !od.Forgot.Contains(43), "demote threw after the destroy: still held, refs kept");
+            od.Sims.Remove(43);
+            Check(td.Wake(43, C.KNear, od) == 1 && td.Errors == 3 && td.Conflicts == 0, "demote threw after the destroy: a later wake makes the Sim");
+        }
+
+        // a wake or a flush in the tick of the demote: the destroyed Sim still counts as a Sim, the record must not end on it
+        {
+            C tg = new C(); Ops og = new Ops();
+            og.Sims.Add(51); og.Doomed = 51;
+            tg.Held(51, 0);
+            Check(tg.Wake(51, C.KScope, og) == 0 && tg.Flush(og, false) == 0 && tg.Has(51) && tg.Foreign == 0 && og.Forgot.Count == 0 && og.Rebuilds == 0, "wake right after the destroy: still held, refs kept, no rebuild");
+            og.Sims.Remove(51); og.Doomed = 0;   // EA's Dispose ran
+            Check(tg.Wake(51, C.KNear, og) == 1 && og.HasSim(51) && tg.Conflicts == 0, "a wake after EA's Dispose makes the Sim");
+        }
+
+        // the frame loop with one id that always throws: the others run every frame, the thrower once a window
+        {
+            C tt = new C(); int threw = 0, ran = 0;
+            for (long us = 0; us < 2 * C.kThrewUs; us += C.kThrewUs / 100)
+                foreach (ulong id in new ulong[] { 61, 62, 63 })
+                {
+                    if (tt.Skips(id, us)) continue;
+                    try { if (id == 61) throw new Exception("bad"); ran++; }
+                    catch (Exception) { threw++; tt.Threw(id, us); }
+                }
+            Check(ran == 400 && threw == 2, "frame: the thrower waits out its window, the later ids never do (ran " + ran + ", threw " + threw + ")");
+            C tw = new C();
+            tw.Threw(61, 100); tw.Threw(62, C.kThrewUs);
+            Check(tw.Skips(61, C.kThrewUs + 99) && !tw.Skips(61, C.kThrewUs + 100) && !tw.Skips(62, C.kThrewUs + 100), "frame: a later throw does not stretch the window");
+            tw.Threw(61, 100);
+            Check(!tw.Skips(61, 50), "frame: a clock that went back does not hold an id");
+        }
 
         // docs/410 S2 (unloaddesimfarsave): a kept clouding take stays held through the flush, not rebuilt, not left, not forgotten
         C t3 = new C();

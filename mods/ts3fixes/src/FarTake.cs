@@ -113,6 +113,7 @@ namespace Ts3Fixes
         internal static FarTake FxTakeForUnload(Sim s, ulong lotId, int reason, out int refuse)
         {
             refuse = 0;
+            UhTake began = null;   // set before the first thing leaves the Sim
             try
             {
                 if (!FxGate(true, "unloaddesimfar") || !UhOn() || s == null || s.HasBeenDestroyed) return FarTake.NotAvailable;
@@ -138,6 +139,7 @@ namespace Ts3Fixes
                 if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
                 FbCount(s);
                 t.Buffs = FbTake(s);
+                began = t;
                 t.Car = s.GetReservedVehicle();
                 if (t.Car != null) s.SetReservedVehicle(null);   // FS-16 rule: EA's dispose would park or sell it (Ft4Demote)
                 DsNote(s);
@@ -151,7 +153,16 @@ namespace Ts3Fixes
                 UdLog("clouded-desim: far-take sim=" + s.FullName + " lot=0x" + lotId.ToString("X16") + " reason=" + reason);
                 return FarTake.Pending;
             }
-            catch (Exception e) { UhCount(UhErrors); FxError("TakeForUnload", e); refuse = UD.kRefExcl; return FarTake.Refused; }
+            catch (Exception e)
+            {
+                UhCount(UhErrors); FxError("TakeForUnload", e); refuse = UD.kRefExcl;
+                if (began == null) return FarTake.Refused;   // nothing taken off the Sim yet
+                if (UhTaken(s)) return FarTake.Pending;   // the fade runs and UhTick has the take
+                if (began.Car != null) sUdCar[began.Id] = began.Car;   // UdUndo gives it back, or keeps it for the next Sim if this one still goes
+                sUdFading[s] = began.T0;   // as UdFade: if the fade alarm cannot be ended, the ceiling tries once more
+                UdUndo(s, "far take threw " + e.GetType().Name + ": " + e.Message);
+                return FarTake.Refused;
+            }
         }
 
         internal static bool FxUnloadConfirmed(ulong lotId, out int pending)

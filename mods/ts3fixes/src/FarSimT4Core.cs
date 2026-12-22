@@ -59,6 +59,7 @@ namespace Ts3Fixes
         public interface IOps
         {
             bool HasSim(ulong id);          // the description has a Sim object (any path)
+            bool Going(ulong id);           // that Sim is destroyed, but EA's Dispose (it ends HasSim) runs only in the next script tick
             bool Rebuild(ulong id);         // EA's Placeholder.Rematerialize (or Instantiate at the spot); true: a Sim exists after
             void Lost(ulong id);            // no Sim after the rebuild; called before Forget, while the refs still say who and where
             void Forget(ulong id);          // the record left the table: drop the game-side refs, destroy a placeholder object left
@@ -89,6 +90,7 @@ namespace Ts3Fixes
         public int Wake(ulong id, int kind, IOps ops)
         {
             if (!mPh.ContainsKey(id)) return 0;
+            if (ops.Going(id)) return 0;   // the Sim our demote just destroyed, not another path's: still held, a later wake makes the new one
             if (ops.HasSim(id)) { Built(id, ops); return 0; }
             bool ok;
             try { ok = ops.Rebuild(id); } catch (Exception) { ok = false; Errors++; }
@@ -153,6 +155,30 @@ namespace Ts3Fixes
             Foreign++;
             ops.Forget(id);
             return true;
+        }
+
+        // A demote threw. True: it was held and its Sim stays, so what the demote took goes back. A Sim that goes anyway (going) keeps its
+        // record: forgetting it would hand the car to that Sim and leave the description with no Sim and no claim.
+        public bool DemoteThrew(ulong id, bool going, IOps ops)
+        {
+            Errors++;
+            bool had = Has(id);
+            if (had && going) return false;
+            if (!Built(id, ops)) ops.Forget(id);   // thrown before Held: the refs were set already
+            return had;
+        }
+
+        // An id that threw in the frame's loops rests until the window ends, so it is not tried (and logged) every frame. The window starts at
+        // its first throw and clears every id at once: a later throw never makes another id wait longer. Real time, as NearMay.
+        public const long kThrewUs = 10000000;
+        readonly Dictionary<ulong, bool> mThrew = new Dictionary<ulong, bool>();
+        long mThrewUs;
+        public void Threw(ulong id, long nowUs) { if (mThrew.Count == 0) mThrewUs = nowUs; mThrew[id] = true; }
+        public bool Skips(ulong id, long nowUs)
+        {
+            if (mThrew.Count == 0) return false;
+            if (nowUs < mThrewUs || nowUs - mThrewUs >= kThrewUs) mThrew.Clear();
+            return mThrew.ContainsKey(id);
         }
 
         // Save, travel, switch off (docs/340 §3 L2 save rule): every placeholder rebuilt in id order, no budget. Returns how

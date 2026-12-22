@@ -1,17 +1,17 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Item 1 is built (not run in game); items 2-6 have no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1-6 are built (not run in game).** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
 | # | Finding | Checked | Fix |
 |---|---|---|---|
 | 1 | MAJOR save flush loses a failed rebuild | holds | built, selftests and package compile green, not run in game |
-| 2 | MAJOR FcReattach leaves a broken record | holds | not built, design settled below |
-| 3 | alarms stripped before the record | holds | not built |
-| 4 | far take: throw after car and items | holds, wider | not built |
-| 5 | demote: throw after car and items | holds, wider | not built |
-| 6 | one catch for the whole T4 frame | holds | not built |
+| 2 | MAJOR FcReattach leaves a broken record | holds | built, selftests and package compile green, not run in game |
+| 3 | alarms stripped before the record | holds | built, selftests and package compile green, not run in game |
+| 4 | far take: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
+| 5 | demote: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
+| 6 | one catch for the whole T4 frame | holds | built, selftests and package compile green, not run in game |
 
 UnloadDesim.cs belongs to another agent (UdFade undo, UdReinstateLaterTick catch). Do not edit it. Ask which helper the undo
 exports before items 4 and 5: they need the same undo. No commit of that agent was found in the fold-*-1222 worktrees.
@@ -32,7 +32,7 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
 - A description with no home: UdReinstateLater ignores it and DsDecide answers "odd", so that save is not refused. Decide it.
 - Forget also drops the reserved car when there is no Sim (sFt4Car removed, nobody gets it). Same today in Ft4Wake.
 - Test: FarSimT4Test.cs Ops needs Lost; with Broken, Flush must call Lost once per id, before Forget, and serve later ids. Pin
-  in farsimt4/run.ts that Ft4Ops.Lost has both calls. Check for other IOps implementers (only the test one is known).
+  in farsimt4/run.ts that Ft4Ops.Lost has both calls. IOps implementers: Ft4Ops, FarSimT4Test.cs, FarSimBuffsTest.cs.
 
 ## 2. FarCareer.cs FcReattach / FcTick
 - Line 285 removes sFc, sFcDesc and sFcJob; 295 puts back sFc only. A throw in FcSettle or FcPayOut skips 303. The next FcTick
@@ -55,11 +55,18 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   ran, later ids are served, pay is called once. farcareer/run.ts pins the text of the pay, level and re-arm lines and has
   FC_MUT anchors: update both together.
 
+- As built: `FC.Reattach`, `FC.Each`, `FC.Guard`, `FC.Accrue` and `FC.PayDue` in FarCareerCore.cs. A pay still due when the record is
+  dropped, and a pay EA threw on, count FcLost and are logged (`unpaid=`); neither is retried.
+
 ## 3. FarCareer.cs FcTryDetach 215-224
 - Build `rec` (reads c.Performance) and store sFc, sFcDesc and sFcJob before the first alarm goes.
 - Storing alone is not enough: a throw half way leaves a record with some EA alarms still armed, so both EA and the model run the job. On
   a throw, reattach at once (AReleased). `FC.SetupNeeded` looks only at the end handle, so a partly stripped set whose end handle
   is still valid would not be completed: clear the rest first, then re-arm.
+
+- As built: `FC.Detach` (store, strip, then on a throw clear the rest and reattach). Not covered: `FcL1Strip` catches its own throw, so a
+  half-finished strip of the game-day, demotion or carpool alarms does not reach this undo (FarCareerL1.cs, other branch). A strip that
+  throws every time is tried again once a sim hour; the errors are counted and the log is capped.
 
 ## 4. FarTake.cs FxTakeForUnload 135-154
 - The catch returns Refused with the car, items and beds gone. UdHandOff then calls UdStart, which may let a living Sim walk off.
@@ -69,6 +76,13 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   exception logged. Registering the take first is worse: UhTick would then hold a take whose fade never started.
 - UdRestore treats what the inventory holds as fresh EA grants; check that it drops nothing of a Sim that was never rebuilt.
 
+- As built: `d4d9621d19` is merged and the catch calls `UdUndo` (alarm, opacity, items, car, claim). The far take keeps the car in `UhTake.Car`,
+  which `UdUndo` does not know, so the catch first puts it in `sUdCar`: it goes back to the Sim, or waits for the next Sim when the fade
+  alarm cannot be ended. The Sim is put in `sUdFading` first, so in that case the ceiling tries once more. A throw before the car step undoes
+  nothing; a take already registered answers Pending. The answer stays Refused, so the stub may still fade the Sim, whole again.
+- Not given back: bed ownership and the references DhScrub cleared (as in `UdUndo`). When the alarm cannot be ended, the moodlets of
+  `UhTake.Buffs` are not kept for the next Sim. A living Sim still has its own: FbTake only reads them.
+
 ## 5. FarSimT4.cs Ft4Demote 323-369
 - With a record, the catch calls Ft4Wake: the Sim still exists, so `Built` runs and Forget gives back car and moodlets. Items and
   beds do not come back, and the exception is not logged. Add UdRestore for a living Sim, and the log line.
@@ -77,12 +91,33 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
 - Wider b: a throw after s.Destroy() (357-360): CreatedSim is still set until EA's Dispose runs, so Ft4Wake counts it as built by
   another path and forgets it. The NPC then has no Sim and no claim, as in item 1. Use DsDoomed(d) and claim it there.
 
+- As built: `DemoteThrew` in FarSimT4Core.cs decides. No record yet: `Forget` (wider a). Record and the Sim stays: `Built` (car and moodlets
+  back), then `UdUndo` for the items; the Sim is put in `sUdFading` first, as in item 4. The exception is logged, capped.
+- Wider b, other than planned: no claim. When the Sim goes anyway (`DsDoomed`, or CreatedSim already changed) the record stays held, as after
+  a normal demote. Ending it would give the car to the Sim that is going, and EA parks or sells it then.
+- Not given back: bed ownership and the references DhScrub cleared (as in `UdUndo`).
+- The "P3 broken" line (`p.LotCurrent != d.LotHome`), confirmed and fixed 2026-12-22. EA's `Sim.Destroy` does not touch CreatedSim; `Sim.Dispose`
+  clears it, and that runs in the next script tick [verified, decompiled; V-631-10]. So the `Ft4Wake` right after `s.Destroy()` got true from
+  `HasSim`, and `Built` ended the record: no Sim, no claim, car on the Sim that goes. Fix: `IOps.Going` (`DsDoomed`), and `T4.Wake` keeps the
+  record while it is true. This also covers a flush or another wake in the same tick. The wake on that line is gone.
+- Changed by it: a Sim whose placeholder is not on its home lot is no longer meant to be rebuilt at once. It stays held and wakes like any other
+  (approach, alarm, story, save); `sFt4OffHome` still counts it and must be 0. That the line is ever reached is not seen in a log.
+- Open: a save in the very tick of a demote. The record is kept now, but the drain in DsBeforeSave waits only for Sims in `sDs`, so that save
+  may be refused by name where the Sim was lost without a word before [inferred, read].
+
 ## 6. FarSimT4.cs Ft4Frame 234-299
 - One try covers both loops, so an id that always throws stops every later wake and demote. Catch per id in the wake loop (247) and
   the park loop (283); Errors++ and a line capped by sFt4Lines / kFt4LogCap. Keep `near` as it is (one approach wake a second) and
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
+- As built 2026-12-22: both loops of `Ft4Frame` catch per id (`Ft4Threw`: Errors++, capped log). An id that threw rests up to 10 s real time
+  (`T4.Threw`, `T4.Skips`, `kThrewUs`), then it is tried again. A demote that threw while the Sim stays rests too; before, it was picked again
+  every frame and the `break` kept every other Sim from its demote.
+- While a held id rests, its frame wakes (approach, scope) wait too; the direct wakes (alarm, story, save) do not.
+- Open: `CreatePlaceholder` that answers null throws nothing, so that Sim is still picked every frame.
+
 ## Left
-Build 1 and 2 first, one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1-6 are done; one commit per topic. Not run by this lane, for the fold: directsave, savebarrier, belongings, deadrefs and playpick
+(they run mutants), the gate, mutation runs and a game run. The covering selftests: farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.
