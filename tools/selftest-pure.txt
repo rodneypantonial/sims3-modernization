@@ -777,3 +777,4 @@ tools/selftest/worldquitreset/run.ts PURE
 .claude/hooks/no-switch-off.ts TIMING
 tools/harness/detach.ts PURE
 tools/harness/hide-spawns.ts PURE
+tools/selftest/petstock/run.ts PURE
