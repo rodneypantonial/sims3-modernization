@@ -86,7 +86,9 @@ Undo at every point from step 2 to 8: end the body, put the references back, `Cr
 
 Zero or two records cannot happen: the one record never leaves its household and is never disposed. Hold a swapped part across `DsBuild` only. `DsBuild` can itself wait one tick after a failure [V], so other tasks may see the swapped part then [I]: the put-back must go inside its build callback for a failed try.
 
-Outfit default: copy another valid category first (Naked, then career). Only when none is valid: build one from the record's own skin tone, hair colours, age, gender and species, with EA's `Genetics` outfit code. Face shape is then lost, because it lives in the outfit [I].
+Outfit default (as built, replaces the Genetics idea): an own copy of an outfit of a resident with the same age, gender and species (builder `Clear`, `OutfitUtils.SetOutfit` without yield, `new SimOutfit(CacheOutfit(uniqueName))`), put into fresh `mOutfits`/`mMaternityOutfits` maps and `mDefaultOutfitKey`; the source Sim is never changed. Face and hair change (Rodney allows). No matching resident, or a key equal to the source's: refuse. `Genetics.MakeSim` is not used: it sleeps, is random and Human only.
+
+Body kept incomplete for want of the copy (as built): the first save asks for the copy and refuses; the next one puts items and car into the stash and car records, checks nothing is left on the body, drops it and runs the repair/recreate (`ClearNpcCore.ShortRepair`). Stash or car failure, carried/riding/holding, or no other selectable Sim: body kept, save refused.
 
 ## 5. When recreation fails too
 Default: record and links stay, parts put back, save refused; the text names the Sim and the copy.
@@ -199,3 +201,10 @@ Done: item 1 (8c95cef32b, the four source-shape checks: all moved harmlessly). I
 Open: item 5 (design section 4 text, PLAN.md line, registry rows 9622-9629, fix ledger rows, build registration `fixes.lostsim-recreate-1222`) and item 6 (run managed build with `TS3_REF_DIR=<main checkout>/game-copy/assemblies`, clearnpc, savebarrier, saveguard, householdexempt, unloaddesim, farcareer, farrhl1, check-docs-code; all passed on this code except as noted in the commit).
 Mutants for the merger (scope guard denies lanes): the `// mutant:` lines on Strict, CannotConfirm and Recreate in ClearNpcCore.cs.
 Inferred: EA work alarms re-armed by a dropped creation are covered by the strip; FailureObject and alarm behaviour of a dropped body in game.
+
+## Handoff 2026-12-22 (agent 8)
+
+Done: in-session repair of a short body (0031beb751); design section 4, PLAN.md line, fix ledger row, build `fixes.lostsim-recreate-1222`. Slots 9622-9629 are already reserved in the main checkout (`fixes-9622`, by lostsim-recreate).
+Open: final checks on the head (clearnpc and the managed build passed on the code; unloaddesim, farcareer, farrhl1, savebarrier, saveguard, householdexempt, check-docs-code not rerun), gate-check, mutants for the `// mutant:` lines on Strict, CannotConfirm, Recreate, ShortRepair in ClearNpcCore.cs.
+Stale lock: `docs/registry.md.lock` in the main checkout (pid 516 of a crashed `registry.ts reserve`, 2026-12-22 21:38 local); delete it by hand.
+Gap: a household whose only selectable Sim is the short one keeps the body and refuses every save (never without a selected Sim).
