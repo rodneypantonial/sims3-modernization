@@ -45,7 +45,7 @@ if (!body(born, 'static void CbWorldQuit(').includes('CslAlarmReset();')) fail('
 const snap = body(sb, 'static void SbSnapshot(');
 const net = snap.indexOf('CslAlarmBackRaw(true,');
 if (net < 0 || net > snap.indexOf('CbClock()') || net > snap.indexOf('CbSaveSnapTake()')) fail('SbSnapshot must put parked alarms back first');
-if (!/snapshot\(\);\s*uint r = 1;\s*try \{ r = write\(\); \}/.test(sb)) fail('SaveBarrierCore.Run: snapshot right before the write');
+if (!/snapshot\(\);\s*r = write\(\);/.test(sb)) fail('SaveBarrierCore.Run: snapshot right before the write');
 const backIf = body(csl, 'static int CslAlarmBackIf(');
 if (!backIf.includes('a.Mgr.UpdateAlarmTime(a.Handle, -kCslParkH, TimeUnit.Hours);') || !/if \(model && dtH > 0\)/.test(backIf)) fail('raw back = the exact inverse of the park (saved time), the model move only when model');
 if (!body(csl, 'static void CslAlarmBackRaw(').includes('CslAlarmBackIf(delegate(CslAl a) { return all || !a.Deferred; }, false, got)')) fail('raw back never moves an alarm (model false)');

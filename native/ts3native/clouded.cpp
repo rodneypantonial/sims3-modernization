@@ -659,7 +659,7 @@ static bool ClFileLine(const wchar_t* name, const char* line, bool add, DWORD ma
     DWORD n = 0;
     u8* p = ClReadAll(f, &n, err);
     if (*err) {
-        if (add) Log("clouded: ERROR %S not readable (error %lu): left as it is, line not added", name, *err);
+        if (add) Log("clouded: ERROR %S not readable (error %lu): left as it is, line not added", name, *err);  // log-path: ok name is a bare file name (callers pass literals)
         return false;
     }
     const bool has = p && ClLedgerHas((const char*)p, n, line);
