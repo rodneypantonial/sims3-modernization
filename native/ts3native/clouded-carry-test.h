@@ -127,6 +127,8 @@ static void TestClCarryWriter() {
     // the thunk's plan: not marked = EA's write; a failure after the pick (or no record) = EA's write and the save marked failed
     assert(ClCarryWritePlan(false, true, true, 0) == 1 && ClCarryWritePlan(true, false, true, 0) == 2 && ClCarryWritePlan(true, true, true, 0) == 0);
     assert(ClCarryWritePlan(true, true, false, 0) == 2 && ClCarryWritePlan(true, true, true, -5) == 2 && ClCarryWritePlan(false, false, false, -1) == 1);
+    // docs/1001 §10: EA's raw write failure (keys fine, ok = 0) is its own case (2), never our break (1); a key or fault break is ours
+    assert(ClCarryWriteEnd(true, true) == 0 && ClCarryWriteEnd(true, false) == 2 && ClCarryWriteEnd(false, true) == 1 && ClCarryWriteEnd(false, false) == 1);
     {   // ops 7 / 8 on a lot: old indexes, the group, the end mark; new indexes set by object or 0x7FFFFFFF (group), negatives refused
         ClCarryLot c;
         int idx[4] = {300, -1, 0, 0};

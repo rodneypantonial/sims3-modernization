@@ -193,6 +193,12 @@ static int ClCarryWritePlan(bool marked, bool prepared, bool emitOk, int patchRc
     if (!marked) return 1;
     return prepared && emitOk && patchRc == 0 ? 0 : 2;
 }
+// How a carried write (plan 0) ended (pure, TestClCarry; docs/1001 §10): 0 = written; 1 = OUR write broke (key handles differ or a
+// fault): the save is marked failed and g_clCarryBroken set, so op 18 allows the redo; 2 = EA's stream refused the raw record (its
+// own failure, most likely the disk): EA's flag already fails the save (ctx+0x14 &= ok), g_clCarryBroken stays 0 and there is no redo.
+// mutant: ["EA's raw write failure counted as our break", "return !keysOk ? 1 : rawOk ? 0 : 2;", "return !keysOk || !rawOk ? 1 : 0;"]
+// mutant: ["EA's raw write failure read as written", "return !keysOk ? 1 : rawOk ? 0 : 2;", "return !keysOk ? 1 : 0;"]
+static int ClCarryWriteEnd(bool keysOk, bool rawOk) { return !keysOk ? 1 : rawOk ? 0 : 2; }
 #ifndef CL_CARRY_PURE  // carry-records.cpp (tools/carry-records.ts) compiles only the pure part above
 // MonoMethod name (Mono 2.x layout: u16 flags, u16 iflags, u32 token, klass, signature, name at +0x10) equals want
 static bool ClCarryMethodIs(DWORD m, const char* want) {
@@ -220,6 +226,7 @@ struct ClCarryLot {  // ~32 KB + the record + n and key sized arrays
     u8* rec; DWORD size;
     int nKeys; DWORD* keys; u8* local;
     int *oldIdx, *newIdx, oldGroup, newGroup, newStack;
+    int rawLogged;  // EA's raw write failure is logged once per lot per save (the lot is freed at op 3)
     ClCarryTab tab;
 };
 static ClCarryLot* g_clCarryLot[CL_CARRY_MARKS];  // prepared this save (freed at op 3)
@@ -342,6 +349,7 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
     for (int i = 0; id && i < g_clCarryMarkN; i++) if (g_clCarryMark[i] == id) marked = ClFind(g_clSet, g_clSetN, id) >= 0;  // paged in after the pick: EA writes the live lot
     ClCarryLot* c = marked ? ClCarryGet(id) : NULL;
     bool emit = false, keysOk = false;
+    u8 ok = 0;  // EA's raw write of our record (1 = written)
     int rc = -1;
     if (c) {
         g_clCarryCur = c, c->newGroup = c->newStack = -1;
@@ -360,13 +368,19 @@ static void __fastcall ClCarryWrite(DWORD lot, DWORD, DWORD ctx, DWORD keytab, D
             }
             DWORD key[4] = {(DWORD)id, (DWORD)(id >> 32), 0x4D1A5589, 0};
             ((DWORD(__fastcall*)(DWORD, DWORD, DWORD*, DWORD))(uintptr_t)CL_CARRY_OPEN)(ctx, 0, key, 1);
-            const u8 ok = (u8)((DWORD(__cdecl*)(DWORD, const void*, DWORD))(uintptr_t)CL_CARRY_RAW)(CL_RD(ctx + 8), c->rec, c->size);
+            ok = (u8)((DWORD(__cdecl*)(DWORD, const void*, DWORD))(uintptr_t)CL_CARRY_RAW)(CL_RD(ctx + 8), c->rec, c->size);
             CL_RB(ctx + 0x14) &= ok;
             ((void(__fastcall*)(DWORD, DWORD))(uintptr_t)CL_CARRY_CLOSE)(ctx, 0);
         } __except (EXCEPTION_EXECUTE_HANDLER) { keysOk = false, CL_RB(ctx + 0x14) = 0; }
-        Log("%s clouded: carry write lot=0x%016I64X objects=%d keys=%d bytes=%lu%s", keysOk ? "OK  " : "FAIL", id, c->tab.n, c->nKeys, c->size,
-            keysOk ? "" : " (key handles differ or a fault: save marked failed)");
-        if (!keysOk) CL_RB(ctx + 0x14) = 0, g_clCarryBroken = 1;
+        const int end = ClCarryWriteEnd(keysOk, ok != 0);
+        if (end == 2) {  // EA's own failure: not our break (no g_clCarryBroken, no redo); the line explains the failed save
+            if (!c->rawLogged)
+                c->rawLogged = 1, Log("FAIL clouded: carry: raw write failed (EA stream) lot=0x%016I64X ok=%d objects=%d keys=%d bytes=%lu: EA's "
+                                      "own failure, save marked failed by EA, no carry redo", id, ok, c->tab.n, c->nKeys, c->size);
+        } else
+            Log("%s clouded: carry write lot=0x%016I64X ok=%d objects=%d keys=%d bytes=%lu%s", end == 0 ? "OK  " : "FAIL", id, ok, c->tab.n, c->nKeys,
+                c->size, end == 0 ? "" : " (key handles differ or a fault: save marked failed)");
+        if (end == 1) CL_RB(ctx + 0x14) = 0, g_clCarryBroken = 1;
         return;
     }
     ((Orig)(uintptr_t)CL_RD(CL_RD(lot) + 0x28))(lot, 0, ctx, keytab, ioset);

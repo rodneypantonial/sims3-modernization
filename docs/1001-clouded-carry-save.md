@@ -227,7 +227,8 @@ the failed carried write and 0 after the reset; two native mutants recorded as m
 **Pre-mortem.**
 - Our carry write failed but the flag was not set: the record's raw write returning failure (`CL_RB(ctx + 0x14) &= ok`) does not set
   `g_clCarryBroken`. Such a save is now not redone (EA's error, old save kept), and the next save may carry again. Safe direction (no
-  `.backup` risk); open for the Alienware whether that path should count as ours (it is most likely the disk, where a redo fails too).
+  `.backup` risk). Answered by the Alienware (2026-12-22): that path is EA's own failure, not ours; it keeps the flag at 0 and gets its
+  own log line (§10.1).
 - Our write broke and the redo's own copy then fails: `.backup` can still be replaced by the partial save in that one case. Accepted
   by the finding's fix (the window is now only our own break); the CarryFailTest=2 queue (e) proves the old save stays.
 - Queue (e) with `CarryFailTest=1` ("the retry must succeed") on a native without op 18 now gets no retry and FAILs: run it only on a
@@ -243,3 +244,36 @@ overload with `out broke` read before `CarryReset`), `clouded-carry.inl` (+6: op
 the copy-only refusal (`carried = 0`) and `RedoWrite` unchanged; `CarryOn` still off during the redo (`sCarryRedo`). `cscdiff` 0
 head-only errors.
 
+### 10.1 EA's raw write failure has its own line (2026-12-22, lane V2, not built, NOT RUN)
+
+Same branch, native [not compiled] (no MSVC here). Alienware review of 2026-12-22 (PR #3 comment 7954082504), two items:
+(a) `ClCarryWrite` logged `OK   clouded: carry write` even when EA's stream refused our record (`ok` = 0), so a failed save showed an
+OK line; (b) their answer to the §10 pre-mortem: a failed raw write (EA's stream write of our record, `CL_RB(ctx + 0x14) &= ok`) is
+EA's own failure, so `g_clCarryBroken` stays 0 (no redo) and the case is logged as its own line.
+
+**Rule** (`ClCarryWriteEnd(keysOk, rawOk)`, pure, in the part `carry-records.cpp` also compiles): 0 = written, 1 = our break (key
+handles differ or a fault: save marked failed, `g_clCarryBroken` = 1, op 18 allows the redo), 2 = EA's stream refused the raw record
+(EA's flag already fails the save; `g_clCarryBroken` untouched). A fault after the raw write still counts as ours (1), as before.
+
+**Lines.** 0 and 1 keep the old line with `ok=` added after the lot id (`OK   clouded: carry write lot=0x... ok=1 objects=...` /
+`FAIL clouded: carry write lot=0x... ok=<0|1> ...`), so `carry-diff.ts`' `CARRY_OK` / `CARRY_FAIL` patterns still match. 2 logs
+`FAIL clouded: carry: raw write failed (EA stream) lot=0x... ok=0 objects= keys= bytes=: EA's own failure, save marked failed by EA,
+no carry redo`, once per lot per save (`ClCarryLot.rawLogged`; the lot is freed at op 3, the save's end). It matches neither pattern:
+the lot is not in carry-diff's carried list, and the managed `native=ea` refusal line (§10) follows for the same save.
+
+**Tests.** `clouded-carry-test.h` `TestClCarryWriter`: one assert line over the four (keysOk, rawOk) pairs. Two `// mutant:` markers on
+`ClCarryWriteEnd` (raw failure counted as our break; raw failure read as written). [not run with MSVC]; the function and the assert line
+were compiled alone with g++ here: base passes, both mutants killed. The write path itself calls EA addresses and has no offline test.
+
+**Pre-mortem.**
+- A disk that refuses every write: each save fails with EA's error and the old save stays; carry is tried again next save and logs the
+  raw line again (once per lot per save, not per write attempt). No redo, so no `.backup` risk.
+- A raw write that reports failure but wrote the record: EA's flag fails the save anyway (unchanged); only the line text differs.
+- A tool that counts `FAIL clouded: carry write` to judge a run would no longer see this case: none does besides `carry-diff.ts`
+  (checked by grep), which only needs the carried lots, and this lot is not carried.
+- `rawLogged` read on a lot that was freed: impossible, `c` comes from `ClCarryGet` in this same call.
+
+**Static review.** Diff read against aee48918f: `clouded-carry.inl` (`ClCarryWriteEnd` + 2 markers; `ClCarryLot.rawLogged`; `ok`
+hoisted out of the `__try` so the line can show it; the flag set only on end 1), `clouded-carry-test.h` (+2 lines). No new switch,
+wait, loop or counter; carry stays off by default; household, selected and unknown-scope lots never carried (unchanged); nothing of
+ours in the save.
