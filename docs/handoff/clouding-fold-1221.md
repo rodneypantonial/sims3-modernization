@@ -474,3 +474,10 @@ Next, in order:
 4. `ts3-rule-reviewer` on the final head, changes since `83fe99dff8`; `VERDICT: PASS sha=<head>`.
 5. Fast-forward local master; compare `.claude/main-uncommitted-1222.patch` (main checkout) with its current diff first, discard nothing outside the patch or fold. Push master and this branch to `dev` only (fetch `dev` master `c24905ed40` and merge it, no force).
 6. Then merge `bugfix/usage-cap-100-1222` (`2afd3154f2`); run the checks its files need. Do not merge lostsim-repair, save-audit-fixes, save-audit-small. No PR #3 post.
+
+## Leg 29: auto repin REFUSED, nothing written
+
+- `repin --auto cfold1222f-steam167` ended `REFUSED: 4 failure(s), no queue written` (exit code 0 despite that). Log `probe-out-repin-auto.log`.
+- Failures: `slide-allon-pond` and `registry-compare-pond` (require regex `atlas:rebase Rd registry census` matches no format in the pinned build); `recskip-rec2-pickold` 2 rows (pin `game-copy/ts3native.asi.recskip-reconcile2-1220-ea169` not reachable from this worktree).
+- 129 untracked files left in the worktree (likely repin temp files, not checked, not committed).
+- Next: fix or keepPin those jobs, rerun the repin once, then Leg 28 steps 2 to 6.
