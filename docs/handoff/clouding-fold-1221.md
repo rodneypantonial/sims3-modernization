@@ -165,13 +165,13 @@ Verify each finding before fixing it. Order: A, S, then R. One logical commit pe
 
 First list (rule review):
 - A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: FIXED 2026-12-22 (commit "Save refuses when a removed Sim is missing"): a household member still fading, doomed, not made, or whose claim or make throws is named and the game save is refused with the NPC notice; not run in game.
-- A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: open.
+- A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: FIXED, merged 2026-12-22 from bugfix/fold-safetycopy-1222 (docs/handoff/fold-safetycopy-1222.md); not run in game.
 - A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: open.
 - A4 PkgLock text: confirmed, Rodney 2026-12-22, "Keep them as recommended", Mode=1 stays on; the forced EA test is still not run. Status: open.
 - A5 `StackGuardKB=128` marked "Not run in game yet": find a run or name the test. Status: open.
 
 Save/load review:
-- S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: open.
+- S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: FIXED, merged 2026-12-22 from bugfix/fold-safetycopy-1222 (docs/handoff/fold-safetycopy-1222.md); not run in game.
 - S2 MAJOR DesimSave.cs:170: if the check throws, an NPC we removed counts as household scope, SaveMake skips it, Left stays 0, the save goes on without its Sim. DvRecheck does the same after dropping the alarm. Fix: a separate "unreadable" result that refuses game saves. Status: FIXED, same commit: kRsUnsure (cannot be read, or its fade cannot be ended; also when IsPlayerDesc itself would swallow the throw) refuses the game save; DvRecheck keeps the alarm, refuses and shows the notice. Travel and town move are still written. Pre-mortem: a description that stays unreadable refuses every game save, on purpose; the log line "unsure=" and the name in the notice show it. Not run in game.
 - S3 MAJOR only with RecordSkip on (default 0) native/ts3native/clouded-recskip-ops.inl:194,217: a failed page-in logs "records are missing from this save", no lot is judged, nothing refuses; CloudedRecSkip.cs:48 swallows throws. Fix: every lot left in g_rkOut is reported short; a throw refuses. Status: open.
 - S4 minor clouded-recskip.inl:185: a record we paged out after reconcile counts as removed by play. Test g_rkOut first. Status: open.
@@ -212,4 +212,56 @@ What leg 19 found. It stopped at its token limit: NO code changed, nothing built
 - A3: the source comments (Instantiator.cs:322-332, docs/346, 350, 358) say what each switch does. kFarHoldShadow, kFarObjShadow, kFarObjLotShadow and kFarObjPulseProbe are marked as diagnostics there, so "off on purpose". For kFarHold, kFarObj, kFarObjLight, kFarObjLot, kFarObjApply and kFarObjFire the comments give no reason for off; the docs were not read. `BesideSkip` and `Sidecar` were not looked at beyond the ini line ts3native.ini:3193.
 - A5: a C-stack headroom check before a fresh interpreter activation (interpdepth.cpp, docs/873 sec. 9). A repro handler exists (StackGuardReproHandlers.cs, tools/harness/repros.json); whether a run exists was not checked.
 
-A1 + S2 are done (2026-12-22); R2 and R3 were not started. Next: a fresh agent does R2 + R3, then S1 + A2, S3, R1, then A3-A5, N1 and the minors.
+### Rodney's decision on a Sim that stays unreadable (2026-12-22)
+
+"If they are not household sims, we can just clear them from the save and treat them as dead."
+
+The coordinator's reading of it, approved to build as its own commit, after R2 and R3:
+- Only a removed NON-household Sim that stays unreadable or cannot be rebuilt, and only after a bounded number of real retries (one passing error is not enough). It is cleared from the save and treated as dead, preferably through EA's own death or removal path, so nothing dangles in family tree, relationships, jobs, households or lot ownership. One notice with the name; the reason goes into the log.
+- Household and selected Sims, and Sims whose household cannot be read (unknown scope counts as household, docs/1024), are never cleared: the save stays refused.
+- The safety copy of the old save must have succeeded before anything is cleared.
+- Selftests: passing error, permanent NPC failure, household, selected, unknown scope, copy failed.
+- If EA has no safe removal for a Sim without a body: do not improvise, report it.
+Status: open, NOT built.
+
+### Rodney's rule for household Sims in the same case (2026-12-22)
+
+"For household sims, we can repair them or reset them to a saveable one"
+
+An approved exception for this case only; it replaces "the save stays refused" above as the first answer. For a removed household, selected or unknown-scope Sim that stays unreadable after the bounded retries, in this order:
+1. Repair: rebuild the body from its surviving SimDescription with the stashed state and items.
+2. Reset: a fresh body from the same SimDescription at its home lot through EA's own instantiate and reset path. Identity, family, relationships, skills, traits, job and money stay. Stashed items go back into its inventory, or the family inventory if that fails. Only passing state (moods, queue, position) may be lost.
+3. Both fail: the save stays refused. A household Sim is never cleared and never treated as dead.
+The safety copy of the old save must have succeeded first. One notice with the name and what was reset. Selftests: repair works, reset works, items land in the inventory or the family inventory, both fail = refused.
+Status: open, NOT built.
+
+Existing code to build on [read]:
+- DsHouseholdSave(true) already makes a missing member of the active household: Instantiate(home entry point), then SetObjectToReset, as EA's Household.PrepareToBecomeActiveHousehold does (that claim is in the comment above sDsHhUs, not re-read here). Items and car come back in the Instantiate hook (PosHook: UdRestore, UdCarBack). So "repair" is mostly this call with retries.
+- It handles only claims of the active household. An unknown-scope Sim gets kRsUnsure from DsDecide and is made by nobody: that is the gap.
+- UdRestore swallows its exceptions, and StashBook.Back removes the record first: a throw halfway forgets the rest of the items (they stay in the family inventory, not lost). Items that find no room go back to the family inventory.
+- If the home cannot be read (DsHome throws) there is no place for a reset body: that is case 3, unless the next agent finds an EA fallback.
+
+What blocks a save today [read in DesimSave.cs, DirectSave.cs, CloudedSaveBarrier.cs; not run in game]:
+- Every game save asks again (DsBeforeSave, DsDecide), so a passing error heals at the next save, and a Sim that EA or DrTick makes again ends its claim (DsBuilt). A lasting error refuses every game save of this session, Save As included as far as read (it comes through the same barrier; its kind string was not followed).
+- It does not outlive the session: a world load clears the claims (DsReset), and the last good file still holds the Sim. The player loses the play since that save.
+- Travel, a town move that cannot be stopped and the travel hold are still written. No in-game way out exists today for a household or unknown-scope Sim except those and going back to the last save; the rule above is meant to add one.
+
+Design notes for the build:
+- kRsUnsure covers three cases that need separate answers: scope cannot be read (never cleared); scope reads as NPC but a later read throws (may be cleared); scope reads as NPC and our fade cannot be ended (may be cleared). DsDecide has to say which one: today DsScope and the other reads share one catch. Also n.Lost with kRsYes (three makes failed).
+- Take the scope again right before the clear, with DsScope plus the selected-Sim test; a throw there is unknown scope. Scope noted when we removed the Sim is not enough, the household can change.
+- Count failures per id over separate save attempts, not the three tries inside one SaveMake; reset the count on any good read and in DsReset.
+- Order problem: the safety copy is made in native SaveInfoHook (SgKeepWrite, inside the write), after DsBeforeSave has already decided. The clear needs a confirmed copy BEFORE it, so the copy must be made or confirmed earlier; "armed" is not "made".
+- EA's removal path was NOT looked up. Start with what EA's decompiled SimDescription.Dispose and Household.Remove do for a description with CreatedSim null, and who clears genealogy, relationships, occupation and lot ownership. No claim about it is made here.
+
+### R2 and R3: checked, design ready, NOT coded (token limit)
+
+- R2 is real [read]. UdFade: DsNote, DhScrub, UdKeepState (items to the family inventory), UdCarOff, then SetObjectToReset and FadeOut under one empty catch.
+  - On a throw: log, then undo while the Sim is alive: items back with sUdStash.Back and placing = null (UdRestore would destroy a same-type starter copy, which here is the Sim's own), car back with UdCarBack, and end the claim in sDs, else the next save destroys this Sim as "still fading". Check first in EA's FadeOut whether its destroy alarm can already be set when it throws: an undo with that alarm live loses the items again.
+  - Beds (RelinquishOwnership) are not remembered, so they cannot be given back today.
+  - Ceiling for `if (w.Fade) { if (alive) continue; ...` in UdTick: count in sim-minutes, not real time. EA's alarm is one sim-minute and stands still in pause, buy mode and CAS. Past it: log, same undo, drop the walker; the next ClearArea pass then tries again.
+  - UdFade has six call sites (UnloadDesim 2, CloudedFrozenPageOut, CloudedHousehold, CloudedIdentityUrn, CloudedRecloud); desimrefs/run.ts pins that count, and unloaddesim/run.ts pins the `w.Fade = true; UdFade(s);` line and the car order.
+- R3 is real [read]. UdReinstateLaterTick has no catch per entry, and its caller clears sUdRsLater on a throw. DrTick (DrOn) already does it right: catch per entry, "one bad entry never stops the others". Do the same: catch inside the loop, log, keep the entry for the next pass, bounded by kRetMaxTries per id, and remove the Clear() at the caller. UdRsMake can clear the list (world quit), so re-check the index after it.
+
+Merged 2026-12-22: bugfix/fold-safetycopy-1222 @825b0c360b (S1 + A2). Only this file conflicted; CloudedSaveBarrier.cs was not touched by either side's conflict. Checks on the merge: selftests unloaddesim, saveguard, savebarrier, directsave and deadrefs, native selftest-only, ts3fixes package compile, hook-sites --check, all green. No full selftest, gate or game run.
+
+A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors.

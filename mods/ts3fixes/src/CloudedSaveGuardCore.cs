@@ -197,6 +197,14 @@ namespace Ts3Fixes
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";
+        // A save that needs the full copy is refused when the copy fails (Rodney 2026-12-20 for RecordSkip, docs/370 sec. 57.10; every save since
+        // 2026-12-22). strict = native was told to fail the info step itself after a failed copy (res -1). Not a save EA cannot refuse (Written),
+        // and not an unarmed copy (the old save may be deleted already: Save As over a name, Passport): those are written and warned (KeepWarned).
+        // write 0 = the game did write: an older native ignores strict, or (result 0) another mod displaced our save hook. Never told as refused.
+        // A refusal changes no save data: no household exemption needed.
+        public static bool KeepRefused(bool strict, int armed, int res, uint write) { return strict && armed == 1 && res == -1 && write != 0; }
+        public static bool KeepWarned(int armed, int res, uint write) { return write == 0 && (armed != 1 || res == -1 || res == 0); }
+        public const string kKeepRefused = "The full copy of your save could not be made, so the save was not written. Your last save is untouched. Free some disk space and save again, or use Save As with a new name.";
         // native's answer to a copy (ClIcCarry op 13): 1 copied, 2 no old save of that name (Save As), -1 failed, 0 not reached
         public static string KeepResult(int armed, int res)
         {

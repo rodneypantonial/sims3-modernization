@@ -398,7 +398,8 @@ static const char* ClCarryInstall() {
 static int UdSavePeak(bool start);  // userdiag.cpp
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
-    if (op == 12 || op == 13) return SwKeep(op == 12);  // savewrite.cpp: the save guard's full copy of the old save, with CarrySave off too
+    if (op == 12 || op == 13) return SwKeep(op == 12, op == 12 && id == 1);
+    if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

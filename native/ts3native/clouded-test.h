@@ -878,8 +878,8 @@ static void TestClouded() {
                 g_saveGameOrig = [](void*, void*, void* d, int travelSave, int) -> DWORD {
                     assert(d == desc);
                     memset(pg, 0, 0x1000);
-                    if (!skipInfo) SaveInfoHook(NULL, NULL, pg, 0, travelSave);
-                    if (put && to) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
+                    const DWORD ir = skipInfo ? 0 : SaveInfoHook(NULL, NULL, pg, 0, travelSave);
+                    if (put && to && ir != SW_KEEP_REFUSED) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
                     memset(pg, 0, 0x1000);
                     return gameR;
                 };
@@ -963,6 +963,24 @@ static void TestClouded() {
                     SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
                     SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
                     RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name
+                    {   // strict arm: a failed copy refuses the save before the write; strict off writes as before
+                        wchar_t xd[MAX_PATH];
+                        _snwprintf_s(xd, MAX_PATH, _TRUNCATE, L"%s\\x.dat", sv);
+                        auto oldIs = [&](const char* want) { DWORD ln = 0; u8* q = ClReadAll(kn, &ln); const bool ok = q && ln == strlen(want) && !memcmp(q, want, ln); free(q); return ok; };
+                        assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && ClWriteAll(xd, "x", 1));
+                        to = kn, put = "new save";
+                        const int ref0 = g_swKeepRefused;
+                        HANDLE lk2 = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // another file of the old save cannot be read: the copy fails
+                        assert(lk2 != INVALID_HANDLE_VALUE);
+                        SwKeep(true, true), save(0, 0), assert(SwKeep(false) == -1 && g_swKeepRefused == ref0 + 1 && !g_swKeepStrict && oldIs("old save") && copies() == 0);  // strict: refused, counted, the old save untouched
+                        SwKeep(true, true), save(0, 0), assert(g_swKeepRefused == ref0 + 2 && oldIs("old save"));  // the next save tries again, refused again
+                        SwKeep(true, false), save(0, 0), assert(SwKeep(false) == -1 && g_swKeepRefused == ref0 + 2 && oldIs("new save"));  // strict off (travel, town move): not refused, written
+                        assert(ClWriteAll(kn, "old save", 8)), CloseHandle(lk2);
+                        SwKeep(true, true), save(0, 0), assert(SwKeep(false) == 1 && g_swKeepRefused == ref0 + 2 && copies() == 1 && oldIs("new save"));  // the copy works: written, not refused
+                        assert(ClWriteAll(kn, "old save", 8));
+                        SwKeep(true, true), infoR = 4, save(0, 0), infoR = 0, assert(g_swKeepRefused == ref0 + 2);  // an info step that failed itself is not our refusal
+                        RemoveTree(sv), put = NULL;
+                    }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
                     assert(SwKeepCopy(kn, t0) == 1 && copies() == 1);  // a copy of the same second is kept as it is, never written over or removed
