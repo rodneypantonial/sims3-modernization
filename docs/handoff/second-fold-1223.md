@@ -35,3 +35,23 @@ Repro notes for those queues: they skip Edit Town; gen-moved=1 means rerun; read
 4. `selftest-trace.ts --stale`, full TIMING selftest, mutants, gate, rule review, land.
 5. `agent-merge.cjs finish <branch>` for each folded branch after landing; not run here.
 6. Then lostsim-recreate, trip-hold.
+
+## Leg 2 (2026-12-23)
+
+Merged, one merge commit each: cost-lines 7cb6fa551, carry-redo 4e8e4784a, save-merge-tokens 4c1c64f65 (10 CRLF lines restored), token-prune b714d87f6, hh-lint-noise d3651a943, crowdport-elevator-hh 6b35011de. No head had moved. elevskiphh left off; no switch changed. Duet `probe-out/mutation` records were left out of git (pre-commit refuses them).
+
+Resolutions to review:
+- CloudedSaveBarrier.SbRunTwice: a redo now needs BOTH guards: native says our carry write broke (carry-redo) and neither backup nor copy step was entered (save-audit fixes). Core tests and source pins follow.
+- CloudedBorn.CbWorldQuit: lot-type pending log moved above TkpWorldQuit (token-prune pin needs TkpWorldQuit right before RcWorldQuit).
+- tokenprune/run.ts reads sources with LF. PLAN.md, docs/370, docs/1024, docs/index.md: both sides.
+
+Build: secfold1223b-steam167 (0.36.374), asi, ini, ts3fixes, ts3agent rebuilt, refs-resolve-check 0 unresolved, native build ok. EA 1.69 not built: no `game-copy/assemblies-ea169`. Register log: build/secfold1223b/register.log (check its refusals before arming any queue).
+
+Open: ts3fixes row added by hand if missing below; triage catalog: no entries (no folded branch fixes an observed game-check failure); selftest-trace --stale, changed-scope selftest, source-pin review of leg 1's 5 updates, mutant count: see the next section or not done.
+
+### Leg 2 stopped here (context cap)
+
+- ts3fixes row added; all four secfold1223b files pass `builds.ts check`.
+- Auto repin REFUSED, no queue written: `atlas-lazyslide-pond-1204.json` and `-rerun1-1204.json` fail dry-run (preflight: the atlas.log require for "Rd registry census" matches no format in the pinned build). No queue pins secfold1223b, the save-audit queues included (still on secfold1223). Fix or archive those two, then `node tools/harness/repin.ts --auto secfold1223b-steam167`.
+- NOT done: selftest-trace --stale, changed-scope selftest (`node tools/selftest-all.ts --base c137df00a5 --defer-timing`; only the cloudedcarry, crowdport, tokenprune and costlines selftests ran, all pass after the fixes), triage-diff / triage-pack --self-check, review of leg 1's 5 pin updates (commit be3866a0e8), mutant count and estimate, ts3agent compile is OK but nothing run.
+- No background run is left alive.
