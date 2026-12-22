@@ -84,6 +84,7 @@ namespace Ts3Fixes
         }
         static int LgTakeExcl(Sim s, SimDescription d) { int x = FsExcl(s); return x != FM.XNone ? x : LgClubExcl(d); }
 
+        static bool sLgClubLogged;
         static void LgFrame(long now)
         {
             sLgFrame++;
@@ -98,9 +99,13 @@ namespace Ts3Fixes
                 int hour = (int)SimClock.HoursPassedOfDay;
                 if (hour != sLgHour)
                 {
-                    if (club) LgClubScan();
-                    if (sLgHour >= 0) DiagLine(sLg.Line("hour"));
-                    sLgHour = hour;
+                    bool first = sLgHour < 0;
+                    sLgHour = hour;   // before the scan: one that throws is tried again next hour, not every frame
+                    if (club)
+                        try { LgClubScan(); }
+                        catch (ResetException) { throw; }
+                        catch (Exception x) { sLg.K[LivenessCore.Errors]++; if (!sLgClubLogged) { sLgClubLogged = true; DiagLine("liveness: club scan threw " + x.GetType().Name + ": " + x.Message); } }
+                    if (!first) DiagLine(sLg.Line("hour"));
                 }
                 if (sLgFrame % 10 != 0 || sFs == null || sFsViewers.Count == 0 || !sLg.BudgetOk(sLgFrame)) return;
                 if (ev && EcTick(now)) return;   // a festival in view before the floor (EventCrowd.cs)
