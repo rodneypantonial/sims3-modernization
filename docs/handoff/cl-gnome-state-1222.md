@@ -26,3 +26,9 @@ Branch `bugfix/cl-gnome-state-1222` from 799ebf9a3f. NOT BUILT, NOT RUN in game.
 1. After the clouding fold: `node tools/selftest-all.ts` and the gate on this branch.
 2. Build and register ts3fixes (`--lineage cl-recloud-keepnear`), rerun mv only; expect `state=equal` on this lot. No rerun queue is written: it needs the build name.
 3. `propagate.ts add` not run. The fix needs a fold: no queued branch has it.
+
+## Second session (2026-12-22): built, queue written, NOT gated
+- Package `ts3fixes.package.cl-gnome-state-1222-steam167` built from 8b7bebe37f, in game-copy and registered (sha256 02f3051b8459...). The worktree now has a `game-copy` junction: remove it only with cleanup.ts or worktree-clean.ts.
+- Queue `tools/harness/queues/clouded-sweep-mv-gnome-1222.json` (mv only): dry run exit 0, 31 ok. test-audit `--at start` output was not seen.
+- `builds.ts add` stamped lineage cl-recloud-keepnear, so test-audit calls the rerun2 and rerun3 queues superseded on this branch. They must not be repinned here: rerun3 belongs to bugfix/cl-recloud-keepnear-1220.
+- Not run: selftest-all, gate-check. Next: consider merging bugfix/cl-recloud-keepnear-1220 @892cf31310 (it fixes the rerun3 regexCases audit row), then `node tools/selftest-all.ts`, then the main checkout's gate-check with `--base bugfix/rc1219d-fpidle-1219` (the base of this line; plain master compares 2072 files), then the chain.
