@@ -427,3 +427,10 @@ Still to do:
 - Builds ts3fixes, ts3native, ts3agent; register (lineage `integration`); refs-resolve-check with `--game` at the main checkout's `game-copy/assemblies`.
 - Fix ledger rows for 1a and 1b.
 - Re-review, full selftest, mutants, gate.
+
+### Leg 25 build step (2026-12-22)
+
+- Fixed: op 17 selftest asked after `copies()` had removed the copy; `SwKeepThere` unguarded in the retail build (C4505). Native version 0.36.373-cfold1222d.
+- Native selftest passes end to end (stall watch included); retail flavour builds, map has no `ClCarryImpl` or `SwKeepThere`.
+- Travel save throw, freeze left on: kept. All three `SaveTravel` calls in `GameStates` sit in `catch (Exception)` and the trip goes on to the world quit, which resets the freeze; thawing would let clouding run during teardown. `SaveGame` counts as travel only while worlds are changing (by reading; that no such path stays in the world is inferred).
+- Not done: `// mutant:` lines of 9115190e26..HEAD not run here; no queue repinned (`builds.ts add`, not `register`); re-review, full selftest, mutants, gate.
