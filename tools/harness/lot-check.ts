@@ -166,6 +166,9 @@ if (process.argv[1]?.endsWith('lot-check.ts') && process.argv[2] === '--self-tes
   assert.equal(judge('lot_census', { label: 'h', show: '^Harvest' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Bed: 1 }), st).result, 'lot_census h objects=21 ^Harvest: HarvestPlant=6,HarvestPlantFrostable=14');
   assert.equal(judge('save_lot', { label: 'h2', show: '^Harvest' }, c({ Bed: 1 }), st).result, 'save_lot h2 objects=1 ^Harvest: none');
   assert.equal(judge('lot_census', { same: 'h' }, c({ Bed: 1, SoilAutoPlant: 20 }), st).error, 'lot_census same=NO objects=21 of 21 more=1: fewer HarvestPlant 6->0, HarvestPlantFrostable 14->0; more SoilAutoPlant 0->20');
+  // rerun10 of save-matrix-recloud-slot, 694 objects: the real FAIL line; the names that grew are taken from the vanilla control (rerun10 did not print them); the same swap in the class check (save_lot, no fold) also fails
+  judge('lot_census', { label: 'r10' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Other: 674 }), st); judge('save_lot', { label: 'r10' }, c({ HarvestPlant: 6, HarvestPlantFrostable: 14, Other: 674 }), st);
+  for (const cmd of ['lot_census', 'save_lot']) assert.equal(judge(cmd, { same: 'r10' }, c({ "Big Ol' Tree": 6, 'Ground Vines': 14, Other: 674 }), st).error, `${cmd} same=NO objects=694 of 694 more=2: fewer HarvestPlant 6->0, HarvestPlantFrostable 14->0; more Big Ol' Tree 0->6, Ground Vines 0->14`);
   const fold = "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$";
   assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 14 }), st).ok, true, 'EA class change, same plant count');
   assert.equal(judge('lot_census', { same: 'h', fold }, c({ Bed: 1, "Big Ol' Tree": 6, 'Ground Vines': 13 }), st).error, "lot_census same=NO objects=20 of 21 more=0: fewer <folded> 20->19, total 21->20", 'a real plant loss still fails');
