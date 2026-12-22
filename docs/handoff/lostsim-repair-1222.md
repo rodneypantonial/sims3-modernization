@@ -20,3 +20,22 @@ Causes of a failed rebuild (`DsMake`, DesimSave.cs), each needing its repair, on
 ## Open
 - [inferred] `GameStates.IsNewGame` true at world load; `played: add 1` accepted by native (parser takes any u64; not tried).
 - Effect of point 1: towns started before this build never lose a Sim.
+
+## Agent 2 (2026-12-22): read only, no code changed
+
+### Point 1: where the played set and mark live
+- Sidecar only: `<Documents>\Electronic Arts\The Sims 3\ts3native\played\<key>.txt` (`native/ts3native/played.cpp`). Nothing of ours goes into the save. No move needed.
+- Missing or unreadable file: empty set, no mark 1, "history unreadable", never removed. OK.
+- **Gap, build first: a stale file reads as complete.** A session without the mod (or [UserDiag] off), or another town saved under the same name by an unmodded game, keeps mark 1 but lacks households. The trace check covers only part. Also unsafe: `PlParse` skipping a bad line, or a full set (kPlMax) dropping an add, still leaves mark 1.
+- Fix designed: a save seal, mirroring the `stone` lines. Native: `played: seal <n>` (stored as `# seal <n>`, replaced each time) and `played: sealis <n>`; `PlStoneOf` can take the prefix. Drop id 1 from the set on a bad line or a full set. Managed: seal = SimClock current ticks, sent after a successful non-travel save (`CloudedBorn.cs` line 1920, `if (r == 0 && !travel)`, after `PlayedSyncKey()`), only while `sPlayedComplete`. At load of a town that is not new: complete needs mark 1 AND `sealis(now)`. A stale set is then never sealed again, so it stays incomplete. Every mismatch errs to "never remove". [inferred, not run] the clock at world load equals the clock at the save.
+- `SaveGameHook` exists only when `sCbSaveHooked` (CloudedBorn.cs 408); without it no seal, so never remove. Safe.
+
+### Point 2: facts read in the decompiled code
+- (a) `Instantiate` returns `CreatedSim` when not null [verified]. `Sim.Dispose` sets `mSimDescription.CreatedSim = null` unconditionally [verified], so a LATE Dispose of the old body would unlink the new one. Repair: only when `DsDoomed(d)`, `Simulator.Sleep(0)` first, then `d.CreatedSim = null` if still doomed; check `DsHasSim` after. The setter assigns before `Household.OnMemberChanged` [verified]: on a throw, put the old reference back.
+- (b) `Sim.OnStartup` (Sim.cs ~52998): visible category None (or a transform buff) and `GetOutfit(category, index)` null or invalid: `CreatedSim = null; Destroy()` [verified]. Repair: `d.Instantiate(at, key)` with the key of another valid outfit (Everyday first, not Supernatural, not the default key). Passing a non-default key leaves `mDefaultOutfitKey` alone [verified].
+- (c) Spot: `Service.GetPositionNearLotCorners(lot)` of the own home if in the world, else the active home; never a `CbOut` lot.
+- (d) `OnCreation` calls `CareerManager.OnLoadFixup()` then `SimDescription.AssignSchool()` [verified]. `Career.OnLoadFixup` indexes `SharedData.CareerLevels[branch][level]` unchecked [verified], so it can throw inside `OnCreation`. NOT yet confirmed that a throwing `OnCreation` fails the rebuild: read `GameObject.cs` ~6161 (the caller's try/catch) and `ScriptProxy.cs`, and `GlobalFunctions.GetInitializedScriptObject` / `CheckForFailure`. If it does not, leave (d) out.
+- Placement: inside `DsMake` (DesimSave.cs 264), after the normal try fails, so both the NPC path (SaveMake success path drops the far record and sets `r.Old`) and `HhbSave` get them. After a repair: `SetObjectToReset()`. `CnReal` must not count a try blocked by a stale body as real (it already does not).
+
+## Left
+Seal (with native build and test), repairs a, b, c, d, their switch, selftests and mutants (incl. the never-run `History` ones), static review, docs/index.md line, selftest-all, gate. Nothing else was run this session.
