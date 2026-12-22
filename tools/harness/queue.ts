@@ -2994,6 +2994,8 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
   assert.equal(apexAsiLabel('cd'.repeat(32), { sha: 'da4b80eb0bf2', asi: 'ab'.repeat(32) }), 'cdcdcdcdcdcd (NOT the fork build)');
   assert.equal(apexAsiLabel('cd'.repeat(32), null), 'cdcdcdcdcdcd (NOT the fork build)');
   assert.equal(apexAsiLabel(null, null), 'missing');
+  assert.match(binStateProblem({ binState: 'apex-oop-atlas' }, () => false), /no atlas-oop\.dll/);
+  assert.equal(binStateProblem({ binState: 'apex-oop-atlas' }, () => true) + binStateProblem({ binState: 'apex' }, () => false) + binStateProblem([], () => false), '');
   { // module-level hooks the pure self-check cannot run: the job loop checks the repin boundary after a job, and the sweep world-coverage hook runs the tool quietly (never blocks)
     const code = readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
     assert.match(code, /\n\s*if \(rp\) \{ log\(`REPIN: [^\n]*break; \}/, 'job loop stops at the repin boundary');
@@ -3168,6 +3170,13 @@ const sha = (p: string) => (existsSync(p) ? createHash('sha256').update(readFile
 export function apexAsiLabel(asiSha: string | null, fork: { sha?: string; asi?: string } | null): string { // a declaration: the self-check runs above
   return !asiSha ? 'missing' : `${asiSha.slice(0, 12)} (${fork?.asi && asiSha === fork.asi ? `fork ${String(fork.sha).slice(0, 8)}` : 'NOT the fork build'})`;
 }
+// Only night-plan.ts chains set a queue's binState; under chain.ts or a bare queue.ts Bin stays as it is, and an
+// apex-oop-atlas queue then runs with Atlas stood down at D3 (atlas-paint-proof-rerun3-1223)
+export function binStateProblem(q: any, hasBinFile: (f: string) => boolean): string {
+  return q?.binState === 'apex-oop-atlas' && !hasBinFile('atlas-oop.dll') ? 'binState apex-oop-atlas but Bin has no atlas-oop.dll: start the queue through node tools/harness/night-plan.ts --start <plan.json>' : '';
+}
+const binWrong = binStateProblem(queueJson, f => existsSync(join(BIN, f)));
+if (binWrong && !values['dry-run']) { console.error(`refusing to start: ${binWrong}`); process.exit(2); }
 function binApex(): string {
   const p = join(BIN, 'ApexRadiance.asi');
   let fork = null; try { fork = JSON.parse(readFileSync(join(ROOT, 'game-copy', 'rewind-bridge-1119', 'install', 'fork.json'), 'utf8')); } catch { /* no fork install */ }
