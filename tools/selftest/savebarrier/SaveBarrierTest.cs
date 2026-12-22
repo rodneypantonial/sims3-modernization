@@ -142,6 +142,15 @@ static class SaveBarrierTest
         Check(a != b && SaveGate.Busy(unchecked(t0 + 80000)), "gate: the older save does not free the newer one's gate");
         SaveGate.Leave(b);
         Check(!SaveGate.Busy(unchecked(t0 + 80000)) && !SaveGate.Wait(unchecked(t0 + 80000), unchecked(t0 + 80000)), "gate: left, nobody waits");
+        // a travel save went ahead over a running one: whoever leaves first, the gate stays with the other
+        SaveGate.Reset(); int c = SaveGate.Enter(0); int d = SaveGate.Enter(30000);
+        Check(SaveGate.Shared(), "gate: two saves are in");
+        SaveGate.Leave(d);
+        Check(!SaveGate.Shared() && SaveGate.Busy(30000), "gate: the travel save left, the running one still holds it");
+        SaveGate.Leave(c); Check(!SaveGate.Busy(30000), "gate: both left");
+        int ga = SaveGate.Enter(0); int gb = SaveGate.Enter(30000); SaveGate.Leave(ga);
+        Check(!SaveGate.Shared() && SaveGate.Busy(30000), "gate: the older one left, the travel save holds it");
+        SaveGate.Leave(gb); Check(!SaveGate.Busy(30000), "gate: both left, other order");
         SaveGate.Alive(5); Check(!SaveGate.Busy(5), "gate: a sign of life outside a save does not take it");
         SaveGate.Enter(5); SaveGate.Reset(); Check(!SaveGate.Busy(5), "gate: a world quit frees it");
 

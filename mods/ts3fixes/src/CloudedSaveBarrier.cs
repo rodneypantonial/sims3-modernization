@@ -16,7 +16,7 @@ using Sims3.SimIFace;
 // mutant: ["no refresh", "if (sOwner != 0) sAt = now;", ""]
 // mutant: ["any save frees the gate", "if (sOwner == token) sOwner = 0;", "sOwner = 0;"]
 // mutant: ["gate never left", "if (sOwner == token) sOwner = 0;", ""]
-// mutant: ["reset keeps the gate", "public static void Reset() { sOwner = 0; }", "public static void Reset() { }"]
+// mutant: ["reset keeps the gate", "public static void Reset() { sOwner = sUnder = 0; }", "public static void Reset() { }"]
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "ShortcutLog(l); DiagLine(l); return 11;", "ShortcutLog(l); DiagLine(l);"]
@@ -103,12 +103,14 @@ namespace Ts3Fixes
     public static class SaveGate
     {
         public const int kStaleMs = 60000, kTravelWaitMs = 30000;
-        static int sAt, sOwner, sSeq;   // sOwner 0 = free
+        static int sAt, sOwner, sUnder, sSeq;   // sOwner 0 = free; sUnder: the save a travel save went ahead over
         public static bool Busy(int now) { return sOwner != 0 && unchecked(now - sAt) <= kStaleMs; }
-        public static int Enter(int now) { sAt = now; sOwner = ++sSeq; return sOwner; }
+        public static int Enter(int now) { sUnder = Busy(now) ? sOwner : 0; sAt = now; sOwner = ++sSeq; return sOwner; }
         public static void Alive(int now) { if (sOwner != 0) sAt = now; }
-        public static void Leave(int token) { if (sOwner == token) sOwner = 0; }   // not the gate of a save that went ahead
-        public static void Reset() { sOwner = 0; }
+        // the gate goes back to the save that is still under it. shortcut: two deep, a third save over both forgets the first
+        public static void Leave(int token) { if (sOwner == token) { sOwner = sUnder; sUnder = 0; } else if (sUnder == token) sUnder = 0; }
+        public static bool Shared() { return sUnder != 0; }   // two saves are in: neither thaws under the other
+        public static void Reset() { sOwner = sUnder = 0; }
         public static bool Held() { return sOwner != 0; }   // entered and never left, stale or not
         // EA ignores a travel save's result, so it waits for the running save and then goes ahead
         public static bool Wait(int now, int since) { return Busy(now) && unchecked(now - since) < kTravelWaitMs; }
@@ -144,7 +146,7 @@ namespace Ts3Fixes
         static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
-        static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
+        static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
@@ -186,17 +188,23 @@ namespace Ts3Fixes
                 string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
                 ShortcutLog(l); DiagLine(l);
             }
+            bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
             CloudedSaveGuardCore.MoveCancels = move;
             int token = SaveGate.Enter(System.Environment.TickCount);
             sThMoveCancel = move;   // stays when the save throws
             bool done = false;
-            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; done = true; return r; }
+            try
+            {
+                uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; done = true;
+                if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
+                return r;
+            }
             finally
             {
                 SaveGate.Leave(token);
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
-                if (travel && !done) { sSbTravel = false; if (!SbBusy()) SaveThaw(); }
+                if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }
         }
 

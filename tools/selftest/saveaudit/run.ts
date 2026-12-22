@@ -78,7 +78,7 @@ static class Simulator { public static void Sleep(int n) {} }
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
-  static bool sSbTravel; static void SaveThaw() {}
+  static bool sSbTravel, sSaveBarrier; static void SaveThaw() {}
   static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
@@ -204,8 +204,9 @@ static class T {
   static bool sSaveBarrier, sSbTravel, sThMoveCancel, boom; static int wrote;
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
-  static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }
-  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { sSaveBarrier = true; if (travel) sSbTravel = true; if (boom) throw new Exception(); wrote++; return 0; }
+  ${method(sbs, 'static void SaveThaw()')}
+  static bool drop;
+  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
   ${body}
   static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }
   static int Main() {
@@ -213,8 +214,20 @@ static class T {
     boom = true; if (!Threw(true) || sSaveBarrier || sSbTravel) return 2;
     boom = false; SaveGate.Enter(Environment.TickCount); Simulator.Boom = new Sims3.SimIFace.ResetException(); wrote = 0;
     if (!Threw(true) || wrote != 0) return 3;
-    Simulator.Boom = new InvalidOperationException(); return !Threw(true) && wrote == 1 ? 0 : 4;
+    Simulator.Boom = new InvalidOperationException(); if (Threw(true) || wrote != 1) return 4;
+    // B goes ahead over running save A (Sleep throws: not in a task) and fails: A's gate and freeze stay
+    boom = true; SaveGate.Reset(); int a = SaveGate.Enter(Environment.TickCount); sSaveBarrier = true; sSbTravel = true;
+    if (!Threw(true) || !sSaveBarrier || !sSbTravel || !SbBusy()) return 5;                    // A is a travel save
+    sSbTravel = false; if (!Threw(true) || !sSaveBarrier || sSbTravel || !SbBusy()) return 6;   // A is a game save: its own thaw must work
+    SaveThaw(); if (sSaveBarrier) return 7;
+    // B (game-like, ignored result) finishing over A does not thaw A
+    sSaveBarrier = true; SaveGate.Enter(Environment.TickCount); SaveThaw(); if (!sSaveBarrier) return 8;
+    // A failed while B ran and dropped the travel mark: B's good write keeps the world frozen
+    boom = false; drop = true; SaveGate.Reset(); SaveGate.Enter(Environment.TickCount); sSbTravel = false;
+    return !Threw(true) && sSbTravel && sSaveBarrier ? 0 : 9;
   }
-}`, sbRun, [['stays-frozen', swap(sbRun, 'sSbTravel = false; if (!SbBusy()) SaveThaw();', '')], ['reset-swallowed', swap(sbRun, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
+}`, sbRun, [['stays-frozen', swap(sbRun, 'if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw();', '')],
+  ['drops-other', swap(sbRun, 'if (!keepTravel) ', '')], ['not-remarked', swap(sbRun, 'if (travel && sSaveBarrier) sSbTravel = true;', '')],
+   ['reset-swallowed', swap(sbRun, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
 
 process.exit(failures() === 0 ? 0 : 1);
