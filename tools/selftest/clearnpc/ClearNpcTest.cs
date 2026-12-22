@@ -85,10 +85,11 @@ static class ClearNpcTest
         Is("two lost adults: first", free(new[] { lostAdult }), true); Is("two lost adults: second", free(new C.Member[0]), true);
         Is("lost adult or child, dog alone", free(new[] { dog }), false); Is("two lost adults, child", free(new[] { lostAdult, child }), false);
         Is("an adult stays", free(new[] { child, dog, adult }), true); Is("only a dead adult stays with the child", free(new[] { dead, child }), false);
-        int undone = 0;
-        Is("repair made it", "" + C.Repair(delegate { return true; }, delegate { undone++; }) + undone, "True0");
-        Is("repair failed", "" + C.Repair(delegate { return false; }, delegate { undone++; }) + undone, "False1");
-        Is("repair threw", "" + C.Repair(delegate { throw new System.Exception(); }, delegate { undone++; }) + undone, "False2");
+        int undone = 0; string steps = ""; C.ThrewFn handed = delegate (string step, System.Exception x) { steps += step + " "; };
+        Is("repair made it", "" + C.Repair(delegate { return true; }, delegate { undone++; }, handed) + undone, "True0");
+        Is("repair failed", "" + C.Repair(delegate { return false; }, delegate { undone++; }, handed) + undone, "False1");
+        Is("repair threw", "" + C.Repair(delegate { throw new System.Exception(); }, delegate { undone++; }, handed) + undone, "False2"); Is("the throw is handed on", steps, "repair ");
+        Is("undo threw", "" + C.Repair(delegate { return false; }, delegate { throw new System.Exception(); }, handed) + steps, "Falserepair undo ");
         Is("new town", "" + C.Complete(true, true, false, false), "True");
         Is("stamped save", "" + C.Complete(true, false, false, true), "True");
         Is("stale set", "" + C.Complete(true, false, false, false), "False");

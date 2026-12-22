@@ -140,7 +140,7 @@ namespace Ts3Fixes
             {
                 Sim s = hit.Old;
                 try { s.Destroy(); AlarmManager.Global.OnDispose(s); } catch (Exception) { }   // as DsBeforeSave: the fade alarm goes with it
-                l = "desimsave: switched-to sim=" + hit.D.FullName + " fade ended";
+                l = "desimsave: switched-to sim=" + DsName(hit.D) + " fade ended";
             }
             else
             {
@@ -148,9 +148,9 @@ namespace Ts3Fixes
                 Sim s = null;
                 sNoYield++;
                 try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }
-                catch (Exception x) { ShortcutLog("desimsave: switched-to make threw " + x.GetType().Name + " sim=" + hit.D.FullName); }
+                catch (Exception x) { ShortcutLog("desimsave: switched-to make threw " + x.GetType().Name + " sim=" + DsName(hit.D)); }
                 finally { sNoYield--; }
-                l = "desimsave: switched-to sim=" + hit.D.FullName + (s != null ? " made at home" : " make FAILED, again in 1 s");
+                l = "desimsave: switched-to sim=" + DsName(hit.D) + (s != null ? " made at home" : " make FAILED, again in 1 s");
             }
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
         }
@@ -184,7 +184,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = recs[id].D;
                 if (!DsBuild(d, "switched-to", delegate { Sim s = d.Instantiate(DsHome(d).EntryPoint()); if (s != null) s.SetObjectToReset(); })) return;
-                string l = "desimsave: switched-to sim=" + d.FullName + " made at home for the save";
+                string l = "desimsave: switched-to sim=" + DsName(d) + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
             });
             foreach (ulong id in lost)
@@ -315,7 +315,7 @@ namespace Ts3Fixes
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
                 haveAt = !noSpot;
             }
-            catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
+            catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " try=" + attempt); }
             finally { sNoYield--; }
             spot = at; have = haveAt;
             if (noSpot) return false;   // no spot: not a try (ClearNpcCore.Tried)
@@ -337,14 +337,14 @@ namespace Ts3Fixes
                         if (o != null && o.IsValid) keys.Add(o.Key);
                     }
                 }
-                catch (Exception) { }
+                catch (Exception x) { ShortcutLog("desimsave: outfits threw " + x.GetType().Name + " sim=" + DsName(d)); }
             return keys;
         }
 
         // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
-            if (!Instantiator.kRepairLostSim) return false;
+            if (!ShortcutOn("repairlostsim")) return false;
             // shortcut: never-played NPCs only, until part C of docs/handoff/lostsim-repair-1222.md asks for the copy of the old save here
             string no;
             try { no = CnScope(d) != ClearNpcCore.kNpc ? "household" : CnPast(d); }
@@ -393,11 +393,11 @@ namespace Ts3Fixes
             }, delegate
             {
                 Sim s = d.CreatedSim;
-                if (s != null && s != before) s.Destroy();   // a half-built one
-                d.CreatedSim = cut ? null : before;   // never back to a disposed body
-            });
-            if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception) { }   // nothing running; the far record and claims end in the caller's success path
-            string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + d.FullName + " reset=" + (what.Length > 0 ? what : "none");
+                try { if (s != null && s != before) s.Destroy(); }   // a half-built one
+                finally { d.CreatedSim = cut ? null : before; }   // never back to a disposed body, also when the destroy threw: the next save builds again
+            }, delegate (string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
+            if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception x) { ShortcutLog("desimsave: reset threw " + x.GetType().Name + " sim=" + DsName(d)); }   // nothing running; the far record and claims end in the caller's success path
+            string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + DsName(d) + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
             return ok;
         }
@@ -481,7 +481,7 @@ namespace Ts3Fixes
                 if (!DsMake(d, attempt, out at, out haveAt) && !(CnPageIn(d) && DsMake(d, attempt, out at, out haveAt))   // a try with its lot out is made again with the lot in
                     && !(attempt == 2 && DsRepair(d, at, haveAt))) return false;   // only after the normal tries
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
-                try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
+                try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + DsName(d)); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
                 return true;
             });
