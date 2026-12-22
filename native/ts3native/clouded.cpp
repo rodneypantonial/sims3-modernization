@@ -1647,6 +1647,7 @@ static ClU64 ClTakeMark(wchar_t* path) {  // once: the path is used up, so the n
     return m;
 }
 static ClU64 ClSavedMark() { return ClTakeMark(g_swDone); }
+static ClU64 ClSavedMarkPeek() { return g_swDone[0] ? ClFileMark(g_swDone) : 0; }  // leaves the path for ClSavedMark
 static ClU64 ClLoadedMark() { return ClTakeMark(g_clLoadNhd); }
 
 // docs/370 §236: the lot load call of our own page-in (ClLayerRun calls the slot) always goes to EA. Load-now runs before the world
@@ -4132,6 +4133,7 @@ static void ClSavePre() {}
 static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
+static unsigned __int64 ClSavedMarkPeek() { return 0; }
 static unsigned __int64 ClLoadedMark() { return 0; }
 static bool IcClLive() { return false; }
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask

@@ -950,8 +950,10 @@ namespace Ts3Fixes
         // handle 0. Without ts3native the game answers false (handle 0 has no route), so the old rule applies.
         static bool MayYield()
         {
-            return sNoYield == 0 && Simulator.CheckYieldingContext(false) && !sYieldProbe.GetOption2(kNoYield);
+            return sNoYield == 0 && CanYield();
         }
+        // a sleep here cannot throw or abort the game; says nothing about sNoYield
+        static bool CanYield() { return Simulator.CheckYieldingContext(false) && !sYieldProbe.GetOption2(kNoYield); }
         static readonly ScriptCore.Route sYieldProbe = new ScriptCore.Route();
         // > 0: the caller runs a sequence that our own yields must not split (step-asides, async plan polls); the plan then
         // waits natively, as before jobyield. Set by FarSimPark.cs FpFallback only; never held across a yield.

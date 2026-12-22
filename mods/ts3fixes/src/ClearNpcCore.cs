@@ -69,7 +69,78 @@ namespace Ts3Fixes
             }
         }
 
+        // Rodney 2026-12-22: a Sim of a household that was ever played, or whose history cannot be read, is never removed. EA keeps no
+        // played flag. complete = our played set was opened on a new game; trace = a member has what only a selectable Sim earns.
+        // null = never played, as far as both can tell
+        // mutant: ["an unreadable played set removes","if (!storeReady || !complete) return \"history unreadable\";",""]
+        // mutant: ["a played household is removed","played || trace","trace"]
+        // mutant: ["a household with a trace is removed","played || trace","played"]
+        // an older ts3native does not know "sealis" and leaves the yes of the question before: a yes counts only when another clock gets a no
+        // mutant: ["an older ts3native passes as stamped","now && !other","now"]
+        public static bool Stamped(bool now, bool other) { return now && !other; }
+
+        // the set is complete: it has the "new town" mark, and it is this new town or it carries this save's stamp.
+        // A first visit to a travel world is a new game to EA too, but an old set can lie there: only the stamp counts
+        // mutant: ["a stale played set passes","mark && (newGame && !travelling || stamped)","mark"]
+        // mutant: ["a set without the mark passes","mark && (newGame && !travelling || stamped)","newGame && !travelling || stamped"]
+        // mutant: ["a travel world's first visit passes","newGame && !travelling || stamped","newGame || stamped"]
+        public static bool Complete(bool mark, bool newGame, bool travelling, bool stamped) { return mark && (newGame && !travelling || stamped); }
+
+        public static string History(bool storeReady, bool complete, bool played, bool trace)
+        {
+            if (!storeReady || !complete) return "history unreadable";
+            return played || trace ? "played household" : null;
+        }
+
         // a throw is unknown scope, and that counts as household
+        public delegate bool RepairFn();
+        public delegate void UndoFn();
+        public delegate void ThrewFn(string step, Exception x);
+        // one repair of a Sim the normal rebuild could not make: a failure or a throw puts the Sim back as it was, and the save refuses
+        // mutant: ["a throw is not caught","catch (Exception x) { threw(\"repair\", x); }","finally { }"]
+        // mutant: ["a failed repair is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
+        public static bool Repair(RepairFn build, UndoFn undo, ThrewFn threw)
+        {
+            bool ok = false;
+            try { ok = build(); }
+            catch (Exception x) { threw("repair", x); }
+            if (!ok) try { undo(); } catch (Exception x) { threw("undo", x); }
+            return ok;
+        }
+
+        // part C: every Sim but a never-played NPC is repaired only once a copy of the old save exists. A throw = household
+        // mutant: ["a household Sim needs no copy","scope(id) != kNpc || past() != null","past() != null"]
+        // mutant: ["a played NPC needs no copy","scope(id) != kNpc || past() != null","scope(id) != kNpc"]
+        // mutant: ["a scope that throws is an NPC","past() != null; } catch (Exception) { return true; }","past() != null; } catch (Exception) { return false; }"]
+        public delegate string PastFn();
+        public static bool NeedsCopy(ScopeFn scope, ulong id, PastFn past) { try { return scope(id) != kNpc || past() != null; } catch (Exception) { return true; } }
+        // only a Sim with no working body is repaired; a body that cannot be read may work, so it is left alone
+        // mutant: ["a working body is repaired","return !working();","return true;"]
+        // mutant: ["a body that cannot be read is repaired","threw(\"body check\", x); return false;","threw(\"body check\", x); return true;"]
+        public delegate bool BodyFn();
+        public static bool NoBody(BodyFn working, ThrewFn threw)
+        {
+            try { return !working(); }
+            catch (Exception x) { threw("body check", x); return false; }
+        }
+        // a copy the native confirms right now. "No old save" and a native that cannot say are not a copy
+        // mutant: ["no old save counts as a copy","return CopyIs(save) && HasCopy && Ask(","return CopyIs(save) && Ask("]
+        // mutant: ["the copy of another save counts","return CopyIs(save) && HasCopy && Ask(","return HasCopy && Ask("]
+        // mutant: ["a deleted copy counts","&& Ask(carry, kKeptOp, 0) == 1; }","; }"]
+        public bool CopyThere(string save, Carry carry) { return CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1; }
+        // Sims whose repair waits for the copy. only = nobody else is lost at this save, so saving again may work
+        // mutant: ["a promise although others are lost","head + (only ? ","head + (copied ? "]
+        // mutant: ["a promise without a copy","if (!copied) return head","if (!copied && !only) return head"]
+        // mutant: ["intact save not said","string back = intact ? ","string back = !intact ? "]
+        public static string RepairText(string names, bool copied, bool only, bool intact)
+        {
+            string head = names + " could not be put back in the world, so the game was not saved. ";
+            string back = intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.";
+            if (!copied) return head + "They are repaired only after a safety copy of your previous save, and none could be made, so nothing was changed. " + back;
+            head += "They may be Sims you have played, so nothing was changed yet: a safety copy of your previous save was made first. ";
+            return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
+        }
+
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 
         // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing

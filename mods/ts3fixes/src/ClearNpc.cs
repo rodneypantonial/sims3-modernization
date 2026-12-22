@@ -51,7 +51,7 @@ namespace Ts3Fixes
         // from SaveGameHook, before the barrier. A save that comes in while another one runs must not change that one's name
         static void CnSave(LoadSaveFileInfo info)
         {
-            if ((!CnOn() && !HhbOn()) || SbBusy()) return;
+            if ((!CnOn() && !HhbOn() && !ShortcutOn("repairlostsim")) || SbBusy()) return;
             sCnAttempt++;
             try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
         }
@@ -111,6 +111,8 @@ namespace Ts3Fixes
             // EA's FinalizeSimDeathRelationships reads the other Sim unchecked, halfway through the kill
             foreach (Relationship rel in Relationship.GetRelationships(d))
                 if (rel != null && rel.GetOtherSimDescription(d) == null) return "relationship without a Sim";
+            string past = CnPast(d);
+            if (past != null) return past;
             string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
             if (no != null) return no;
             List<CN.Member> rest = new List<CN.Member>();
@@ -118,6 +120,19 @@ namespace Ts3Fixes
                 if (m != d) rest.Add(new CN.Member(m.IsPet, m.TeenOrAbove, !m.IsDead || m.IsPlayableGhost, sCnLost.Contains(m.SimDescriptionId)));
             return CN.Abandons(h.LotHome == null, h.IsPetHousehold, rest);
         }
+
+        // null = this NPC's household was never played
+        static string CnPast(SimDescription d)
+        {
+            Household h = d.Household;
+            if (h == null) return "no household";
+            bool trace = false;
+            foreach (SimDescription m in h.AllSimDescriptions) trace |= CnTrace(m);
+            return CN.History(sPlayedStoreReady, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
+        }
+
+        // EA adds both only to a Sim the player could select (IncrementLifetimeHappiness, ProcessLifeEvent). A throw refuses (Blocked)
+        static bool CnTrace(SimDescription m) { return m.LifetimeHappiness > 0 || m.LifeEventManager.GetVisibleLifeEvents().Count > 0; }
 
         // where a rebuild puts it: the home, for a homeless NPC the lot at its last spot (the world lot on a street). null = no spot is known
         static Lot CnLot(SimDescription d)
@@ -233,7 +248,7 @@ namespace Ts3Fixes
             sCnLost = new List<ulong>(lost);
             foreach (ulong id in lost) { int w; if (why.TryGetValue(id, out w) && w == CN.kReadThrew) CnReadAgain(id, desc[id]); }
             sCn.Note(sCnAttempt, lost, why);
-            sCnOver = sCn.Over;
+            sCnOver = sCn.Over && !ShortcutOn("repairlostsim");   // its text speaks of removing
             if (!hh && lost.Count == 0) return false;
             bool sure = CnSureNow();
             List<string> blocked = new List<string>();
@@ -243,7 +258,8 @@ namespace Ts3Fixes
                 int w; if (!why.TryGetValue(id, out w)) w = CN.kScopeUnreadable;
                 blocked.Add(sCn.Blocked(id, w, delegate(ulong i) { return CnScope(desc[i]); }, delegate(ulong i) { return CnBlock(desc[i]); }));
             }
-            int plan = sCn.Recheck(sCn.Plan(CnKill() != null, true, sure ? sCnName : null, blocked), CloudedIc.Carry);
+            // Rodney 2026-12-22: with repairlostsim a broken Sim is never removed; a failed repair keeps the save refused
+            int plan = sCn.Recheck(sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true, sure ? sCnName : null, blocked), CloudedIc.Carry);
             string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);
