@@ -1,6 +1,6 @@
 # Game check job: does EA's delete before Save As remove the old save? (handoff, 2026-12-22)
 
-Status: DESIGN ONLY. No repro, queue, code or build was written. The builder stopped at its context limit.
+Status: WRITTEN, NEVER RUN. Repro `saveas-delete-check`, queue `tools/harness/queues/saveas-delete-1222.json`. The section "Settled" at the end replaces "Open before it can be written".
 Background: "Save As" in `fold-bindcheck-1222.md`. That file says the old save is gone when `SaveGame` runs. Static reading suggests the opposite (`DeleteSaveFile` gets a name without `.sims3` and adds no extension). This job settles it.
 
 ## Read in the code
@@ -31,3 +31,13 @@ Background: "Save As" in `fold-bindcheck-1222.md`. That file says the old save i
 - A separate reading of the old folder between the yes and `SaveGame` needs a small new agent step: a task that lists the saves (`SaveFileListed`) every tick, since EA sleeps one tick there. Without it, the keep result is the only reading.
 - Pins: set `cfold1221-steam167` (native 0.36.373, `cfold1221b` for ts3fixes and ts3agent) is the first candidate. Check that it has Carry ops 12 and 13 and that its ini has clouding and the save hooks on.
 - Then: queue with pins, read-backs and `regexCases`, dry-run, `test-audit.ts`.
+
+## Settled (static reading, 2026-12-22)
+- Yes in `AcceptCancelDialog` is button 2 (`OnButtonClick` sets the result true only for 2) [verified]. OK in `StringInputDialog` is 3, Cancel 4 [verified].
+- The autopilot leaves both dialogs alone with `autopilot {enabled:true, speed:"none", dialogs:false}` (`AutopilotStep` checks `dialogs`) [verified].
+- `reflect_call Ts3Fixes.CloudedIc.Carry`: public static class and method, three arguments the agent can convert [verified in source, not run]. The repro reads 0 from op 13 before the first save, so clouding that is not live (-1) is HOLLOW at once.
+- The overwrite question is recognised by EA's own text (`Ui/Caption/Options:SaveConfirm`, read in the game), compared with the first text of the open dialog. [inferred] that the question is the first text: if the layout has another text first, the step ends HOLLOW, never as a wrong answer.
+- `delete_scratch` now also removes `<name>.sims3.keep-<date>-<time>`, for the `Repro-*` name asked for only. It already removed `.backup`. A failed run leaves the test save; the next run removes it first.
+- Pin: `cfold1221b-steam167` (commit 6635eb0ae3). Ops 12 and 13 are in `clouded-carry.inl` and `savewrite.cpp` there [verified].
+- `save_name` alone does not prove the second save; two `save: end ... result 0` log lines do.
+- No folder reading between the yes and `SaveGame` (decided: the keep result is the answer).
