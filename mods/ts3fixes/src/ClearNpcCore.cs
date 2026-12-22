@@ -75,6 +75,10 @@ namespace Ts3Fixes
         // mutant: ["an unreadable played set removes","if (!storeReady || !complete) return \"history unreadable\";",""]
         // mutant: ["a played household is removed","played || trace","trace"]
         // mutant: ["a household with a trace is removed","played || trace","played"]
+        // an older ts3native does not know "sealis" and leaves the yes of the question before: a yes counts only when another clock gets a no
+        // mutant: ["an older ts3native passes as stamped","now && !other","now"]
+        public static bool Stamped(bool now, bool other) { return now && !other; }
+
         // the set is complete: it has the "new town" mark, and it is this new town or it carries this save's stamp
         // mutant: ["a stale played set passes","mark && (newGame || stamped)","mark"]
         // mutant: ["a set without the mark passes","mark && (newGame || stamped)","newGame || stamped"]

@@ -230,8 +230,10 @@ static bool PlKeyWorld(const char* arg) {
 static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
 
 // One "played: ..." line (prefix already cut).
+// mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;"]
 static void PlLine(const char* s) {
     u64 id;
+    g_plAnswer = 0;  // unknown or rejected: never the answer to the line before
     if (!strncmp(s, "open ", 5)) {
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
         if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }

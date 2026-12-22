@@ -58,6 +58,8 @@ static void TestPlayed() {
     assert(!ans("sealis 50"));
     PlLine("add 1"), PlLine("seal 50");
     assert(ans("sealis 50") && !ans("sealis 49") && ans("ask 1"));
+    // a line that is not known or has no valid number never keeps the "yes" of the line before (docs/handoff/lostsim-repair-1222.md A1)
+    for (const char* l : {"sealis 0", "sealis", "sealis x", "sealwhat 50", "seal 0", "saveas ../x w", ""}) assert(ans("ask 1") && !ans(l));
     char add[32];
     for (int i = 2; i <= kPlMax; i++) sprintf_s(add, "add %d", i), PlLine(add);
     assert(g_plN == kPlMax && ans("ask 1"));

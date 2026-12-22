@@ -53,7 +53,9 @@ namespace Ts3Fixes
             if (sPlayedStoreReady && GameStates.IsNewGame && !GameStates.IsTravelling) DiagLine("played: add " + kPlayedSinceNew);
             bool mark = sPlayedStoreReady && DiagLine("played: ask " + kPlayedSinceNew) && DiagSend(6, 0);
             // a saved town: only the save the set was stamped for, or the set may lack households played without the mod
-            sPlayedComplete = ClearNpcCore.Complete(mark, GameStates.IsNewGame, mark && DiagLine("played: sealis " + SimClock.CurrentTicks) && DiagSend(6, 0));
+            bool now = mark && DiagLine("played: sealis " + SimClock.CurrentTicks) && DiagSend(6, 0);
+            bool other = !now || !DiagLine("played: sealis " + (SimClock.CurrentTicks + 1)) || DiagSend(6, 0);   // a line that did not go out counts as a yes
+            sPlayedComplete = ClearNpcCore.Complete(mark, GameStates.IsNewGame, ClearNpcCore.Stamped(now, other));
             if (sPlayedStoreReady)
                 foreach (Household h in Household.sHouseholdList)
                     if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) sPlayed[h.HouseholdId] = true;

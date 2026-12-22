@@ -93,6 +93,9 @@ static class ClearNpcTest
         Is("stamped save", "" + C.Complete(true, false, true), "True");
         Is("stale set", "" + C.Complete(true, false, false), "False");
         Is("no mark", "" + C.Complete(false, true, true), "False");
+        Is("stamp: this clock only", "" + C.Stamped(true, false), "True");
+        Is("stamp: an older ts3native says yes to every clock", "" + C.Stamped(true, true), "False");
+        Is("stamp: a no", "" + C.Stamped(false, false), "False");
         Is("never played", C.History(true, true, false, false), null);
         Is("no played set", C.History(false, true, false, false), "history unreadable");
         Is("set not from the start", C.History(true, false, false, false), "history unreadable");
