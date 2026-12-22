@@ -117,7 +117,7 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
   if (body.length > MAX_BODY) throw new Error('the PR description is too long');
   const text = body.replace(/<!--[\s\S]*?(?:-->|$)/g, ''), rows: Row[] = [];
   const keys = switches.map(name => ({ name, key: norm(name) })).sort((a, b) => b.key.length - a.key.length);
-  const named = keys.map(k => ({ name: k.name, re: new RegExp(`(?<![a-z0-9])${k.key.replace(/[^a-z0-9]/g, '\\$&')}(?![a-z0-9])`) }));
+  const named = keys.map(k => ({ name: k.name, re: new RegExp(`(?<![a-z0-9])k?${k.key.replace(/[^a-z0-9]/g, '\\$&')}(?![a-z0-9])`) }));
   let cols: Record<string, number> | null = null, para: Row | null = null;
   const add = (r: Partial<Row>): Row => { const row = { name: '', repro: false, errors: [], would: new Set<string>(), ...r }; rows.push(row); return row; };
   // "101=1, 102=0", with a word before each pair when labels are allowed; anything else in it = undefined
@@ -144,7 +144,7 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
       if (/^\W*switch\W*$/i.test(cells[0])) { cols = { repro: col(/repro|queue/i), slots: col(/slot|counter/i), off: col(/\boff\b/i), on: col(/\bon\b/i), errors: col(/error/i) }; if (cols.off < 0 && cols.on < 0) cols = null; continue; }
       const hit = cols && keys.find(k => k.key === norm(cells[0].replace(/[`*]/g, '').replace(/\(\+hh\)$/i, '')));
       if (!cols || !hit) continue;
-      rows.length = from; // its repro cell may name another switch
+      read(hit.name); // another switch named in this row keeps its mark
       const cell = (c: string) => norm(cells[cols![c]] ?? ''), slots = new Set(/^\d{1,9}(?: ?, ?\d{1,9})*$/.test(cell('slots')) ? cell('slots').split(',').map(s => s.trim()) : []);
       const row = add({ name: hit.name, repro: /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro')), slots });
       const value = (c: string): Values | undefined => /^\d{1,15}$/.test(cell(c)) ? (slots.size === 1 ? new Map([[[...slots][0], +cell(c)]]) : undefined) : pairs(cell(c), row, false);
@@ -278,7 +278,7 @@ function selfCheck() {
   // a later line that names the switch, or an Off/On line of no known switch, is never passed over in silence
   const good = row('102', '0', '1'), hand = (r: Result) => { assert.equal(r.missing, 0, r.lines.join('\n')); assert.equal(r.byHand, 1, r.lines.join('\n')); assert.match(r.lines[0], /^CHECK BY HAND foofix /); };
   const lost = '1. foofix-force (q2): off BROKEN, on BROKEN, errors max 3: failed', retest = 'Retest: foofix still broken, 3 script errors';
-  for (const later of [lost, `### ${lost}`, retest, '_foofix_ is broken', para.replace('FIXED', 'BROKEN'), '| Fix | Repro | Slots | Off | On | Errors |\n|---|---|---|---|---|---|\n| foofix | q2 | 102 | 0 | 0 | 7 |', '| foofix (not tested yet) | q2 |']) {
+  for (const later of [lost, `### ${lost}`, retest, '_foofix_ is broken', 'kFooFix still broken', '`Fixes.kFooFix` still broken', para.replace('FIXED', 'BROKEN'), '| Fix | Repro | Slots | Off | On | Errors |\n|---|---|---|---|---|---|\n| foofix | q2 | 102 | 0 | 0 | 7 |', '| foofix (not tested yet) | q2 |']) {
     hand(run(`${good}\n\n${later}`)); hand(run(`${batch}\n\n${later}`));
     const above = run(`${later}\n\n${good}`); ok(above); assert.equal(above.byHand, 0, later); // text above the evidence
   }
@@ -286,6 +286,8 @@ function selfCheck() {
   assert.match(run(`${failed}${para.replace('0 queued', 'foofix, 0 queued')}`, known).lines[0], /^READY   foofix /);
   const two = run(`${good}\n| barfix | bar-force | 202 | 0 | 1 | 0 |\n\n- Off: BROKEN; fixed 102=0, fixed 202=0.`, inst(add('kFooFix'), add('kBarFix')) + file('mods/ts3agent/a.cs', '+ r["foofix_fixed"] = c[102]; r["barfix_fixed"] = c[202];'));
   assert.match(two.lines[0], /^MISSING foofix /); assert.match(two.lines[1], /^CHECK BY HAND barfix /); // one line for two switches
+  const other = run(`${good}\n| barfix | bar-force foofix broken | 202 | 0 | 1 | 0 |`, inst(add('kFooFix'), add('kBarFix')));
+  assert.match(other.lines[0], /^CHECK BY HAND foofix /); assert.match(other.lines[1], /^READY   barfix /); // named in the row of another switch
   assert.equal(run(`${good}\n\nRetest: foofixhh is broken`, inst(add('kFooFix'), add('kFooFixHh'))).byHand, 1); // the twin only
   // repro and row name
   bad(run(good.replace('| foofix |', '| foofix (not tested yet) |')), /an evidence row/);
