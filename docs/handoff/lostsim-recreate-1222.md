@@ -403,3 +403,15 @@ Left:
 - Register the build under a new id (tools/builds.ts, with tuningDigest), repin pet-recreate-1223.json. Extra check (other outfits survive, age/species unchanged) only if existing steps in dog-on allow; no new agent steps.
 - selftest-all changed scope without TIMING, test-audit.ts on the queue, gate-check without mutants. The new mutants in clearnpc/petstock (`// mutant:` lines) were not run.
 - Unproven in game: everything. No game run.
+
+### Next leg, first items (lane parked, Rodney 2026-12-23: focus on clouding)
+
+Second review of cecc5831d0: FAIL. Nothing below is fixed.
+
+1. MAJOR, `mods/ts3fixes/src/DesimSave.cs:820`: `DsBorrow` (humans) returns null when every matching donor has one CC part, and humans have no stock fallback, so a Sim without a usable outfit is refused at every save. Proposed: skip only the CC category (require a clean Everyday), and add an EA preset fallback for when no donor is left.
+2. MINOR, `DesimSave.cs:774`: a null result is not remembered, so later tries scan every resident again and cache up to 7 outfits per donor before the CC check. Proposed: remember "no donor" in `DsSwap`, check source parts before building.
+3. Inferred, unchecked: a pregnant Sim with a broken Everyday loses invalid maternity entries with no replacement; a throw between a successful build and the hand-back leaves the far record for the next save.
+
+Closed by the review: age, gender and species; valid outfits kept; player message; far record; a parent gives the breed only. CC coat patterns: removing that CC later should only give a default or missing texture (inferred).
+
+Leg 6 (mechanical): docs, registration of ts3fixes 1222c and the queue repin are done; still not run in game.

@@ -778,3 +778,4 @@ tools/selftest/worldquitreset/run.ts PURE
 tools/harness/detach.ts PURE
 tools/harness/hide-spawns.ts PURE
 tools/selftest/petstock/run.ts SLOW
+tools/selftest/petbreak/run.ts PURE
