@@ -107,7 +107,10 @@ export const refusedTransient = (t: string) => !refusedSkip(t) && /^recloud: rec
 // "a Sim is on the lot" with unloaddesim on: RecloudDecide lifts that rule (UnloadDesimCore.Lifts) unless the household walk reaches the lot
 // (RcFactsBody DesimClear = kNo), so the lot refuses with "a Sim refers to the lot" once the Sim has left (hs 0xE56F003D39938230: rerun1 "refers",
 // via=Diner, rerun2 "on the lot"). By design then, after the retry; with unloaddesim off or unread it stays a transient refusal.
+// RcFactsBody gives the same refusal when the household walk was incomplete or threw, so by design also needs houseWalkHolds
 export const simOnLot = (t: string) => /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim is on the lot$/.test(t);
+// RcRefersLine's answer: the household walk ended and named what reaches the lot ("via=-" = nothing did)
+export const houseWalkHolds = (t: string) => /house-walk=complete via=(?!-)/.test(t);
 // the reason with ids and counts folded to N, so the same reason counts together
 export const refusalReason = (t: string) => t.replace(/^recloud: (recloud )?refused( lot=0x[0-9A-F]{16}:)? ?/i, '').replace(/0x[0-9A-Fa-f]+/g, 'N').replace(/\d+/g, 'N').trim().slice(0, 80) || 'refused';
 export const pageInOk = (l: string) => / rc=0 /.test(l) && /census=equal\b/.test(l);
@@ -385,8 +388,14 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (refusedTransient(ans)) {
         refNote = refusalReason(ans);
         if (!isRetry) return 'retry';
-        if (simOnLot(ans) && await desimOn()) return mk('SKIP', `re-cloud refused (by design, household walk reaches the lot): ${one(ans.slice(9))}`);
-        const r = mk('SKIP', `re-cloud refused twice (retried once): ${one(ans.slice(9))}`); r.refused = refNote; return r;
+        let refers = '';
+        if (simOnLot(ans)) {
+          // first call after the poll: RcRefersLine reads the last facts of any lot
+          const w = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.RcRefersLine', args: [lot.id] });
+          refers = ` | ${w.ok ? '' : 'RcRefersLine failed: '}${one(text(w), 500)}`;
+          if (w.ok && houseWalkHolds(text(w)) && await desimOn()) return mk('SKIP', `re-cloud refused (by design, household walk reaches the lot): ${one(ans.slice(9))}${refers}`);
+        }
+        const r = mk('SKIP', `re-cloud refused twice (retried once): ${one(ans.slice(9))}${refers}`); r.refused = refNote; return r;
       }
       if (!/^recloud: recloud out lot=/.test(ans)) return mk('FAIL', `re-cloud: ${one(ans, 300)}`);
       await lane('out');
@@ -671,14 +680,19 @@ async function selfTest() {
     const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agBusy, out: () => {}, alive: async () => down-- <= 0 });
     assert.deepEqual(rr.rows.map(x => x.kind), ['PASS'], JSON.stringify(rr.rows)); assert.equal(late, 3);
     clouded.clear(); for (const x of keep) clouded.add(x); }
-  // a Sim on the lot twice: by design (not counted as refused) only when unloaddesim reads on; off or unread stays a transient refusal
-  for (const ud of [true, false, null]) {
+  // a Sim on the lot twice: by design (not counted as refused) only when unloaddesim reads on and the household walk is complete with a via name; else it stays a transient refusal
+  const via = 'house-walk=complete via=Diner:0x00000000000000FF';
+  for (const [ud, walk, design] of [[true, via, true], [false, via, false], [null, via, false], [true, 'house-walk=incomplete via=Diner:0x00000000000000FF', false],
+    [true, 'house-walk=complete via=-', false], [true, null, false]] as const) {
     const keep = [...clouded];
     clouded.clear(); clouded.add('1');
+    const calls: string[] = [];
     const agUd = async (cmd: string, args?: any): Promise<AgRes> => args?.path === 'Ts3Fixes.Fixes.UdOn' ? (ud === null ? { ok: false, error: 'no reply' } : { ok: true, result: ud ? 'True' : 'False' })
+      : args?.path === 'Ts3Fixes.Fixes.RcRefersLine' ? (assert.equal(calls.at(-1), 'recloud-poll'), assert.deepEqual(args.args, ['1']), walk === null ? { ok: false, error: 'no reply' } : { ok: true, result: `recloud refers lot=0x${hx(1)} npc=False ${walk}` })
       : args?.args?.[0] === 'recloud-poll' ? { ok: true, result: `recloud: recloud refused lot=0x${pending}: a Sim is on the lot` } : ag(cmd, args);
-    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10, onlyLots: [hx(1)] }, { ...deps, ag: agUd, out: () => {} });
-    assert.deepEqual(rr.rows.map(x => [x.kind, x.refused]), [['SKIP', ud ? undefined : 'a Sim is on the lot']], JSON.stringify(rr.rows));
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10, onlyLots: [hx(1)] }, { ...deps, ag: async (cmd, args) => { const r = await agUd(cmd, args); calls.push(args?.args?.[0] ?? args?.path ?? cmd); return r; }, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => [x.kind, x.refused]), [['SKIP', design ? undefined : 'a Sim is on the lot']], JSON.stringify(rr.rows));
+    assert.ok(rr.rows[0].detail.includes(walk ?? 'RcRefersLine failed: "no reply"'), rr.rows[0].detail);
     clouded.clear(); for (const x of keep) clouded.add(x);
   }
   // transient refusal of lot 1: persists = SKIP with the reason counted in the summary; clears on the retry = PASS; a lot after it runs between
@@ -829,6 +843,7 @@ if (process.argv.includes('--self-test') && import.meta.main) await selfTest(); 
 // mutant: ["page-in error code passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/census=equal\\b/.test(l)"]
 // mutant: ["page-in census passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/ rc=0 /.test(l)"]
 // mutant: ["permanent refusal retried","!refusedSkip(t) && /^recloud: recloud refused","/^recloud: recloud refused"]
+// mutant: ["incomplete household walk by design","w.ok && houseWalkHolds(text(w)) && await desimOn()","await desimOn()"]
 // mutant: ["ended sweep resumes","s.begun && !s.ended","s.begun"]
 // mutant: ["retry refusal ignored","?? recloudInLine(log, hex) ?? pageInRetryRefused(log, hex)","?? recloudInLine(log, hex)"]
 // mutant: ["lag never asked again","if (reAsks < REASKS && pageInLagLine(log, hex)) {","if (false) {"]

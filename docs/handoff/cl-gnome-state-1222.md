@@ -32,3 +32,8 @@ Branch `bugfix/cl-gnome-state-1222` from 799ebf9a3f. NOT BUILT, NOT RUN in game.
 - Queue `tools/harness/queues/clouded-sweep-mv-gnome-1222.json` (mv only): dry run exit 0, 31 ok. test-audit `--at start` output was not seen.
 - `builds.ts add` stamped lineage cl-recloud-keepnear, so test-audit calls the rerun2 and rerun3 queues superseded on this branch. They must not be repinned here: rerun3 belongs to bugfix/cl-recloud-keepnear-1220.
 - Not run: selftest-all, gate-check. Next: consider merging bugfix/cl-recloud-keepnear-1220 @892cf31310 (it fixes the rerun3 regexCases audit row), then `node tools/selftest-all.ts`, then the main checkout's gate-check with `--base bugfix/rc1219d-fpidle-1219` (the base of this line; plain master compares 2072 files), then the chain.
+
+## Third session (2026-12-22): keepnear merged, finished hhaway queues frozen
+- Merged bugfix/cl-recloud-keepnear-1220 @193a62e88d (harness, queue and docs only: no mod source changed, so package cl-gnome-state-1222 stays valid).
+- Queues hhaway rerun2 and rerun3 have run and now carry `"repin": false`, like rerun1. This replaces the "must not be repinned here" line above. Their results (rerun2: 6 PASS and hs FAIL; rerun3: hs PASS) belong to the old ts3fixes build cl-recloud-keepnear-1220b, not to cl-gnome-state-1222.
+- Gate warning "side" on 961b81347c: nothing was lost. The dropped parent 4993f45c84 is a single commit, and aab64072c6 (already in the first parent) is the same patch rebased. Every line it added is in aab64072c6; the ones missing at HEAD were changed by later commits on this line.
