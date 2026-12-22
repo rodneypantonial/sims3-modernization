@@ -74,3 +74,12 @@ Open:
 4. Triage catalog entries, EA 1.69 build (no game-copy/assemblies-ea169), mutants, gate, TIMING, landing: not done.
 5. Mutants the gate would want: 36 changed core files without a record, 582 marker mutants, rough guess 2-5 h sequential (not measured). 11 of the 36 have no marker lines and may FAIL as "no record" unless type-only: claude-clear-probe drive, counter-slots, default-branch, export-plugins, git-env, skip-fixed, pr-evidence, pr-preflight, save-merge-real, turbo-compat, worktree-clean.
 - No background run is left alive.
+
+## Leg 4 (2026-12-23)
+
+- recloud 3 wiring FAILs: all stale pins, no product code change. `SaveFreeze` (+`sSbDead = false`) and `SaveThaw` (+`!SaveGate.Shared()`) came from save-audit-fixes dad363edfb; `RcStep` (+`RcStepEnd()` before the return) from cost-lines e8dad4eb1a. Pins updated, still exact text; each shown to fail on a broken source. No new build.
+- v0.3.5 bodies re-derived from the published release package (0140b3c5): SaveHook_v035 0xcf61b3bd and SimHook_v035 0x7c4d439a match; all 19 `_v035` bodies in secfold1223c match and are unique.
+- Changed-scope selftest (`--base c137df00a5 --defer-timing`): 194 PASS, 0 FAIL, 76 TIMING deferred. The one UNLISTED (tools/save-merge-real.ts) is now in NO_SELF_CHECK.
+- `selftest-trace --stale`: 4 of 33 retraced, stopped (about 9 min each). 29 remain.
+- 11 changed core files without mutant markers: listed in leg 3, open point 5.
+- Still open: leg 3 open points 3, 4, 5. No background run left alive.
