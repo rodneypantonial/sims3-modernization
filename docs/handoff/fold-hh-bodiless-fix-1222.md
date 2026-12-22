@@ -6,6 +6,7 @@ Open:
 - Register a build. `game-copy` is not linked in this worktree, so compile with `TS3_REF_DIR=<main checkout>/game-copy/assemblies node tools/setup/build-fixes.ts`. That run prints `refs-resolve-check: skipped`, because the check looks for `game-copy` in the worktree: run it before the build is used.
 - The new mutant markers in `UnloadDesimCore.cs` (`HouseholdFix`, `HbCopy`, `HhSkip`) were not run.
 - Full selftest and gate-check: not run.
+- The pr-preflight warning on push is empty: the script exits non-zero with nothing on stdout, and `tools/githooks/hook.ts` line 127 prints only stdout. Cause not found. Run pr-preflight by hand and read its stderr.
 
 For the game tests: with `nodialogs` a lost NPC is never cleared, because no dialog told the player (finding 1). Jobs that test the clear need modal dialogs on. This includes the queue of `clear-npc-gametest-1222`; not checked there.
 
