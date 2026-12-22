@@ -83,6 +83,8 @@ Port of 7689d3859a (gap2-far-away rerun13, HOLLOW: an agent `recloud:` op treate
   (`sRtFresh.LotId`); a slow scan on a crowded world would show in `scan-us`.
 - Open [inferred from the code]: for a non-trigger op, a tied or situation-kept NPC only near the lot does not hold it even when its route
   crosses (the fold's keepnear rule).
+- With `cloudedrecloudroutecross` off nobody reads a near-only route: the trigger's op now refuses for a tied or situation-kept NPC near the
+  lot (`!RtOurs || RtCrossOn()` before the keepnear `continue`), as it does for any other NPC. Before, the lot could go out under its route.
 - Tests: tools/selftest/recloudtrigger/run.ts, route cross shape checks (the old line fails them); mutants listed there, not run on this branch.
 
 ## 2. Static review
