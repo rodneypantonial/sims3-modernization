@@ -489,3 +489,18 @@ Next, in order:
 - Queues: 18 old queues restored to master bytes. They fail dry run on their own audit rules (rewind, wait-progress, order, regex-cases, preflight), so they keep their old pins and LACK the fold fixes. That includes the 4 that had `"repin": false` (8371b09833); the next auto repin may refuse on them again. `rc-v034-smoke-1211` got `gateBranch`, `clouded-sweep-mv-gnome-1222` got `"repin": false` (run record); both dry runs rc=0 with those edits.
 - Incident 22:08-22:13: a review probe (`%TEMP%/rv1222-139392/probe.ts`) set `core.worktree` to its temp dir in the shared `.git/config` and staged its files into the MAIN index (2202 staged deletions, probe.ts added). Removed the key and ran `git reset` (index only) on main; copies in `IdeaProjects/_ts3-backup-1222/`. Find the writer before the next review. Check `git config --get core.worktree` is empty before any git work.
 - Next: full selftest on the new head, gate (`--base 3b752c3906 --full-timing`; no waiver mechanism for the `mutation` row was found in gate-check.ts, so report it, do not edit the gate), `ts3-rule-reviewer` on the final head for the delta since 83fe99dff8, then land (Leg 28 step 5). usage-cap is already merged (7915069050).
+
+## Leg 31 (2026-12-22): selftest green, mutation waiver, landing steps
+
+- Full selftest with TIMING on `d6233483d3`: 684 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP (scoped TIMING: 27 of 95 rerun, 68 carried). `selftest-trace --stale` still lists night-run, queue-wiring-selftest and rewind-smoke as untraced (their traced run exits 1).
+- Waiver decision: Rodney waived the mutation runs for this fold on 2026-12-22 ("Wave the mutations"), relayed by the coordinator agent. `gate-check.ts applyWaiver` turns a failing `mutation` row into `WAIVED` for `merge/clouding-fold-1221` only, and only for the head named in a `refs/notes/waivers` note. Every other row still has to pass.
+- The 18 old queues put back to master's bytes are not in the diff against master, so the gate does not select or dry-run them: it accepts them by not looking. They still lack the fold fixes.
+- Record the waiver for the final head: `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/clouding-fold-1221","sha":"<head>","who":"Rodney (relayed by the coordinator agent)","date":"2026-12-22","reason":"Wave the mutations"}' <head>`. Gate from this worktree: `--branch merge/clouding-fold-1221 --base master --full-timing`.
+
+Landing (only when the gate passes):
+1. `git config --get core.worktree` empty; `track.ts status` shows no job and no chain; main checkout on master at `3b752c3906`.
+2. Recompute the overlap (main checkout `status --porcelain --untracked-files=all` against `diff --name-status master merge/clouding-fold-1221`; 27 files on 2026-12-22: 13 modified, 14 untracked `docs/handoff/duet-read*` identical to F). Copy them all to `_ts3-backup-1222/land/` outside the repo.
+3. `git checkout -- <the 13 modified paths>`; move the 14 untracked files into the backup. No reset --hard, clean, stash or force push.
+4. `git merge --ff-only merge/clouding-fold-1221`.
+5. Put back the local-only content, uncommitted as before: fix-ledger row `15a02ea300`; reservations `fixes-9618`, `9619`, `9622`, `9630`, `9633`, `9636`; registry.md row 9622-9629 (next free 9630+, or 9639+ with the 9630-9638 reservations). main's `ledger-875` (route-landmarks-1222) collides with F's `ledger-875`: re-add it under the next free ledger number. builds.json and usageCap: F already holds them.
+6. Compare with the backup, then push master and `refs/notes/gates`, `refs/notes/waivers` to `dev` only.
