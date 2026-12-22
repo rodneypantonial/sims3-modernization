@@ -81,9 +81,17 @@ const shape: [string, boolean][] = [
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
   ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
-  ['no return: the route fade and the object-user fade refuse at the fade, before it, and end the job (no "in flight")',
-    /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) return "(?![^\n]*in flight)[^\n]*\(retry\)";[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
-    && /\n\s*if \(st == FrozenPageOutCore\.kUsFade && UdNoReturn\(u\)\) return "(?![^\n]*in flight)[^\n]*\(retry\)";[^\n]*\n\s*ready = false; wait\+\+;[\s\S]*?UdFade\(u\);/.test(fpo)],
+  // the refusal is asked again ("(retry)"), so the Sim's cancel must outlive the op: refused before any cancel, never cancelled per rerun
+  ['no return: the route fade and the object-user fade refuse at the fade and keep the cancel',
+    /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) \{ RcKeepCancel\(x\.S, t\); return RcNoReturnRoute\(x\); \}[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
+    && /\n\s*if \(st == FrozenPageOutCore\.kUsFade && UdNoReturn\(u\)\) \{ RcKeepCancel\(u, t\); return FpoNoReturnUser\(g, u\); \}[^\n]*\n\s*ready = false; wait\+\+;[\s\S]*?UdFade\(u\);/.test(fpo)],
+  ['no return: a rerun refuses before any cancel, a near Sim is not cancelled again',
+    /if \(!x\.Household && x\.Reach && RcCancelKept\(x\.S\)\) return RcNoReturnRoute\(x\);[\s\S]*?if \(st == RecloudCore\.kRtCancel && RcCancelKept\(x\.S\)\) continue;[\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl.slice(rcl.indexOf('static string RcRouteClear(')))
+    && /if \(RcCancelKept\(u\) && !TownieUnseen\(u, null\)\) return FpoNoReturnUser\(g, u\);[\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo.slice(fpo.indexOf('static string FpoResetScan(')))],
+  ['no return: only the world reset and the age limit drop a kept cancel', rcl.split('sRcKeptCancel.Clear()').length === 2 && rcl.includes('sRcKeepWant.Clear(); sRcKeptCancel.Clear();')],
+  ['no return: both refusals ask for a retry without "in flight"; an unreadable route has its own text',
+    [...rcl.matchAll(/"a role Sim, genie or imaginary friend [^"]*"/g)].length === 2 && !/a role Sim, genie or imaginary friend [^\n]*in flight/.test(rcl + fpo)
+    && /return \(x\.Unread \? "a role Sim[^"]*unreadable route[^\n]*\(retry\)";/.test(rcl) && /static string FpoNoReturnUser\([^\n]*\(retry\)";/.test(fpo) && rcl.includes('if (!named) by[s].Unread = true;')],
   ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: on by default (2026-12-13), keep-occupied off', /public static bool kCloudedDesimReturn = true;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
   ['later (R3): a throw goes to DrFail, waits for its retry time, and never clears the list', ud.includes('return DrFail(d, us, "threw "') && ud.includes('if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;') && ud.split('sUdRsLater.Clear();').length === 2],
