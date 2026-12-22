@@ -454,6 +454,10 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["an unused copy-only request stays", "if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;", ""]
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
+static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
+// mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
+// mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
+static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
@@ -465,6 +469,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
     if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return -1;
+    WCpy(g_swKeepDst, dst);
     if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;  // a copy of this second: never written over, never removed
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
     const bool ok = dir ? CopyTree(src, dst) : CopyFileW(src, dst, TRUE) && FlushPath(dst);
@@ -554,6 +559,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         SYSTEMTIME t;
         GetSystemTime(&t);
         g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t) : 0;
+        if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;
             Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);

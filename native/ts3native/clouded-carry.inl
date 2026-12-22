@@ -404,6 +404,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
     if (op == 16) return g_clPendRes;  // its result: 1 / 0 no problem, -1 refused, -2 written without its manifest
+    if (op == 17) return SwKeepThere();  // 1 = the copy-only copy is still on disk, 2 = not
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

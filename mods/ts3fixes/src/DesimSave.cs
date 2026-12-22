@@ -184,7 +184,7 @@ namespace Ts3Fixes
         {
             List<ulong> lost = new List<ulong>();
             List<int> all = new List<int>();
-            UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };
+            UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(CN.kClear, CloudedIc.Carry) == CN.kClear; };
             foreach (ulong one in recs.Keys)
             {
                 ulong id = one;

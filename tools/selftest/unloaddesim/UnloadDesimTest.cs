@@ -266,6 +266,8 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kRsAway, UnloadDesimCore.SaveDecide(false, false, true, false, false), "save: boarding school is EA's");
         Eq(UnloadDesimCore.kRsDead, UnloadDesimCore.SaveDecide(false, false, false, true, false), "save: dead is EA's");
         Eq(UnloadDesimCore.kRsOdd, UnloadDesimCore.SaveDecide(false, false, false, false, true), "save: pool / role is EA's");
+        Eq(true, UnloadDesimCore.SaveStepGoesOn(0, 0, 0, 0), "save step threw, nothing of ours: goes on");
+        for (int i = 0; i < 4; i++) Eq(false, UnloadDesimCore.SaveStepGoesOn(i == 0 ? 1 : 0, i == 1 ? 1 : 0, i == 2 ? 1 : 0, i == 3 ? 1 : 0), "save step threw with claim kind " + i + ": refused");
         Eq(true, UnloadDesimCore.SaveRefuses(false, true), "save: game save refused"); Eq(false, UnloadDesimCore.SaveRefuses(false, false), "save: fine"); Eq(false, UnloadDesimCore.SaveRefuses(true, true), "save: travel never refused");
         Eq(true, UnloadDesimCore.SaveResume(true, false, false, true, false), "resume: far"); Eq(true, UnloadDesimCore.SaveResume(true, false, false, false, true), "resume: home out");
         Eq(false, UnloadDesimCore.SaveResume(true, false, false, false, false), "resume: home in"); Eq(false, UnloadDesimCore.SaveResume(true, true, false, true, true), "resume: household");

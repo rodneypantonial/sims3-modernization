@@ -139,6 +139,10 @@ namespace Ts3Fixes
             return ok;
         }
 
+        // mutant: ["a copy is made at every save","if (CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1)","if (false)"]
+        // mutant: ["a deleted copy is reused","&& Ask(carry, kKeptOp, 0) == 1) {",") {"]
+        // mutant: ["a deleted copy clears","if (there == 2) { mCopied = null; return kCopy; }",""]
+        // mutant: ["an older native clears without a copy","|| Ask(carry, 12, 1) == 1 ? kClear : kCopy;","|| true ? kClear : kCopy;"]
         public delegate int Carry(int op, uint lo, uint hi);   // CloudedIc.Carry
         public delegate uint Write();                          // EA's save call
         public const uint kRefused = 11;                       // eLoadSaveErrorCode.kPreSaveCallbackFailure
@@ -148,7 +152,7 @@ namespace Ts3Fixes
         {
             done = false;
             // the old file is the one already copied (no write since): another full copy would only fill the disk
-            if (CopyIs(save) && HasCopy) { done = true; return kRefused; }
+            if (CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1) { done = true; return kRefused; }   // deleted, moved or unknown: copied again
             bool armed = false;
             try { armed = carry(12, 2, 0) == 2; } catch (Exception) { }
             if (!armed) { mCopied = null; return kRefused; }
@@ -163,6 +167,17 @@ namespace Ts3Fixes
             return w;
         }
         public bool CopyIs(string save) { return save != null && mCopied == save; }
+        public const int kKeptOp = 17;   // savewrite.cpp: is the copy-only copy still there? 1 yes, 2 no; anything else: this native cannot say
+        static int Ask(Carry carry, int op, uint arg) { try { return carry(op, arg, 0); } catch (Exception) { return 0; } }
+        // Right before a Sim is cleared or reset on the strength of a copy: a copy the player deleted or moved is no copy, the next save makes
+        // another. An older native cannot say: a strict copy is armed on this very write instead (a failed copy writes nothing), so no save is locked.
+        public int Recheck(int plan, Carry carry)
+        {
+            if (plan != kClear || !HasCopy) return plan;
+            int there = Ask(carry, kKeptOp, 0);
+            if (there == 2) { mCopied = null; return kCopy; }
+            return there == 1 || Ask(carry, 12, 1) == 1 ? kClear : kCopy;
+        }
         public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
         // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,

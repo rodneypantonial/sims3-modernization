@@ -7,6 +7,7 @@ using Sims3.SimIFace;
 #endif
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveBarrier.cs --check "node tools/selftest/savebarrier/run.ts"
+// mutant: ["freeze and settle outside the try","try\n            {\n                freeze();\n                passes = Settle(pass, out settled);","freeze();\n            passes = Settle(pass, out settled);\n            try\n            {"]
 // mutant: ["gate never busy", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return false;"]
 // mutant: ["a destroyed save blocks for good", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return sOwner != 0;"]
 // mutant: ["a free gate is busy", "return sOwner != 0 && unchecked(", "return unchecked("]
@@ -53,14 +54,16 @@ namespace Ts3Fixes
 
         // the whole barrier order in one place (the game side passes its steps, the selftest a model world): freeze, settle to a
         // fixpoint (cap kMaxPasses), snapshot from the settled state, EA's write, rollback of the snapshot unless the write worked,
-        // thaw (game saves only). A throw in the write still rolls back and thaws.
+        // thaw (game saves only). A throw in any step, a half-done freeze too, still rolls back and thaws.
         public static uint Run(bool travel, Act freeze, Pass pass, Act notSettled, Act snapshot, Write write, Act rollback, Act thaw, out int passes, out bool settled)
         {
-            freeze();
-            passes = Settle(pass, out settled);
+            passes = 0;
+            settled = false;
             uint r = 1;
             try
             {
+                freeze();
+                passes = Settle(pass, out settled);
                 if (!settled) notSettled();
                 snapshot();
                 r = write();

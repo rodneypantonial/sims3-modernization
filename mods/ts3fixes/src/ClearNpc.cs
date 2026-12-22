@@ -92,6 +92,8 @@ namespace Ts3Fixes
             return DsScope(d) || PlayerDescRead(d) || (sel != null && sel.SimDescription == d) ? CN.kPlayer : CN.kNpc;
         }
 
+        // mutant: ["edit town is cleared","if (GameStates.IsEditTownState) return \"edit town\";",""]
+        // mutant: ["a relationship without the other Sim is cleared","return \"relationship without a Sim\";","continue;"]
         // null = EA's kill can run to its end for this NPC. A throw is a refusal too (ClearNpcCore.Blocked)
         static string CnBlock(SimDescription d)
         {
@@ -241,7 +243,7 @@ namespace Ts3Fixes
                 int w; if (!why.TryGetValue(id, out w)) w = CN.kScopeUnreadable;
                 blocked.Add(sCn.Blocked(id, w, delegate(ulong i) { return CnScope(desc[i]); }, delegate(ulong i) { return CnBlock(desc[i]); }));
             }
-            int plan = sCn.Plan(CnKill() != null, true, sure ? sCnName : null, blocked);
+            int plan = sCn.Recheck(sCn.Plan(CnKill() != null, true, sure ? sCnName : null, blocked), CloudedIc.Carry);
             string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);

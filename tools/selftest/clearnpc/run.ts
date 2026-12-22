@@ -36,6 +36,9 @@ const shape: [string, boolean][] = [
   ['over the cap: its own text, after the household one', /sCn\.Note\(sCnAttempt, lost, why\);\s*sCnOver = sCn\.Over;/.test(cn) && /if \(sHhbNames\.Length > 0\) return [^\n]*\s*return sCn\.RefuseText\(sCnOver, sCnNamed, names, ask, CnOn\(\)\);/.test(ds)],
   ['the number is that of the names: household and NPC, each once, before any clear', ds.includes('sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;') && ds.indexOf('sCnNamed = ') < ds.indexOf('CnPlan(hh')],
   ['a copy-only save that was written tells the player', /if \(copy\)\s*\{\s*carried = 0;[^\n]*\n\s*if \(r == 0\) SgNotice\(ClearNpcCore\.WroteText\(noSim\)\);[^\n]*\n\s*if \(r != 0 && asked\) DsRefuse\(false, noSim\);/.test(sb)],
+  ['edit town blocks the clear', /static string CnBlock\(SimDescription d\)\s*\{[^\n]*\n(\s*\/\/[^\n]*\n)?\s*if \(GameStates\.IsEditTownState\) return "edit town";/.test(cn)],
+  ['a relationship without the other Sim blocks the clear', /foreach \(Relationship rel in Relationship\.GetRelationships\(d\)\)\s*if \(rel != null && rel\.GetOtherSimDescription\(d\) == null\) return "relationship without a Sim";/.test(cn)],
+  ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null, true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(CN.kClear, CloudedIc.Carry) == CN.kClear;')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

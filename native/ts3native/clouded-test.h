@@ -1212,8 +1212,11 @@ static void TestClouded() {
                         assert(ClWriteAll(kn, "old save", 8) && stamp(ft0));
                         assert(ClCarryImpl(12, 2) == 2), save(0, 0);
                         assert(!g_swKeepArm && !g_swKeepStrict && ClCarryImpl(13, 0) == 1 && g_swKeepRefused == ref1 && copies() == 1);  // copied
+                        assert(ClCarryImpl(17, 0) == 1);  // the copy-only copy is there
                         assert(oldIs("old save") && stamp(ft1) && !CompareFileTime(&ft0, &ft1));  // the old save was not written
                         save(0, 0), assert(oldIs("new save") && copies() == 0);  // the next normal save writes, with no copy
+                        assert(ClCarryImpl(17, 0) == 2);  // copies() removed it: deleted by the player, op 17 says so
+                        g_swKeepOnly[0] = 0, assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 1) == 1), save(0, 0), assert(ClCarryImpl(17, 0) == 2 && copies() == 1);  // a plain copy is not the copy-only one
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 0) == 0 && !g_swKeepArm && !g_swKeepStrict);  // no save came: op 13 ends the request
                         save(0, 0), assert(oldIs("new save") && copies() == 0);
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(12, 1) == 1), save(0, 0), assert(oldIs("new save") && copies() == 1);  // a later arm replaces it

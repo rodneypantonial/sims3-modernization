@@ -124,8 +124,19 @@ static class ClearNpcTest
         Is("EA throws: passed on", threw, true); Is("EA throws: request ended", seq[seq.Count - 1], "13:0"); Is("EA throws: no clear", c.Plan(true, true, "A", ok), C.kCopy);
 
         // an unchanged old save is copied once: no native call, no EA call, still refused
-        c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear(); Is("reuse", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("reuse: done, nothing called", done && seq.Count == 0, true);
+        c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear(); Is("reuse", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("reuse: done, only asked", done && string.Join(",", seq.ToArray()) == "17:0", true);
         c.Written(); c.CopyRun("A", nat(2, 1), refuse, out done); Is("written: copied again", seq.Count, 3);
+
+        // the player deleted or moved the copy (2): no reuse, no clear. An older native (-1) cannot say: copied again, or armed on the clearing write
+        Func<int, int, C.Carry> kept = (there, arm) => (op, lo, hi) => { seq.Add(op + ":" + lo); return op == C.kKeptOp ? there : arm; };
+        foreach (int there in new[] { 2, -1 }) { c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear(); c.CopyRun("A", kept(there, 2), refuse, out done); Is("copy " + there + ": made again", string.Join(",", seq.ToArray()).Contains("12:2,ea"), true); }
+        c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done);
+        Is("copy there: clear", c.Recheck(C.kClear, kept(1, 0)), C.kClear); Is("a refusal stays", c.Recheck(C.kRefuse, kept(2, 0)), C.kRefuse);
+        Is("copy gone: copy again", c.Recheck(C.kClear, kept(2, 1)), C.kCopy); Is("copy gone: not proven", c.CopyIs("A") || c.Plan(true, true, "A", ok) == C.kClear, false);
+        c = Failed(3); c.CopyRun("A", nat(2, 1), refuse, out done); seq.Clear();
+        Is("older native: clear", c.Recheck(C.kClear, kept(-1, 1)), C.kClear); Is("older native: strict copy armed", string.Join(",", seq.ToArray()), "17:0,12:1");
+        Is("older native, arm failed", c.Recheck(C.kClear, kept(-1, 0)), C.kCopy); Is("throws", c.Recheck(C.kClear, (op, lo, hi) => { throw new MissingMethodException(); }), C.kCopy);
+        c = Failed(1); c.Sure("N", false); c.Sure("N", false); c.Copied("N", true, 2, 11); Is("no old save: nothing to ask", c.Recheck(C.kClear, kept(2, 0)), C.kClear);
 
         // Save As over an old name: its file is deleted before our hook
         c = Failed(3); Is("old save there", c.Sure("A", true), true); Is("just deleted", c.Sure("A", false), false); Is("missing twice", c.Sure("A", false), true);

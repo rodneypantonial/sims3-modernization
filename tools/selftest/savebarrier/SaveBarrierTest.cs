@@ -115,6 +115,20 @@ static class SaveBarrierTest
         catch (InvalidOperationException) { threw = true; }
         Check(threw && rb == 1 && th == 1, "write threw: rolled back and thawed");
 
+        for (int at = 0; at < 4; at++)   // a throw in freeze (half done), settle, not-settled or snapshot: nothing written, rolled back, thawed
+        {
+            int half = 0, writes = 0, back = 0, thaws = 0; bool passed = false;
+            SaveBarrierCore.Act boom = delegate { throw new InvalidOperationException(); };
+            try
+            {
+                SaveBarrierCore.Run(false, at == 0 ? delegate { half = 1; boom(); } : (SaveBarrierCore.Act)delegate { half = 1; },
+                    delegate { if (at == 1) boom(); return at == 2; }, at == 2 ? boom : delegate { }, at == 3 ? boom : delegate { },
+                    delegate { writes++; return 0u; }, delegate { back++; }, delegate { half = 0; thaws++; }, out passes, out settled);
+            }
+            catch (InvalidOperationException) { passed = true; }
+            Check(passed && writes == 0 && back == 1 && thaws == 1 && half == 0, "throw at step " + at + ": rolled back and thawed, nothing written");
+        }
+
         // one save at a time
         int t0 = int.MaxValue - 20000;   // TickCount wraps inside the test
         Check(!SaveGate.Busy(0) && !SaveGate.Busy(t0), "gate: free at the start");
