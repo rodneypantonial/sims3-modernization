@@ -1,3 +1,4 @@
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -106,7 +107,7 @@ namespace Ts3Fixes
                     if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
                     if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
                     return miss == null;
-                }, delegate { DsDropBody(d); DsDropFailure(had, at); }, delegate { DsAccept(d); })) return false;
+                }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(had, at); }, delegate { DsAccept(d); })) return false;
                 if (!DsHasSim(d)) return false;
                 made = d.CreatedSim;
                 return true;
@@ -476,6 +477,186 @@ namespace Ts3Fixes
             return keys;
         }
 
+        // nothing of the Sim is touched without the copy; the save that wants one asks for it and refuses
+        static void DsNoCopy(SimDescription d)
+        {
+            // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
+            bool cannot = sHhbGame && sCn.CannotConfirm(sCnName, CloudedIc.Carry);
+            if (cannot && !sRpOldTold) { sRpOldTold = true; SgNotice("A broken Sim is not repaired: the mod's native part is too old to confirm the safety copy."); }
+            bool wait = sHhbGame && !cannot && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
+            if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref sRpNames, d); }
+            DsCount(kDsReNoCopy);
+            ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (cannot ? "the native cannot confirm the copy" : wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
+        }
+
+        // counters: fixes slots 9622-9629
+        const int kDsRe = 9622, kDsReTried = 0, kDsReOk = 1, kDsReFailed = 2, kDsReOutfit = 3, kDsReJob = 4, kDsReDrop = 5, kDsReRefused = 6, kDsReNoCopy = 7;
+        static readonly int[] sDsRe = new int[8];
+        static void DsCount(int i) { PatchCounters()[kDsRe + i] = ++sDsRe[i]; }
+
+        // the repair failed: build the Sim again with a borrowed outfit and/or no job (switch recreatelostsim). Same record, same ID
+        static bool DsRecreate(SimDescription d, Vector3 at, bool haveAt)
+        {
+            bool on = ShortcutOn("recreatelostsim");
+            if (!on) return false;
+            ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: recreate " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
+            // a link left over (a destroyed body not yet unlinked) or no spot on a loaded lot: nothing to build on
+            if (d.CreatedSim != null || !haveAt || CbOut(LotManager.GetLotAtPoint(at))) { ShortcutLog("desimsave: no recreate for sim=" + DsName(d) + " why=" + (d.CreatedSim != null ? "old body still linked" : "no spot")); return false; }
+            DsSwap outfit = new DsSwap(), job = new DsSwap(), school = new DsSwap();
+            ClearNpcCore.RePart[] parts = new ClearNpcCore.RePart[] { DsOutfitPart(d, outfit), DsJobPart(d, "job", "mJob", job), DsJobPart(d, "school", "mSchool", school) };
+            List<string> lost = new List<string>();
+            int r = sCn.Recreate(on, delegate { return sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); }, parts,
+                delegate(ClearNpcCore.RepairFn aside, ClearNpcCore.RepairFn keep)
+                {
+                    DsCount(kDsReTried);
+                    return DsBuild(d, "recreate", at, delegate
+                    {
+                        bool ready = false, kept = false;
+                        Sim made = null;
+                        try { ready = aside(); if (ready) made = d.Instantiate(at); }
+                        finally { kept = keep(); }   // before the body is judged
+                        return ready && kept ? made : null;
+                    });
+                }, delegate
+                {
+                    try { Sim s = d.CreatedSim; if (s != null) s.Destroy(); d.CreatedSim = null; }
+                    finally { foreach (ClearNpcCore.RePart part in parts) part.Back(); }
+                }, threw, lost);
+            if (r == ClearNpcCore.kReWait) { DsNoCopy(d); return false; }
+            if (r != ClearNpcCore.kReDone)
+            {
+                DsCount(kDsReFailed);
+                string f = "desimsave: recreate failed for sim=" + DsName(d) + (outfit.Note != null ? " outfit=" + outfit.Note : "");
+                ShortcutLog(f); DiagLine(f);
+                return false;
+            }
+            DsCount(kDsReOk);
+            if (lost.Contains("outfit")) DsCount(kDsReOutfit);
+            if (lost.Contains("job")) DsLeaveJob(d, job);
+            if (lost.Contains("school")) DsLeaveSchool(d, school);
+            string l = "desimsave: recreated sim=" + DsName(d) + " lost=" + (lost.Count > 0 ? string.Join(",", lost.ToArray()) : "none")
+                + (lost.Contains("outfit") ? " outfit-from=" + outfit.Note : "") + (lost.Contains("job") ? " job-was=" + job.Note : "") + (lost.Contains("school") ? " school-was=" + school.Note : "");
+            ShortcutLog(l); DiagLine(l);
+            return true;
+        }
+
+        // one part set aside: the original values while the default is in (Aside twice keeps the first original), Note for the log
+        sealed class DsSwap { public bool In; public object[] Was; public object Made; public string Note; }
+
+        static readonly FieldInfo sDsOutfits = typeof(SimDescriptionCore).GetField("mOutfits", BindingFlags.Instance | BindingFlags.NonPublic);
+        static readonly FieldInfo sDsDefaultKey = typeof(SimDescription).GetField("mDefaultOutfitKey", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // no usable outfit = own copies of a matching resident's. The other Sim is only read
+        static ClearNpcCore.RePart DsOutfitPart(SimDescription d, DsSwap w)
+        {
+            FieldInfo[] f = new FieldInfo[] { sDsOutfits, sCtMaternity, sDsDefaultKey };
+            ClearNpcCore.RePart p = new ClearNpcCore.RePart { Name = "outfit" };
+            p.Read = delegate { SimOutfit o = d.GetOutfit(OutfitCategories.Everyday, 0); return o != null && o.IsValid; };
+            p.Back = delegate
+            {
+                if (!w.In) return;
+                for (int i = 0; i < f.Length; i++) f[i].SetValue(d, w.Was[i]);
+                w.In = false;
+            };
+            p.Aside = delegate
+            {
+                if (w.In) return true;
+                if (w.Made == null) w.Made = DsBorrow(d, out w.Note);
+                if (w.Made == null) return false;
+                w.Was = new object[] { f[0].GetValue(d), f[1].GetValue(d), f[2].GetValue(d) };
+                w.In = true;
+                f[0].SetValue(d, new OutfitCategoryMap()); f[1].SetValue(d, new OutfitCategoryMap());
+                List<KeyValuePair<OutfitCategories, ResourceKey>> made = (List<KeyValuePair<OutfitCategories, ResourceKey>>)w.Made;
+                foreach (KeyValuePair<OutfitCategories, ResourceKey> e in made) d.AddOutfit(new SimOutfit(e.Value), e.Key);
+                f[2].SetValue(d, made[0].Value);
+                return true;
+            };
+            return p;
+        }
+
+        // copies for d of the first matching resident's outfits, one a category, Everyday first. null = no match
+        static List<KeyValuePair<OutfitCategories, ResourceKey>> DsBorrow(SimDescription d, out string from)
+        {
+            from = "no match";
+            foreach (Household h in Household.sHouseholdList)
+            {
+                if (h == null || h.LotHome == null) continue;
+                foreach (SimDescription src in h.AllSimDescriptions)
+                    try
+                    {
+                        if (src == d || src.Age != d.Age || src.Gender != d.Gender || src.Species != d.Species) continue;
+                        SimOutfit first = src.GetOutfit(OutfitCategories.Everyday, 0);
+                        if (first == null || !first.IsValid) continue;
+                        List<KeyValuePair<OutfitCategories, ResourceKey>> made = new List<KeyValuePair<OutfitCategories, ResourceKey>>();
+                        SimBuilder b = new SimBuilder();
+                        try
+                        {
+                            b.TextureSize = 1024u;
+                            b.UseCompression = true;
+                            foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked, OutfitCategories.Formalwear, OutfitCategories.Athletic, OutfitCategories.Sleepwear, OutfitCategories.Swimwear, OutfitCategories.Outerwear })
+                            {
+                                SimOutfit o = src.GetOutfit(cat, 0);
+                                if (o == null || !o.IsValid) continue;
+                                b.Clear();
+                                OutfitUtils.SetOutfit(b, o, d, false);   // no yield
+                                ResourceKey k = b.CacheOutfit("ts3fixes_recreate_" + d.SimDescriptionId + "_" + cat);
+                                if (k == o.Key || !new SimOutfit(k).IsValid) throw new InvalidOperationException("no own copy");
+                                made.Add(new KeyValuePair<OutfitCategories, ResourceKey>(cat, k));
+                            }
+                        }
+                        finally { b.Dispose(); }
+                        from = DsName(src);
+                        return made;
+                    }
+                    catch (Exception x) { ShortcutLog("desimsave: outfit of " + DsName(src) + " threw " + x.GetType().Name); }
+            }
+            return null;
+        }
+
+        // unreadable job or school = none. The field only, so a failed recreate can put it back
+        static ClearNpcCore.RePart DsJobPart(SimDescription d, string name, string field, DsSwap w)
+        {
+            FieldInfo f = typeof(CareerManager).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            ClearNpcCore.RePart p = new ClearNpcCore.RePart { Name = name };
+            p.Read = delegate
+            {
+                Occupation o = d.CareerManager == null ? null : (Occupation)f.GetValue(d.CareerManager);
+                if (o == null) return true;
+                Career c = o as Career;
+                return o.OwnerDescription == d && (c == null || c.CurLevel != null);
+            };
+            p.Back = delegate { if (w.In) { f.SetValue(d.CareerManager, w.Was[0]); w.In = false; } };
+            p.Aside = delegate
+            {
+                if (w.In) return true;
+                if (d.CareerManager == null) return false;
+                w.Was = new object[] { f.GetValue(d.CareerManager) };
+                w.In = true;
+                f.SetValue(d.CareerManager, null);
+                try { w.Note = w.Was[0] == null ? "none" : ((Occupation)w.Was[0]).Guid.ToString(); } catch (Exception) { w.Note = "unreadable"; }
+                return true;
+            };
+            return p;
+        }
+
+        // the body passed: EA's own leave for what was dropped, so bosses and coworkers let go; the field ends empty either way
+        static void DsLeaveJob(SimDescription d, DsSwap w)
+        {
+            DsCount(kDsReJob);
+            w.In = false;
+            FieldInfo f = typeof(CareerManager).GetField("mJob", BindingFlags.Instance | BindingFlags.NonPublic);
+            try { f.SetValue(d.CareerManager, w.Was[0]); ((Occupation)w.Was[0]).LeaveJob(false, Career.LeaveJobReason.kDebug); }
+            catch (Exception x) { ShortcutLog("desimsave: leave job threw " + x.GetType().Name + " sim=" + DsName(d)); }
+            finally { f.SetValue(d.CareerManager, null); }
+        }
+        static void DsLeaveSchool(SimDescription d, DsSwap w)
+        {
+            DsCount(kDsReJob);
+            w.In = false;
+            try { d.AssignSchool(); }
+            catch (Exception x) { ShortcutLog("desimsave: school threw " + x.GetType().Name + " sim=" + DsName(d)); }
+        }
+
         // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
@@ -484,12 +665,7 @@ namespace Ts3Fixes
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
                 && !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))
             {
-                // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
-                bool cannot = sHhbGame && sCn.CannotConfirm(sCnName, CloudedIc.Carry);
-                if (cannot && !sRpOldTold) { sRpOldTold = true; SgNotice("A broken Sim is not repaired: the mod's native part is too old to confirm the safety copy."); }
-                bool wait = sHhbGame && !cannot && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
-                if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref sRpNames, d); }
-                ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (cannot ? "the native cannot confirm the copy" : wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
+                DsNoCopy(d);
                 return false;
             }
             string what = "";
@@ -509,6 +685,7 @@ namespace Ts3Fixes
                         if (lot == null || CbOut(lot)) lot = Household.ActiveHousehold == null ? null : Household.ActiveHousehold.LotHome;
                         if (lot == null || CbOut(lot)) return false;
                         at = Service.GetPositionNearLotCorners(lot);
+                        haveAt = true;
                         what += " spot";
                     }
                     if (CbOut(LotManager.GetLotAtPoint(at))) { what += " (lot is out)"; return false; }   // a try's own spot too
@@ -539,6 +716,7 @@ namespace Ts3Fixes
                 try { if (s != null && s != before) s.Destroy(); }   // a half-built one
                 finally { d.CreatedSim = cut ? null : before; }   // never back to a disposed body, also when the destroy threw: the next save builds again
             }, threw);
+            if (!ok && DsRecreate(d, at, haveAt)) { ok = true; what += " recreated"; }
             if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception x) { ShortcutLog("desimsave: reset threw " + x.GetType().Name + " sim=" + DsName(d)); }   // nothing running; the far record and claims end in the caller's success path
             string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + DsName(d) + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
@@ -675,6 +853,7 @@ namespace Ts3Fixes
                 if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
+            DsCount(kDsReRefused);
             bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
             bool shown = false;
             try

@@ -156,7 +156,7 @@ namespace Ts3Fixes
                         foreach (RePart p in parts)
                         {
                             if (Holds(p.Read, "keep " + p.Name, threw)) continue;
-                            kept.Add(p);
+                            if (!kept.Contains(p)) kept.Add(p);   // a build that is made again runs this again
                             if (!p.Aside()) return false;
                         }
                         return true;

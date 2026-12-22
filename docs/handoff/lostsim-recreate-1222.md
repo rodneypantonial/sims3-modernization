@@ -172,3 +172,19 @@ Left: `recreatelostsim`, not built. Untested draft of the pure core: `docs/hando
 - Job: `CareerManager.mJob`; drop = `LeaveJob(false, kDebug)` then null in a finally; school `mSchool` + `AssignSchool()`; never `LeaveAllJobs`. Skills, traits, pregnancy: no drop, refuse.
 - Switch places: see agent 4.
 
+
+## Handoff 2026-12-22 (agent 6, context cap)
+
+Done: `recreatelostsim` (default OFF, only with `repairlostsim`): `ClearNpcCore.Recreate` + test (commit e7c8a4776e), site code `DsRecreate` in DesimSave.cs, called from `DsRepair` after a failed repair; switch places; counters. `build-fixes.ts` builds (set `TS3_REF_DIR` to the main checkout's `game-copy/assemblies`). savebarrier, saveguard, householdexempt, check-docs-code pass.
+
+FAILING, fix first: source-shape checks only (they match old text; confirm each, then update the shape and its mutant), no behaviour test fails.
+- clearnpc: "a waiting repair refuses; no wait on a travel save or with no old save" (wait block moved to `DsNoCopy`), "every build of a save goes through DsBuild, only the tick makes one itself" (`DsRecreate` calls `Instantiate` inside its DsBuild delegate), "a body just built is judged, ... dropped with its FailureObject" (drop delegate now counts first).
+- unloaddesim: "hhbodiless: ... the trip warns, far records are asked too" (not looked at; likely the `DsCount` line in `DsRefuse`).
+
+Not done:
+- Coordinator follow-ups from the passed review of f11a0c4b34 (all in DesimSave.cs): (1) DsBuild with repairlostsim on and no copy: an incomplete household or played-NPC body is kept and the save written, no refusal, no copy requested; it must call `DsNoCopy(d)` and refuse this save as DsRepair does (default path unchanged); test with mutant. (2) switched-to path: delete the second `d.CreatedSim.SetObjectToReset()` after DsBuild (line after the `"switched-to"` DsBuild call); a throw there counts the member lost. (3) farcareer: a strict body drop with `r.Handed` set can reach `FcHandGone`, losing the far record, unpaid pay and pending level; clear or do not set Handed on drop; test if reachable offline.
+- Design section 4 text (outfit: borrow from a resident of same age, gender, species as own copies, source never modified; `Genetics.MakeSim` out: sleeps, random, Human only; no match = refuse), PLAN.md row, registry/fix ledger rows (slots 9622-9629 reserved: tried, ok, failed, outfit borrowed, job or school dropped, strict body drops, save refusals, waits for copy), README switch line if the area lists switches, build registration.
+- `// mutant:` lines on Strict, CannotConfirm and Recreate not run: the selftest scope guard denies lanes; the merger runs them. clearnpc's own wiring mutants were 33/33 before the site code.
+- `build/recreate.py`, `build/wire.py` are used one-off edit scripts (ignored, not committed).
+
+Inferred, confirm in game: borrowed outfits pass EA's Instantiate and are disposed independently of the source; empty maternity map on a pregnant Sim; `SimBuilder.CacheOutfit` with our name gives a persistent own key; a readable outfit that only fails the build is restored afterwards (design choice); `LeaveJob` on a job that reads as broken.

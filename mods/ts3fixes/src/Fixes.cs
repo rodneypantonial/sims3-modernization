@@ -2554,6 +2554,7 @@ namespace Ts3Fixes
                 case "unloaddesimfarsave": return Instantiator.kUnloadDesimFarSave;  // FarSimT4.cs Ft4Flush: save / travel flush keeps clouding far takes held (docs/410 S2)
                 case "hhbodiless": return Instantiator.kHouseholdBodyRepair;  // DesimSave.cs HhbSave: repair or reset a household Sim left without a body before a save
                 case "repairlostsim": return Instantiator.kRepairLostSim;  // DesimSave.cs DsRepair: repair a Sim the save cannot rebuild
+                case "recreatelostsim": return Instantiator.kRecreateLostSim;  // DesimSave.cs DsRecreate
                 case "clearnpc": return Instantiator.kClearLostNpc;  // ClearNpc.cs: an NPC that stays unreadable is cleared from the save
                 case "directsimitems": return Instantiator.kDirectSimItems;  // DirectSave.cs (docs/1004 §8)
                 case "directsimsave": return Instantiator.kDirectSimSave;  // DirectSave.cs (docs/1004)
