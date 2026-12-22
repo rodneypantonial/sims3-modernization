@@ -1,5 +1,5 @@
 // Which look a pet without a usable outfit gets (Rodney 2026-12-23): the order only, no game calls.
-// Step 1 own other outfit, 2 travel copy, 3 own breed, 4 a parent's breed or look, 5 an EA breed by a fixed seed. No other Sim is borrowed.
+// Step 1 own other outfit, 2 travel copy, 3 own breed, 4 a parent's breed (breed only), 5 an EA breed by a fixed seed. No other Sim is borrowed.
 using System;
 using System.Collections;
 
