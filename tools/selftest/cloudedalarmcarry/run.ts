@@ -2,7 +2,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedalarmcarry/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -33,6 +33,44 @@ if (!(cap > 0 && cap < drop)) fail('RcOut: AcCapture must run before the drop');
 const fin = between(rc, 'static void RcFinish(CbCheck k, Lot lot)', 'RcHullRebind();');
 const ap = fin.indexOf('AcApply(lot, k.Id, r.OutT);'), cx = fin.indexOf('CxRecloud(lot, k.Id, r.OutT');
 if (!(ap > 0 && ap < cx)) fail('RcFinish: AcApply must run before CxRecloud');
+// a failed reattach (`why`) skips nothing: the real end of RcFinish, compiled with stubs, runs all four steps whenever the lot is in
+const tail = fin.slice(fin.indexOf('\n', fin.indexOf('FpoKillAfterPageIn(k.Id);')), fin.indexOf('HsFinish(k.Id, k.Rc);'));
+writeFileSync(join(out, 'rcfinishtail.cs'), `using System;
+using Ts3Fixes;
+public class Lot { }
+public class CbCheck { public ulong Id = 1; public int Rc; }
+public class RcLot { public long OutT = 5; }
+public delegate void CxFail(); public delegate void CxThen();
+static class T {
+  static string log; const int kRcInOk = 0, kRcInDiffer = 1;
+  static void DiagLine(string s) { log += "diag "; }
+  static void AcApply(Lot l, ulong id, long t) { log += "alarms "; }
+  static void CphPageIn(Lot l, string w) { log += "placeholder "; }
+  static void CphCheckKids(Lot l, ulong id) { log += "kids "; }
+  static void CxRecloud(Lot l, ulong id, long t, CxFail f, CxThen then) { log += "catchup "; then(); }
+  static void CbSeasonRecloud(Lot l, ulong id, long t) { log += "season "; }
+  static string Tail(int rc, string why, Lot lot) {
+    log = ""; CbCheck k = new CbCheck(); k.Rc = rc; RcLot r = new RcLot(); int[] c = new int[2]; bool inOk = why == null;
+${tail}
+    return log.Trim();
+  }
+  static int bad;
+  static void Is(string name, string got, string want) { if (got != want) { bad++; Console.WriteLine("FAIL RcFinish " + name + ": ran [" + got + "], want [" + want + "]"); } }
+  static int Main() {
+    const string all = "alarms placeholder kids catchup season"; Lot lot = new Lot();
+    Is("whole", Tail(0, null, lot), all);
+    Is("whole, count differed", Tail(-21, null, lot), all);
+    Is("failed reattach", Tail(0, "kept 0/1", lot), all);
+    Is("failed reattach, count differed", Tail(-21, "reattach threw", lot), all);
+    Is("page-in failed", Tail(-7, "page-in rc -7", lot), "");
+    Is("no lot", Tail(0, null, null), "");
+    return bad;
+  }
+}
+`);
+const tailExe = join(out, 'rcfinishtail-test.exe');
+execFileSync(CSC, ['/nologo', '/nowarn:0219', '/platform:x86', '/langversion:5', `/out:${tailExe}`, join(out, 'rcfinishtail.cs'), join(SRC, 'CloudedIdentityCore.cs')], { stdio: 'inherit' });
+try { execFileSync(tailExe, [], { encoding: 'utf8' }); } catch (e: any) { process.stdout.write(String(e.stdout ?? e)); bad++; }
 if (!rc.includes('AcWorldReset();')) fail('world load / quit must drop captured alarms');
 // no double fire: the startup check runs before any restore
 if (!ac.includes('object made = ownerBack && targetBack ? AcStartupMade(m, owner, target, r, taken) : null;')) fail('apply must skip an alarm the startup already made');

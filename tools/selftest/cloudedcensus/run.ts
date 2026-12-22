@@ -724,7 +724,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     const i0 = s.rc.indexOf('static void RcFinish('), fin = s.rc.slice(i0, s.rc.indexOf('\n        }', i0));
     const iL = fin.indexOf('DiagLine(l);'), iF = fin.indexOf('idl = FpRcIn('), iC = fin.indexOf('CxRecloud(lot, k.Id, r.OutT, rf, ra);');
     if (iC < 0 || iL < 0 || iF < 0 || iC < iL || iC < iF) bad.push('RcFinish: catch-up missing or before the census / identity diff');
-    if (!fin.includes('if (why == null && lot != null) CxRecloud(')) bad.push('RcFinish: catch-up after a failed reattach');
+    if (!fin.includes('bool live = CloudedIdentityCore.LotIn(k.Rc) && lot != null;') || !fin.includes('if (live) CxRecloud(')) bad.push('RcFinish: catch-up not on every lot that is in');
     if (!fin.includes('if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }') || !fin.includes('"recloud: FAIL catch-up lot=0x"')) bad.push('RcFinish: catch-up failure not counted / logged');
     return bad;
   };
@@ -734,7 +734,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     ['re-cloud catch-up ungated', 'cx', 'lot == null || !CxOn() || outT <= 0 ? "off"', 'lot == null || outT <= 0 ? "off"'],
     ['re-cloud from the born clock', 'cx', 'CxCatchUp(lot, id, outT, "recloud", late, then)', 'CxCatchUp(lot, id, CbBornSince(1), "recloud", late, then)'],
     ['page-out clock dropped', 'rc', 'rl2.OutT = FrozenPageOutCore.OutClock(FpoFrozen(id), sFpoTicks, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);', ''],
-    ['re-cloud catch-up never called', 'rc', 'if (why == null && lot != null) CxRecloud(lot, k.Id, r.OutT, rf, ra);', 'if (false) { }'],
+    ['re-cloud catch-up never called', 'rc', 'if (live) CxRecloud(lot, k.Id, r.OutT, rf, ra);', 'if (false) { }'],
     ['re-cloud catch-up failure silent', 'rc', 'DiagLine("recloud: FAIL catch-up lot=0x"', 'DiagLine("recloud: catch-up lot=0x"'],
     ['path tag dropped', 'cx', '(path != null ? " path=" + path : "")', '""'],
   ];

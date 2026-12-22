@@ -2221,8 +2221,9 @@ namespace Ts3Fixes
             // docs/370 §54.3: after the census and identity diff, the objects' own missed alarms from the page-out clock (spawners too,
             // under kCloudedSpawnerCatchUp); a throw fails this page-in's check
             if (lot != null) { string dg = CbDestroyEnter(); try { FpoKillAfterPageIn(k.Id); } finally { CbDestroyLeave(dg); } }   // docs/405 §9   // docs/399 sec. 10.3 O3-b: the game's destroys during the drop, applied again
-            if (why == null && lot != null) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
-            if (why == null && lot != null) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
+            bool live = CloudedIdentityCore.LotIn(k.Rc) && lot != null;   // not `why`: with one kept item not reattached the lot is live all the same and needs its timers
+            if (live) AcApply(lot, k.Id, r.OutT);   // §4 alarm carry: back under their own handles before the catch-up reads them
+            if (live) try { CphPageIn(lot, "recloud"); CphCheckKids(lot, k.Id); } catch (Exception x) { DiagLine("childplaceholder: page-in threw " + x.GetType().Name); }   // §4.4, after the carry: an alarm that came back is left alone
             CxFail rf = delegate   // docs/370 §54.10: also when the run fails in a later slice
             {
                 if (inOk) { c[kRcInOk]--; c[kRcInDiffer]++; }
@@ -2232,7 +2233,7 @@ namespace Ts3Fixes
             // UpdateSeason re-adds alarms the replay must not fire again)
             long raT = r.OutT; ulong raId = k.Id;   // values now: the run may end frames later
             CxThen ra = delegate { CbSeasonRecloud(lot, raId, raT); };
-            if (why == null && lot != null) CxRecloud(lot, k.Id, r.OutT, rf, ra);
+            if (live) CxRecloud(lot, k.Id, r.OutT, rf, ra);
             HsFinish(k.Id, k.Rc);
             RcHullRebind();   // docs/370 §78.2: a paged-in hull re-parents its houseboat lot
             RcDropTokensIdle();   // nothing out and no drop in flight: no page-out reference is needed any more (AW25)

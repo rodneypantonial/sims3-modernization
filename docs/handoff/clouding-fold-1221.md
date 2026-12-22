@@ -179,7 +179,7 @@ Save/load review:
 - S6 minor UnloadDesim.cs:520: DvLoad ignores kDirectSimSave, docs/1004:65 intends that. Keep, one comment line naming the doc. Status: open.
 
 Recloud/born/carry review:
-- R1 MAJOR CloudedRecloud.cs:2224,2225,2235: if one kept item fails to reattach (`why` set at 2154), AcApply, child check, catch-up and season replay are skipped, yet the lot stays live: carried timers are lost and a later save can keep the loss. Fix: skip only on a page-in rc failure. Check whether the save guard already blocks that save. Status: open, checked 2026-12-22, NOT coded (context limit): real [read]. RcFinish skips AcApply, CphPageIn/CphCheckKids and CxRecloud (which starts the season replay) on any `why`, and RcReattach sets `why` too. The save guard judges the census (SgJudge at the start of RcFinish), which has no alarm lines, so it does not look like it blocks that save [inferred; SgJudge not read]. Fix: in those three conditions replace `why == null` by the page-in result (`k.Rc == 0 || k.Rc == -21`); `why` keeps its log line and inOk. Check first that AcApply and the catch-up can stand an item that is not reattached.
+- R1 MAJOR CloudedRecloud.cs:2224,2225,2235: if one kept item fails to reattach (`why` set at 2154), AcApply, child check, catch-up and season replay are skipped, yet the lot stays live: carried timers are lost and a later save can keep the loss. Fix: skip only on a page-in rc failure. Check whether the save guard already blocks that save. Status: done in the commit that ticks this line, not run in game. All four steps now run whenever the lot is in (`CloudedIdentityCore.LotIn(k.Rc)`); `why` keeps its log line and inOk. AcApply and the catch-up look owners up live and catch a throw per alarm [read]. Save guard [verified, SgJudge read]: it did not block that save. It runs before RcReattach and compares object ids of the census only, so lost timers never count; it refuses only when an object is missing too (for example the container).
 - R2 MAJOR UnloadDesim.cs:201,546: UdFade swallows every exception; a throw after UdKeepState leaves the Sim alive without its stashed items, and the Fade walker has no ceiling, so ClearArea refuses that lot until world reset. Fix: log, restore the stash, drop the walker after a ceiling. Status: done in c2ce976693, not run in game.
 - R3 MAJOR UnloadDesim.cs:529: with DrOn() off, one throw clears sUdRsLater, every waiting resident stays without a Sim. Fix: per-entry catch. Status: open.
 - R4 minor UnloadDesim.cs:295: a failed family TryToAdd returns the item to a Sim about to be destroyed, unlogged. Use Spare(), log. Status: open.
@@ -188,7 +188,7 @@ Recloud/born/carry review:
 - R7 minor: comments say default off, the source is on: UnloadDesim.cs:18, CloudedAlarmCarry.cs:27,28, CloudedRecloud.cs:54. Status: open.
 
 Native review (lowest priority, N1 before the other minors; files in `native/ts3native/`):
-- N1 minor clouded-offload.inl:387: CoDrain can block the sim thread up to 120 s; on timeout it only logs, then the step runs while the worker may still use the same files. Offload=1 is on. Fix: on timeout skip or defer the page-in or page-out. Status: open.
+- N1 minor clouded-offload.inl:387: CoDrain can block the sim thread up to 120 s; on timeout it only logs, then the step runs while the worker may still use the same files. Offload=1 is on. Fix: on timeout skip or defer the page-in or page-out. Status: open, callers read 2026-12-22, NOT coded (context limit). Notes: let CoDrain return false on a timeout and refuse only then (not on CoPageHeld: faulted jobs can leave their entries, the lot would never page in). Callers that can refuse: ClPageInPrep (deferred page-in, CoPageReady) and ClOutBeginImpl. A refused step is tried again, so after one timeout these must not wait 120 s each time. Check first how ts3fixes treats the return code chosen.
 - N2 minor played.cpp ownput/ownend: g_plOwnNewN resets only at ownend, an interrupted send leaves ids that join the next save's list. Reset it and g_plOwnOver at open. Status: open.
 - N3 minor devlist.cpp DlCheck: unbounded forward walk under the lock [inferred]. Cap the count, then skip the repair. Status: open.
 
@@ -287,7 +287,7 @@ R3:
 
 Merged 2026-12-22: bugfix/fold-safetycopy-1222 @825b0c360b (S1 + A2). Only this file conflicted; CloudedSaveBarrier.cs was not touched by either side's conflict. Checks on the merge: selftests unloaddesim, saveguard, savebarrier, directsave and deadrefs, native selftest-only, ts3fixes package compile, hook-sites --check, all green. No full selftest, gate or game run.
 
-A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors.
+A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors. (R1 done 2026-12-22.)
 
 ### R3 done, R2 still open (2026-12-22)
 

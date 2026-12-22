@@ -2573,7 +2573,7 @@ nothing in the save), and `RcFinish`, after the census line and the identity dif
 built: the per-object capture (time left, state) above. The alarms EA set at the page-in's startup stand for the page-out ones
 (plausible, not exact: I-729-1). Line: `clouded-catchup: lot=0x... mechanisms=... dt=...h fires=N ... path=recloud` (born lines
 unchanged). A throw logs the `FAIL` catch-up line, `recloud: FAIL catch-up lot=0x...`, and moves the page-in from in-ok to
-in-differ. Skipped on a failed reattach (`problem:`). Cost: one more `CxRun` per re-cloud page-in, the same walk of the lot's
+in-differ. Runs whenever the lot is in (rc 0 or -21), since 2026-12-22 also after a failed reattach (`problem:`). Cost: one more `CxRun` per re-cloud page-in, the same walk of the lot's
 `AlarmManager` timers the born page-in does (cap 2000 fires); nothing added on the page-out but one long. Self-test
 `tools/selftest/cloudedcensus` (shape + 6 mutants).
 
