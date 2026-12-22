@@ -262,6 +262,7 @@ tools/x86-len.ts
 .claude/hooks/night-ask-guard.ts SLOW
 .claude/hooks/night-window.ts PURE
 .claude/hooks/selftest-scope-guard.ts PURE
+.claude/hooks/rgb-off.ts PURE
 .claude/hooks/rule-review-stamp.ts PURE
 .claude/hooks/cache-cold-log.ts PURE
 tools/hh-lint.ts PURE
