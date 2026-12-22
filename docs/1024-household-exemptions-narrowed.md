@@ -139,3 +139,142 @@ interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and
 - The played-set stamp (`played: seal`) is written at every save whatever `repairlostsim` says; `clearnpc` needs it. It holds the sim clock and the mark of the saved .nhd; a stamp without a mark, or any other mismatch, means the set is not complete and nobody is removed.
 - EA stores no played flag [verified: decompiled `Household` fields]. So a town started before this build never loses a Sim.
 - [inferred, not run in the game] `GameStates.IsNewGame` is still true at world load of a new game. Limit: a save made under an older save name without the mod keeps the old set's mark; the trace check covers that.
+
+## hh-lint false hits (F4, 2026-12-22, branch `duet/hh-lint-noise-1222`, tools only, no game run)
+
+Asked by the Alienware (PR #3 task list, item 4), on condition that the noise still reproduces first. Full-tree run, both before and after:
+`node tools/hh-lint.ts --base $(git hash-object -t tree /dev/null)` (every line of tracked mods/native .cs/.cpp/.h counts as added).
+
+- **Reproduced on master `c24905ed4`:** 258 hits, 171 site + 87 creep, the same numbers as Duet's 12-21 scan. False site classes seen again: words in
+  trailing comments (StandWait.cs:248, StandWaitLocked.cs:105), strings and switch-name lists (PatchHandlers.cs:153, Batch582cChecks.cs:71,
+  CheckLiveMap.cs:751), switch constants (Instantiator.cs:167, Fixes.cs:2520), `World.SnapToFloor` height queries (RouteRelax.cs:105,
+  SpawnerMapTag79.cs:113), `savewrite.cpp` save-phase timing names (17 hits there, e.g. :159 `SaveWriteResolve`, :171 `SaveWriteText`), and
+  exemptions in a scope helper more than 30 lines away (CrowdPort.cs:280 via `CpScope`, UnseenFallback.cs:1748/1853 via `UfWhy`).
+- **Fixes in `tools/hh-lint.ts`:** (a) `blankCode` blanks `//` and `/* */` comments, normal and verbatim strings and char literals, line numbers
+  kept; site and exemption words match only code (an exemption named only in a comment or string no longer counts: stricter). (b) `siteWord`: a
+  site word starts at a word or camel-case boundary, never inside a `kName` switch constant; `SnapTo(?!Floor)`; the save kind is
+  `SaveWrite(Hook|Orig)` (the write and its trampoline), not the timing names. (c) `SCOPE_HELPERS` (explicit list: `CpScope` in CrowdPort.cs,
+  `UfWhy` in UnseenFallback.cs): the site's own method (brace scan, innermost) calls the helper directly or through one same-file method, and the
+  helper's body or one same-file callee holds the exemption token. Not by distance; `UfWhyCut` is left off on purpose (household line cut).
+  Creep keeps its kind words on the raw window (comments name the kind there); only its exemption token must be code.
+- **After:** 138 hits, 52 site + 86 creep. Site: (a) removed 94, (b) 22, (c) 4; one new true kind word: apex-test.h:81, a C++ line starting
+  with `*(LONG*)` that the old comment-line skip hid. The 52 left all name a real teleport or the save write: 29 EA teleports kept in EA bug
+  fixes or our hooks on EA's teleport interactions (Batch582c/d, Batch589, GenieBanish, ServiceLeave, SituWatch, InUseDirect, FollowVeh,
+  CheckLiveMap, Fixes.cs:279), 8 in ts3agent test handlers (DanceFloor, Repro), 14 the `[SaveWrite]` hook itself in native code (savewrite.cpp,
+  its selftest and Apex hand-back, install call; native `HhExempt` is gone, so only `hh-allow` can clear them), and CrowdPort.cs:214, the
+  definition of `CpRhTeleport` whose caller is gated. Each needs an `hh-allow: <row>` line or a rule decision, not a narrower lint.
+- **Creep** (vs `docs/data/hh-audit-1217`, exact file:line, data unchanged): 86 = 23 KEEP (14 teleport, 5 fake, 3 save, 1 plain) + 15 NA +
+  17 REMOVE + 31 unclassified (one comment-only token gone: ts3native.cpp:3403). No safe lexical rule for the KEEP/NA rows (NA are labels and
+  counters, KEEP sit beside soft words with no teleport word in 30 lines): left for the Alienware (hh-allow lines citing the row, or reading the
+  audit rows by file:line, which drifts as lines move). StairDup82.cs:115/139 (and :170) still FAIL as creep.
+
+**Pre-mortem:**
+- The brace scan mistakes a block for a method (lambda, initializer, keyword): keywords, `new X(...) {` and `.X(...) {` are refused; a wrong
+  span only matters when it calls a listed helper, and the innermost span is used, so the error makes the lint stricter, not looser.
+- A listed helper is changed to drop the household line: the self-test checks every `SCOPE_HELPERS` entry in its real file and fails.
+- A site method calls `UfWhy` or `CpScope` for another Sim than the one it moves: the helper rule passes it. The rule only says the method asks
+  the scope question; a reviewer still reads the site. Kept to one same-file hop to keep this small.
+- An unusual literal (C++ raw string, digit separator `1'000`) would derail the blanker: none in the tree today (grep 2026-12-22); add the case
+  when the first one lands.
+- Creep still reads kind words from comments, so a comment "no teleport" beside a new exemption hides it (unchanged from L8).
+
+**Static review:** diff read against `c24905ed4` (tools/hh-lint.ts only, plus this section, PLAN line, fix-ledger row, mutation record); no
+game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps its signature, so gate-check row 5 needs no change. Self-test:
+34 new asserts (each fix's false hit gone and true hit kept, helper depth, list, verification, other-file helper, local function, if-block,
+Allman definition line, StairDup82 shape, real-tree helper check). Mutation: 56 markers (34 old, 13 retargeted to the new code text, 22 new),
+56 killed, 0 survived.
+
+### U2 follow-up: five blind spots (2026-12-22, same branch, tools only, no game run)
+
+The Alienware's review of F4 (PR #3 comment 7951505967, item 3: PASS, follow-up welcome) named five ways the F4 rules could hide a future
+miss. Each was first written as a failing case and run against `a9d965e65`: all 11 probe cases passed the site there (0 findings), now flagged.
+
+1. **`byHelper`**: a helper call counted anywhere in the site's method. Now it must guard the site: in an `if`/`while` condition (the `if`
+   exits with return/continue/break/throw, or its block holds the site), or an operand of `?:`/`&&`/`||` in the site's own statement;
+   before the site; and on the same Sim (best effort: when the helper's first argument and the site's lower-case receiver or call arguments
+   are plain identifiers, they must match). A bare call, a stored result, an argument of another call, a call after the site and a call on
+   another Sim no longer pass. The one-hop method must itself use the helper's answer (a condition or a returned value). A site that is a
+   gated same-file method (its definition line, a one-line overload that forwards to it, or a call of it) counts: that keeps
+   UnseenFallback.cs:1748/1851/1853 (`UfCutRecover` -> `UfTeleport`) clean.
+2. **`UfWhy` with `cut`**: `UfWhyBody(Sim s, bool cut)` has no default, so the helper's call must pass `false` (by position or `cut: false`);
+   `true`, a variable or a missing argument fails; a callee whose `cut` defaults to false may leave it out.
+3. **Save kind**: `SaveWrite*` is a site again except the four timing names of `savewrite.cpp` (the F4 false hits): `SaveWriteResolve`,
+   `SaveWriteText`, `SaveWriteYieldToApex`, the `SaveWriteFn` typedef. `SaveWriteBlock(...)` hits.
+4. **Interpolated strings**: `$"..."`, `$@"..."` and `@$"..."` keep their holes `{...}` as code (nested braces, strings and interpolations
+   inside a hole); the text, `{{ }}` escapes, `\"` (plain) and `""` (verbatim) stay blank.
+5. **`CpScope`: dropped from `SCOPE_HELPERS`.** `CpScope` (`CrowdPort.cs:91`) is `ShortcutOn("crowdporthh") || !IsPlayerSim(s)`: with
+   `crowdporthh` on it answers "in scope" for household Sims with no household test (by design: that switch puts household and selected
+   Sims in scope for crowdport's teleport skip, default off, docs/686 §19). The switch branch never checks the household, so it cannot be
+   required to; the helper does not exempt anything. Verification now refuses any listed helper (or its one-hop callee) that reads a switch
+   (`ShortcutOn`, `Instantiator.k*`, `HouseholdToo`) before its household token or in that token's statement, so a future helper of this
+   shape fails the real-tree check.
+
+- **Whole tree** (`node tools/hh-lint.ts --base $(git hash-object -t tree /dev/null)`): 138 (52 site + 86 creep) -> 139 (53 + 86). The one
+  new hit is CrowdPort.cs:280 (`CpRhTeleport` called after `CpRhDecide`, whose scope comes from `CpScope`). It is real for the lint: with
+  `crowdporthh` on, household Sims reach that teleport, so it needs a docs/1024 row (`hh-allow`) or a rule decision on `crowdporthh`; no
+  `hh-allow` line added here (Alienware rule: added only by a lane that touches the line). No interpolation-hole, save-name or guard hit
+  elsewhere in the tree.
+
+**Pre-mortem (U2):**
+- The guard test reads shape, not meaning: `if (UfWhy(s) == 0) return;` (exits when unseen) passes like the right sense, and an `if` with
+  an exit in a sibling block before the site counts. A reviewer still reads the site.
+- Same-Sim is best effort: a site whose Sim is a field, an expression or a capitalised local is not compared, and a class-name receiver
+  is skipped (lower-case receivers only). A site with no plain-identifier argument passes on any guarded helper call.
+- A gated callee is found by name; with overloads, any gated overload of the name counts (UfTeleport has two; the one-line one forwards).
+- The switch-bypass check is stricter than needed: a switch read before the household token that only logs also refuses the helper (the
+  real-tree check would then fail loudly, not silently).
+- Interpolation: a format clause (`{x:F2}`) stays code; a hole's `:` text could in theory hold a site word (none in the tree).
+- One prior self-test fixture moved: "if-block inside the gated method" had the helper after the site, which is blind spot 1; it now has the
+  guard first, and that old layout is a new failing case. The F4 CpScope fixtures use a UfWhy-named helper since CpScope left the list.
+
+**Static review (U2):** diff read against `a9d965e65` (tools/hh-lint.ts, this subsection, PLAN line, fix-ledger row, mutation record); no
+game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps its signature; `methodSpans` gains `pos`/`close` fields only.
+Self-test: 62 -> 111 assert statements (each blind spot failing first, the guarded shapes still passing, all F4 asserts kept). Mutation:
+96 markers (56 old, 6 retargeted to the new code text, 1 dropped as covered by a new one, 41 new), 96 killed, 0 survived.
+
+**V3: three more unsafe shapes (2026-12-22, same branch, Alienware PR #3 7954082504, tools only, no game run).** All three passed the site at
+`24653607f` (probe: 11 unsafe cases, 10 reported 0 findings there; `b.Sim.Teleport(p)` was caught only because the receiver read `im`); now
+flagged in `useOf`/`covered`:
+1. **Direct exit.** `if (UfWhy(a) != 0) { if (x) return; } Teleport(a);` counted because any `return` in the guarded block did. Now the guarded
+   branch must itself be `return`/`continue`/`break`/`throw`, or a block holding one as a statement of its own (not inside a nested if/else,
+   block or lambda); otherwise the site must sit inside the guard's own block. Applies to `gated` too (a gated method's exit must be direct).
+2. **Reassignment.** `if (UfWhy(a) != 0) return; a = b; Teleport(a);` passed. Now a plain-identifier guard Sim assigned between the guard call
+   and the site (`a =`, compound `a ??=` etc., `out a`, `ref a`, a new declaration of `a`) fails; `a == b`, `a.Pos = p`, `b = a` and a lambda
+   parameter `a =>` do not count.
+3. **Member-access target.** `if (UfWhy(a) != 0) return; Teleport(b.Sim);` passed (a site with no plain-identifier target passed any guard).
+   Now a member access on a lower-case name (`b.Sim`, `a.Sim`, `this.Actor`, as an argument or receiver chain) never matches a guard on a
+   plain identifier; the site passes only when a plain target equals the guard's Sim, or when it has no target at all (as before). A
+   class-name path (`Vector3.Zero`, `Fixes.Teleport`) is no target. The receiver read now takes the whole chain (it read `im` from `b.Sim.`).
+
+- **Whole tree:** 139 -> 139 (52 site + 86 creep + CrowdPort.cs:280, which commit B below closes); no new hit, no hit gone.
+- **Pre-mortem (V3):** an exit in a nested block that always runs (`{ { return; } }`) is refused (stricter, none in the tree). A `break` or
+  `continue` that leaves an inner loop before a site after that loop still counts as an exit (not one of the three shapes; open). The
+  reassignment test is textual from the guard call to the site, so an assignment in a branch that cannot run before the site also fails
+  (stricter). A site whose only target is a call result (`Teleport(Get(a))`) still passes any guard on the same method (unchanged).
+- **Static review (V3):** diff read against `24653607f` (tools/hh-lint.ts, this paragraph, PLAN line, fix-ledger row, mutation record);
+  `lintHousehold` keeps its signature. Self-test: 28 new asserts (16 flagged, 12 guarded or
+  target-less shapes that still pass). Mutation: 116 markers (96 old, 2 retargeted to the new text, 20 new), 116 killed, 0 survived.
+
+## Kept teleport sites (managed, rows added by the lane that touches the line)
+
+The Alienware's answer on PR #3 (7954082504): "`CrowdPort.cs:280`: yes, keep the household exemption. `CpRhTeleport` is a teleport, so
+`!IsPlayerSim` stays there whatever `crowdporthh` says."
+
+| Site (file) | Before | Now |
+|---|---|---|
+| `CpRhIn` -> `CpRhTeleport` (`CrowdPort.cs`, rabbit hole going in; was :280) | scope from `CpScope` = `ShortcutOn("crowdporthh") \|\| !IsPlayerSim(s)`: with `crowdporthh` on, a household, selected or unknown-scope Sim was faded and set on the enter slot | `if (IsPlayerSim(s))` right before the teleport (plain player-Sim test, not HouseholdToo-aware): counted in `kCpExempt` (4558), returns `kGotTurn` (the game's wait follows); `crowdporthh` still puts household Sims in scope for the elevator skip (`CpScope` :130) and the exit pacing (:342) and for crowdport's own wait, unchanged here |
+
+**Pre-mortem (CrowdPort row, 2026-12-22, branch `duet/hh-lint-noise-1222`, [not compiled] against the EA DLLs, no game run):**
+- With `crowdporthh` on, a household Sim still waits in crowdport's loop (`kCrowdPortWait`, 1 sim-minute at most; a cancel, a free slot or a
+  hand-over ends it), then takes the game's wait instead of the teleport: one extra sim-minute behind a crowd at worst, never moved.
+- `CpRhIn` sleeps in that loop and shipped in v0.3.5: its body changed, so a Sim asleep in it at save time restarts once on the first load
+  after the update [inferred, docs/242 §2]; only with `crowdport` on (default off). `CpRhIn` is not a hook entry, so hookbodies passes.
+- `kCpExempt` now also counts household Sims stopped at the teleport (same meaning: a crowd would move the Sim, its scope says no).
+- `crowdporthh` still lets household Sims take the game's own elevator skip (:130) and the exit pacing (:342); those are outside this
+  answer (open for the Alienware: the elevator skip is the game's teleport).
+
+**Static review (CrowdPort row):** diff read against `7baeea503`: one comment, one `if` before the only `CpRhTeleport` call, one header
+comment sentence, six mutant markers; no switch, hook class or method added, removed or renamed; nothing written to a save.
+`cscdiff` 0 head-only errors. Self-test: `tools/selftest/crowdport/run.ts` source pin (2 checks: one call site; `IsPlayerSim(s)`,
+counted, `kGotTurn`, right before it); 51 core checks unchanged. Mutation: 6 markers on the changed line, 6 killed. hh-lint full tree
+139 -> 138 (CrowdPort.cs:280 gone; :215, the definition of `CpRhTeleport`, stays as before).
