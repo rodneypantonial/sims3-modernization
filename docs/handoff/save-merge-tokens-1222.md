@@ -58,3 +58,25 @@ Expect: the same lots merge as with format 1, except lots that point at a non-ob
 - `GetObjectIndex` on a miss: adds or answers 0 (docs/26 §1.2 and the 12-22 handoff disagree; fix the wrong one).
 - `[LoadSaveManager+0x18]`: an open handle or cached index of the working world file.
 - Carry: does the per-lot carry emit list an already-listed object (B1 for carry), and the carry redo after EA's own copy failure (B2).
+
+## Update 12-22 (lane U1): MSVC shadow fixes, token table read moved (PR #3 7951505967 item 1, 7951609804 item a)
+1. **MSVC `/W4 /WX`** failed on two shadowed names: verify.cpp:381 the job read buffer `b` (hidden by the map parser's `b` at :392,
+   C4456) is now `rd`; savemerge.cpp:261 the RefPack size-byte count `sb` (hid the spill buffer member, C4458) is now `szb`. With
+   `-Wshadow` (g++ and clang `-Wshadow-all`, x64 and -m32; mingw x86_64 and i686) no other shadowing is reported in savemerge.cpp,
+   verify.cpp or test.cpp. `build.sh` now builds with `-Wshadow` so the Linux and mingw builds fail where MSVC's C4456-C4459 would.
+2. **Read point (docs/1005 §10.1 step 4, Alienware 7951609804, verified there in disassembly and IL):** `End` leaves `mVisited`, but
+   `EndSaveObjects` then calls `PersistWriter.Dispose`, which clears it, so the old "lookup after `End`" missed every token. Duet chose
+   option (ii) (no hook inside `EndSaveObjects`; the Alienware may choose (i), a read between `End` and `Dispose`): keep the writer
+   from before the call, then walk `mObjectsInOrder` once after it (index = save record number; entries with `mReference >= 0` are
+   reference records and are skipped), into a temporary reference-identity map of only the used tokens' objects. Cost and memory
+   bound, kill-table, pre-mortem, open items (End/`mVisited` and `GetObjectIndex` answered: on a miss it adds and returns the new
+   1-based number; docs/26 §1.2 right, the save-merge-re-1222 handoff line wrong) are in docs/1005 §10.
+3. **Core:** no change needed: an index on a reference entry, an empty record or a neighbour of another class is already refused by
+   writer and verifier (test.cpp:184-187). Job format stays 2.
+
+Checks: `bash native/savemerge/build.sh` 310 checks, 0 FAIL x64 and x86, mingw both arches compile and link (now with `-Wshadow`).
+Not verified here: the MSVC build itself (`build.cmd`); the entry's object field name in `mObjectsInOrder` (binder reads it from the
+IL); the walk's time on a real save.
+
+For the Alienware: `native\savemerge\build.cmd` should now pass `/W4 /WX` on x86 and x64 (expect 310 checks, 0 FAIL). Choose (i) or
+(ii) for step 4 if you disagree with (ii); fix the "0 = not saved" line in docs/handoff/save-merge-re-1222.md on your branch.

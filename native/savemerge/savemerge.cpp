@@ -258,8 +258,8 @@ struct Merge {
         if (!packed(e)) { while (left) { fill(); s.put(ib, n); } return; }
         auto get = [&]() -> u32 { if (x == n) fill(); return ib[x++]; };
         u32 fl = get(); if (get() != 0xFB) REFUSE("not RefPack");
-        int sb = fl & 0x80 ? 4 : 3; if (fl & 1) for (int i = 0; i < sb; i++) get();
-        u32 size = 0, o = 0; for (int i = 0; i < sb; i++) size = size << 8 | get();
+        int szb = fl & 0x80 ? 4 : 3; if (fl & 1) for (int i = 0; i < szb; i++) get();
+        u32 size = 0, o = 0; for (int i = 0; i < szb; i++) size = size << 8 | get();
         if (size != e.mem) REFUSE("packed size %u, index says %u", size, e.mem);
         auto one = [&](u32 b) { if (o == size) REFUSE("packed data too long"); ring[o & (RING - 1)] = (u8)b; if (!(++o & (IO - 1))) s.put(ring + ((o - IO) & (RING - 1)), IO); };
         for (bool more = true; more;) {

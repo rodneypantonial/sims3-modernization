@@ -2,13 +2,14 @@
 # why not TypeScript: it only runs the C++ compilers and the test binaries, as build.cmd does on Windows.
 # Builds and runs the offline save merge tests on Linux with g++ (x64, then x86 with -m32 when the multilib is installed), then
 # compiles and links the Windows sources with mingw-w64 (both arches, -Wall -Wextra -Werror, not run: nothing Windows runs here).
+# -Wshadow stands in for MSVC /W4's C4456/C4457/C4458/C4459 (a name hiding a local, parameter, member or global), which build.cmd's /WX fails on.
 # Three warnings are off for the one-line style of these files (several statements a line, {cb} initializers, MSVC pragmas).
 # build.cmd stays the Windows build. Argument "compile": only compile; "quick": x64 build and run only (the mutant check).
 # Exit 0 = every build passed and every test run had 0 FAIL; a compiler error prints COMPILE FAIL (run-mutants: invalid, not killed).
 set -euo pipefail
 cd "$(dirname "$0")"
 mode="${1:-run}"
-flags=(-std=c++17 -O2 -Wall -Wextra -Werror -Wno-misleading-indentation -Wno-unknown-pragmas -Wno-missing-field-initializers -DSAVEMERGE_TEST -D_FILE_OFFSET_BITS=64)
+flags=(-std=c++17 -O2 -Wall -Wextra -Wshadow -Werror -Wno-misleading-indentation -Wno-unknown-pragmas -Wno-missing-field-initializers -DSAVEMERGE_TEST -D_FILE_OFFSET_BITS=64)
 src=(savemerge.cpp verify.cpp test.cpp)
 ran=0
 # test.cpp's counting operator new/delete wrap malloc: g++ -m32 -O2 takes the inlined pair for a mismatch (false positives)

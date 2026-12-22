@@ -378,8 +378,8 @@ std::wstring wide(const string& s) {  // UTF-8
 void verify(const wchar_t* job) {
     std::wstring work, out; vector<JobLot> lots;
     {
-        FILE* f = nullptr; check(!_wfopen_s(&f, job, L"rb") && f, "cannot open the job"); string all; char b[4096]; size_t k;
-        while ((k = fread(b, 1, sizeof b, f)) > 0) all.append(b, k);
+        FILE* f = nullptr; check(!_wfopen_s(&f, job, L"rb") && f, "cannot open the job"); string all; char rd[4096]; size_t k;
+        while ((k = fread(rd, 1, sizeof rd, f)) > 0) all.append(rd, k);
         fclose(f);
         bool first = true;
         for (size_t s = 0; s < all.size();) {
