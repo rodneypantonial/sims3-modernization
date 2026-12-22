@@ -41,6 +41,7 @@ import { isSteamGame } from './game-exe.ts';
 import { lintHousehold } from '../hh-lint.ts';
 import { fetchStore, inputsHash, publish, readStored, recordStale } from './mutation-store.ts';
 import { inflightDir, mutantGateRefusal, parseMutants, runMutantsCli, textHash } from './run-mutants.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN' | 'WAIVED';
 type Row = { check: string; status: Status; detail: string[] };
@@ -448,6 +449,7 @@ function render(rows: Row[]): string {
 
 // ---------------------------------------------------------------- self-check
 async function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const mk = (o: Partial<Ctx> = {}): Ctx => ({
     head: 'abc1234567', tree: 'tree1234567', slug: 'lane-1210', changes: [], read: () => '', added: () => [], blob: p => `blob-${p}`, stamp: () => undefined, buildsAdded: [],

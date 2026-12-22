@@ -21,6 +21,7 @@ import { parseArgs } from 'node:util';
 import { pidAlive } from '../selftest-lock.ts';
 import { inputsHash, publish } from './mutation-store.ts';
 import { listProcs } from './reap-watchers.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 // mutant: ["survivor counted killed", "r.pass ? 'survived'", "r.pass ? 'killed'"]
 // mutant: ["marker line searched", "masked.indexOf(m.from)", "text.indexOf(m.from)"]
@@ -170,6 +171,7 @@ export function runMutantsCli(root: string, rel: string, checkCmd: string | unde
 }
 
 function selfCheck() {
+  cleanGitEnv();
   console.assert(!!mutantGateRefusal({}, false) && !!mutantGateRefusal({ TS3_SELFTEST_FULL: '0' }, false) && !mutantGateRefusal({ TS3_SELFTEST_FULL: '1' }, false) && !mutantGateRefusal({}, true), 'mutant gate: env TS3_SELFTEST_FULL=1 or --dry');
   if (!mutantGateRefusal({}, false) || mutantGateRefusal({ TS3_SELFTEST_FULL: '1' }, false)) process.exit(1);
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };

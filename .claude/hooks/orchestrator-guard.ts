@@ -361,7 +361,7 @@ export type HState = {
   usage?: () => number | null; laneBuilders?: () => number | null; timingJob?: () => boolean | null; agentModel?: (type: string) => string | null;
 };
 export type HCtx = { cwd: string; st: HState };
-export type Hygiene = { id: string; rule: number; kind: 'refuse' | 'warn'; re: RegExp; msg: string; raw?: boolean; when?: (cmd: string, hc: HCtx) => boolean; note?: (hc: HCtx) => string };
+export type Hygiene = { id: string; rule: number; kind: 'refuse' | 'warn'; re: RegExp; msg: string; raw?: boolean; strip?: boolean; when?: (cmd: string, hc: HCtx) => boolean; note?: (hc: HCtx) => string };
 const OWNER_HANDLE: Record<string, string> = { rodneypantonial: '@rodneypantonial', 'postnord-group': '@rodney-pantonial_postnord' };
 // the directory a git command acts in: its -C <dir>, else the session cwd
 const gitDir = (cmd: string, cwd: string) => { const m = /\bgit\s+(?:-\S+\s+\S+\s+)*?-C\s+("[^"]+"|'[^']+'|\S+)/.exec(cmd); return m ? m[1].replace(/^["']|["']$/g, '') : cwd; };
@@ -432,6 +432,10 @@ export const HYGIENE: Hygiene[] = [
   // A6: refused when the command really acts in the main checkout (git rev-parse --show-toplevel of -C dir or cwd == main root)
   { id: 'main-checkout-switch', rule: 77, kind: 'refuse', re: /\bgit\b(?![^\n]*\s-C\s+\S*worktrees)[^\n]*\b(?:(?:checkout|switch)\s+(?!--(?:\s|$))\S|reset\s+--hard)/i, when: inMain,
     msg: 'hygiene 77: the main checkout stays on master; run checkout/switch/reset --hard only inside your own worktree (git -C <worktree>)' },
+  // git's repo variables override -C and cwd for every child: a self-test wrote into the shared .git that way (2026-12-22). Quoted text is stripped.
+  // shortcut: an assignment inside bash -c '...' is not seen
+  { id: 'git-env', rule: 0, kind: 'refuse', strip: true, re: /(?:^|[;&|({\n]|\b(?:do|then|else)\s)\s*(?:(?:export|declare\s+-x|env(?:\s+-\S+)*)\s+(?:\w+(?:=\S*)?\s+)*|(?:\w+=\S*\s+)*)GIT_(?:DIR|WORK_TREE)=|\$[Ee][Nn][Vv]:(?:GIT_DIR|GIT_WORK_TREE|git_dir|git_work_tree)\s*=(?!\s*\$null)/,
+    msg: 'hygiene: do not set GIT_DIR / GIT_WORK_TREE (every child git, self-tests included, then writes into that repo); use git -C <path>' },
   // A7: a harness change must not land in the main checkout while a job runs (the running queue reads tools/harness/*)
   { id: 'harness-merge-live', rule: 0, kind: 'refuse', re: /\bgit\b[^\n]*\b(?:merge(?!-)|pull|cherry-pick|rebase)\b/i, when: (c, hc) => inMain(c, hc) && hc.st.jobRunning?.() === true && hc.st.incomingHarness?.(c, gitDir(c, hc.cwd)) === true,
     msg: 'hygiene: a job is running (probe-out/queue/job-running) and this merge/pull/cherry-pick/rebase brings changes to tools/harness/ into the main checkout; harness changes merge only between game runs (node tools/harness/track.ts status)' },
@@ -468,7 +472,7 @@ const stripText = (c: string) => c.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2
 export function hygieneHits(cmd: string, hc?: HCtx): Hygiene[] {
   const stripped = isGitCommit(cmd) ? stripText(cmd) : cmd;
   // a row with `when` also needs it true when state is given (hc absent = regex only); a throwing predicate = row does not fire
-  return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : stripped) && (!h.when || !hc || (() => { try { return h.when!(cmd, hc); } catch { return false; } })()));
+  return HYGIENE.filter((h) => h.re.test(h.raw ? cmd : h.strip ? stripText(cmd) : stripped) && (!h.when || !hc || (() => { try { return h.when!(cmd, hc); } catch { return false; } })()));
 }
 
 // Delete guard (Rodney 2026-12-13): a sub-agent ran `cd <worktree> && ... > ../../x; rm -f ../../x`; Claude Code could not resolve the path,
@@ -1006,6 +1010,11 @@ function selfCheck(): number {
   t('bump counts', rc.bump(sid, 'a') === 1 && rc.bump(sid, 'a') === 2 && rc.bump(sid, 'b') === 1);
   // hygiene table: [command, expected id or null] (regexCases, one or more positives and negatives per row)
   const hy: [string, string | null][] = [
+    ['export GIT_DIR=C:/r/.git GIT_WORK_TREE=C:/tmp/x; node tools/hh-lint.ts --self-test', 'git-env'], ['GIT_DIR=/r/.git git status', 'git-env'],
+    ['cd x && GIT_WORK_TREE="C:/t" git add -A', 'git-env'], ['env GIT_DIR=x git log', 'git-env'], ['A=1 GIT_DIR=x git log', 'git-env'],
+    ['$env:GIT_DIR = "C:/r/.git"; git status', 'git-env'], ["$env:GIT_WORK_TREE='x'", 'git-env'],
+    ['grep -rn GIT_DIR= tools', null], ['rg "export GIT_DIR=" docs', null], ['git commit -m "do not export GIT_DIR=x; GIT_WORK_TREE=y"', null],
+    ['echo $GIT_DIR; unset GIT_DIR GIT_WORK_TREE', null], ['$env:GIT_DIR = $null', null], ['GIT_INDEX_FILE=/tmp/i git write-tree', null], ['git -C x status', null],
     ['tail -f probe-out/queue/x.log', 'tail-follow'], ['tail -F x.log | grep PASS', 'tail-follow'], ['tail -n 5 -f x.log', 'tail-follow'], ['tail --follow x.log', 'tail-follow'],
     ['Get-Content x.log -Wait', 'tail-follow'], ['tail -n 20 x.log', null], ['tail -5 x.log | grep a', null], ['cat tailf.txt', null],
     ['sleep 100 &', 'sleep-background'], ['nohup sleep 299 > /dev/null', 'sleep-background'], ['sleep 5 && echo a', null], ['sleep 5 &> o', null],

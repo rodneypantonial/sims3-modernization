@@ -14,6 +14,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { cleanGitEnv } from './git-env.ts';
 
 // mutant: ["window before off by one", "a.line - 31", "a.line - 30"]
 // mutant: ["window after off by one", "a.line + 30)", "a.line + 29)"]
@@ -117,6 +118,7 @@ function selfTest(root: string) {
     assert.equal(run([`Note("${k}");`, 'if (HhExempt(sim)) return;'], 2).length, 1, `exemption creep next to ${k}`);
   const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs'), os = process.getBuiltinModule('node:os') as typeof import('node:os');
   const tree = (files: Record<string, string>) => {
+    cleanGitEnv();
     const d = fs.mkdtempSync(join(os.tmpdir(), 'hhlint-'));
     for (const [f, t] of Object.entries(files)) { fs.mkdirSync(join(d, f, '..'), { recursive: true }); fs.writeFileSync(join(d, f), t); }
     execFileSync('git', ['-C', d, 'init', '-q'], { windowsHide: true }); execFileSync('git', ['-C', d, 'add', '-A'], { windowsHide: true });

@@ -23,6 +23,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob, resolve } from 'node:path';
 import { registryRows } from './pr-preflight.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 const FIXES = 'mods/ts3fixes/src', NATIVE = 'native/ts3native/ts3native.cpp', REGISTRY = 'docs/registry.md';
 export interface Usage {
@@ -131,6 +132,7 @@ export function run(cwd: string, base: string, args: string[], list = false): { 
 }
 
 function selfCheck(): void {
+  cleanGitEnv();
   // index uses and constants as git grep -o prints them (shapes from ActDelay.cs, FridgeShare.cs, HitchCause.cs)
   const consts: [string, string][] = [['mods/ts3fixes/src/FridgeShare.cs', 'kFrsUses = 5040'], ['mods/ts3fixes/src/FridgeShare.cs', 'kFrsAtOnce = 5041'], ['mods/ts3fixes/src/Fixes.cs', 'kCounterSlots = 5320'], ['mods/ts3fixes/src/HitchCause.cs', 'kHcLinesPerMin = 30']];
   const uses: [string, string][] = [['mods/ts3fixes/src/FridgeShare.cs', 'c[kFrsUses'], ['mods/ts3fixes/src/Other.cs', 'PatchCounters()[kFrsAtOnce'], ['mods/ts3fixes/src/HitchCause.cs', 'PatchCounters()[833'], ['mods/ts3fixes/src/X.cs', 'c[833'],

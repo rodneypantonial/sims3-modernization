@@ -14,6 +14,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
 import { loadDb, type Build } from '../builds.ts';
 import { fixBase, needsOf, queuePins, readLedger, type Fix } from './propagate.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 export type FailSig = { job: string; world: string; cmd?: string; args?: unknown; mustMatch?: string; logRe?: string };
 export type Tri = 'yes' | 'no' | 'unknown';
@@ -154,6 +155,7 @@ function main(a: string[]) {
 }
 
 function selfTest() {
+  cleanGitEnv();
   // real lines (chain-clouded-1207r1f, 12-08)
   const careers = 'FAIL: repro step reflect_call answer does not match /cloudedborn: careers equal [1-9][0-9]* differs 0 missing 0 jobs [1-9][0-9]* held 0/: cloudedborn: careers equal 0 differs 0 missing 67 jobs 0 held 0 regen 88 picks 0 first 0xF87500F61A44F070 Beau Merrick missing';
   const rhhh = 'FAIL: repro step reflect_call answer does not match /cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok /: cloudedborn: rhhh parked 0 rhout 0 readers FAIL  guards 0 demand 0 on True';

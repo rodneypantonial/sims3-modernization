@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planInputs, treeIndex } from '../selftest-cache.ts';
 import { parseMutants } from './run-mutants.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 // mutant: ["store on another branch", "BRANCH = 'records/mutation'", "BRANCH = 'master'"]
 // mutant: ["store on the public remote", "REMOTE = 'dev'", "REMOTE = 'origin'"]
@@ -72,6 +73,7 @@ export function publish(root: string, blob: string, rec: object, o: { remote?: s
 }
 
 function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const src = 'const a = 1;\n// mutant: ["m", "a = 1", "a = 2"]\n';
   ok(mutantCount(src) === 1 && mutantCount('x') === 0, 'mutantCount');

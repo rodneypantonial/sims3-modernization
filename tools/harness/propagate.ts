@@ -29,6 +29,7 @@ import { readUsageFile, usageCap } from '../usage-latest.ts';
 import { makeSig, type FailSig } from './skip-fixed.ts';
 import { dryRunWhy, launchFlags } from './repin.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 const MAIN_ROOT = (() => { try { return dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { windowsHide: true, cwd: ROOT, encoding: 'utf8', timeout: 15000 }).trim()); } catch { return ROOT; } })();
@@ -428,6 +429,7 @@ function main(argv: string[]) {
 }
 
 function selfTest() {
+  cleanGitEnv();
   // pure helpers
   assert.equal(resolveHunks('a\n<<<<<<< HEAD\n#define TS3NATIVE_VERSION "1-x"\n=======\n#define TS3NATIVE_VERSION "1-y"\n// was "1-x"\n>>>>>>> f\nb', versionPick), 'a\n#define TS3NATIVE_VERSION "1-x"\nb');
   assert.equal(resolveHunks('<<<<<<< HEAD\nx\n||||||| base\no\n=======\ny\nx\n>>>>>>> f\n', unionPick), 'x\ny\n', 'diff3 base dropped, union keeps order');

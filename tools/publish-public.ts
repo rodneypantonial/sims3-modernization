@@ -42,6 +42,7 @@ import { unzip, zip } from './mts-zip.ts';
 import { FEATURES, status } from './release-features.ts';
 import { check as checkReleaseDefaults, parseIni, parseTuning, pinnedTuningOff } from './release-defaults-check.ts';
 import { defaultBranch } from './default-branch.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 // built from pieces so this file survives its own scrub
@@ -420,6 +421,7 @@ export function publish(o: Opts): { clone: string; commit: string } {
   try { const r = publishIn(o, tmp); keep = !o.yes; return r; } finally { if (!keep) rmSync(tmp, { recursive: true, force: true }); }
 }
 function publishIn(o: Opts, tmp: string): { clone: string; commit: string } {
+  cleanGitEnv();
   const log = (s: string) => { if (!o.quiet) console.log(s); };
   const gh = o.gh ?? ((args: string[]) => run('gh', args));
   if (o.branchOnly && o.tag) throw new Error('--branch-only is for sync only');
@@ -608,6 +610,7 @@ export function assetAs(file: string, name: string, dir: string): string {
 // --- self-check (offline) ---
 
 function selfCheck(): void {
+  cleanGitEnv();
   { // noreply-only authors
     assert.deepEqual(badCommitEmails(`${PUBLIC_AUTHOR.email}\n${PUBLIC_AUTHOR.email}\n`), []);
     assert.deepEqual(badCommitEmails('1+a@users.noreply.github.com\nme@example.com\r\nme@example.com'), ['me@example.com']);

@@ -28,6 +28,7 @@ import { killTree } from '../proctree.ts';
 import { dropStaleJob, MAIN_ROOT, QUEUE_DIR, runningJob } from './hold.ts';
 import { listProcs, reap as reapLegacy, type P } from './reap-watchers.ts';
 import { runsQueue, runsScript } from './proc-role.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 const MUT = process.env.WAITFOR_MUTANT ?? '';   // self-check mutants only
 // mutant: ["partial stamp counted", "n.endsWith('.json') && !n.endsWith('.partial.json') && n.startsWith(a[0])", "n.endsWith('.json') && n.startsWith(a[0])"]
@@ -221,6 +222,7 @@ async function waitCmd(argv: string[]) {
 
 // ---- self-check (temp dirs and own fixtures only)
 async function selfCheck() {
+  cleanGitEnv();
   const assert = (await import('node:assert/strict')).default;
   // pure parts
   assert.equal(dur('3h'), 10_800_000); assert.equal(dur('90m'), 5_400_000); assert.equal(dur('45'), 45_000); assert.equal(dur('3x'), undefined);

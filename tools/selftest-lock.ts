@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, openSync, closeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { cleanGitEnv } from './git-env.ts';
 
 // `check` set = per-check holder (2026-12-11); absent = an old-style run holding it for its whole TIMING phase.
 export type LockInfo = { pid: number; worktree: string; start: string; check?: string };
@@ -405,6 +406,7 @@ export function armMaxHours(label: string, hours: number, o: { ms?: number; exit
 export const parseMaxHours = (v: string | undefined, def = 3) => { const n = v === undefined ? def : Number(v); return Number.isFinite(n) && n >= 0 ? n : def; };
 
 function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, what: string) => { if (!c) { console.error(`self-check FAILED: ${what}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-lock-')), tmp2 = mkdtempSync(join(tmpdir(), 'selftest-lock2-'));
   const run = async () => {

@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { changedFeatures, changedLines, type Feature, type FeatureMap } from './release-check.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MAP = join(ROOT, 'tools', 'harness', 'feature-repros.json');
@@ -370,6 +371,7 @@ function selfTest() {
 // <tmp>/tools (so a mutant under test is the copy), release-check.ts is re-exported from the real tree; history c1 -> c2 changes
 // n/x.cpp, the deps file n/helper.cpp and the ts3fixes file of fx. No clock: carry --write runs only on a NO-CARRY.
 function cliSelfTest() {
+  cleanGitEnv();
   const fs = process.getBuiltinModule('node:fs'), cp = process.getBuiltinModule('node:child_process'), os = process.getBuiltinModule('node:os'), url = process.getBuiltinModule('node:url');
   const T = fs.mkdtempSync(join(os.tmpdir(), 'swev-'));
   try {
@@ -378,6 +380,7 @@ function cliSelfTest() {
     w('package.json', '{"type":"module"}\n');
     w('tools/switch-evidence.ts', readFileSync(import.meta.filename, 'utf8'));
     w('tools/release-check.ts', `export * from ${JSON.stringify(url.pathToFileURL(join(ROOT, 'tools', 'release-check.ts')).href)};\n`);
+    w('tools/git-env.ts', `export * from ${JSON.stringify(url.pathToFileURL(join(ROOT, 'tools', 'git-env.ts')).href)};\n`);
     for (const f of ['n/x.cpp', 'n/y.cpp', 'n/d.cpp', 'n/helper.cpp', 'n/q.cpp', 'n/nb.cpp', 'n/yb.cpp', 'n/norec.cpp', 'mods/ts3fixes/src/F.cs']) w(f, 'v1\n');
     g('init', '-q'); g('add', '-A'); g('commit', '-q', '-m', 'c1'); const c1 = g('rev-parse', 'HEAD');
     for (const f of ['n/x.cpp', 'n/helper.cpp', 'mods/ts3fixes/src/F.cs']) w(f, 'v2\n');

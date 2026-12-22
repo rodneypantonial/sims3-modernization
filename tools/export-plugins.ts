@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { PUBLIC_AUTHOR, childEnv, guardHits, isText, mergeGuard, scrub } from './publish-public.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 export const REMOTE = 'https://github.com/rodneypantonial/claude-autoclear.git';
@@ -59,6 +60,7 @@ export function hits(out: string, files: string[], strip: { guard?: any; banned?
 }
 
 function main() {
+  cleanGitEnv();
   const push = process.argv.includes('--push');
   const strip = JSON.parse(readFileSync(join(ROOT, 'tools/public-strip.json'), 'utf8'));
   const out = mkdtempSync(join(tmpdir(), 'claude-autoclear-'));

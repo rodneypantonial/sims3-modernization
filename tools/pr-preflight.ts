@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONTRIB, FIX_HEAD, NAT_HEAD, contribFrom, docRanges, fixRow, inRanges, natRow, section } from './registry.ts';
 import { queueRegexGaps, reproRegexErrors } from './harness/fixes-require.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 type Kind = 'range' | 'doc' | 'ledger' | 'registry' | 'version' | 'conflict' | 'index' | 'check' | 'note';
 export interface Finding { kind: Kind; problem: boolean; text: string; show?: boolean } // show: printed without --all too (report-only numbers)
@@ -249,6 +250,7 @@ function fetchSource(base: string, remotes: string[], repo = 'rodneypantonial/si
 }
 
 async function selfCheck() {
+  cleanGitEnv();
   let n = 0;
   const t = (c: unknown, m: string) => { console.assert(c, m); if (!c) process.exitCode = 1; n++; };
   t(fetchSource('origin/main', ['origin']) === 'origin', 'remote named by the base');

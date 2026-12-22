@@ -59,6 +59,7 @@ import { markRunning, runningIn } from '../selftest-lock.ts';
 import { CONFIG as MERGE_DRIVER } from '../merge-driver.ts';
 import { BASELINE_LIST, baselineGone } from './audit/input-exists.ts';
 import { BASELINE_BACKUP, backup as backupDocs, backupRoots, collect as collectFiles, listBackups, type Entry } from './backup-docs.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 const win = process.platform === 'win32';
 const H = 3600e3, GB = 1024 ** 3;
@@ -692,6 +693,7 @@ export function sweepSaves(): string {
 }
 
 function selfCheck(): number {
+  cleanGitEnv();
   process.env.TS3_CRASHDUMPS = join(tmpdir(), 'ts3-cleanup-no-crashdumps'); // fixtures never touch the real CrashDumps
   const d = realpathSync.native(mkdtempSync(join(tmpdir(), 'ts3-cleanup-check-'))), main = join(d, 'repo'), tgt = join(d, 'real-game-copy');
   const g = (cwd: string, ...a: string[]) => git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', ...a);

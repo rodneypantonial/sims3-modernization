@@ -9,6 +9,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { cleanGitEnv } from '../../tools/git-env.ts';
 
 export const FOOTER = 'Stay out of the main checkout (work in your own worktree). Wait only by running the long command in the background; no background sleep/poll shells, short sleeps only.';
 export const REVIEWER_FOOTER = 'Your LAST line must be exactly `VERDICT: PASS sha=<head sha reviewed>` or `VERDICT: FAIL sha=<head sha reviewed>`; the merge gate reads it.';
@@ -70,6 +71,7 @@ function main() {
 }
 
 function selfCheck() {
+  cleanGitEnv();
   const ok = (t: string) => parseVerdict(t);
   assert.deepEqual(ok('findings\nverdict: merge\nVERDICT: PASS sha=ABCDEF1\n'), { verdict: 'PASS', sha: 'abcdef1' });
   assert.deepEqual(ok('x\n`VERDICT: FAIL sha=0123456789abcdef0123456789abcdef01234567`'), { verdict: 'FAIL', sha: '0123456789abcdef0123456789abcdef01234567' });

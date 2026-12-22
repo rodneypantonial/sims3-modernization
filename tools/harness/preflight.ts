@@ -30,6 +30,7 @@ import { agentDbProblem, isGateQueue, loadDb, packageTuning, type Build } from '
 import { rewindExeState } from './queue-rewind.ts';
 import { EXE as REWIND_EXE } from './rewind-smoke.ts';
 import { offlineFails } from './precheck.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 export type Level = 'OK' | 'WARN' | 'FAIL';
@@ -367,6 +368,7 @@ export const failed = (rows: Row[]) => rows.some(r => r.level === 'FAIL');
 
 // ---- self-check: fixtures for a stale regex, a moved string, a wrong sha, a missing commit, a forbid with no match ----
 function selfCheck() {
+  cleanGitEnv();
   // §145: identity diag on = FAIL only in a queue that measures ms
   assert.ok(measuresMs('q/clouded-pagein-cost-1207-clouded-1207r1f.json', {}) && measuresMs('q/x.json', { fixesPackage: 'game-copy/ts3fixes.package.clouded-1207r1f-pc' }) && measuresMs('x.json', { run: { profile: '10m' } }));
   assert.ok(measuresMs('q/chain-m0.json', {}) && !measuresMs('q/clouded-bornscript-save-1207-clouded-1207r1f.json', { fixesPackage: 'game-copy/ts3fixes.package.clouded-1207r1f' }) && !measuresMs('x.json', { run: { profile: '10m' }, noiseCheck: false }));
