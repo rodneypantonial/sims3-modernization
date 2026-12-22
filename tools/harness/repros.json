@@ -383385,13 +383385,13 @@
       },
       {
         "cmd": "lot_census",
+        "soft": "ok",
         "args": {
           "lot": "0x7D6F001A00D62480",
-          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
           "same": "venue",
-          "maxS": 120
+          "maxS": 60
         },
-        "note": "live count per object name against the one before the save"
+        "note": "rerun11, diagnostic only: strict, so the names that fell and the names that grew are both printed (rerun10: HarvestPlant 6->0, HarvestPlantFrostable 14->0 at an equal total)"
       },
       {
         "cmd": "reflect_call",
@@ -383403,6 +383403,53 @@
         },
         "mustMatch": "^false$",
         "note": "cleanly loaded after the reload"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2,
+        "note": "nothing changes on the lot during the second save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveVenueB"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "rerun11: save the reloaded game again, to compare script classes file against file"
+      },
+      {
+        "cmd": "save_lot",
+        "args": {
+          "name": "Repro-SaveVenueB",
+          "world": "Sunset Valley",
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue-file"
+        },
+        "note": "the decider, strict, no fold: script classes, not the live catalog names. Equal = the live names were only renamed at the load; fewer = objects really changed or went"
+      },
+      {
+        "cmd": "lot_census",
+        "args": {
+          "lot": "0x7D6F001A00D62480",
+          "same": "venue",
+          "fold": "^(HarvestPlant|HarvestPlantFrostable|Big Ol' Tree|Ground Vines)$",
+          "maxS": 120
+        },
+        "note": "live names, the four plant names as one (as 0b92a2797): the plant sum and every other name must not shrink"
       },
       {
         "cmd": "main_menu",
@@ -383431,7 +383478,7 @@
         "cmd": "delete_scratch",
         "args": {
           "saves": [
-            "Repro-SaveVenue"
+            "Repro-SaveVenue", "Repro-SaveVenueB"
           ]
         }
       }

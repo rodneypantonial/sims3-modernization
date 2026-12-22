@@ -844,8 +844,8 @@ namespace Ts3Fixes
             int wait = 0;
             sRcClearLot = lot.LotId;   // docs/370 �136: Unloading for the teleport gate while this op runs
             string at = " lot=0x" + lot.LotId.ToString("X16");
-            bool cross = RtCrossOn() && (RtOurs(lot.LotId) || Cb2Feeding(lot.LotId));   // docs/416 sec. 8, also for the §187 feed op (far-claims-tied rerun9)
-            if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // the feed has no last check: its own fresh scan, same step
+            bool cross = RtCrossOn();   // docs/416 sec. 8, 8b: every re-cloud op (trigger, §187 feed, agent recloud:)
+            if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // no last check but the trigger's: any other op takes its own fresh scan, same step
             foreach (RcRouter x in sRcRouters)
             {
                 // mutant: ["near-only keeper holds the lot", "if (DhKeeps(x.S)) { if (x.Reach) return", "if (DhKeeps(x.S)) { if (true) return"]
@@ -855,9 +855,9 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
                 if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
-                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
-                if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
-                if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
+                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
+                if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
+                if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
                 wait++;
                 if (st == RecloudCore.kRtCancel)
                 {

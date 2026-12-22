@@ -710,6 +710,13 @@ async function selfCheck() {
     ok(d({ failed: true }, {}).mode === 'explicit' && d({ only: ['a'] }, {}).mode === 'explicit' && d({ list: true }, {}).mode === 'explicit', 'explicit flags keep their meaning');
     ok(d({}, { CI: 'true' }).mode === 'full' && d({}, { TS3_SELFTEST_FULL: '1' }).mode === 'incremental', 'CI keeps its full run; the env gate alone does not widen the default');
     ok(stampName('t', { scope: 'incremental', partial: true }) === 't.incremental.json' && stampName('t', { partial: true }) === 't.partial.json', 'incremental stamp has its own file, never the tree gate stamp'); }
+  { const old = { pass: 200, fail: 0, timeout: 2, head: 'h', failed: ['TIMEOUT tools/a.ts', 'TIMEOUT tools/b.ts'] }, clean = { fail: 0, timeout: 0, unlisted: 0, pureViolations: 0 };
+    const s = supersede(old, clean, ['tools/a.ts', 'tools/b.ts', 'tools/c.ts'], 'h');
+    ok(s?.timeout === 0 && s.fail === 0 && s.pass === 202 && !!s.supersededBy, 'a clean --failed rerun covering every failed id supersedes the stale stamp');
+    ok(!supersede(old, clean, ['tools/a.ts'], 'h') && !supersede(old, { ...clean, timeout: 1 }, ['tools/a.ts', 'tools/b.ts'], 'h') && !supersede(old, clean, ['tools/a.ts', 'tools/b.ts'], 'x')
+      && !supersede({ ...old, failed: undefined }, clean, ['tools/a.ts', 'tools/b.ts'], 'h') && !supersede({ ...old, timeout: 0 }, clean, ['tools/a.ts', 'tools/b.ts'], 'h')
+      && supersede({ ...old, failed: undefined }, clean, ['tools/a.ts', 'tools/b.ts'], 'h', { names: ['tools/a.ts', 'tools/b.ts'], stamp: 'h.json' })?.timeout === 0
+      && !supersede({ ...old, failed: undefined }, clean, ['tools/a.ts', 'tools/b.ts'], 'h', { names: ['tools/a.ts', 'tools/b.ts'], stamp: 'o.json' }), 'no supersede: id not rerun, rerun not clean, other commit, unknown ids, stamp already green; commit stamp of the same head names the ids'); }
   ok(overMargin(37_000, 60) && !overMargin(36_000, 60) && !overMargin(5_000, 60), 'margin: above 60% of the limit only');
   ok(isTrapped(true, false, 'PURE') && isTrapped(false, true, 'SLOW') && !isTrapped(false, false, 'SLOW') && !isTrapped(false, true, 'TIMING'), 'trap applies to PURE and -TRAP SLOW checks only');
   ok(mkLockOpts(ROOT, undefined, { TS3_SELFTEST_PRIORITY: '1' }).priority && !mkLockOpts(ROOT, '5', {}).priority && !mkLockOpts(ROOT, '5', { TS3_SELFTEST_PRIORITY: '0' }).priority && mkLockOpts(ROOT, '5', {}).timeoutMs === 300000, 'TS3_SELFTEST_PRIORITY=1 passes through to the lock options, unset/0 does not');
@@ -950,6 +957,7 @@ async function main() {
     sel = sel.filter(f => pick.has(f));
   }
   let scopeInfo: { baseSha: string; baseRef: string; reason: string; changedFiles: number; selected: number; total: number; checks: string[] } | undefined;
+  let prevFailed: ReturnType<typeof lastFailed>;   // read before this run writes its own commit stamp (supersede)
   if (values.changed || values.failed) {
     let baseSha = '';
     try { baseSha = execFileSync('git', ['-C', ROOT, 'merge-base', base, 'HEAD'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* reported below */ }
@@ -959,7 +967,7 @@ async function main() {
     if (incremental) { const un = workTree(ROOT).untracked; if (un.length) console.log(`note: ${un.length} untracked file(s) are not in the scope (git add them to test them): ${un.slice(0, 5).join(', ')}${un.length > 5 ? ', ...' : ''}`); }
     const pick = new Set(selectChanged(sel, ch, src));
     if (values.failed) {   // docs/1011 rule 52: the checks that failed in this worktree's last stamp, plus what changed; the stamp is partial
-      const lf = lastFailed(sharedDir(ROOT), ROOT.replaceAll('\\', '/').split('/').pop()!);
+      const lf = prevFailed = lastFailed(sharedDir(ROOT), ROOT.replaceAll('\\', '/').split('/').pop()!);
       console.log(lf ? `--failed: ${lf.names.length} failed in the last stamp of this worktree (${lf.stamp})${lf.names.length ? ': ' + lf.names.join(', ') : ''}` : '--failed: no earlier stamp for this worktree, running --changed only');
       for (const n of lf?.names ?? []) if (sel.includes(n)) pick.add(n);
     }
@@ -1112,7 +1120,7 @@ async function main() {
   const carried = carriedArgs.filter(f => !(deferT && cls(f) === 'TIMING')).length;
   // a carry on a lane defers TIMING for the carried checks too (a deferred ancestor never ran them)
   const deferredAll = carry && deferT ? [...deferred, ...carriedArgs.filter(f => cls(f) === 'TIMING')].sort() : deferred;
-  stampResult(startTree, { pass: counts.PASS + carried + (tcarry?.carried.length ?? 0), fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: carry ? values.ci === true : isPartial(values, sel.length, files.length),
+  stampResult(startTree, values.failed ? { checks, prev: prevFailed } : undefined, { failed: notPass, pass: counts.PASS + carried + (tcarry?.carried.length ?? 0), fail: counts.FAIL + bad.length, timeout: counts.TIMEOUT, unlisted: unlisted.length, partial: carry ? values.ci === true : isPartial(values, sel.length, files.length),
     ...(incremental && scopeInfo ? { scope: 'incremental', baseSha: scopeInfo.baseSha, baseRef: scopeInfo.baseRef, scopeReason: scopeInfo.reason, changedN: scopeInfo.changedFiles, selectedN: scopeInfo.selected, totalN: scopeInfo.total, checks: scopeInfo.checks } : {}),
     ...(carry ? { carriedFrom: carry.from, carriedTree: carry.tree, carryDepth: carry.depth, carried, rerun: sel, changedFiles: carry.changed } : {}), ...(tcarry ? { timingCarriedFrom: tcarry.from, timingCarried: tcarry.carried, carryDepth: tcarry.depth } : {}), pureViolations: clockUse, pure: nPure, slow: nSlow, timingN: checks.length - nPure - nSlow, timing: deferredAll.length ? 'deferred' : 'run', deferred: deferredAll });
   if (bad.length || counts.FAIL || counts.TIMEOUT || unlisted.length || clockUse) process.exit(1);
@@ -1130,7 +1138,17 @@ export const stampFile = (tree: string, partial: boolean) => partial ? `${tree}.
 // mutant: ["incremental overwrites the full stamp", "r.scope === 'incremental' ? `${tree}.incremental.json` : ", ""]
 export const stampName = (tree: string, r: Record<string, unknown>, old?: Record<string, unknown>) =>
   r.scope === 'incremental' ? `${tree}.incremental.json` : !r.partial && r.carriedFrom && old && !old.carriedFrom && !old.partial && !old.fail && !old.timeout ? `${tree}.carried.json` : stampFile(tree, !!r.partial);
-function stampResult(startTree: string, r: Record<string, unknown>) {
+// a clean --failed rerun on the same commit supersedes the tree stamp (full or incremental) whose failed / timed-out ids it all reran (2026-12-21:
+// lights11 --failed 208/0/0 left the incremental TIMEOUT stamp, the gate kept failing). Ids: the stamp's own failed list, else the commit stamp of the same head.
+// mutant: ["partial rerun supersedes", "ids.every(n => ran.includes(n))", "ids.some(n => ran.includes(n))"]
+// mutant: ["unclean rerun supersedes", "!r.fail && !r.timeout && !r.unlisted && !r.pureViolations", "!r.fail"]
+export function supersede(old: Record<string, any> | undefined, r: Record<string, any>, ran: string[], head: string, prev?: { names: string[]; stamp: string }) {
+  if (!old || !(old.fail || old.timeout) || old.head !== head || r.fail || r.timeout || r.unlisted || r.pureViolations) return undefined;
+  const ids: string[] | undefined = Array.isArray(old.failed) ? old.failed.map((x: string) => x.replace(/^\w+ /, '')) : prev?.stamp === `${head}.json` ? prev.names : undefined;
+  if (!ids?.length || !ids.every(n => ran.includes(n))) return undefined;
+  return { ...old, pass: (old.pass ?? 0) + ids.length, fail: 0, timeout: 0, failed: [], supersededBy: { at: new Date().toISOString(), rerun: ids } };
+}
+function stampResult(startTree: string, rerun: { checks: string[]; prev?: { names: string[]; stamp: string } } | undefined, r: Record<string, unknown>) {
   try {
     const { tree, main, untracked } = workTree(ROOT);
     if (treeMoved(startTree, tree)) {
@@ -1141,7 +1159,13 @@ function stampResult(startTree: string, r: Record<string, unknown>) {
     r = { ...r, untracked: untracked.length ? untracked.slice(0, 50) : undefined };
     mkdirSync(join(main, 'probe-out', 'selftest'), { recursive: true });
     const sd = join(main, 'probe-out', 'selftest'); let old: Record<string, unknown> | undefined; try { old = JSON.parse(readFileSync(join(sd, `${tree}.json`), 'utf8')); } catch { /* none */ }
-    writeFileSync(join(sd, stampName(tree, r, old)), JSON.stringify({ ...r, tree, head: execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim(), at: new Date().toISOString() }));
+    const head = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8', windowsHide: true }).trim();
+    writeFileSync(join(sd, stampName(tree, r, old)), JSON.stringify({ ...r, tree, head, at: new Date().toISOString() }));
+    if (rerun) for (const n of [`${tree}.json`, `${tree}.incremental.json`]) {
+      let o: Record<string, unknown> | undefined; try { o = JSON.parse(readFileSync(join(sd, n), 'utf8')); } catch { continue; }
+      const s = supersede(o, r, rerun.checks, head, rerun.prev);
+      if (s) { writeFileSync(join(sd, n), JSON.stringify(s)); console.log(`selftest stamp ${n.slice(0, 10)}...${n.slice(40)}: superseded by this clean --failed rerun (${(s.supersededBy as { rerun: string[] }).rerun.length} ids)`); }
+    }
   } catch (e) { console.log(`selftest stamp not written: ${(e as Error).message.split('\n')[0]}`); }
 }
 

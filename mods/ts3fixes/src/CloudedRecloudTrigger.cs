@@ -523,7 +523,7 @@ namespace Ts3Fixes
             return true;
         }
 
-        // the §187 feed op's stand-in for the last check (it runs no RtNpcHold): fresh positions and the lot box for RtCrosses; unreadable = null, every router holds
+        // the stand-in for the last check for every op but the trigger's (§187 feed, agent recloud:; they run no RtNpcHold): fresh positions and the lot box for RtCrosses; unreadable = null, every router holds
         static void RtFeedScan(Lot lot)
         {
             sRtFresh = null;
