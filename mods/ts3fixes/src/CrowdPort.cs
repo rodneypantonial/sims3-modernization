@@ -34,7 +34,8 @@ namespace Ts3Fixes
     //   objshare's WaitForEnterSlot hook when rhshare does not already walk the Sim there: the Sim waits in our loop
     //   (kCrowdPortWait at most; a cancel, a free slot or a hand-over ends it), then fades, is set on the enter slot and
     //   fades in, as the game's elevator skip does. It takes no reservation; the game's own route (now zero long), door,
-    //   walk-in and bookkeeping follow unchanged. A holder out of scope keeps the game's wait.
+    //   walk-in and bookkeeping follow unchanged. A holder out of scope keeps the game's wait. Household, selected and
+    //   unknown-scope Sims are never set on the slot, crowdporthh or not (docs/1024: a teleport); they keep the game's wait.
     //
     // rabbit hole, coming out [verified, decompiled RabbitHole.AnimateExitRabbitHole]
     //   An NPC sleeps until kNpcExitFreq (15 sim-minutes) has passed since the last Sim left: one NPC per 15 minutes.
@@ -277,6 +278,14 @@ namespace Ts3Fixes
                 list.Remove(s.ObjectId);
             }
             OjsRhList(rh, slot);  // the caller's cleanup reads the slot's list
+            // docs/1024: CpRhTeleport is a teleport, so household, selected and unknown-scope Sims never reach it, whatever crowdporthh says
+            // mutant: ["rh teleport exemption dropped", "if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }", ""]
+            // mutant: ["rh teleport exemption never true", "if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++;", "if (false) { PatchCounters()[kCpExempt]++;"]
+            // mutant: ["rh teleport exemption bypassed by crowdporthh", "if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++;", "if (!ShortcutOn(\"crowdporthh\") && IsPlayerSim(s)) { PatchCounters()[kCpExempt]++;"]
+            // mutant: ["rh teleport exemption lifted by HouseholdToo", "if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++;", "if (HouseholdExempt(s)) { PatchCounters()[kCpExempt]++;"]
+            // mutant: ["rh teleport exemption not counted", "{ PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }", "{ return ObjShareCore.kGotTurn; }"]
+            // mutant: ["rh teleport exemption shares the slot", "PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }", "PatchCounters()[kCpExempt]++; return ObjShareCore.kShared; }"]
+            if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }
             if (!CpRhTeleport(rh, slot, s, there, OjsMinutes(w.Start))) return ObjShareCore.kGotTurn;
             return ObjShareCore.kShared;
         }

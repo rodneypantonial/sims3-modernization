@@ -216,3 +216,27 @@ flagged in `useOf`/`covered`:
 - **Static review (V3):** diff read against `24653607f` (tools/hh-lint.ts, this paragraph, PLAN line, fix-ledger row, mutation record);
   `lintHousehold` keeps its signature. Self-test: 28 new asserts (16 flagged, 12 guarded or
   target-less shapes that still pass). Mutation: 116 markers (96 old, 2 retargeted to the new text, 20 new), 116 killed, 0 survived.
+
+## Kept teleport sites (managed, rows added by the lane that touches the line)
+
+The Alienware's answer on PR #3 (7954082504): "`CrowdPort.cs:280`: yes, keep the household exemption. `CpRhTeleport` is a teleport, so
+`!IsPlayerSim` stays there whatever `crowdporthh` says."
+
+| Site (file) | Before | Now |
+|---|---|---|
+| `CpRhIn` -> `CpRhTeleport` (`CrowdPort.cs`, rabbit hole going in; was :280) | scope from `CpScope` = `ShortcutOn("crowdporthh") \|\| !IsPlayerSim(s)`: with `crowdporthh` on, a household, selected or unknown-scope Sim was faded and set on the enter slot | `if (IsPlayerSim(s))` right before the teleport (plain player-Sim test, not HouseholdToo-aware): counted in `kCpExempt` (4558), returns `kGotTurn` (the game's wait follows); `crowdporthh` still puts household Sims in scope for the elevator skip (`CpScope` :130) and the exit pacing (:342) and for crowdport's own wait, unchanged here |
+
+**Pre-mortem (CrowdPort row, 2026-12-22, branch `duet/hh-lint-noise-1222`, [not compiled] against the EA DLLs, no game run):**
+- With `crowdporthh` on, a household Sim still waits in crowdport's loop (`kCrowdPortWait`, 1 sim-minute at most; a cancel, a free slot or a
+  hand-over ends it), then takes the game's wait instead of the teleport: one extra sim-minute behind a crowd at worst, never moved.
+- `CpRhIn` sleeps in that loop and shipped in v0.3.5: its body changed, so a Sim asleep in it at save time restarts once on the first load
+  after the update [inferred, docs/242 §2]; only with `crowdport` on (default off). `CpRhIn` is not a hook entry, so hookbodies passes.
+- `kCpExempt` now also counts household Sims stopped at the teleport (same meaning: a crowd would move the Sim, its scope says no).
+- `crowdporthh` still lets household Sims take the game's own elevator skip (:130) and the exit pacing (:342); those are outside this
+  answer (open for the Alienware: the elevator skip is the game's teleport).
+
+**Static review (CrowdPort row):** diff read against `7baeea503`: one comment, one `if` before the only `CpRhTeleport` call, one header
+comment sentence, six mutant markers; no switch, hook class or method added, removed or renamed; nothing written to a save.
+`cscdiff` 0 head-only errors. Self-test: `tools/selftest/crowdport/run.ts` source pin (2 checks: one call site; `IsPlayerSim(s)`,
+counted, `kGotTurn`, right before it); 51 core checks unchanged. Mutation: 6 markers on the changed line, 6 killed. hh-lint full tree
+139 -> 138 (CrowdPort.cs:280 gone; :215, the definition of `CpRhTeleport`, stays as before).
