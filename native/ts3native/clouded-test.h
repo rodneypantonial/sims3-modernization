@@ -1118,6 +1118,34 @@ static void TestClouded() {
         g_clOut.pkg = 1;  // between OutBegin and OutWrite
         assert(ClPageInImpl(0x99) == -2 && g_clSetN == 2);
         g_clOut.pkg = pkg0, g_clInPageIn = mark;
+        {  // the manifest read beside deferred rows: no lot twice, never past CL_MAX, a full set still answers its count
+            static ClLot set0[CL_MAX];
+            wchar_t root0[MAX_PATH], src0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], man[MAX_PATH];
+            char world0[sizeof g_clWorld];
+            const ClU64 guid0 = g_clGuid, ticks0 = g_clTicks, size0 = g_clSrcSize, time0 = g_clSrcTime;
+            const bool live0 = g_clLive, dr0 = g_clDrWorld;
+            const int n0 = g_clSetN, def0 = g_clDefN;
+            memcpy(set0, g_clSet, sizeof set0), wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld), wcscpy_s(src0, g_clSrc);
+            GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clopen-test\\"), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+            strcpy_s(g_clWorld, "Open Test.world"), g_clGuid = 0x1234, g_clTicks = 0x77, g_clLive = true;
+            ClLot rows[2] = {};
+            rows[0].id = 0x4F3A21, rows[1].id = 0x99, rows[0].count = rows[1].count = 7;
+            char buf[600];
+            const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, 1, 1, L"C:\\none\\Open Test.world", rows, 2);
+            assert(len > 0 && ClDir(dir));
+            _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
+            assert(ClWriteAll(man, buf, (DWORD)len));
+            memset(g_clSet, 0, sizeof g_clSet), g_clSet[0].id = 0x4F3A21, g_clSet[0].defer = CL_SLDEF, g_clSetN = g_clDefN = 1;
+            assert(ClOpenImpl() == 2 && g_clSet[0].defer == CL_SLDEF && !g_clSet[0].count && g_clSet[1].id == 0x99 && g_clSet[1].count == 7);
+            for (int i = 0; i < CL_MAX; i++) g_clSet[i].id = 0x100000 + i, g_clSet[i].defer = CL_SLDEF;
+            g_clSetN = g_clDefN = CL_MAX - 1;  // room for one of the two
+            assert(ClOpenImpl() == CL_MAX && g_clSet[CL_MAX - 1].id == 0x4F3A21);
+            g_clDefN = CL_MAX;
+            assert(ClOpenImpl() == CL_MAX && g_clSet[CL_MAX - 1].id == 0x4F3A21);
+            CoDrain("open test"), DeleteFileW(man);
+            memcpy(g_clSet, set0, sizeof set0), wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), wcscpy_s(g_clSrc, src0);
+            g_clGuid = guid0, g_clTicks = ticks0, g_clSrcSize = size0, g_clSrcTime = time0, g_clLive = live0, g_clDrWorld = dr0, g_clSetN = n0, g_clDefN = def0;
+        }
         ClLmDrop(), CL_WM_PP = rpp;
     }
     {  // a ledger that cannot be read is never written anew, and does not read as "never had born lots"

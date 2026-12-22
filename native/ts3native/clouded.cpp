@@ -102,6 +102,8 @@ typedef void* ClP;
 // mutant: ["an unreadable ledger reads as no born lots", "return has || e;", "return has;"]
 // mutant: ["a nested refusal frees the running load", "if (rc == -2 && g_clReq == id && g_clInPageIn == id) {", "if (false) {"]
 // mutant: ["a fault keeps the page-in mark", "if (rc == -99 && g_clInPageIn == id) g_clInPageIn = 0;", ""]
+// mutant: ["a manifest row is taken twice", "if (ClFind(g_clSet, g_clSetN, row.id) >= 0) return 1;", ""]
+// mutant: ["a full set takes one more row", "if (g_clSetN >= CL_MAX) return 2;", "if (g_clSetN > CL_MAX) return 2;"]
 // mutant: ["done of another lot frees the slot", "if (g_clReq == id) g_clReq = 0;", "g_clReq = 0;"]
 // mutant: ["done ends a lot that still slices", "if (ClSlInFlight() == id) {", "if (false) {"]
 // mutant: ["a refused load takes the page-in mark", "if (ClPageInBusy()) return -2;  // before", "// before"]
@@ -2640,6 +2642,13 @@ static int ClPlanFor(const wchar_t* src, ClU64 size, ClU64 time, ClU64* cs, ClU6
     const bool ok = ClStat(src, cs, ct);
     return ClReloadPlan(size, time, ok, *cs, *ct);
 }
+// a manifest row into the live set: 0 added, 1 its lot is there already (that row stays: a deferred lot is never in its save's own manifest), 2 full
+static int ClSetAdd(const ClLot& row) {
+    if (ClFind(g_clSet, g_clSetN, row.id) >= 0) return 1;
+    if (g_clSetN >= CL_MAX) return 2;
+    g_clSet[g_clSetN++] = row, g_clGen++;
+    return 0;
+}
 static int ClOpenImpl() {
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
@@ -2700,7 +2709,7 @@ static int ClOpenImpl() {
         size = cs, time = ct;
     }
     if (k > 0) wcscpy_s(g_clSrc, src), g_clSrcSize = size, g_clSrcTime = time;
-    int notEmpty = 0, gone = 0;
+    int notEmpty = 0, gone = 0, add[3] = {};
     for (int i = 0; i < k; i++) {
         const DWORD lot = ClFindLot(lots[i].id);
         const int c = lot ? ClLotObjects(lot) : -1;
@@ -2708,10 +2717,13 @@ static int ClOpenImpl() {
         if (ClReloadWhole(c, lots[i], exact)) {
             notEmpty++;
             Log("clouded: paged row not taken lot=0x%016I64X objects=%d row=%lu: an earlier manifest and the lot holds its content", lots[i].id, c, lots[i].count);
-        } else if (ClReloadTakes(c, &lots[i].flags, exact)) g_clSet[g_clSetN++] = lots[i], g_clGen++;
+        } else if (ClReloadTakes(c, &lots[i].flags, exact)) add[ClSetAdd(lots[i])]++;
         else if (c > 0) notEmpty++;
         else gone++;
     }
+    if (add[1]) Log("clouded: manifest rows already in the set=%d (the row in the set stays)", add[1]);
+    // not -2: the rows that did fit are live and need the id reserve, which ts3fixes sets only for a positive answer
+    if (add[2]) Log("clouded: ERROR set full (%d): %d manifest rows not taken, their lots stay empty in this session", CL_MAX, add[2]);
     ClLqPub(g_clSet, g_clSetN);
     InterlockedIncrement(&ts3native_clouded.manifestsRead);
     int keeps = 0;  // §218.1: a keep row's page-in counts its kept objects from the world file's cloud lines (the save load never read the list)
