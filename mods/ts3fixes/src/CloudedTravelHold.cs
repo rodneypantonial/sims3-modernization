@@ -1,6 +1,6 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHold.cs --check "node tools/selftest/travelhold/run.ts"
 // mutant: ["the switch is not read", "sThIn && Instantiator.kCloudedTravelHold", "sThIn"]
-// mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) return false;", "ThWaitTry(\"travel\");"]
+// mutant: ["a trip leaves with a lot out", "if (!held)", "if (false)"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]
@@ -48,7 +48,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
-        static bool sThIn, sThBusy, sThOk, sThMoveCancel;
+        static bool sThIn, sThBusy, sThOk, sThMoveCancel, sThOut;   // sThOut: the running hold is for an outbound trip
+        static string sThWhy;   // the player's text when our own check refused the hold
         static ObjectGuid sThTask = ObjectGuid.InvalidObjectGuid, sThHome = ObjectGuid.InvalidObjectGuid;
 
         static bool ThOn() { return sThIn && Instantiator.kCloudedTravelHold && !sSgOff && CbLive(); }
@@ -65,12 +66,12 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThMoveCancel = sThLast = false; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThMoveCancel = sThLast = sThOut = false; sThWhy = null; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
         {
-            return SgOut().Count > 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
+            return SgOut().Count > 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0 || sThOut && sBuParked.Count > 0;
         }
 
         static int ThLeft() { try { return SgOut().Count + sSgNoScript.Count + sSgShort.Count; } catch (Exception) { return -1; } }
@@ -79,6 +80,7 @@ namespace Ts3Fixes
         static bool ThAttempt()
         {
             int token = SaveGate.Enter(System.Environment.TickCount), carried;
+            sThWhy = null;
             sCarryRedo = true;   // nothing carried, and the whole hold is one save for "asked before"
             try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) == kThDry; }   // any other result: the write was not reached
             catch (Exception x) { ThLog("attempt threw " + x.GetType().Name + ": " + x.Message); return false; }   // a try without progress
@@ -189,8 +191,9 @@ namespace Ts3Fixes
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
         static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
 
-        static void ThNotice()   // EA's own "the trip is off" text, a closed world has no Sim to ask
+        static void ThNotice()   // our reason when we have one, else EA's own "the trip is off" text; a closed world has no Sim to ask
         {
+            if (sThWhy != null) { SgNotice(sThWhy); sThWhy = null; return; }
             try { StyledNotification.Show(new StyledNotification.Format(Sims3.Gameplay.Utilities.Localization.LocalizeString("Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage)); }
             catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
@@ -221,7 +224,15 @@ namespace Ts3Fixes
             public static bool BoardHook(Household household, List<Sim> sims, WorldName world, bool move)
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
-                if (!ThWaitTry("travel")) { ThLog("board refused by the hold " + BoardState(household, sims)); return false; }
+                bool held;
+                sThOut = true; sThWhy = null;
+                try { held = ThWaitTry("travel"); } finally { sThOut = false; }
+                if (!held)
+                {
+                    ThLog("board refused by the hold " + BoardState(household, sims));
+                    if (sThWhy != null) { PatchCounters()[9630]++; ThNotice(); }   // else EA's caller says it
+                    return false;
+                }
                 SaveFreeze("travel");   // no lot leaves again before the travel save
                 ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
                 bool go = false;

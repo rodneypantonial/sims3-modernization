@@ -246,7 +246,7 @@ static class T {
 
 // ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
 const urn = fix('CloudedBornUrn.cs');
-const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)'].map((m) => method(urn, m)).join('\n');
+const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)', 'static bool BuTripRefuse()', 'static void BuRestoreFailed(BuPark p, string why)'].map((m) => method(urn, m)).join('\n');
 behaviour('bu-attach', (body) => `using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -259,17 +259,17 @@ static class GameObject { public static Urnstone Back; public static X GetObject
 enum AlarmHandle { kInvalidHandle }
 class AlarmManager { public static AlarmManager Global = new AlarmManager(); public void RemoveAlarm(AlarmHandle a) {} }
 class Alarm { public object GetValue(object o) { return AlarmHandle.kInvalidHandle; } public void SetValue(object o, object v) {} }
-class Method { public void Invoke(object o, object[] a) {} }
+class Method { public int Fail; public void Invoke(object o, object[] a) { if (Fail > 0) { Fail--; throw new Exception(); } } }
 static class CloudedIdentityCore { public static bool BornFieldCopies(bool a, bool b, bool c, bool d, string e) { return false; } }
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
-class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm; }
+class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
-static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } }
+static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } }
 static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
   static void ShortcutLog(string s) {} static int logs; static void DiagLine(string s) { if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
-  static int sSgSave = 1, told; static void SgNotice(string s) { told++; }
+  static int sSgSave = 1, told; static void SgNotice(string s) { told++; } static bool sThOut; static string sThWhy; static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   static Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>(); static List<ulong> sSgKeepUrn = new List<ulong>();
   ${body}
   static int Main() {
@@ -294,12 +294,50 @@ static class T {
     a.Served = true; sCiHeld[7] = a.Desc; GameObject.Back = new Urnstone(); logs = 0; a.Logged = false;
     for (int i = 0; i < 3; i++) BuSaveDetach(); if (logs != 2) return 15;   // the other urn leaving, then one line for the stuck one, not one a frame
     BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || GameObject.Back.DeadSimsDescription != null) return 16;   // detach throws: the park stays
-    a.Group.Stick = 0; BuSaveDetach(); return !sBuParked.ContainsKey(1) && a.Group.On == 0 && GameObject.Back.DeadSimsDescription == a.Desc ? 0 : 17;   // freed: moved to the paged-in urn
+    a.Group.Stick = 0; BuSaveDetach(); if (sBuParked.ContainsKey(1) || a.Group.On != 0 || GameObject.Back.DeadSimsDescription != a.Desc) return 17;   // freed: moved to the paged-in urn
+    // the restore throws: the park and its held description stay, one log line, never attached beside the urn that is back
+    a = new BuPark(); a.Guid = 1; a.Served = true; sBuParked[1] = a; sCiHeld[7] = a.Desc; GameObject.Back = new Urnstone(); sCiUrnMaterial.Fail = 2; sBuFail = 0;
+    BuReattach(); BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || sBuFail != 1 || counters[9632] != 1) return 18;
+    BuSaveAttach(); if (a.In || a.Group.On != 0 || !b.In) return 19;
+    BuSaveDetach(); sThOut = true; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || b.In || b.Group.On != 0) return 20;
+    BuReattach(); if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7)) return 21;   // the retry worked
+    b.Logic.Proxy = null; sThWhy = null; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || !BuSaveRefuse(false, "background") || counters[9631] != 1) return 22;   // no proxy: not attached, logged once
+    b.Logic.Proxy = new IScriptProxy(); sThWhy = null; if (BuSaveRefuse(false, "hold") || sThWhy != null || b.In || b.Group.On != 0) return 23;   // healthy: goes, left as it was
+    sThOut = false; b.Logic.Proxy = null; return !BuSaveRefuse(false, "hold") ? 0 : 24;   // not an outbound trip: no urn check
   }
 }`, bu, [['unbounded', swap(bu, 'refuse |= r;', 'refuse |= !written;')], ['no-notice', swap(bu, 'if (told > 0) SgNotice', 'if (false) SgNotice')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
-  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
+  ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
+  ['park-gone-first', swap(bu, 'p.Back = true;', 'p.Back = true; sBuParked.Remove(p.Guid);')], ['attach-beside', swap(bu, '|| p.Back) continue;', ') continue;')], ['restore-logged-always', swap(bu, 'if (p.Failed) return;', '')],
+  ['proxy-skipped', swap(bu, 'if (!p.In) left++;', 'if (!p.In && p.Logic.Proxy != null) left++;')], ['trip-goes', swap(bu, 'return left > 0;', 'return false;')], ['trip-stays-attached', swap(bu, 'foreach (BuPark p in sBuParked.Values) if (!p.In) left++;\n            BuSaveDetach();', 'foreach (BuPark p in sBuParked.Values) if (!p.In) left++;')],
+  ['home-checked', swap(bu, '!sThOut || ', '')]]);
+
+// ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
+const th = fix('CloudedTravelHold.cs');
+const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook(')].join('\n');
+behaviour('th-board', (body) => `using System; using System.Collections.Generic;
+class Household {} class Sim {} enum WorldName { A } class Out { public int Count; }
+class StyledNotification { public enum NotificationStyle { kSystemMessage } public class Format { public Format(string s, NotificationStyle n) {} } public static int Ea; public static void Show(Format f) { Ea++; } }
+namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string s) { return s; } } }
+static class T {
+  static bool sThOut, urnBad; static string sThWhy; static Out none = new Out(); static Out SgOut() { return none; }
+  static List<ulong> sSgNoScript = new List<ulong>(), sSgShort = new List<ulong>(), sCbChecks = new List<ulong>(), sSpiLoading = new List<ulong>(); static object sFpoIt, sRcSlice; static int sSpiFlight;
+  static Dictionary<ulong, int> sBuParked = new Dictionary<ulong, int>();
+  static int ours, holds, ea; static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
+  static void SgNotice(string s) { ours++; } static void ThLog(string s) {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; } static bool ThOn() { return true; }
+  static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
+  static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool move) { ea++; return true; }
+  static bool ThWaitTry(string why) { if (!ThWork()) return true; holds++; if (!urnBad) return true; sThWhy = "trip 1"; return false; }
+  ${body}
+  static int Main() {
+    if (!BoardHook(null, null, WorldName.A, false) || holds != 0 || ea != 1) return 1;   // no parked urn: no hold
+    sBuParked[1] = 1; if (!BoardHook(null, null, WorldName.A, false) || holds != 1 || ea != 2 || ours != 0 || sThOut || ThWork()) return 2;   // healthy: goes; other holds see no urns
+    urnBad = true; if (BoardHook(null, null, WorldName.A, false) || ea != 2 || ours != 1 || StyledNotification.Ea != 0 || counters[9630] != 1 || sThOut || sThWhy != null) return 3;
+    ThNotice(); return StyledNotification.Ea == 1 && ours == 1 ? 0 : 4;
+  }
+}`, board, [['silent', swap(board, 'ThNotice(); }   // else', '}   // else')], ['two-notices', swap(board, 'SgNotice(sThWhy); sThWhy = null; return;', 'SgNotice(sThWhy); sThWhy = null;')],
+  ['urns-not-counted', swap(board, '|| sThOut && sBuParked.Count > 0', '')], ['every-hold', swap(board, 'sThOut && sBuParked', 'sBuParked')], ['flag-left-on', swap(board, 'finally { sThOut = false; }', 'finally { }')], ['goes-anyway', swap(board, 'return false;\n                }', '\n                }')]]);
 wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
@@ -309,7 +347,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public bool Kept; }
 static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } public static string KeepResult(int a, int r) { return ""; }
-  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = ""; }
+  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = "", kKeepFailedTrip = ""; }
 static class CloudedIc { public static int Arm, Res; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { return op == 12 ? Arm : Res; } }
 static class T {
   static List<SgEntry> sSgKeepShort = new List<SgEntry>(); static List<ulong> sSgKeepNoScript = new List<ulong>(), sSgKeepUrn = new List<ulong>();

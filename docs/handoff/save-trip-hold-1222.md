@@ -1,52 +1,33 @@
-# Handoff: save-trip-hold-1222 (five save gaps)
+# Handoff: save-trip-hold-1222 (save gaps)
 
-Branch `bugfix/save-trip-hold-1222` from dad363edfb, worktree `.claude/worktrees/save-audit-1222`. No code changed yet.
-Stopped on the context cap after reading. All paths below are in mods/ts3fixes/src/.
+Branch `bugfix/save-trip-hold-1222` from dad363edfb, worktree `.claude/worktrees/save-audit-1222`. Paths: mods/ts3fixes/src/.
 
-## Task
-1. CloudedBornUrn.cs: in the travel hold try BuSaveAttach then BuSaveDetach; any urn not attached = cancel the trip.
-2. CloudedSaveBarrier.cs / CloudedSaveGuard.cs: a needed departure copy that fails = cancel the trip in the same hold.
-   For 1 and 2 first prove the cancel is clean (else stop and report). One clear notice. Never cancel a healthy game; no needless copy.
-3. CloudedSaveGuardCore.cs:201 kKeepFailed says "Your save was written"; add a trip text.
-4. CloudedBornUrn.cs:244-261 remove the park only after the restore worked; :273 and :332 a parked logic with Proxy == null
-   is skipped silently: check whether it can happen, log, count as not attached.
-5. native/ts3native/clouded-test.h:1163-1184 delete leftover keep_0x1.sims3.keep-* at test start.
-Tests + mutants for 1, 2, 4 (urn fails = cancel, copy fails = cancel, both fine = go, restore throws = park stays). Run:
-managed and native build, native selftest twice, saveaudit, savebarrier, saveguard, householdexempt, cloudedcarry,
-check-docs-code. No selftest-all, game or merge. Push to dev. Commits end `Assisted with AI`, no Claude-Session line.
+## Done
+1. native clouded-test.h: leftover `keep_0x1.sims3.keep-*` removed at test start.
+2. kKeepFailedTrip: a trip whose full copy failed has its own text.
+3. BuReattach: the park goes only after the restore worked; `Back` keeps it out of saves meanwhile (same guid as the live urn).
+   A parked logic without a proxy is logged once (counter 9631) and counts as not attached. Restore failures: 9632.
+4. Outbound trip hold (BoardHook only, `sThOut`): BuTripRefuse attaches, counts, detaches; any urn not attached = trip
+   cancelled with our one notice (9630). ThWork counts parked urns for outbound trips only. No switch (kCloudedTravelHold).
+Tests: saveaudit `bu-attach` and `th-board` with mutants.
 
-## Verified by reading (design)
-- Dry run = SbRunOnce(false, kHold): the write delegate still runs CslSaveRefuse | SgRefuse | BuSaveRefuse, then
-  SgManifestWrite, SgKeepWrite, ea (= kThDry). So both checks fit there; returning 11 = stuck after 3 tries = BoardHook false.
-- Item 1: BuSaveRefuse returns false early for kHold (CloudedBornUrn.cs ~327). For kHold (sSgOff still false) instead:
-  BuSaveAttach, count parks with !In, BuSaveDetach, return count > 0 and set the reason. SbSnapshot skips the attach for kHold.
-  ThWork() (CloudedTravelHold.cs) must also be true for sBuParked.Count > 0, else a lot that is in but whose reattach failed
-  never gets the check.
-- Item 2: SgKeepWrite returns ea() for kHold after clearing sSgKeepShort/NoScript. There, if a list is non-empty, copy NOW and
-  set e.Kept / sSgNoScriptKept on success (departure then does not copy twice); on failure set the reason and return 11.
-  The hold only reaches this when nothing was refused, so no copy when none is needed.
-- Item 2 needs a new native call: the copy exists only inside a save's info step (savewrite.cpp SaveInfoHook, armed with
-  Carry 12). Suggested: ClIcCarry/new icall "copy now": KeepFrom(SgTripSave()), then SwKeepCopy(nhd, t, true), which walks up
-  from nhd to Saves\name. nhd: g_clNhdWorld (clouded.cpp:996), fallback UserSims3Dir (apex.cpp:39) + "\\x\\y.nhd"
-  (localized folder names: fallback only) [inferred]. Old native / icall missing = current behaviour, not a cancel.
-  SgTripSave() == "" = no known old save: do not cancel [inferred; check an unsaved new game].
-- Trip home and Edit Town use the same hold, so they get both checks. The town move uses kMove, not the hold (not covered).
-- Notice: add sThWhy (reset in ThAttempt and ThReset); ThNotice shows SgNotice(sThWhy) when set instead of EA's
-  ForceMoveCancel text; BoardHook calls ThNotice on a hold refusal when sThWhy is set (EA's caller shows CantTravel too).
-- No switch: both sit under kCloudedTravelHold (default true). Add log lines and PatchCounters slots via tools/registry.ts.
+## Inferred, check in a game run (kCloudedBornUrns on)
+- Proxy stays non-null after Simulator.DestroyObject. If not, every outbound trip and first save on a born-urn town is refused:
+  look for "parked urn without a proxy".
+- Attach + detach without a write leaves the urn as it was. Fixup and CreateAlarmSpawnGhost are safe to repeat on a retry.
+- Sims' posture and car after a cancel, followers, camera, a reset during the hold, the time portal's look.
 
-## Clean-cancel evidence so far (decompiled TravelUtil.cs, TimePortal.cs)
-- FinalBoardingCall only reads (lines 2575-2589). No state change before it in any of the 3 non-move callers.
-- University (~321-359): false = message, Actor.ModifyFunds(TravelCost) refund, exit reasons CanceledByScript; world change,
-  ForceKill of situations and camera are on the true path only.
-- Vacation (~946-1015): same pattern (message, refund, exit reasons). TimePortal.TravelToFuture (~2716): message, return false.
-- PlayerMadeTravelRequest: cleared at :299 and in Cleanup :305 (university), :927 (vacation Run).
-- The hook already returns false for a stuck lot, so this is an existing cancel path.
-- Not yet checked: the Run() methods (275, 897) for money/vehicle state around the call, game pause while the hold yields
-  (alarm vs interaction context; ThWait has a cannot-wait single-try path), TripPlanner 1874-1900, move caller
-  MovingWorldUtil.cs:130 (move bypasses the hold).
+## Accepted on a cancel (static agent)
+Cost refunded once, no pause/dialog/lock, a new trip can be planned. Sims left at the far lot, cancelled EP11 opportunities,
+enrollment data: accepted. The time portal must be switched on again.
 
-## Item 4 notes
-BuReattach removes the park and sCiHeld before the `try`; move both removals after the restore succeeded (the `continue`
-for a foreign description must still decide: keep the park). Retried every frame, so log once per urn. Whether
-Logic.Proxy can be null after Simulator.DestroyObject is not checked (ScriptCore ScriptProxy.Dispose).
+## Next steps (later agent)
+a) Visa days on a refused trip home: each refused request runs VisaManager.UpdateDaysSpentInWorld again and adds the trip days
+   once more (China, Egypt, France); the existing hold has this bug today. Hold before TriggerTravelBackToHomeWorld.Run and the
+   daily vacation check add them, or undo them (TravelUtil 1087-1115, VisaManager 181). Then add the urn check for the trip home.
+b) Acting Sim reset or destroyed while the hold yields: EA's refund never runs, money lost (inferred). Refund exactly once.
+c) University trip home: OnTermCompleted has run before the hold; check a second request does not run it twice.
+d) Safety copy at departure (needs a new native "copy now" call): in SgKeepWrite for kHold copy when a keep list is non-empty,
+   KeepFrom(SgTripSave()) + SwKeepCopy walking up from the nhd path (g_clNhdWorld, clouded.cpp); failed copy = cancel
+   (return 11, set sThWhy), set Kept so departure does not copy twice; old native or SgTripSave() == "" = no cancel.
+- Edit Town has no urn check. Register the lane builds, PLAN.md and fix ledger rows before the lane gate.

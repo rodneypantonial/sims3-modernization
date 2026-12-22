@@ -36,7 +36,7 @@ namespace Ts3Fixes
 
         sealed class BuPark
         {
-            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged;   // In: attached to its group for the running save
+            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged, Back, Failed, NoProxy;   // In: attached to its group for the running save; Back: its page-in made the urn, not restored yet; Failed, NoProxy: logged once
         }
 
         // by urn guid until its page-in; bounded by the world file's urns
@@ -238,28 +238,37 @@ namespace Ts3Fixes
             foreach (BuPark p in new List<BuPark>(sBuParked.Values))
             {
                 Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
-                if (f == null || f == p.Logic) continue;   // not back yet: stays parked, the lookups keep serving it
+                if (f == null || f == p.Logic) { p.Back = false; continue; }   // not back yet: stays parked, the lookups keep serving it
+                p.Back = true;   // BuSaveAttach leaves it out until restored: the park and the urn share the guid
                 // a detach that throws keeps the park: forgetting it would let a later save carry the urn twice. BuSaveDetach tries again
                 if (p.In || p.Stuck) { BuUnattach(p); if (p.Stuck) continue; }
-                sBuParked.Remove(p.Guid);
-                if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
-                try
+                try   // the park goes only once the restore worked: tried again every frame until then, logged once
                 {
                     foreach (FieldInfo fi in typeof(Urnstone).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
                         if (CloudedIdentityCore.BornFieldCopies(false, fi.DeclaringType == typeof(Urnstone), fi.FieldType.IsValueType, fi.FieldType == typeof(string), fi.FieldType.Name))
                             fi.SetValue(f, fi.GetValue(p.Logic));
-                    if (f.DeadSimsDescription != null && f.DeadSimsDescription != p.Desc) { sBuFail++; CbDiag("bornurn: dangling urn=0x" + p.Guid.ToString("X16") + " holds another description"); continue; }
+                    if (f.DeadSimsDescription != null && f.DeadSimsDescription != p.Desc) { BuRestoreFailed(p, "the urn holds another description"); continue; }
                     f.DeadSimsDescription = p.Desc;
                     if (p.Desc != null && p.Desc.CreatedSim == null) p.Desc.Fixup();   // Urnstone.OnLoad
                     AlarmHandle a = (AlarmHandle)sCiGhostAlarm.GetValue(f);
                     if (p.HadAlarm && p.Desc != null) f.CreateAlarmSpawnGhost();      // removes a creation alarm first
                     else if (a != AlarmHandle.kInvalidHandle) { AlarmManager.Global.RemoveAlarm(a); sCiGhostAlarm.SetValue(f, AlarmHandle.kInvalidHandle); }
                     sCiUrnMaterial.Invoke(f, null);
+                    sBuParked.Remove(p.Guid);
+                    if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
                     sBuIn++;
                     CbDiag("bornurn: in urn=0x" + p.Guid.ToString("X16") + " desc=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " alarm=" + (p.HadAlarm ? 1 : 0));
                 }
-                catch (Exception x) { sBuFail++; DiagLine("bornurn: attach threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
+                catch (Exception x) { BuRestoreFailed(p, "attach threw " + x.GetType().Name); }
             }
+        }
+
+        static void BuRestoreFailed(BuPark p, string why)
+        {
+            if (p.Failed) return;
+            p.Failed = true; sBuFail++; PatchCounters()[9632]++;
+            string l = "bornurn: not restored, stays parked (" + why + ") urn=0x" + p.Guid.ToString("X16");
+            ShortcutLog(l); DiagLine(l);
         }
 
         // ---- save: the parked logics ride in the write as vanilla's would, then leave again ----
@@ -270,7 +279,12 @@ namespace Ts3Fixes
             foreach (BuPark p in sBuParked.Values)
             {
                 IScriptProxy px = p.Logic.Proxy;
-                if (px == null || p.In) continue;
+                if (p.In || p.Back) continue;
+                if (px == null)
+                {
+                    if (!p.NoProxy) { p.NoProxy = true; PatchCounters()[9631]++; string l = "bornurn: parked urn without a proxy, not attached urn=0x" + p.Guid.ToString("X16"); ShortcutLog(l); DiagLine(l); }
+                    continue;
+                }
                 if (p.Stuck) BuUnattach(p);
                 for (int i = 0; i < 2 && !p.In && !p.Stuck; i++)   // stuck: it may still be attached, a second attach could double it
                     try
@@ -324,12 +338,12 @@ namespace Ts3Fixes
         static bool BuSaveRefuse(bool travel, string kind)
         {
             sSgKeepUrn.Clear();   // this write
-            if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold save attaches no urns
+            if (sSgOff) return false;
+            if (kind == CloudedSaveGuardCore.kHold) return BuTripRefuse();   // a hold writes nothing
             bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
             int left = 0, told = 0;
             foreach (BuPark p in sBuParked.Values)
             {
-                if (p.Logic.Proxy == null) continue;
                 if (p.In) { sBuAsked.Remove(p.Guid); sBuKept.Remove(p.Guid); continue; }
                 left++;
                 int a;
@@ -343,6 +357,21 @@ namespace Ts3Fixes
             string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
             return refuse;
+        }
+
+        // the outbound trip hold (sThOut): would every parked urn go into a save now? Attach, count, detach. Not the trip home or
+        // Edit Town: each refused trip home adds the visa days again (docs/handoff/save-trip-hold-1222.md)
+        static bool BuTripRefuse()
+        {
+            if (!sThOut || sBuParked.Count == 0) return false;
+            BuSaveAttach();
+            int left = 0, all = sBuParked.Count;
+            foreach (BuPark p in sBuParked.Values) if (!p.In) left++;
+            BuSaveDetach();
+            string l = "bornurn: trip check, parked " + all + " not attached " + left;
+            ShortcutLog(l); DiagLine(l);
+            if (left > 0) sThWhy = CloudedSaveGuardCore.UrnTripNotice(left);
+            return left > 0;
         }
 
         // ---- harness op "urns": every dead Sim an urn holds (live urns + held), relationship and family-tree hash ----
