@@ -1,6 +1,6 @@
 {
   "gateBranch": "bugfix/cl-recloud-keepnear-1220",
-  "note": "RERUN3 of clouded-sweep-venues-hhaway-rerun2-1220: only hs (HOLLOW, 13 of 15 required; 2 rabbit-hole lots refused twice \"a Sim is on the lot\"). Harness fix in clouded-sweep.ts: with unloaddesim read on, that refusal means the household walk reaches the lot, so it counts as by design. ts3fixes unchanged (1220b); no proof job needed.",
+  "note": "RERUN3 of clouded-sweep-venues-hhaway-rerun2-1220: only hs (HOLLOW, 13 of 15 required; 2 rabbit-hole lots refused twice \"a Sim is on the lot\"). Harness fix in clouded-sweep.ts: with unloaddesim read on and RcRefersLine naming a complete household walk that reaches the lot, that refusal counts as by design. ts3fixes unchanged (1220b); no proof job needed.",
   "rewind": "off",
   "rewindGroupBySave": true,
   "agentPackage": "game-copy/ts3agent.package.rc1219d2-fpidle-1219-steam167",
@@ -300,7 +300,7 @@
   "jobs": [
     {
       "id": "hs-hh-sweep-rc1219d2",
-      "note": "Rerun after the sweep accounting fix; household moved >334 m from the swept lots. Correctness, no timing.",
+      "note": "[est 8 min] Rerun after the sweep accounting fix; household moved >334 m from the swept lots. Correctness, no timing.",
       "asi": "game-copy/ts3native.asi.rc1219d2-fpidle-1219-steam167",
       "iniBase": "game-copy/ts3native.ini.rc1219d2-fpidle-1219-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.cl-recloud-keepnear-1220b-steam167",

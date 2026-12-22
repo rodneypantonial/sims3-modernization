@@ -15,3 +15,5 @@
 3. Bring 88f408231e to master (it arrives with the clouding merge, or cherry-pick it).
 4. `propagate.ts add` for this fix has not been run.
 - The rerun3 queue has its `[/]Users[/]` regexCases sample back, with the placeholder user name `x` that the pre-commit hook accepts (as in `clouded-festival-1209.json`). Audit: no V line. Dry-run: preflight ok, 31 ok, 0 fail.
+- By design now also needs `RcRefersLine` (asked right after the refusing poll) to say `house-walk=complete via=<name>`: an incomplete walk, `via=-` or a call error stays `refused`. The answer is in the lot's row.
+- Limit: `RcRefersLine` prints the last facts of any lot under the id it is given. A re-cloud check by the game itself between the refusal and the call could answer for another lot. The live call is not proven yet.
