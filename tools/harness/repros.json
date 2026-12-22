@@ -153865,6 +153865,14 @@
         "note": "largest free after the load"
       },
       {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept": true
+        },
+        "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
+      },
+      {
         "cmd": "reflect_call_async",
         "args": {
           "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
@@ -154136,6 +154144,14 @@
         },
         "waitS": 3,
         "note": "largest free after the load"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept": true
+        },
+        "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
       },
       {
         "cmd": "reflect_call_async",
@@ -154897,6 +154913,14 @@
         "note": "largest free after the load"
       },
       { "cmd": "screenshot", "args": { "name": "pp-loaded" }, "waitS": 3, "note": "ground check: compare the arms" },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 900,
+          "accept": true
+        },
+        "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
+      },
       {
         "cmd": "reflect_call_async",
         "args": {
