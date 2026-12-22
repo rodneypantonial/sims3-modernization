@@ -55,3 +55,22 @@ Open: ts3fixes row added by hand if missing below; triage catalog: no entries (n
 - Auto repin REFUSED, no queue written: `atlas-lazyslide-pond-1204.json` and `-rerun1-1204.json` fail dry-run (preflight: the atlas.log require for "Rd registry census" matches no format in the pinned build). No queue pins secfold1223b, the save-audit queues included (still on secfold1223). Fix or archive those two, then `node tools/harness/repin.ts --auto secfold1223b-steam167`.
 - NOT done: selftest-trace --stale, changed-scope selftest (`node tools/selftest-all.ts --base c137df00a5 --defer-timing`; only the cloudedcarry, crowdport, tokenprune and costlines selftests ran, all pass after the fixes), triage-diff / triage-pack --self-check, review of leg 1's 5 pin updates (commit be3866a0e8), mutant count and estimate, ts3agent compile is OK but nothing run.
 - No background run is left alive.
+
+## Leg 3 (2026-12-23, stopped at context cap)
+
+- Leg 1 pin check: all 5 updates match an intended branch change, no lost code. alarm carry: AcCapture moved into the drop try, still before destroy (save-audit-fixes). sliced `Replaying` skip and save-flush walks a copy (save-audit-fixes G1). savecomplete `DsWatchTick` (lostsim-repair). repros.json: order only, 1829 entries identical.
+- atlas-lazyslide-pond-1204 and -rerun1: both ran on 12-04, retired with `"repin": false` (docs/1010).
+- Merged bugfix/fhalarm-v035-body-1223 @153a6b8f7 (PLAN.md both sides). savekept now pins the SimHook_v035 / SaveHook_v035 source to tag v0.3.5 and requires the void RecloudSavePageIn (fails on the pre-merge file). docs/1021 and ledger corrected.
+- Published v0.3.5 ts3fixes.package is 0140b3c5 (GitHub asset digest) = builds.json. The local game-copy `.v035-final4-1215-steam167` (8153cf3a) is a different build: do not use it as reference.
+- IL sums, fold build vs the reviewer's v0.3.5 DLL (%TEMP%/fhrev1223/old, not re-derived from the published package): SaveHook_v035 0xcf61b3bd, SimHook_v035 0x7c4d439a, equal.
+- Build secfold1223c-steam167 (0.36.375; agent = secfold1223b bytes), refs-resolve 0 unresolved, native selftest ok, builds.ts check 4/4. save-audit-1222, save-small-g25-1222, save-small-j31-1222 repinned (keepPin arm unchanged).
+- triage-diff and triage-pack --self-check ok. selftest-trace --stale --dry: 33 of 80 TIMING checks stale; NOT retraced.
+- savekept, savebarrier, hookbodies PASS.
+
+Open:
+1. `tools/selftest/recloud/run.ts` FAILs 3 wiring checks: R5 barrier flag before settle; section 114 RcStep one slice; section 205 travel save through the barrier. Cause not read: stale pin or code fault unknown. (A 4th, the stepped-guard count 9 to 10, was a stale pin from save-audit 809c59e48a, fixed.) Leg 2 did not run recloud.
+2. Changed-scope selftest of the whole fold (`node tools/selftest-all.ts --base c137df00a5 --defer-timing`) NOT run.
+3. Auto repin of all other lineage queues NOT done (`node tools/harness/repin.ts --auto secfold1223c-steam167`; dry-run takes over 10 min).
+4. Triage catalog entries, EA 1.69 build (no game-copy/assemblies-ea169), mutants, gate, TIMING, landing: not done.
+5. Mutants the gate would want: 36 changed core files without a record, 582 marker mutants, rough guess 2-5 h sequential (not measured). 11 of the 36 have no marker lines and may FAIL as "no record" unless type-only: claude-clear-probe drive, counter-slots, default-branch, export-plugins, git-env, skip-fixed, pr-evidence, pr-preflight, save-merge-real, turbo-compat, worktree-clean.
+- No background run is left alive.
