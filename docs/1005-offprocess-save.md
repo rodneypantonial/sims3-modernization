@@ -197,7 +197,7 @@ Game memory at the peak, all native, freed before the save returns [estimate fro
 | Copy buffer, fixed (1 read + 1 write) | 1 |
 | One lot's page, one at a time, reused (largest seen 1 MB) | 1 |
 | Unpack window and parser for EA's OBJS, streamed, never whole | 0.5 |
-| Record offset table (about 300,000 x 4 bytes) | 1.2 |
+| Record offset table: since 12-22 spilled to `<work>.merge.offs` and read back through a 64 KB buffer (docs/handoff/save-merge-core-1222.md); was about 300,000 x 4 bytes in memory | 0.06 |
 | Class, key and file index tables | 1 |
 | **Total** | **about 5; hard cap 8, over it = page in instead** |
 
@@ -206,7 +206,7 @@ second pass (the save file grows by about 6 MB in Bridgeport). Stage 2 must chec
 
 **One interface, the only thing ts3wrap takes over later:** `SaveMergeRun(jobPath, &cancel) -> code`. The job is a file beside the
 working copy: work path, output path, lots with their page files, and the token-to-index table. The code returns `OK`, `REFUSED` or
-`FAILED`, and only ever creates `<work>.merge`. No game calls, no shared pointers, plain C++ that builds for x86 and x64. In process it
+`FAILED`, and only ever creates `<work>.merge` (and, since 12-22, its spill file `<work>.merge.offs`, deleted when the writer closes it, also on a kill). No game calls, no shared pointers, plain C++ that builds for x86 and x64. In process it
 runs on a worker while the save waits; under ts3wrap the plugin calls the same function with the same job file. The
 saved file is the same either way.
 
