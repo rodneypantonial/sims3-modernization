@@ -20,9 +20,10 @@ namespace Ts3Fixes
         public delegate void Step(ulong id);
         public delegate bool Check(ulong id);
 
+        public const int kMaxClear = 3;   // lost NPCs one save may clear; above that the save is refused and none is cleared (Rodney 2026-12-22)
         public const int kTries = 3;   // failed real tries (make or read) each of those saves needs, = UD.kSaveTries
 
-        sealed class Count { public int N, Attempt, Why; }
+        sealed class Count { public int N, Attempt, Why; public bool Told; }   // Told: a dialog that was shown said this Sim is removed next
         readonly Dictionary<ulong, Count> mTries = new Dictionary<ulong, Count>();   // this save only: N failed real tries of the kind Why
         readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
         string mCopied;            // the save whose old file is copied (or had none)
@@ -33,7 +34,12 @@ namespace Ts3Fixes
 
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
         public int Lost { get { return mFails.Count; } }
+        // more used up their real tries than one save may clear. After Note: Sims lost for a passing reason may still come back
+        public bool Over { get { return Lost > kMaxClear; } }
         public void Good(ulong id) { mFails.Remove(id); }
+
+        // the dialog with AskText was shown: it is about every id that is lost now
+        public void Tell() { foreach (Count c in mFails.Values) c.Told = true; }
 
         public void Begin() { mTries.Clear(); }   // every run of the save step counts its own tries
         // one failed try. real: a make reached EA's call with the home and the spot in the world, a read threw with the home in. Another kind starts again
@@ -109,9 +115,9 @@ namespace Ts3Fixes
         // game = the player's own save, not a trip, town move or background save. save = the name it is written under, null = unreadable
         public int Plan(bool on, bool game, string save, ICollection<string> blocked)
         {
-            if (!on || !game || Broken != null || string.IsNullOrEmpty(save)) return kRefuse;
+            if (!on || !game || Broken != null || string.IsNullOrEmpty(save) || blocked.Count > kMaxClear) return kRefuse;   // one entry per lost NPC (+1 for a lost household Sim, which refuses anyway)
             foreach (string b in blocked) if (b != null) return kRefuse;
-            foreach (Count c in mFails.Values) if (c.N < kLimit) return kCopy;   // lost for the first time: another Sim's copy does not clear it
+            foreach (Count c in mFails.Values) if (c.N < kLimit || !c.Told) return kCopy;   // lost for the first time, or never announced: another Sim's copy does not clear it
             return mCopied == save ? kClear : kCopy;
         }
 
@@ -154,6 +160,7 @@ namespace Ts3Fixes
             }
             return w;
         }
+        public bool CopyIs(string save) { return save != null && mCopied == save; }
         public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
         // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,
@@ -193,6 +200,11 @@ namespace Ts3Fixes
             return null;
         }
 
+        // the text of a refused save that lost no household Sim for good. n = how many names there are, for whatever reason they are lost
+        public string RefuseText(bool over, int n, string names, bool ask, bool way)
+        {
+            return over ? OverText(n, names) : ask ? AskText(n, names, HasCopy) : StayText(names, way);
+        }
         // the player's texts. names holds "?" for each name that did not read: then nobody is named
         public static string AskText(int n, string names, bool copied)
         {
@@ -200,6 +212,25 @@ namespace Ts3Fixes
             string who = string.IsNullOrEmpty(names) || names.Contains("?") ? "" : " (" + names + ")";
             return "The game cannot read the data of " + (one ? "one neighborhood Sim" : n + " neighborhood Sims") + who + ", so nothing was saved this time. "
                 + (copied ? "A backup copy of your last save was made. " : "") + "If you save again, " + (one ? "this Sim" : "these Sims") + " will be removed from the town as if they had died, and the save will work.";
+        }
+        // the default text. way: kClearLostNpc is on, but this Sim may not be cleared or the old save could not be copied
+        public static string StayText(string names, bool way)
+        {
+            return "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again."
+                + (way ? " If this keeps happening, quit without saving and load your previous save." : "");
+        }
+        // more lost than one save may clear: saving again cannot help, so the way out is the last save
+        public static string OverText(int n, string names)
+        {
+            string who = string.IsNullOrEmpty(names) || names.Contains("?") ? "" : " (" + names + ")";
+            return n + " neighborhood Sims" + who + " could not be put back in the world. That is too many to remove safely, so nothing was saved and nobody was removed. "
+                + "Please quit without saving, then load your previous save.";
+        }
+        // the copy-only save was written after all (another mod took the native save hook): the old save went to the game's own backup
+        public static string WroteText(string names)
+        {
+            return "The game wrote this save without " + (string.IsNullOrEmpty(names) || names.Contains("?") ? "one or more Sims" : names)
+                + ", who could not be put back in the world. Please do not save again: quit without saving and load your previous save or its backup copy.";
         }
         public static string BrokenText()
         {

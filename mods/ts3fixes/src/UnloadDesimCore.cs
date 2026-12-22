@@ -297,6 +297,63 @@ namespace Ts3Fixes
             return lost;
         }
 
+        // hhbodiless (docs/handoff/fold-hh-bodiless-1222.md, Rodney 2026-12-22): one household member whose body our code lost.
+        // Repair first. Reset only for one with a home lot (reset == null: no home) and only after the old save is copied.
+        // Each step runs once; a step that throws counts as failed. A claim that answers kHhNone has its Sim: nothing is made.
+        public const int kHbFine = 0, kHbRepaired = 1, kHbReset = 2, kHbNeedCopy = 3, kHbLost = 4;
+        // copied: asked only when the repair failed and a reset is possible (it lists the save files); a throw there refuses the save
+        // mutant: ["hhbodiless: the save list is read for a repaired Sim","if (a == kHhNone) return kHbRepaired;","if (copied() | a == kHhNone) return kHbRepaired;"]
+        public delegate bool SaveAsk();
+        public static int HouseholdFix(ulong id, SaveRule claim, SaveAct repair, SaveAct reset, SaveAsk copied)
+        {
+            int a = HbClaim(id, claim);
+            if (a == kHhNone) return kHbFine;
+            if (a != kHhMake) return kHbLost;
+            try { repair(id); } catch (System.Exception) { }
+            a = HbClaim(id, claim);
+            if (a == kHhNone) return kHbRepaired;
+            if (a != kHhMake || reset == null) return kHbLost;
+            if (!copied()) return kHbNeedCopy;
+            try { reset(id); } catch (System.Exception) { }
+            return HbClaim(id, claim) == kHhNone ? kHbReset : kHbLost;
+        }
+        // copy the old save for the next save's reset? Only when some wait for it and none is lost for good. all = the HouseholdFix answers
+        // mutant: ["hhbodiless: a copy although a Sim is lost for good","if (o == kHbLost) return false;",""]
+        // mutant: ["hhbodiless: a copy nobody waits for","if (o == kHbNeedCopy) any = true;","any = true;"]
+        public static bool HbCopy(IEnumerable<int> all)
+        {
+            bool any = false;
+            foreach (int o in all)
+            {
+                if (o == kHbLost) return false;
+                if (o == kHbNeedCopy) any = true;
+            }
+            return any;
+        }
+        // HouseholdClaim's skip. No home = EA's, but with hhbodiless such a member is repaired or the save says so. gone is not asked for EA's
+        // mutant: ["hhbodiless: a member with no home is skipped","return (!hb && noHome) || gone();","return noHome || gone();"]
+        // mutant: ["switch off: a member with no home is claimed","return (!hb && noHome) || gone();","return gone();"]
+        public static bool HhSkip(bool hb, bool noHome, SaveAsk gone) { return (!hb && noHome) || gone(); }
+        static int HbClaim(ulong id, SaveRule claim) { try { return claim(id); } catch (System.Exception) { return -1; } }
+
+        // the player's texts. intact: the file of this save name is there and the refused save did not touch it
+        public static string HbRefuseText(string names, bool intact)
+        {
+            return names + " lost their body and could not be put back in the world, so the game was not saved. "
+                + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
+        }
+        public static string HbAskText(string names, bool copied)
+        {
+            return names + " lost their body and could not be put back in the world, so the game was not saved. "
+                + (copied ? "A backup copy of your previous save was made and the save itself is intact. " : "")
+                + "Quit without saving and load your previous save again. Or save again: the game then resets " + names + " at home.";
+        }
+        public static string HbWarnText(string names)
+        {
+            return names + " lost their body and could not be put back. The game is saving anyway, because it cannot stop this trip or move. If " + names
+                + " is missing afterwards, quit without saving and load your previous save.";
+        }
+
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
 

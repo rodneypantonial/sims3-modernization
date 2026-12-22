@@ -265,6 +265,7 @@ namespace Ts3Fixes
             if (copy)
             {
                 carried = 0;   // the refusal is meant: SbRunRedo must not write it again
+                if (r == 0) SgNotice(ClearNpcCore.WroteText(noSim));   // the native missed its copy-only order: Sims are lost, never silently
                 if (r != 0 && asked) DsRefuse(false, noSim);   // not asked: DvRecheck refused and told the player
             }
             return r;

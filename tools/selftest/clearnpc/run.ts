@@ -13,7 +13,7 @@ const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f)
 const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs');
 const shape: [string, boolean][] = [
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
-  ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = false;') < ds.indexOf('CnPlan(')],
+  ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
   ['a check that threw copies nothing', sb.includes('noSim = "?"; sCnCopy = false;')],
   ['copy step after the guards, never SgKeepWrite', /if \(copy\) write = delegate \{ asked = true; if \(!CbLive\(\)\) return 11; RsSaveCheck\(\); return CslSaveRefuse\([^)]*\) \| SgRefuse\([^)]*\) \? 11 : CnCopy\(ea\); \};/.test(sb)],
   ['the refusal is not written again', /if \(copy\)\s*\{\s*carried = 0;/.test(sb) && sb.indexOf('carried = 0;   //') > sb.indexOf('carried = sCarry.Count;')],
@@ -32,6 +32,10 @@ const shape: [string, boolean][] = [
   ['the check never pages in', cn.split('CbFirst(').length === 2 && /static bool CnPageIn\([^]*?CbFirst\(/.test(cn) && cn.includes('string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));')],
   ['the scan counts as complete only at its end, with every field found', /sHeldNeeded\.Clear\(\);\s*sHeldScanned = false;/.test(hr) && /\}\s*sHeldScanned = sPregDad != null && sPregCheckDad != null && Household\.sHouseholdList != null && sOwnerOwner != null && sOwnerThief != null;[^\n]*\n\s*\}\s*catch/.test(hr)],
   ['as many tries as the save makes', /kSaveTries = 3;/.test(src('UnloadDesimCore.cs')) && /kTries = 3;/.test(src('ClearNpcCore.cs'))],
+  ['announced only after the dialog that says so was shown; else the same words as a notice, without the promise', /bool ask = sCn\.Broken == null && sHhbNames\.Length == 0 && sCnAsk;\s*bool shown = false;\s*try\s*\{\s*if \(ModalDialog\.EnableModalDialogs\)[^\n]*\s*\{\s*SimpleMessageDialog\.Show\("Save not written", DsRefuseText\(names, ask\), ModalDialog\.PauseMode\.PauseSimulator\);\s*shown = true;\s*\}\s*\}\s*catch [^\n]*\s*if \(shown\) \{ if \(ask\) sCn\.Tell\(\); \}[^\n]*\s*else SgNotice\(DsRefuseText\(names, false\)\);/.test(ds) && ds.split('sCn.Tell(').length === 2],
+  ['over the cap: its own text, after the household one', /sCn\.Note\(sCnAttempt, lost, why\);\s*sCnOver = sCn\.Over;/.test(cn) && /if \(sHhbNames\.Length > 0\) return [^\n]*\s*return sCn\.RefuseText\(sCnOver, sCnNamed, names, ask, CnOn\(\)\);/.test(ds)],
+  ['the number is that of the names: household and NPC, each once, before any clear', ds.includes('sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;') && ds.indexOf('sCnNamed = ') < ds.indexOf('CnPlan(hh')],
+  ['a copy-only save that was written tells the player', /if \(copy\)\s*\{\s*carried = 0;[^\n]*\n\s*if \(r == 0\) SgNotice\(ClearNpcCore\.WroteText\(noSim\)\);[^\n]*\n\s*if \(r != 0 && asked\) DsRefuse\(false, noSim\);/.test(sb)],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

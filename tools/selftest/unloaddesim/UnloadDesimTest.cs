@@ -189,6 +189,50 @@ static class UnloadDesimTest
         Eq("1,2,3", string.Join(",", mk.ConvertAll(x => x.ToString()).ToArray()), "household save: only a missing member is made, once");
         Eq(0, UnloadDesimCore.HouseholdMake(new ulong[] { 1, 6, 7, 9 }, claim, act).Count, "household save: all fine, nothing refused");
         }
+        {
+        // hhbodiless: hasSim is the claim's only state here, so a step "works" by setting it
+        foreach (bool home in new[] { true, false })
+        {
+            bool body = false; List<string> ran = new List<string>();
+            UnloadDesimCore.SaveRule claim = delegate (ulong id) { return UnloadDesimCore.HouseholdClaim(true, false, false, body, false, false); };
+            UnloadDesimCore.SaveAct ok = delegate (ulong id) { ran.Add("ok"); body = true; };
+            UnloadDesimCore.SaveAct bad = delegate (ulong id) { ran.Add("bad"); throw new Exception(); };
+            UnloadDesimCore.SaveAct reset = home ? ok : null;
+            int asked = 0;
+            UnloadDesimCore.SaveAsk no = delegate { asked++; return false; }, yes = delegate { asked++; return true; };
+            string w = home ? " (home)" : " (no home)";
+            Eq(UnloadDesimCore.kHbRepaired, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, no), "hhbodiless: repair works" + w);
+            Eq(UnloadDesimCore.kHbFine, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, yes), "hhbodiless: body its Sim" + w);
+            Eq("ok", string.Join(",", ran.ToArray()), "hhbodiless: no second body" + w);
+            Eq(0, asked, "hhbodiless: the copy is not asked for a Sim that has or gets its body" + w);
+            body = false; ran.Clear();
+            Eq(home ? UnloadDesimCore.kHbNeedCopy : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, no), "hhbodiless: repair fails, no copy" + w);
+            Eq("bad", string.Join(",", ran.ToArray()), "hhbodiless: no reset before the copy" + w);
+            ran.Clear();
+            Eq(home ? UnloadDesimCore.kHbReset : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, yes), "hhbodiless: repair fails, copy there" + w);
+            Eq(home ? "bad,ok" : "bad", string.Join(",", ran.ToArray()), "hhbodiless: each step once" + w);
+            Eq(home ? 2 : 0, asked, "hhbodiless: the copy is asked once a failed repair, only with a reset" + w);
+        }
+        Eq(UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, id => UnloadDesimCore.kHhMake, id => { }, id => { }, () => true), "hhbodiless: both fail");
+        const int F = UnloadDesimCore.kHbFine, P = UnloadDesimCore.kHbRepaired, R = UnloadDesimCore.kHbReset, N = UnloadDesimCore.kHbNeedCopy, L = UnloadDesimCore.kHbLost;
+        Eq(false, UnloadDesimCore.HbCopy(new int[0]) || UnloadDesimCore.HbCopy(new[] { F, P, R }), "hhbodiless: no copy when nobody waits");
+        Eq(true, UnloadDesimCore.HbCopy(new[] { N }) && UnloadDesimCore.HbCopy(new[] { F, N, P, N, R }), "hhbodiless: a copy when every Sim left waits for it");
+        Eq(false, UnloadDesimCore.HbCopy(new[] { N, L }) || UnloadDesimCore.HbCopy(new[] { L, N }) || UnloadDesimCore.HbCopy(new[] { L }), "hhbodiless: no copy when one is lost for good");
+        foreach (bool hb in new[] { false, true })
+            foreach (bool noHome in new[] { false, true })
+                foreach (bool dead in new[] { false, true })
+                {
+                    int read = 0;
+                    string w = " hb=" + hb + " noHome=" + noHome + " gone=" + dead;
+                    Eq(noHome && !hb || dead, UnloadDesimCore.HhSkip(hb, noHome, delegate { read++; return dead; }), "household skip" + w);
+                    Eq(noHome && !hb ? 0 : 1, read, "household skip: switch off and no home reads nothing else" + w);
+                }
+        // a trip or town move is written anyway, with the warning
+        Eq(false, UnloadDesimCore.SaveRefuses(true, true), "hhbodiless: a trip keeps saving");
+        Eq(true, UnloadDesimCore.HbWarnText("Ann").Contains("Ann") && UnloadDesimCore.HbWarnText("Ann").Contains("saving anyway"), "hhbodiless: the warning names the Sim");
+        Eq(true, UnloadDesimCore.HbRefuseText("Ann", true).Contains("previous save is intact"), "hhbodiless: intact is said");
+        Eq(false, UnloadDesimCore.HbRefuseText("Ann", false).Contains("intact"), "hhbodiless: intact is not said without the file");
+        }
         // G2 (docs/handoff/far-gap-fix-1213.md): the save's scope with no active household
         Eq(false, UnloadDesimCore.SaveScope(true, false, false, true), "save scope: no active household, an NPC with a household is ours to make");
         Eq(true, UnloadDesimCore.SaveScope(true, true, false, false), "save scope: no active household, no description = unknown");

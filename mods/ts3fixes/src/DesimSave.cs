@@ -92,7 +92,7 @@ namespace Ts3Fixes
                     bool held = !GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState
                         || GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;
                     a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,
-                        DsHhSkip(d, home), held);
+                        DsHhSkip(d, home, false), held);
                     if (a == UD.kHhEnd || a == UD.kHhMake) { hit = r; break; }
                 }
                 catch (Exception) { }
@@ -117,7 +117,7 @@ namespace Ts3Fixes
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
         }
 
-        static bool DsHhSkip(SimDescription d, Lot home) { return home == null || !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); }
+        static bool DsHhSkip(SimDescription d, Lot home, bool hb) { return UD.HhSkip(hb, home == null, delegate { return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); }); }
 
         // F-D (docs/handoff/cand-review-1213.md): a save between the switch and the tick's make (Edit Town, buy mode, one make a second)
         // wrote a household member with no Sim; the save leaves household scope alone and nothing makes the member after the load.
@@ -128,8 +128,12 @@ namespace Ts3Fixes
         static List<ulong> DsHouseholdSave(bool make, ref string names)
         {
             Household act = Household.ActiveHousehold;
-            if (act == null) return new List<ulong>();
+            bool hb = HhbOn();   // with it the pass runs with no active household too, but DsPlayer then takes only a Sim without a household: SaveMake tries the others
+            if (act == null && !hb) return new List<ulong>();
             Dictionary<ulong, DsRec> recs = new Dictionary<ulong, DsRec>(sDs);   // a copy: the make ends the claim
+            if (hb)
+                foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records the flush did not rebuild
+                    if (e.Value != null && !recs.ContainsKey(e.Key)) { DsRec r = new DsRec(); r.D = e.Value; r.Far = true; recs[e.Key] = r; }
             if (!make)
             {
                 foreach (DsRec r in recs.Values)
@@ -137,6 +141,7 @@ namespace Ts3Fixes
                     catch (Exception x) { ShortcutLog("desimsave: switched-to save step threw " + x.GetType().Name); }   // the make pass asks again
                 return new List<ulong>();
             }
+            if (hb) return HhbSave(act, recs, ref names);
             List<ulong> lost = UD.HouseholdMake(recs.Keys, delegate (ulong id) { return DsHhClaim(recs[id], act); }, delegate (ulong id)
             {
                 SimDescription d = recs[id].D;
@@ -160,7 +165,62 @@ namespace Ts3Fixes
         {
             SimDescription d = r.D;
             Sim c = d.CreatedSim;
-            return UD.HouseholdClaim(d.Household == act || (c != null && c == PlumbBob.SelectedActor), c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, DsHome(d)), false);
+            bool hb = HhbOn(), ours = hb ? DsPlayer(d) : d.Household == act;
+            // before the reads that can throw: a throw means lost, and an NPC would get the household's refusal. SaveMake handles it
+            if (hb && !ours && (c == null || c != PlumbBob.SelectedActor)) return UD.kHhNone;
+            Lot home = DsHome(d);
+            // with hhbodiless a member with no home lot is not skipped: it is repaired or the save says so
+            bool skip = DsHhSkip(d, home, hb);
+            return UD.HouseholdClaim(ours || (c != null && c == PlumbBob.SelectedActor), c != null && c == r.Old, DsDoomed(d), c != null, skip, false);
+        }
+
+        static bool HhbOn() { return ShortcutOn("hhbodiless"); }
+        static string sHhbNames = "";   // household members the last DsBeforeSave could not put back
+        static bool sHhbCopy;           // every one of them waits only for the copy of the old save
+        static bool sHhbGame;           // this save is the player's own, so a copy of the old save counts
+
+        // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse refuses, or warns where EA ignores a refusal)
+        static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
+        {
+            List<ulong> lost = new List<ulong>();
+            List<int> all = new List<int>();
+            UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };
+            foreach (ulong one in recs.Keys)
+            {
+                ulong id = one;
+                DsRec r = recs[id];
+                SimDescription d = r.D;
+                Lot home = null;
+                try { home = DsHome(d); } catch (Exception) { }
+                UD.SaveAct reset = null;
+                if (home != null) reset = delegate (ulong x)
+                {
+                    sNoYield++;
+                    try { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }
+                    finally { sNoYield--; }
+                };
+                int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { if (!DsMake(d, 1)) DsMake(d, 2); }, reset, copied);
+                all.Add(o);
+                if (o == UD.kHbFine) continue;
+                string name = DsName(d), l;
+                if (o == UD.kHbRepaired || o == UD.kHbReset)
+                {
+                    try { if (sFt4Desc.ContainsKey(id)) { sFt4.Drop(id, sFt4Ops); DsCareer(id, d); } }
+                    catch (Exception x) { ShortcutLog("hhbodiless: far record threw " + x.GetType().Name + " sim=" + name); }
+                    l = "hhbodiless: " + (o == UD.kHbReset ? "reset" : "repaired") + " sim=" + name;
+                    if (o == UD.kHbReset) SgNotice(name + " lost their body and was reset at home.");
+                }
+                else
+                {
+                    lost.Add(id);
+                    DsAddName(ref names, d);
+                    DsAddName(ref sHhbNames, d);
+                    l = "hhbodiless: lost sim=" + name + " why=" + (o == UD.kHbNeedCopy ? "no copy of the old save yet" : home == null ? "no home lot" : "repair and reset failed");
+                }
+                ShortcutLog(l); DiagLine(l);
+            }
+            sHhbCopy = UD.HbCopy(all);
+            return lost;
         }
         // never empty and never throws: a refusal must not get lost over a name
         static string DsName(SimDescription d) { try { string s = d.FullName; return string.IsNullOrEmpty(s) ? "?" : s; } catch (Exception) { return "?"; } }
@@ -245,7 +305,9 @@ namespace Ts3Fixes
         static string DsBeforeSave(bool travel, string kind)
         {
             sDsResume.Clear();
-            sCnCopy = sCnAsk = false;
+            sCnCopy = sCnAsk = sCnOver = false;
+            sHhbNames = ""; sHhbCopy = sCnSureAsked = false;
+            sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
             sCn.Begin();
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
@@ -297,7 +359,9 @@ namespace Ts3Fixes
                 return true;
             });
             bool hh = names.Length > 0 || hhLost.Count > 0;
+            sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;   // a save that clears some shows no number
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
+            if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
@@ -319,17 +383,37 @@ namespace Ts3Fixes
             return names.Length == 0 ? null : names;
         }
 
+        // ask: the text may say that the next save removes the NPCs
+        static string DsRefuseText(string names, bool ask)
+        {
+            if (sCn.Broken != null) return ClearNpcCore.BrokenText();
+            if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
+            return sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn());
+        }
+
         // refused save: EA's travel ignores the result and leaves the world, so only a game save can be refused
         static bool DsRefuse(bool travel, string names)
         {
             string l = "desimsave: " + (travel ? "TRAVEL save written with" : "save REFUSED,") + " no Sim for " + names;
             ShortcutLog(l); DiagLine(l);
-            if (!UD.SaveRefuses(travel, names != null)) return false;
+            if (!UD.SaveRefuses(travel, names != null))
+            {
+                if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
+                return false;
+            }
+            bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk;
+            bool shown = false;
             try
             {
-                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sCnAsk ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
+                if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
+                {
+                    SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);
+                    shown = true;
+                }
             }
-            catch (Exception) { }
+            catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
+            if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
+            else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
             return true;
         }
 

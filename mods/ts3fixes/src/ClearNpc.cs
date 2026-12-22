@@ -24,6 +24,8 @@ namespace Ts3Fixes
 
         static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
 
+        static bool sCnOver;      // more NPCs used up their tries at the refused save than one save may clear
+        static int sCnNamed;      // how many Sims the names of the refused save hold
         static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
 
         // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep
@@ -48,7 +50,7 @@ namespace Ts3Fixes
         // from SaveGameHook, before the barrier. A save that comes in while another one runs must not change that one's name
         static void CnSave(LoadSaveFileInfo info)
         {
-            if (!CnOn() || SbBusy()) return;
+            if ((!CnOn() && !HhbOn()) || SbBusy()) return;
             sCnAttempt++;
             try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
         }
@@ -63,6 +65,23 @@ namespace Ts3Fixes
                 if (s == name.ToLower()) return true;
             }
             return false;
+        }
+
+        static bool sCnSureAsked, sCnSure;   // ClearNpcCore.Sure is asked once per save
+        static bool CnSureNow()
+        {
+            if (sCnSureAsked) return sCnSure;
+            sCnSureAsked = true;
+            sCnSure = false;
+            try { sCnSure = !string.IsNullOrEmpty(sCnName) && sCn.Sure(sCnName, CnExists(sCnName)); }
+            catch (Exception x) { ShortcutLog("clearnpc: save list threw " + x.GetType().Name); }
+            return sCnSure;
+        }
+        // the file under this save name is there now, so a refusal leaves it as it was
+        static bool CnFileThere()
+        {
+            try { return !string.IsNullOrEmpty(sCnName) && CnExists(sCnName); }
+            catch (Exception) { return false; }
         }
 
         // household, selected and unknown scope. DsScope alone answers "NPC" with no active household, PlayerDescRead does not
@@ -207,11 +226,9 @@ namespace Ts3Fixes
             sCnLost = new List<ulong>(lost);
             foreach (ulong id in lost) { int w; if (why.TryGetValue(id, out w) && w == CN.kReadThrew) CnReadAgain(id, desc[id]); }
             sCn.Note(sCnAttempt, lost, why);
+            sCnOver = sCn.Over;
             if (!hh && lost.Count == 0) return false;
-            string name = sCnName;
-            bool sure = false;
-            try { sure = !string.IsNullOrEmpty(name) && sCn.Sure(name, CnExists(name)); }
-            catch (Exception x) { ShortcutLog("clearnpc: save list threw " + x.GetType().Name); }
+            bool sure = CnSureNow();
             List<string> blocked = new List<string>();
             if (hh) blocked.Add("household");
             foreach (ulong id in lost)
@@ -219,7 +236,7 @@ namespace Ts3Fixes
                 int w; if (!why.TryGetValue(id, out w)) w = CN.kScopeUnreadable;
                 blocked.Add(sCn.Blocked(id, w, delegate(ulong i) { return CnScope(desc[i]); }, delegate(ulong i) { return CnBlock(desc[i]); }));
             }
-            int plan = sCn.Plan(CnKill() != null, true, sure ? name : null, blocked);
+            int plan = sCn.Plan(CnKill() != null, true, sure ? sCnName : null, blocked);
             string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);

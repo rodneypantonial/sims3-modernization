@@ -18,10 +18,18 @@ static class ClearNpcTest
         c.Begin();
         foreach (ulong id in lost) { w[id] = why; for (int t = 0; t < tries; t++) c.Tried(id, why, true); }
         c.Note(attempt, lost, w);
+        if (sTell) c.Tell();
     }
+    static bool sTell = true;   // false = the dialog of that save did not announce the clear
 
     static int Main()
     {
+        // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is
+        foreach (ulong[] ids in new[] { new ulong[] { 1, 2, 3 }, new ulong[] { 1, 2, 3, 4 } })
+        {
+            C k = new C(); Save(k, 1, ids); Save(k, 2, ids); k.Copied("A", true, 1, 11);
+            Is(ids.Length + " lost", k.Plan(true, true, "A", new string[ids.Length]), ids.Length == 3 ? C.kClear : C.kRefuse);
+        }
         // passing error: a good read starts the count again
         C c = Failed(2); Save(c, 3, None); Save(c, 4, One); Is("passing error", c.Fails(7), 1);
         c = Failed(2); c.Good(7); Is("made again between two saves", c.Fails(7), 0);
@@ -125,6 +133,33 @@ static class ClearNpcTest
         Is("text: name", C.AskText(1, "Ann Lee", true).Contains("one neighborhood Sim (Ann Lee)"), true); Is("text: name unreadable", C.AskText(2, "Ann Lee, ?", true).Contains("Ann"), false);
         Is("text: copy", C.AskText(1, "", true).Contains("backup copy"), true); Is("text: no copy", C.AskText(1, "", false).Contains("backup"), false);
 
+        Is("text: over the cap", C.OverText(4, "Ann, Bo, Cy, Di").StartsWith("4 neighborhood Sims (Ann, Bo, Cy, Di) could") && C.OverText(4, "Ann").Contains("load your previous save") && !C.OverText(4, "Ann").Contains("save again"), true);
+        Is("text: over the cap, name unreadable", C.OverText(4, "Ann, ?").Contains("Ann"), false);
+
+        // the number is the number of the names, also when none of them used up its tries
+        ulong[] four = { 1, 2, 3, 4 };
+        C o = new C(); Save(o, 1, four, C.kMakeFailed, 1);
+        string[] fourTries = { "only 1 real tries", "only 1 real tries", "only 1 real tries", "only 1 real tries" };
+        Is("four, a passing reason: not over the cap", o.Over, false); Is("four, a passing reason: refused", o.Plan(true, true, "A", fourTries), C.kRefuse);
+        Is("four that can never be cleared: a way out", o.RefuseText(o.Over, 4, "Ann, Bo, Cy, Di", false, true), C.StayText("Ann, Bo, Cy, Di", true));
+        Save(o, 2, four, C.kFadeStuck, 0); Is("four stuck bodies: not over the cap, refused", o.Over || o.Plan(true, true, "A", new string[4]) != C.kRefuse, false);
+        Save(o, 3, new ulong[] { 1, 2, 3 }); Is("three used up their tries: not over the cap", o.Over, false);
+        Save(o, 4, four); Is("four used up their tries: over the cap", o.Over, true); Is("four used up their tries: refused", o.Plan(true, true, "A", new string[4]), C.kRefuse);
+        Is("four used up their tries: the text", o.RefuseText(o.Over, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
+        Is("text: as many as are named", o.RefuseText(true, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
+
+        // copied but no dialog: the words promise no removal, and the next save still does not clear
+        sTell = false; o = new C(); Save(o, 1, One); o.Copied("A", true, 1, 11);
+        Is("text: dialog", o.RefuseText(o.Over, 1, "Ann", true, true), C.AskText(1, "Ann", true));
+        Is("text: notice promises no removal", o.RefuseText(o.Over, 1, "Ann", false, true), C.StayText("Ann", true));
+        Save(o, 2, One); Is("only a notice: not cleared", o.Plan(true, true, "A", new string[] { null }), C.kCopy); sTell = true;
+
+        Is("text: switch off, as it was", C.StayText("Ann", false), "These Sims could not be put back in the world: Ann. Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.");
+        Is("text: a way out", C.StayText("Ann", true), C.StayText("Ann", false) + " If this keeps happening, quit without saving and load your previous save.");
+
+        Is("text: written anyway", C.WroteText("Ann Lee").Contains("without Ann Lee,") && C.WroteText("Ann Lee").Contains("load your previous save"), true);
+        Is("text: written anyway, name unreadable", C.WroteText("Ann, ?").Contains("without one or more Sims,"), true);
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };
@@ -154,6 +189,14 @@ static class ClearNpcTest
         c = Failed(3); Is("still there", c.Clear(7, Npc, Free, kill, i => false, finish, i => false), "still there after the clear"); Is("still there = broken", c.Broken != null, true);
         c = Failed(3); Is("finish throws", c.Clear(7, Npc, Free, kill, i => true, boom, i => true), "finish threw NullReferenceException");
         c = Failed(3); c.Copied("A", true, 1, 11); c.Reset(false); Is("world reset: count", c.Fails(7), 0); Is("world reset: copy", c.Plan(true, true, "A", ok), C.kCopy);
+
+        // the copy of the save before was made for a household Sim: its dialog never said that the NPC goes
+        sTell = false; c = new C(); Save(c, 1, One); Is("household Sim lost too", c.Plan(true, true, "A", mixed), C.kRefuse); c.Copied("A", true, 1, 11);
+        Save(c, 2, One); Is("NPC never announced: not cleared", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Copied("A", true, 1, 11); c.Tell(); Save(c, 3, One); Is("announced: cleared", c.Plan(true, true, "A", ok), C.kClear);
+        Save(c, 4, None); Save(c, 5, One); Save(c, 6, One); Is("read well in between: announced again", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
+        sTell = true;
 
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;
