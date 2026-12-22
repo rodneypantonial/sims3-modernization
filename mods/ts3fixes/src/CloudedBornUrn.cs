@@ -348,11 +348,10 @@ namespace Ts3Fixes
             {
                 if (p.In) { sBuAsked.Remove(p.Guid); sBuKept.Remove(p.Guid); continue; }
                 left++;
-                if (!travel) p.Doomed = false;
                 int a;
                 bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
                 if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; told++; }
-                if (!r && (p.Doomed || !sBuKept.ContainsKey(p.Guid))) sSgKeepUrn.Add(p.Guid);
+                if (!r && !sBuKept.ContainsKey(p.Guid)) sSgKeepUrn.Add(p.Guid);
                 refuse |= r;
             }
             if (left == 0) return false;
@@ -436,31 +435,37 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // after the travel save (SgKeepWrite): a marked urn that save left out goes, only with the full copy made. The urn object
-        // only, never the dead Sim's record: the description is taken off first, so Urnstone.Dispose leaves it and its genealogy
-        static void BuDeleteDoomed(List<ulong> written, bool copied)
+        // the trip hold passed, the travel save is still to come: the full copy of the old save is made now (native op 18), then the
+        // marked urns go, so the travel save is written without them. After that write would be too late: the home world is read back
+        // from it. No copy (no old save, disk full, old native) = nothing destroyed. The urn object only, never the dead Sim's record:
+        // the description is taken off first, so Urnstone.Dispose leaves it and its genealogy
+        static void BuDestroyDoomed()
         {
+            List<BuPark> doomed = new List<BuPark>();
+            foreach (BuPark p in sBuParked.Values) if (p.Doomed) doomed.Add(p);
+            if (doomed.Count == 0) return;
+            bool copied = false;
+            try { copied = CloudedIc.KeepFrom(SgTripSave()) == 1 && CloudedIc.Carry(18, 0, 0) == 1; }
+            catch (Exception x) { DiagLine("bornurn: trip copy threw " + x.GetType().Name); }
             int gone = 0, kept = 0;
-            foreach (ulong g in written)
+            foreach (BuPark p in doomed)
             {
-                BuPark p;
-                if (!sBuParked.TryGetValue(g, out p) || !p.Doomed) continue;
                 p.Doomed = false;
                 try
                 {
-                    Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(g));
+                    Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
                     if (!copied || p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9637]++; continue; }
                     f.DeadSimsDescription = null;
                     Inventory inv = f.ItemComp == null ? null : f.ItemComp.InventoryParent;
                     if (inv != null) inv.TryToRemove(f);
                     f.Destroy();
-                    sBuParked.Remove(g);
+                    sBuParked.Remove(p.Guid);
                     if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
                     gone++; PatchCounters()[9638]++;
                 }
                 catch (Exception x) { DiagLine("bornurn: destroy threw " + x.GetType().Name); kept++; PatchCounters()[9637]++; }
             }
-            if (gone + kept == 0) return;
+            if (gone > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(0, 0, true, gone));
             string l = "bornurn: trip urns destroyed " + gone + " kept " + kept + (copied ? "" : " (no full copy)");
             ShortcutLog(l); DiagLine(l);
         }

@@ -502,6 +502,19 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
+// Op 18: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
+// 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
+static int SwKeepNow(const wchar_t* root) {
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t nhd[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (!end) return -1;
+    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true) : -1;
+    g_swKeepName[0] = 0;
+    return r;
+}
 static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
 static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; op 14 = refusals so far)
     if (!arm) {

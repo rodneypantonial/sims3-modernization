@@ -769,7 +769,6 @@ namespace Ts3Fixes
             SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1, us.Count));
             uint w = ea();
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
-            if (travel && us.Count > 0) BuDeleteDoomed(us, res == 1 && w == 0);   // an ownerless urn of the trip home goes only with the copy made and the write taken
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + (us.Count > 0 ? " urns=" + us.Count : "") + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
             bool warned = CloudedSaveGuardCore.KeepWarned(armed, res, w);

@@ -112,6 +112,7 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
+            if (step == CloudedTravelHoldCore.kGo && sThOut) BuDestroyDoomed();
             return step == CloudedTravelHoldCore.kGo;
         }
 
