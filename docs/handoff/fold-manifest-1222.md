@@ -1,16 +1,16 @@
 # fold-manifest-1222: native review findings of the clouding fold
 
 Branch `bugfix/fold-manifest-1222` from `merge/clouding-fold-1221` @452f90531f, worktree `.claude/worktrees/fold-manifest-1222`.
-**Status: item 2 is fixed (commit in the table); items 4, 5, 3 are designed to the line below but not written; item 1 belongs to a separate agent.**
+**Status: items 2, 4, 5 and 3 are fixed (commits in the table), not run in game, mutants not run (waived until 12-25); item 1 belongs to a separate agent.**
 All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another file is named.
 
 | Item | Finding | Status |
 |---|---|---|
 | 1 MAJOR | failed manifest write only logged | confirmed by reading, design below, open points |
 | 2 MAJOR | page accepted with ctx flag 0 | **fixed in a3c6798b2f**, selftest green, not run in game |
-| 3 minor | rows appended without checks | confirmed by reading, one open choice |
-| 4 minor | failed ledger read rewrites the file | confirmed by reading, small fix ready to write |
-| 5 minor | nested -2 frees the running load | confirmed by reading for the same lot id only, small fix ready to write |
+| 3 minor | rows appended without checks | **fixed in de59e73282**, selftest green, not run in game |
+| 4 minor | failed ledger read rewrites the file | **fixed in 75eb923af2**, selftest green, not run in game |
+| 5 minor | nested -2 frees the running load | **fixed in 702e308b94** (same lot id only), selftest green, not run in game |
 
 ## 2. ClOutWriteImpl (start here: smallest MAJOR)
 - [verified, docs/51 V-827-1 and I-827-5] EA ignores the return value of the lot write (vtable +0x28). Success is ctx+0x14: the context constructor 0x7D76F0 sets it to 1, writes AND their result into it (V-827-6), and the lot save returns `bl & [ctx+0x14]`. So gate on `ctxOk` only and **never on `r`**.
@@ -48,7 +48,7 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 - Fix: extend the guard at 2180 with `rc == -2 && g_clReq == id && g_clInPageIn == id`. Do not refuse on `g_clReq` alone: a Done with -2 is also what frees a mark whose own Done never came. `g_clInPageIn` is declared at 3207 and must move up.
 - The lot race test (clouded-test.h, `ClDoneImpl(0x4F3A21, -2, 1)`) still has `g_clInPageIn` set from above: set it to 0 there and add the nested case before it.
 
-## Decided code for items 4, 5, 3 (second agent, 2026-12-22; read in the code, not written)
+## Decided code for items 4, 5, 3 (second agent, 2026-12-22; read in the code; written as below, see the table)
 Order 4, 5, 3; one commit each. Line numbers moved by about +11 in clouded.cpp after item 2.
 - **4.** `ClReadAll(path, len, DWORD* err = NULL)`: err 0 when read, empty, or ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND; else the open error, or ERROR_READ_FAULT for short read, no memory, 16 MB or more. `ClFileLine` gets a `DWORD* err` out: with add and err it logs and does not write. `ClLedger` answers `has || err`: `ClManifestWrite` then writes its 0-lot manifest (safe: without it the next load takes an older manifest), and `ClOpenImpl` answers -2 with its own log text ("ledger not readable"). `ClIcSeen` stays as it is (new pair = 1). Managed Open only logs a negative answer (CloudedBorn.cs, world loaded), so -2 blocks nothing. Test with `g_clRoot` on a temp folder and ledger.txt held open with share 0.
 - **5.** At the top of `ClDoneImpl`, after the slice check: `rc == -2 && g_clReq == id && g_clInPageIn == id` logs and returns -1; declare `g_clInPageIn` beside `g_clReq`. New point: a fault leaves `g_clInPageIn` set, and a later -2 for that lot would then never free `g_clReq`. So `rc == -99 && g_clInPageIn == id` must clear `g_clInPageIn` in Done. Keep the text `if (g_clReq == id) g_clReq = 0;` (a mutant line names it).
@@ -56,5 +56,6 @@ Order 4, 5, 3; one commit each. Line numbers moved by about +11 in clouded.cpp a
 
 ## Checks still to run
 Item 2 ran: `node tools/selftest/bornensure/native-check.ts` (builds selftest.exe, runs --clouded), saveguard and hook-sites --check, all green. recloud: its 295 + 63 checks passed, but `recloud/run.ts` runs its own mutants by default and was cut off there by a timeout, so its source rows did not run as a set; the new row was checked on its own. **Do not start recloud/run.ts while mutation runs are waived** (it has no skip flag). The full selftest.exe did not run.
-For the rest:
+Items 4, 5, 3 ran: native-check.ts (--clouded) at each commit, saveguard and hook-sites --check on the last one, all green.
+Still to run:
 Native selftest-only build, clouding and save selftests, ts3fixes compile if managed code changes, hook-sites --check. No full selftest, gate, mutants or game run (task rules).
