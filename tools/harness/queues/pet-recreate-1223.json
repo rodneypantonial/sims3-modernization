@@ -2,6 +2,7 @@
   "note": "Pet rebuild (recreatelostsim) on a broken household pet, on/off, dog only (Rodney 2026-12-23: fallback repairs, a smoke repro is enough), correctness only, NOT run yet. TS3_PROPAGATE=0: the pins are on purpose. Writes only Repro-PetBreak-* saves. No horse (no way to get one into the active household).",
   "agentPackage": "game-copy/ts3agent.package.lostsim-recreate-1222b",
   "gateBranch": "bugfix/lostsim-recreate-1222",
+  "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",
   "edition": "steam",
   "rewind": "off",
   "regexCases": {
