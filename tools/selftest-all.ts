@@ -1147,7 +1147,7 @@ export const stampName = (tree: string, r: Record<string, unknown>, old?: Record
 // a clean --failed rerun on the same commit supersedes the tree stamp (full or incremental) whose failed / timed-out ids it all reran (2026-12-21:
 // lights11 --failed 208/0/0 left the incremental TIMEOUT stamp, the gate kept failing). Ids: the stamp's own failed list, else the commit stamp of the same head.
 // mutant: ["partial rerun supersedes", "ids.every(n => ran.includes(n))", "ids.some(n => ran.includes(n))"]
-// mutant: ["unclean rerun supersedes", "!r.fail && !r.timeout && !r.unlisted && !r.pureViolations", "!r.fail"]
+// mutant: ["unclean rerun supersedes", "r.fail || r.timeout || r.unlisted || r.pureViolations) return undefined", "r.fail) return undefined"]
 export function supersede(old: Record<string, any> | undefined, r: Record<string, any>, ran: string[], head: string, prev?: { names: string[]; stamp: string }) {
   if (!old || !(old.fail || old.timeout) || old.head !== head || r.fail || r.timeout || r.unlisted || r.pureViolations) return undefined;
   const ids: string[] | undefined = Array.isArray(old.failed) ? old.failed.map((x: string) => x.replace(/^\w+ /, '')) : prev?.stamp === `${head}.json` ? prev.names : undefined;
