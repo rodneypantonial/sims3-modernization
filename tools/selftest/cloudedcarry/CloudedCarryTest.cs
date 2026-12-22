@@ -40,10 +40,11 @@ static class CloudedCarryTest
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries, true) ? 1 : 0, 1, "refuse at kRetries");
         Eq(CloudedCarryCore.Refuse(CloudedCarryCore.kRetries - 1, true) ? 1 : 0, 0, "no refuse below kRetries");
         Eq(CloudedCarryCore.Refuse(9, false) ? 1 : 0, 0, "no refuse once in");
-        Eq(CloudedCarryCore.Redo(false, 1, 12) ? 1 : 0, 1, "failed save with a carried lot is redone");
-        Eq(CloudedCarryCore.Redo(true, 1, 12) ? 1 : 0, 0, "travel not redone");
-        Eq(CloudedCarryCore.Redo(false, 0, 12) ? 1 : 0, 0, "nothing carried: EA's own failure, not redone");
-        Eq(CloudedCarryCore.Redo(false, 1, 0) ? 1 : 0, 0, "a good save is not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 12, true) ? 1 : 0, 1, "failed save with a carried lot is redone");
+        Eq(CloudedCarryCore.Redo(true, 1, 12, true) ? 1 : 0, 0, "travel not redone");
+        Eq(CloudedCarryCore.Redo(false, 0, 12, true) ? 1 : 0, 0, "nothing carried: EA's own failure, not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 0, true) ? 1 : 0, 0, "a good save is not redone");
+        Eq(CloudedCarryCore.Redo(false, 1, 16, false) ? 1 : 0, 0, "backup or copy entered: not redone");
         Eq(CloudedCarryCore.RedoWrite(0) ? 1 : 0, 1, "second write with every lot in");
         Eq(CloudedCarryCore.RedoWrite(1) ? 1 : 0, 0, "no second write with a lot still out");
         // LotT0: carried row t0 kept when > 0 and not after the save clock; else the save clock

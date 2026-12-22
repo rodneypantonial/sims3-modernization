@@ -94,7 +94,7 @@ for (const [s] of shape) if (on(c.replace(s, ''))) fail('source mutant survived:
 // the second write of a failed save: carry off, only then, and only with no lot out
 if (c.split('CarryOn() { return !sCarryRedo && ').length !== 2) fail('CarryOn must be off during the second write');
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
-for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r)) return r;', 'sCarryRedo = true;', 'finally { sCarryRedo = false; }',
+for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r, untouched)) return r;', 'sCarryRedo = true;', 'finally { sCarryRedo = false; }',
   'CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first;', 'carried = sCarry.Count;'])
   if (sb.split(s).length !== 2) fail('save barrier: missing ' + s);
 if (!c.includes('w.AddGroup(g);') || !c.includes('sCarryPreSave.Invoke(g, null);')) fail('CarryEmit must save the group as SaveObjectGroup does');

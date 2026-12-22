@@ -33,8 +33,9 @@ namespace Ts3Fixes
         // retry-then-refuse: after `tries` fallback page-ins a lot still out means the save must be refused (never written empty)
         public static bool Refuse(int tries, bool stillOut) { return stillOut && tries >= kRetries; }
 
-        // a failed save that carried lots is written once more, every lot paged in; a travel save never carries and is not retried
-        public static bool Redo(bool travel, int carried, uint result) { return !travel && carried > 0 && result != 0; }
+        // a failed save that carried lots is written once more, every lot paged in; a travel save never carries and is not retried.
+        // untouched: native saw neither the backup nor the copy step (no answer = false); past them the old save is no longer whole
+        public static bool Redo(bool travel, int carried, uint result, bool untouched) { return !travel && carried > 0 && result != 0 && untouched; }
         // the second write goes ahead only when no lot is still out; otherwise the first error goes to EA (its save-error message)
         public static bool RedoWrite(int stillOut) { return stillOut <= 0; }
 

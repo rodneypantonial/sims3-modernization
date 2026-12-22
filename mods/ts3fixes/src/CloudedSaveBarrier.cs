@@ -173,8 +173,8 @@ namespace Ts3Fixes
             finally { SaveGate.Leave(token); }
         }
 
-        // docs/1001 §5: EA copies its working file over the old save only after a full success, so a save that failed with carried lots
-        // is written again at once with every lot paged in; the player sees EA's error only if that fails too
+        // docs/1001 §5: a save that failed with carried lots before EA's backup and copy steps is written again at once with every
+        // lot paged in; the player sees EA's error only if that fails too
         static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write)
         {
             try { return SbRunTwice(travel, kind, write); }
@@ -185,7 +185,9 @@ namespace Ts3Fixes
         {
             int carried;
             uint r = SbRunOnce(travel, kind, write, out carried);
-            if (!CloudedCarryCore.Redo(travel, carried, r)) return r;
+            bool untouched = false;
+            try { untouched = CloudedIc.Version() >= 3 && CloudedIc.PageInCost(101) == 1; } catch (Exception) { }
+            if (!CloudedCarryCore.Redo(travel, carried, r, untouched)) return r;
             string l = "clouded carry: save failed r=" + r + " carried=" + carried + ", writing it again with every lot paged in";
             ShortcutLog(l); DiagLine(l);
             sCarryRedo = true;

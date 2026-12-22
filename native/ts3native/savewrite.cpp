@@ -156,6 +156,10 @@ static void SaveSpanEnd() {  // entry of backup, copy or final: the package writ
     if (g_st.spanEnd < 0) g_st.spanEnd = UsSince(g_st.t0);
 }
 
+// 1 = the last save through our hooks entered neither backup, copy nor final, so the save folder and .backup are as before
+// (those steps delete before they copy). 0 = entered, or the hooks are not in and nobody knows. ic PageInCost(101).
+static int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }
+
 // Fills write/writeHow when the call hook did not time it: gate entry (else end of the info step) to the next step's entry.
 // The info span also holds what runs before the call (Apex Room to Save's preparation when it owns 0xAB12AF).
 static void SaveWriteResolve(SaveTimes& t) {

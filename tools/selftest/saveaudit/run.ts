@@ -1,6 +1,6 @@
 // Offline self-check of the save fixes from the 12-22 design audit: each case cuts the shipped method, throws or races at
 // the point the audit row names, and its mutants (the old code) must fail.   node tools/selftest/saveaudit/run.ts
-import { behaviour, failures, fix, method, swap, wiring } from './lib.ts';
+import { behaviour, failures, fix, method, src, swap, wiring } from './lib.ts';
 
 // ---- A3: a throw during the re-cloud detach never leaves a container emptied, and the lot is booked as out ----
 const rc = fix('CloudedRecloud.cs');
@@ -40,6 +40,31 @@ wiring('a3-drop', (s: string) => {
 }, rc, [
   ['no-book', swap(rc, 'RcDropThrew(sl, x);\n            }', '}')],
   ['empty-early', swap(swap(rc, 'RcEmpty(empty);   //', '//'), 'sl.Detached = RcDetach(kept, empty);', 'sl.Detached = RcDetach(kept, empty); RcEmpty(empty);')],
+]);
+
+// ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
+const two = method(fix('CloudedSaveBarrier.cs'), 'static uint SbRunTwice(');
+behaviour('g22-redo', (body) => `using System;
+static class CloudedCarryCore { public static bool Redo(bool travel, int carried, uint r, bool untouched) { return !travel && carried > 0 && r != 0 && untouched; } public static bool RedoWrite(int n) { return n <= 0; } }
+static class SaveBarrierCore { public delegate uint Write(); }
+static class CloudedIc { public static int V = 3; public static uint A = 1; public static int Version() { return V; } public static uint PageInCost(int w) { if (A == 9) throw new Exception(); return w == 101 ? A : 0; } }
+static class T {
+  static bool sCarryRedo; static int writes;
+  static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int CslDeferCount() { return 0; }
+  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried) { carried = 1; return w(); }
+  ${body}
+  static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
+  static int Main() { return Run(3, 1) == 2 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 ? 0 : 1; }
+}`, two, [['retry-always', swap(two, 'bool untouched = false;', 'bool untouched = true;')], ['throw-retries', swap(two, 'catch (Exception) { }', 'catch (Exception) { untouched = true; }')]]);
+wiring('g22-native', (s: string[]) => {
+  const e: string[] = [];
+  if (!s[0].includes('static int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }')) e.push('no hooks or a step entered = not untouched');
+  for (const h of ['SaveBackupHook(', 'SaveCopyHook(', 'SaveFinalHook(']) if (!method(s[0], 'static DWORD __fastcall ' + h).includes('SaveSpanEnd();')) e.push(h + ' does not mark the entry');
+  if (!s[1].includes('what == 101 ? (DWORD)SaveNotReplaced()')) e.push('op 101 not answered');
+  return e;
+}, [src('native/ts3native/savewrite.cpp'), src('native/ts3native/clouded.cpp')], [
+  ['copy-unmarked', [swap(src('native/ts3native/savewrite.cpp'), 'static DWORD __fastcall SaveCopyHook(', 'static DWORD __fastcall SaveCopyHook(int skip) {} static void Old('), src('native/ts3native/clouded.cpp')]],
+  ['no-op', [src('native/ts3native/savewrite.cpp'), swap(src('native/ts3native/clouded.cpp'), 'what == 101 ? (DWORD)SaveNotReplaced() : ', '')]],
 ]);
 
 process.exit(failures() === 0 ? 0 : 1);

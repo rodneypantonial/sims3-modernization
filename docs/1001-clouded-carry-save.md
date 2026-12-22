@@ -79,7 +79,8 @@ Added 2026-12-11 (seventh / eighth agent):
 
 Added 2026-12-12 (save retry, real records):
 - A failed save is redone once (`SbRun`, `CloudedCarryCore.Redo` / `RedoWrite`): the whole barrier runs again with carry off and every lot
-  paged in. Still a lot out, or the second write fails: EA's own "save failed, error code 12" dialog and the old save stays (EA only replaces
+  paged in. It is redone only when native saw neither EA's backup nor its copy step (12-22: past them the old save is not whole, the
+  copy step deletes before it copies). Still a lot out, or the second write fails: EA's own "save failed, error code 12" dialog; before the backup step the old save stays (EA replaces
   it after a full success, V-827-11). A failed carried write sets `g_clCarryBroken`, so no later save carries either.
   Test-only `CarryFailTest=1` (first write fails, the retry must succeed) and `=2` (both fail, old save byte-identical, `.bad` present); both
   default 0 and absent from every ini. Proof: queue (e) and repro `clouded-carrysave-e2-bp`. Not run yet.

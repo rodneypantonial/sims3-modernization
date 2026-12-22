@@ -3117,7 +3117,7 @@ static int __cdecl ClIcRcKeep(int op, DWORD lo, DWORD hi, DWORD oLo, DWORD oHi) 
     return -4;
 }
 static int __cdecl ClIcVersion() { return g_clLive ? CL_IC_VERSION : 0; }
-static DWORD __cdecl ClIcPageInCost(int what) { return what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
+static DWORD __cdecl ClIcPageInCost(int what) { return what == 101 ? (DWORD)SaveNotReplaced() : what == 100 ? (DWORD)g_clSbNet : g_clCostOn && what >= 0 && what < 9 ? g_clCost[what] : 0; }  // docs/384 §7
 // docs/1007: EA's live Lot LOD distance, WorldManager [0x11ECBC4]+0xDC (70.0 from the ctor 0xC672A4; Apex LotDetailRange writes it),
 // whole metres rounded up; 0 = no world manager or an implausible value (managed then keeps its 250 m ring)
 static int ClLodDistAt(DWORD wm) {
