@@ -160,17 +160,22 @@ using Sims3.SimIFace;
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
-// mutant: ["a failed copy is not tried again", "if (armed != 1 || res == 1 || res == 2) { foreach", "if (true) { foreach"]
+// mutant: ["a failed copy is not tried again", "if (armed != 1 || res == 1 || res == 2 || w == 0 && !travel) { foreach", "if (true) { foreach"]
 // mutant: ["a made copy is made again", "{ foreach (SgEntry e in sh) e.Kept = true;", "{ foreach (SgEntry e in sh) { }"]
 // mutant: ["the player is not told why", "if (sSgAskShort + sSgAskNoScript > 0) SgNotice(", "if (false) SgNotice("]
 // mutant: ["a short lot is written without a full copy", "if (!r && !e.Kept) sSgKeepShort.Add(e);", ""]
 // mutant: ["a refused lot counts as written", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!e.Kept) sSgKeepShort.Add(e);"]
 // mutant: ["a full copy at every save", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!r) sSgKeepShort.Add(e);"]
 // mutant: ["told at every refusal", "if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;", "if (r) sSgAskShort++;"]
-// mutant: ["the copy is not armed", "try { armed = CloudedIc.Carry(12, 0, 0); }", "try { }"]
+// mutant: ["the copy is not armed", "try { armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); }", "try { }"]
 // mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
-// mutant: ["a failed copy is silent", "if (armed == 1 && res == -1) SgNotice(", "if (false) SgNotice("]
+// mutant: ["a refused save is not told", "if (CloudedSaveGuardCore.KeepRefused(strict, armed, res, w))", "if (false)"]
+// mutant: ["a travel save or a town move is refused for its copy", "bool strict = !CloudedSaveGuardCore.Written(travel, kind);", "bool strict = true;"]
+// mutant: ["a write without its copy is not counted", "PatchCounters()[9582]++;", ""]
+// mutant: ["the native copy is not told to refuse", "CloudedIc.Carry(12, strict ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
+// mutant: ["a copy of the overwritten save is called a full copy", " || w == 0 && !travel) { foreach", ") { foreach"]
+// mutant: ["a failed copy is silent", "if (warned && armed == 1) SgNotice(", "if (false) SgNotice("]
 // mutant: ["no scripts: refused at every save", "if (!r && !sSgNoScriptKept.ContainsKey(id)) sSgKeepNoScript.Add(id);\n            return r;", "return true;"]
 // mutant: ["no scripts: counted as out", "ids.FindAll(o => !sSgNoScript.ContainsKey(o)).Count", "ids.Count"]
 // mutant: ["no scripts: never refused", "foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(", "foreach (ulong id in sSgNoScript.Keys) SgNoScriptRefuse("]
@@ -744,20 +749,37 @@ namespace Ts3Fixes
         // whole (savewrite.cpp SwKeepCopy, armed for this save only), then EA writes. A travel save too: it writes only the working copy, but
         // the next save after the trip writes that over the save file with no guard list left. The travel hold writes nothing: no copy.
         // No copy possible (old native, save hooks off): the save goes on, the notice says so.
+        // A copy that FAILS (disk full): native fails the info step before EA's write, the old save stays whole, and the next save copies it
+        // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
         {
             List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript);
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
             if (sh.Count + ns.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive()) return ea();   // not live: SgRefuse did not run, the lists are a refused write's
             int armed = -1, res = 0;
-            try { armed = CloudedIc.Carry(12, 0, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
+            try { armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            // unarmed: no refusal. Save As over a name and the Passport delete the old save before this point, a refusal then leaves no save at all
             SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1));
             uint w = ea();
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
-            if (armed == 1 && res == -1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
-            if (armed != 1 || res == 1 || res == 2) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; }   // a failed copy is tried again at the next save
+            bool warned = CloudedSaveGuardCore.KeepWarned(armed, res, w);
+            if (warned)
+            {
+                PatchCounters()[9582]++;
+                string wl = "save-guard: this save is written without its full copy, with a warning, not refused (kind=" + kind + (travel ? " travel" : "") + " arm=" + armed + " res=" + res + ")";
+                ShortcutLog(wl); DiagLine(wl);
+            }
+            if (CloudedSaveGuardCore.KeepRefused(strict, armed, res, w))
+            {
+                PatchCounters()[9581]++;
+                SgNotice(CloudedSaveGuardCore.kKeepRefused);
+                return w;   // native failed the info step: the game wrote nothing
+            }
+            if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            if (armed != 1 || res == 1 || res == 2 || w == 0 && !travel) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
             return w;
         }
 

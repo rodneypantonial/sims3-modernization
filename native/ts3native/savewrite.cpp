@@ -436,7 +436,16 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
 // mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
 // mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
-static int g_swKeepArm, g_swKeepRes;
+// Strict (docs/370 sec. 57.10, docs/51): ts3fixes arms with strict = 1 for every save EA can refuse. A copy that FAILS (-1) then fails the info
+// step (SW_KEEP_REFUSED). EA's 0xAB10FF jumps to 0xAB1150 on any non-zero answer: both save infos are destroyed and the code is returned,
+// before the package write, the backup and the copy into place. Nothing is written, the old save stays whole, the next save tries again.
+// Strict 0 (a travel save, a town move that cannot be stopped): the save is written and the player is told.
+// Armed with result 0: nothing was written in stock code (every exit before the info call returns non-zero); a write with 0 needs another mod displacing our 0xAB10F6 hook.
+// mutant: ["a failed strict copy is written", "if (g_swKeepStrict && g_swKeepRes == -1) {", "if (false) {"]
+// mutant: ["a failed copy refuses with strict off", "g_swKeepStrict = strict ? 1 : 0;", "g_swKeepStrict = 1;"]
+// mutant: ["the refusal is not counted", "g_swKeepRefused++;", ""]
+static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
+#define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
@@ -455,10 +464,11 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
-static int SwKeep(bool arm) {  // ClIcCarry op 12 (arm the next save) / op 13 (its result)
+static int SwKeep(bool arm, bool strict = false) {  // ClIcCarry op 12 (arm the next save; id 1 = strict) / op 13 (its result; op 14 = refusals so far)
     if (!arm) return g_swKeepRes;
     if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path
     g_swKeepArm = 1, g_swKeepRes = 0;
+    g_swKeepStrict = strict ? 1 : 0;
     return 1;
 }
 #endif
@@ -483,7 +493,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);
     ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
     if (r == 0 && done) WCpy(g_swDone, done);
-    g_swKeepArm = 0;  // this save only
+    g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only
     g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
@@ -529,6 +539,12 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         SYSTEMTIME t;
         GetSystemTime(&t);
         g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t) : 0;
+        if (g_swKeepStrict && g_swKeepRes == -1) {
+            g_swKeepRefused++;
+            Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);
+            g_swKeepStrict = 0;
+            return SW_KEEP_REFUSED;
+        }
     }
     UdInfoDir(info);
     if (r == 0 && !(travelSave & 0xFF)) SlimNote(info);

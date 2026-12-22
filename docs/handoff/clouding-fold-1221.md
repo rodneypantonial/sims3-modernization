@@ -165,13 +165,13 @@ Verify each finding before fixing it. Order: A, S, then R. One logical commit pe
 
 First list (rule review):
 - A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: open.
-- A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: open.
+- A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: fixed on bugfix/fold-safetycopy-1222.
 - A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: open.
 - A4 PkgLock text: confirmed, Rodney 2026-12-22, "Keep them as recommended", Mode=1 stays on; the forced EA test is still not run. Status: open.
 - A5 `StackGuardKB=128` marked "Not run in game yet": find a run or name the test. Status: open.
 
 Save/load review:
-- S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: open.
+- S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: fixed on bugfix/fold-safetycopy-1222.
 - S2 MAJOR DesimSave.cs:170: if the check throws, an NPC we removed counts as household scope, SaveMake skips it, Left stays 0, the save goes on without its Sim. DvRecheck does the same after dropping the alarm. Fix: a separate "unreadable" result that refuses game saves. Status: open.
 - S3 MAJOR only with RecordSkip on (default 0) native/ts3native/clouded-recskip-ops.inl:194,217: a failed page-in logs "records are missing from this save", no lot is judged, nothing refuses; CloudedRecSkip.cs:48 swallows throws. Fix: every lot left in g_rkOut is reported short; a throw refuses. Status: open.
 - S4 minor clouded-recskip.inl:185: a record we paged out after reconcile counts as removed by play. Test g_rkOut first. Status: open.
