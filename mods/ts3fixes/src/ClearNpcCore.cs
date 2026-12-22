@@ -155,6 +155,25 @@ namespace Ts3Fixes
         // mutant: ["a missing part passes","if (!parts[i]()) return names[i];","parts[i]();"]
         // mutant: ["a part that throws passes","catch (Exception) { return names[i]; }","catch (Exception) { }"]
         public delegate bool PartFn();
+        // a build whose body may be dropped. EA's build runs our hooks before the body is judged; while Held is d they must not end
+        // its claim or move stashed items or the car (a drop would lose both). accept = what the hooks skipped, run once the body passed.
+        // Not strict: the hooks act at once and nothing is dropped
+        public object Held;
+        public bool Holds(object d) { return d != null && Held == d; }
+        // mutant: ["the hooks act during a strict build","if (strict) Held = d;",""]
+        // mutant: ["still held after the build","finally { Held = null; }","finally { }"]
+        // mutant: ["an incomplete body is accepted","if (strict && !ok) { drop(); return false; }",""]
+        // mutant: ["a good body never gets what was held","if (strict) accept();",""]
+        public bool Strict(object d, bool strict, RepairFn complete, UndoFn drop, UndoFn accept)
+        {
+            bool ok;
+            if (strict) Held = d;
+            try { ok = complete(); }
+            finally { Held = null; }
+            if (strict && !ok) { drop(); return false; }
+            if (strict) accept();
+            return true;
+        }
         public static string Missing(string[] names, PartFn[] parts)
         {
             for (int i = 0; i < parts.Length; i++)

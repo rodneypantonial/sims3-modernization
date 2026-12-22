@@ -51,6 +51,7 @@ namespace Ts3Fixes
         // any creation of the Sim ends our claim: if EA removes it later, that is EA's
         static void DsBuilt(SimDescription d)
         {
+            if (sDsStrict.Holds(d)) return;   // judged first: DsBuild calls again for a body that passed
             DsRec r;
             if (d != null && sDvHold.Contains(d)) sDvBuilt++;
             if (d != null && !DsFades(d)) sCn.Good(d.SimDescriptionId);
@@ -81,28 +82,44 @@ namespace Ts3Fixes
             return true;
         }
         delegate Sim DsMakeFn();   // EA's Instantiate, returning what it returned
+        static readonly ClearNpcCore sDsStrict = new ClearNpcCore();
         static bool DsBuild(SimDescription d, string what, Vector3 at, DsMakeFn build)
         {
             Sim made = null;
             return sDsBuilds.Build(delegate
             {
                 // enforced only with repairlostsim: the part list is not yet checked live (I-LR-3), so without it a miss is only logged
-                bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim"), threw = false;
+                // household Sims are dropped and repaired too (Rodney 2026-12-22), but like DsRepair only after the safety copy; without it
+                // the body is kept, as with the switch off
+                bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim") && (!ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
+                    || sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)), threw = false;
                 List<FailureObject> had = strict ? DsFailures() : null;
                 Sim back = null;
                 Exception late = null;
-                sNoYield++;
-                try { back = build(); }
-                catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
-                finally { sNoYield--; }
-                string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
-                if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
-                if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
-                if (strict && miss != null) { DsDropBody(d); DsDropFailure(had, at); return false; }
+                if (!sDsStrict.Strict(d, strict, delegate
+                {
+                    sNoYield++;
+                    try { back = build(); }
+                    catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
+                    finally { sNoYield--; }
+                    string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
+                    if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
+                    if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
+                    return miss == null;
+                }, delegate { DsDropBody(d); DsDropFailure(had, at); }, delegate { DsAccept(d); })) return false;
                 if (!DsHasSim(d)) return false;
                 made = d.CreatedSim;
                 return true;
             }, DsWait, delegate { return DsHasSim(d); }, delegate { return DsRelink(d, made); }, delegate { sDsWatch[d] = new DsWatched { S = made, Left = kDsWatch }; });
+        }
+        // what the hooks skipped while the body was judged: the claim, the stashed items, the car
+        static void DsAccept(SimDescription d)
+        {
+            if (!DsHasSim(d)) return;
+            DsBuilt(d);
+            if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
+            if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
+            HeldBackTick();
         }
         // facts d: only for a body just built. Older bodies keep DsHasSim
         // others = after a throw, every other part that is missing ("none" = the body is complete), else null
@@ -286,7 +303,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = recs[id].D;
                 Vector3 door = DsHome(d).EntryPoint();
-                if (!DsBuild(d, "switched-to", door, delegate { return d.Instantiate(door); })) return;
+                if (!DsBuild(d, "switched-to", door, delegate { Sim s = d.Instantiate(door); if (s != null) s.SetObjectToReset(); return s; })) return;
                 d.CreatedSim.SetObjectToReset();
                 string l = "desimsave: switched-to sim=" + DsName(d) + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
@@ -345,7 +362,7 @@ namespace Ts3Fixes
                 Lot home = null;
                 try { home = DsHome(d); } catch (Exception) { }
                 UD.SaveAct reset = null;
-                if (home != null) reset = delegate (ulong x) { Vector3 door = home.EntryPoint(); if (DsBuild(d, "reset", door, delegate { return d.Instantiate(door); })) d.CreatedSim.SetObjectToReset(); };
+                if (home != null) reset = delegate (ulong x) { Vector3 door = home.EntryPoint(); DsBuild(d, "reset", door, delegate { Sim s = d.Instantiate(door); if (s != null) s.SetObjectToReset(); return s; }); };
                 int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { Vector3 at; bool haveAt; if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }, reset, copied);
                 all.Add(o);
                 if (o == UD.kHbFine) continue;

@@ -267,6 +267,24 @@ static class ClearNpcTest
         Is("a far one", C.OurFailure(false, 1.5f, err), false);
         Is("another error", C.OurFailure(false, 0f, "x"), false); Is("no error text", C.OurFailure(false, 0f, null), false);
 
+        // a strict drop: save 1 refused, save 2 still has the claim and refuses again; items and car survive the drop and a retry
+        C gate = new C(); object sim = new object(); bool claim = true; int stash = 3, onBody = 0; bool car = true;
+        C.UndoFn hooks = delegate { if (gate.Holds(sim)) return; claim = false; onBody += stash; stash = 0; car = false; };
+        C.UndoFn drop = delegate { onBody = 0; }, accept = delegate { hooks(); };
+        for (int save = 1; save <= 2; save++)
+        {
+            bool made = claim && gate.Strict(sim, true, delegate { hooks(); return false; }, drop, accept);
+            Is("save " + save + " refused, claim kept", "" + made + claim, "FalseTrue");
+            Is("save " + save + " items and car kept", "" + stash + car, "3True");
+        }
+        Is("retry passes", gate.Strict(sim, true, delegate { hooks(); return true; }, drop, accept), true);
+        Is("held work done once", "" + claim + stash + onBody + car + gate.Holds(sim), "False03FalseFalse");
+        claim = true;
+        Is("not strict keeps the body", gate.Strict(sim, false, delegate { hooks(); return false; }, delegate { throw new System.Exception(); }, accept), true);
+        Is("not strict: hooks act at once", claim, false);
+        try { gate.Strict(sim, true, delegate { throw new System.Exception(); }, drop, accept); } catch (System.Exception) { }
+        Is("a throw ends the hold", gate.Holds(sim), false);
+
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;
     }

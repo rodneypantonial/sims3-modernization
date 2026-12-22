@@ -156,3 +156,19 @@ Left: task 5 `recreatelostsim`, nothing edited. Worked out this session:
 - Outfit default without a valid own outfit: borrowing a resident's outfit of the same age, gender and species avoids EA's unread Genetics code; it changes face and hair (Rodney allows). This differs from section 4.
 - Switch: `Instantiator.cs` beside `kRepairLostSim`, `Fixes.cs` case at the `repairlostsim` line, `FarTake.cs` take row (line 557), `tools/setup/build-fixes.ts` line 389 tuning XML.
 - Build needs `TS3_REF_DIR=<main checkout>/game-copy/assemblies`.
+
+## Handoff 2026-12-22 (agent 5, context cap)
+
+Done: review of 6a654c6167, blockers 1 and 2, majors 3, minor 4, tests, PLAN line. While a strict build runs (`sDsStrict.Held`), `DsBuilt`, `UdRestore` and `UdCarBack` wait; `DsAccept` runs them for a body that passed (`ClearNpcCore.Strict`). Strict now also needs the safety copy for every Sim but a never-played NPC; without it the body is kept, as with the switch off (household Sims are repaired by decision, copy first).
+
+Switch-OFF differences kept on purpose: the save pause at DesimSave.cs (old lines 680-682) and the same-description check (old line 78).
+
+Open [I]: with farcareer on, `FcOnCreation` still sets `r.Handed` on a body that is then dropped; the record stays, pay not checked. The healthy-Sim-refuses risk waits for the live run. The new `// mutant:` lines on `Strict` and `CannotConfirm` were not run.
+
+Left: `recreatelostsim`, not built. Untested draft of the pure core: `docs/handoff/lostsim-recreate-core-draft.cs.txt` (paste above "part C" in ClearNpcCore.cs; needs tests). Worked out:
+- Call site: in `DsRepair` after `ClearNpcCore.Repair` fails, `ok = DsRecreate(d, at, haveAt)`. Copy for every Sim; keep the `NeedsCopy`/`CopyThere` text in DsRepair (source-shape order), move only the wait/log body to a helper.
+- Build through `DsBuild(d, "recreate", ...)`, aside and put-back inside its delegate. Strict already holds there.
+- Outfit: borrow, not Genetics. `Genetics.MakeSim` sleeps (`SleepIfPossible`), is random and Human only. EA's Fixup does own copies: `builder.Clear(); OutfitUtils.SetOutfit(builder, src, d, false /*no yield*/); new SimOutfit(builder.CacheOutfit(uniqueName))`. Refuse if the key equals the source's or no resident matches `Age`, `Gender`, `Species`. Fresh `mOutfits`/`mMaternityOutfits` maps + `mDefaultOutfitKey` by FieldInfo; record it in design section 4.
+- Job: `CareerManager.mJob`; drop = `LeaveJob(false, kDebug)` then null in a finally; school `mSchool` + `AssignSchool()`; never `LeaveAllJobs`. Skills, traits, pregnancy: no drop, refuse.
+- Switch places: see agent 4.
+

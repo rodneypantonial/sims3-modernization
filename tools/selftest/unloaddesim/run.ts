@@ -108,13 +108,13 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 6 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 7 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
   ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
   ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
-  ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
+  ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
   ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
   // docs/handoff/far-household-1212.md F9
   ['switch: polled each frame before the far takes, in every game state', /try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*UhTick\(\);/.test(ud) && !ds.slice(ds.indexOf('static void DsHouseholdTick()'), ds.indexOf('Household act = Household.ActiveHousehold;')).includes('IsLiveState')],
@@ -133,7 +133,7 @@ const shape: [string, boolean][] = [
   ['hhbodiless: the copy flag and the skip are the tested rules, the tick keeps the switch-off one', /all\.Add\(o\);\s*if \(o == UD\.kHbFine\) continue;/.test(ds) && ds.includes('sHhbCopy = UD.HbCopy(all);') && ds.includes('bool skip = DsHhSkip(d, home, hb);') && ds.includes('DsHhSkip(d, home, false), held);')
     && ds.includes('return UD.HhSkip(hb, home == null, delegate { return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); });')],
   ['hhbodiless: no home means no reset, the reset waits for the copy of a game save, the trip warns, far records are asked too',
-    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear; };') && ds.split('CnSureNow()').length === 5 && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
+    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear; };') && ds.split('CnSureNow()').length === 6 && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
@@ -160,7 +160,7 @@ const shape: [string, boolean][] = [
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
   ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
-  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0 && !sDsStrict\.Holds\(this\)\) UdRestore\(s\);/.test(ud)],
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
   ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(UnloadDesimCore\.FadeHolds\(alive, alive && sUdFading\.ContainsKey\(w\.S\), /.test(ud)],

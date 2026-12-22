@@ -23,6 +23,8 @@ return [
   ['a waiting repair refuses; no wait on a travel save or with no old save', repair.includes('bool wait = sHhbGame && !cannot && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);') && /"no copy of the old save yet" : [^;]*\);\s*return false;/.test(repair)],
   ['every save starts with nobody waiting, and a waiting repair asks for the copy', inOrder(between(ds, 'static string DsBeforeSave('), 'sRpNames = ""; sRpWait.Clear();', 'CnOn()) sCnCopy = CnPlan(', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;')],
   ['the repair text before the household one', inOrder(between(ds, 'static string DsRefuseText('), 'ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());', 'if (sHhbNames.Length > 0) return')],
+  ['a strict build holds claim, items and car', ds.includes('if (sDsStrict.Holds(d)) return;') && ds.includes('if (!sDsStrict.Strict(d, strict, delegate') && src('UnloadDesim.cs').includes(' && !sDsStrict.Holds(this)) UdRestore(s);') && src('UnloadDesim.cs').includes(' && !sDsStrict.Holds(this)) UdCarBack(')],
+  ['a body is dropped only after the safety copy', ds.includes('|| sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)), threw = false;')],
   ['a household body: two tries, then the repair', ds.includes('if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }')],
   ['a switched-to member: repaired only behind the switch and only when a make is due', inOrder(ds, 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', 'return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;')],
   ['the save name is read for the repair too', cn.includes('!ShortcutOn("repairlostsim")) || SbBusy()) return;')],
@@ -64,7 +66,7 @@ return [
   ['a second body ends the watch', inOrder(ds, 'if (now != null && now != s && !s.HasBeenDestroyed && Sims3.SimIFace.Objects.IsValid(s.ObjectId))', '"desimsave: second body sim="', 'DsRelink(e.Key, s);')],
   ['never linked to a Sim of another description', ds.includes('s.HasBeenDestroyed || s.SimDescription != d ||')],
   ['an older native: no wait, told once', inOrder(ds, 'bool cannot = sHhbGame && sCn.CannotConfirm(sCnName, CloudedIc.Carry);', 'if (cannot && !sRpOldTold) { sRpOldTold = true; SgNotice(', 'bool wait = sHhbGame && !cannot && ')],
-  ['a late throw is logged and counted apart, with the switch on or off', inOrder(ds, 'if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);', 'if (strict && miss != null)') && ds.includes('sDsLateThrows++;') && ds.includes('x.StackTrace') && src('FarReproChecks.cs').includes('" late-throws=" + sDsLateThrows')],
+  ['a late throw is logged and counted apart, with the switch on or off', inOrder(ds, 'if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);', 'return miss == null;') && ds.includes('sDsLateThrows++;') && ds.includes('x.StackTrace') && src('FarReproChecks.cs').includes('" late-throws=" + sDsLateThrows')],
   ['household and roster are separate reasons', ds.includes('"inventory", "household", "roster", "skills"')],
   ['the watch size is reported', src('FarReproChecks.cs').includes('" watched=" + sDsWatch.Count')],
   ['every save starts with no failed build; a flush that left some counts as one', inOrder(ds.slice(ds.indexOf('static string DsBeforeSave(')), 'sDsBuilds.Late = false;', 'sFt4.Errors++; sDsBuilds.Late = true;', 'if (placeholders > 0) sDsBuilds.Late = true;', 'DsHouseholdSave(true, ref names)')],
@@ -76,14 +78,18 @@ return [
   ['every Sim but a never-played NPC waits for a confirmed copy, then only one with no working body is touched', inOrder(repair, 'if (!ShortcutOn("repairlostsim")) return false;', 'ClearNpcCore.NeedsCopy(', '&& !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))', 'if (!ClearNpcCore.NoBody(delegate { return DsHasSim(d); }, threw)) return false;', 'ClearNpcCore.Repair(')],
   ['the save stamp: another clock must get a no, and an unsent line counts as a yes', ph.includes('bool other = !now || !DiagLine("played: sealis " + (SimClock.CurrentTicks + 1)) || DiagSend(6, 0);') && ph.includes('ClearNpcCore.Stamped(now, other)')],
   ['a travel world is told apart from a new town', ph.includes('ClearNpcCore.Complete(mark, GameStates.IsNewGame, GameStates.IsTravelling, ')],
-  ['a body just built is judged, the miss acted on only with repairlostsim, and dropped with its FailureObject', inOrder(ds, 'bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim"), threw = false;', 'List<FailureObject> had = strict ? DsFailures() : null;', 'back = build();', 'string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);', 'if (strict && miss != null) { DsDropBody(d); DsDropFailure(had, at); return false; }', 'made = d.CreatedSim;')],
+  ['a body just built is judged, the miss acted on only with repairlostsim, and dropped with its FailureObject', inOrder(ds, 'bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim") && (', 'List<FailureObject> had = strict ? DsFailures() : null;', 'back = build();', 'string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);', 'return miss == null;', 'delegate { DsDropBody(d); DsDropFailure(had, at); }, delegate { DsAccept(d); })) return false;', 'made = d.CreatedSim;')],
   ['only our FailureObject is destroyed', ds.includes('if (ClearNpcCore.OurFailure(had.Contains(f), (f.Position - at).Length(), f.mErrorText)) f.Destroy();')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 };
 // every one of these has to break a check above
 const mutants: [string, string, string, string][] = [
-  ['an incomplete body is accepted', 'DesimSave.cs', 'DsDropBody(d); DsDropFailure(had, at); return false; }', '}'],
+  ['the claim ends inside a strict build', 'DesimSave.cs', 'if (sDsStrict.Holds(d)) return;', ''],
+  ['items restored onto a body not judged', 'UnloadDesim.cs', ' && !sDsStrict.Holds(this)) UdRestore(s);', ') UdRestore(s);'],
+  ['car given to a body not judged', 'UnloadDesim.cs', ' && !sDsStrict.Holds(this)) UdCarBack(', ') UdCarBack('],
+  ['a household body dropped without a copy', 'DesimSave.cs', '|| sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)), threw = false;', '|| true), threw = false;'],
+  ['an incomplete body is accepted', 'DesimSave.cs', 'return miss == null;', 'return true;'],
   ['any FailureObject is destroyed', 'DesimSave.cs', 'if (ClearNpcCore.OurFailure(had.Contains(f), (f.Position - at).Length(), f.mErrorText)) f.Destroy();', 'f.Destroy();'],
   ['barrier writes without the put-back', 'CloudedSaveBarrier.cs', 'return DsWriteLinked(raw);', 'return raw();'],
   ['put-back after the write', 'DesimSave.cs', 'uint r = write();', 'uint r = write(); DsWatchTick(false);'],
