@@ -343,9 +343,40 @@ namespace Ts3Fixes
             finally { sNoYield--; }
             spot = at; have = haveAt;
             if (noSpot) return false;   // no spot: not a try (ClearNpcCore.Tried)
-            if (haveAt ? DsBuild(d, "try=" + attempt, delegate { real = CnReal(d, at); d.Instantiate(at); }) : DsHasSim(d)) return true;
+            if (haveAt ? DsBuild(d, "try=" + attempt, delegate { real = CnReal(d, at); if (!DsTestFails(d)) d.Instantiate(at); }) : DsHasSim(d)) return true;
             sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
             return false;
+        }
+
+        // test only (queue repairlostsim-smoke-1223): the normal tries of one never-played NPC skip EA's Instantiate, so only DsRepair can build it.
+        // Inert until reflect_call arms it; never a household, selected or unknown-scope Sim
+        static bool sRpTest;
+        static ulong sRpTestId;
+        static int sRpTestSkips;
+        static bool DsTestFails(SimDescription d)
+        {
+            if (!sRpTest) return false;
+            if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })) return false;
+            if (sRpTestId == 0) sRpTestId = d.SimDescriptionId;
+            if (d.SimDescriptionId != sRpTestId) return false;
+            sRpTestSkips++;
+            return true;
+        }
+
+        public static string RepairLostSimTest(string op)
+        {
+            if (op == "arm" || op == "arm-off")
+            {
+                if (op == "arm-off") Instantiator.kRepairLostSim = false;   // control arm
+                sRpTest = true; sRpTestId = 0; sRpTestSkips = 0;
+                return "repairtest: armed on=" + ShortcutOn("repairlostsim");
+            }
+            sRpTest = false;   // any other op ends the fault: later saves and loads build normally
+            SimDescription d = sRpTestId == 0 ? null : SimDescription.Find(sRpTestId);
+            string l = "repairtest: skipped=" + sRpTestSkips + " picked=" + (sRpTestId != 0 ? 1 : 0) + " exists=" + (d != null && d.IsValidDescription && !d.IsDead && d.Household != null ? 1 : 0)
+                + " body=" + (d != null && DsHasSim(d) ? 1 : 0) + " sim=" + (d == null ? "?" : DsName(d));
+            ShortcutLog(l); DiagLine(l);
+            return l;
         }
 
         // every valid outfit but the default one, Everyday first; no Supernatural
