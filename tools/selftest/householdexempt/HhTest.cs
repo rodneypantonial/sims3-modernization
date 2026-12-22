@@ -126,7 +126,7 @@ static class HhTest
         Eq(true, CloudedCore.TransitionSave(true, true, false), "save: world change is a travel save");
         Eq(true, CloudedCore.TransitionSave(true, false, true), "save: world move is a travel save");
         Eq(false, CloudedCore.TransitionSave(false, true, false), "save: EA says no travel data: game save");
-        // docs/370 ï¿½10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
+        // docs/370 §10.2 save barrier (CloudedBorn SaveGameHook): a normal save with a deferred lot still out is refused, travel never
         Eq(false, CloudedCore.SaveRefuse(0, false), "save barrier: all in: saved");
         Eq(true, CloudedCore.SaveRefuse(1, false), "save barrier: one out: normal save refused (no empty home written)");
         Eq(true, CloudedCore.SaveRefuse(-1, false), "save barrier: unknown count: refused");
