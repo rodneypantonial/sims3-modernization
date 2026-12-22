@@ -117,7 +117,7 @@ namespace Ts3Fixes
         // does a read that threw count as a real try?
         static bool CnRealRead(SimDescription d)
         {
-            try { return CnHomeIn(d) == null; }
+            try { return d.CreatedSim == null && !sFi.Building(d.SimDescriptionId) && CnHomeIn(d) == null; }
             catch (Exception) { return false; }
         }
 
