@@ -5304,7 +5304,11 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 | Switch | Fault | Fix | Owner | Date |
 |---|---|---|---|---|
-| (none listed yet; sweep of past lanes pending) | | | | |
+| `[Clouded] CarrySaveArmed` | save data: the carried save writer has not passed its live tests | queues (a)-(e) all PASS, then 1 (docs/handoff/clouded-carry-save-1211.md) | not assigned | open since 2026-12-11 |
+| `[Clouded] RabbitHoleCloud` | never took out a rabbit-hole lot with NPC workers inside, and treated a partnership lot as not the household's; both fixed in code 12-13, not proven in game | live PASS of `sv-rh-auto` (docs/1003 §6, §7) | not assigned | open since 2026-12-13 |
+| `kCloudedHomesAtLoad` | household: the base camp where the travelling household lands was born clouded and its page-in refused; fixed in code 12-19, not proven in game | live PASS of `gapb2-homesatload` (docs/405 §14) | not assigned | open since 2026-12-19 |
+| `kUnloadDesimHomeWake` | the wake of a held far Sim when its home pages in: rerun11 was HOLLOW (a visitor's arrival was cancelled); fixed in code 12-21, not proven in game | live PASS of `gap2-claims-tied` (docs/405 §29) | not assigned | open since 2026-12-21 |
+| `kUnloadDesimFarBlock` | needs a liveness check (docs/1002 G4) | live PASS of `world-liveness-s4-1211` (docs/handoff/far-sim-takeover-1211.md) | not assigned | open since 2026-12-11 |
 - Save names and saved alarms (2026-12-14, docs/1016, docs/handoff/save-alarms-1214.md): the social worker waits on EA's own saved alarm, refused formatter hooks are logged; `plantalarmrepair` (on) gives plants back the daily growth alarm that v0.3.0 to v0.3.4 lost from saves; the game test is open.
 - v0.3.5 candidate with both save fixes (2026-12-14, `bugfix/v035-saves-1214`, docs/1016 §9): saved timers, plant repair and the venue hook off the saved Sim stacks, on top of the release commit 427ceb565. The review fixes of `bugfix/duet-timers-1214` are merged. Builds `v035-saves3-1214-ea169` and `-steam167`; the save matrix queue is pinned to them. No game run; the release is a separate decision.
 

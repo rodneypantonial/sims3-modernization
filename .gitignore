@@ -38,6 +38,7 @@ captures/
 
 # Build output
 build/
+/build-agent-*/
 out/
 out-*/
 native/ts3native/out/
