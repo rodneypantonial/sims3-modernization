@@ -55,3 +55,9 @@ Nothing built. This is the only record.
 - db4bbdfaa4: the new log line listed in householdexempt sites.json.
 - Checks: native build + selftest ok; managed build ok; householdexempt, savebarrier, worldquitreset, savecleanup, frozenpageout, fixes-require pass; both queues dry-run 0 fail (g25 1 WARN: "frozen done" line matched only through a %s value; reach WARN on picker_play steps); pr-preflight vs c12459cb1b no problems.
 - Not run: selftest-all, gate, any game job. Background runs: none alive.
+
+## Review findings, second round (2026-12-22)
+- J3-1: log_match step removed; j31-old now fails only on the leftover sSmPend list (drained list = passed = expectFail FAIL).
+- G2-5: line logs kept= / gen-moved=; repro and queue require before>0 kept=0 gen-moved=0. Test hold recloud-askhold (off, 120 s ceiling) before the last ask; hold not reached / ceiling = HOLLOW. Unproven without a run: that Edit Town switching leaves the frozen job alive.
+- ts3fixes rebuilt with --tag save-small-1222 (e958acbf060e); supersedes the hash in "Records".
+- Not run: selftest-all, gate, game. Mutant 'seen.Gen != sHmGen' and others run inside householdexempt: 141/141.
