@@ -36,13 +36,17 @@ namespace Ts3Fixes
 
         sealed class BuPark
         {
-            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In;   // In: attached to its group for the running save
+            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck;   // In: attached to its group for the running save
         }
 
         // by urn guid until its page-in; bounded by the world file's urns
         static readonly Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>();
         static int sBuStranded, sBuPark, sBuDup, sBuIn, sBuFail, sBuOther, sBuMarkLift, sBuMarkPin;
         static bool sBuSaveAttached;
+        // urns that stayed out of a save, cleared once attached again: refused once, then written after a full copy (SgKeepWrite)
+        static readonly Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>();   // urn guid -> the save the player was told at
+        static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();   // a full copy was made before it was left out
+        static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
 
         static readonly FieldInfo sBuGroups = Type.GetType("ScriptCore.LoadSaveManager, ScriptCore") == null ? null
@@ -127,6 +131,7 @@ namespace Ts3Fixes
         {
             foreach (BuPark p in sBuParked.Values) if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
             sBuParked.Clear(); sBuSaveAttached = false;
+            sBuAsked.Clear(); sBuKept.Clear(); sSgKeepUrn.Clear();
             sBuStranded = sBuPark = sBuDup = sBuIn = sBuFail = sBuOther = 0;
         }
 
@@ -236,7 +241,7 @@ namespace Ts3Fixes
                 if (f == null || f == p.Logic) continue;   // not back yet: stays parked, the lookups keep serving it
                 sBuParked.Remove(p.Guid);
                 if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
-                if (p.In) { p.In = false; p.Logic.DeadSimsDescription = null; try { p.Group.DetachObject(p.Logic); } catch (Exception) { } }
+                if (p.In || p.Stuck) { p.In = p.Stuck = false; p.Logic.DeadSimsDescription = null; try { p.Group.DetachObject(p.Logic); } catch (Exception) { } }
                 try
                 {
                     foreach (FieldInfo fi in typeof(Urnstone).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
@@ -265,7 +270,8 @@ namespace Ts3Fixes
             {
                 IScriptProxy px = p.Logic.Proxy;
                 if (px == null || p.In) continue;
-                for (int i = 0; i < 2 && !p.In; i++)
+                if (p.Stuck) BuUnattach(p);
+                for (int i = 0; i < 2 && !p.In && !p.Stuck; i++)   // stuck: it may still be attached, a second attach could double it
                     try
                     {
                         sBuProxyId.SetValue(px, new ObjectGuid(p.Guid));   // the dead proxy reports the guid only for ScriptObjectGroup.Save
@@ -285,9 +291,18 @@ namespace Ts3Fixes
 
         static void BuUnattach(BuPark p)
         {
-            try { p.Logic.DeadSimsDescription = null; p.Group.DetachObject(p.Logic); if (p.Logic.Proxy != null) sBuProxyId.SetValue(p.Logic.Proxy, new ObjectGuid(0)); }
-            catch (Exception x) { DiagLine("bornurn: detach threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
-            p.In = false;
+            try { p.Group.DetachObject(p.Logic); }
+            catch (Exception x)
+            {   // still attached as far as we know: keeps its description and guid, BuSaveDetach tries again
+                p.Stuck = true; sBuSaveAttached = true;
+                DiagLine("bornurn: detach threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16"));
+                return;
+            }
+            p.In = p.Stuck = false;
+            try { p.Logic.DeadSimsDescription = null; }
+            catch (Exception x) { DiagLine("bornurn: description reset threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
+            try { if (p.Logic.Proxy != null) sBuProxyId.SetValue(p.Logic.Proxy, new ObjectGuid(0)); }
+            catch (Exception x) { DiagLine("bornurn: id reset threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
         }
 
         static void BuSaveDetach()
@@ -295,22 +310,36 @@ namespace Ts3Fixes
             if (!sBuSaveAttached) return;
             try { if (Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress) return; } catch (Exception) { }
             int n = 0;
-            foreach (BuPark p in sBuParked.Values) if (p.In) { BuUnattach(p); n++; }
-            sBuSaveAttached = false;
+            bool left = false;
+            foreach (BuPark p in sBuParked.Values) if (p.In || p.Stuck) { BuUnattach(p); if (p.In || p.Stuck) left = true; else n++; }
+            sBuSaveAttached = left;
             DiagLine("bornurn: save detach " + n);
         }
 
-        // the write's refusal, as an out lot's: every save while a parked urn is not attached. A travel or move save is written anyway
+        // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
+        // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
         static bool BuSaveRefuse(bool travel, string kind)
         {
+            sSgKeepUrn.Clear();   // this write
             if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold save attaches no urns
-            int left = 0;
-            foreach (BuPark p in sBuParked.Values) if (p.Logic.Proxy != null && !p.In) left++;
+            bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
+            int left = 0, told = 0;
+            foreach (BuPark p in sBuParked.Values)
+            {
+                if (p.Logic.Proxy == null) continue;
+                if (p.In) { sBuAsked.Remove(p.Guid); sBuKept.Remove(p.Guid); continue; }
+                left++;
+                int a;
+                bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
+                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; told++; }
+                if (!r && !sBuKept.ContainsKey(p.Guid)) sSgKeepUrn.Add(p.Guid);
+                refuse |= r;
+            }
             if (left == 0) return false;
-            bool written = CloudedSaveGuardCore.Written(travel, kind);
-            string l = "bornurn: " + (written ? kind + " save written without " : "save refused, not attached ") + left + " parked urns";
+            if (told > 0) SgNotice(CloudedSaveGuardCore.AskNotice(0, 0, told));
+            string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
-            return !written;
+            return refuse;
         }
 
         // ---- harness op "urns": every dead Sim an urn holds (live urns + held), relationship and family-tree hash ----

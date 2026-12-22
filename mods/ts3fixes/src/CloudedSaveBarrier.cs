@@ -145,7 +145,7 @@ namespace Ts3Fixes
         }
         static int SbSims() { try { return Sims3.Gameplay.Queries.GetObjects<Sims3.Gameplay.Actors.Sim>().Length; } catch (Exception) { return -1; } }
 
-        static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; }
+        static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }

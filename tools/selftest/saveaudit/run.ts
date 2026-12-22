@@ -253,13 +253,15 @@ namespace Sims3.Gameplay.UI { public class Responder { public static Responder I
 class ObjectGuid { public ulong V; public ObjectGuid(ulong v) { V = v; } }
 class IScriptProxy {}
 class Urnstone { public object DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); }
-class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public void DetachObject(Urnstone u) { if (On > 0) On--; } }
-class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public object Desc = 1; public bool In; }
+class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
+class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public object Desc = 1; public bool In, Stuck; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
-static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool travel, string k) { return travel; } }
+static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } }
 static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static int sSgSave = 1, told; static void SgNotice(string s) { told++; }
+  static Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>(); static List<ulong> sSgKeepUrn = new List<ulong>();
   ${body}
   static int Main() {
     BuPark a = new BuPark(); a.Guid = 1; BuPark b = new BuPark(); b.Guid = 2; sBuParked[1] = a; sBuParked[2] = b;
@@ -267,13 +269,34 @@ static class T {
     try { BuSaveAttach(); } catch (Exception) { return 1; }
     if (a.In || a.Group.On != 0 || a.Logic.DeadSimsDescription != null) return 2;   // half done: undone
     if (!b.In || b.Group.On != 1) return 3;
-    if (!BuSaveRefuse(false, "game") || BuSaveRefuse(true, "travel") || BuSaveRefuse(false, "hold")) return 4;
+    if (!BuSaveRefuse(false, "background") || told != 0) return 4;   // background: refused, the player not asked yet
+    if (!BuSaveRefuse(false, "game") || told != 1 || sSgKeepUrn.Count != 0 || !BuSaveRefuse(false, "game") || told != 1) return 7;   // told once; the same save's redo refuses again
+    if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || BuSaveRefuse(false, "hold") || sSgKeepUrn.Count != 0) return 8;   // travel: written, copy armed
+    sSgSave = 2; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 1) return 9;   // the next save: written after the copy
+    sBuKept[1] = true; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 0) return 10;   // one copy, never a second over the loss
     a.Group.Fail = 1; BuSaveAttach(); if (!a.In || a.Group.On != 1 || b.Group.On != 1 || BuSaveRefuse(false, "game")) return 5;   // one retry, no double attach
-    BuSaveDetach(); return !a.In && !b.In && a.Group.On == 0 && b.Group.On == 0 && !sBuSaveAttached && sBuProxyId.Last == 0 ? 0 : 6;
+    BuSaveDetach(); if (a.In || b.In || a.Group.On != 0 || b.Group.On != 0 || sBuSaveAttached || sBuProxyId.Last != 0 || sBuAsked.Count != 0 || sBuKept.Count != 0) return 6;   // healed: asked again next time
+    BuSaveAttach(); a.Group.Stick = 1; BuSaveDetach();
+    if (!a.Stuck || !a.In || !sBuSaveAttached || a.Logic.DeadSimsDescription == null) return 11;   // detach threw: recorded as attached
+    BuSaveAttach(); if (a.Group.On != 1) return 12;
+    BuSaveDetach(); if (a.In || a.Stuck || a.Group.On != 0) return 13;
+    a.Group.Fail = 9; a.Group.Stick = 9; BuSaveAttach();
+    return a.Stuck && !a.In && a.Group.On == 1 && a.Logic.DeadSimsDescription != null && BuSaveRefuse(false, "background") ? 0 : 14;   // one attach only
   }
-}`, bu, [['no-undo', swap(bu, 'BuUnattach(p);\n', '\n')], ['no-retry', swap(bu, 'i < 2', 'i < 1')], ['never-refused', swap(bu, 'return !written;', 'return false;')],
-  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In', 'i < 2')]]);
+}`, bu, [['unbounded', swap(bu, 'refuse |= r;', 'refuse |= !written;')], ['no-notice', swap(bu, 'if (told > 0) SgNotice', 'if (false) SgNotice')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
+  ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
+  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
 wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
+
+// ---- a new freeze clears the mark of a destroyed waiting save ----
+const sf = method(sbs, 'static void SaveFreeze(string why)');
+behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = true, sSbDead = true; static string sSbWhy;
+  ${body}
+  static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
+
+// ---- the copy before the write covers the urns ----
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
 
 process.exit(failures() === 0 ? 0 : 1);
