@@ -4,6 +4,17 @@ Branch `bugfix/recloud-slice-savecomplete-1222` off `6fe0d30315`, worktree `.cla
 State: analysis done, **no code, test, queue or slot reservation yet**. Audit: dev `128d1c6d3`, docs/1056 H1.
 Paths below are under `mods/ts3fixes/src/`.
 
+## Built 2026-12-22 (supersedes "State" above; "To do" 1-6 done)
+- Switch `kCloudedSliceSaveComplete` (on); walk retry limit 3 for stale / frozen-timeout / save-cancel; queued lots carried over a second save; counters 9614-9617 on the `savecomplete-status` and final lines.
+- Builds `ts3fixes.package.recloudslice-1222` (on) and `recloudsliceoff-1222` (baseline), lineage `recloudslice`; refs-resolve-check 0 unresolved. Staged in main game-copy, with copies of the cfold1222d asi / ini (sha match builds.json).
+- Queue `tools/harness/queues/recloud-slice-savecomplete-1222.json`: dry-run 0 fail (2 WARN per job: joined log formats), test-audit clean. Not armed.
+- `game-copy` junction created in this worktree (remove only via worktree-clean).
+
+## Left
+- docs write-up (static review, pre-mortem), `docs/index.md` line, fix-ledger row, PLAN.md, registry rows 9614-9617 from "reserved" to final meaning.
+- `selftest-all.ts` incremental, TIMING suites, gate-check: not run.
+- Watch on the on arm: the repro waits 1800 s for `queued=0`; `ClearArea` may make a first attempt stale (inferred), eating one retry.
+
 ## Facts (verified by reading the source)
 - `CloudedRecloud.cs:1492` slices the walk only when `CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id))` (`CloudedCore.cs:456`).
 - `stepped` is true only for a frozen sliced op (`CloudedFrozenPageOut.cs:345-353`, `kCloudedFrozenPageOut`, default on). If `FpoBegin` fails, the walk stays one call.
