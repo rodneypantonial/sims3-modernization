@@ -300,6 +300,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPlayWaitGuard = false;       // playwaitguard (PlayWait.cs, docs/1016), default OFF 12-17 (forced repro job B not written yet, so no ON default; a hang guard, long hard ceiling): EA's endless wait for the chosen lot after Play ends after 120 s in it, 60 s without movement and none of our page-ins in flight
         [Tunable] public static int kPlayWaitGuardMinMs = 120000;   // playwaitguard: time in the wait; a lower value counts only with kPlayWaitTestStall
         [Tunable] public static int kPlayWaitGuardStillMs = 60000;  // playwaitguard: time without movement; a lower value counts only with kPlayWaitTestStall
+        [Tunable] public static bool kCloudedUrnTestOps = false;  // TEST ONLY, never in a release set: harness ops urnbreak / urnmend / hhurn*
         [Tunable] public static bool kPlayWaitTestStall = false;  // TEST ONLY, never in a release set: the lot wait's answer is withheld (forced repro of playwaitguard)
         [Tunable] public static bool kBoatGetOutDiag = false;     // diagnostics only, off: logs who replaces a boat Sim's posture during Boat.GetOut's fade (BoatGetOutDiag.cs, docs/257 §7)
         [Tunable] public static bool kBoatGetOutGuard = false;    // EA bug fix, off until the boat-getout-stress queue: an NPC whose boat posture another task replaced during Boat.GetOut's fade is reset instead of throwing in GetOutIntoWater (BoatGetOutDiag.cs, docs/257 §9)
