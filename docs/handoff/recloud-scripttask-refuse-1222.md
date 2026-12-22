@@ -1,6 +1,10 @@
 # Handoff: refuse page-out of lots with script-task objects (2026-12-22)
 
-Status: analysis done, NO code changed yet. Stopped at the context limit.
+Status: site B built 2026-12-22 (`RcTaskRefusal` in CloudedRecloud.cs, `RecloudCore.TaskRefusal`), NOT RUN; site A not done here.
+
+Static review: the raw native vector is read (kept objects included); no yield between the second test and OutBegin / OutWrite; the reason has no "(retry)"; Sims are skipped (other refusals hold a lot with a Sim); a dock lot is tested only at the write, without its omitted hull.
+
+Pre-mortem: many ordinary objects may be Threaded and keep most lots loaded (watch counter 9618 against outs); the catalogue name filter "Fish" may match nothing; a Threaded object created between the test and the save cannot happen in one sim step.
 
 ## Bug
 Saving a lot's objects for page-out ends their running script tasks (0xD803B0, via 0xC6F520, 0x94F280,

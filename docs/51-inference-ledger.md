@@ -10638,3 +10638,8 @@ Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.c
 - [verified, disassembly of 0xAB1030] A non-zero answer of the save-info call at 0xAB10F6 jumps (0xAB10FF) to 0xAB1150: both save infos are destroyed and the code is returned. The package write (0xAB12AF), the backup (0xAB134E) and the copy into place (0xAB1363) are not reached, the save manager's busy byte (+0x1D) is not set on this path, and 0x742A95's caller returns the code unchanged to the script. It is the path of EA's own info errors.
 - [inferred] The player can save again at once, and Save As under a new name works with a full disk copy missing (no old save of that name: result 2). Not run in game.
 - [verified in code] A travel save, and a town move that CloudedTravelHold cannot stop, are never refused for the copy (`Written`): EA ignores their result.
+
+## Script tasks ended by the lot save (recloud-scripttask-1222, 2026-12-22)
+- [inferred] A page-out refused or failed after the save leaves small pets, bird cages and marine life frozen until reload. Confirm: run a failed write on a lot with them.
+- [inferred] A placed fish tank or bowl reports `ScriptExecuteType.Threaded`. Confirm: queue `recloud-scripttask-1222` (its refusal line).
+- [inferred] Slotted and inventory objects outside the native lot vector are checked too; whether the lot save writes them is not read.
