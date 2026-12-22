@@ -232,6 +232,29 @@ static class ClearNpcTest
         c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
         sTell = true;
 
+        // part C: who waits for a copy, and what counts as one
+        Is("never played NPC: no copy", C.NeedsCopy(Npc, 7, () => null), false);
+        Is("household: copy", C.NeedsCopy(Player, 7, () => null), true);
+        Is("played NPC: copy", C.NeedsCopy(Npc, 7, () => "played"), true);
+        Is("scope throws: copy", C.NeedsCopy(Unknown, 7, () => null), true);
+        Is("past throws: copy", C.NeedsCopy(Npc, 7, () => { throw new NullReferenceException(); }), true);
+        List<string> bodyLog = new List<string>(); C.ThrewFn log = (step, x) => bodyLog.Add(step);
+        Is("no body", C.NoBody(() => false, log), true); Is("working body", C.NoBody(() => true, log), false);
+        Is("unreadable body: left alone", C.NoBody(() => { throw new NullReferenceException(); }, log), false); Is("and logged", string.Join(",", bodyLog.ToArray()), "body check");
+        C.Carry copyOk = (op, lo, hi) => 1;
+        c = new C(); c.Copied("A", true, 1, 11);
+        Is("copy there", c.CopyThere("A", copyOk), true); Is("copy of another save", c.CopyThere("B", copyOk), false); Is("no save name", c.CopyThere(null, copyOk), false);
+        Is("copy gone", c.CopyThere("A", (op, lo, hi) => 2), false); Is("native cannot say", c.CopyThere("A", (op, lo, hi) => 0), false);
+        Is("carry throws", c.CopyThere("A", (op, lo, hi) => { throw new NullReferenceException(); }), false);
+        c.Written(); Is("written since", c.CopyThere("A", copyOk), false);
+        c = new C(); c.Copied("A", true, 2, 11); Is("no old save", c.CopyThere("A", copyOk), false);
+        string both = C.RepairText("Ann", true, true, true), other = C.RepairText("Ann", true, false, true), none = C.RepairText("Ann", false, true, true);
+        Is("copied, only these: save again", both.Contains("Save again"), true);
+        Is("copied, others lost: no promise", other.Contains("Save again:"), false);
+        Is("not copied: no copy sentence, no promise", none.Contains("was made first") || none.Contains("Save again"), false);
+        Is("intact", none.Contains("is intact"), true);
+        Is("not known intact", C.RepairText("Ann", false, true, false).Contains("is intact"), false);
+
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;
     }

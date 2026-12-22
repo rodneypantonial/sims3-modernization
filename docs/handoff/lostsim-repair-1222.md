@@ -196,3 +196,12 @@ Open:
 - A failed repair keeps the save refused every time. "Refuse once, then write with a full copy" was NOT applied: the code treats a write without the body as losing the Sim (`StayText`, `WroteText`; desimsave-1211 item 2). Rodney / main agent to decide.
 - A repaired switched-to member (`hhbodiless` OFF) keeps any far record; the `HhbSave` path drops it.
 - Not tested in game. Not done: new cases, mutant lines, ledger rows, PLAN.md, builds.json.
+
+## Agent 10 (2026-12-22): write re-link and test cases, stopped at the context limit
+
+- fcbf81a00b: every EA write (copy path too) goes through `DsWriteLinked`: `DsWatchTick(false)`, write, log any watched Sim with no link.
+- Cases 1-9 and step 1 added (`ClearNpcTest.cs`, `clearnpc/run.ts`): source shape 51/51, wiring mutations 18/18 (run by run.ts), 13 new Core mutant lines killed 13/13 (one-off run). New shape checks are red on cdef412271, 539b69af49 and b2da908b77.
+- Point 5 (switched-to repair, `hhbodiless` OFF, far record kept): no duplicate and no loss found by reading. The save flush already wakes every far record before the repair; a record left (kept clouding take) is dropped by `Wake`/`Built` when the description has a Sim, with no rebuild, and every other maker checks `CreatedSim == null` [inferred: not every reader traced]. Left as is. Remainder: the far career gains and the reserved car of such a record are not handed back before that write. Fix if wanted: in the `lost.RemoveAll` of `DsHouseholdSave`, on success `if (sFt4Desc.ContainsKey(id)) { sFt4.Drop(id, sFt4Ops); DsCareer(id, r.D); }` as `HhbSave` does.
+- Checks run: ts3fixes build, clearnpc, savebarrier, saveguard, farrhl1, householdexempt (the last four before the test-only commit).
+
+Still to do: fix ledger rows, PLAN.md line, builds.json entry (register the package with a lane tag), checks unloaddesim, directsave, farrepro, farsimt4, desimrefs, belongings, deadrefs, `builds.ts check`, then pr-preflight against c12459cb1b and read every warning (the push of fcbf81a00b printed "pr-preflight warns" again; unread).
