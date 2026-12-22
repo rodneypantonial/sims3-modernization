@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static bool sRhHhReadersOk;
         static string sRhHhReaderFail;
 
-        static void RhHhReset() { sRhHhMasking.Clear(); sRhParkLot.Clear(); sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); }
+        static void RhHhReset() { sRhHhMasking.Clear(); sRhParkLot.Clear(); sRhHhComp.Clear(); sRhHhParked.Clear(); sRhHhDemand.Clear(); sRhHhWaitFrom.Clear(); sRhHhWaitMin.Clear(); sRhHhPerfOwed.Clear(); sRhHhTrips.Clear(); }
 
         static readonly FieldInfo sRhLoc = typeof(Career).GetField("mCareerLoc", kInstAll);
         static readonly FieldInfo sRhStarted = typeof(Career).GetField("mTimeStartedWork", kInstAll);

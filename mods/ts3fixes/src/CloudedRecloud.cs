@@ -105,6 +105,7 @@ namespace Ts3Fixes
         static readonly List<string> sRcGrew = new List<string>();
         static ulong sRcSavedGuid;
         static bool sRcDamaged;   // sticky: a step left the world in an unknown state; every later out is refused
+        static bool sRcNativeFault;   // a native -99 / -20: native state is unchecked, sRcDamaged stays until the game restarts
         static int sRcNative = -1;
         // page-out references by token key (strong refs while a page is out; dropped with the last re-clouded lot or the world)
         static Dictionary<ulong, object> sRcTokObject, sRcTokSim, sRcTokDesc, sRcTokHh, sRcTokLot, sRcTokPruned;   // Pruned: RecloudCore.TokenSource
@@ -138,6 +139,7 @@ namespace Ts3Fixes
             HmWorldQuit();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
+            sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above
             sRcQuitHold = false; sRcHeldSince = 0;   // docs/405 §10.1: a hold that began in this world gives no time back in the next
             CiUrnsWorldQuit();
             sFpoDirty.Clear(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); sRcMoved.Clear(); RcDropTokens(); sRcStatics = null; sRcJob = sRcJobAnswer = null; sRcAnswers.Clear();
@@ -1672,7 +1674,7 @@ namespace Ts3Fixes
             CloudedIc.Imposter(lo, hi, 0);
             int rc = CloudedIc.OutBegin(lo, hi);
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
-            if (rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); { ans[0] = "recloud: FAIL begin fault"; yield break; } }
+            if (rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); { ans[0] = "recloud: FAIL begin fault"; yield break; } }
             if (rc != 0) { CiReattach(id); c[kRcRefused]++; string bl = "recloud " + (rc > -9 ? "refused" : "fail") + " lot=0x" + id.ToString("X16") + ": native begin " + rc + " (lot untouched)"; DiagLine(bl); { ans[0] = "recloud: " + bl; yield break; } }
             RcStage("seed");
             string seeded;
@@ -1686,7 +1688,7 @@ namespace Ts3Fixes
                 rc = CloudedIc.OutAbort();
                 if (rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
                 RcDropTokensIdle(); CiReattach(id);   // AW25: another lot out or in its drop keeps the maps
-                if (rc == -99) sRcDamaged = true;
+                if (rc == -99) sRcDamaged = sRcNativeFault = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail " + seeded + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: FAIL " + seeded; yield break; }
             }
@@ -1695,7 +1697,7 @@ namespace Ts3Fixes
             {
                 rc = CloudedIc.OutAbort();
                 RcDropTokensIdle(); CiReattach(id);   // AW25: another lot out or in its drop keeps the maps
-                if (rc == -99) sRcDamaged = true;
+                if (rc == -99) sRcDamaged = sRcNativeFault = true;
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: refused " + rkArm; yield break; }
             }
@@ -1707,7 +1709,7 @@ namespace Ts3Fixes
             double tk = 0.001;   // CbNowUs = microseconds
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
-            if (rc == -20 || rc == -99) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
+            if (rc == -20 || rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
             if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
             string hullWhy = RcHullsOut(rkDrop);   // docs/370 §78.2: a hull's Dispose must not delete its re-clouded houseboat lot
             if (hullWhy != null) { sRcDamaged = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL " + hullWhy); { ans[0] = "recloud: FAIL " + hullWhy; yield break; } }

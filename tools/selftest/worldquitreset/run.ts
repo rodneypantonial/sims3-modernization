@@ -19,6 +19,26 @@ const checks: [string, boolean][] = [
   ['RcWorldQuit: hold start of the take-out wait', body(rc, 'static void RcWorldQuit(').includes('sRcHeldSince = 0;')],
   ['far-shadow quit: T4 due wakes', /sFsQuit = delegate \{ FsReset\(\); sFt4Due\.Clear\(\); sFt4DueCb\.Clear\(\);/.test(fs)],
 ];
+// audit-1222 J3: quit a world, then nothing of the four tables below may reach the next one. Each anchor is also a mutant.
+const J3: [string, string, string, string][] = [
+  ['J3-1 pending lot-type cleanup cleared at quit', 'CloudedBorn.cs', 'static void CbWorldQuit(', 'sSmPend.Clear();'],
+  ['J3-1 pending lot-type cleanup cleared at load', 'CloudedSeasonMutations.cs', 'static void SmWorldLoaded(', 'sSmPend.Clear();'],
+  ['J3-2 released career refs cleared', 'CloudedIdentityUrn.cs', 'static void CiUrnsWorldQuit(', 'sCiOut.Clear();'],
+  ['J3-2 wiring: RcWorldQuit', 'CloudedRecloud.cs', 'static void RcWorldQuit(', 'CiUrnsWorldQuit();'],
+  ['J3-3 damaged flag reset, kept after a native fault', 'CloudedRecloud.cs', 'static void RcWorldQuit(', 'sRcDamaged = sRcNativeFault;'],
+  ['J3-4 commute trips cleared', 'CloudedRabbitHoleHousehold.cs', 'static void RhHhReset(', 'sRhHhTrips.Clear();'],
+  ['J3 wiring: CbWorldQuit runs RhReset and RcWorldQuit', 'CloudedBorn.cs', 'static void CbWorldQuit(', 'RcWorldQuit();'],
+  ['J3-4 wiring: RhReset', 'CloudedProxy.cs', 'static void RhReset(', 'RhHhReset();'],
+];
+// the whole body: up to the closing brace on the method's indent, or the end of its one line
+const fn = (src: string, name: string) => { const i = src.indexOf(name); if (i < 0) return ''; const line = src.slice(i, src.indexOf('\n', i)); return line.trimEnd().endsWith('}') ? line : body(src, name); };
+for (const [n, f, m, a] of J3) {
+  const b = fn(rd(f), m);
+  checks.push([n, b.includes(a)], [n + ' (mutant caught)', b.length > 0 && !b.replace(a, '').includes(a)]);
+}
+const rcSrc = rd('CloudedRecloud.cs'), native = /if \(rc == [^\n]*?(-99|-20)[^\n]*?sRcDamaged = (?!sRcNativeFault = true)/;
+checks.push(['J3-3 every native-fault site marks sRcNativeFault', !native.test(rcSrc) && rcSrc.split('sRcDamaged = sRcNativeFault = true').length === 5 && !rcSrc.includes('sRcNativeFault = false')]);
+checks.push(['J3-3 native-fault mutant caught', native.test(rcSrc.replace('sRcDamaged = sRcNativeFault = true', 'sRcDamaged = true'))]);
 let bad = 0;
 for (const [n, ok] of checks) if (!ok) { console.log('FAIL ' + n); bad++; }
 console.log(`worldquitreset ${checks.length - bad}/${checks.length} ok`);
