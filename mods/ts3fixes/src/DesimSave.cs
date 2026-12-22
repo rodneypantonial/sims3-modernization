@@ -301,12 +301,6 @@ namespace Ts3Fixes
             return false;
         }
 
-        static void DsCutDescription(Sim s)
-        {   // private in EA's Sim: Dispose skips the description when it is null
-            try { typeof(Sim).GetField("mSimDescription", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public).SetValue(s, null); }
-            catch (Exception) { }
-        }
-
         // every valid outfit but the default one, Everyday first; no Supernatural
         static List<ResourceKey> DsOtherOutfits(SimDescription d)
         {
@@ -332,7 +326,7 @@ namespace Ts3Fixes
             // a leftover link to a destroyed body: EA's Instantiate hands that one back instead of building
             if (DsDoomed(d)) try { Simulator.Sleep(0); } catch (Exception) { }
             Sim before = d.CreatedSim;
-            bool stale = DsDoomed(d);
+            bool stale = DsDoomed(d), cut = false;
             bool ok = ClearNpcCore.Repair(delegate
             {
                 if (!haveAt)
@@ -347,7 +341,10 @@ namespace Ts3Fixes
                 if (stale)
                 {   // its cleanup runs now, while the link is still its own (it unlinks whatever the description points at)
                     what += " link";
-                    try { before.Dispose(); } catch (Exception) { }
+                    cut = true;
+                    // through the proxy: it always drops the old Sim, so the engine's own later Dispose does nothing to the new link
+                    try { if (before.Proxy != null) before.Proxy.Dispose(); else before.Dispose(); }
+                    catch (Exception x) { ShortcutLog("desimsave: old body cleanup threw " + x.GetType().Name + " sim=" + DsName(d)); }
                     d.CreatedSim = null;
                 }
                 sNoYield++;
@@ -370,9 +367,8 @@ namespace Ts3Fixes
             {
                 Sim s = d.CreatedSim;
                 if (s != null && s != before) s.Destroy();   // a half-built one
-                d.CreatedSim = before;
+                d.CreatedSim = cut ? null : before;   // never back to a disposed body
             });
-            if (ok && stale) DsCutDescription(before);   // a late Dispose of the old body no longer unlinks the new Sim
             if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception) { }   // nothing running; the far record and claims end in the caller's success path
             string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + d.FullName + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
