@@ -138,3 +138,15 @@ Open: `CreateObjectWithOverrides` may return the failed Sim. If it does, `Proxy.
 - Travel saves and moves: `sHhbGame` is false, so no copy and no repair for those scopes; log it.
 
 Next agent reads: this section, sections B and C of Agent 4, then DesimSave.cs lines 150-400 and 410-560, ClearNpc.cs 48-90 and 236-272. Nothing else is needed before the first edit: not lostsim-static, not UnloadDesimCore beyond `HouseholdFix`, not CloudedSaveBarrier. Build: `node tools/setup/build-fixes.ts`.
+
+## Agent 7 (2026-12-22): B5-B10 built, C not started
+- B5 (6d31e241ed): `UD.SaveBuilds.Build` (UnloadDesimCore.cs) holds the rule, `DsBuild` the game part. Every build of a save uses it: `DsMake`, both builds of `DsRepair`, the switched-to member and the `hhbodiless` reset. `DsWait` = `Simulator.Sleep(0)` only when `CanYield()` (`MayYield` without its `sNoYield` part). A good body made after a failure in the same save is kept in `sDsWatch`; `DsWatchTick` links it again right before the write (snapshot step of the save barrier) and once a frame for 60 live frames after it. This works with `repairlostsim` OFF too.
+- B6, B7 (db7fc2fb98): `DsRepair` is called once, from the `UD.SaveMake` delegate, attempt 2, after the `CnPageIn` retry. `CbOut` of the spot is always checked. The spot step runs inside `sNoYield`. `HhbSave` no longer reaches the repair, so part C must add that call after its two `DsMake` tries.
+- B8-B10 (afca9d1dfe): `ShortcutOn`, `farstate` "take" row, `ClearNpcCore.Repair` hands its throws to a log callback, the undo drops the link in a `finally`, `DsName` everywhere.
+- Until C: `DsRepair` refuses everyone but an NPC with `CnPast(d) == null` (household never played). C replaces that block (marked `shortcut:`) with the copy check. `CnPast` was lifted out of `CnBlock`.
+
+Open: the Dispose coming between the write's start and its end is not covered (the write yields or not: not read) [inferred: small]. Whether `CreateObjectWithOverrides` returns the failed Sim is still not read.
+Passed: ts3fixes build, clearnpc, householdexempt (139/139), unloaddesim, directsave, farsimt4, desimrefs, deadrefs, belongings, farrepro. The farsimt4 source check of the lost rebuild was already red on this branch; its text is corrected in the B5 commit.
+Not run: the new `// mutant:` lines (merger), ASI build (no native change), selftest-all, gate, game. No builds.json entry.
+
+Next agent (part C) reads: this section, "C: design" of Agent 6, section C of Agent 4, then DesimSave.cs `HhbSave`, `DsRepair`, `DsBeforeSave` from `UD.SaveMake` on, `DsRefuseText`, `DsRefuse`, and ClearNpc.cs `CnSave`, `CnPlan`, `CnCopy`.
