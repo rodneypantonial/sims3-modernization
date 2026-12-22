@@ -115,6 +115,7 @@ static bool CopyTree(const wchar_t* src, const wchar_t* dst) {
             InterlockedExchangeAdd(&g_sjKb, (LONG)((((u64)fd.nFileSizeHigh << 32) | fd.nFileSizeLow) >> 10));
         }
     } while (ok && FindNextFileW(h, &fd));
+    if (ok) ok = GetLastError() == ERROR_NO_MORE_FILES;  // a listing that broke off is not a whole copy
     FindClose(h);
     return ok;
 }
@@ -443,8 +444,15 @@ static void SwNoteNhd(const u8* info) {
 // Strict 0 (a travel save, a town move that cannot be stopped): the save is written and the player is told.
 // Armed with result 0: nothing was written in stock code (every exit before the info call returns non-zero); a write with 0 needs another mod displacing our 0xAB10F6 hook.
 // mutant: ["a failed strict copy is written", "if (g_swKeepStrict && g_swKeepRes == -1) {", "if (false) {"]
-// mutant: ["a failed copy refuses with strict off", "g_swKeepStrict = strict ? 1 : 0;", "g_swKeepStrict = 1;"]
+// mutant: ["a failed copy refuses with strict off", "g_swKeepStrict = strict;", "g_swKeepStrict = strict ? strict : 1;"]
 // mutant: ["the refusal is not counted", "g_swKeepRefused++;", ""]
+// Strict 2 = copy only: the info step is refused after the copy, whatever its result, so this save writes nothing. Op 12 answers 2 for it (an
+// older native answers 1 and would write), op 13 also ends a copy-only request that no save has used. It has no time limit: a request
+// that ran out would let the save be written.
+// mutant: ["a copy-only save is written", "if (r == 0 && g_swKeepStrict == 2) {", "if (false) {"]
+// mutant: ["copy only answers as the plain arm", "return strict == 2 ? 2 : 1;", "return 1;"]
+// mutant: ["an unused copy-only request stays", "if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;", ""]
+// mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
@@ -454,6 +462,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     CutLast(src);  // <Saves>\<name>.sims3
     if (!EndsWithI(src, L".sims3")) return -1;
     const DWORD a = GetFileAttributesW(src);
+    if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
     if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return -1;
     if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;  // a copy of this second: never written over, never removed
@@ -465,12 +474,15 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
-static int SwKeep(bool arm, bool strict = false) {  // ClIcCarry op 12 (arm the next save; id 1 = strict) / op 13 (its result; op 14 = refusals so far)
-    if (!arm) return g_swKeepRes;
+static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; op 14 = refusals so far)
+    if (!arm) {
+        if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
+        return g_swKeepRes;
+    }
     if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path
     g_swKeepArm = 1, g_swKeepRes = 0;
-    g_swKeepStrict = strict ? 1 : 0;
-    return 1;
+    g_swKeepStrict = strict;
+    return strict == 2 ? 2 : 1;
 }
 #endif
 
@@ -545,6 +557,11 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;
             Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);
+            g_swKeepStrict = 0;
+            return SW_KEEP_REFUSED;
+        }
+        if (r == 0 && g_swKeepStrict == 2) {
+            Log("save keep: copy only (result %d): nothing is written, the old save stays", g_swKeepRes);
             g_swKeepStrict = 0;
             return SW_KEEP_REFUSED;
         }

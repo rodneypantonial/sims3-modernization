@@ -60,6 +60,7 @@ namespace Ts3Fixes
         {
             bool HasSim(ulong id);          // the description has a Sim object (any path)
             bool Rebuild(ulong id);         // EA's Placeholder.Rematerialize (or Instantiate at the spot); true: a Sim exists after
+            void Lost(ulong id);            // no Sim after the rebuild; called before Forget, while the refs still say who and where
             void Forget(ulong id);          // the record left the table: drop the game-side refs, destroy a placeholder object left
         }
 
@@ -93,12 +94,18 @@ namespace Ts3Fixes
             try { ok = ops.Rebuild(id); } catch (Exception) { ok = false; Errors++; }
             ok = ok && ops.HasSim(id);
             mPh.Remove(id);
+            // the claim: without it the save's list has no trace of this Sim and the file is written without it
+            if (!ok) { try { ops.Lost(id); } catch (Exception) { Errors++; } }
             ops.Forget(id);
             if (!ok) { Conflicts++; return 2; }
             Restores++;
             if (kind >= 0 && kind < kK) Woke[kind]++;
             return 1;
         }
+
+        // The save's "odd" (no home, a role, genie, imaginary friend) is EA's to make, so the save leaves it alone; not when our own
+        // rebuild failed: then it had a Sim until we took it, and the save must make it or refuse by name.
+        public static bool OddAtSave(bool lost, bool odd) { return odd && !lost; }
 
         // A wake-first may rebuild only a description EA still owns, in a world that stays (docs/handoff/desimsave-1211.md):
         // SimDescription.Dispose clears IsValidDescription, then leaves every job and the household, which are wake sites.

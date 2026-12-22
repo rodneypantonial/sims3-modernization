@@ -1910,6 +1910,7 @@ namespace Ts3Fixes
                 // a travel save (SaveTravel has its own hook). Unknown counts as travel (the old, snapshot-less path).
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
+                CnSave(info);
                 return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate
                 {
                     uint r = SaveGameOrig(info, bIsTravelling);

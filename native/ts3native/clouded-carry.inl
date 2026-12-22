@@ -400,7 +400,7 @@ static int UdSavePeak(bool start);  // userdiag.cpp
 // mutant: ["any id arms the refusal", "g_clPendStrict = id == 1, 1;", "g_clPendStrict = 1, 1;"]
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
-    if (op == 12 || op == 13) return SwKeep(op == 12, op == 12 && id == 1);
+    if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
     if (op == 16) return g_clPendRes;  // its result: 1 / 0 no problem, -1 refused, -2 written without its manifest

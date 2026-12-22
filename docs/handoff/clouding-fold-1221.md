@@ -222,7 +222,7 @@ The coordinator's reading of it, approved to build as its own commit, after R2 a
 - The safety copy of the old save must have succeeded before anything is cleared.
 - Selftests: passing error, permanent NPC failure, household, selected, unknown scope, copy failed.
 - If EA has no safe removal for a Sim without a body: do not improvise, report it.
-Status: open, NOT built.
+Status: built on `feature/fold-clear-npc-1222`, not run in the game, review findings open (fold-clear-npc-1222.md).
 
 ### Rodney's rule for household Sims in the same case (2026-12-22)
 
@@ -345,3 +345,27 @@ Open after this leg:
 - Later, together: feature/fold-clear-npc-1222 and bugfix/fold-farsim-1222 (in review). Also not in: bugfix/cl-gnome-state-1222, bugfix/fold-hh-bodiless-1222.
 - The registered ts3fixes and ts3native builds predate this leg: build and register the set after the last merge round, then repin.
 - Mutation rows (waived to 12-25), rule review, gate and the full selftest with TIMING.
+
+## Leg 21 (2026-12-22): clear-npc merged, stopped for a laptop restart
+
+- In: feature/fold-clear-npc-1222 @74f372aa5d (third rule review PASS), one merge commit. Its handoff brings docs/handoff/fold-farsim-1222.md and the commit 78c0ea59ac along.
+- Conflict in `CloudedSaveBarrier.cs` (`SbRunOnce`): both sides kept. The normal write still nests manifest, safety copy, then far-career alarms. After it, the copy-only write replaces it when a lost NPC refuses the save; it runs the same refusal checks and never `SgKeepWrite`. It arms no manifest and strips no alarms: the native info hook refuses a copy-only save before `ClSaveInfo` and before anything is written [read, not run]. PLAN.md rows: both kept.
+- `tools/selftest/clearnpc/run.ts` is now listed as SLOW in tools/selftest-pure.txt; without the row selftest-all runs nothing.
+- d976674dd5: householdexempt and recloud test rows follow the merged code (recloud gained the mutant it lacked).
+- Rerun of leg 20 (before this merge): 599 PASS, 0 FAIL, 1 TIMEOUT.
+
+Compiled on the merge: ts3fixes package, and the native build with its selftest (build.cmd). Not compiled: ts3agent (PatchHandlers.cs changed). No selftest-all, game run, gate or build registration on the merge.
+
+Not in:
+- 028520e745 (feature/clear-npc-gametest-1222), the fix of `CnRealRead` in ClearNpc.cs and its row in clearnpc/run.ts.
+- bugfix/fold-farsim-1222 @6d6b4ef849: its handoff names no review PASS. A trial merge onto 72df9631d9 had no conflict; not tried after clear-npc, which changes the same files (DesimSave.cs, FarSimT4.cs, FarTake.cs).
+- bugfix/fold-fade-odd-1222, the gnome branch, bugfix/fold-hh-bodiless-1222, waitinglocals.
+
+Open: `tools/selftest-all.ts --self-check` timed out at 240.6 s, also alone. It passed in the earlier full run. Slow or hanging is unknown.
+
+Next, in this order:
+1. `git cherry-pick 028520e745`, build ts3fixes (`node tools/setup/build-fixes.ts`) and ts3agent (`node tools/harness/build-agent.ts`).
+2. `node tools/selftest-all.ts --only clearnpc` must run it, then the affected ones: deadrefs, directsave, unloaddesim, farrepro, farsimt4, farsimbuffs, desimrefs, belongings, saveguard, savebarrier, householdexempt.
+3. `node tools/selftest-all.ts --self-check` once by itself with no 240 s limit; if it hangs, find where.
+4. Farsim after a review PASS, then fade-odd and gnome.
+5. Later: the full selftest with TIMING, mutation rows, gate, build registration, repin.

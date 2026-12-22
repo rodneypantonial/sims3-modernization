@@ -21,7 +21,7 @@ namespace Ts3Fixes
     // game save the far take resumes (DsResumeTick). Household, selected, unknown scope: never (IsPlayerDesc).
     public static partial class Fixes
     {
-        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; }
+        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; }   // Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
         static readonly Dictionary<ulong, DsRec> sDs = new Dictionary<ulong, DsRec>();         // NPCs we removed (or are fading) this world
         static readonly Dictionary<ulong, DsRec> sDsResume = new Dictionary<ulong, DsRec>();   // made for the save in progress
 
@@ -51,6 +51,7 @@ namespace Ts3Fixes
         {
             DsRec r;
             if (d != null && sDvHold.Contains(d)) sDvBuilt++;
+            if (d != null && !DsFades(d)) sCn.Good(d.SimDescriptionId);
             if (d == null || !sDs.TryGetValue(d.SimDescriptionId, out r)) return;
             if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
             sDs.Remove(d.SimDescriptionId);
@@ -61,7 +62,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
@@ -178,15 +179,23 @@ namespace Ts3Fixes
         static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
         // UdRsDecide's rules without the clouded-home one; no home = EA's service / townie pool
-        static int DsDecide(SimDescription d)
+        static int DsDecide(SimDescription d) { int why; return DsDecide(d, out why); }
+        // why: when the save has no Sim for it, what stopped it (ClearNpcCore)
+        static int DsDecide(SimDescription d, out int why)
         {
+            why = ClearNpcCore.kScopeUnreadable;
             try
             {
-                Lot home = d == null ? null : DsHome(d);
                 bool player = DsScope(d);
+                why = ClearNpcCore.kReadThrew;
+                Lot home = d == null ? null : DsHome(d);
+                why = ClearNpcCore.kFadeStuck;
                 if (!player && DsFades(d)) return UD.kRsUnsure;   // DsBeforeSave could not end it
+                why = ClearNpcCore.kReadThrew;
+                DsRec c;
+                bool lost = d != null && sDs.TryGetValue(d.SimDescriptionId, out c) && c.Lost;
                 return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
-                    d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend));
+                    FarSimT4Core.OddAtSave(lost, d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend)));
             }
             catch (Exception) { return UD.kRsUnsure; }   // unreadable: not touched, and the save refuses (it may be an NPC we removed)
         }
@@ -194,20 +203,31 @@ namespace Ts3Fixes
         // try 1: footpath beside the home; later tries: the home's entry point (the Instantiate hook pages a clouded home in)
         static bool DsMake(SimDescription d, int attempt)
         {
+            bool real = false;   // EA's Instantiate was reached with its lot in the world (ClearNpcCore.Tried)
             sNoYield++;
             try
             {
                 Lot home = DsHome(d);
                 Vector3 at;
-                if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
+                if (home == null)
+                {   // only a lost rebuild comes here (DsDecide): its last spot, never on a lot that is out
+                    DsRec c;
+                    if (!sDs.TryGetValue(d.SimDescriptionId, out c) || !c.HasAt) return false;
+                    bool lotOut = CbOut(LotManager.GetLotAtPoint(c.At));
+                    if (!FrbAt(d, c.At, !lotOut, "save", out at)) { if (lotOut) return false; at = c.At; }
+                }
+                else if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
+                real = CnReal(d, at);
                 d.Instantiate(at);
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
             if (DsHasSim(d)) return true;
             if (attempt == 2) { try { Simulator.Sleep(0); } catch (Exception) { } }
-            return DsHasSim(d);
+            if (DsHasSim(d)) return true;
+            sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
+            return false;
         }
 
         // the far career's pay and level apply now: the normal hand-back pass waits out a save, so the write would miss them
@@ -225,6 +245,9 @@ namespace Ts3Fixes
         static string DsBeforeSave(bool travel, string kind)
         {
             sDsResume.Clear();
+            sCnCopy = sCnAsk = false;
+            sCn.Begin();
+            if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
             sDvFading.Clear();
             int placeholders = 0;
@@ -262,16 +285,19 @@ namespace Ts3Fixes
             DvBeforeSave(travel, all, desc);   // kDirectSimSave: an armed NPC needs no Sim in the file
             far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
-            UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { return DsDecide(desc[id]); }, delegate (ulong id, int attempt)
+            Dictionary<ulong, int> why = new Dictionary<ulong, int>();
+            UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { int w, r = DsDecide(desc[id], out w); why[id] = r == UD.kRsYes ? ClearNpcCore.kMakeFailed : w; return r; }, delegate (ulong id, int attempt)
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
-                if (!DsMake(d, attempt)) return false;
+                if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;   // a try with its lot out is made again with the lot in
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
                 return true;
             });
+            bool hh = names.Length > 0 || hhLost.Count > 0;
+            if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
@@ -301,7 +327,7 @@ namespace Ts3Fixes
             if (!UD.SaveRefuses(travel, names != null)) return false;
             try
             {
-                SimpleMessageDialog.Show("Save not written", "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
+                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sCnAsk ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
             }
             catch (Exception) { }
             return true;

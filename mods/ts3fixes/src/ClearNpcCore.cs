@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ts3Fixes
+{
+    // Rodney 2026-12-22: an NPC we removed that stays unreadable or cannot be rebuilt is cleared from the save and counts as dead, so it
+    // does not refuse every save. Pure rules (tools/selftest/clearnpc). Game side: ClearNpc.cs.
+    public sealed class ClearNpcCore
+    {
+        // why the save has no Sim for an id
+        public const int kScopeUnreadable = 0, kReadThrew = 1, kFadeStuck = 2, kMakeFailed = 3;
+        public const int kLimit = 2;   // the save of the player in a row that may clear; the one before it is refused and copies (Rodney 2026-12-22)
+
+        // Refuse = as without this rule. Copy = write nothing, only copy the old save. Clear = the copy is confirmed.
+        public const int kRefuse = 0, kCopy = 1, kClear = 2;
+
+        public const int kNpc = 0, kPlayer = 1;   // player = household, selected or unknown scope
+        public delegate int ScopeFn(ulong id);
+        public delegate string BlockFn(ulong id);   // null = may be cleared, else the reason it may not (pregnant, ...)
+        public delegate void Step(ulong id);
+        public delegate bool Check(ulong id);
+
+        public const int kTries = 3;   // failed real tries (make or read) each of those saves needs, = UD.kSaveTries
+
+        sealed class Count { public int N, Attempt, Why; }
+        readonly Dictionary<ulong, Count> mTries = new Dictionary<ulong, Count>();   // this save only: N failed real tries of the kind Why
+        readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
+        string mCopied;            // the save whose old file is copied (or had none)
+        string mNoFile;            // the name that had no file at the last save of the player
+        bool mNoOld;               // no file now, and none at the save before: "no old save" is proven
+        public bool HasCopy;       // the last copy-only save made a real copy (false: there was no old save)
+        public string Broken;      // set = a clear stopped halfway: every later game save is refused
+
+        public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
+        public int Lost { get { return mFails.Count; } }
+        public void Good(ulong id) { mFails.Remove(id); }
+
+        public void Begin() { mTries.Clear(); }   // every run of the save step counts its own tries
+        // one failed try. real: a make reached EA's call with the home and the spot in the world, a read threw with the home in. Another kind starts again
+        public void Tried(ulong id, int why, bool real)
+        {
+            if (!real) return;
+            Count t;
+            if (!mTries.TryGetValue(id, out t) || t.Why != why) { mTries[id] = t = new Count(); t.Why = why; }
+            t.N++;
+        }
+        public int Tries(ulong id, int why) { Count t; return mTries.TryGetValue(id, out t) && t.Why == why ? t.N : 0; }
+
+        // once per run of the save step. attempt = one save of the player; a save written again inside the same attempt counts once.
+        // An id that is not lost now was read or made, and one without all its real tries proves nothing: its count starts again. So does one
+        // that fails in another way than at the save before.
+        public void Note(int attempt, ICollection<ulong> lost, IDictionary<ulong, int> why)
+        {
+            foreach (ulong id in new List<ulong>(mFails.Keys)) if (!lost.Contains(id)) mFails.Remove(id);
+            foreach (ulong id in lost)
+            {
+                Count c;
+                int w;
+                if (!why.TryGetValue(id, out w) || Tries(id, w) < kTries) { mFails.Remove(id); continue; }
+                if (!mFails.TryGetValue(id, out c) || c.Why != w) { mFails[id] = c = new Count(); c.Why = w; }
+                else if (c.Attempt == attempt) continue;
+                c.Attempt = attempt; c.N++;
+            }
+        }
+
+        // a throw is unknown scope, and that counts as household
+        public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
+
+        // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
+        public static string Needed(bool scanned, bool needed) { return !scanned ? "scan of the needed Sims incomplete" : needed ? "still needed" : null; }
+
+        // a make that failed proves something only when EA really built: no body left over (EA hands that one back), no other build of the Sim
+        // under way, and its home and the spot in the world. home = CnHomeIn's answer, null = in
+        public static bool RealMake(bool body, bool building, string home, bool spotOut) { return !body && !building && home == null && !spotOut; }
+
+        // alive as EA counts it: not dead, or a playable ghost. lost = goes in the same clear
+        public struct Member
+        {
+            public readonly bool Pet, Teen, Alive, Lost;
+            public Member(bool pet, bool teen, bool alive, bool lost) { Pet = pet; Teen = teen; Alive = alive; Lost = lost; }
+        }
+        // EA's Urnstone.CheckForAbandonedChildren: without a living human teen or older a homeless household is disposed with every child and pet
+        // in it. rest = the household without the one to clear; petPool = EA's household of strays, which it leaves alone. null = nobody goes along
+        public static string Abandons(bool homeless, bool petPool, IEnumerable<Member> rest)
+        {
+            if (!homeless || petPool) return null;
+            bool left = false;
+            foreach (Member m in rest)
+            {
+                bool older = m.Teen && !m.Pet;
+                if (older && m.Alive && !m.Lost) return null;
+                left |= !older;
+            }
+            return left ? "last teen or older of a homeless household" : null;
+        }
+
+        // null = this id may be cleared. A household Sim never is: its own answer (repair, reset, then refuse) goes in at "household".
+        public string Blocked(ulong id, int why, ScopeFn scope, BlockFn block)
+        {
+            if (why == kScopeUnreadable) return "scope unreadable";
+            if (!Npc(scope, id)) return "household";
+            if (why == kFadeStuck) return "its body cannot be ended";   // EA's kill destroys the same body and would stop halfway
+            if (Tries(id, why) < kTries) return "only " + Tries(id, why) + " real tries";
+            try { return block(id); }
+            catch (Exception x) { return "check threw " + x.GetType().Name; }
+        }
+
+        // All or nothing: one Sim that may not be cleared refuses the save anyway, so none is cleared for it.
+        // game = the player's own save, not a trip, town move or background save. save = the name it is written under, null = unreadable
+        public int Plan(bool on, bool game, string save, ICollection<string> blocked)
+        {
+            if (!on || !game || Broken != null || string.IsNullOrEmpty(save)) return kRefuse;
+            foreach (string b in blocked) if (b != null) return kRefuse;
+            foreach (Count c in mFails.Values) if (c.N < kLimit) return kCopy;   // lost for the first time: another Sim's copy does not clear it
+            return mCopied == save ? kClear : kCopy;
+        }
+
+        // the answer of the copy-only save. armed: native took the copy-only order; write: EA's result; res: 1 copied, 2 no old save of that name
+        public bool Copied(string save, bool armed, int res, uint write)
+        {
+            mCopied = armed && write != 0 && (res == 1 || (res == 2 && mNoOld)) ? save : null;
+            HasCopy = mCopied != null && res == 1;
+            return mCopied != null;
+        }
+
+        // May a save under this name be copied or cleared? Save As over an old name and the Passport delete that file before our hook, so a
+        // missing file counts as "no old save" only when it was missing at the player's save before this one too. Ask once per save.
+        public bool Sure(string save, bool exists)
+        {
+            mNoOld = !exists && mNoFile == save;
+            bool ok = exists || mNoOld || mCopied == save;
+            mNoFile = exists ? null : save;
+            return ok;
+        }
+
+        public delegate int Carry(int op, uint lo, uint hi);   // CloudedIc.Carry
+        public delegate uint Write();                          // EA's save call
+        public const uint kRefused = 11;                       // eLoadSaveErrorCode.kPreSaveCallbackFailure
+        // The copy-only save. Only the answer 2 arms it: an older native answers 1 and would write, so EA is not called then.
+        // Returns EA's result (0 = the game wrote after all, without the Sim); done = the next save may clear.
+        public uint CopyRun(string save, Carry carry, Write ea, out bool done)
+        {
+            done = false;
+            bool armed = false;
+            try { armed = carry(12, 2, 0) == 2; } catch (Exception) { }
+            if (!armed) { mCopied = null; return kRefused; }
+            uint w = 0;   // a throw in EA's call counts as written: never a proven copy
+            int res = 0;
+            try { w = ea(); }
+            finally
+            {
+                try { res = carry(13, 0, 0); } catch (Exception) { }
+                done = Copied(save, true, res, w);
+            }
+            return w;
+        }
+        public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
+
+        // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,
+        // else the reason; clear answers false = not cleared, and the rest stays.
+        public static string ClearAll(ICollection<ulong> ids, ScopeFn scope, BlockFn block, Check clear)
+        {
+            List<ulong> all = new List<ulong>(ids);
+            foreach (ulong id in all) { string b = Free(id, scope, block); if (b != null) return b; }
+            foreach (ulong id in all) if (!clear(id)) return "stopped";
+            return null;
+        }
+
+        static string Free(ulong id, ScopeFn scope, BlockFn block)
+        {
+            if (!Npc(scope, id)) return "household";
+            try { return block(id); }
+            catch (Exception x) { return "check threw " + x.GetType().Name; }
+        }
+
+        // null = cleared. The scope is read again here. Before kill nothing has changed; from kill on every throw and every failed check is Broken.
+        // stays: valid with no urn (EA's early return), or an urn that keeps the description; finish: Dispose, or the urn's
+        public string Clear(ulong id, ScopeFn scope, BlockFn block, Step kill, Check stays, Step finish, Check gone)
+        {
+            if (Broken != null) return Broken;
+            if (kill == null) return "kill not found";
+            string b = Free(id, scope, block);
+            if (b != null) return b;
+            string at = "kill";
+            try
+            {
+                kill(id);
+                at = "finish"; if (stays(id)) finish(id);
+                at = "check"; if (!gone(id)) return Broken = "still there after the clear";
+            }
+            catch (Exception x) { return Broken = at + " threw " + x.GetType().Name; }
+            mFails.Remove(id);
+            return null;
+        }
+
+        // the player's texts. names holds "?" for each name that did not read: then nobody is named
+        public static string AskText(int n, string names, bool copied)
+        {
+            bool one = n == 1;
+            string who = string.IsNullOrEmpty(names) || names.Contains("?") ? "" : " (" + names + ")";
+            return "The game cannot read the data of " + (one ? "one neighborhood Sim" : n + " neighborhood Sims") + who + ", so nothing was saved this time. "
+                + (copied ? "A backup copy of your last save was made. " : "") + "If you save again, " + (one ? "this Sim" : "these Sims") + " will be removed from the town as if they had died, and the save will work.";
+        }
+        public static string BrokenText()
+        {
+            return "Removing a neighborhood Sim that could not be read went wrong halfway, so the town can no longer be saved safely. Nothing was saved. Please quit without saving, then load your last save or its backup copy.";
+        }
+
+        // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not
+        public void Reset(bool travelling) { mFails.Clear(); mTries.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
+    }
+}

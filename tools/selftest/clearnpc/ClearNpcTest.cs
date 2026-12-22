@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using C = Ts3Fixes.ClearNpcCore;
+
+static class ClearNpcTest
+{
+    static int sBad;
+    static void Is(string what, object got, object want) { if (!Equals(got, want)) { sBad++; Console.WriteLine("FAIL " + what + ": got " + (got ?? "null") + ", want " + (want ?? "null")); } }
+    static readonly C.ScopeFn Npc = i => C.kNpc, Player = i => C.kPlayer, Unknown = i => { throw new NullReferenceException(); };
+    static readonly C.BlockFn Free = i => null;
+    static readonly ulong[] One = { 7 }, None = { };
+    static C Failed(int n) { C c = new C(); for (int a = 1; a <= n; a++) Save(c, a, One); return c; }
+    // one save: all real tries of these ids fail
+    static void Save(C c, int attempt, ulong[] lost) { Save(c, attempt, lost, C.kMakeFailed, C.kTries); }
+    static void Save(C c, int attempt, ulong[] lost, int why, int tries)
+    {
+        Dictionary<ulong, int> w = new Dictionary<ulong, int>();
+        c.Begin();
+        foreach (ulong id in lost) { w[id] = why; for (int t = 0; t < tries; t++) c.Tried(id, why, true); }
+        c.Note(attempt, lost, w);
+    }
+
+    static int Main()
+    {
+        // passing error: a good read starts the count again
+        C c = Failed(2); Save(c, 3, None); Save(c, 4, One); Is("passing error", c.Fails(7), 1);
+        c = Failed(2); c.Good(7); Is("made again between two saves", c.Fails(7), 0);
+        c = new C(); Save(c, 1, One); Save(c, 1, One); Is("written again in one attempt", c.Fails(7), 1);
+
+        // permanent NPC failure
+        c = Failed(3);
+        Is("make failed", c.Blocked(7, C.kMakeFailed, Npc, Free), null);
+        Is("fade stuck", c.Blocked(7, C.kFadeStuck, Npc, Free), "its body cannot be ended");
+        // household and selected are one answer of the scope; unknown scope is a throw or its own reason
+        Is("household, selected", c.Blocked(7, C.kMakeFailed, Player, Free), "household");
+        Is("scope throws", c.Blocked(7, C.kReadThrew, Unknown, Free), "household");
+        Is("scope unreadable", c.Blocked(7, C.kScopeUnreadable, Npc, Free), "scope unreadable");
+        Is("pregnant", c.Blocked(7, C.kMakeFailed, Npc, i => "pregnant"), "pregnant");
+        Is("check throws", c.Blocked(7, C.kMakeFailed, Npc, i => { throw new InvalidOperationException(); }), "check threw InvalidOperationException");
+
+        // only failed real tries count, all of them, at both saves
+        c = new C(); for (int t = 0; t < 9; t++) c.Tried(7, C.kMakeFailed, false);
+        Is("lot out at every try", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 0 real tries");
+        c.Tried(7, C.kMakeFailed, true); c.Tried(7, C.kMakeFailed, true); Is("lot out at one try", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 2 real tries");
+        c.Tried(7, C.kMakeFailed, true); Is("lot in, then three tries", c.Blocked(7, C.kMakeFailed, Npc, Free), null);
+        Is("lot out again since", c.Blocked(7, C.kMakeFailed, Npc, i => "home or last spot is out"), "home or last spot is out");
+        c.Begin(); Is("tries of the save before", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 0 real tries");
+        c = Failed(1); Save(c, 2, One, C.kMakeFailed, 2); Is("second save short of a try", c.Fails(7), 0); Save(c, 3, One); Is("starts again", c.Fails(7), 1);
+        // a giver, thief or father, or a scan that broke off, at the decision and right before the kill
+        Is("not needed", C.Needed(true, false), null); Is("needed", C.Needed(true, true), "still needed");
+        Is("scan broke off", C.Needed(false, false), "scan of the needed Sims incomplete"); Is("scan broke off, already found", C.Needed(false, true) != null, true);
+        c = Failed(3); Is("needed: refused", c.Blocked(7, C.kMakeFailed, Npc, i => C.Needed(true, true)), "still needed");
+        int kills = 0; Is("scan incomplete: not killed", c.Clear(7, Npc, i => C.Needed(false, false), i => kills++, i => false, i => { }, i => true) != null && kills == 0, true);
+        // unreadable data: one throw is not enough
+        c = new C(); Save(c, 1, One, C.kReadThrew, 1); Is("read threw once", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries"); Is("read threw once: no count", c.Fails(7), 0);
+        Save(c, 1, One, C.kReadThrew, 3); Is("read threw each time", c.Blocked(7, C.kReadThrew, Npc, Free), null); Is("read threw: first save copies", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        Save(c, 2, One, C.kReadThrew, 3); Is("read threw at both saves, no copy", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        c.Copied("A", true, 1, 11); Is("read threw at both saves, copy there", c.Plan(true, true, "A", new string[] { null }), C.kClear);
+        c = new C(); Save(c, 1, One, C.kReadThrew, 3); c.Copied("A", true, 1, 11); Save(c, 2, One); Is("another failure at the second save", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        c = new C(); for (int t = 0; t < 3; t++) c.Tried(7, C.kMakeFailed, true); c.Tried(7, C.kReadThrew, true); Is("make tries are no read tries", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries");
+
+        // a failed make is real only when EA built: no leftover body, no other build of the Sim, home and spot in
+        Is("real make", C.RealMake(false, false, null, false), true); Is("leftover body", C.RealMake(true, false, null, false), false);
+        Is("another build runs", C.RealMake(false, true, null, false), false); Is("home out", C.RealMake(false, false, "home or last spot is out", false), false); Is("spot out", C.RealMake(false, false, null, true), false);
+
+        // who EA would dispose with a homeless household (member: pet, teen or older, alive, lost)
+        C.Member child = new C.Member(false, false, true, false), dog = new C.Member(true, true, true, false), lostDog = new C.Member(true, true, true, true);
+        C.Member adult = new C.Member(false, true, true, false), lostAdult = new C.Member(false, true, true, true), dead = new C.Member(false, true, false, false);
+        Func<C.Member[], bool> free = m => C.Abandons(true, false, m) == null;
+        Is("lost adult, child, adult dog", free(new[] { child, dog }), false);
+        Is("lost adult, lost adult dog: the adult", free(new[] { lostDog }), false); Is("lost adult, lost adult dog: the dog", free(new[] { lostAdult }), true);
+        int pairKills = 0;   // the pair through the check of all, in both orders: no half clear
+        foreach (ulong[] pair in new[] { new ulong[] { 1, 2 }, new ulong[] { 2, 1 } })
+            Is("lost adult and dog: blocked", C.ClearAll(pair, Npc, i => C.Abandons(true, false, new[] { i == 1 ? lostDog : lostAdult }), i => { pairKills++; return true; }) != null, true);
+        Is("lost adult and dog: none killed", pairKills, 0);
+        Is("two lost adults, adult dog", free(new[] { lostAdult, dog }), false);
+        Is("two lost adults: first", free(new[] { lostAdult }), true); Is("two lost adults: second", free(new C.Member[0]), true);
+        Is("lost adult or child, dog alone", free(new[] { dog }), false); Is("two lost adults, child", free(new[] { lostAdult, child }), false);
+        Is("an adult stays", free(new[] { child, dog, adult }), true); Is("only a dead adult stays with the child", free(new[] { dead, child }), false);
+        Is("has a home", C.Abandons(false, false, new[] { child }), null); Is("EA's strays", C.Abandons(true, true, new[] { dog }), null);
+
+        // copy first
+        c = Failed(3);
+        string[] ok = { null }, mixed = { null, "household" };
+        Is("no copy yet", c.Plan(true, true, "A", ok), C.kCopy);
+        Is("copy failed", c.Copied("A", true, -1, 11), false); Is("after a failed copy", c.Plan(true, true, "A", ok), C.kCopy);
+        Is("copy not reached", c.Copied("A", true, 0, 11), false);
+        Is("not armed", c.Copied("A", false, 1, 11), false);
+        Is("the game wrote", c.Copied("A", true, 1, 0), false);
+        Is("copied", c.Copied("A", true, 1, 11), true); Is("clear", c.Plan(true, true, "A", ok), C.kClear);
+        Is("other save name", c.Plan(true, true, "B", ok), C.kCopy);
+        Is("one household Sim too", c.Plan(true, true, "A", mixed), C.kRefuse);
+        Is("off", c.Plan(false, true, "A", ok), C.kRefuse); Is("trip", c.Plan(true, false, "A", ok), C.kRefuse); Is("no name", c.Plan(true, true, null, ok), C.kRefuse);
+        c.Written(); Is("copy is old after a write", c.Plan(true, true, "A", ok), C.kCopy);
+        Is("first save, no old file", c.Copied("A", true, 2, 11), false); c.Sure("A", true); Is("native finds no file, but the list had one", c.Copied("A", true, 2, 11), false);
+        c.Sure("N", false); Is("missing for the first time", c.Copied("N", true, 2, 11), false); c.Sure("N", false); Is("missing at two saves", c.Copied("N", true, 2, 11), true); Is("no old save: clear", c.Plan(true, true, "N", ok), C.kClear);
+
+        // refusal 1 copies, save 2 clears
+        c = Failed(1); Is("first refusal copies", c.Plan(true, true, "A", ok), C.kCopy); c.Copied("A", true, 1, 11);
+        Is("same save again", c.Plan(true, true, "A", ok), C.kCopy);
+        Save(c, 2, new ulong[] { 7, 8 }); Is("a second Sim lost for the first time", c.Plan(true, true, "A", ok), C.kCopy);
+        Save(c, 3, One); Is("next save clears", c.Plan(true, true, "A", ok), C.kClear);
+        c = Failed(1); c.Copied("A", true, 1, 11); Save(c, 2, None); Save(c, 3, One); Is("read well in between", c.Plan(true, true, "A", ok), C.kCopy);
+        c = Failed(2); Is("second save, no copy proven", c.Plan(true, true, "A", ok), C.kCopy);
+
+        // the copy-only save: 12, EA, 13, in that order; anything but 2 never reaches EA
+        bool done; List<string> seq = new List<string>();
+        Func<int, int, C.Carry> nat = (arm, res) => (op, lo, hi) => { seq.Add(op + ":" + lo); return op == 12 ? arm : res; };
+        C.Write refuse = () => { seq.Add("ea"); return 11u; }, wrote = () => 0u, bad = () => { throw new InvalidOperationException(); };
+        c = Failed(3); Is("copy run", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("copy run done", done, true); Is("order", string.Join(",", seq.ToArray()), "12:2,ea,13:0"); Is("then clear", c.Plan(true, true, "A", ok), C.kClear);
+        foreach (int arm in new[] { -1, 0, 1 }) { seq.Clear(); Is("not 2", c.CopyRun("A", nat(arm, 1), refuse, out done), 11u); Is("not 2: EA not called", string.Join(",", seq.ToArray()), "12:2"); Is("not 2: no clear", done || c.Plan(true, true, "A", ok) == C.kClear, false); }
+        seq.Clear(); Is("arm throws", c.CopyRun("A", (op, lo, hi) => { throw new MissingMethodException(); }, refuse, out done), 11u); Is("arm throws: EA not called", seq.Count, 0);
+        foreach (int res in new[] { -1, 0 }) { c.CopyRun("A", nat(2, res), refuse, out done); Is("no copy " + res, done || c.Plan(true, true, "A", ok) == C.kClear, false); }
+        Is("the game wrote anyway", c.CopyRun("A", nat(2, 1), wrote, out done), 0u); Is("written: no clear", done, false);
+        seq.Clear(); bool threw = false; try { c.CopyRun("A", nat(2, 1), bad, out done); } catch (InvalidOperationException) { threw = true; }
+        Is("EA throws: passed on", threw, true); Is("EA throws: request ended", seq[seq.Count - 1], "13:0"); Is("EA throws: no clear", c.Plan(true, true, "A", ok), C.kCopy);
+
+        // Save As over an old name: its file is deleted before our hook
+        c = Failed(3); Is("old save there", c.Sure("A", true), true); Is("just deleted", c.Sure("A", false), false); Is("missing twice", c.Sure("A", false), true);
+        Is("another name", c.Sure("B", false), false); c.Written(); Is("written between", c.Sure("B", false), false);
+        c.CopyRun("A", nat(2, 1), refuse, out done); Is("deleted, but copied", c.Sure("A", false), true);
+
+        // no copy made, no copy promised
+        c = Failed(1); Is("lost now", c.Lost, 1); c.Copied("A", true, 1, 11); Is("has a copy", c.HasCopy, true); c.Sure("N", false); c.Sure("N", false); c.Copied("N", true, 2, 11); Is("no old save, no copy", c.HasCopy, false);
+        Is("text: name", C.AskText(1, "Ann Lee", true).Contains("one neighborhood Sim (Ann Lee)"), true); Is("text: name unreadable", C.AskText(2, "Ann Lee, ?", true).Contains("Ann"), false);
+        Is("text: copy", C.AskText(1, "", true).Contains("backup copy"), true); Is("text: no copy", C.AskText(1, "", false).Contains("backup"), false);
+
+        // the clear
+        List<string> did = new List<string>();
+        C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };
+        Is("changed to household", c.Clear(7, Player, Free, kill, i => false, finish, i => true), "household");
+        Is("scope throws now", c.Clear(7, Unknown, Free, kill, i => false, finish, i => true), "household");
+        Is("pregnant now", c.Clear(7, Npc, i => "pregnant", kill, i => false, finish, i => true), "pregnant");
+        // the scope changes between the decision (Blocked) and the call: household or selected is the same answer
+        int scope = C.kNpc; C.ScopeFn now = i => scope;
+        Is("decision", c.Blocked(7, C.kMakeFailed, now, Free), null); scope = C.kPlayer; Is("household since the decision", c.Clear(7, now, Free, kill, i => false, finish, i => true), "household");
+        Is("kill not found", c.Clear(7, Npc, Free, null, i => false, finish, i => true), "kill not found");
+        Is("nothing touched", did.Count, 0); Is("not broken", c.Broken, null);
+        Is("cleared", c.Clear(7, Npc, Free, kill, i => false, finish, i => true), null); Is("kill only", string.Join(",", did.ToArray()), "kill"); Is("count gone", c.Fails(7), 0);
+        did.Clear(); Is("early return", c.Clear(7, Npc, Free, kill, i => true, finish, i => true), null); Is("finished", string.Join(",", did.ToArray()), "kill,finish");
+
+        // several: all are checked before the first kill
+        ulong[] two = { 7, 8 }; List<ulong> gone = new List<ulong>(); C.Check one = i => { gone.Add(i); return true; };
+        Is("second blocked", C.ClearAll(two, Npc, i => i == 8 ? "home or last spot is out" : null, one), "home or last spot is out"); Is("second household", C.ClearAll(two, i => i == 8 ? C.kPlayer : C.kNpc, Free, one), "household");
+        Is("second check throws", C.ClearAll(two, Npc, i => { if (i == 8) throw new NullReferenceException(); return null; }, one), "check threw NullReferenceException"); Is("first not killed", gone.Count, 0);
+        Is("both free", C.ClearAll(two, Npc, Free, one), null); Is("both killed", gone.Count, 2);
+        gone.Clear(); Is("first kill fails", C.ClearAll(two, Npc, Free, i => { gone.Add(i); return false; }), "stopped"); Is("no second kill", gone.Count, 1);
+
+        c = Failed(3); c.Copied("A", true, 1, 11);
+        Is("throw midway", c.Clear(7, Npc, Free, boom, i => false, finish, i => true), "kill threw NullReferenceException");
+        Is("later saves refused", c.Plan(true, true, "A", ok), C.kRefuse);
+        did.Clear(); c.Clear(8, Npc, Free, kill, i => false, finish, i => true); Is("no second clear", did.Count, 0);
+        c.Reset(true); Is("a trip keeps it", c.Broken != null, true); c.Reset(false); Is("a load ends it", c.Broken, null);
+        c = Failed(3); Is("still there", c.Clear(7, Npc, Free, kill, i => false, finish, i => false), "still there after the clear"); Is("still there = broken", c.Broken != null, true);
+        c = Failed(3); Is("finish throws", c.Clear(7, Npc, Free, kill, i => true, boom, i => true), "finish threw NullReferenceException");
+        c = Failed(3); c.Copied("A", true, 1, 11); c.Reset(false); Is("world reset: count", c.Fails(7), 0); Is("world reset: copy", c.Plan(true, true, "A", ok), C.kCopy);
+
+        Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
+        return sBad == 0 ? 0 : 1;
+    }
+}

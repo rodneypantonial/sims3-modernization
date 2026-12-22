@@ -385,6 +385,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedHomesKeepOccupied value="False" />
     <kUnloadDesimFar value="True" />
     <kDirectSimItems value="False" />
+    <kClearLostNpc value="True" />
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
     <kUnloadDesimFarWake value="True" />
