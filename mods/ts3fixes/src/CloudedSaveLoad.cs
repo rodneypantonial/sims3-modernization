@@ -565,7 +565,7 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> refs = CldSimRefs(sims, out refsKnown), scriptRefs = CldScriptRefs(out scriptKnown);
             bool future = GameUtils.IsFutureWorld(), vacantOn = CbVacantOn();
             Dictionary<ulong, bool> sp = CbSpawned();   // as the mark: without the random fruit and spawns (docs/370 §104 R2)
-            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0, warpKept = 0;
+            int added = 0, vacant = 0, empty = 0, other = 0, reclouded = 0, npcHomes = 0, warpKept = 0, noScript = 0;
             bool npcOn = ShortcutOn("cloudedsaveloadnpc") && UdOn(), gate = npcOn && UhOn();   // docs/370 §10.2 NPC homes (docs/410 S6)
             int[] why = new int[64];
             // householdtargets: a lot the household reaches (wish, opportunity, job target) loads whole at the next load: EA drops a wish
@@ -579,6 +579,7 @@ namespace Ts3Fixes
                 try
                 {
                     if (CarryStage(lot.LotId)) { added++; continue; }   // docs/1001: a carried lot keeps its load row and T0
+                    if (sSgNoScript.ContainsKey(lot.LotId)) { noScript++; continue; }   // this save holds it without its saved scripts: not listed, the next load loads it as EA does
                     CloudedCore.LotFacts f = new CloudedCore.LotFacts();
                     CldFacts(f, lot, hh, active, cam, sims, refs, refsKnown, future);
                     CldScriptFact(f, lot, scriptRefs, scriptKnown);
@@ -607,6 +608,7 @@ namespace Ts3Fixes
             for (int i = 0; i < why.Length; i++) if (why[i] > 0) mix += (mix.Length > 0 ? ", " : "") + (i == CloudedCore.kCloudable ? "not community / vacant / owned" : CloudedCore.Name(i)) + " " + why[i];
             if (hwKept > 0) mix += (mix.Length > 0 ? ", " : "") + "household target " + hwKept + (hwKnown ? "" : " (unknown)");
             if (warpKept > 0) mix += (mix.Length > 0 ? ", " : "") + "named warp " + warpKept;
+            if (noScript > 0) mix += (mix.Length > 0 ? ", " : "") + "without saved scripts " + noScript;
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;

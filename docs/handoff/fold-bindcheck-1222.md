@@ -38,15 +38,21 @@ Not verified in the game.
 The new save does not hold the lot's original data. Same answer for a later page-in and for load-now: both end in `SgNoScript` with the row kept.
 - [verified in code] The second save is let through (`SgNoScriptRefuse`, `NoScriptRefuses`), and `SgKeepWrite` calls EA's write. No code of ours puts the .nhd copy into the save: the only writer that does is `ClCarryWrite`, off in the shipped ini (`CarrySaveArmed=0`), and with it on `CarryTouched` refuses a lot with live objects.
 - So EA writes the live lot: its objects are there, the refused saved script is not. [inferred] For that object EA writes the script that holds its id now, or -1 / -1 without one.
-- [verified in code] The lot can also be listed as a normal deferred lot of the new save: `CslStage` does not look at `sSgNoScript`. The next load then takes the partial lot as whole. The kept row itself is session only and is not written (`ClManifestWrite` skips it).
+- Fixed: the lot was listed as a normal deferred lot of the new save, so the next load took the partial lot as whole. `CslStage` now leaves out every `sSgNoScript` lot (log: `without saved scripts N`). A carried lot stays listed: its record is the original one. A lot that is not listed is not deferred: the next load loads it whole, as EA does (the same path as re-clouded and household-target lots). This does not bring the lost scripts back. The kept row itself is session only and is not written (`ClManifestWrite` skips it).
 - The original stays only in the full copy `<name>.sims3.keep-<time>` made before the first such write (`SwKeepCopy`).
-- Gap: the copy is made once per lot, not per save name. Save As to a new name copies nothing (result 2) but marks the lot as copied, so a later Save As over the original name replaces it with no copy.
+- Gap, OPEN, not fixed: a Save As over another existing save replaces it without a copy. Tracking the copy per save name does not close it:
+  - [verified, decompiled script] `OptionsModel.SaveGameSynchronous` calls `GameUtils.DeleteSaveFile(name)` right after the player's yes, before `LoadSaveManager.SaveGame`. `LiveModeState` (forced save of a town move) and `PassportWizardModel` do the same.
+  - `SwKeepCopy` runs in the info step of `SaveGame`. The old save is gone by then, so it answers 2 (no old save of that name), with or without a mark for the lot. [inferred] The native delete removes the folder; its code was not read.
+  - A save without that dialog goes to the name in use, so a mark per name only adds copies of saves that are partial already.
+  - A fix has to copy before the delete: hook those three `DeleteSaveFile` calls (not the delete button of the main menu, `MainMenu`), and when `sSgNoScript` or `sSgShort` has a lot, copy `<name>.sims3` first. It needs a native call that copies a save by name, and a decision on what happens when that copy fails (skip the delete, or go on with a warning).
 - A trip or a town move is never refused; it writes the live lot too.
 
-Options, not chosen here: (1) keep this rule and close the Save As gap; (2) refuse every save until the world is loaded again, which changes how often a save is refused; (3) write the original record through the carry writer: no refusal, but changes made on the lot since the load are lost, and that writer is not proven in the game.
+Options, not chosen here: (1) keep this rule and close the Save As gap (copy before EA's delete, see above); (2) refuse every save until the world is loaded again, which changes how often a save is refused; (3) write the original record through the carry writer: no refusal, but changes made on the lot since the load are lost, and that writer is not proven in the game.
 
 ## Checks
 Page-in fix: ts3fixes compiled with `build-fixes.ts` (TS3_REF_DIR set to the main checkout), `bornensure/native-check.ts` (native selftest build, --clouded, one-call, export and sliced begin), `saveguard/run.ts` and `hook-sites --check`. The sliced last step is covered only through the shared `ClPageInEnd`, not by a whole sliced load. `cslreader` and `recloud` were not run: both run their own mutants, which are waived until 12-25.
+
+Left out of the list: `saveguard/run.ts` has a source shape check that fails without the fix; `CslStage` itself runs in no offline test.
 
 Earlier items:
 Native selftest-only build with all five items: ok. `hook-sites --check`: exit 0. The commits were split afterwards, so the states between them were not built. Not run: full selftest, gate, mutants, game. No counter used, no build registered.
