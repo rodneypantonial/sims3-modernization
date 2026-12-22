@@ -1,6 +1,6 @@
 # fhalarm-v035-body-1223: continue here (SaveHook_v035 fix, 2026-12-23)
 
-Stopped on the context limit after step 1. **Nothing compiled, no lane merged, no package built.** The older text below still gives the lanes, SHAs and slot rules; its lane HEADs are unchanged.
+**Compiled against EA 1.69 on 2026-12-23: `_kept-sums.mjs` exit 0, `_v034` 14 of 14, `_v035` 19 of 19 (SaveHook_v035 0xcf61b3bd, SimHook_v035 0x7c4d439a). recloud: 294 checks and the mutants ran; hookbodies PASS.** Step 1 is done; step 3 state: see the lane handoffs. The older text below still gives the lanes, SHAs and slot rules; its lane HEADs are unchanged.
 
 - Done on this branch: `RecloudSavePageIn` (int) is now `RecloudSavePageInCount` (CloudedRecloud.cs, CloudedSaveBarrier.cs, selftests recloud, savebarrier, savekept). A new empty `static void RecloudSavePageIn()` is called by `SaveHook_v035` only; the save barrier inside SaveOrig does the page-in.
 - The int version came with 505afeb0b (2026-12-11), the kept body with 821a7ebdf (2026-12-16).
