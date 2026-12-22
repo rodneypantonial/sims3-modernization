@@ -32,7 +32,18 @@ Only deferred rows (source: the save's .nhd copy) bind in native. Page rows and 
 - `ClExportPageIn` returns -24 instead of 0. Its caller has no managed step; the next managed page-in of the lot, also the save's retry, gets -24 and reaches `SgNoScript`.
 - A deferred page-in without a reader binds nothing, so it now ends in -24 too. Before, its row ended and `CslBlindIn` marked it; both end in `SgNoScript`.
 
-Not verified in the game. Not traced: what a later save (after the refusal and the full copy) writes for the kept row; load-now has the same question.
+Not verified in the game.
+
+## What a save after the one refusal writes (traced in code, OPEN: needs a decision)
+The new save does not hold the lot's original data. Same answer for a later page-in and for load-now: both end in `SgNoScript` with the row kept.
+- [verified in code] The second save is let through (`SgNoScriptRefuse`, `NoScriptRefuses`), and `SgKeepWrite` calls EA's write. No code of ours puts the .nhd copy into the save: the only writer that does is `ClCarryWrite`, off in the shipped ini (`CarrySaveArmed=0`), and with it on `CarryTouched` refuses a lot with live objects.
+- So EA writes the live lot: its objects are there, the refused saved script is not. [inferred] For that object EA writes the script that holds its id now, or -1 / -1 without one.
+- [verified in code] The lot can also be listed as a normal deferred lot of the new save: `CslStage` does not look at `sSgNoScript`. The next load then takes the partial lot as whole. The kept row itself is session only and is not written (`ClManifestWrite` skips it).
+- The original stays only in the full copy `<name>.sims3.keep-<time>` made before the first such write (`SwKeepCopy`).
+- Gap: the copy is made once per lot, not per save name. Save As to a new name copies nothing (result 2) but marks the lot as copied, so a later Save As over the original name replaces it with no copy.
+- A trip or a town move is never refused; it writes the live lot too.
+
+Options, not chosen here: (1) keep this rule and close the Save As gap; (2) refuse every save until the world is loaded again, which changes how often a save is refused; (3) write the original record through the carry writer: no refusal, but changes made on the lot since the load are lost, and that writer is not proven in the game.
 
 ## Checks
 Page-in fix: ts3fixes compiled with `build-fixes.ts` (TS3_REF_DIR set to the main checkout), `bornensure/native-check.ts` (native selftest build, --clouded, one-call, export and sliced begin), `saveguard/run.ts` and `hook-sites --check`. The sliced last step is covered only through the shared `ClPageInEnd`, not by a whole sliced load. `cslreader` and `recloud` were not run: both run their own mutants, which are waived until 12-25.
