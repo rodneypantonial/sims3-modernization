@@ -1,6 +1,8 @@
 # Handoff: gnome state difference on re-cloud (hhaway mv), 2026-12-22
 
-Branch `bugfix/cl-gnome-state-1222` from 799ebf9a3f. NOT BUILT, NOT RUN in game.
+Branch `bugfix/cl-gnome-state-1222` from 799ebf9a3f. Built and run in game: chain `gnome-mv-1222`, job `mv-hh-sweep-rc1219d2`, 2026-12-22: PASS on 9 lots, 1 skipped (a household lives there); lot 0x08F3004CBB58CD90 now reads `state=equal`.
+The fix makes the check ignore the random pose fields (`mCanKick`, `mCurrentModelName`) of magic gnomes; it does not restore the pose, so a gnome may stand in another pose after a re-cloud. Not covered: saving while clouded, reload from disk, household lots.
+Result table: docs/data/results/2026-12-22-queue-clouded-sweep-mv-gnome-1222.md. The sections below are the history of the lane.
 
 ## Finding
 - [verified, log] Job mv of `clouded-sweep-venues-hhaway-rerun2-1220`, lot 0x08F3004CBB58CD90, `recloud in` line in its ts3native.log:
