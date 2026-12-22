@@ -63,7 +63,44 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+
+        // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
+        static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
+        sealed class DsWatched { public Sim S; public int Left; }
+        static readonly Dictionary<SimDescription, DsWatched> sDsWatch = new Dictionary<SimDescription, DsWatched>();   // good bodies a late Dispose can still unlink
+        const int kDsWatch = 60;   // DsWatchTick calls outside a save (one a frame); the Dispose comes with the game's next tick
+        // lets EA's queued Disposes run. In a nested native-to-managed call a sleep aborts the game, so there it does nothing (docs/18)
+        static void DsWait() { try { if (CanYield()) Simulator.Sleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
+        static bool DsRelink(SimDescription d, Sim s)
+        {
+            if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
+            d.CreatedSim = s;
+            ShortcutLog("desimsave: linked again after a late cleanup sim=" + DsName(d));
+            return true;
+        }
+        static bool DsBuild(SimDescription d, string what, UD.SaveBuilds.Act build)
+        {
+            Sim made = null;
+            return sDsBuilds.Build(delegate
+            {
+                sNoYield++;
+                try { build(); }
+                catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
+                finally { sNoYield--; }
+                if (!DsHasSim(d)) return false;
+                made = d.CreatedSim;
+                return true;
+            }, DsWait, delegate { return DsHasSim(d); }, delegate { return DsRelink(d, made); }, delegate { sDsWatch[d] = new DsWatched { S = made, Left = kDsWatch }; });
+        }
+        // once a frame, before DsResumeTick reads the links, and right before the write. The frames of a save do not count
+        static void DsWatchTick(bool count)
+        {
+            if (sDsWatch.Count == 0) return;
+            foreach (KeyValuePair<SimDescription, DsWatched> e in new List<KeyValuePair<SimDescription, DsWatched>>(sDsWatch))
+                try { DsRelink(e.Key, e.Value.S); if (count && --e.Value.Left <= 0) sDsWatch.Remove(e.Key); }
+                catch (Exception x) { sDsWatch.Remove(e.Key); ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
+        }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
@@ -146,11 +183,7 @@ namespace Ts3Fixes
             List<ulong> lost = UD.HouseholdMake(recs.Keys, delegate (ulong id) { return DsHhClaim(recs[id], act); }, delegate (ulong id)
             {
                 SimDescription d = recs[id].D;
-                sNoYield++;
-                try { Sim s = d.Instantiate(DsHome(d).EntryPoint()); if (s != null) s.SetObjectToReset(); }
-                catch (Exception x) { ShortcutLog("desimsave: switched-to save make threw " + x.GetType().Name); throw; }
-                finally { sNoYield--; }
-                if (!DsHasSim(d)) return;
+                if (!DsBuild(d, "switched-to", delegate { Sim s = d.Instantiate(DsHome(d).EntryPoint()); if (s != null) s.SetObjectToReset(); })) return;
                 string l = "desimsave: switched-to sim=" + d.FullName + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
             });
@@ -194,12 +227,7 @@ namespace Ts3Fixes
                 Lot home = null;
                 try { home = DsHome(d); } catch (Exception) { }
                 UD.SaveAct reset = null;
-                if (home != null) reset = delegate (ulong x)
-                {
-                    sNoYield++;
-                    try { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }
-                    finally { sNoYield--; }
-                };
+                if (home != null) reset = delegate (ulong x) { DsBuild(d, "reset", delegate { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }); };
                 int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { if (!DsMake(d, 1)) DsMake(d, 2); }, reset, copied);
                 all.Add(o);
                 if (o == UD.kHbFine) continue;
@@ -283,19 +311,12 @@ namespace Ts3Fixes
                 }
                 else if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
-                if (!noSpot)
-                {
-                    haveAt = true;
-                    real = CnReal(d, at);
-                    d.Instantiate(at);
-                }
+                haveAt = !noSpot;
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
             if (noSpot) return attempt == 2 && DsRepair(d, at, false);   // no spot: not a try (ClearNpcCore.Tried)
-            if (DsHasSim(d)) return true;
-            if (attempt == 2) { try { Simulator.Sleep(0); } catch (Exception) { } }
-            if (DsHasSim(d)) return true;
+            if (haveAt ? DsBuild(d, "try=" + attempt, delegate { real = CnReal(d, at); d.Instantiate(at); }) : DsHasSim(d)) return true;
             if (attempt == 2 && DsRepair(d, at, haveAt)) return true;   // only after the normal tries
             sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
             return false;
@@ -324,7 +345,7 @@ namespace Ts3Fixes
             if (!Instantiator.kRepairLostSim) return false;
             string what = "";
             // a leftover link to a destroyed body: EA's Instantiate hands that one back instead of building
-            if (DsDoomed(d)) try { Simulator.Sleep(0); } catch (Exception) { }
+            if (DsDoomed(d)) DsWait();
             Sim before = d.CreatedSim;
             bool stale = DsDoomed(d), cut = false;
             bool ok = ClearNpcCore.Repair(delegate
@@ -350,13 +371,12 @@ namespace Ts3Fixes
                 sNoYield++;
                 try
                 {
-                    try { d.Instantiate(at); } catch (Exception) { }
-                    if (DsHasSim(d)) return true;
+                    if (DsBuild(d, "repair", delegate { d.Instantiate(at); })) return true;
                     // EA destroys the new Sim when the visible outfit is invalid: build in another valid one. The description is not changed
                     foreach (ResourceKey key in DsOtherOutfits(d))
                     {
-                        try { d.Instantiate(at, key); } catch (Exception) { }
-                        if (!DsHasSim(d)) continue;
+                        ResourceKey k = key;
+                        if (!DsBuild(d, "repair outfit", delegate { d.Instantiate(at, k); })) continue;
                         what += " outfit";
                         return true;
                     }
@@ -398,6 +418,7 @@ namespace Ts3Fixes
         static string DsBeforeSave(bool travel, string kind)
         {
             sDsResume.Clear();
+            sDsBuilds.Late = false;
             sCnCopy = sCnAsk = sCnOver = false;
             sHhbNames = ""; sHhbCopy = sCnSureAsked = false;
             sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
@@ -407,7 +428,8 @@ namespace Ts3Fixes
             sDvFading.Clear();
             int placeholders = 0;
             // FS-16 placeholders (no clouding take): EA's own Rematerialize. EA's travel paths reach this with no other flush
-            try { if (sFt4.Count > 0) { Ft4DropHomeLost(); placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); } } catch (Exception) { sFt4.Errors++; }   // G3 first: no body for an evicted household
+            try { if (sFt4.Count > 0) { Ft4DropHomeLost(); placeholders = sFt4.Flush(sFt4Ops, true, sUhNoPh); } } catch (Exception) { sFt4.Errors++; sDsBuilds.Late = true; }   // G3 first: no body for an evicted household
+            if (placeholders > 0) sDsBuilds.Late = true;   // the flush can leave a failed build
             // a fade still in flight: its destroy alarm is in the write (EA: AlwaysPersisted) and would remove the Sim after the load
             foreach (KeyValuePair<ulong, DsRec> e in new Dictionary<ulong, DsRec>(sDs))
                 try
@@ -424,7 +446,7 @@ namespace Ts3Fixes
             try { DsHouseholdSave(false, ref names); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
-                try { Simulator.Sleep(0); } catch (Exception) { break; }
+                try { if (!CanYield()) break; Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
@@ -516,6 +538,7 @@ namespace Ts3Fixes
         // once a frame (UdTick), after a game save: the NPCs made for it go far again if unseen; the home stays out
         static void DsResumeTick()
         {
+            DsWatchTick(!sSaveBarrier && !SaveInProgress() && GameStates.IsLiveState);   // before the queue below compares the links
             if (sDsResume.Count == 0 || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState) return;
             List<KeyValuePair<ulong, DsRec>> l = new List<KeyValuePair<ulong, DsRec>>(sDsResume);
             sDsResume.Clear();

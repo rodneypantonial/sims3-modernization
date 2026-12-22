@@ -169,6 +169,29 @@ static class UnloadDesimTest
         Eq(4, sc.Held, "save: held (4 once, household not)"); Eq(3, sc.Made, "save: made"); Eq(1, sc.Refused, "save: refused"); Eq(1, sc.Left, "save: read back");
         Eq(true, has.ContainsKey(2), "save: second group made, on the retry"); Eq(false, tried.Contains(3), "save: household never touched"); Eq(3, tries5, "save: three tries");
         Eq(1, sc.Skip[UnloadDesimCore.kRsScope], "save: household counted as scope");
+        foreach (bool sleeps in new[] { true, false })
+        {
+            // one description, as in the game: link 0 = none, n = body n. A failed body is disposed at the next tick and clears the link, whatever it is by then
+            string w = sleeps ? "" : " (no wait possible)";
+            int link = 0, body = 0, waits = 0, watched = 0, newest = 0; bool breaks = false, waiting = false, alive = true;
+            Action tick = delegate { if (waiting) { waiting = false; link = 0; } };
+            UnloadDesimCore.SaveBuilds b = new UnloadDesimCore.SaveBuilds();
+            Func<bool> build = delegate
+            {
+                return b.Build(delegate { body++; if (breaks) { waiting = true; return false; } link = newest = body; return true; }, delegate { waits++; if (sleeps) tick(); },
+                    delegate { return link != 0; }, delegate { if (!alive) return false; link = newest; return true; }, delegate { watched = newest; });
+            };
+            Eq(true, build(), "save build: good" + w); Eq(0, waits + watched, "save build: a good one costs no wait" + w);
+            link = 0; breaks = true;
+            Eq(false, build(), "save build: failed" + w); Eq(1, waits, "save build: a failed one is waited for" + w); Eq(!sleeps, waiting, "save build: its Dispose" + w);
+            breaks = false;
+            Eq(true, build(), "save build: the next one" + w); Eq(3, link, "save build: linked to the good body" + w); Eq(3, watched, "save build: and watched" + w); Eq(2, waits, "save build: waited again" + w);
+            // the Dispose of an earlier build comes during the wait
+            link = 0; waiting = true;
+            Eq(true, build(), "save build: late cleanup" + w); Eq(4, link, "save build: linked again" + w); Eq(4, watched, "save build: the watch has the new body" + w);
+            link = 0; waiting = true; alive = false;
+            Eq(!sleeps, build(), "save build: the good body died too" + w);
+        }
         {
         // S2: a removed Sim that cannot be read is never made and never skipped; one that reads again on the read-back is judged by that
         int reads = 0; bool madeIt = false;

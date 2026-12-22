@@ -240,7 +240,7 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name + ": " + x.Message); return !sSgOff; }   // run again (capped); the write's refusal decides
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
-                    delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
+                    delegate { DsWatchTick(false); ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
                     delegate { return DvRecheck(travel || sSgMove || kind == CloudedSaveGuardCore.kHold) ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
                     delegate
                     {

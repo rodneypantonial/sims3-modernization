@@ -241,6 +241,32 @@ namespace Ts3Fixes
             n.Left = n.Lost.Count;
             return n;
         }
+        // one build of a Sim for the save. A body that failed in its build is disposed later by EA, and that Dispose clears the
+        // description's link, by then the link to the next, good body. So after a failure it is waited for, and a good body made while one
+        // may still wait is watched (watch), waited for once and linked again. Where no wait is possible, the watch links it again
+        public sealed class SaveBuilds
+        {
+            public delegate bool Ask();
+            public delegate void Act();
+            public bool Late;   // a build failed in this save: its Dispose may still wait
+            // mutant: ["a failed build is not remembered","Late = true;   // failed",";"]
+            // mutant: ["a failed build is not waited for","wait(); return linked();   // failed","return linked();"]
+            // mutant: ["a good body is not watched","watch(); wait();   // good","wait();"]
+            // mutant: ["a good body is not waited for","watch(); wait();   // good","watch();"]
+            // mutant: ["a cleared link stays cleared","return linked() || relink();","return linked();"]
+            // mutant: ["every build costs a wait","if (!Late) return true;",""]
+            public bool Build(Ask build, Act wait, Ask linked, Ask relink, Act watch)
+            {
+                if (!build())
+                {
+                    Late = true;   // failed
+                    wait(); return linked();   // failed
+                }
+                if (!Late) return true;
+                watch(); wait();   // good
+                return linked() || relink();
+            }
+        }
         // a save step threw: go on only when nothing of ours could be missing from the file
         // mutant: ["a thrown save step goes on with our Sims out","return claims == 0 && far == 0 && takes == 0 && armed == 0;","return true;"]
         // mutant: ["a thrown save step ignores an armed direct save"," && armed == 0;",";"]
