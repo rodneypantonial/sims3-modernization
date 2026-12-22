@@ -133,6 +133,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farsurface/run.ts': CSC,
   'tools/selftest/farreplay/run.ts': CSC,
   'tools/selftest/autoffload/run.ts': CSC,
+  'tools/selftest/costlines/run.ts': CSC,
 'tools/selftest/autshadow/run.ts': CSC,
 'tools/selftest/clearnpc/run.ts': CSC,
 'tools/selftest/tokenprune/run.ts': CSC,
