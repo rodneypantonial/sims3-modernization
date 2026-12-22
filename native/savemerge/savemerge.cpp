@@ -5,7 +5,8 @@
 //   lot <hex id> npc <page path>  any word but "npc" refuses the whole job (household, selected and unknown-scope lots)
 //   map <page record> <save record>   for the lot above: a token record of its page = this live record of the save
 //   end
-// All memory is one 8 MB arena; the save's script state (OBJS) is streamed, never whole. Format facts: docs/handoff/save-merge-core-1211.md.
+// All memory is one 8 MB arena; the save's script state (OBJS) is streamed, never whole, and its record offset table goes to a spill
+// file <out>.offs that the system deletes when it is closed. Format facts: docs/handoff/save-merge-core-1211.md.
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -133,7 +134,7 @@ struct Rd {  // bounds-checked reader of a table
         for (int i = 0; i < n; i++) { const u8* s = p; type(0, depth + 1); if (c && i < 2) c->a[i] = s, c->an[i] = (u32)(p - s); }
     }
 };
-struct Objs { u32 nc, n, ct, off, kt, nk, size; const u8 *offs, *keys; Cls* c; };
+struct Objs { u32 nc, n, ct, off, kt, nk, size; const u8 *offs, *cls, *keys; Cls* c; };  // offs: null for the save (spilled, Merge::saveOff)
 bool is(const Cls& c, const char* s) { return c.nmN == strlen(s) && !memcmp(c.nm, s, c.nmN); }
 
 void objsHead(const u8* h, u32 size, Objs& S) {
@@ -141,11 +142,11 @@ void objsHead(const u8* h, u32 size, Objs& S) {
     S.nc = rd(h + 8); S.n = rd(h + 12); S.ct = rd(h + 16); S.off = rd(h + 20); S.kt = rd(h + 24); S.size = size;
     if (S.off < 28 || S.off > size || S.n > (size - S.off) / 4 || S.ct != S.off + 4 * S.n || S.kt < S.ct || S.kt > size - 4 || S.nc > size) REFUSE("OBJS table positions");
 }
-// tail = bytes from the offset table to the end
-void objsTables(const u8* tail, Objs& S, Arena& A) {
-    S.offs = tail; const u8* kt = tail + (S.kt - S.off); S.nk = rd(kt); S.keys = kt + 4;
+// offs = the offset table (null: the caller checks it as it streams by), ct = bytes from the class table to the end
+void objsTables(const u8* offs, const u8* ct, Objs& S, Arena& A) {
+    S.offs = offs; S.cls = ct; const u8* kt = ct + (S.kt - S.ct); S.nk = rd(kt); S.keys = kt + 4;
     if ((u64)S.kt + 4 + (u64)S.nk * 16 != S.size) REFUSE("key table size");
-    S.c = A.of<Cls>(S.nc); Rd r = {tail + 4 * S.n, kt};
+    S.c = A.of<Cls>(S.nc); Rd r = {ct, kt};
     for (u32 i = 0; i < S.nc; i++) {
         Cls& c = S.c[i]; memset(&c, 0, sizeof c); c.map = -1; c.t = r.p; r.type(&c, 0); c.f = r.p;
         u32 nf = r.vu(); c.nf = nf == 127 ? -1 : (int)nf;
@@ -153,35 +154,36 @@ void objsTables(const u8* tail, Objs& S, Arena& A) {
         c.end = r.p;
     }
     if (r.p != kt) REFUSE("class table size");
-    for (u32 i = 0; i < S.n; i++) { u32 a = rd(tail + 4 * i), b = i + 1 < S.n ? rd(tail + 4 * i + 4) : S.off; if (a < 28 || a >= b || b > S.off) REFUSE("record table"); }
+    if (offs) for (u32 i = 0; i < S.n; i++) { u32 a = rd(offs + 4 * i), b = i + 1 < S.n ? rd(offs + 4 * i + 4) : S.off; if (a < 28 || a >= b || b > S.off) REFUSE("record table"); }
 }
 
 // ---- job
 struct Map { u32 page, save; };
-struct Lot { u64 id; wchar_t* page; Map* m; u32 nm, firstNew, kept; u32 cand[1]; int nc; u8 got[1][13]; int group; };
+struct Lot { u64 id; wchar_t* page; Map* m; u32 nm, firstNew, kept; u32 cand[1], candAt[1]; int nc; u8 got[1][13]; int group; };
 struct Add { u32 at, tn, len; };
 
 struct Merge {
-    Arena A; File in; HANDLE out; u64 wpos; u8 *wb, *ib, *ring; u32 wn; volatile long* cancel;
+    Arena A; File in; HANDLE out, sp; u64 wpos; u8 *wb, *ib, *ring, *sb; u32 wn, sbN, spFirst, spCount; volatile long* cancel;
     wchar_t *work, *outPath; bool made;
     Lot* lots; u32 nLots;
     Pkg base; Objs B; Entry* ix; u32 nIx; u32 objsAt;
     u32* newOff; u32 nNew; u8* newCls; u32 newClsN; Add* add; u32 nAdd; u8* newKeys; u32 nNewKeys;
     u8* rec;
     int tscRec; u32 tscAt, tscGot; u8* tscBuf; int saveFree;  // the save's TaskStateCollection: record, body start, first bytes; first free entry
-    Merge() : out(INVALID_HANDLE_VALUE), wpos(0), wn(0), outPath(0), made(false), nLots(0), nIx(0), nNew(0), newClsN(0), nAdd(0), nNewKeys(0), tscRec(-1), tscAt(0), tscGot(0), tscBuf(0), saveFree(-1) {}
-    ~Merge() { if (out != INVALID_HANDLE_VALUE) CloseHandle(out); }
+    Merge() : out(INVALID_HANDLE_VALUE), sp(INVALID_HANDLE_VALUE), wpos(0), sb(0), wn(0), sbN(0), spFirst(0), spCount(0), outPath(0), made(false), nLots(0), nIx(0), nNew(0), newClsN(0), nAdd(0), nNewKeys(0), tscRec(-1), tscAt(0), tscGot(0), tscBuf(0), saveFree(-1) {}
+    ~Merge() { if (out != INVALID_HANDLE_VALUE) CloseHandle(out); if (sp != INVALID_HANDLE_VALUE) CloseHandle(sp); }
     Merge(const Merge&) = delete; Merge& operator=(const Merge&) = delete;
     void poll() { if (cancel && *cancel) FAILED_("cancelled"); }
 
     // -- output
-    void writeNow(const u8* p, u32 n) {
+    void writeTo(HANDLE h, const u8* p, u32 n) {  // the test hooks count the spill's bytes too
 #ifdef SAVEMERGE_TEST
         if (g_smWriteBudget >= 0) { if (n > g_smWriteBudget) FAILED_("write: disk full (test)"); g_smWriteBudget -= n; }
         if (g_smKillAt >= 0 && (g_smKillAt -= n) < 0) TerminateProcess(GetCurrentProcess(), 77);
 #endif
-        DWORD got = 0; if (!WriteFile(out, p, n, &got, 0) || got != n) FAILED_("write: error %lu", GetLastError());
+        DWORD got = 0; if (!WriteFile(h, p, n, &got, 0) || got != n) FAILED_("write: error %lu", GetLastError());
     }
+    void writeNow(const u8* p, u32 n) { writeTo(out, p, n); }
     void flush() { if (wn) writeNow(wb, wn); wn = 0; }
     void put(const void* q, u32 n) {
         const u8* p = (const u8*)q;
@@ -191,6 +193,25 @@ struct Merge {
     }
     void seek(u64 at) { LARGE_INTEGER z; z.QuadPart = (LONGLONG)at; if (!SetFilePointerEx(out, z, 0, FILE_BEGIN)) FAILED_("seek: error %lu", GetLastError()); }
     void putAt(u32 at, const u8* p, u32 n) { flush(); seek(at); writeNow(p, n); seek(wpos); }
+    // -- the save's record offset table (4 bytes a record: 4 MB at 1M records) is never held. It goes to <out>.offs as it streams by,
+    // a file the system deletes when its handle closes (also when the writer is killed), and comes back through one 64 KB window.
+    void spillOpen() {
+        size_t n = wcslen(outPath); wchar_t* p = A.of<wchar_t>(n + 6); memcpy(p, outPath, 2 * n); memcpy(p + n, L".offs", 12);
+        sp = CreateFileW(p, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, 0);
+        if (sp == INVALID_HANDLE_VALUE) FAILED_("create the spill: error %lu", GetLastError());
+    }
+    void spillPut(const u8* p, u32 n) {
+        while (n) { u32 k = IO - sbN; if (k > n) k = n; memcpy(sb + sbN, p, k); sbN += k; p += k; n -= k; if (sbN == IO) { poll(); writeTo(sp, sb, IO); sbN = 0; } }
+    }
+    void spillEnd() { if (sbN) writeTo(sp, sb, sbN); sbN = 0; spCount = 0; }
+    void spillRead(u64 at, u8* p, u32 n) {
+        OVERLAPPED o = {}; o.Offset = (DWORD)at; o.OffsetHigh = (DWORD)(at >> 32); DWORD got = 0;
+        if (!ReadFile(sp, p, n, &got, &o) || got != n) FAILED_("read the spill: error %lu", GetLastError());
+    }
+    u32 saveOff(u32 i) {  // offset of the save's record i < B.n; fast when read in order
+        if (i - spFirst >= spCount) { u32 k = B.n - i < IO / 4 ? B.n - i : IO / 4; spillRead(4ull * i, sb, 4 * k); spFirst = i; spCount = k; }
+        return rd(sb + 4 * (i - spFirst));
+    }
     void addIndex(u32 type, u32 group, u64 inst, u32 at, u32 n) { ix[nIx++] = {type, group, (u32)(inst >> 32), (u32)inst, at, n | 0x80000000, n, 0x10000}; }
 
     // -- one resource, unpacked, through `s` in pieces of at most 64 KB
@@ -422,7 +443,7 @@ struct Reloc {
 // Loads the page's script state and numbers its records: a token gets its live record, a kept record the next free number.
 u8* Merge::page(Lot& L, File& f, Pkg& k, Objs& S, int*& newRec) {
     Page pg = pageOpen(f, A, L, k); u8* b = load(f, *pg.objs);
-    objsHead(b, pg.objs->mem, S); objsTables(b + S.off, S, A);
+    objsHead(b, pg.objs->mem, S); objsTables(b + S.off, b + S.ct, S, A);
     newRec = A.of<int>(S.n); u32 next = L.firstNew;
     for (u32 i = 0; i < S.n; i++) {
         u32 a = rd(S.offs + 4 * i); newRec[i] = -1;
@@ -564,13 +585,22 @@ void Merge::lotRecord(Lot& L) {
 }
 
 // ---- the save's side
-struct TailSink : Sink {  // the header, then everything from the offset table on
-    Arena& A; Objs& S; u32 size, at; u8* tail;
-    TailSink(Arena& a, Objs& s, u32 n) : A(a), S(s), size(n), at(0), tail(0) {}
+struct TailSink : Sink {  // the header; the offset table to the spill, checked as it passes; the class and key tables kept
+    Merge& M; Objs& S; u32 size, at, ri, prev; u8 part[4], *tail;
+    TailSink(Merge& m, Objs& s, u32 n) : M(m), S(s), size(n), at(0), ri(0), prev(0), tail(0) {}
     TailSink& operator=(const TailSink&) = delete;
     void put(const u8* p, u32 n) override {
-        if (!at) { if (n < 28) REFUSE("OBJS too short"); objsHead(p, size, S); tail = A.get(size - S.off); }
-        u32 e = at + n, s = at > S.off ? at : S.off; if (e > s) memcpy(tail + (s - S.off), p + (s - at), e - s);
+        if (!at) { if (n < 28) REFUSE("OBJS too short"); objsHead(p, size, S); tail = M.A.get(size - S.ct); }
+        u32 e = at + n, s = at > S.off ? at : S.off, t = e < S.ct ? e : S.ct;
+        if (s < t) {
+            M.spillPut(p + (s - at), t - s);
+            for (u32 x = s; x < t; x++) {
+                u32 j = (x - S.off) & 3; part[j] = p[x - at]; if (j < 3) continue;
+                u32 a = rd(part); if (a < 28 || (ri && a <= prev)) REFUSE("record table");  // every record after the header, in order
+                prev = a; ri++;
+            }
+        }
+        s = at > S.ct ? at : S.ct; if (e > s) memcpy(tail + (s - S.ct), p + (s - at), e - s);
         at = e;
     }
 };
@@ -581,15 +611,15 @@ struct CopySink : Sink {  // records straight to the output; keeps the first byt
     void put(const u8* p, u32 n) override {
         u32 e = at + n, s = at > 28 ? at : 28, t = e < M.B.off ? e : M.B.off; if (s < t) M.put(p + (s - at), t - s);
         for (u32 i = 0; i < M.nLots; i++) for (int j = 0; j < M.lots[i].nc; j++) {
-            u32 a = rd(M.B.offs + 4 * M.lots[i].cand[j]); for (u32 x = 0; x < 13; x++) if (a + x >= at && a + x < e) M.lots[i].got[j][x] = p[a + x - at];
+            u32 a = M.lots[i].candAt[j]; for (u32 x = 0; x < 13; x++) if (a + x >= at && a + x < e) M.lots[i].got[j][x] = p[a + x - at];
         }
         for (; ri < M.B.n; ri++) {  // tag and class of each record; a record's head may span two pieces
-            u32 a = rd(M.B.offs + 4 * ri); if (a >= e) break;
+            u32 a = M.saveOff(ri); if (a >= e) break;
             for (u32 x = 0; x < 5; x++) if (a + x >= at && a + x < e) hd[x] = p[a + x - at];
             if (a + 5 > e) break;
             if (hd[0] != Object || rd(hd + 1) != tsc) continue;
             if (M.tscRec >= 0) REFUSE("the save has two task lists");
-            M.tscRec = (int)ri; M.tscAt = a + 5; tscEnd = ri + 1 < M.B.n ? rd(M.B.offs + 4 * ri + 4) : M.B.off;
+            M.tscRec = (int)ri; M.tscAt = a + 5; tscEnd = ri + 1 < M.B.n ? M.saveOff(ri + 1) : M.B.off;
             if (tscEnd < M.tscAt) REFUSE("task list record");
             if (tscEnd - M.tscAt > TSC_CAP) tscEnd = M.tscAt + TSC_CAP;
         }
@@ -601,8 +631,9 @@ Entry* must(Entry* e, const char* what) { if (!e) REFUSE("the save has no %s", w
 
 void Merge::readBase() {
     base = readIndex(in, A); Entry* oe = must(find(base, T_OBJS, ANY, 0, true), "OBJS");
-    TailSink t(A, B, oe->mem); stream(in, *oe, t); if (!t.tail || t.at != oe->mem) REFUSE("OBJS size");
-    objsTables(t.tail, B, A);
+    spillOpen(); TailSink t(*this, B, oe->mem); stream(in, *oe, t); if (!t.tail || t.at != oe->mem) REFUSE("OBJS size");
+    if (t.ri != B.n || (B.n && t.prev >= B.off)) REFUSE("record table");
+    spillEnd(); objsTables(0, t.tail, B, A);
     for (u32 i = 0; i < nLots; i++) {
         Lot& L = lots[i];
         for (u32 j = 0; j < L.nm; j++) if (L.m[j].save >= B.n) REFUSE("map names save record %u of %u", L.m[j].save, B.n);
@@ -647,7 +678,7 @@ void Merge::readJob(const wchar_t* path) {
     size_t wl = wcslen(work); if (wcslen(outPath) != wl + 6 || wcsncmp(outPath, work, wl) || wcscmp(outPath + wl, L".merge")) REFUSE("job: out is not <work>.merge");
 }
 void Merge::run() {
-    wb = A.get(IO); ib = A.get(IO); ring = A.get(RING); rec = A.get(RECBUF);
+    wb = A.get(IO); ib = A.get(IO); ring = A.get(RING); rec = A.get(RECBUF); sb = A.get(IO);
     in.openRead(work); readBase();
     ix = A.of<Entry>(base.n + nLots);
     newOff = A.of<u32>(NEW_RECORDS); newCls = A.get(NEW_CLASS_BYTES); add = A.of<Add>(NEW_CLASSES); newKeys = A.get(16 * NEW_KEYS);
@@ -668,6 +699,7 @@ void Merge::run() {
     objsAt = (u32)wpos; put(zero, 28);
     u32 tsc = ANY; for (u32 i = 0; i < B.nc; i++) if (is(B.c[i], "ScriptCore.TaskStateCollection")) tsc = i;
     tscBuf = A.get(TSC_CAP);
+    for (u32 i = 0; i < nLots; i++) for (int j = 0; j < lots[i].nc; j++) lots[i].candAt[j] = saveOff(lots[i].cand[j]);
     Entry* oe = find(base, T_OBJS, ANY, 0, true); CopySink cs(*this, tsc); stream(in, *oe, cs);
     if (tscRec >= 0) for (u32 i = 0; saveFree < 0 && i < tscGot / 4; i++) if (taskFree(tscBuf, tscGot, i)) saveFree = (int)i;
     for (u32 i = 0; i < nLots; i++) {
@@ -681,8 +713,10 @@ void Merge::run() {
     }
     for (u32 i = 0; i < nLots; i++) records(lots[i]);
     u32 h[7] = {1280, 0, B.nc + nAdd, B.n + nNew, 0, 0, 0}, nk = B.nk + nNewKeys; memcpy(&h[1], "OBJS", 4);
-    h[5] = (u32)wpos - objsAt; put(B.offs, 4 * B.n); put(newOff, 4 * nNew);
-    h[4] = (u32)wpos - objsAt; put(B.offs + 4 * B.n, B.kt - B.ct); put(newCls, newClsN);
+    h[5] = (u32)wpos - objsAt;
+    for (u64 at = 0, left = 4ull * B.n; left;) { u32 k = left < IO ? (u32)left : IO; spillRead(at, sb, k); put(sb, k); at += k; left -= k; }
+    spCount = 0; CloseHandle(sp); sp = INVALID_HANDLE_VALUE; put(newOff, 4 * nNew);
+    h[4] = (u32)wpos - objsAt; put(B.cls, B.kt - B.ct); put(newCls, newClsN);
     h[6] = (u32)wpos - objsAt; put(&nk, 4); put(B.keys, 16 * B.nk); put(newKeys, 16 * nNewKeys);
     putAt(objsAt, (const u8*)h, 28);
     addIndex(oe->type, oe->group, instOf(*oe), objsAt, (u32)wpos - objsAt);

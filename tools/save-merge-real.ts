@@ -29,6 +29,8 @@ const tmp = file.replace(/\.nhd$/, ''), work = `${tmp}-work.nhd`, page = `${tmp}
 function run(lines: string[]) {
   rmSync(out, { force: true }); writeFileSync(jobFile, ['savemerge 1', `work ${work}`, `out ${out}`, ...lines, 'end', ''].join('\n'));
   const t = Date.now(); let s: string; try { s = execFileSync(exe, ['job', jobFile], { encoding: 'utf8', windowsHide: true }); } catch (e) { s = String((e as { stdout?: string }).stdout) + ((e as { status?: number }).status ?? 'killed'); }
+  // the writer's offset table spill (<out>.offs) is deleted by the system when the writer closes it or dies
+  if (existsSync(`${out}.offs`)) { rmSync(`${out}.offs`, { force: true }); finding('the writer left its spill file'); }
   return `${s.trim()} (${((Date.now() - t) / 1000).toFixed(1)} s)`;
 }
 let findings = 0; const finding = (s: string) => { findings++; console.log(`  FINDING ${s}`); };

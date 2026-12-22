@@ -23,7 +23,8 @@ static void save(const wstring& p, const string& s) { FILE* f; if (_wfopen_s(&f,
 static string read(const wstring& p) { FILE* f; if (_wfopen_s(&f, p.c_str(), L"rb")) return ""; string s; char b[4096]; size_t n; while ((n = fread(b, 1, 4096, f)) > 0) s.append(b, n); fclose(f); return s; }
 
 static string pack(const string& s) {  // RefPack, literals plus one short back reference form for runs
-    string o = "\x10\xFB"; o += (char)(s.size() >> 16); o += (char)(s.size() >> 8); o += (char)s.size(); size_t i = 0;
+    string o = s.size() >> 24 ? "\x90\xFB" : "\x10\xFB"; if (s.size() >> 24) o += (char)(s.size() >> 24);  // a 4-byte size from 16 MB
+    o += (char)(s.size() >> 16); o += (char)(s.size() >> 8); o += (char)s.size(); size_t i = 0;
     auto lit = [&](size_t to) { while (to - i >= 4) { size_t k = (to - i) & ~3u; if (k > 112) k = 112; o += (char)(0xE0 + k / 4 - 1); o.append(s, i, k); i += k; } };
     for (size_t j = 1; j < s.size();) {
         size_t r = 0; while (j + r < s.size() && r < 10 && s[j + r] == s[j - 1]) r++;
@@ -64,7 +65,8 @@ static string keyTable(int n) { string s("\3\0\0", 3); s += u32s(n); for (int i 
 static const unsigned O = 0x06B981ED, L = 0x4D1A5589, K = 0x05ED1226, KG = 0xF0B54D; static const unsigned long long A1 = 0x1100000001ull, A2 = 0x1100000002ull;
 static const char FOO[] = {1, 25, 9, 0}; static string key(char c) { return string(16, c); }
 
-struct Opt { unsigned long long dupId = 0; string pageClass = "Test.Bar", word = "npc", extra; const char* fooFields = FOO; bool noMap = false, twice = false, big = false, saveFull = false; unsigned stack = 2, native = 0xFFFFFFFF; };
+struct Opt { unsigned long long dupId = 0; string pageClass = "Test.Bar", word = "npc", extra; const char* fooFields = FOO; bool noMap = false, twice = false, big = false, saveFull = false; unsigned stack = 2, native = 0xFFFFFFFF;
+    unsigned records = 0, pageObjs = 0, saveObjs = 0; };  // records: filler records of the save (0 = 70, or 200,000 when big); objects without a script added to page 0's lot and to the save's lot 77 (then packed)
 static wstring job() { return dir + L"job.txt"; } static wstring work() { return dir + L"work.nhd"; } static wstring merged() { return dir + L"work.nhd.merge"; }
 static string narrow(const wstring& w) { char b[2048]; WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, 2048, 0, 0); return b; }
 static string foo(unsigned c, unsigned ref, unsigned k) { return obj(c, u32s(ref) + u32s(k) + u32s(0x55555555)); }
@@ -72,11 +74,12 @@ static string foo(unsigned c, unsigned ref, unsigned k) { return obj(c, u32s(ref
 static void fixture(const Opt& o) {
     const string G = cls("ScriptCore.ScriptObjectGroup", "", false), F = cls("Test.Foo", FOO);
     std::vector<string> recs = {foo(1, 0, 0), obj(0, u64s(A1) + u32s(0)), obj(0, u64s(A2) + u32s(0)), foo(1, 1, 1)}, bc = {G, F}, bk = {key('a'), key('b')};
-    for (int i = 0; i < (o.big ? 200000 : 70); i++) { recs.push_back(foo(1, 1, 0)); }
+    for (unsigned i = 0; i < (o.records ? o.records : o.big ? 200000u : 70u); i++) { recs.push_back(foo(1, 1, 0)); }
+    std::vector<LO> lot77 = {{0x900, "Test.Foo", 0, 0, 0}}; for (unsigned i = 0; i < o.saveObjs; i++) lot77.push_back({0x20000000ull + i, "", 0, 0, 1});
     for (int i = 0; i < 70; i++) bc.push_back(cls("Pad.C" + std::to_string(i), string("\x09")));
     recs.push_back(obj((unsigned)bc.size(), tasks({0x30, o.saveFull ? 0x30u : 0xFFFFFFFF, o.saveFull ? 0x30u : 0xFFFFFFFF}))); bc.push_back(cls("ScriptCore.TaskStateCollection", "", false));
     save(work(), package({{0x1234, 5, 6, "kept bytes", false}, {0x1234, 5, 7, string(5000, 'z') + "q", true}, {O, 0, 9, objs(recs, bc, bk), true},
-        {L, 0, A1, lotRec(1, {}), false}, {K, KG, A1, keyTable(1), false}, {L, 0, A2, lotRec(2, {}), true}, {L, 0, 0x77, lotRec(0, {{0x900, "Test.Foo", 0, 0, 0}}), false}}));
+        {L, 0, A1, lotRec(1, {}), false}, {K, KG, A1, keyTable(1), false}, {L, 0, A2, lotRec(2, {}), true}, {L, 0, 0x77, lotRec(0, lot77), o.saveObjs > 0}}));
     for (int p = 0; p < 2; p++) {
         // classes: token, Foo (the save has it as 1), a new one, an enum whose new number needs two bytes, a map, a driver handle
         string en = cls("Test.Kind", ""), map = string("\x21\0\x27", 3) + string("System.Collections.Generic.Dictionary`2").substr(0) + string("\0\x0c", 2) + "System.Int32" + string("\0\x09", 2) + "Test.Kind"; map += (char)127;
@@ -86,15 +89,19 @@ static void fixture(const Opt& o) {
         string dic = obj(5, string("\2", 1) + u32s(11) + string("\x04\x09", 2) + u32s(1) + u32s(12) + string("\x04\x09", 2) + u32s(2));
         std::vector<string> pr = {bar, token, foo(2, 2, 0), dic, obj(6, u32s(1) + u32s(o.native)), obj(7, "\2hi"), "\x18" + u32s(0), obj(0, tasks({0xFFFFFFFF, 0x40, 0xFFFFFFFF}))}, pk = {key('b')};
         pr[0].replace(pr[0].size() - 16, 4, u32s(7));
-        string lr = lotRec(0, {{o.dupId ? o.dupId : 0xA00u + p, o.pageClass, 0, 0, 0}, {0xB00u + p, "Test.Foo", 2, o.stack, 0}, {0xC00u + p, "", 0, 0, 1}, {0xD00u + p, "", 0, 0, 2}});
+        std::vector<LO> lo = {{o.dupId ? o.dupId : 0xA00u + p, o.pageClass, 0, 0, 0}, {0xB00u + p, "Test.Foo", 2, o.stack, 0}, {0xC00u + p, "", 0, 0, 1}, {0xD00u + p, "", 0, 0, 2}};
+        for (unsigned i = 0; !p && i < o.pageObjs; i++) lo.push_back({0x10000000ull + i, "", 0, 0, 1});
+        string lr = lotRec(0, lo);
         save(dir + L"page" + std::to_wstring(p), package({{O, 0, 1, objs(pr, pc, pk), p == 1}, {L, 0, p ? A2 : A1, lr, false}, {K, KG, p ? A2 : A1, keyTable(2), false}}));
     }
     auto lot = [&](int p) { char b[64]; sprintf_s(b, "lot %llX ", p ? A2 : A1); return string(b) + (p ? "npc" : o.word) + " " + narrow(dir) + "page" + (char)('0' + p) + "\r\n" + (o.noMap ? "" : "map 1 3\n"); };
     save(job(), "savemerge 1\nwork " + narrow(work()) + "\nout " + narrow(merged()) + "\n" + lot(0) + lot(1) + (o.twice ? lot(0) : "") + o.extra + "end\n");
     DeleteFileW(merged().c_str());
 }
-static int run() { return SaveMergeRun(job().c_str(), 0); }
 static bool gone() { return GetFileAttributesW(merged().c_str()) == INVALID_FILE_ATTRIBUTES; }
+static bool noSpill() { return GetFileAttributesW((merged() + L".offs").c_str()) == INVALID_FILE_ATTRIBUTES; }  // the writer's offset table spill
+static int g_spillLeft;  // runs after which the spill was still in the folder
+static int run() { int c = SaveMergeRun(job().c_str(), 0); g_spillLeft += !noSpill(); return c; }
 static void refuse(const Opt& o, const char* name, const char* why) { fixture(o); string w = read(work()); int c = run(); CHECK(c == SM_REFUSED && gone() && strstr(SaveMergeWhy(), why) && read(work()) == w, name); }
 
 // the verifier's heap: every new and delete of this process
@@ -126,12 +133,12 @@ int wmain(int n, wchar_t** a) {
     DeleteFileW(merged().c_str()); for (size_t k = 0; k < w.size(); k += 41) { save(work(), w.substr(0, k)); CHECK(run() != SM_OK && gone(), "truncated save"); } save(work(), w);
     for (size_t k = 0; k < pg.size(); k += 23) { save(dir + L"page1", pg.substr(0, k)); CHECK(run() != SM_OK && gone(), "truncated page"); } save(dir + L"page1", pg);
     for (size_t k = 0; k < good.size(); k += 199) { g_smWriteBudget = (long long)k; CHECK(run() == SM_FAILED && gone() && read(work()) == w, "disk full"); } g_smWriteBudget = -1;
-    volatile long stop = 1; CHECK(SaveMergeRun(job().c_str(), &stop) == SM_FAILED && gone(), "cancel");
+    volatile long stop = 1; CHECK(SaveMergeRun(job().c_str(), &stop) == SM_FAILED && gone() && noSpill(), "cancel");
     for (int k : {1, 500, 5000, (int)good.size() - 10}) {
         wchar_t me[MAX_PATH]; GetModuleFileNameW(0, me, MAX_PATH); wstring c = L"\"" + wstring(me) + L"\" kill " + std::to_wstring(k) + L" \"" + job() + L"\"";
         STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi; DWORD x = 0; DeleteFileW(merged().c_str());
         if (CreateProcessW(0, &c[0], 0, 0, 0, CREATE_NO_WINDOW, 0, 0, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &x); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
-        string part = read(merged()); CHECK(x == 77 && part.compare(0, 4, "DBPF") && SaveMergeVerify(job().c_str()) && read(work()) == w, "writer killed midway");
+        string part = read(merged()); CHECK(x == 77 && part.compare(0, 4, "DBPF") && SaveMergeVerify(job().c_str()) && read(work()) == w && noSpill(), "writer killed midway");
     }
     Opt o; o.word = "household"; refuse(o, "household lot", "npc"); o.word = "unknown"; refuse(o, "unknown scope", "npc");
     o = d; o.twice = true; refuse(o, "lot twice", "twice"); o = d; o.dupId = 0x900; refuse(o, "object id of another lot", "object id twice");
@@ -143,6 +150,22 @@ int wmain(int n, wchar_t** a) {
     o = d; o.big = true; fixture(o); CHECK(run() == SM_OK, "200,000 records");
     PROCESS_MEMORY_COUNTERS m; GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m);
     printf("200,000 records: writer arena %.2f MB of 8\n", SaveMergePeak() / 1048576.0); CHECK(SaveMergePeak() <= 8u << 20, "cap");
+    // Rivervue sizes (docs/handoff/save-merge-core-1212.md): 1M records (offset table 4 MB, streamed through the spill), a 2.4 MB lot
+    // record to merge and a packed lot record over 4 MB in the save (read through the verifier's windows), then a page lot over 4 MB
+    auto peaks = [&](const char* what) {
+        size_t before = g_heap; g_heapPeak = before; const char* v = SaveMergeVerify(job().c_str());
+        printf("%s: writer arena %.2f MB of 8, verifier heap %.2f MB, %s\n", what, SaveMergePeak() / 1048576.0, (g_heapPeak - before) / 1048576.0, v ? v : "verified");
+        return !v && SaveMergePeak() <= 8u << 20;
+    };
+    o = d; o.records = 1000000; o.pageObjs = 68000; o.saveObjs = 125000; fixture(o);
+    printf("1M records: page lot record %u bytes, save lot record %u bytes\n", (unsigned)lotRec(0, std::vector<LO>(68004, LO{1, "", 0, 0, 1})).size(), (unsigned)lotRec(0, std::vector<LO>(125001, LO{1, "", 0, 0, 1})).size());
+    CHECK(run() == SM_OK && peaks("1M records + 2.4 MB lot + 4.4 MB packed lot"), "1M records, lots over the old caps");
+    good = read(merged()); size_t deep = good.find(u64s(0x10000000ull + 60000));
+    CHECK(deep != string::npos, "the big lot is in the merged file");
+    if (deep != string::npos) { cut = good; cut[deep + 20] ^= 1; save(merged(), cut); CHECK(SaveMergeVerify(job().c_str()), "verifier: a byte 2 MB into a lot record"); }
+    o = d; o.pageObjs = 120000; fixture(o); CHECK(run() == SM_OK && peaks("page lot record over 4 MB"), "page lot record over 4 MB");
+    o = d; o.records = 1000000; o.pageObjs = 200000; refuse(o, "1M records + 7 MB page lot: over the 8 MB cap", "8 MB cap");
+    CHECK(!g_spillLeft, "the spill never stays in the folder");
     for (auto f : {L"job.txt", L"work.nhd", L"work.nhd.merge", L"page0", L"page1"}) DeleteFileW((dir + f).c_str());
     RemoveDirectoryW(dir.c_str()); printf("%d checks, %d FAIL\n", g_ran, g_bad); return g_bad != 0;
 }

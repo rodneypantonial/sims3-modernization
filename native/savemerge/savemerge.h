@@ -1,7 +1,8 @@
 // Offline save merge core (docs/1005 section 8). Nothing in the game calls this.
 #pragma once
 enum { SM_OK = 0, SM_REFUSED = 1, SM_FAILED = 2 };
-// Reads the job file, writes <work>.merge and nothing else; the working copy is only ever opened for reading.
+// Reads the job file, writes <work>.merge and nothing else but <work>.merge.offs, a spill of the save's record offset table that the
+// system deletes when the writer closes it or dies; the working copy is only ever opened for reading.
 // On any code but SM_OK the .merge file this run created is deleted.
 int SaveMergeRun(const wchar_t* job, volatile long* cancel);
 const char* SaveMergeVerify(const wchar_t* job);  // verify.cpp; null = the merged file is good. SaveMergeRun calls it

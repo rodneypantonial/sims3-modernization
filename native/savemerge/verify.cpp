@@ -1,6 +1,7 @@
 // Save merge verifier (docs/1005 section 8): re-reads <work>.merge against EA's working copy and the pages. Shares no code with
 // savemerge.cpp on purpose: own file access, own unpacker, own record walker, own lot record reader. Nothing is held whole except
-// the two file indexes, the merged class table and one lot record at a time.
+// the two file indexes, the merged class table, a page's script state and key table (4 MB cap each); lot records of any size are
+// read forward through 256 KB windows (Cursor).
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +42,6 @@ typedef vector<uint8_t> Bytes;
 struct Wrong { string what; };
 void check(bool ok, const char* what) { if (!ok) throw Wrong{what}; }
 uint32_t le(const uint8_t* p, int n = 4) { uint32_t v = 0; while (n--) v = v << 8 | p[n]; return v; }
-uint64_t le8(const uint8_t* p) { return (uint64_t)le(p + 4) << 32 | le(p); }
 
 struct Key { uint32_t t, g; uint64_t i; bool operator<(const Key& o) const { return t != o.t ? t < o.t : g != o.g ? g < o.g : i < o.i; } };
 struct Res { uint32_t at, len, mem; bool packed; uint32_t flags; };
@@ -110,7 +110,7 @@ struct Package {
         }
         check(total == want, "packed data length"); if (b.size() > given) to(b.data() + given, b.size() - given);
     }
-    Bytes whole(const Res& r) { check(r.mem <= 4u << 20, "a lot resource over 4 MB"); Bytes b; b.reserve(r.mem); read(r, [&](const uint8_t* p, size_t n) { b.insert(b.end(), p, p + n); }); return b; }
+    Bytes whole(const Res& r) { check(r.mem <= 4u << 20, "a page script state or key table over 4 MB"); Bytes b; b.reserve(r.mem); read(r, [&](const uint8_t* p, size_t n) { b.insert(b.end(), p, p + n); }); return b; }
     const Res& need(const Key& k, const char* what) { auto i = all.find(k); if (i == all.end()) throw Wrong{what}; return i->second; }
     Key sole(uint32_t t) { Key k = {0, 0, 0}; int n = 0; for (auto& e : all) if (e.first.t == t) k = e.first, n++; check(n == 1, "not exactly one script state"); return k; }
 };
@@ -256,48 +256,88 @@ struct State {
 };
 
 // ---- lot record, own reader (layout: docs/handoff/save-merge-core-1211.md, "Lot record layout")
+// A lot record is read forward through a window, never whole (one Rivervue lot record is over 4 MB): a byte may be read again up to
+// BACK bytes behind the furthest one read; further back is an error of this reader (never a wrong byte). Packed: own RefPack
+// decoder, one command at a time into a 256 KB ring (BACK + its 128 KB history + one command's output fit).
+struct Cursor {
+    static const uint64_t BACK = 64 << 10, RING = 256 << 10;
+    Package& P; Res r; uint64_t size, top = 0, p, e; Bytes ring; bool done = false;
+    Cursor(Package& pk, const Res& rs) : P(pk), r(rs), size(rs.mem), p(rs.at), e((uint64_t)rs.at + rs.len) {
+        if (!r.packed) return;
+        ring.resize(RING); uint8_t h = next(); check(next() == 0xFB, "packed data mark");
+        int w = h >> 7 ? 4 : 3; if (h & 1) p += w;
+        uint32_t want = 0; while (w--) want = want * 256 + next();
+        check(want == r.mem, "packed size");
+    }
+    Cursor(const Cursor&) = delete; Cursor& operator=(const Cursor&) = delete;
+    uint8_t next() { check(p < e, "packed data ends early"); return P.byte(p++); }
+    void out(uint8_t x) { check(top < size, "packed data too long"); ring[top++ % RING] = x; }
+    void step() {  // one command
+        check(!done, "packed data length"); unsigned a = next(), lit, n = 0, back = 0;
+        if (a >= 0xFC) { for (lit = a & 3; lit; lit--) out(next()); done = true; check(top == size, "packed data length"); return; }
+        if (a >= 0xE0) lit = (a - 0xDF) * 4;
+        else if (a >= 0xC0) { unsigned x = next(), y = next(), z = next(); lit = a % 4; n = (a >> 2 & 3) * 256 + z + 5; back = (a >> 4 & 1) * 65536 + x * 256 + y + 1; }
+        else if (a >= 0x80) { unsigned x = next(), y = next(); lit = x / 64; n = a % 64 + 4; back = x % 64 * 256 + y + 1; }
+        else { unsigned x = next(); lit = a % 4; n = (a >> 2 & 7) + 3; back = (a >> 5 & 3) * 256 + x + 1; }
+        for (; lit; lit--) out(next());
+        check(!n || back <= top, "packed data looks back too far");
+        for (; n; n--) out(ring[(top - back) % RING]);
+    }
+    uint8_t operator[](uint64_t i) {
+        check(i < size, "a lot record does not read");
+        if (!r.packed) { if (i >= top) top = i + 1; check(top - i <= BACK, "a lot record read back too far"); return P.byte(r.at + i); }
+        while (top <= i) step();
+        check(top - i <= BACK, "a lot record read back too far"); return ring[i % RING];
+    }
+    uint32_t u4(uint64_t i) { uint32_t v = 0; for (int k = 4; k--;) v = v << 8 | (*this)[i + k]; return v; }
+    uint32_t u2(uint64_t i) { return (uint32_t)(*this)[i + 1] << 8 | (*this)[i]; }
+    uint64_t u8(uint64_t i) { return (uint64_t)u4(i + 4) << 32 | u4(i); }
+    void finish() { if (r.packed) while (!done) step(); }  // the whole packed stream must decode to its size, read or not
+};
 const uint32_t HEAD[] = {0x54CB7EBB, 0x2954E734, 0xEE17C6AD, 0x23177498, 0x1A8FEB14, 0x2EF1E401, 0xDA6C50FD, 0x50B3D17C, 0xC807312A, 0x3FC40859, 0x461922C8, 0x3AE9A8E7, 0x22706EFA, 0x61BD317C, 0xC602CD31, 0x80D91E9E};
-size_t headOf(const Bytes& r, size_t q, size_t e) {  // end of the object head at q, 0 = none
-    if (q + 22 > e || le(&r[q + 8]) != 10) return 0;
-    uint32_t k = le(&r[q + 12]); if (!k || k > 16 || q + 22 + 4ull * k > e) return 0;
-    for (uint32_t i = 0; i < k; i++) if (std::find(std::begin(HEAD), std::end(HEAD), le(&r[q + 16 + 4 * i])) == std::end(HEAD)) return 0;
+size_t headOf(Cursor& r, size_t q, size_t e) {  // end of the object head at q, 0 = none
+    if (q + 22 > e || r.u4(q + 8) != 10) return 0;
+    uint32_t k = r.u4(q + 12); if (!k || k > 16 || q + 22 + 4ull * k > e) return 0;
+    for (uint32_t i = 0; i < k; i++) if (std::find(std::begin(HEAD), std::end(HEAD), r.u4(q + 16 + 4 * i)) == std::end(HEAD)) return 0;
     return q + 22 + 4 * k;
 }
-struct Objects { size_t group = 0, sec = 0, end = 0; vector<size_t> at; };
-Objects lotRead(const Bytes& r) {
-    size_t p = 0; auto u = [&]() { check(p + 4 <= r.size(), "a lot record does not read"); p += 4; return le(&r[p - 4]); };
+struct Objects { size_t group = 0, sec = 0, end = 0; uint32_t groupRec = 0; vector<size_t> at; };
+Objects lotRead(Cursor& r, vector<uint64_t>* ids) {  // ids: each object's id is added
+    size_t p = 0, size = (size_t)r.size; auto u = [&]() { check(p + 4 <= size, "a lot record does not read"); p += 4; return r.u4(p - 4); };
     check(u() == 20, "lot record version");
-    for (int t = 0; t < 2; t++) for (uint32_t k = u(); k; k--) { u(); uint64_t c = u(); check(c * 12 <= r.size() - p, "lot record key table"); p += (size_t)c * 12; }
-    check(p + 16 <= r.size(), "a lot record does not read"); p += 16;
+    for (int t = 0; t < 2; t++) for (uint32_t k = u(); k; k--) { u(); uint64_t c = u(); check(c * 12 <= size - p, "lot record key table"); p += (size_t)c * 12; }
+    check(p + 16 <= size, "a lot record does not read"); p += 16;
     check(!u() && !u(), "a lot record holds a script stream");
-    Objects o; o.group = p; u(); uint32_t span = u(); check(span >= 4 && span <= r.size() - p, "lot object section");
+    Objects o; o.group = p; o.groupRec = u(); uint32_t span = u(); check(span >= 4 && span <= size - p, "lot object section");
     o.end = p + span; uint32_t count = u(); o.sec = p;
-    for (size_t q = p; q < o.end; q++) if (headOf(r, q, o.end)) o.at.push_back(q);
+    for (size_t q = p; q < o.end; q++) if (headOf(r, q, o.end)) { o.at.push_back(q); if (ids) ids->push_back(r.u8(q)); }
     check(o.at.size() == count && (count ? o.at[0] == p : p == o.end), "lot object count");
-    size_t e = o.end; check(e + 4 <= r.size() && le(&r[e], 2) == 0x101, "lot shared sections");
-    uint32_t k = le(&r[e + 2], 2); e += 4;
-    while (k--) { check(e + 8 <= r.size() && le(&r[e + 4]) <= r.size() - e - 8, "lot shared section"); e += 8 + le(&r[e + 4]); }
-    check(e == r.size(), "bytes after a lot record");
+    size_t e = o.end; check(e + 4 <= size && r.u2(e) == 0x101, "lot shared sections");
+    uint32_t k = r.u2(e + 2); e += 4;
+    while (k--) { check(e + 8 <= size && r.u4(e + 4) <= size - e - 8, "lot shared section"); e += 8 + r.u4(e + 4); }
+    check(e == size, "bytes after a lot record");
     return o;
 }
-bool isName(const string& t) {
-    for (size_t i = 0; i < t.size(); i++) {
-        uint8_t c = (uint8_t)t[i]; bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+bool isName(Cursor& r, size_t at, uint32_t n) {
+    for (uint32_t i = 0; i < n; i++) {
+        uint8_t c = r[at + i]; bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
         if (!letter && !(i && ((c >= '0' && c <= '9') || c == '.' || c == '+' || c == '`'))) return false;
     }
     return true;
 }
-// the object's script part: u32 6, u32 length, class name, u8, script record, task entry. at = offset of the script record, 0 = none
-struct Script { size_t at = 0; string name; };
-Script scriptOf(const Bytes& r, size_t q, size_t to) {
-    size_t b = headOf(r, q, to); uint32_t k = le(&r[q + 12]); bool has = false; while (k--) has |= le(&r[q + 16 + 4 * k]) == 0x23177498;
+// the object's script part: u32 6, u32 length, class name, u8, script record, task entry. at = offset of the script record, 0 = none;
+// rec and task are its two numbers. A name over 4 KB is no class name here (the window): such a part reads as none, so a writer that
+// took one is caught as "does not read".
+struct Script { size_t at = 0; string name; uint32_t rec = 0, task = 0; };
+Script scriptOf(Cursor& r, size_t q, size_t to) {
+    size_t b = headOf(r, q, to); uint32_t k = r.u4(q + 12); bool has = false; while (k--) has |= r.u4(q + 16 + 4 * k) == 0x23177498;
     Script s; int hits = 0;
     if (has) for (size_t x = b; x + 17 <= to; x++) {
-        if (le(&r[x]) != 6) continue;
-        uint32_t n = le(&r[x + 4]); if (n > to - x - 17) continue;
-        string nm(r.begin() + x + 8, r.begin() + x + 8 + n);
-        if (n ? !isName(nm) : le(&r[x + 9]) != 0xFFFFFFFF || le(&r[x + 13]) != 0xFFFFFFFF) continue;
-        hits++; s.at = x + 9 + n; s.name = nm;
+        if (r.u4(x) != 6) continue;
+        uint32_t n = r.u4(x + 4); if (n > to - x - 17 || n > 4096) continue;
+        if (n ? !isName(r, x + 8, n) : r.u4(x + 9) != 0xFFFFFFFF || r.u4(x + 13) != 0xFFFFFFFF) continue;
+        hits++; s.at = x + 9 + n; s.name.clear(); for (uint32_t i = 0; i < n; i++) s.name += (char)r[x + 8 + i];
+        s.rec = r.u4(s.at); s.task = r.u4(s.at + 4);
     }
     check(hits == (has ? 1 : 0), "an object's script part does not read");
     return s;
@@ -361,7 +401,7 @@ void verify(const wchar_t* job) {
     S.classes(nc0); std::set<uint64_t> fresh; for (uint32_t i = nc0; i < S.nc; i++) fresh.insert(S.cls[i].sum);  // classes no page was seen to bring yet
     // lots: one record each, objects once in the whole save, scripts inside the appended part
     vector<uint64_t> ids; std::set<uint32_t> scripts; vector<uint32_t> first; uint32_t nextRec = n0;
-    for (auto& e : M.all) if (e.first.t == LOT) { Bytes r = M.whole(e.second); for (size_t p : lotRead(r).at) ids.push_back(le8(&r[p])); }
+    for (auto& e : M.all) if (e.first.t == LOT) { Cursor r(M, e.second); lotRead(r, &ids); r.finish(); }
     std::sort(ids.begin(), ids.end()); check(std::adjacent_find(ids.begin(), ids.end()) == ids.end(), "an object id twice");
     // the save's own task list (ScriptCore.TaskStateCollection: u32 257, count, list offset, ...; -1 = free entry)
     uint64_t st = 0, stEnd = 0;
@@ -393,27 +433,40 @@ void verify(const wchar_t* job) {
             for (uint32_t i = 0; i < Q.n; i++) if (P.byte(Q.off(i)) != 20 && moved[i]) { uint64_t want = Q.record(i); check(S.record(moved[i] - 1) == want, "a merged record differs from its page"); }
             Bytes().swap(P.held);
         }
-        // the lot record equals the page's outside the group and script numbers
-        Key lk = {LOT, 0, l.id}; Bytes r = M.whole(M.need(lk, "a job lot is missing")), q = P.whole(P.need(lk, "page lot record"));
-        check(r.size() == q.size(), "a merged lot record differs from its page");
-        Objects o = lotRead(r), op = lotRead(q); check(o.at == op.at && o.group == op.group && o.end == op.end && !o.at.empty(), "a merged lot has other objects than its page");
-        auto same4 = [&](size_t p) { for (int i = 0; i < 4; i++) q[p + i] = r[p + i]; };
-        size_t gp = o.group; uint32_t g = le(&r[gp]); check(g < n0, "a lot's script group"); uint64_t ga = (uint64_t)S.base + S.off(g);
+        // the lot record equals the page's outside the group and script numbers: three passes, each through fresh windows
+        Key lk = {LOT, 0, l.id}; const Res &mr = M.need(lk, "a job lot is missing"), &pl = P.need(lk, "page lot record");
+        check(mr.mem == pl.mem, "a merged lot record differs from its page");
+        Objects o, op;
+        { Cursor r(M, mr), q(P, pl); o = lotRead(r, nullptr); op = lotRead(q, nullptr); r.finish(); q.finish(); }
+        check(o.at == op.at && o.group == op.group && o.end == op.end && !o.at.empty(), "a merged lot has other objects than its page");
+        vector<size_t> skip;  // 4-byte fields the merge rewrote: compared by meaning here, not as bytes below
+        uint32_t g = o.groupRec; check(g < n0, "a lot's script group"); uint64_t ga = (uint64_t)S.base + S.off(g);
         check(M.byte(ga) == 16 && M.word(ga + 1) < S.nc && S.cls[M.word(ga + 1)].name == "ScriptCore.ScriptObjectGroup" && M.word(ga + 5) == (uint32_t)l.id && M.word(ga + 9) == (uint32_t)(l.id >> 32), "a lot's script group is not its own");
-        same4(gp);
-        for (size_t i = 0; i < o.at.size(); i++) {
-            size_t to = i + 1 < o.at.size() ? o.at[i + 1] : o.end; Script s = scriptOf(r, o.at[i], to), sp = scriptOf(q, o.at[i], to);
-            check(s.at == sp.at && s.name == sp.name, "an object's script part moved");
-            if (s.name.empty()) continue;  // none, or -1 / -1: compared as bytes below
-            size_t f = s.at; uint32_t v = le(&r[f]); check(v >= S.lo && v < S.hi, "an object's script is not its lot's");
-            uint64_t va = (uint64_t)S.base + S.off(v); check(M.byte(va) == 16 && M.word(va + 1) < S.nc && S.cls[M.word(va + 1)].name == s.name, "an object's script is not its lot's record of that class");
-            check(scripts.insert(v).second, "two objects share a script"); same4(f);
-            uint32_t pt = le(&q[f + 4]), mt = le(&r[f + 4]);
-            if (pt == 0xFFFFFFFF) continue;  // the page's own "reset at load", compared as bytes
-            check(pt < tasks.size() && tasks[pt] == 0xFFFFFFFF, "an object with a sleeping task");
-            check(saveFree(mt), "an object's task entry is not a free one of the save"); same4(f + 4);
+        skip.push_back(o.group);
+        {
+            Cursor r(M, mr), q(P, pl);
+            for (size_t i = 0; i < o.at.size(); i++) {
+                size_t to = i + 1 < o.at.size() ? o.at[i + 1] : o.end; Script s = scriptOf(r, o.at[i], to), sp = scriptOf(q, o.at[i], to);
+                check(s.at == sp.at && s.name == sp.name, "an object's script part moved");
+                if (s.name.empty()) continue;  // none, or -1 / -1: compared as bytes below
+                uint32_t v = s.rec; check(v >= S.lo && v < S.hi, "an object's script is not its lot's");
+                uint64_t va = (uint64_t)S.base + S.off(v); check(M.byte(va) == 16 && M.word(va + 1) < S.nc && S.cls[M.word(va + 1)].name == s.name, "an object's script is not its lot's record of that class");
+                check(scripts.insert(v).second, "two objects share a script"); skip.push_back(s.at);
+                uint32_t pt = sp.task, mt = s.task;
+                if (pt == 0xFFFFFFFF) continue;  // the page's own "reset at load", compared as bytes
+                check(pt < tasks.size() && tasks[pt] == 0xFFFFFFFF, "an object with a sleeping task");
+                check(saveFree(mt), "an object's task entry is not a free one of the save"); skip.push_back(s.at + 4);
+            }
         }
-        check(r == q, "a merged lot record differs from its page");
+        {
+            std::sort(skip.begin(), skip.end()); Cursor r(M, mr), q(P, pl); size_t k = 0;
+            for (uint64_t i = 0; i < r.size; i++) {
+                while (k < skip.size() && skip[k] + 4 <= i) k++;
+                if ((k < skip.size() && i >= skip[k]) || r[i] == q[i]) continue;
+                throw Wrong{"a merged lot record differs from its page"};
+            }
+            r.finish(); q.finish();
+        }
         Key kk = {KEYS, KG, l.id}; check(M.whole(M.need(kk, "a lot's key table is missing")) == P.whole(P.need(kk, "page key table")), "a lot's key table differs from its page");
     }
     check(nextRec == S.n, "records nobody brought"); check(fresh.empty(), "a class no page brought");
