@@ -22,6 +22,35 @@ static class ClearNpcTest
     }
     static bool sTell = true;   // false = the dialog of that save did not announce the clear
 
+    delegate bool Passes(string o, string j);
+    static void Recreate(string what, bool on, bool copy, string outfit, string job, Passes passes, string want)
+    {
+        var rec = new System.Collections.Generic.Dictionary<string, string> { { "outfit", outfit }, { "job", job } };
+        int builds = 0, undone = 0;
+        var parts = new System.Collections.Generic.List<C.RePart>();
+        foreach (string n in new string[] { "outfit", "job" })
+        {
+            string name = n, held = null;
+            parts.Add(new C.RePart
+            {
+                Name = name,
+                Read = delegate { if (rec[name] == "bad") throw new System.Exception(); return rec[name] != "nomatch"; },
+                Aside = delegate { if (rec[name] == "nomatch") return false; held = rec[name]; rec[name] = "default"; return true; },
+                Back = delegate { if (held != null) rec[name] = held; held = null; }
+            });
+        }
+        var lost = new System.Collections.Generic.List<string>();
+        int r = new C().Recreate(on, delegate { return copy; }, parts.ToArray(), delegate (C.RepairFn aside, C.RepairFn keep)
+        {
+            if (!aside()) { keep(); return false; }
+            builds++;
+            string nowOutfit = rec["outfit"], nowJob = rec["job"];
+            bool kept = keep();
+            return kept && passes(nowOutfit, nowJob);
+        }, delegate { undone++; }, delegate { }, lost);
+        Is(what, r + " outfit=" + rec["outfit"] + " job=" + rec["job"] + " lost=" + string.Join(",", lost.ToArray()) + " builds=" + builds + " undone=" + undone, want);
+    }
+
     static int Main()
     {
         // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is
@@ -284,6 +313,20 @@ static class ClearNpcTest
         Is("not strict: hooks act at once", claim, false);
         try { gate.Strict(sim, true, delegate { throw new System.Exception(); }, drop, accept); } catch (System.Exception) { }
         Is("a throw ends the hold", gate.Holds(sim), false);
+
+        // recreatelostsim: a record with an outfit and a job; passes = the body is complete with what is in the record at build time
+        Recreate("switch off changes nothing", false, true, "good", "job1", delegate (string wo, string wj) { return true; }, "0 outfit=good job=job1 lost= builds=0 undone=0");
+        Recreate("no copy changes nothing", true, false, "bad", "job1", delegate (string wo, string wj) { return true; }, "1 outfit=bad job=job1 lost= builds=0 undone=0");
+        Recreate("unreadable job = no job", true, true, "good", "bad", delegate (string wo, string wj) { return wj != "bad"; }, "3 outfit=good job=default lost=job builds=1 undone=0");
+        Recreate("readable part is put back", true, true, "good", "job1", delegate (string wo, string wj) { return wj == "default"; }, "3 outfit=good job=job1 lost= builds=2 undone=0");
+        Recreate("both unreadable", true, true, "bad", "bad", delegate (string wo, string wj) { return wo != "bad" && wj != "bad"; }, "3 outfit=default job=default lost=outfit,job builds=3 undone=0");
+        Recreate("never complete = refused", true, true, "bad", "bad", delegate (string wo, string wj) { return false; }, "2 outfit=bad job=bad lost= builds=3 undone=1");
+        Recreate("no outfit match = refused", true, true, "nomatch", "job1", delegate (string wo, string wj) { return wo != "nomatch"; }, "2 outfit=nomatch job=job1 lost= builds=1 undone=1");
+        {
+            C core = new C();
+            int r = core.Recreate(true, delegate { return true; }, new C.RePart[0], delegate { return true; }, delegate { throw new System.Exception(); }, delegate { }, new System.Collections.Generic.List<string>());
+            Is("no parts, no try, failed undo remembered", r + " " + core.Broken, "2 recreate undo threw Exception");
+        }
 
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;

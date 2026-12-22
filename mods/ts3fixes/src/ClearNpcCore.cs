@@ -108,6 +108,73 @@ namespace Ts3Fixes
             return ok;
         }
 
+        // recreatelostsim: a repair failed, so the Sim is built again with parts of its record set aside (docs/handoff/lostsim-recreate-1222.md 4).
+        // Same record, same ID. Read = the part is usable. Aside = put the default in (false = there is none). Back = the original again.
+        public sealed class RePart { public string Name; public PartFn Read; public RepairFn Aside; public UndoFn Back; }
+        public const int kReOff = 0, kReWait = 1, kReFail = 2, kReDone = 3;
+        // one build and its completeness test; calls aside before EA's build and keep after it. false from either = no body
+        public delegate bool AttemptFn(RepairFn aside, RepairFn keep);
+        // copy = the safety copy is confirmed; without it nothing is read or touched. lost = the parts whose default stays. A part that
+        // cannot be read keeps its default before the body is judged, so nothing can fail after a body passed
+        // mutant: ["the switch is ignored","if (!on) return kReOff;",""]
+        // mutant: ["no copy needed","if (!Holds(copy, \"copy\", threw)) return kReWait;",""]
+        // mutant: ["an unreadable part is kept","if (Holds(p.Read, \"keep \" + p.Name, threw)) continue;","continue;"]
+        // mutant: ["a part without a default passes","if (!p.Aside()) return false;","p.Aside();"]
+        // mutant: ["a failed recreate is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
+        // mutant: ["a failed undo is not remembered","Broken = \"recreate undo threw \" + x.GetType().Name;",""]
+        // mutant: ["the suspects are never set aside together","if (suspects.Count > 1) tries.Add(suspects);",""]
+        // mutant: ["a part is not put back","for (int i = done.Count - 1; i >= 0; i--) done[i].Back();",""]
+        // mutant: ["a failed try keeps its defaults","foreach (RePart p in kept) p.Back();",""]
+        public int Recreate(bool on, PartFn copy, RePart[] parts, AttemptFn attempt, UndoFn undo, ThrewFn threw, List<string> lost)
+        {
+            if (!on) return kReOff;
+            if (!Holds(copy, "copy", threw)) return kReWait;
+            bool ok = false;
+            try
+            {
+                List<RePart> suspects = new List<RePart>(), others = new List<RePart>();
+                foreach (RePart p in parts) (Holds(p.Read, "read " + p.Name, threw) ? others : suspects).Add(p);
+                List<List<RePart>> tries = new List<List<RePart>>();
+                foreach (RePart p in suspects) tries.Add(new List<RePart> { p });
+                foreach (RePart p in others) tries.Add(new List<RePart> { p });
+                if (suspects.Count > 1) tries.Add(suspects);
+                foreach (List<RePart> set in tries)
+                {
+                    List<RePart> done = new List<RePart>(), kept = new List<RePart>();
+                    ok = attempt(delegate
+                    {
+                        foreach (RePart p in set)
+                        {
+                            done.Add(p);   // before Aside: one that stops halfway is put back too
+                            if (!p.Aside()) return false;
+                        }
+                        return true;
+                    }, delegate
+                    {
+                        for (int i = done.Count - 1; i >= 0; i--) done[i].Back();
+                        done.Clear();
+                        foreach (RePart p in parts)
+                        {
+                            if (Holds(p.Read, "keep " + p.Name, threw)) continue;
+                            kept.Add(p);
+                            if (!p.Aside()) return false;
+                        }
+                        return true;
+                    });
+                    if (ok) { foreach (RePart p in kept) lost.Add(p.Name); break; }
+                    foreach (RePart p in kept) p.Back();
+                }
+            }
+            catch (Exception x) { ok = false; threw("recreate", x); }
+            if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); }
+            return ok ? kReDone : kReFail;
+        }
+        static bool Holds(PartFn part, string step, ThrewFn threw)
+        {
+            try { return part(); }
+            catch (Exception x) { threw(step, x); return false; }
+        }
+
         // part C: every Sim but a never-played NPC is repaired only once a copy of the old save exists. A throw = household
         // mutant: ["a household Sim needs no copy","scope(id) != kNpc || past() != null","past() != null"]
         // mutant: ["a played NPC needs no copy","scope(id) != kNpc || past() != null","scope(id) != kNpc"]
