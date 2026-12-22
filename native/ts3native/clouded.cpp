@@ -1675,6 +1675,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
         g_clSet[g_clSetN] = g_clDefList[ClFind(g_clDefList, g_clDefListN, id)];
         ClLot& d = g_clSet[g_clSetN++];
         d.flags &= CL_VACANT, d.defer = CL_SLDEF, d.ext = 0, d.gen = 0, g_clDefN++, g_clGen++;  // N1 index: a deferred row is a set change too; no keep / proxy / page / refill path: the save's own lot
+        ClLqPub(g_clSet, g_clSetN);  // ts3native_lot_clouded answers 1 for it from here
         InterlockedIncrement(&ts3native_clouded.skipped);
         if (flag) *flag = 0;
         if (g_clVerbose) Log("clouded: saveload defer lot=0x%016I64X objects at save %lu", id, g_clSet[g_clSetN - 1].count);
