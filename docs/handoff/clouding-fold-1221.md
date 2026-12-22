@@ -288,3 +288,14 @@ R3:
 Merged 2026-12-22: bugfix/fold-safetycopy-1222 @825b0c360b (S1 + A2). Only this file conflicted; CloudedSaveBarrier.cs was not touched by either side's conflict. Checks on the merge: selftests unloaddesim, saveguard, savebarrier, directsave and deadrefs, native selftest-only, ts3fixes package compile, hook-sites --check, all green. No full selftest, gate or game run.
 
 A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors.
+
+### R3 done, R2 still open (2026-12-22)
+
+R3: coded in 19646964b7. The later-list loop is UnloadDesimCore.LaterPass with real selftest cases. Not run in game; no mutation run. The list of the next-frame retry (UdReinstateRetry) is not covered: a throw there still drops the rest of that list, and its caller still clears it.
+
+R2: NOT coded (context limit). For the next agent, on top of the two sections above:
+- [read] AlarmManager.InternalAddAlarm adds to mGameObjectIndex, then mTimers, then mTimerQueue as the last statement. A throw partway can leave the first two without the queue entry. Whether the queue's own Add can throw after it inserted was not read.
+- So the undo should always remove the alarm, whatever threw. AcTimers(AlarmManager.Global, sim) in CloudedAlarmCarry.cs lists an owner's timers (call AcReflect() first); sAcHandle gives the handle for the public AlarmManager.RemoveAlarm(handle). Not read: the Timer field that holds the alarm name, and whether other alarms can share that handle.
+- The far take (FarTake.cs) also calls DsNote and runs its own fade, so a ceiling over all sDs claims with a live Old would catch far takes too. Keep a separate list that only UdFade fills, and clear it in UdReset.
+- Clear the Sim from sRcRouteFaded in the undo, or the two re-cloud routes never try it again.
+- Pins that move: unloaddesim/run.ts "area held until the touched Sims are gone", "D7 babies and toddlers fade" and "D2/D13"; desimrefs/run.ts line 33 cuts UdFade at its first closing brace at method level, and line 70 counts the UdFade calls.
