@@ -46,7 +46,7 @@ const shape: [string, boolean][] = [
 const csl = readFileSync(join(SRC, 'CloudedSaveLoad.cs'), 'utf8');
 function stageOrder(b: string, c: string): [string, boolean][] {
   return [
-    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate \{ ms = [^]{0,200}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate \{ return DvRecheck\([^?;]*\) \? write\(\) :/.test(b)],
+    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate \{ (?:DsWatchTick\(false\); )?ms = [^]{0,200}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate \{ return DvRecheck\([^?;]*\) \? write\(\) :/.test(b)],
     ['snapshot stages after the settle, before the write', /SbSnapshot\(bool travel, string kind, List<ulong> paged\)[^]{0,700}CslStageStep\(kind\);/.test(b)],
     ['page-in-deferred step pages in only (no staging)', /static int CslPageInDeferred\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
     ['stage step gated on cloudedsaveload + cloudedborn', /static void CslStageStep\(string why\)\s*\{\s*try \{ if \(CslNative\(\) && ShortcutOn\("cloudedsaveload"\) && ShortcutOn\("cloudedborn"\)\) CslStage\(\); \}/.test(c)],
