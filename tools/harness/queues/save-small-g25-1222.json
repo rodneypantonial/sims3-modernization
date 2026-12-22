@@ -60,6 +60,14 @@
    "noMatch": [
     "ts3fixes: recloud: frozen cancel lot=0x6C11001C82372890 step=drop"
    ]
+  },
+  "^ts3fixes: recloud: owner re-ask lot=0x[0-9A-F]{16} household-switch asked=[1-9][0-9]* before=[0-9]+": {
+   "match": [
+    "ts3fixes: recloud: owner re-ask lot=0x7D6F001A00D62480 household-switch asked=137 before=137"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud: owner re-ask lot=0x7D6F001A00D62480 household-switch asked=0 before=137"
+   ]
   }
  },
  "jobs": [
@@ -92,7 +100,8 @@
     "^ts3native 0\\.36\\.373-cfold1222d ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
-    "^ts3fixes: recloud: frozen done ": 1
+    "^ts3fixes: recloud: frozen done ": 1,
+    "^ts3fixes: recloud: owner re-ask lot=0x[0-9A-F]{16} household-switch asked=[1-9][0-9]* before=[0-9]+": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
