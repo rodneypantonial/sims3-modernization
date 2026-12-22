@@ -29,7 +29,7 @@ Base: merge/clouding-fold-1221 @c12459cb1b. Audit files (untracked, main checkou
 - Commit messages: last line exactly "Assisted with AI" (the hook refuses a Claude-Session trailer).
 
 ## Session 5 (12-22)
-Review 3 (03aee24396), 4 (27efac33d8), 5 (ledger + PLAN) done; lane build re-registered. SgRetry note below still open. selftest-all and gate not run.
+Review 3 (03aee24396), 4 (27efac33d8), 5 (ledger + PLAN) done; lane build re-registered. The 11 named selftests pass. SgRetry note below still open. selftest-all and gate not run. pr-preflight: savebarrier and saveaudit "SLOW claim not verified" (runs as TIMING). Queue agent pin is cfold1222d (repin.ts says cfold1222e exists).
 
 ## Done (session 1)
 - A3 (37a4fcf013): re-checked at the code, real. CloudedRecloud.cs: RcDetach checks all containers, unparents; RcEmpty runs last;
