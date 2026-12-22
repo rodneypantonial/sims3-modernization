@@ -161,6 +161,8 @@ using Sims3.SimIFace;
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
 // mutant: ["a trip that was never armed counts as copied", "!travel && (armed != 1 || w == 0)", "armed != 1 || !travel && w == 0"]
+// mutant: ["a trip is armed with no save named", "!travel || CloudedIc.KeepFrom(SgTripSave()) == 1", "true"]
+// mutant: ["a trip from a vacation world names the world file", "return CloudedSaveGuardCore.TripSave(Sims3.Gameplay.GameStates.LoadFileName, away);", "return Sims3.Gameplay.GameStates.LoadFileName;"]
 // mutant: ["a failed copy is not tried again", "if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach", "if (true) { foreach"]
 // mutant: ["a made copy is made again", "{ foreach (SgEntry e in sh) e.Kept = true;", "{ foreach (SgEntry e in sh) { }"]
 // mutant: ["the player is not told why", "if (sSgAskShort + sSgAskNoScript > 0) SgNotice(", "if (false) SgNotice("]

@@ -440,7 +440,7 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
-// mutant: ["a travel save copies the working folder", "if (travel) {", "if (false) {"]
+// mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
 // mutant: ["a travel name may leave Saves", "|| wcspbrk(n, L\"\\\\/:*?\\\"<>|\"))", ")"]
 // mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
