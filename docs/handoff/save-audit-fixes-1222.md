@@ -89,3 +89,4 @@ Also seen, not changed: SgRetry's per-lot `catch (Exception)` around CbPageIn wo
 - Follows the guard, not proved: travel/move with a failed copy is written with a warning (old save file untouched by a trip; retried next save). [guess] savewrite.cpp:435: the travel info step holds the save file's path.
 - A cancellable move save is now written after the copy (was refused every time), as the no-scripts rule does.
 - Not run: selftest-all, gate-check, any game run, queue dry-run, mutation record; no AttachObject-failure game repro.
+- pr-preflight vs c12459cb1b: 1 item, 'self-checks of 8 changed scripts FAILED' with 2 PASS, 0 FAIL printed; cause not looked at (run tools/pr-preflight.ts). Also saveguard stubs updated; queue regexes: no queue names the changed log lines.
