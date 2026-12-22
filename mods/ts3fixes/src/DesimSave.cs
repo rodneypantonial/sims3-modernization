@@ -9,6 +9,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
 using Sims3.UI;
 using UD = Ts3Fixes.UnloadDesimCore;
 using FC = Ts3Fixes.FarCareerCore;
@@ -306,6 +307,23 @@ namespace Ts3Fixes
             catch (Exception) { }
         }
 
+        // every valid outfit but the default one, Everyday first; no Supernatural
+        static List<ResourceKey> DsOtherOutfits(SimDescription d)
+        {
+            List<ResourceKey> keys = new List<ResourceKey>();
+            foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Formalwear, OutfitCategories.Athletic, OutfitCategories.Sleepwear, OutfitCategories.Swimwear, OutfitCategories.Outerwear })
+                try
+                {
+                    for (int i = cat == OutfitCategories.Everyday ? 1 : 0; i < d.GetOutfitCount(cat); i++)
+                    {
+                        SimOutfit o = d.GetOutfit(cat, i);
+                        if (o != null && o.IsValid) keys.Add(o.Key);
+                    }
+                }
+                catch (Exception) { }
+            return keys;
+        }
+
         // the Sim could not be rebuilt: repair what stops it (switch repairlostsim). Nothing is removed and no saved data is changed
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
@@ -325,9 +343,21 @@ namespace Ts3Fixes
                     d.CreatedSim = null;
                 }
                 sNoYield++;
-                try { d.Instantiate(at); }
+                try
+                {
+                    try { d.Instantiate(at); } catch (Exception) { }
+                    if (DsHasSim(d)) return true;
+                    // EA destroys the new Sim when the visible outfit is invalid: build in another valid one. The description is not changed
+                    foreach (ResourceKey key in DsOtherOutfits(d))
+                    {
+                        try { d.Instantiate(at, key); } catch (Exception) { }
+                        if (!DsHasSim(d)) continue;
+                        what += " outfit";
+                        return true;
+                    }
+                    return false;
+                }
                 finally { sNoYield--; }
-                return DsHasSim(d);
             }, delegate
             {
                 Sim s = d.CreatedSim;
