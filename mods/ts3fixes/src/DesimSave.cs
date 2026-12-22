@@ -383,6 +383,14 @@ namespace Ts3Fixes
             return names.Length == 0 ? null : names;
         }
 
+        // ask: the text may say that the next save removes the NPCs
+        static string DsRefuseText(string names, bool ask)
+        {
+            if (sCn.Broken != null) return ClearNpcCore.BrokenText();
+            if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
+            return sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn());
+        }
+
         // refused save: EA's travel ignores the result and leaves the world, so only a game save can be refused
         static bool DsRefuse(bool travel, string names)
         {
@@ -394,13 +402,18 @@ namespace Ts3Fixes
                 return false;
             }
             bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk;
+            bool shown = false;
             try
             {
-                bool shown = ModalDialog.EnableModalDialogs;   // EA's Show does nothing without it
-                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sHhbNames.Length > 0 ? (sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere())) : sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn()), ModalDialog.PauseMode.PauseSimulator);
-                if (ask && shown) sCn.Tell();   // only now may the next save clear them
+                if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
+                {
+                    SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);
+                    shown = true;
+                }
             }
-            catch (Exception) { }
+            catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
+            if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
+            else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
             return true;
         }
 

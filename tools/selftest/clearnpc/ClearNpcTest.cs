@@ -148,6 +148,12 @@ static class ClearNpcTest
         Is("four used up their tries: the text", o.RefuseText(o.Over, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
         Is("text: as many as are named", o.RefuseText(true, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
 
+        // copied but no dialog: the words promise no removal, and the next save still does not clear
+        sTell = false; o = new C(); Save(o, 1, One); o.Copied("A", true, 1, 11);
+        Is("text: dialog", o.RefuseText(o.Over, 1, "Ann", true, true), C.AskText(1, "Ann", true));
+        Is("text: notice promises no removal", o.RefuseText(o.Over, 1, "Ann", false, true), C.StayText("Ann", true));
+        Save(o, 2, One); Is("only a notice: not cleared", o.Plan(true, true, "A", new string[] { null }), C.kCopy); sTell = true;
+
         Is("text: switch off, as it was", C.StayText("Ann", false), "These Sims could not be put back in the world: Ann. Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.");
         Is("text: a way out", C.StayText("Ann", true), C.StayText("Ann", false) + " If this keeps happening, quit without saving and load your previous save.");
 
