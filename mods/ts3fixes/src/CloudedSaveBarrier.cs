@@ -197,8 +197,7 @@ namespace Ts3Fixes
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
             CloudedSaveGuardCore.MoveCancels = move;
-            int token = SaveGate.Enter(System.Environment.TickCount);
-            sSbDead = false;
+            int token = SaveGate.Enter(System.Environment.TickCount); sSbDead = false;
             sThMoveCancel = move;   // stays when the save throws
             bool done = false;
             try

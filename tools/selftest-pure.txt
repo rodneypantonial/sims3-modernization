@@ -663,6 +663,7 @@ tools/selftest/nraascompat/run.ts PURE
 tools/selftest/rhcloud/run.ts SLOW
 tools/selftest/clearnpc/run.ts SLOW
 tools/selftest/savebarrier/run.ts SLOW
+tools/selftest/saveaudit/run.ts SLOW
 tools/selftest/savekept/run.ts SLOW
 tools/selftest/buffstate/run.ts PURE
 tools/selftest/alarmcarryshell/run.ts SLOW

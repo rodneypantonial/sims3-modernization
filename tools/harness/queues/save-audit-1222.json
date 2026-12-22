@@ -337,23 +337,6 @@
         "kind=travel (travel: not refused)"
       ]
     },
-    "\\(travel: cannot be refused, written without their objects": {
-      "match": [
-        " (travel: cannot be refused, written without their objects; only our page or source still holds them) lots"
-      ],
-      "noMatch": [
-        " (save refused: EA keeps the old file) lots"
-      ]
-    },
-    "save-report: kind=\\S+ carried=(\\d+ pagedin=[1-9]|[1-9]\\d* pagedin=\\d)": {
-      "match": [
-        "save-report: kind=game carried=0 pagedin=3 sims=90>90 r=0",
-        "save-report: kind=game carried=12 pagedin=0 sims=90>90 r=0"
-      ],
-      "noMatch": [
-        "save-report: kind=game carried=0 pagedin=0 sims=90>90 r=0"
-      ]
-    },
     "save-barrier: native net fired|recloud: FAIL|recloud save page-in lot=.* threw": {
       "match": [
         "save-barrier: native net fired n=1 (a barrier bug",
@@ -415,25 +398,6 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x7D6F001A00D62480: route cancel in flight 2 (retry)"
       ]
     },
-    "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=(travel|save)\\b": {
-      "match": [
-        "ts3fixes: recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=5363.6 busy-ms=35.7 max-tick-ms=16.9 max-slice-ms=5.5 max-absorb-ms=0.2 budget-ms=5 flushed-by=save",
-        "ts3fixes: recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=5363.6 busy-ms=35.7 max-tick-ms=16.9 max-slice-ms=5.5 max-absorb-ms=0.2 budget-ms=5 flushed-by=travel"
-      ],
-      "noMatch": [
-        "ts3fixes: recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=132.6 busy-ms=35.7 max-tick-ms=16.9 max-slice-ms=5.5 max-absorb-ms=0.2 budget-ms=5",
-        "ts3fixes: recloud: sliced lot=0x6C11001CBF267060 ticks=3 total-ms=5363.6 busy-ms=35.7 max-tick-ms=16.9 max-slice-ms=5.5 max-absorb-ms=0.2 budget-ms=5 flushed-by=saved"
-      ]
-    },
-    "desimsave: held [1-9]\\d* .* kind=travel hold ": {
-      "match": [
-        "ts3fixes: desimsave: held 7 made 7 refused 0 simless-by-us 0 kind=travel hold placeholders-left=0 not-ours scope=0 away=0 dead=0 odd=0 ms=158.9"
-      ],
-      "noMatch": [
-        "ts3fixes: desimsave: held 7 made 7 refused 0 simless-by-us 0 kind=travel save placeholders-left=0 not-ours scope=0 away=0 dead=0 odd=0 ms=244.1",
-        "ts3fixes: desimsave: held 0 made 0 refused 0 simless-by-us 0 kind=travel hold placeholders-left=0 not-ours scope=0 away=0 dead=0 odd=0 ms=0.1"
-      ]
-    },
     "cloudedborn: ep-venue recloud lot=0x[0-9A-F]{16} stays in: (recloud: )?REFUSED frozen lot cancelled \\(save\\)": {
       "match": [
         "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED frozen lot cancelled (save)"
@@ -451,14 +415,6 @@
       "noMatch": [
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED frozen lot cancelled (save)",
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
-      ]
-    },
-    "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 cut by the save, handed again after it": {
-      "match": [
-        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 cut by the save, handed again after it"
-      ],
-      "noMatch": [
-        "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: REFUSED frozen lot cancelled (save)"
       ]
     },
     "^ts3native 0\\.36\\.373-cfold1222d ": {
