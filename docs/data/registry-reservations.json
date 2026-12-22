@@ -15313,6 +15313,56 @@
       "what": "situation_clear preconditions (was a second 869)",
       "at": "2026-12-21T23:16:52.393Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-clouding-fold-1221"
+    },
+    {
+      "id": "fixes-9591",
+      "kind": "fixes",
+      "from": 9591,
+      "to": 9609,
+      "by": "dalexlol-proven-1222",
+      "what": "contributor fixes proof counters: lazyracing 4 (would, fixed, errors, repaired), zombieflagswap 4 and werewolfvoice 4 (would, fixed NPC, fixed household, errors), werewolfvoice pitch writes undone 1, resurrectmarryable 3 and lifefruitextend 3 (would, fixed, errors)",
+      "at": "2026-12-22T03:03:07.282Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\dalexlol-proven-1222"
+    },
+    {
+      "id": "fixes-9610",
+      "kind": "fixes",
+      "from": 9610,
+      "to": 9613,
+      "by": "clear-npc-gametest-1222",
+      "what": "clearnpc (kClearLostNpc, ClearNpc.cs): copies made, NPCs cleared, clears blocked, Broken",
+      "at": "2026-12-22T03:44:25.521Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clear-npc-gametest-1222"
+    },
+    {
+      "id": "fixes-9614",
+      "kind": "fixes",
+      "from": 9614,
+      "to": 9617,
+      "by": "recloud-slice-1222",
+      "what": "save-complete re-cloud step cost: max step us, total us, steps, walk retries",
+      "at": "2026-12-22T09:36:34.615Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recloud-slice-1222"
+    },
+    {
+      "id": "ledger-876",
+      "kind": "ledger",
+      "from": 876,
+      "to": 876,
+      "by": "route-landmarks-1222",
+      "what": "WorldAlt: what the world route search writes outside our saved context",
+      "at": "2026-12-22T00:01:49.261Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\route-landmarks-1222"
+    },
+    {
+      "id": "ledger-877",
+      "kind": "ledger",
+      "from": 877,
+      "to": 877,
+      "by": "rea-clouding-facts-1222",
+      "what": "clouding engine facts re-check 1222",
+      "at": "2026-12-22T08:55:52.130Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\rea-clouding-facts-1222"
     }
   ]
 }
