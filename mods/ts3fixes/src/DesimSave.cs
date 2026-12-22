@@ -6,6 +6,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.EventSystem;
 using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -79,19 +80,75 @@ namespace Ts3Fixes
             ShortcutLog("desimsave: linked again after a late cleanup sim=" + DsName(d));
             return true;
         }
-        static bool DsBuild(SimDescription d, string what, UD.SaveBuilds.Act build)
+        delegate Sim DsMakeFn();   // EA's Instantiate, returning what it returned
+        static bool DsBuild(SimDescription d, string what, Vector3 at, DsMakeFn build)
         {
             Sim made = null;
             return sDsBuilds.Build(delegate
             {
+                // enforced only with repairlostsim: the part list is not yet checked live (I-LR-3), so without it a miss is only logged
+                bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim"), threw = false;
+                List<FailureObject> had = strict ? DsFailures() : null;
+                Sim back = null;
                 sNoYield++;
-                try { build(); }
-                catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
+                try { back = build(); }
+                catch (Exception x) { threw = true; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
                 finally { sNoYield--; }
+                string miss = fresh ? DsMissing(d, back, threw) : null;
+                if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
+                if (strict && miss != null) { DsDropBody(d); DsDropFailure(had, at); return false; }
                 if (!DsHasSim(d)) return false;
                 made = d.CreatedSim;
                 return true;
             }, DsWait, delegate { return DsHasSim(d); }, delegate { return DsRelink(d, made); }, delegate { sDsWatch[d] = new DsWatched { S = made, Left = kDsWatch }; });
+        }
+        // facts d: only for a body just built. Older bodies keep DsHasSim
+        static string DsMissing(SimDescription d, Sim back, bool threw)
+        {
+            Sim s = d.CreatedSim;
+            return ClearNpcCore.Missing(
+                new string[] { "returned", "object", "moodmanager", "buffmanager", "autonomy", "motives", "queue", "idle", "balloon", "social", "commoditymap", "lookat", "routing", "inventory", "household", "skills", "traits", "career", "occult" },
+                new ClearNpcCore.PartFn[] {
+                    delegate { return !threw && back != null && back == s; },
+                    delegate { return !s.HasBeenDestroyed && Sims3.SimIFace.Objects.IsValid(s.ObjectId) && s.SimDescription == d; },
+                    delegate { return s.MoodManager != null; }, delegate { return s.BuffManager != null; },
+                    delegate { return s.Autonomy != null; }, delegate { return s.Motives != null; },
+                    delegate { return s.InteractionQueue != null; }, delegate { return s.IdleManager != null; },
+                    delegate { return s.ThoughtBalloonManager != null; }, delegate { return s.SocialComponent != null; },
+                    delegate { return s.SimCommodityInteractionMap != null; }, delegate { return s.LookAtManager != null; },
+                    delegate { return s.SimRoutingComponent != null; }, delegate { return s.InventoryComp != null; },
+                    delegate { return d.Household != null && d.Household.AllSimDescriptions.Contains(d); },
+                    delegate { return d.SkillManager != null; }, delegate { return d.TraitManager != null; },
+                    delegate { return d.CareerManager != null; }, delegate { return d.OccultManager != null; } });
+        }
+        // the half-built body of a failed build goes; the description stays as it is. Through the proxy, so the engine's own later
+        // Dispose does nothing to a new link
+        static void DsDropBody(SimDescription d)
+        {
+            Sim s = d.CreatedSim;
+            if (s == null) return;
+            try { if (s.Proxy != null) s.Proxy.Dispose(); else s.Dispose(); } catch (Exception x) { ShortcutLog("desimsave: half body cleanup threw " + x.GetType().Name); }
+            try { AlarmManager.Global.OnDispose(s); } catch (Exception x) { ShortcutLog("desimsave: half body alarms threw " + x.GetType().Name); }
+            try { EventTracker.RemoveSimReferences(s); } catch (Exception x) { ShortcutLog("desimsave: half body events threw " + x.GetType().Name); }
+            try { s.Destroy(); } catch (Exception x) { ShortcutLog("desimsave: half body destroy threw " + x.GetType().Name); }
+            d.CreatedSim = null;
+        }
+        // null = could not be read: then no FailureObject is ours
+        static List<FailureObject> DsFailures()
+        {
+            try { return new List<FailureObject>(Sims3.Gameplay.Queries.GetObjects<FailureObject>()); }
+            catch (Exception x) { ShortcutLog("desimsave: failure list threw " + x.GetType().Name); return null; }
+        }
+        // EA's Instantiate drops the FailureObject of an engine create failure without destroying it: ours goes, never an older one
+        static void DsDropFailure(List<FailureObject> had, Vector3 at)
+        {
+            if (had == null) return;
+            try
+            {
+                foreach (FailureObject f in Sims3.Gameplay.Queries.GetObjects<FailureObject>())
+                    if (ClearNpcCore.OurFailure(had.Contains(f), (f.Position - at).Length(), f.mErrorText)) f.Destroy();
+            }
+            catch (Exception x) { ShortcutLog("desimsave: failure cleanup threw " + x.GetType().Name); }
         }
         // once a frame, before DsResumeTick reads the links, and right before the write. The frames of a save do not count
         static void DsWatchTick(bool count)
@@ -194,7 +251,9 @@ namespace Ts3Fixes
             List<ulong> lost = UD.HouseholdMake(recs.Keys, delegate (ulong id) { return DsHhClaim(recs[id], act); }, delegate (ulong id)
             {
                 SimDescription d = recs[id].D;
-                if (!DsBuild(d, "switched-to", delegate { Sim s = d.Instantiate(DsHome(d).EntryPoint()); if (s != null) s.SetObjectToReset(); })) return;
+                Vector3 door = DsHome(d).EntryPoint();
+                if (!DsBuild(d, "switched-to", door, delegate { return d.Instantiate(door); })) return;
+                d.CreatedSim.SetObjectToReset();
                 string l = "desimsave: switched-to sim=" + DsName(d) + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
             });
@@ -251,7 +310,7 @@ namespace Ts3Fixes
                 Lot home = null;
                 try { home = DsHome(d); } catch (Exception) { }
                 UD.SaveAct reset = null;
-                if (home != null) reset = delegate (ulong x) { DsBuild(d, "reset", delegate { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }); };
+                if (home != null) reset = delegate (ulong x) { Vector3 door = home.EntryPoint(); if (DsBuild(d, "reset", door, delegate { return d.Instantiate(door); })) d.CreatedSim.SetObjectToReset(); };
                 int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { Vector3 at; bool haveAt; if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }, reset, copied);
                 all.Add(o);
                 if (o == UD.kHbFine) continue;
@@ -343,7 +402,7 @@ namespace Ts3Fixes
             finally { sNoYield--; }
             spot = at; have = haveAt;
             if (noSpot) return false;   // no spot: not a try (ClearNpcCore.Tried)
-            if (haveAt ? DsBuild(d, "try=" + attempt, delegate { real = CnReal(d, at); d.Instantiate(at); }) : DsHasSim(d)) return true;
+            if (haveAt ? DsBuild(d, "try=" + attempt, at, delegate { real = CnReal(d, at); return d.Instantiate(at); }) : DsHasSim(d)) return true;
             sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
             return false;
         }
@@ -408,12 +467,12 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("desimsave: old body cleanup threw " + x.GetType().Name + " sim=" + DsName(d)); }
                         d.CreatedSim = null;
                     }
-                    if (DsBuild(d, "repair", delegate { d.Instantiate(at); })) return true;
+                    if (DsBuild(d, "repair", at, delegate { return d.Instantiate(at); })) return true;
                     // EA destroys the new Sim when the visible outfit is invalid: build in another valid one. The description is not changed
                     foreach (ResourceKey key in DsOtherOutfits(d))
                     {
                         ResourceKey k = key;
-                        if (!DsBuild(d, "repair outfit", delegate { d.Instantiate(at, k); })) continue;
+                        if (!DsBuild(d, "repair outfit", at, delegate { return d.Instantiate(at, k); })) continue;
                         what += " outfit";
                         return true;
                     }

@@ -19,7 +19,7 @@ const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split
 const between = (t: string, a: string) => t.slice(t.indexOf(a));
 const link = ds.slice(ds.indexOf('static uint DsWriteLinked('), ds.indexOf('static Lot DsHome('));
 return [
-  ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;')],
+  ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;') && link.split('DsWatchTick(').length === 2],
   ['a waiting repair refuses; no wait on a travel save or with no old save', repair.includes('bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);') && /"no copy of the old save yet" : [^;]*\);\s*return false;/.test(repair)],
   ['every save starts with nobody waiting, and a waiting repair asks for the copy', inOrder(between(ds, 'static string DsBeforeSave('), 'sRpNames = ""; sRpWait.Clear();', 'CnOn()) sCnCopy = CnPlan(', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;')],
   ['the repair text before the household one', inOrder(between(ds, 'static string DsRefuseText('), 'ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());', 'if (sHhbNames.Length > 0) return')],
@@ -39,7 +39,7 @@ return [
   ['the kill only inside the checked clear', cn.split('CnKillOne(').length === 3 && cn.split('CnKill()(').length === 2],
   ['every kill goes through the check of all', cn.split('sCn.Clear(').length === 2 && cn.indexOf('CN.ClearAll(lost,') > 0 && cn.indexOf('CN.ClearAll(lost,') < cn.indexOf('sCn.Clear(')],
   ['cleared before the names are joined', ds.indexOf('CnPlan(hh') < ds.indexOf('foreach (ulong id in n.Lost)')],
-  ['a make counts only with its lot in, read right before EA\'s call', ds.includes('real = CnReal(d, at); d.Instantiate(at); }') && ds.includes('sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);')],
+  ['a make counts only with its lot in, read right before EA\'s call', ds.includes('real = CnReal(d, at); return d.Instantiate(at); }') && ds.includes('sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);')],
   ['a failed make: body, other build, home and spot are read', /try \{ return CN\.RealMake\(d\.CreatedSim != null, sFi\.Building\(d\.SimDescriptionId\), CnHomeIn\(d\), CbOut\(LotManager\.GetLotAtPoint\(at\)\)\); \}\s*catch \(Exception\) \{ return false; \}/.test(cn)],
   ['a failed read is real only with its lot in, no body and no other build, a throw is not', /static bool CnRealRead\(SimDescription d\)\s*\{\s*try \{ return d\.CreatedSim == null && !sFi\.Building\(d\.SimDescriptionId\) && CnHomeIn\(d\) == null; \}\s*catch \(Exception\) \{ return false; \}/.test(cn) && cn.includes('sCn.Tried(id, w, CnRealRead(d));') && cn.split('sCn.Tried(').length === 2],
   ['who stays behind: every other member, as EA counts them', /if \(m != d\) rest\.Add\(new CN\.Member\(m\.IsPet, m\.TeenOrAbove, !m\.IsDead \|\| m\.IsPlayableGhost, sCnLost\.Contains\(m\.SimDescriptionId\)\)\);\s*return CN\.Abandons\(h\.LotHome == null, h\.IsPetHousehold, rest\);/.test(cn)],
@@ -56,7 +56,7 @@ return [
   ['a relationship without the other Sim blocks the clear', /foreach \(Relationship rel in Relationship\.GetRelationships\(d\)\)\s*if \(rel != null && rel\.GetOtherSimDescription\(d\) == null\) return "relationship without a Sim";/.test(cn)],
   ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear;')],
   ['the repair only after the normal tries, behind its switch', ds.split('DsRepair(').length === 5 && inOrder(ds.slice(ds.indexOf('UD.SaveMake(')), '!(CnPageIn(d) && DsMake(', '&& !(attempt == 2 && DsRepair(d, at, haveAt))) return false;') && ds.includes('if (!ShortcutOn("repairlostsim")) return false;') && src('Instantiator.cs').includes('public static bool kRepairLostSim = false;')],
-  ['a destroyed body is cleaned up through its proxy before the build', inOrder(repair, 'cut = true;', 'before.Proxy.Dispose(); else before.Dispose();', 'd.CreatedSim = null;', 'd.Instantiate(at);', 'd.Instantiate(at, k);')],
+  ['a destroyed body is cleaned up through its proxy before the build', inOrder(repair, 'cut = true;', 'before.Proxy.Dispose(); else before.Dispose();', 'd.CreatedSim = null;', 'return d.Instantiate(at);', 'return d.Instantiate(at, k);')],
   ['every build of a save goes through DsBuild, only the tick makes one itself', (ds.match(/\.Instantiate\(/g) ?? []).length === 6 && (ds.match(/DsBuild\(d, [^\n]*\.Instantiate\(/g) ?? []).length === 5],
   ['no sleep where it aborts the game', ds.split('Simulator.Sleep(0)').length === 3 && ds.includes('if (CanYield()) Simulator.Sleep(0);') && ds.includes('if (!CanYield()) break; Simulator.Sleep(0);')],
   ['a watched link is put back right before the write, and before the take-back reads it', sb.includes('delegate { DsWatchTick(false); ms = ') && /static void DsResumeTick\(\)\s*\{\s*DsWatchTick\(/.test(ds)],
@@ -69,11 +69,15 @@ return [
   ['every Sim but a never-played NPC waits for a confirmed copy, then only one with no working body is touched', inOrder(repair, 'if (!ShortcutOn("repairlostsim")) return false;', 'ClearNpcCore.NeedsCopy(', '&& !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))', 'if (!ClearNpcCore.NoBody(delegate { return DsHasSim(d); }, threw)) return false;', 'ClearNpcCore.Repair(')],
   ['the save stamp: another clock must get a no, and an unsent line counts as a yes', ph.includes('bool other = !now || !DiagLine("played: sealis " + (SimClock.CurrentTicks + 1)) || DiagSend(6, 0);') && ph.includes('ClearNpcCore.Stamped(now, other)')],
   ['a travel world is told apart from a new town', ph.includes('ClearNpcCore.Complete(mark, GameStates.IsNewGame, GameStates.IsTravelling, ')],
+  ['a body just built is judged, the miss acted on only with repairlostsim, and dropped with its FailureObject', inOrder(ds, 'bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim"), threw = false;', 'List<FailureObject> had = strict ? DsFailures() : null;', 'back = build();', 'string miss = fresh ? DsMissing(d, back, threw) : null;', 'if (strict && miss != null) { DsDropBody(d); DsDropFailure(had, at); return false; }', 'made = d.CreatedSim;')],
+  ['only our FailureObject is destroyed', ds.includes('if (ClearNpcCore.OurFailure(had.Contains(f), (f.Position - at).Length(), f.mErrorText)) f.Destroy();')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 };
 // every one of these has to break a check above
 const mutants: [string, string, string, string][] = [
+  ['an incomplete body is accepted', 'DesimSave.cs', 'DsDropBody(d); DsDropFailure(had, at); return false; }', '}'],
+  ['any FailureObject is destroyed', 'DesimSave.cs', 'if (ClearNpcCore.OurFailure(had.Contains(f), (f.Position - at).Length(), f.mErrorText)) f.Destroy();', 'f.Destroy();'],
   ['barrier writes without the put-back', 'CloudedSaveBarrier.cs', 'return DsWriteLinked(raw);', 'return raw();'],
   ['put-back after the write', 'DesimSave.cs', 'uint r = write();', 'uint r = write(); DsWatchTick(false);'],
   ['no put-back', 'DesimSave.cs', 'try { DsWatchTick(false); } catch', 'try { } catch'],

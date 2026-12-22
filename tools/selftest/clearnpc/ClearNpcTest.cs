@@ -255,6 +255,16 @@ static class ClearNpcTest
         Is("intact", none.Contains("is intact"), true);
         Is("not known intact", C.RepairText("Ann", false, true, false).Contains("is intact"), false);
 
+        string[] pn = { "a", "b" }; C.PartFn yes = delegate { return true; }, no = delegate { return false; }, boomPart = delegate { throw new System.Exception(); };
+        Is("complete body", C.Missing(pn, new C.PartFn[] { yes, yes }), null);
+        Is("missing part", C.Missing(pn, new C.PartFn[] { yes, no }), "b");
+        Is("part that throws", C.Missing(pn, new C.PartFn[] { boomPart, yes }), "a");
+        const string err = "Missing object resource instance Game Sim";
+        Is("our FailureObject", C.OurFailure(false, 0.5f, err), true);
+        Is("an older one", C.OurFailure(true, 0.5f, err), false);
+        Is("a far one", C.OurFailure(false, 1.5f, err), false);
+        Is("another error", C.OurFailure(false, 0f, "x"), false); Is("no error text", C.OurFailure(false, 0f, null), false);
+
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;
     }

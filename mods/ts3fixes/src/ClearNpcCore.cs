@@ -141,6 +141,27 @@ namespace Ts3Fixes
             return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
         }
 
+        // a body just built is good only if nothing is missing (docs/handoff/lostsim-recreate-facts-1222.md d). Returns the first miss,
+        // null = complete. A part that cannot be read is a miss
+        // mutant: ["a missing part passes","if (!parts[i]()) return names[i];","parts[i]();"]
+        // mutant: ["a part that throws passes","catch (Exception) { return names[i]; }","catch (Exception) { }"]
+        public delegate bool PartFn();
+        public static string Missing(string[] names, PartFn[] parts)
+        {
+            for (int i = 0; i < parts.Length; i++)
+                try { if (!parts[i]()) return names[i]; }
+                catch (Exception) { return names[i]; }
+            return null;
+        }
+        // the FailureObject of our own failed build, all three: new since the build, at our spot, EA's engine create failure
+        // mutant: ["an older FailureObject is ours","return !wasThere && ","return "]
+        // mutant: ["a far FailureObject is ours","distance <= 1f && ","true && "]
+        // mutant: ["any error text is ours","&& text != null && text.StartsWith(","&& (text != null || true) || false && text.StartsWith("]
+        public static bool OurFailure(bool wasThere, float distance, string text)
+        {
+            return !wasThere && distance <= 1f && text != null && text.StartsWith("Missing object resource instance Game", StringComparison.Ordinal);
+        }
+
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 
         // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
