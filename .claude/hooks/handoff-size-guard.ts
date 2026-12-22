@@ -1,6 +1,7 @@
 // PreToolUse hook for Write and Edit (2026-12-21). Enforces (rules moved here from the handoff skill):
 //   STATUS.md: <= 12288 bytes, exactly the sections Standing, Now, After v0.3.6 (## headings), exactly one "### " block under "## Now".
 //   memory handoff-live.md (inside a memory folder): <= 8192 bytes (liveCap).
+//   A status file of unknown layout (statusSections missing or empty) has no rule: any size, any tool.
 // Archive copies (.claude/status-archive-*) are never checked. An Edit that only shrinks an already too big file passes on the size rule.
 // Auto-clear mod: status-trim.ts only moves "### " blocks out of STATUS.md (never grows it, keeps the sections), so it needs no check of its own.
 // Bash/PowerShell: a command that WRITES to STATUS.md / handoff-live.md is refused (the result cannot be computed from a shell line): redirects (> >> 1> &>), tee, cp/mv/install/Copy-Item/Move-Item
@@ -33,6 +34,7 @@ export function check(k: 'status' | 'live', text: string): string | null {
   const size = Buffer.byteLength(text);
   const SECTIONS = cfg.statusSections;
   if (k === 'live') return size > cfg.liveCap ? `handoff-live.md would be ${size} bytes, limit ${cfg.liveCap}. It holds only the auto-clear line, loops, running agents, half-done steps and new decisions; do not repeat STATUS.md.` : null;
+  if (!SECTIONS.length) return null;
   if (size > cfg.statusCap) return `${cfg.statusFile} would be ${size} bytes, limit ${cfg.statusCap}. ${FIX}`;
   let fence = false, sec = '', blocks = 0;
   const heads: string[] = [];
@@ -42,7 +44,6 @@ export function check(k: 'status' | 'live', text: string): string | null {
     if (/^## /.test(line)) { heads.push(line.slice(3).trim()); sec = heads[heads.length - 1]; }
     else if (/^### /.test(line) && sec.startsWith('Now')) blocks++;
   }
-  if (!SECTIONS.length) return null;
   const ok = heads.length === SECTIONS.length && SECTIONS.every((s, i) => heads[i].startsWith(s));
   if (!ok) return `${cfg.statusFile} needs exactly the sections ${SECTIONS.map(x => `"## ${x}"`).join(', ')} in that order; found [${heads.join(' | ')}]. ${FIX}`;
   if (blocks !== 1) return `${cfg.statusFile} has ${blocks} "### " blocks under "## Now", it must have exactly 1. ${FIX}`;
@@ -54,7 +55,7 @@ const isTarget = (t: string) => {
   if (!cfg.exists) return false;
   const q = t.replace(/^["']+|["']+$/g, '').replace(/\\/g, '/');
   const base = q.slice(q.lastIndexOf('/') + 1);
-  return base.toLowerCase() === cfg.statusFile.toLowerCase() || (/^handoff-live\.md$/i.test(base) && (!q.includes('/') || /(^|\/)memory\//i.test(q)));
+  return (cfg.statusSections.length > 0 && base.toLowerCase() === cfg.statusFile.toLowerCase()) || (/^handoff-live\.md$/i.test(base) && (!q.includes('/') || /(^|\/)memory\//i.test(q)));
 };
 // refusal reason for a shell command line, or null
 export function shellWrites(cmd: string): string | null {
@@ -138,10 +139,16 @@ function selfCheck() {
   cfg = loadConfig('/nonexistent-dir-x'); // no config file: nothing enforced
   assert.equal(run('Write', S, { content: 'x'.repeat(50000) }), null, 'no config: oversize passes');
   assert.equal(shellWrites('echo x > STATUS.md'), null, 'no config: shell write passes');
-  cfg = merge({ statusFile: 'NOTES.md', statusCap: 100 });
+  for (const c of [{}, { statusSections: [] }]) { // a config file, but the layout is unknown
+    cfg = merge({ ...c, statusCap: 100 });
+    assert.equal(run('Write', S, { content: 'x'.repeat(50000) }), null, 'no sections: oversize passes');
+    assert.equal(shellWrites('echo x > STATUS.md'), null, 'no sections: shell write passes');
+    assert.ok(run('Write', L, { content: 'x'.repeat(9000) })?.includes('limit 8192'), 'no sections: handoff-live still capped');
+    assert.equal(shellWrites('cp a handoff-live.md'), SHELL_MSG, 'no sections: handoff-live shell write denied');
+  }
+  cfg = merge({ statusFile: 'NOTES.md', statusCap: 100, statusSections: ['Now'] });
   assert.ok(run('Write', 'C:\\r\\NOTES.md', { content: 'x'.repeat(200) })?.includes('limit 100'), 'custom file and cap');
   assert.equal(run('Write', S, { content: 'x'.repeat(200) }), null, 'STATUS.md not special when renamed');
-  assert.equal(run('Write', 'C:\\r\\NOTES.md', { content: 'ok' }), null, 'no sections configured: not checked');
   console.log('handoff-size-guard self-check ok');
 }
 
