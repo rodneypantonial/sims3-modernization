@@ -102,6 +102,17 @@ namespace Ts3Fixes
                 catch (Exception x) { sDsWatch.Remove(e.Key); ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
         }
 
+        // EA's write, every path (CloudedSaveBarrier.cs): the steps before it may yield, so a late Dispose can come after the last
+        // tick there. Nothing here throws into the save
+        static uint DsWriteLinked(SaveBarrierCore.Write write)
+        {
+            try { DsWatchTick(false); } catch (Exception x) { ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
+            uint r = write();
+            try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null) ShortcutLog("desimsave: no link after the write sim=" + DsName(d)); }
+            catch (Exception x) { ShortcutLog("desimsave: link check threw " + x.GetType().Name); }
+            return r;
+        }
+
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
         // F9 (docs/handoff/far-household-1212.md): once a frame (UdTick), in every game state: the switch happens in Edit Town. A claim

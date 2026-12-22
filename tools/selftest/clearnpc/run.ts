@@ -9,12 +9,25 @@ mkdirSync(out, { recursive: true });
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearNpcTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'ClearNpcCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 // the wiring
-const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+// the checks over the sources, `over` = a mutated file
+const shapes = (over: Record<string, string> = {}): [string, boolean][] => {
+const src = (f: string) => over[f] ?? readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
 const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
 const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
 // every text is there exactly once, each after the one before
 const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split(p).length === 2 && (i === 0 || t.indexOf(p) > t.indexOf(parts[i - 1])));
-const shape: [string, boolean][] = [
+const between = (t: string, a: string) => t.slice(t.indexOf(a));
+const link = ds.slice(ds.indexOf('static uint DsWriteLinked('), ds.indexOf('static Lot DsHome('));
+return [
+  ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;')],
+  ['a waiting repair refuses; no wait on a travel save or with no old save', repair.includes('bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);') && /"no copy of the old save yet" : [^;]*\);\s*return false;/.test(repair)],
+  ['every save starts with nobody waiting, and a waiting repair asks for the copy', inOrder(between(ds, 'static string DsBeforeSave('), 'sRpNames = ""; sRpWait.Clear();', 'CnOn()) sCnCopy = CnPlan(', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;')],
+  ['the repair text before the household one', inOrder(between(ds, 'static string DsRefuseText('), 'ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());', 'if (sHhbNames.Length > 0) return')],
+  ['a household body: two tries, then the repair', ds.includes('if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }')],
+  ['a switched-to member: repaired only behind the switch and only when a make is due', inOrder(ds, 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', 'return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;')],
+  ['the save name is read for the repair too', cn.includes('!ShortcutOn("repairlostsim")) || SbBusy()) return;')],
+  ['a destroy that throws still drops the link', repair.includes('finally { d.CreatedSim = cut ? null : before; }')],
+  ['the switch is in the take row', src('FarTake.cs').includes('repairlostsim')],
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
   ['a check that threw copies nothing', sb.includes('noSim = "?"; sCnCopy = false;')],
@@ -58,7 +71,37 @@ const shape: [string, boolean][] = [
   ['a travel world is told apart from a new town', ph.includes('ClearNpcCore.Complete(mark, GameStates.IsNewGame, GameStates.IsTravelling, ')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
+};
+// every one of these has to break a check above
+const mutants: [string, string, string, string][] = [
+  ['barrier writes without the put-back', 'CloudedSaveBarrier.cs', 'return DsWriteLinked(raw);', 'return raw();'],
+  ['put-back after the write', 'DesimSave.cs', 'uint r = write();', 'uint r = write(); DsWatchTick(false);'],
+  ['no put-back', 'DesimSave.cs', 'try { DsWatchTick(false); } catch', 'try { } catch'],
+  ['lost link not logged', 'DesimSave.cs', 'sDsWatch.Keys) if (d.CreatedSim == null)', 'sDsWatch.Keys) if (false)'],
+  ['repair without a copy', 'DesimSave.cs', '&& !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))', '&& false)'],
+  ['waits on a travel save', 'DesimSave.cs', 'bool wait = sHhbGame && ', 'bool wait = '],
+  ['waiting list kept over saves', 'DesimSave.cs', 'sRpNames = ""; sRpWait.Clear();', ''],
+  ['copy never asked', 'DesimSave.cs', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;', ''],
+  ['promise although others are lost', 'DesimSave.cs', 'sRpWait.Count == sCnNamed', 'true'],
+  ['no repair for the household', 'DesimSave.cs', 'out at, out haveAt)) DsRepair(d, at, haveAt); }', 'out at, out haveAt)) { } }'],
+  ['switched-to repair without the switch', 'DesimSave.cs', 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'lost.RemoveAll('],
+  ['switched-to repair of anyone', 'DesimSave.cs', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', ''],
+  ['no save name', 'ClearNpc.cs', ' && !ShortcutOn("repairlostsim")) || SbBusy()', ') || SbBusy()'],
+  ['a broken Sim is removed', 'ClearNpc.cs', 'CnKill() != null && !ShortcutOn("repairlostsim")', 'CnKill() != null'],
+  ['repair before the page-in retry', 'DesimSave.cs', '&& !(attempt == 2 && DsRepair(d, at, haveAt))) return false;', ') return false;'],
+  ['repair spot on a clouded lot', 'DesimSave.cs', 'if (lot == null || CbOut(lot)) return false;', 'if (lot == null) return false;'],
+  ['disposed body linked again', 'DesimSave.cs', 'finally { d.CreatedSim = cut ? null : before; }', 'finally { d.CreatedSim = before; }'],
+  ['switch not in the take row', 'FarTake.cs', 'repairlostsim', 'x'],
+  ['a name that can throw', 'DesimSave.cs', 'static void DsAddName(ref string names, SimDescription d) { names += (names.Length > 0 ? ", " : "") + DsName(d); }', 'static void DsAddName(ref string names, SimDescription d) { names += d.FullName; }'],
+];
+const shape = shapes();
 const bad = shape.filter(([, ok]) => !ok);
 for (const [n] of bad) console.log('FAIL source shape: ' + n);
 console.log(`clearnpc source shape: ${shape.length - bad.length}/${shape.length}`);
-if (bad.length) process.exit(1);
+let killed = 0;
+for (const [n, f, a, b] of mutants) {
+  const t = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+  if (t.includes(a) && shapes({ [f]: t.replaceAll(a, b) }).some(([, ok]) => !ok)) killed++; else console.log('FAIL mutant lives: ' + n);
+}
+console.log(`clearnpc wiring mutations killed ${killed}/${mutants.length}`);
+if (bad.length || killed < mutants.length) process.exit(1);

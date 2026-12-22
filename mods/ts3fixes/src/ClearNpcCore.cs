@@ -109,9 +109,14 @@ namespace Ts3Fixes
         }
 
         // part C: every Sim but a never-played NPC is repaired only once a copy of the old save exists. A throw = household
+        // mutant: ["a household Sim needs no copy","scope(id) != kNpc || past() != null","past() != null"]
+        // mutant: ["a played NPC needs no copy","scope(id) != kNpc || past() != null","scope(id) != kNpc"]
+        // mutant: ["a scope that throws is an NPC","past() != null; } catch (Exception) { return true; }","past() != null; } catch (Exception) { return false; }"]
         public delegate string PastFn();
         public static bool NeedsCopy(ScopeFn scope, ulong id, PastFn past) { try { return scope(id) != kNpc || past() != null; } catch (Exception) { return true; } }
         // only a Sim with no working body is repaired; a body that cannot be read may work, so it is left alone
+        // mutant: ["a working body is repaired","return !working();","return true;"]
+        // mutant: ["a body that cannot be read is repaired","threw(\"body check\", x); return false;","threw(\"body check\", x); return true;"]
         public delegate bool BodyFn();
         public static bool NoBody(BodyFn working, ThrewFn threw)
         {
@@ -119,8 +124,14 @@ namespace Ts3Fixes
             catch (Exception x) { threw("body check", x); return false; }
         }
         // a copy the native confirms right now. "No old save" and a native that cannot say are not a copy
+        // mutant: ["no old save counts as a copy","return CopyIs(save) && HasCopy && Ask(","return CopyIs(save) && Ask("]
+        // mutant: ["the copy of another save counts","return CopyIs(save) && HasCopy && Ask(","return HasCopy && Ask("]
+        // mutant: ["a deleted copy counts","&& Ask(carry, kKeptOp, 0) == 1; }","; }"]
         public bool CopyThere(string save, Carry carry) { return CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1; }
         // Sims whose repair waits for the copy. only = nobody else is lost at this save, so saving again may work
+        // mutant: ["a promise although others are lost","head + (only ? ","head + (copied ? "]
+        // mutant: ["a promise without a copy","if (!copied) return head","if (!copied && !only) return head"]
+        // mutant: ["intact save not said","string back = intact ? ","string back = !intact ? "]
         public static string RepairText(string names, bool copied, bool only, bool intact)
         {
             string head = names + " could not be put back in the world, so the game was not saved. ";
