@@ -87,6 +87,35 @@ namespace Ts3Fixes
             return true;
         }
 
+        // save while stripped: which stripped kinds go back in for the write (AlwaysPersisted, EA's load does not re-arm them); no
+        // Sim is asked for, EA's own save of such an NPC has them too. Carpools are not put back (EA's OnStartup schedules them)
+        public static int SaveMask(int mask, bool winLoss, bool gameDayArmed, bool imminent, bool demotionArmed)
+        {
+            int m = 0;
+            if ((mask & KGameDay) != 0 && winLoss && !gameDayArmed) m |= KGameDay;
+            if ((mask & KDemotion) != 0 && imminent && !demotionArmed) m |= KDemotion;
+            return m;
+        }
+
+        public delegate void Step();
+        public delegate uint WriteFn();
+        // the write with the alarms back in; stripped again whatever the write does (failed, threw)
+        public static uint SaveWrite(Step back, WriteFn write, Step strip)
+        {
+            try { back(); return write(); }
+            finally { strip(); }
+        }
+
+        // repair of a save written while stripped: missing = no handle and no timer; a Sim as EA's SetLevel asks (game days)
+        public static int RepairMask(bool playerOrUnknown, bool hasSim, bool winLoss, bool gameDayHandle, int gameDayTimers, bool imminent, bool demotionHandle, int demotionTimers)
+        {
+            if (playerOrUnknown) return 0;
+            int m = 0;
+            if (hasSim && winLoss && !gameDayHandle && gameDayTimers == 0) m |= KGameDay;
+            if (imminent && !demotionHandle && demotionTimers == 0) m |= KDemotion;
+            return m;
+        }
+
         public static string MaskName(int m)
         {
             if (m == 0) return "none";

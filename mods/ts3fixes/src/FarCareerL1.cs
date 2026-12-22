@@ -103,12 +103,13 @@ namespace Ts3Fixes
                 bool dem = (bool)sL1DemI.GetValue(c) && L1Valid((AlarmHandle)sL1DemH.GetValue(c));
                 bool pool = c.PickUpCarpool != null || c.TakeHomeCarpool != null || (ps != null && (ps.GameDayPickupCarpool != null || ps.GameDayTakeHomeCarpool != null));
                 int m = L1.StripMask(false, gd, dem, pool);
+                if (dem) sFcL1Dem[id] = new double[] { AlarmManager.Global.GetTimeLeft((AlarmHandle)sL1DemH.GetValue(c), TimeUnit.Hours), FcNowH() };
+                if (m != 0) sFcL1[id] = m;   // before the first removal: a throw below still leaves the re-arm its record
                 if (gd)
                     for (int i = 0; i < sL1Gd.Length; i++) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1Gd[i].GetValue(ps)); sL1Gd[i].SetValue(ps, AlarmHandle.kInvalidHandle); }
-                if (dem) { sFcL1Dem[id] = new double[] { AlarmManager.Global.GetTimeLeft((AlarmHandle)sL1DemH.GetValue(c), TimeUnit.Hours), FcNowH() }; AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }   // imminent flag kept
+                if (dem) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }   // imminent flag kept
                 if (pool) { c.RemoveCarpool(); L1Count(L1Carpool, 1); }
                 if (m == 0) return;
-                sFcL1[id] = m;
                 L1Count(L1Stripped, 1);
                 FcLog("l1 strip sim=" + d.FullName + " job=" + c.GetType().Name + " kinds=" + L1.MaskName(m));
             }
@@ -139,9 +140,7 @@ namespace Ts3Fixes
                 else if ((m & L1.KGameDay) != 0) L1Count(L1NotRearmed, 1);
                 if (L1.DemotionRearm(m, (bool)sL1DemI.GetValue(c)))
                 {
-                    AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c));
-                    sL1AddDem.Invoke(c, null);   // EA's AddDemotionAlarm: kDemotionWarningHours from now ...
-                    if (dem0 != null) AlarmManager.Global.SetNewAlarmTime((AlarmHandle)sL1DemH.GetValue(c), (float)L1.DemotionLeftH(dem0[0], dem0[1], FcNowH()), TimeUnit.Hours);   // ... cut to what was left
+                    L1ArmDemotion(c, dem0);
                     L1Count(L1Demotion, 1); done += " demotion";
                 }
                 if (L1.CarpoolRearm(m, c.CurLevel != null && c.CurLevel.HasCarpool, (bool)sL1Pool.GetValue(c), c.PickUpCarpool == null))
@@ -160,6 +159,94 @@ namespace Ts3Fixes
                 if (m != 0 || done.Length > 0) FcLog(line);
             }
             catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 rearm threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        static void L1ArmDemotion(Career c, double[] dem0)
+        {
+            AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c));
+            sL1AddDem.Invoke(c, null);   // EA's AddDemotionAlarm: kDemotionWarningHours from now ...
+            if (dem0 != null) AlarmManager.Global.SetNewAlarmTime((AlarmHandle)sL1DemH.GetValue(c), (float)L1.DemotionLeftH(dem0[0], dem0[1], FcNowH()), TimeUnit.Hours);   // ... cut to what was left
+        }
+
+        // EA's write (CloudedSaveBarrier.cs, every save path): the alarms stripped from far Sims are in the file, then off again.
+        // No household exemption: this puts EA's own state back, also for a Sim that joined the household since the strip.
+        static uint FcL1SaveWrite(SaveBarrierCore.Write write)
+        {
+            if (sFcL1.Count == 0) return write();
+            Dictionary<ulong, int> put = new Dictionary<ulong, int>();
+            return L1.SaveWrite(delegate { L1SaveBack(put); }, delegate { return write(); }, delegate { L1SaveStrip(put); });
+        }
+
+        static void L1SaveBack(Dictionary<ulong, int> put)
+        {
+            foreach (KeyValuePair<ulong, int> kv in sFcL1)
+                try
+                {
+                    SimDescription d; Career c;
+                    if (!sFcDesc.TryGetValue(kv.Key, out d) || !sFcJob.TryGetValue(kv.Key, out c) || d == null || c == null || d.Occupation != c || c.CurLevel == null) continue;
+                    ProSports ps = c as ProSports;
+                    int m = L1.SaveMask(kv.Value, ps != null && ps.HasWinLossRecordMetric(), ps != null && L1Valid((AlarmHandle)sL1Gd[2].GetValue(ps)),
+                        (bool)sL1DemI.GetValue(c), L1Valid((AlarmHandle)sL1DemH.GetValue(c)));
+                    if (m == 0) continue;
+                    put[kv.Key] = m;   // before the first add: a throw below is still stripped
+                    if ((m & L1.KGameDay) != 0) L1ArmGameDays(ps);
+                    double[] dem0; sFcL1Dem.TryGetValue(kv.Key, out dem0);
+                    if ((m & L1.KDemotion) != 0) L1ArmDemotion(c, dem0);
+                }
+                catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 save back threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        static void L1SaveStrip(Dictionary<ulong, int> put)
+        {
+            int n = 0;
+            foreach (KeyValuePair<ulong, int> kv in put)
+                try
+                {
+                    Career c;
+                    if (!sFcL1.ContainsKey(kv.Key) || !sFcJob.TryGetValue(kv.Key, out c)) continue;   // re-armed for good or the world is gone
+                    AlarmManager g = AlarmManager.Global;
+                    if ((kv.Value & L1.KGameDay) != 0)
+                        foreach (FieldInfo f in sL1Gd) { g.RemoveAlarm((AlarmHandle)f.GetValue(c)); f.SetValue(c, AlarmHandle.kInvalidHandle); }
+                    if ((kv.Value & L1.KDemotion) != 0) { g.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }
+                    n++;
+                }
+                catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 save strip threw " + e.GetType().Name + ": " + e.Message); }
+            if (put.Count > 0) FcLog("l1 save: put back=" + put.Count + " stripped again=" + n);
+        }
+
+        // Saves written while stripped lack these alarms and EA's load does not re-arm them (Career.OnLoadFixup: work-day alarms only).
+        // Once per world before the first detach (CbStep), and at each creation (RhGateSimHook) for an NPC that had no Sim then.
+        // Not behind farrhl1, like the re-arm: it undoes our own damage. Household, selected, unknown scope: never (FcPlayer).
+        static bool sL1Repaired;
+        static void FcL1LoadRepair()
+        {
+            if (sL1Repaired || !sCbWorldStarted || SaveInProgress() || FarHubPaused()) return;
+            sL1Repaired = true;
+            try { foreach (SimDescription d in new List<SimDescription>(Household.EverySimDescription())) FcL1Repair(d); }
+            catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 repair threw " + e.GetType().Name + ": " + e.Message); }
+        }
+
+        static void FcL1Repair(SimDescription d)
+        {
+            try
+            {
+                Career c = d == null ? null : d.Occupation as Career;
+                if (c == null || c.CurLevel == null || AlarmManager.Global == null || sFcL1.ContainsKey(d.SimDescriptionId) || !L1Reflect() || sL1AmTimers == null || sL1TimerCb == null) return;
+                ProSports ps = c as ProSports;
+                bool win = ps != null && ps.HasWinLossRecordMetric(), gdH = win && L1Valid((AlarmHandle)sL1Gd[2].GetValue(ps));
+                bool imm = (bool)sL1DemI.GetValue(c), demH = L1Valid((AlarmHandle)sL1DemH.GetValue(c));
+                bool player = FcPlayer(d), sim = d.CreatedSim != null;
+                if (L1.RepairMask(player, sim, win, gdH, 0, imm, demH, 0) == 0) return;   // no timer walk for a healthy career
+                int gdN = 0, demN;
+                Dictionary<string, int> n = L1CountByCallback(c, null, null);
+                foreach (string k in kL1GdM) { int v; if (n.TryGetValue(k, out v)) gdN += v; }
+                n.TryGetValue("DemotionAlarmCallback", out demN);
+                int m = L1.RepairMask(player, sim, win, gdH, gdN, imm, demH, demN);
+                if ((m & L1.KGameDay) != 0) { L1ArmGameDays(ps); L1Count(L1GameDay, 1); }
+                if ((m & L1.KDemotion) != 0) { L1ArmDemotion(c, null); L1Count(L1Demotion, 1); }
+                if (m != 0) FcLog("l1 repair sim=" + d.FullName + " kinds=" + L1.MaskName(m));
+            }
+            catch (Exception e) { L1Count(L1Errors, 1); FcLog("l1 repair threw " + e.GetType().Name + ": " + e.Message); }
         }
 
         static int L1GameDaysMask()
@@ -217,7 +304,7 @@ namespace Ts3Fixes
             foreach (AlarmHandle h in hits) AlarmManager.Global.RemoveAlarm(h);
         }
 
-        static void FcL1Reset() { sFcL1.Clear(); sFcL1Dem.Clear(); sFcL1Back.Clear(); sFcL1BackM.Clear(); }
+        static void FcL1Reset() { sFcL1.Clear(); sFcL1Dem.Clear(); sFcL1Back.Clear(); sFcL1BackM.Clear(); sL1Repaired = false; }
 
         // ---- harness (reflect_call Ts3Fixes.Fixes.FarRhL1Check) ----
         static readonly string[] kL1Kinds = { "RegularWorkDayGoToWorkHandle", "RegularWorkDayTwoHourBeforeStartAlarmHandler", "RegularWorkDayStartAlarmHandler",

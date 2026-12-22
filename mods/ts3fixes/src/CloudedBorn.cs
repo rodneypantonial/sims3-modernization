@@ -2774,6 +2774,7 @@ namespace Ts3Fixes
             PcMt(mt0);
             RhTick();   // docs/370 sec. 52.5 held jobs rebound once their rabbit holes are in
             RhHhTick();   // docs/370 sec. 74 household commute log + late-wait record (no-op when off)
+            FcL1LoadRepair();   // once per world, before UdTick's first detach (FarCareerL1.cs)
             UdTick();   // docs/370 §42 walk-offs in flight
             MpStep();   // docs/376 §11.12 GC-11 mod placed-in-lot replay (off unless kCloudedModPlaced)
             SgStep();   // docs/370 §106 spawn gate, class B creates (off unless kCloudedSpawnGate)
