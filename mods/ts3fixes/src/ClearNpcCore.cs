@@ -241,6 +241,16 @@ namespace Ts3Fixes
             catch (Exception x) { threw("rebuild", x); return kShFailed; }
         }
 
+        // a remembered short body that is no longer ours to rebuild: the Sim left (invalid, dead, homeless of household, away, far) or
+        // the body we saw is gone or another one (dropped = we took it ourselves). Unreadable keeps it
+        // mutant: ["a gone Sim is rebuilt","return left() || ","return "]
+        // mutant: ["a replaced body is rebuilt","!dropped && !sameBody()","false"]
+        public static bool ShortStale(BodyFn left, bool dropped, BodyFn sameBody)
+        {
+            try { return left() || !dropped && !sameBody(); }
+            catch (Exception) { return false; }
+        }
+
         public static string BusyText(string names, bool intact)
         {
             return names + " could not be repaired while carrying, riding or as your only selectable Sim, so the game was not saved. Nothing was removed. "

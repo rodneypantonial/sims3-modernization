@@ -33,6 +33,15 @@ static class ClearNpcTest
         public bool Valid(object who) { return true; }
         public void Lost(object who, object o, string why) { Is("item lost: " + why, true, false); }
     }
+    static void Stale()
+    {
+        Is("short: still there", C.ShortStale(() => false, false, () => true), false);
+        Is("short: Sim left", C.ShortStale(() => true, false, () => true), true);
+        Is("short: body gone or replaced", C.ShortStale(() => false, false, () => false), true);
+        Is("short: we dropped it", C.ShortStale(() => false, true, () => false), false);
+        Is("short: dropped, then Sim left", C.ShortStale(() => true, true, () => false), true);
+        Is("short: unreadable stays", C.ShortStale(() => { throw new NullReferenceException(); }, false, () => true), false);
+    }
     static void ShortBody()
     {
         foreach (string mode in new string[] { "good", "stash fails", "keep throws", "no copy", "busy", "rebuild fails", "new body short" })
@@ -322,7 +331,7 @@ static class ClearNpcTest
         c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
         sTell = true;
 
-        ShortBody();
+        Stale(); ShortBody();
 
         // part C: who waits for a copy, and what counts as one
         Is("never played NPC: no copy", C.NeedsCopy(Npc, 7, () => null), false);

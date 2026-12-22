@@ -107,7 +107,7 @@ namespace Ts3Fixes
                     if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
                     if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
                     // no copy, so not dropped: kept, and remembered for DsShortSave
-                    if (miss != null && !strict && ShortcutOn("repairlostsim") && DsHasSim(d) && !sDsShort.Contains(d)) sDsShort.Add(d);
+                    if (miss != null && !strict && ShortcutOn("repairlostsim") && DsHasSim(d)) sDsShort[d] = d.CreatedSim;
                     return miss == null;
                 }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(had, at); FcBodyDropped(d); }, delegate { DsAccept(d); })) return false;
                 if (!DsHasSim(d)) return false;
@@ -480,14 +480,20 @@ namespace Ts3Fixes
 
         // bodies kept incomplete for want of the copy (DsBuild). The first save asks for the copy and refuses; with the copy there the
         // next one rebuilds the Sim in the session and is written when the new body passes (ClearNpcCore.ShortRepair)
-        static readonly List<SimDescription> sDsShort = new List<SimDescription>();
+        // the value is the body that was remembered, null once we dropped it
+        static readonly Dictionary<SimDescription, Sim> sDsShort = new Dictionary<SimDescription, Sim>();
         static bool sDsShortBusy;
         static void DsShortSave(ref string names)
         {
             sDsShortBusy = false;
-            foreach (SimDescription d in new List<SimDescription>(sDsShort))
+            foreach (KeyValuePair<SimDescription, Sim> e in new List<KeyValuePair<SimDescription, Sim>>(sDsShort))
+            {
+                SimDescription d = e.Key;
                 try
                 {
+                    // dead, culled, moved, faded or replaced since: not ours to rebuild (the normal save step still sees it)
+                    if (ClearNpcCore.ShortStale(delegate { return DsShortLeft(d); }, e.Value == null, delegate { return d.CreatedSim == e.Value && DsHasSim(d); }))
+                    { sDsShort.Remove(d); ShortcutLog("desimsave: short body forgotten sim=" + DsName(d)); continue; }
                     int r = DsShortRepair(d);
                     if (r == ClearNpcCore.kShDone) { sDsShort.Remove(d); continue; }
                     if (r == ClearNpcCore.kShWait) DsNoCopy(d);
@@ -497,6 +503,11 @@ namespace Ts3Fixes
                     sCnNamed++;   // RepairText's "only": every name counted
                 }
                 catch (Exception x) { names = "?"; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
+            }
+        }
+        static bool DsShortLeft(SimDescription d)
+        {
+            return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || d.Household == null || sFt4Desc.ContainsKey(d.SimDescriptionId) || UdAway(d, DsHome(d));
         }
 
         // the short body has lived: it goes only after its items and car are verifiably in the stash and car records, which the
@@ -547,6 +558,7 @@ namespace Ts3Fixes
                     {
                         DsClaim(d, null);   // a failed rebuild stays ours: made again later
                         DsDropBody(d);
+                        sDsShort[d] = null;
                         FcBodyDropped(d);
                         sDsBuilds.Late = true;   // the old body's queued Dispose must not unlink the new one
                     },
