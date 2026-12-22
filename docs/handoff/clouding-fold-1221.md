@@ -436,3 +436,16 @@ Still to do:
 - Not done: `// mutant:` lines of 9115190e26..HEAD not run here; no queue repinned (`builds.ts add`, not `register`); re-review, full selftest, mutants, gate.
 - Also fixed: 5e1d4def93 did not compile ts3fixes (`CN` alias used in `DesimSave.cs`); now 3b74675393, clearnpc anchor follows.
 - Builds `ts3native.asi` / `ts3native.ini` / `ts3fixes.package` / `ts3agent.package` `.cfold1222d-steam167` registered (lineage `integration`, commit 3b74675393). refs-resolve-check 0 unresolved.
+
+## Leg 26 (2026-12-22): master merged, full selftest green; gate ran, result not read (context cap)
+
+- Branch `merge/clouding-fold-1221`, last commit `6fe0d30315` (pushed to `dev`). This section is written after it and is NOT committed.
+- Local master `3b752c3906` merged in (`494d38e026`; `docs/index.md` both sides kept). Tools, docs and CI only.
+- First full run at `494d38e026`: 747 PASS, 5 FAIL. Fixed in `cd97f44d50`: `hhbodiless` added to the agent's switch names (`PatchHandlers.cs`); `clearnpc`, `hhbodiless` exempt in `fix-repro-check.ts` (AGENTS.md safety-net rule); stale anchors in csldeferredcatchup (`r = write();` still follows `snapshot();`) and unloaddesim (`ClearNpcCore.kClear`); hookbodies `UbwPreSim#locals` false match in `allow.txt`; `// log-path: ok` comment in `clouded.cpp`.
+- Product changes since reviewed sha `83fe99dff8`: managed = that one `PatchHandlers.cs` name (ts3agent only); native = one comment in `clouded.cpp`, no code. Needs review before landing.
+- Build `ts3agent.package.cfold1222e-steam167` registered (`6fe0d30315`); asi, ini, ts3fixes stay `cfold1222d`. Not repinned; `builds.ts` lists superseded queue pins.
+- Full run `TS3_SELFTEST_FULL=1 --full` at `6fe0d30315`: 752 PASS, 0 FAIL, 0 TIMEOUT, 0 SKIP, all 95 TIMING run (`probe-out/selftest-full-fix5.log`).
+- Native selftest (`selftest-only.cmd`): `selftest ok`, rc 0, on the `cd97f44d50` source (`probe-out/native-selftest-fix5.log`).
+- Gate: `gate-check.ts --branch merge/clouding-fold-1221 --base 3b752c3906 --full-timing` finished, shell exit 0 (that is the pipeline's, not the gate's). Read `rc=` in `probe-out/gate-fix5.log` and its failing rows. Mutants not run (waived by Rodney).
+- Next: read the gate log; commit this section (then `selftest-all.ts --carry --timing` if the gate needs a stamp on the new tree); review; only then fast-forward master.
+- Master: `3b752c3906` is an ancestor, so fast-forward is possible by history. Main checkout has uncommitted `docs/ai-usage.md`, `docs/data/builds.json`, `docs/data/change-ledger/2026-12.jsonl`, `docs/data/registry-reservations.json`, `docs/data/script-leak-candidates.csv`, `docs/registry.md`; untouched, they may block the fast-forward.
