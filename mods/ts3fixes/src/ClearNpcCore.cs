@@ -155,6 +155,7 @@ namespace Ts3Fixes
             }
             return w;
         }
+        public bool CopyIs(string save) { return save != null && mCopied == save; }
         public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
         // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,

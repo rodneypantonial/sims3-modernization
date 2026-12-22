@@ -456,6 +456,7 @@ namespace Ts3Fixes
         static bool UdAway(SimDescription d, Lot home)
         {
             if (d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(d.SimDescriptionId) || d.IsAwayForPassport || d.IsTravelingForPassport) return true;
+            if (home == null) return false;
             foreach (Sim.Placeholder p in home.GetObjects<Sim.Placeholder>()) if (p.SimDescription == d) return true;
             return false;
         }

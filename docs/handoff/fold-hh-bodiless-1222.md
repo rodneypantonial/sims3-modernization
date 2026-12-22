@@ -1,6 +1,26 @@
 # fold-hh-bodiless-1222: household Sim without a body at save time
 
-Status: **design only, no code.** Stopped at the token limit after reading. No switch, counter, selftest or queue exists yet. Nothing was built or run.
+Status: **built, not run in the game** (branch `bugfix/fold-hh-bodiless2-1222`, off `0a42045cb2`). Unloaddesim and clearnpc selftests and check-docs-code pass; the full incremental selftest-all, gate-check, mutants, static review, build registration and queue are NOT done. The sections below the decisions are the earlier design, kept for the reasons.
+
+## Rodney's decisions (2026-12-22)
+1. Household Sim whose body our code lost, not repairable, no home lot: refuse the save, with an in-game notice that says what is wrong and recommends loading the previous save. Never placed on another lot.
+2. A household member missing but not removed by our code: not now, no check built.
+3. Trips and town moves (the game ignores a refused save): keep saving, warn in the game.
+4. `kClearLostNpc`: at most 3 lost NPCs per save; above that the save is refused and none is cleared.
+Settled before: a safety copy before any reset.
+
+## Built
+- Cap: `ClearNpcCore.kMaxClear = 3`, checked in `Plan`.
+- Switch `hhbodiless` (`kHouseholdBodyRepair`, **default True**, as other clouding switches in the fold; 0 = as before). `HhbSave` (DesimSave.cs), core `UnloadDesimCore.HouseholdFix`: repair (`DsMake` try 1 and 2), then reset (home lot only, player's own game save only, old save copied first through the `CnCopy` copy-only save), else lost. Ids = `sDs` plus `sFt4Desc`; unknown scope counts as household.
+- Flow for a failed repair with a home lot: first save refused and copied, next save under the same name resets (notice names the Sim).
+- "Your previous save is intact" is said only when a file of this save name is there at the refusal (Save As deletes an old file before our hook); else "load your last save again".
+- Trip, town move, travel hold: repair only (no copy possible, so no reset), written with a warning.
+- `UdAway` accepts a null home.
+
+## Not done / game test needs
+- No counters (design wanted 4), no correctness queue, no `builds.json` entry, no docs/index line, no change-ledger row, PLAN.md not updated.
+- Test needs: an agent step that takes the body of a test household Sim (with and without home, repair forced to fail), then game save twice, a trip, and a switch read-back of `hhbodiless`. Check the trip warning is still visible after the loading screen (it may not be), and that the copy-only save writes nothing.
+- On a background save a reset never runs (refused until a player's game save copied the old file).
 
 Order decided by Rodney (2026-12-22): repair, then reset, and only if both fail refuse the save. Household = household, selected and unknown scope. The longer rule is in `clouding-fold-1221.md`, "Rodney's rule for household Sims in the same case".
 

@@ -297,6 +297,43 @@ namespace Ts3Fixes
             return lost;
         }
 
+        // hhbodiless (docs/handoff/fold-hh-bodiless-1222.md, Rodney 2026-12-22): one household member whose body our code lost.
+        // Repair first. Reset only for one with a home lot (reset == null: no home) and only after the old save is copied.
+        // Each step runs once; a step that throws counts as failed. A claim that answers kHhNone has its Sim: nothing is made.
+        public const int kHbFine = 0, kHbRepaired = 1, kHbReset = 2, kHbNeedCopy = 3, kHbLost = 4;
+        public static int HouseholdFix(ulong id, SaveRule claim, SaveAct repair, SaveAct reset, bool copied)
+        {
+            int a = HbClaim(id, claim);
+            if (a == kHhNone) return kHbFine;
+            if (a != kHhMake) return kHbLost;
+            try { repair(id); } catch (System.Exception) { }
+            a = HbClaim(id, claim);
+            if (a == kHhNone) return kHbRepaired;
+            if (a != kHhMake || reset == null) return kHbLost;
+            if (!copied) return kHbNeedCopy;
+            try { reset(id); } catch (System.Exception) { }
+            return HbClaim(id, claim) == kHhNone ? kHbReset : kHbLost;
+        }
+        static int HbClaim(ulong id, SaveRule claim) { try { return claim(id); } catch (System.Exception) { return -1; } }
+
+        // the player's texts. intact: the file of this save name is there and the refused save did not touch it
+        public static string HbRefuseText(string names, bool intact)
+        {
+            return names + " lost their body and could not be put back in the world, so the game was not saved. "
+                + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
+        }
+        public static string HbAskText(string names, bool copied)
+        {
+            return names + " lost their body and could not be put back in the world, so the game was not saved. "
+                + (copied ? "A backup copy of your previous save was made and the save itself is intact. " : "")
+                + "Quit without saving and load your previous save again. Or save again: the game then resets " + names + " at home.";
+        }
+        public static string HbWarnText(string names)
+        {
+            return names + " lost their body and could not be put back. The game is saving anyway, because it cannot stop this trip or move. If " + names
+                + " is missing afterwards, quit without saving and load your previous save.";
+        }
+
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
         public static bool LaterReady(bool live, bool pipeline, bool checking) { return live && !pipeline && !checking; }
 
