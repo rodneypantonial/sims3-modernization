@@ -9,18 +9,26 @@ static class ClearNpcTest
     static readonly C.ScopeFn Npc = i => C.kNpc, Player = i => C.kPlayer, Unknown = i => { throw new NullReferenceException(); };
     static readonly C.BlockFn Free = i => null;
     static readonly ulong[] One = { 7 }, None = { };
-    static C Failed(int n) { C c = new C(); for (int a = 1; a <= n; a++) c.Note(a, One); return c; }
+    static C Failed(int n) { C c = new C(); for (int a = 1; a <= n; a++) Save(c, a, One); return c; }
+    // one save: all real tries of these ids fail
+    static void Save(C c, int attempt, ulong[] lost) { Save(c, attempt, lost, C.kMakeFailed, C.kTries); }
+    static void Save(C c, int attempt, ulong[] lost, int why, int tries)
+    {
+        Dictionary<ulong, int> w = new Dictionary<ulong, int>();
+        c.Begin();
+        foreach (ulong id in lost) { w[id] = why; for (int t = 0; t < tries; t++) c.Tried(id, why, true); }
+        c.Note(attempt, lost, w);
+    }
 
     static int Main()
     {
         // passing error: a good read starts the count again
-        C c = Failed(2); c.Note(3, None); c.Note(4, One); Is("passing error", c.Fails(7), 1);
+        C c = Failed(2); Save(c, 3, None); Save(c, 4, One); Is("passing error", c.Fails(7), 1);
         c = Failed(2); c.Good(7); Is("made again between two saves", c.Fails(7), 0);
-        c = new C(); c.Note(1, One); c.Note(1, One); Is("written again in one attempt", c.Fails(7), 1);
+        c = new C(); Save(c, 1, One); Save(c, 1, One); Is("written again in one attempt", c.Fails(7), 1);
 
         // permanent NPC failure
         c = Failed(3);
-        Is("read threw", c.Blocked(7, C.kReadThrew, Npc, Free), null);
         Is("make failed", c.Blocked(7, C.kMakeFailed, Npc, Free), null);
         Is("fade stuck", c.Blocked(7, C.kFadeStuck, Npc, Free), "its body cannot be ended");
         // household and selected are one answer of the scope; unknown scope is a throw or its own reason
@@ -30,7 +38,24 @@ static class ClearNpcTest
         Is("pregnant", c.Blocked(7, C.kMakeFailed, Npc, i => "pregnant"), "pregnant");
         Is("check throws", c.Blocked(7, C.kMakeFailed, Npc, i => { throw new InvalidOperationException(); }), "check threw InvalidOperationException");
 
+        // only failed real tries count, all of them, at both saves
+        c = new C(); for (int t = 0; t < 9; t++) c.Tried(7, C.kMakeFailed, false);
+        Is("lot out at every try", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 0 real tries");
+        c.Tried(7, C.kMakeFailed, true); c.Tried(7, C.kMakeFailed, true); Is("lot out at one try", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 2 real tries");
+        c.Tried(7, C.kMakeFailed, true); Is("lot in, then three tries", c.Blocked(7, C.kMakeFailed, Npc, Free), null);
+        Is("lot out again since", c.Blocked(7, C.kMakeFailed, Npc, i => "home or last spot is out"), "home or last spot is out");
+        c.Begin(); Is("tries of the save before", c.Blocked(7, C.kMakeFailed, Npc, Free), "only 0 real tries");
+        c = Failed(1); Save(c, 2, One, C.kMakeFailed, 2); Is("second save short of a try", c.Fails(7), 0); Save(c, 3, One); Is("starts again", c.Fails(7), 1);
+        // unreadable data: one throw is not enough
+        c = new C(); Save(c, 1, One, C.kReadThrew, 1); Is("read threw once", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries"); Is("read threw once: no count", c.Fails(7), 0);
+        Save(c, 1, One, C.kReadThrew, 3); Is("read threw each time", c.Blocked(7, C.kReadThrew, Npc, Free), null); Is("read threw: first save copies", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        Save(c, 2, One, C.kReadThrew, 3); Is("read threw at both saves, no copy", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        c.Copied("A", true, 1, 11); Is("read threw at both saves, copy there", c.Plan(true, true, "A", new string[] { null }), C.kClear);
+        c = new C(); Save(c, 1, One, C.kReadThrew, 3); c.Copied("A", true, 1, 11); Save(c, 2, One); Is("another failure at the second save", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
+        c = new C(); for (int t = 0; t < 3; t++) c.Tried(7, C.kMakeFailed, true); c.Tried(7, C.kReadThrew, true); Is("make tries are no read tries", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries");
+
         // copy first
+        c = Failed(3);
         string[] ok = { null }, mixed = { null, "household" };
         Is("no copy yet", c.Plan(true, true, "A", ok), C.kCopy);
         Is("copy failed", c.Copied("A", true, -1, 11), false); Is("after a failed copy", c.Plan(true, true, "A", ok), C.kCopy);
@@ -48,9 +73,9 @@ static class ClearNpcTest
         // refusal 1 copies, save 2 clears
         c = Failed(1); Is("first refusal copies", c.Plan(true, true, "A", ok), C.kCopy); c.Copied("A", true, 1, 11);
         Is("same save again", c.Plan(true, true, "A", ok), C.kCopy);
-        c.Note(2, new ulong[] { 7, 8 }); Is("a second Sim lost for the first time", c.Plan(true, true, "A", ok), C.kCopy);
-        c.Note(3, One); Is("next save clears", c.Plan(true, true, "A", ok), C.kClear);
-        c = Failed(1); c.Copied("A", true, 1, 11); c.Note(2, None); c.Note(3, One); Is("read well in between", c.Plan(true, true, "A", ok), C.kCopy);
+        Save(c, 2, new ulong[] { 7, 8 }); Is("a second Sim lost for the first time", c.Plan(true, true, "A", ok), C.kCopy);
+        Save(c, 3, One); Is("next save clears", c.Plan(true, true, "A", ok), C.kClear);
+        c = Failed(1); c.Copied("A", true, 1, 11); Save(c, 2, None); Save(c, 3, One); Is("read well in between", c.Plan(true, true, "A", ok), C.kCopy);
         c = Failed(2); Is("second save, no copy proven", c.Plan(true, true, "A", ok), C.kCopy);
 
         // the copy-only save: 12, EA, 13, in that order; anything but 2 never reaches EA

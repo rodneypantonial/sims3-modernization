@@ -20,7 +20,10 @@ namespace Ts3Fixes
         public delegate void Step(ulong id);
         public delegate bool Check(ulong id);
 
-        sealed class Count { public int N, Attempt; }
+        public const int kTries = 3;   // failed real tries (make or read) each of those saves needs, = UD.kSaveTries
+
+        sealed class Count { public int N, Attempt, Why; }
+        readonly Dictionary<ulong, Count> mTries = new Dictionary<ulong, Count>();   // this save only: N failed real tries of the kind Why
         readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
         string mCopied;            // the save whose old file is copied (or had none)
         string mNoFile;            // the name that had no file at the last save of the player
@@ -32,15 +35,29 @@ namespace Ts3Fixes
         public int Lost { get { return mFails.Count; } }
         public void Good(ulong id) { mFails.Remove(id); }
 
+        public void Begin() { mTries.Clear(); }   // every run of the save step counts its own tries
+        // one failed try. real: a make reached EA's call with the home and the spot in the world, a read threw with the home in. Another kind starts again
+        public void Tried(ulong id, int why, bool real)
+        {
+            if (!real) return;
+            Count t;
+            if (!mTries.TryGetValue(id, out t) || t.Why != why) { mTries[id] = t = new Count(); t.Why = why; }
+            t.N++;
+        }
+        public int Tries(ulong id, int why) { Count t; return mTries.TryGetValue(id, out t) && t.Why == why ? t.N : 0; }
+
         // once per run of the save step. attempt = one save of the player; a save written again inside the same attempt counts once.
-        // An id that is not lost now was read or made: its count starts again.
-        public void Note(int attempt, ICollection<ulong> lost)
+        // An id that is not lost now was read or made, and one without all its real tries proves nothing: its count starts again. So does one
+        // that fails in another way than at the save before.
+        public void Note(int attempt, ICollection<ulong> lost, IDictionary<ulong, int> why)
         {
             foreach (ulong id in new List<ulong>(mFails.Keys)) if (!lost.Contains(id)) mFails.Remove(id);
             foreach (ulong id in lost)
             {
                 Count c;
-                if (!mFails.TryGetValue(id, out c)) mFails[id] = c = new Count();
+                int w;
+                if (!why.TryGetValue(id, out w) || Tries(id, w) < kTries) { mFails.Remove(id); continue; }
+                if (!mFails.TryGetValue(id, out c) || c.Why != w) { mFails[id] = c = new Count(); c.Why = w; }
                 else if (c.Attempt == attempt) continue;
                 c.Attempt = attempt; c.N++;
             }
@@ -55,6 +72,7 @@ namespace Ts3Fixes
             if (why == kScopeUnreadable) return "scope unreadable";
             if (!Npc(scope, id)) return "household";
             if (why == kFadeStuck) return "its body cannot be ended";   // EA's kill destroys the same body and would stop halfway
+            if (Tries(id, why) < kTries) return "only " + Tries(id, why) + " real tries";
             try { return block(id); }
             catch (Exception x) { return "check threw " + x.GetType().Name; }
         }
@@ -146,6 +164,6 @@ namespace Ts3Fixes
         }
 
         // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not
-        public void Reset(bool travelling) { mFails.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
+        public void Reset(bool travelling) { mFails.Clear(); mTries.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
     }
 }

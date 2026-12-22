@@ -22,6 +22,11 @@ const shape: [string, boolean][] = [
   ['no kill found: no clear', cn.includes('sCn.Plan(CnKill() != null, true,') && cn.includes('CnKill() == null ? (CN.Step)null')],
   ['the kill only inside the checked clear', cn.split('CnKillOne(').length === 3 && cn.split('CnKill()(').length === 2],
   ['cleared before the names are joined', ds.indexOf('CnPlan(hh') < ds.indexOf('foreach (ulong id in n.Lost)')],
+  ['a make counts only with its lot in, read right before EA\'s call', /real = CnReal\(d, at\);\s*d\.Instantiate\(at\);/.test(ds) && ds.includes('sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);')],
+  ['a lot that is out comes in, then the try is made again', ds.includes('if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;')],
+  ['every save counts its own tries', ds.indexOf('sCn.Begin();') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCn.Begin();') < ds.indexOf('UD.SaveMake(')],
+  ['the check never pages in', cn.split('CbFirst(').length === 2 && /static bool CnPageIn\([^]*?CbFirst\(/.test(cn) && cn.includes('string spot = CnHomeIn(d);')],
+  ['as many tries as the save makes', /kSaveTries = 3;/.test(src('UnloadDesimCore.cs')) && /kTries = 3;/.test(src('ClearNpcCore.cs'))],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

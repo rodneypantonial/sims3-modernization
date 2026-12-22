@@ -203,6 +203,7 @@ namespace Ts3Fixes
         // try 1: footpath beside the home; later tries: the home's entry point (the Instantiate hook pages a clouded home in)
         static bool DsMake(SimDescription d, int attempt)
         {
+            bool real = false;   // EA's Instantiate was reached with its lot in the world (ClearNpcCore.Tried)
             sNoYield++;
             try
             {
@@ -217,13 +218,16 @@ namespace Ts3Fixes
                 }
                 else if (attempt != 1) at = home.EntryPoint();   // the last try stays as it was: a save never fails over the view
                 else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);
+                real = CnReal(d, at);
                 d.Instantiate(at);
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
             if (DsHasSim(d)) return true;
             if (attempt == 2) { try { Simulator.Sleep(0); } catch (Exception) { } }
-            return DsHasSim(d);
+            if (DsHasSim(d)) return true;
+            sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
+            return false;
         }
 
         // the far career's pay and level apply now: the normal hand-back pass waits out a save, so the write would miss them
@@ -242,6 +246,7 @@ namespace Ts3Fixes
         {
             sDsResume.Clear();
             sCnCopy = sCnAsk = false;
+            sCn.Begin();
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
             sDvFading.Clear();
@@ -285,7 +290,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
-                if (!DsMake(d, attempt)) return false;
+                if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;   // a try with its lot out is made again with the lot in
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;

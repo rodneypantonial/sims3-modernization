@@ -9,6 +9,7 @@ using Sims3.Gameplay.Roles;
 using Sims3.Gameplay.Socializing;
 using Sims3.SimIFace;
 using CN = Ts3Fixes.ClearNpcCore;
+using UD = Ts3Fixes.UnloadDesimCore;
 
 namespace Ts3Fixes
 {
@@ -82,6 +83,8 @@ namespace Ts3Fixes
             if (d.Occupation is Medical && !ShortcutOn("medalarmnull")) return "medical job";
             if (d.Genealogy == null || d.SkillManager == null || d.TraitManager == null || d.CareerManager == null) return "part missing";
             Relationship.GetRelationships(d);   // read only: must not throw
+            string spot = CnHomeIn(d);
+            if (spot != null) return spot;
             if (h.LotHome == null && d.TeenOrAbove)
             {   // EA would dispose the children and pets that stay behind
                 bool other = false, older = false;
@@ -91,12 +94,53 @@ namespace Ts3Fixes
             return null;
         }
 
-        // right before the kill: the home is in, or EA's move-out of a last member would work on a lot that is out
+        // where a rebuild puts it: the home, for a homeless NPC the lot at its last spot (the world lot on a street). null = no spot is known
+        static Lot CnLot(SimDescription d)
+        {
+            DsRec r;
+            return DsHome(d) ?? (sDs.TryGetValue(d.SimDescriptionId, out r) && r.HasAt ? LotManager.GetLotAtPoint(r.At) : null);
+        }
+
+        // never pages in: a lot that comes in after the tries proves nothing, and EA's move-out of a last member must not work on a lot that is out
         static string CnHomeIn(SimDescription d)
         {
-            Lot home = DsHome(d);
-            if (home != null) CbFirst(home, "clear lost npc");
-            return CbOut(home) ? "home is out" : null;
+            Lot l = CnLot(d);
+            return l == null ? "no home and no last spot" : CbOut(l) ? "home or last spot is out" : null;
+        }
+
+        // DsMake, right before EA's Instantiate: does a failure count as a real try?
+        static bool CnReal(SimDescription d, Vector3 at)
+        {
+            try { return CnHomeIn(d) == null && !CbOut(LotManager.GetLotAtPoint(at)); }
+            catch (Exception) { return false; }
+        }
+
+        // after a failed try: true = its lot was out and is in now, so the try is worth another go
+        static bool CnPageIn(SimDescription d)
+        {
+            if (!CnOn()) return false;
+            sNoYield++;
+            try
+            {
+                Lot l = CnLot(d);
+                if (!CbOut(l)) return false;
+                CbFirst(l, "save lost rebuild");
+                return !CbOut(l);
+            }
+            catch (Exception x) { ShortcutLog("clearnpc: page-in threw " + x.GetType().Name); return false; }
+            finally { sNoYield--; }
+        }
+
+        // an NPC whose data threw: its lot comes in first, then every read must throw again
+        static void CnReadAgain(ulong id, SimDescription d)
+        {
+            CnPageIn(d);
+            for (int t = 0; t < CN.kTries; t++)
+            {
+                int w;
+                if (DsDecide(d, out w) != UD.kRsUnsure || w != CN.kReadThrew) return;
+                sCn.Tried(id, w, true);
+            }
         }
 
         // our own claims end first, so nothing makes the Sim again; then EA's kill
@@ -139,7 +183,7 @@ namespace Ts3Fixes
                 sNoYield++;
                 try
                 {
-                    r = sCn.Clear(id, delegate { return CnScope(d); }, delegate { return CnBlock(d) ?? CnHomeIn(d); }, CnKill() == null ? (CN.Step)null : delegate { CnKillOne(id, d); },
+                    r = sCn.Clear(id, delegate { return CnScope(d); }, delegate { return CnBlock(d); }, CnKill() == null ? (CN.Step)null : delegate { CnKillOne(id, d); },
                         delegate { return d.IsValidDescription; }, delegate { CnFinish(d); }, delegate { return CnGone(id, d); });
                 }
                 finally { sNoYield--; }
@@ -152,7 +196,8 @@ namespace Ts3Fixes
         // once per DsBeforeSave of a player's own save. hh = the household pass also lost a Sim. True = copy the old save. A cleared id leaves lost
         static bool CnPlan(bool hh, List<ulong> lost, Dictionary<ulong, int> why, Dictionary<ulong, SimDescription> desc)
         {
-            sCn.Note(sCnAttempt, lost);
+            foreach (ulong id in lost) { int w; if (why.TryGetValue(id, out w) && w == CN.kReadThrew) CnReadAgain(id, desc[id]); }
+            sCn.Note(sCnAttempt, lost, why);
             if (!hh && lost.Count == 0) return false;
             string name = sCnName;
             bool sure = false;
