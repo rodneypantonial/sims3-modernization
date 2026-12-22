@@ -735,6 +735,7 @@ namespace Ts3Fixes
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
                     int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }
+                    if (st == FrozenPageOutCore.kUsFade && UdNoReturn(u)) return "a role Sim, genie or imaginary friend uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";   // cancelled, still seen on it: never faded, the lot stays
                     ready = false; wait++;
                     if (st == FrozenPageOutCore.kUsCancel)
                     {

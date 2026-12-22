@@ -51,6 +51,7 @@ Evidence: V = read in code at this head; I = inferred (not traced to the end).
 | 32 | CloudedArrive.cs:16-17 | household arrival pages in sync; NPC far take else page-in | household / NPC | page-in | KEEP-HH for household; NPC page-in fallback = BETTER-EXISTING far take already first (V) |
 | 33 | CloudedTeleportGate.cs:17-18 Loading / Unloading hold (60 s ceiling) | HELD | any Sim placement | hold | KEEP-SAFETY (V): no placement on a half-built lot |
 | 34 | CloudedCore.cs:996 `sStRcTransient` stone retry | retry list | as the rules | retry | follows rules 1-3; no change of its own (V) |
+| 35 | `RcRouteClear` and `FpoResetScan`, `UdNoReturn` (2026-12-22, docs/handoff/fold-fade-odd-1222.md) | "a role Sim, genie or imaginary friend routes to the lot / uses <obj>: ... (retry)" | role NPC, genie, imaginary friend | cancelled first, refused only where the fade would come | KEEP-SAFETY (V): our return never makes the body again |
 
 Not audited in depth (time): CloudedTravelHold.cs, FarHold*.cs, CloudedSaveGuard.cs, CloudedRecloudKeep.cs, CloudedVenueGate.cs, native ts3native gates, docs/1024 table cross-check. They are listed for a second pass.
 

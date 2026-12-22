@@ -858,6 +858,7 @@ namespace Ts3Fixes
                 if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
                 if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC
+                if (st == RecloudCore.kRtFade && UdNoReturn(x.S)) return "a role Sim, genie or imaginary friend routes to the lot:" + who + " (retry)";   // cancelled, still routing: never faded, the lot stays
                 wait++;
                 if (st == RecloudCore.kRtCancel)
                 {

@@ -45,9 +45,17 @@ namespace Ts3Fixes
             try
             {
                 SimDescription d = s.SimDescription;
-                return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
+                return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)
                     || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);   // accepted opportunity, clouddesimtied, desimsitkeep
             }
+            catch (Exception) { return true; }
+        }
+
+        // role Sims, genies and imaginary friends: our return and the save never make their body again (UdRsDecide, DrReturnable, DsDecide),
+        // so nothing of ours fades one. Unreadable = keeps its body
+        static bool UdNoReturn(Sim s)
+        {
+            try { SimDescription d = s.SimDescription; return d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend; }
             catch (Exception) { return true; }
         }
 
