@@ -98,13 +98,22 @@ export function lacks(text: string, mark: string, live: readonly Job[]): string[
   return out
 }
 
-/** The rewrite no longer has the whole text of the loops or the open questions, apart from white space. Split at our own headings only: a loop prompt may hold others. */
+/**
+ * The rewrite no longer has the whole text of the loops or the open questions, apart from white space.
+ * A loop prompt may hold any of our headings, so each section runs from its outermost heading to the last heading of the next one.
+ * A section that cannot be found that way in the rewrite counts as lost.
+ */
 export function hasLost(first: string, now: string): boolean {
-  const body = (text: string, h: string) => {
-    const part = text.split(new RegExp(`^## +(?=${HEADINGS.join('|')})`, 'im')).slice(1).find(p => p.toLowerCase().startsWith(h)) ?? ''
-    return part.slice(part.indexOf('\n') + 1).replace(/\s+/g, ' ').trim()
-  }
-  return ['loops', 'open questions'].some(h => !body(now, h).includes(body(first, h)))
+  const at = (text: string, h: string) => [...text.matchAll(new RegExp(`^## +${h}`, 'gim'))].map(m => m.index!)
+  const body = (text: string, from: number, to: number) => text.slice(from, to).replace(/^.*\n?/, '').replace(/\s+/g, ' ').trim()
+  return ([['Loops', 0, 'Agents'], ['Open questions', -1, 'Half-done']] as const).some(([h, nth, next]) => {
+    const [a, b] = [at(first, h), at(now, h)]
+    const from = a.at(nth)
+    if (from === undefined) return false
+    if (b.length < a.length) return true // the one that is left may be the copy in a prompt
+    const [end, to] = [at(first, next).at(-1) ?? -1, at(now, next).at(-1) ?? -1]
+    return to < b.at(nth)! || !body(now, b.at(nth)!, to).includes(body(first, from, end > from ? end : first.length))
+  })
 }
 
 /** The handoff with the tasks that started after the request named the live ones, such as a shell of a running agent: the model cannot know their ids. */

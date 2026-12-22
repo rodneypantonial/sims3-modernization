@@ -169,11 +169,31 @@ test('a good second try stays, and the new session gets the path of the full fir
   expect(x.files.get(archived(x))).toBe(x.first)
 })
 test('hasLost: white space may change, words may not', () => {
-  const text = (loops: string, open: string) => `## Loops\n${loops}\n\n## Agents\nnone\n\n## Open questions\n${open}\n\n## Next\nx\n`
+  const text = (loops: string, open: string) => `## Loops\n${loops}\n\n## Agents\nnone\n\n## Open questions\n${open}\n\n## Half-done\nnone\n\n## Next\nx\n`
   expect(hasLost(text(LOOP, 'A?'), text(LOOP.replace(/\n/g, '\n\n'), 'A?\nB?'))).toBe(false)
   expect(hasLost(text(LOOP, 'A?'), text(LOOP, 'none'))).toBe(true)
   expect(hasLost(text(LOOP, 'A?'), '')).toBe(true)
   expect(hasLost('', text('none', 'none'))).toBe(false)
+})
+for (const inner of ['Next steps', 'Open questions', 'Agents', 'Loops', 'Half-done']) {
+  test(`hasLost: "## ${inner}" inside a loop prompt`, () => {
+    const text = (tail: string, open: string) => `## Loops\n- c1, prompt: check\n## ${inner}\n${tail}\n\n## Agents\nnone\n\n## Open questions\n${open}\n\n## Half-done\nnone\n\n## Next\nx\n`
+    const first = text('say what failed', 'Deploy, A or B?')
+    expect(hasLost(first, first.replace('\nx\n', '\ny\n'))).toBe(false)
+    expect(hasLost(first, text('see above', 'Deploy, A or B?'))).toBe(true)
+    expect(hasLost(first, text('say what failed', 'none'))).toBe(true)
+  })
+}
+test('hasLost: a heading that is missing or in another order', () => {
+  const loops = '## Loops\nc1 ## x\n', agents = '## Agents\nnone\n', open = '## Open questions\nA?\n', half = '## Half-done\nnone\n'
+  const first = loops + agents + open + half
+  expect(hasLost(first, loops + open + half)).toBe(true) // the end of the loops is not known
+  expect(hasLost(first, loops + agents + half + 'A?')).toBe(true)
+  expect(hasLost(first, agents + loops + open + half)).toBe(true)
+  expect(hasLost(half + agents + loops + open, first.replace('A?', 'none'))).toBe(true) // old one in another order: compared up to its end
+  expect(hasLost(agents + half, agents)).toBe(false)
+  const inPrompt = '## Loops\nc1\n## Open questions\nask A?\n' + agents
+  expect(hasLost(inPrompt + open + half, inPrompt + half)).toBe(true) // only the copy in the prompt is left
 })
 test('over the hard limit a foreign turn before the extra one postpones the clear, and a later try starts afresh', { timeoutMs: 100_000 }, async ($: any, on: any) => {
   const x = await sized($, on, 'y'.repeat(20_000), null, undefined, 190_000, { between: async (x: any) => {
