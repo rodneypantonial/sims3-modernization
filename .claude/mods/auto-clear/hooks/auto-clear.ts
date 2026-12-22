@@ -105,10 +105,15 @@ function section(text: string, h: string): string {
 const isNone = (body: string) => !body || /^\W*none\W*$/i.test(body)
 
 /** What a saved handoff lacks; empty when it is complete. */
-export function lacks(text: string, mark: string, live: readonly Job[]): string[] {
+export function lacks(text: string, mark: string, live: readonly Job[], known: readonly { id: string; prompt: string }[] = hookLoops): string[] {
   const out = text.includes(mark) ? [] : ['the marker line of this session']
   // A heading in a loop prompt does not count: the known prompts are left out, and a real one follows the sections before it.
-  const bare = live.reduce((t, j) => j.prompt ? t.split(j.prompt).join('(prompt)') : t, text)
+  // Only a prompt of several lines with a heading of its own: a short one such as "Next" is also part of our headings.
+  // shortcut: a prompt cut at 1000 characters that the hook has not saved yet, or a one-line prompt that is itself a heading, still counts; upgrade when a handoff passes without a real section.
+  const bare = live.reduce((t, j) => {
+    const p = (known.find(k => k.id === j.id)?.prompt ?? j.prompt ?? '').replace(/\r\n/g, '\n').trim()
+    return p.includes('\n') && /^## /m.test(p) ? t.split(p).join('(prompt)') : t
+  }, text.replace(/\r\n/g, '\n'))
   let after = -1
   for (const h of HEADINGS) {
     const at = realAt(bare, h)
@@ -141,7 +146,7 @@ export function hasLost(first: string, now: string): boolean {
 export function withLate(text: string, late: readonly Job[]): string {
   const lines = late.filter(j => !text.includes(j.id)).map(j => `- ${j.what.split(' ')[0]} ${j.id}: started while this file was written, most likely by an agent named here. Nothing to do unless that agent is gone.\n`)
   const at = realAt(text, 'Agents')
-  return at < 0 ? text : text.slice(0, at) + text.slice(at).replace(/^.*\n/, head => head + lines.join(''))
+  return at < 0 ? text : text.slice(0, at) + text.slice(at).replace(/^[^\n]*\n/, head => head + lines.join(''))
 }
 
 /** The handoff with the kept messages in it, each word for word. */
@@ -546,7 +551,13 @@ async function undo($: any): Promise<string> {
     const isForeign = now !== shortWrote && (shortWrote !== undefined || !now.includes(marker)) && !lacks(now, '', []).length
     if (isForeign) return ''
     const had = jobs ? lacks(firstSaved, marker, jobs) : []
-    if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).some(g => !had.includes(g)))) await $.fs.write(file, firstSaved)
+    if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).some(g => !had.includes(g)))) {
+      // It may still be a newer one of another session, with other headings.
+      const copy = `${(await paths($)).memory}/handoff-live-archive-${stamp()}.md`
+      if (!(await keep($, copy, now))) return `the shortened handoff was not undone, because no copy of it could be saved. The full one: ${archive}`
+      await $.fs.write(file, firstSaved)
+      tell($, `the handoff had lost text, so the full one is back. The replaced version: ${copy}`)
+    }
     return ''
   } catch (err) {
     return `the shortened handoff could not be checked or undone (${String(err).slice(0, 120)}). The full one: ${archive}`

@@ -36,6 +36,26 @@ test('a heading that exists only inside a loop prompt is missing', () => {
   expect(lacks(text, 'auto-clear s1 abc', [{ id: 'c1', what: 'loop', prompt }])).toEqual(['section "Agents"'])
 })
 
+test('CRLF: a late id is inserted, and a heading in a loop prompt does not count', () => {
+  const crlf = (text: string) => text.replace(/\n/g, '\r\n')
+  expect(withLate(crlf(full()), [{ id: 'sh1', what: 'shell' }])).toContain('## Agents\r\n- shell sh1:')
+  const prompt = 'check\n## Agents\nquoted'
+  const text = without(full({ Loops: `- c1, prompt: ${prompt}` }), 'Agents')
+  for (const p of [prompt, crlf(prompt)]) expect(lacks(crlf(text), 'auto-clear s1 abc', [{ id: 'c1', what: 'loop', prompt: p }])).toEqual(['section "Agents"'])
+})
+
+test('a cut loop prompt is left out by the whole text that the hook saved', () => {
+  const prompt = `${'x'.repeat(1000)}\n## Agents\nquoted`
+  const text = without(full({ Loops: `- c1, prompt: ${prompt}` }), 'Agents')
+  const cut = [{ id: 'c1', what: 'loop', prompt: `${prompt.slice(0, 1000)}... [+17 chars]` }]
+  expect(lacks(text, 'auto-clear s1 abc', cut, [{ id: 'c1', prompt }])).toEqual(['section "Agents"'])
+})
+
+test('a loop prompt that is part of a heading does not hide the heading', () => {
+  for (const prompt of ['Next', '## Next', 'Open questions', 'questions for the user'])
+    expect(lacks(full({ Loops: `- c1, prompt: ${prompt}` }).replace('## Open questions', '## Open questions for the user'), 'auto-clear s1 abc', [{ id: 'c1', what: 'loop', prompt }])).toEqual([])
+})
+
 test('the hook index gives only the files of this session', () => {
   const line = (id: string, key: string) => `- session ${id} pid 12 savedAt 2026-01-02T03:04:05.678Z: auto-handoff/${key}.md (1 loops, 0 agents, 0 loops not running)\n`
   expect(hookKeys('# Index\n' + line('s1', '12-99') + line('s10', '13-98') + line('s1', '14-97'), 's1')).toEqual(['12-99', '14-97'])

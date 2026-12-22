@@ -18,7 +18,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   }
   const sent: any[] = []
   const entered: string[] = []
-  const x: any = { $, ran: [], sent, entered, files, handoff: '', args: '', draft: '', clears: 0, say: (text: string, kind = 'composer', more = {}) => $.prompt.submit({ text, origin: { kind }, wait: false, ...more }) }
+  const x: any = { $, ran: [], sent, entered, files, said: [], handoff: '', args: '', draft: '', clears: 0, say: (text: string, kind = 'composer', more = {}) => $.prompt.submit({ text, origin: { kind }, wait: false, ...more }) }
   let id = 's1'
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.info', () => value({ transcriptPath: '/p/s1.jsonl' }))
@@ -35,7 +35,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('tool.call', () => ({ result: 'ok', text: 'ok' }))
-  for (const n of ['command.register', 'ui.toast', 'ui.log', 'ui.status']) on(n, () => value())
+  for (const n of ['command.register', 'ui.toast', 'ui.log', 'ui.status']) on(n, (_: any, e: any) => { if (n === 'ui.toast') x.said.push(JSON.stringify(e)); return value() })
   on('fs.exists', (_: any, e: any) => value(files.has(norm(e.path))))
   on('fs.read', (_: any, e: any) => value(files.get(norm(e.path))))
   on('fs.write', (_: any, e: any) => { if (o.noDisk && e.path.includes('held-')) throw new Error('disk'); if (o.noWrite?.test(e.path)) throw new Error('full'); files.set(norm(e.path), e.text); return value() })
@@ -193,6 +193,23 @@ test('a newer complete handoff that someone else wrote during the extra request 
   }, undefined, { questions: 'Deploy now, A or B?' })
   expect(live(x)).toBe(newer)
 })
+for (const isFull of [false, true]) {
+  test(`a newer handoff with other headings, written during the extra request: ${isFull ? 'no copy could be saved, so it stays' : 'copied and named before the undo'}`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
+    const newer = 'newer\n## State\ntheirs\n'
+    let noCopy = false
+    const x = await sized($, on, 'y'.repeat(20_000), null, async x => {
+      lossy(x)
+      await x.$.tool.call({ tool: 'Write', file_path: '/p/memory/handoff-live.md', content: live(x) })
+      await x.say('wait')
+      x.files.set('/p/memory/handoff-live.md', newer)
+      noCopy = isFull
+    }, undefined, { noWrite: { test: (p: string) => noCopy && p.includes('handoff-live-archive-') } })
+    expect(live(x)).toBe(isFull ? newer : x.first)
+    const copy = [...x.files].find(([k, v]: any) => k.includes('handoff-live-archive-') && v === newer)?.[0]
+    expect(!copy).toBe(isFull)
+    expect(x.said.some((s: string) => s.includes(copy ?? 'was not undone'))).toBe(true)
+  })
+}
 for (const [what, more] of [['', {}], [', also when the first one lacked the id of a newer task', { tasks: [{ id: 'sh9', type: 'shell', status: 'running', description: 'd' }] }]] as const) {
   test(`a second try that drops only "## Dead ends" is undone${what}`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
     const x = await sized($, on, 'y'.repeat(20_000), null, async x => {
