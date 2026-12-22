@@ -69,6 +69,18 @@ namespace Ts3Fixes
             }
         }
 
+        // Rodney 2026-12-22: a Sim of a household that was ever played, or whose history cannot be read, is never removed. EA keeps no
+        // played flag. complete = our played set was opened on a new game; trace = a member has what only a selectable Sim earns.
+        // null = never played, as far as both can tell
+        // mutant: ["an unreadable played set removes","if (!storeReady || !complete) return \"history unreadable\";",""]
+        // mutant: ["a played household is removed","played || trace","trace"]
+        // mutant: ["a household with a trace is removed","played || trace","played"]
+        public static string History(bool storeReady, bool complete, bool played, bool trace)
+        {
+            if (!storeReady || !complete) return "history unreadable";
+            return played || trace ? "played household" : null;
+        }
+
         // a throw is unknown scope, and that counts as household
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
 

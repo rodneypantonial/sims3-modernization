@@ -111,6 +111,10 @@ namespace Ts3Fixes
             // EA's FinalizeSimDeathRelationships reads the other Sim unchecked, halfway through the kill
             foreach (Relationship rel in Relationship.GetRelationships(d))
                 if (rel != null && rel.GetOtherSimDescription(d) == null) return "relationship without a Sim";
+            bool trace = false;
+            foreach (SimDescription m in h.AllSimDescriptions) trace |= CnTrace(m);
+            string past = CN.History(sPlayedStoreReady, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
+            if (past != null) return past;
             string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
             if (no != null) return no;
             List<CN.Member> rest = new List<CN.Member>();
@@ -118,6 +122,9 @@ namespace Ts3Fixes
                 if (m != d) rest.Add(new CN.Member(m.IsPet, m.TeenOrAbove, !m.IsDead || m.IsPlayableGhost, sCnLost.Contains(m.SimDescriptionId)));
             return CN.Abandons(h.LotHome == null, h.IsPetHousehold, rest);
         }
+
+        // EA adds both only to a Sim the player could select (IncrementLifetimeHappiness, ProcessLifeEvent). A throw refuses (Blocked)
+        static bool CnTrace(SimDescription m) { return m.LifetimeHappiness > 0 || m.LifeEventManager.GetVisibleLifeEvents().Count > 0; }
 
         // where a rebuild puts it: the home, for a homeless NPC the lot at its last spot (the world lot on a street). null = no spot is known
         static Lot CnLot(SimDescription d)

@@ -126,3 +126,14 @@ order; novels and invention were not read separately and rely on the shared rule
 
 Log lines end with `; household|NPC, priority <level>[ autonomous][ userflag], limit <n> h`. Counter 4101 now counts ordered household
 interactions kept past 12 h. Between 3 and 12 h nothing is counted or logged and the start time is kept.
+
+## Broken Sim at a save: repair, do not remove (Rodney 2026-12-22)
+
+| Date | Rule | Source |
+|---|---|---|
+| 2026-12-22 | "No don't remove broken sim. As much as possible, we fix the sim and give it a safe state." | Rodney |
+| 2026-12-22 | Never-played NPCs may still be removed as a last resort. | **our reading, not confirmed by Rodney** |
+
+- `kClearLostNpc` removes only a Sim proven never played: our played set (docs/14 section 8.6) was recorded since the town was a new game, the household is not in it, and no member has lifetime happiness or a visible life event (EA gives both only to selectable Sims). Anything else, or a failed read, keeps the save refused (`ClearNpcCore.History`).
+- EA stores no played flag [verified: decompiled `Household` fields]. So a town started before this build never loses a Sim.
+- [inferred, not run in the game] `GameStates.IsNewGame` is still true at world load of a new game. Limit: a save made under an older save name without the mod keeps the old set's mark; the trace check covers that.

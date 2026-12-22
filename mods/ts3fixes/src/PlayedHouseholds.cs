@@ -27,6 +27,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); // this world's played set (store copy)
         static bool sPlayedStoreReady;  // the sidecar store answered "open": the set is complete
         static string sPlayedKey;       // sidecar key of the save the set belongs to
+        static bool sPlayedComplete;    // the set was recorded since this town was a new game (ClearNpcCore.History)
+        const int kPlayedSinceNew = 1;  // the mark for that, kept in the set as an id no household has
         static EventListener sPlayedListener;
         static EventHandler sPlayedQuit;
         static Dictionary<ulong, int> sPlayedNear; // description id -> genealogy steps to a living played member, built per pass
@@ -42,12 +44,14 @@ namespace Ts3Fixes
         // World load (StartSaveCleanup): open this save's file, then ask it about every household of the world.
         static void PlayedWorldLoad()
         {
-            if (sPlayedQuit == null) sPlayedQuit = delegate { sPlayed.Clear(); sPlayedStoreReady = false; sPlayedKey = null; sPlayedNear = null; };
+            if (sPlayedQuit == null) sPlayedQuit = delegate { sPlayed.Clear(); sPlayedStoreReady = sPlayedComplete = false; sPlayedKey = null; sPlayedNear = null; };
             World.OnWorldQuitEventHandler -= sPlayedQuit;
             World.OnWorldQuitEventHandler += sPlayedQuit;
             sPlayed.Clear();
             sPlayedKey = PlayedSaveKey();
             sPlayedStoreReady = DiagLine("played: open " + sPlayedKey + " " + GameUtils.GetCurrentWorld()) && DiagSend(6, 0);
+            if (sPlayedStoreReady && GameStates.IsNewGame && !GameStates.IsTravelling) DiagLine("played: add " + kPlayedSinceNew);
+            sPlayedComplete = sPlayedStoreReady && DiagLine("played: ask " + kPlayedSinceNew) && DiagSend(6, 0);
             if (sPlayedStoreReady)
                 foreach (Household h in Household.sHouseholdList)
                     if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) sPlayed[h.HouseholdId] = true;
