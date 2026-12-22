@@ -1,0 +1,178 @@
+// The game half of PetStockCore: a stock EA outfit for a pet with no usable one (probe-out/re-pet-stock-outfit-1223.md).
+// Behind recreatelostsim, through DsRecreate, so behind its copy of the save. Nothing here yields: no MakePet, MakeRandomPet or RandomizePet.
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Socializing;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
+using Sims3.SimIFace.CustomContent;
+using Sims3.UI.CAS;
+
+namespace Ts3Fixes
+{
+    public static partial class Fixes
+    {
+        // pets a save found broken: built in a frame, not in the save. Holds broken pets only, emptied by the tick
+        static readonly List<SimDescription> sDsPetWait = new List<SimDescription>();
+        static bool sDsInSave;
+
+        delegate void DsSetFn();
+        sealed class DsLook { public List<KeyValuePair<OutfitCategories, ResourceKey>> Made; public Dictionary<ResourceKey, bool> Source; }
+
+        static void DsPetQueue(SimDescription d) { if (!sDsPetWait.Contains(d)) sDsPetWait.Add(d); }
+
+        // one pet a frame, one try each; a pet that stays broken is queued again by the next save
+        static void DsPetTick()
+        {
+            if (sDsPetWait.Count == 0) return;
+            SimDescription d = sDsPetWait[0];
+            sDsPetWait.RemoveAt(0);
+            if (d.IsValidDescription && !DsHasSim(d)) DsRepair(d, Vector3.Zero, false);
+        }
+
+        static List<KeyValuePair<OutfitCategories, ResourceKey>> DsPetStock(SimDescription d, out string from)
+        {
+            SimBuilder b = new SimBuilder();
+            SimDescription trip = null;
+            try
+            {
+                b.TextureSize = 1024u;
+                b.UseCompression = true;
+                List<ResourceKey> own = DsPetOwn(d);
+                List<CASController.BreedOutfit> breeds = DsPetBreeds(d);
+                List<SimDescription> parents = new List<SimDescription>();
+                if (d.Genealogy != null && d.Genealogy.Parents != null)
+                    foreach (Genealogy g in d.Genealogy.Parents)
+                        if (g != null && g.SimDescription != null && g.SimDescription.Species == d.Species) parents.Add(g.SimDescription);
+                string breed = d.PetManager == null ? null : d.PetManager.BreedName;
+                int[] counts = new int[] { own.Count, 1, breeds.Count, 2 * parents.Count, breeds.Count };
+                int step;
+                DsLook look = PetStockCore.Pick<DsLook>(false, counts,
+                    PetStockCore.Seed(d.SimDescriptionId, (uint)d.Species, (uint)d.Age, (uint)d.Gender),
+                    delegate(int s, int i)
+                    {
+                        if (s == 1) return DsPetCopy(b, d, new SimOutfit(own[i]));
+                        if (s == 2)
+                        {
+                            MiniSimDescription m = MiniSimDescription.Find(d.SimDescriptionId);
+                            if (m == null || m.TravelKey == ResourceKey.kInvalidResourceKey) return null;
+                            trip = new SimDescription();
+                            ResourceKeyContentCategory c = ResourceKeyContentCategory.kInstalled;
+                            if (!DownloadContent.ImportSimDescription(m.TravelKey, trip, ref c)) return null;
+                            return DsPetCopy(b, d, trip.GetOutfit(OutfitCategories.Everyday, 0));
+                        }
+                        if (s == 3) return breeds[i].BreedLocKey == breed ? DsPetPreset(b, d, breeds[i], 0) : null;
+                        if (s == 4)
+                        {
+                            SimDescription p = parents[i / 2];
+                            if (i % 2 == 1) return DsPetCopy(b, d, p.GetOutfit(OutfitCategories.Everyday, 0));
+                            string pb = p.PetManager == null ? null : p.PetManager.BreedName;
+                            CASController.BreedOutfit of = breeds.Find(delegate(CASController.BreedOutfit x) { return x.BreedLocKey == pb; });
+                            return of == null ? null : DsPetPreset(b, d, of, 0);
+                        }
+                        return DsPetPreset(b, d, breeds[i], PetStockCore.Seed(d.SimDescriptionId, (uint)d.Species, (uint)d.Age, (uint)d.Gender) >> 8);
+                    },
+                    delegate(int s, DsLook l) { return DsPetClean(l); },
+                    delegate(int s, Exception x) { ShortcutLog("desimsave: pet step " + s + " threw " + x.GetType().Name); },
+                    out step);
+                from = look == null ? "no stock look" : "pet step " + step;
+                return look == null ? null : look.Made;
+            }
+            finally
+            {
+                b.Dispose();
+                if (trip != null) try { trip.Dispose(false, false); } catch (Exception x) { ShortcutLog("desimsave: travel copy dispose threw " + x.GetType().Name); }
+            }
+        }
+
+        // the pet's other valid outfits, the maternity map included
+        static List<ResourceKey> DsPetOwn(SimDescription d)
+        {
+            List<ResourceKey> keys = DsOtherOutfits(d);
+            try
+            {
+                OutfitCategoryMap m = sCtMaternity.GetValue(d) as OutfitCategoryMap;
+                if (m != null)
+                    foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked })
+                    {
+                        System.Collections.ArrayList l = m[cat] as System.Collections.ArrayList;
+                        if (l != null) foreach (SimOutfit o in l) if (o != null && o.IsValid) keys.Add(o.Key);
+                    }
+            }
+            catch (Exception x) { ShortcutLog("desimsave: maternity outfits threw " + x.GetType().Name); }
+            return keys;
+        }
+
+        // empty without EP5 (EA leaves the list empty, and the lookup then throws)
+        static List<CASController.BreedOutfit> DsPetBreeds(SimDescription d)
+        {
+            try
+            {
+                if (!GameUtils.IsInstalled(ProductVersion.EP5)) return new List<CASController.BreedOutfit>();
+                CASLogic.LoadPetBreedsXML();
+                return CASLogic.GetBreedOutfitList(d.Species).FindAll(delegate(CASController.BreedOutfit x) { return !x.BreedOutfitName.Contains("Delta"); });
+            }
+            catch (Exception x) { ShortcutLog("desimsave: pet breeds threw " + x.GetType().Name); return new List<CASController.BreedOutfit>(); }
+        }
+
+        static DsLook DsPetCopy(SimBuilder b, SimDescription d, SimOutfit src)
+        {
+            if (src == null || !src.IsValid) return null;
+            return DsPetCache(b, d, delegate { OutfitUtils.SetOutfit(b, src, d, false); }, src.Key);
+        }
+
+        static DsLook DsPetPreset(SimBuilder b, SimDescription d, CASController.BreedOutfit breed, ulong coatSeed)
+        {
+            SimOutfit preset = new SimOutfit(ResourceKey.CreateOutfitKey(breed.BreedOutfitName, ResourceUtils.ProductVersionToGroupId(ProductVersion.EP5)));
+            if (!preset.IsValid) return null;
+            SimOutfit coat = breed.CoatKeys.Count == 0 ? null : new SimOutfit(breed.CoatKeys[(int)(coatSeed % (ulong)breed.CoatKeys.Count)]);
+            DsLook look = DsPetCache(b, d, delegate
+            {
+                OutfitUtils.SetOutfit(b, preset, d, false);
+                b.Species = d.Species; b.Age = d.Age; b.Gender = d.Gender;   // SetOutfit takes the preset's
+                if (coat != null && coat.IsValid) CASLogic.ExecuteSetCoat(b, coat);
+                if (d.Elder) CASLogic.MakePetElder(b);
+            }, preset.Key);
+            if (look == null) return null;
+            look.Source = new Dictionary<ResourceKey, bool>();
+            foreach (SimOutfit s in new SimOutfit[] { preset, coat })
+                if (s != null && s.IsValid) foreach (CASPart p in s.Parts) look.Source[p.Key] = true;
+            return look;
+        }
+
+        // Everyday and Naked of the pet's own: missing parts by EA's fixed defaults (horse hair colours from the record), then its body shape
+        static DsLook DsPetCache(SimBuilder b, SimDescription d, DsSetFn set, ResourceKey not)
+        {
+            DsLook look = new DsLook { Made = new List<KeyValuePair<OutfitCategories, ResourceKey>>() };
+            foreach (OutfitCategories cat in new OutfitCategories[] { OutfitCategories.Everyday, OutfitCategories.Naked })
+            {
+                b.Clear();
+                set();
+                OutfitUtils.AddMissingParts(b, cat, false, d, false);
+                OutfitUtils.MakeAgeAppropriate(b, cat, d);
+                b.MorphFat = Math.Max(d.Weight, 0f); b.MorphThin = Math.Max(-d.Weight, 0f); b.MorphFit = d.Fitness;
+                ResourceKey k = b.CacheOutfit("ts3fixes_pet_" + d.SimDescriptionId + "_" + cat);
+                if (k == not || !new SimOutfit(k).IsValid) return null;
+                look.Made.Add(new KeyValuePair<OutfitCategories, ResourceKey>(cat, k));
+            }
+            return look;
+        }
+
+        // no CC: the game's own answer for every part; a preset look also takes only parts of its preset, its coat or EP5
+        static bool DsPetClean(DsLook l)
+        {
+            uint ep5 = ResourceUtils.ProductVersionToGroupId(ProductVersion.EP5) >> 24;
+            foreach (KeyValuePair<OutfitCategories, ResourceKey> e in l.Made)
+            {
+                CASPart[] parts = new SimOutfit(e.Value).Parts;
+                if (parts == null || parts.Length == 0) return false;
+                foreach (CASPart p in parts)
+                    if (DownloadContent.IsCustomContent(p.Key) || l.Source != null && !l.Source.ContainsKey(p.Key) && p.Key.GroupId >> 24 != ep5) return false;
+            }
+            return true;
+        }
+    }
+}

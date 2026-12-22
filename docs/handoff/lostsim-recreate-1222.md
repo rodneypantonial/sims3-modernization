@@ -327,3 +327,14 @@ Left:
 - Register `fixes.lostsim-recreate-1222` from the final head (`tools/builds.ts`; row lacks `tuningDigest`). Build: `TS3_REF_DIR=<main>/game-copy/assemblies node tools/setup/build-fixes.ts`.
 - Full `node tools/selftest-all.ts`, no file edits while it runs; gate-check.
 - Pet outfit: open, Rodney undecided.
+
+## Pet stock outfit (2026-12-23, WIP, NOT COMPILED against the game DLLs)
+Rodney 2026-12-23: a pet with no usable outfit gets a stock non-CC EA one, nothing borrowed. Design: probe-out/re-pet-stock-outfit-1223.md.
+- Done: `PetStockCore.cs` (order, seed) with `tools/selftest/petstock/run.ts` PASS; `PetStock.cs` (steps 1-5, CC check, queue, tick); hooks in `DsOutfitPart`, the frame tick and the barrier. Switch: `recreatelostsim` (default OFF), no new one. The save refuses once; the next frame with the game running builds.
+- Left, in order:
+  1. Compile: `tools/setup/build-fixes.ts` needs `game-copy/assemblies` in the worktree. A plain csc run stops at `EnvListExact.cs` (needs the script's refs), so PetStock.cs errors are not checked yet.
+  2. Tests still missing: copy failed, the game half (CC check, preset path); run the mutant markers; add source-shape checks to `selftest/clearnpc` (pet never borrowed, save only queues).
+  3. `petwait=` size in the FarReproChecks watched line; README switch text; fix ledger and PLAN.md row; registered build.
+  4. Repro queue (cat, dog, horse; adult, young, elder; save, reload, same outfit), dry-run only.
+  5. Not built: raccoon and deer fixed outfits (refused), unicorn horn, the player message for steps 3-5.
+- Only a game run shows: outfit loads after reload, `IsCustomContent` really flags CC, child and elder look, travel import and dispose of the throwaway record is harmless, `CacheOutfit` persistence.

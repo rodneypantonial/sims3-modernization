@@ -753,7 +753,13 @@ namespace Ts3Fixes
             p.Aside = delegate
             {
                 if (w.In) return true;
-                if (w.Made == null) w.Made = DsBorrow(d, out w.Note);
+                if (d.IsPet)
+                {   // a working outfit is never replaced, nothing is borrowed; a save does not build, the frame after it does
+                    if (p.Read()) return false;
+                    if (sDsInSave) { DsPetQueue(d); return false; }
+                    if (w.Made == null) w.Made = DsPetStock(d, out w.Note);
+                }
+                else if (w.Made == null) w.Made = DsBorrow(d, out w.Note);
                 if (w.Made == null) return false;
                 w.Was = new object[] { f[0].GetValue(d), f[1].GetValue(d), f[2].GetValue(d) };
                 w.In = true;
@@ -1069,6 +1075,7 @@ namespace Ts3Fixes
         {
             bool running = GameStates.IsLiveState && Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause;
             if (running) DsWatchTick(!sSaveBarrier && !SaveInProgress());   // before the queue below compares the links
+            if (running && !sSaveBarrier && !SaveInProgress()) try { DsPetTick(); } catch (Exception x) { ShortcutLog("desimsave: pet tick threw " + x.GetType().Name); }
             else if (sDsWatch.Count > 0) return;   // paused: no relink, so the queue waits
             if (sDsResume.Count == 0 || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState) return;
             List<KeyValuePair<ulong, DsRec>> l = new List<KeyValuePair<ulong, DsRec>>(sDsResume);

@@ -209,7 +209,8 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
-            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = false; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
+            try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = false; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
+            finally { sDsInSave = false; }
             bool copy = noSim != null && sCnCopy, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             if (noSim != null && !copy && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
