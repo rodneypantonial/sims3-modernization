@@ -187,6 +187,17 @@ namespace Ts3Fixes
                 string l = "desimsave: switched-to sim=" + DsName(d) + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
             });
+            if (ShortcutOn("repairlostsim")) lost.RemoveAll(delegate (ulong id)
+            {
+                try
+                {
+                    DsRec r = recs[id];
+                    if (DsHhClaim(r, act) != UD.kHhMake) return false;
+                    Vector3 at; bool haveAt;
+                    return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;
+                }
+                catch (Exception x) { ShortcutLog("desimsave: switched-to repair threw " + x.GetType().Name); return false; }
+            });
             foreach (ulong id in lost)
             {
                 DsAddName(ref names, recs[id].D);
@@ -212,6 +223,8 @@ namespace Ts3Fixes
         static string sHhbNames = "";   // household members the last DsBeforeSave could not put back
         static bool sHhbCopy;           // every one of them waits only for the copy of the old save
         static bool sHhbGame;           // this save is the player's own, so a copy of the old save counts
+        static readonly List<ulong> sRpWait = new List<ulong>();   // repairlostsim: Sims whose repair waits for that copy
+        static string sRpNames = "";
 
         // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse refuses, or warns where EA ignores a refusal)
         static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
@@ -228,7 +241,7 @@ namespace Ts3Fixes
                 try { home = DsHome(d); } catch (Exception) { }
                 UD.SaveAct reset = null;
                 if (home != null) reset = delegate (ulong x) { DsBuild(d, "reset", delegate { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }); };
-                int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { if (!DsMake(d, 1)) DsMake(d, 2); }, reset, copied);
+                int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { Vector3 at; bool haveAt; if (!DsMake(d, 1) && !DsMake(d, 2, out at, out haveAt)) DsRepair(d, at, haveAt); }, reset, copied);
                 all.Add(o);
                 if (o == UD.kHbFine) continue;
                 string name = DsName(d), l;
@@ -345,14 +358,20 @@ namespace Ts3Fixes
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!ShortcutOn("repairlostsim")) return false;
-            // shortcut: never-played NPCs only, until part C of docs/handoff/lostsim-repair-1222.md asks for the copy of the old save here
-            string no;
-            try { no = CnScope(d) != ClearNpcCore.kNpc ? "household" : CnPast(d); }
-            catch (Exception x) { no = "scope threw " + x.GetType().Name; }
-            if (no != null) { ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + no); return false; }
+            ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
+            if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
+                && !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))
+            {
+                // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
+                bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
+                if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref sRpNames, d); }
+                ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
+                return false;
+            }
             string what = "";
             // a leftover link to a destroyed body: EA's Instantiate hands that one back instead of building
             if (DsDoomed(d)) DsWait();
+            if (!ClearNpcCore.NoBody(delegate { return DsHasSim(d); }, threw)) return false;
             Sim before = d.CreatedSim;
             bool stale = DsDoomed(d), cut = false;
             bool ok = ClearNpcCore.Repair(delegate
@@ -395,7 +414,7 @@ namespace Ts3Fixes
                 Sim s = d.CreatedSim;
                 try { if (s != null && s != before) s.Destroy(); }   // a half-built one
                 finally { d.CreatedSim = cut ? null : before; }   // never back to a disposed body, also when the destroy threw: the next save builds again
-            }, delegate (string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
+            }, threw);
             if (ok) try { d.CreatedSim.SetObjectToReset(); } catch (Exception x) { ShortcutLog("desimsave: reset threw " + x.GetType().Name + " sim=" + DsName(d)); }   // nothing running; the far record and claims end in the caller's success path
             string l = "desimsave: " + (ok ? "repaired" : "repair failed for") + " sim=" + DsName(d) + " reset=" + (what.Length > 0 ? what : "none");
             ShortcutLog(l); DiagLine(l);
@@ -428,6 +447,7 @@ namespace Ts3Fixes
             sDsBuilds.Late = false;
             sCnCopy = sCnAsk = sCnOver = false;
             sHhbNames = ""; sHhbCopy = sCnSureAsked = false;
+            sRpNames = ""; sRpWait.Clear();
             sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
             sCn.Begin();
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
@@ -489,6 +509,7 @@ namespace Ts3Fixes
             sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;   // a save that clears some shows no number
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
+            if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;   // repairlostsim: the next save repairs
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
@@ -514,6 +535,8 @@ namespace Ts3Fixes
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
+            // before the household text: a member with no home counts as lost there
+            if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
             return sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn());
         }
@@ -528,7 +551,7 @@ namespace Ts3Fixes
                 if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
-            bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk;
+            bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
             bool shown = false;
             try
             {

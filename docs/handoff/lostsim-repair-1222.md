@@ -172,3 +172,27 @@ Still to do: all of part C, selftest cases and mutant lines (C and B5-B10), fix 
 
 ### Conflict to settle before turning `repairlostsim` on
 Rodney: never remove a broken Sim. `clearnpc` is ON and still removes a never-played NPC after 3 failed saves, also when its repair failed. Proposal: in `CnPlan` pass `on` = false to `sCn.Plan` while `repairlostsim` is ON (not `CnOn()`: it also gates the page-in retry). No default changes. Needs a yes from the main agent.
+
+## Agent 9 (2026-12-22): part C built
+
+Built (`repairlostsim` still OFF):
+- `ClearNpcCore`: `NeedsCopy`, `NoBody`, `CopyThere`, `RepairText`.
+- `DsRepair`: a never-played NPC is repaired as before; every other Sim (any throw too) only with `sHhbGame && CnSureNow() && CopyThere`; both only with no working body. `sRpWait` / `sRpNames` list who waits; `DsBeforeSave` then asks for `CnCopy`, `DsRefuseText` shows `RepairText`.
+- `HhbSave` calls `DsRepair` after its two tries; with `hhbodiless` OFF, `DsHouseholdSave` does the same for its `lost` list.
+- `CnSave` arms for `repairlostsim`; `CnPlan` never clears while it is ON (no `OverText`, no `AskText`).
+
+Cases for the test agent (selftest + mutant line each):
+1. `NeedsCopy`: NPC with `past` null = false; player scope = true; NPC with a past string = true; scope throws = true; `past` throws = true.
+2. `NoBody`: no body = true; working body = false; check throws = false and `threw` gets "body check".
+3. `CopyThere`: true only for the same name, `HasCopy`, kept answer 1. False for: other name, null name, no old save (`Copied` res 2), answer 2, answer 0 (older native), carry throws, after `Written`.
+4. `RepairText`: copied+only promises "Save again"; copied+not only gives no promise; not copied has no copy sentence and no promise; intact and not intact endings.
+5. Source shape: `NeedsCopy` gate comes before `DsWait`, the old-body cleanup and `Repair`, and returns false; `wait` excludes non-game saves and a proven "no old save".
+6. Source shape: `sRpWait` and `sRpNames` reset in `DsBeforeSave`; `if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;` after `CnPlan`.
+7. Source shape: `RepairText` comes before the household text in `DsRefuseText`, `only` = `sRpWait.Count == sCnNamed`.
+8. Source shape: `HhbSave` repair delegate = two tries then `DsRepair`; switched-to repair only behind the switch and only for `kHhMake`.
+9. Source shape: `CnSave` arms for `repairlostsim`; `sCn.Plan` gets `on` false and `sCnOver` false while it is ON.
+
+Open:
+- A failed repair keeps the save refused every time. "Refuse once, then write with a full copy" was NOT applied: the code treats a write without the body as losing the Sim (`StayText`, `WroteText`; desimsave-1211 item 2). Rodney / main agent to decide.
+- A repaired switched-to member (`hhbodiless` OFF) keeps any far record; the `HhbSave` path drops it.
+- Not tested in game. Not done: new cases, mutant lines, ledger rows, PLAN.md, builds.json.
