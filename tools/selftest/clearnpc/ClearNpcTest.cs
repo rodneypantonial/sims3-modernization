@@ -17,7 +17,6 @@ static class ClearNpcTest
         C c = Failed(2); c.Note(3, None); c.Note(4, One); Is("passing error", c.Fails(7), 1);
         c = Failed(2); c.Good(7); Is("made again between two saves", c.Fails(7), 0);
         c = new C(); c.Note(1, One); c.Note(1, One); Is("written again in one attempt", c.Fails(7), 1);
-        Is("two failures", Failed(2).Blocked(7, C.kReadThrew, Npc, Free), "try 2 of 3");
 
         // permanent NPC failure
         c = Failed(3);
@@ -43,7 +42,16 @@ static class ClearNpcTest
         Is("one household Sim too", c.Plan(true, true, "A", mixed), C.kRefuse);
         Is("off", c.Plan(false, true, "A", ok), C.kRefuse); Is("trip", c.Plan(true, false, "A", ok), C.kRefuse); Is("no name", c.Plan(true, true, null, ok), C.kRefuse);
         c.Written(); Is("copy is old after a write", c.Plan(true, true, "A", ok), C.kCopy);
-        Is("first save, no old file", c.Copied("A", true, 2, 11), true);
+        Is("first save, no old file", c.Copied("A", true, 2, 11), false); c.Sure("A", true); Is("native finds no file, but the list had one", c.Copied("A", true, 2, 11), false);
+        c.Sure("N", false); Is("missing for the first time", c.Copied("N", true, 2, 11), false); c.Sure("N", false); Is("missing at two saves", c.Copied("N", true, 2, 11), true); Is("no old save: clear", c.Plan(true, true, "N", ok), C.kClear);
+
+        // refusal 1 copies, save 2 clears
+        c = Failed(1); Is("first refusal copies", c.Plan(true, true, "A", ok), C.kCopy); c.Copied("A", true, 1, 11);
+        Is("same save again", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Note(2, new ulong[] { 7, 8 }); Is("a second Sim lost for the first time", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Note(3, One); Is("next save clears", c.Plan(true, true, "A", ok), C.kClear);
+        c = Failed(1); c.Copied("A", true, 1, 11); c.Note(2, None); c.Note(3, One); Is("read well in between", c.Plan(true, true, "A", ok), C.kCopy);
+        c = Failed(2); Is("second save, no copy proven", c.Plan(true, true, "A", ok), C.kCopy);
 
         // the copy-only save: 12, EA, 13, in that order; anything but 2 never reaches EA
         bool done; List<string> seq = new List<string>();

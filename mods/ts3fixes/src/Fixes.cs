@@ -2552,6 +2552,7 @@ namespace Ts3Fixes
                 case "householdtargets": return Instantiator.kHouseholdTargets;  // CloudedRecloud.cs HwIdLot, CloudedSaveLoad.cs CslStage, CareerLogic.cs
                 case "cloudedsaveloadnpc": return Instantiator.kCloudedSaveLoadNpc;  // CloudedSaveLoad.cs + UnloadDesim.cs: NPC homes deferred on save load (docs/370 §10.2, docs/410 S6)
                 case "unloaddesimfarsave": return Instantiator.kUnloadDesimFarSave;  // FarSimT4.cs Ft4Flush: save / travel flush keeps clouding far takes held (docs/410 S2)
+                case "clearnpc": return Instantiator.kClearLostNpc;  // ClearNpc.cs: an NPC that stays unreadable is cleared from the save
                 case "directsimitems": return Instantiator.kDirectSimItems;  // DirectSave.cs (docs/1004 §8)
                 case "directsimsave": return Instantiator.kDirectSimSave;  // DirectSave.cs (docs/1004)
                 case "farrhl1": return Instantiator.kFarRhL1;  // FarCareerL1.cs: far-rh L1 completion (docs/406 §9.6), default ON (clouding fold)

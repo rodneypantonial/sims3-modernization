@@ -51,6 +51,7 @@ namespace Ts3Fixes
         {
             DsRec r;
             if (d != null && sDvHold.Contains(d)) sDvBuilt++;
+            if (d != null && !DsFades(d)) sCn.Good(d.SimDescriptionId);
             if (d == null || !sDs.TryGetValue(d.SimDescriptionId, out r)) return;
             if (r.Old != null && d.CreatedSim == r.Old) return;   // EA's Instantiate gave back the Sim still fading: the fade alarm will take it, so the claim stays
             sDs.Remove(d.SimDescriptionId);
@@ -61,7 +62,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsHhUs = 0; sDsHhLines = 0; DvReset(); HeldReset(); sCn.Reset(GameStates.IsTravelling); }
 
         static Lot DsHome(SimDescription d) { return d.LotHome ?? (d.Household == null ? null : d.Household.LotHome); }
 
@@ -178,13 +179,19 @@ namespace Ts3Fixes
         static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
         // UdRsDecide's rules without the clouded-home one; no home = EA's service / townie pool
-        static int DsDecide(SimDescription d)
+        static int DsDecide(SimDescription d) { int why; return DsDecide(d, out why); }
+        // why: when the save has no Sim for it, what stopped it (ClearNpcCore)
+        static int DsDecide(SimDescription d, out int why)
         {
+            why = ClearNpcCore.kScopeUnreadable;
             try
             {
-                Lot home = d == null ? null : DsHome(d);
                 bool player = DsScope(d);
+                why = ClearNpcCore.kReadThrew;
+                Lot home = d == null ? null : DsHome(d);
+                why = ClearNpcCore.kFadeStuck;
                 if (!player && DsFades(d)) return UD.kRsUnsure;   // DsBeforeSave could not end it
+                why = ClearNpcCore.kReadThrew;
                 DsRec c;
                 bool lost = d != null && sDs.TryGetValue(d.SimDescriptionId, out c) && c.Lost;
                 return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
@@ -234,6 +241,7 @@ namespace Ts3Fixes
         static string DsBeforeSave(bool travel, string kind)
         {
             sDsResume.Clear();
+            sCnCopy = false;
             long t0 = CbNowUs();
             sDvFading.Clear();
             int placeholders = 0;
@@ -271,7 +279,8 @@ namespace Ts3Fixes
             DvBeforeSave(travel, all, desc);   // kDirectSimSave: an armed NPC needs no Sim in the file
             far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
-            UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { return DsDecide(desc[id]); }, delegate (ulong id, int attempt)
+            Dictionary<ulong, int> why = new Dictionary<ulong, int>();
+            UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { int w, r = DsDecide(desc[id], out w); why[id] = r == UD.kRsYes ? ClearNpcCore.kMakeFailed : w; return r; }, delegate (ulong id, int attempt)
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
@@ -281,7 +290,9 @@ namespace Ts3Fixes
                 r.Old = d.CreatedSim; sDsResume[id] = r;
                 return true;
             });
+            bool hh = names.Length > 0 || hhLost.Count > 0;
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
+            if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;

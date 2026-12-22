@@ -4,12 +4,12 @@ using System.Collections.Generic;
 namespace Ts3Fixes
 {
     // Rodney 2026-12-22: an NPC we removed that stays unreadable or cannot be rebuilt is cleared from the save and counts as dead, so it
-    // does not refuse every save. Pure rules (tools/selftest/clearnpc). NOT wired to the game side yet: docs/handoff/fold-clear-npc-1222.md.
+    // does not refuse every save. Pure rules (tools/selftest/clearnpc). Game side: ClearNpc.cs (the copy; the clear is not built).
     public sealed class ClearNpcCore
     {
         // why the save has no Sim for an id
         public const int kScopeUnreadable = 0, kReadThrew = 1, kFadeStuck = 2, kMakeFailed = 3;
-        public const int kLimit = 3;   // failed save attempts in a row before anything is cleared [assumed value]
+        public const int kLimit = 2;   // the save of the player in a row that may clear; the one before it is refused and copies (Rodney 2026-12-22)
 
         // Refuse = as without this rule. Copy = write nothing, only copy the old save. Clear = the copy is confirmed.
         public const int kRefuse = 0, kCopy = 1, kClear = 2;
@@ -24,6 +24,7 @@ namespace Ts3Fixes
         readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
         string mCopied;            // the save whose old file is copied (or had none)
         string mNoFile;            // the name that had no file at the last save of the player
+        bool mNoOld;               // no file now, and none at the save before: "no old save" is proven
         public string Broken;      // set = a clear stopped halfway: every later game save is refused
 
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
@@ -51,7 +52,6 @@ namespace Ts3Fixes
         {
             if (why == kScopeUnreadable) return "scope unreadable";
             if (!Npc(scope, id)) return "household";
-            if (Fails(id) < kLimit) return "try " + Fails(id) + " of " + kLimit;
             if (why == kFadeStuck) return "its body cannot be ended";   // EA's kill destroys the same body and would stop halfway
             try { return block(id); }
             catch (Exception x) { return "check threw " + x.GetType().Name; }
@@ -63,13 +63,14 @@ namespace Ts3Fixes
         {
             if (!on || !game || Broken != null || string.IsNullOrEmpty(save)) return kRefuse;
             foreach (string b in blocked) if (b != null) return kRefuse;
+            foreach (Count c in mFails.Values) if (c.N < kLimit) return kCopy;   // lost for the first time: another Sim's copy does not clear it
             return mCopied == save ? kClear : kCopy;
         }
 
         // the answer of the copy-only save. armed: native took the copy-only order; write: EA's result; res: 1 copied, 2 no old save of that name
         public bool Copied(string save, bool armed, int res, uint write)
         {
-            mCopied = armed && write != 0 && (res == 1 || res == 2) ? save : null;
+            mCopied = armed && write != 0 && (res == 1 || (res == 2 && mNoOld)) ? save : null;
             return mCopied != null;
         }
 
@@ -77,7 +78,8 @@ namespace Ts3Fixes
         // missing file counts as "no old save" only when it was missing at the player's save before this one too. Ask once per save.
         public bool Sure(string save, bool exists)
         {
-            bool ok = exists || mNoFile == save || mCopied == save;
+            mNoOld = !exists && mNoFile == save;
+            bool ok = exists || mNoOld || mCopied == save;
             mNoFile = exists ? null : save;
             return ok;
         }

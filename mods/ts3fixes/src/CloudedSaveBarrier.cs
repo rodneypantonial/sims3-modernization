@@ -197,8 +197,9 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
-            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            if (noSim != null && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = false; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
+            bool copy = noSim != null && sCnCopy, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
+            if (noSim != null && !copy && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -211,6 +212,8 @@ namespace Ts3Fixes
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
             write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgKeepWrite(travel, kind, delegate { return ea(); }); };
+            // never SgKeepWrite: it would write the save without the Sim
+            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) ? 11 : CnCopy(ea); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
@@ -251,6 +254,12 @@ namespace Ts3Fixes
                 carried = sCarry.Count;
                 if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
                 CarryReset();   // docs/1001: carry marks live for one save
+            }
+            if (r == 0) sCn.Written();
+            if (copy)
+            {
+                carried = 0;   // the refusal is meant: SbRunRedo must not write it again
+                if (r != 0 && asked) DsRefuse(false, noSim);   // not asked: DvRecheck refused and told the player
             }
             return r;
         }

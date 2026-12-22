@@ -543,7 +543,7 @@ namespace Ts3Fixes
         static readonly string[][] sUhSw = {
             new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
             new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
-                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
+                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems", "clearnpc" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
                 "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
         static string UhSwLine(string[] g)

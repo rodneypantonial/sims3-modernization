@@ -1,6 +1,20 @@
 # fold-clear-npc-1222: clear a lost NPC from the save
 
-Status: **rules with selftest, now also the copy-only call (`CopyRun`) and the Save As test (`Sure`), and the native copy-only request. NOT wired: nothing in the game calls any of it, there is no switch and no EA kill call. The game behaves as before.** Next: "Wiring plan" below.
+Status: **the save wiring is in, behind `kClearLostNpc` (shortcut `clearnpc`), default OFF. The clear itself (EA's kill) is NOT built.** Off = saving as before. On = the first refused save of the player also copies the old save; from the second one on the log says "clear due" and the save is refused as before. Nothing was run in the game.
+
+## Next agent
+1. The clear: in `CnPlan` (ClearNpc.cs) at `CN.kClear`, call `sCn.Clear(id, CnScope, CnBlock, kill, stays, finish, gone)` per lost id and leave the id out of `names` in `DsBeforeSave`. `HeldSaveEnd` runs after `CnPlan`, so it then sees the shorter list. Points 8 to 10 under "To build" (own claims, urn, order of calls) still apply.
+2. `sCn.Broken`: `Plan` refuses only when a Sim is lost. The check at the top of `DsBeforeSave` that refuses EVERY later game save, with its own text, is not built (point 6).
+3. The dialog: `CnCopy` knows `done`; `SbRunOnce` shows today's `DsRefuse` text. Add the "save again" text of step 5 there. Then turn the switch on (Instantiator.cs, build-fixes.ts tuning, the shape check in tools/selftest/clearnpc/run.ts) and remove the row in PLAN.md.
+4. **KillSim: no, `PUB_REF` cannot do it as it is.** [run: `publicize.ts Sims3GameplaySystems.dll KillSim` stops with "KillSim: 2 TypeDef rows, want exactly 1"] The two are `Urnstone.KillSim` (nested) and the internal `StoryProgression.KillSim`. The tool also accepts only a nested private type (visibility 3) and writes "nested public"; a top-level internal one is 0 and needs 1 [read]. So publicize.ts needs a name with namespace and the top-level case. The methods are public: `KillSimExecute(SimDescription, SimDescription.DeathType)` [read]. That the game's Mono does not check type visibility is community-reported only (header of publicize.ts). Reflection is the other way.
+
+Decided 2026-12-22: copy at the first refusal, clear at the next save of the player (`kLimit` = 2, counted per Sim: a Sim lost for the first time is not cleared on another Sim's copy). "No old save" (13 answers 2) counts only when the file was also missing at the save before.
+
+Choices made while wiring: any medical job blocks while `medalarmnull` is off (the alarm itself is not read); a missing Genealogy, SkillManager, TraitManager or CareerManager blocks; CelebrityManager is not looked at.
+
+Mutants: tools/selftest/householdexempt/run.ts runs its own (139 of 139 killed); it was run once here without knowing that. No other mutant run.
+
+The text below is the older plan; steps 1 to 4 and the block list of step 6 are done.
 Branch `feature/fold-clear-npc-1222` from 59e4d53e15, with 78c0ea59ac merged in. Rule: "Rodney's decision on a Sim that stays unreadable" in clouding-fold-1221.md. EA's side: `.claude/ea-bodiless-removal-1222.md` in the main checkout (uncommitted).
 
 Done: `mods/ts3fixes/src/ClearNpcCore.cs` and `tools/selftest/clearnpc` (passing error, permanent failure, household and selected as one scope answer, unknown scope, copy failed, pregnant, throw midway, early return). "Selected" is only a scope answer there: the game-side scope test still has to be written and pinned.
@@ -37,7 +51,7 @@ Steps:
 5. Dialog when `done`, title "Save not written": "The game could not restore these townspeople: NAMES. A backup copy of your last save was made. Save again and the game will save normally, but they will be gone from the town, as if they had died." Not done: today's `DsRefuse` text. **Show it only once the clear exists; until then it is not true.**
 6. The block list can use `d.IsPregnant`, `d.AssignedRole` (Roles.Bouncer, Pianist, KissingBoothAttendant), `d.Occupation as Medical` with `ShortcutOn("medalarmnull")`, `Urnstone.FindGhostsGrave(d)`, `Relationship.GetRelationships(d)`, `d.TeenOrAbove`. EA's kill: `Sims3.Gameplay.StoryProgression.KillSim` is an **internal** class, so our code cannot name it as things are. `PUB_REF` in tools/setup/build-fixes.ts makes one type of the reference copy public (`Lot.IObjectCache` today, a nested type); whether tools/setup/publicize.ts also handles a top-level type was not read. `Urnstone.KillSim` is another class.
 
-With `kLimit` = 3 the player's saves 1 and 2 are refused as today, 3 makes the copy, 4 clears.
+With `kLimit` = 2 save 1 is refused and copies, save 2 clears.
 
 ## Native copy only: the call
 The existing `Ts3Fixes.CloudedNative::Carry` (`CloudedIc.Carry(op, lo, hi)`); no new export, version or counter. The handshake is the answer to op 12.
@@ -59,7 +73,6 @@ The existing `Ts3Fixes.CloudedNative::Carry` (`CloudedIc.Carry(op, lo, hi)`); no
 - [inferred] A Sim whose scope or listed preconditions cannot be read stays refused. The clear helps mostly where the rebuild fails or a read outside that list throws.
 - A stuck fade is told apart but never cleared: EA's kill destroys the same body and would probably stop halfway [inferred].
 - One Sim that may not be cleared keeps the save refused, so then no other is cleared either.
-- `kLimit` = 3 is an assumed value.
 - `CbLotHook.MoveOutHook` (CloudedBorn.cs:3374) handles a move-out of a lot that is out; whether it covers the last member's death was not read.
 
 ## Checks
