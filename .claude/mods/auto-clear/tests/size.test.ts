@@ -27,6 +27,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   on('session.usage', () => value({ context: { tokens: o.tokens ?? 190_000 } }))
   on('session.load', () => ({ skip: 'bottom' }))
   on('classic.Stop', () => ({}))
+  on('session.stop', () => ({ isTurnRunning: true }))
   on('prompt.read', () => value({ text: x.draft }))
   on('prompt.fill', (_: any, e: any) => { x.draft = e.text; return { isFilled: true, text: e.text, cursor: 0 } })
   on('prompt.submit', (_: any, e: any) => { (e.origin?.kind === 'plugin' || !e.origin ? sent : entered).push(e.origin?.kind === 'plugin' || !e.origin ? e : e.text); if (o.refuse && sent.length === 2) throw new Error('no'); return { text: e.text } })
@@ -99,7 +100,7 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
       x.files.set('/p/memory/auto-handoff.md', `- session s1 pid 1 savedAt ${at}: auto-handoff/1-1.md (0 loops)\n`)
       x.files.set('/p/memory/auto-handoff/1-1.json', JSON.stringify({ session: 's1', savedAt: at, liveAt: Date.parse(at), loops: [] }))
       x.files.set('/p/memory/auto-handoff/1-1.md', `x\nsavedAt: ${at}\n`)
-      await x.$.turn.complete({ turnId: 't2b', reason: 'answer', answer: 'done' })
+      await x.$.turn.complete({ turnId: 't2b', reason: (more as any).ends ?? 'answer', answer: 'done' })
       await x.wait(61_000 - 55_000)
     },
     pad,
@@ -163,6 +164,30 @@ for (const [what, from] of [['a loop prompt', 'and say what failed'], ['an open 
     expect([x.clears, x.handoff]).toEqual([1, x.first])
   })
 }
+const lossy = (x: any) => x.files.set('/p/memory/handoff-live.md', x.first.replace(/y{99,}/, '').replace('Deploy now, A or B?', 'see above'))
+const live = (x: any) => x.files.get('/p/memory/handoff-live.md')
+const foreignTurn = async (x: any) => {
+  await x.$.turn.start({ turnId: 't9', text: 'other work' })
+  await x.$.turn.complete({ turnId: 't9', reason: 'answer', answer: 'x' })
+}
+for (const [what, second, more] of [
+  ['a message of the user', async (x: any) => { lossy(x); await x.say('wait') }, {}],
+  ['a foreign turn', lossy, { between: foreignTurn }],
+  ['Esc', lossy, { ends: 'aborted' }],
+  ['Esc that raises session.stop first', async (x: any) => { lossy(x); await x.$.session.stop({}) }, { ends: 'aborted' }],
+  ['/auto-clear cancel', async (x: any) => { await x.$.command.run({ command: 'auto-clear', args: 'cancel' }); lossy(x) }, {}],
+] as const) {
+  test(`a second try that lost text is undone, also after ${what}`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
+    const x = await sized($, on, 'y'.repeat(20_000), null, second, undefined, { questions: 'Deploy now, A or B?', ...more })
+    expect([x.clears, live(x) === x.first]).toEqual([0, true])
+  })
+}
+test('the undo cannot be written: no clear', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const o: any = { questions: 'Deploy now, A or B?' }
+  const x = await sized($, on, 'y'.repeat(20_000), null, x => { lossy(x); o.noWrite.test = (p: string) => p.endsWith('handoff-live.md') }, undefined, Object.assign(o, { noWrite: { test: () => false } }))
+  for (let i = 0; i < 5; i++) await x.wait(1000)
+  expect([x.clears, live(x).includes('see above')]).toEqual([0, true])
+})
 test('a good second try stays, and the new session gets the path of the full first version', { timeoutMs: 100_000 }, async ($: any, on: any) => {
   const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.files.set('/p/memory/handoff-live.md', x.first.replace(/y{99,}/, '')), undefined, { loops: LOOP, questions: 'Deploy now, A or B?' }))
   expect([x.clears, x.handoff]).toEqual([1, x.first.replace(/y{99,}/, '')])

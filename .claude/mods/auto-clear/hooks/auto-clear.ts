@@ -24,6 +24,7 @@ let liveCap = 8192
 let sections: string[] = [] // empty: the layout of the status file is not known, so it is only edited in place and has no size limit
 let isShortening = false // the one extra request for smaller files is out or done
 let firstSaved = '' // the handoff before that request
+let shortTurn = '' // the turn of that request, also after a cancel
 let archive = '' // path of the full copy of firstSaved
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
 let isIdleRun = false // this attempt was started by the idle timer, not by the context limit
@@ -515,14 +516,20 @@ function inUse($: any) {
   reset($, limits.retryMs, 'postponed', 'the session is in use')
   $.ui.toast('auto-clear: postponed, the session is in use')
 }
-/** After the extra request, whatever became of it: go on. */
-async function settle($: any) {
-  if (seq !== seqAtAsk) return inUse($)
-  try { // a rewrite that lost the marker, a section, an id, a loop prompt or a question is undone
+/** Undoes a rewrite that lost the marker, a section, an id, a loop prompt or a question. Gives why that failed: the check before the clear does not compare the texts. */
+async function undo($: any): Promise<string> {
+  try {
     const file = (await paths($)).live
     const now = await read($, file)
     if (hasLost(firstSaved, now) || (jobs && lacks(now, marker, jobs).length && !lacks(firstSaved, marker, jobs).length)) await $.fs.write(file, firstSaved)
-  } catch { /* the check before the clear sees it */ }
+    return ''
+  } catch (err) {
+    return `the shortened handoff could not be checked or undone (${String(err).slice(0, 120)}). The full one: ${archive}`
+  }
+}
+/** After the extra request, whatever became of it: go on. */
+async function settle($: any) {
+  if (seq !== seqAtAsk) return inUse($)
   const big = await tooBig($)
   if (phase !== 'asked') return // cancelled meanwhile
   if (big) tell($, `still too big after the second try: ${big}. Clearing anyway.`)
@@ -848,6 +855,7 @@ export const register: Register = on => {
   on('turn.start', ($, e, next) => {
     if (!e.agentId) {
       isMainTurn = true
+      if (isShortening && e.text.startsWith(marker)) shortTurn = e.turnId
       if (isOwnPrompt && e.text.includes(marker)) {
         isOwnPrompt = false
         ownTurn = e.turnId
@@ -891,6 +899,12 @@ export const register: Register = on => {
     }
     isMainTurn = false
     lastActivity = Date.now()
+    if (shortTurn && e.turnId === shortTurn) { // before all else: Esc or a message ends the attempt, but the file stays
+      shortTurn = ''
+      const why = await undo($)
+      if (why && phase === 'asked' && e.reason !== 'aborted') fail($, why)
+      else if (why) tell($, why)
+    }
     if (phase === 'resuming') deadline = lastActivity + 60_000 // /handoff may have waited for this turn
     const used = (await $.session.usage()).context?.tokens // left out until a response reported it: unknown is not "below the limit"
     tokens = used ?? tokens
