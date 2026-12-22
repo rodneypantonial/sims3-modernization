@@ -189,29 +189,12 @@
     "ts3fixes: cloudedborn: pagein lot=0x0908001F397A8970 why=fill rc=0"
    ]
   },
-  "hook=H3 rule=PIN pin=(Vehicle|BikeRack|Crib)$": {
-   "match": [
-    "ts3fixes: cloudedhooks: type=Sims3.Gameplay.Objects.Beds.CribModern hook=H3 rule=PIN pin=Crib"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedhooks: type=Sims3.Gameplay.Objects.Beds.CribModern hook=H3 rule=RP"
-   ]
-  },
   "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": {
    "match": [
     "ts3fixes: settings on: kCloudedBorn, kCloudedDesimStub"
    ],
    "noMatch": [
     "ts3fixes: settings on: kCloudedDesimStubX"
-   ]
-  },
-  "cloudedborn: savedups lot=0x[0-9A-F]{16} .*(twins=[1-9]|wbd=[1-9])": {
-   "match": [
-    "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=4 twins=2 wbd=0",
-    "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=2 twins=0 wbd=1"
-   ],
-   "noMatch": [
-    "ts3fixes: cloudedborn: savedups lot=0x0908001F397A8970 arch=2 twins=0 wbd=0"
    ]
   },
   "cloudedborn: save flush threw": {
@@ -436,7 +419,10 @@
     "cloudedborn: save flush threw": 0,
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
-    "recloud: FAIL": 0
+    "recloud: FAIL": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -505,7 +491,10 @@
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
     "recloud: FAIL": 0,
-    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 0
+    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -574,7 +563,10 @@
     "cloudedborn: save flush threw": 0,
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
-    "recloud: FAIL": 0
+    "recloud: FAIL": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -643,7 +635,10 @@
     "cloudedborn: save flush threw": 0,
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
-    "recloud: FAIL": 0
+    "recloud: FAIL": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
@@ -712,7 +707,10 @@
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
     "recloud: FAIL": 0,
-    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 0
+    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 0,
+    "cloudedborn: replay (lot=0x[0-9A-F]{16} step [^ ]+ threw |step .+ FAIL )": 0,
+    "clouded-catchup: lot=0x[0-9A-F]{16} (threw|FAIL) ": 0,
+    "cloudedborn: mark replays world-builder data (unknown|none in world)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"
