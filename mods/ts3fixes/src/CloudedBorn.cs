@@ -2755,6 +2755,7 @@ namespace Ts3Fixes
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
+            try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2
             if (GameStates.IsTravelling)
             {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival
                 if (n > 0 && !sSaveBarrier && GameStates.IsEditTownState) { CbClock(); CbPageAll("edit town", false, null); }

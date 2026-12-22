@@ -137,4 +137,31 @@ behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
 wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
   [['no-skip', swap(fix('CloudedBorn.cs'), 'k.Parked || k.Replaying', 'k.Parked')]]);
 
+// ---- F2: a freeze whose owner died is thawed after kStaleMs, a live owner keeps it ----
+const sweep = method(sbs, 'static void SbSweep(int now)');
+behaviour('f2-sweep', (body) => `using System;
+static class TravelUtil { public static bool PlayerMadeTravelRequest; }
+static class GameStates { public static bool WorldMoveRequested, IsTravelling, IsEditTownState; }
+${method(sbs, 'public static class SaveGate')}
+static class T {
+  static bool sSaveBarrier, sSbTravel, sThBusy, sSbIdle, inProgress; static int sSbIdleAt, sSbSwept; static string sSbWhy;
+  static bool SaveInProgress() { return inProgress; } static void SaveThaw() { sSaveBarrier = false; }
+  static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  ${body}
+  // true when the freeze survives an hour of steps
+  static bool Kept(int from) { sSaveBarrier = true; sSbIdle = false; for (int t = from; t < from + 3600000; t += 1000) SbSweep(t); return sSaveBarrier; }
+  static int Main() {
+    sSaveBarrier = true; SbSweep(0); SbSweep(SaveGate.kStaleMs); if (!sSaveBarrier) return 1; SbSweep(SaveGate.kStaleMs + 1); if (sSaveBarrier) return 2;
+    inProgress = true; if (!Kept(0)) return 3;
+    SaveGate.Enter(0); if (Kept(0)) return 4;                                                 // our save died: the flag EA keeps does not count
+    inProgress = false; SaveGate.Reset(); sThBusy = true; if (!Kept(0)) return 5; sThBusy = false;
+    TravelUtil.PlayerMadeTravelRequest = true; if (!Kept(0)) return 6; TravelUtil.PlayerMadeTravelRequest = false;
+    GameStates.IsEditTownState = true; if (!Kept(0)) return 7; GameStates.IsEditTownState = false;
+    sSbTravel = true; return Kept(0) ? 0 : 8;
+  }
+}`, sweep, [['no-grace', swap(sweep, 'if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;', '')], ['never', swap(sweep, 'sSbIdle = false; SaveThaw();', 'sSbIdle = false;')],
+  ['ea-flag-blocks', swap(sweep, '(!SaveGate.Held() && SaveInProgress())', 'SaveInProgress()')], ['trip-ignored', swap(sweep, '|| sThBusy ', '')]]);
+wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').includes('SbSweep(System.Environment.TickCount);') ? [] : ['CbStep must sweep the freeze'], fix('CloudedBorn.cs'),
+  [['no-sweep', swap(fix('CloudedBorn.cs'), 'SbSweep(System.Environment.TickCount);', '')]]);
+
 process.exit(failures() === 0 ? 0 : 1);

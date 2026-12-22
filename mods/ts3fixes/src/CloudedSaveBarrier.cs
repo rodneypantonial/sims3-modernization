@@ -107,6 +107,7 @@ namespace Ts3Fixes
         public static void Alive(int now) { if (sOwner != 0) sAt = now; }
         public static void Leave(int token) { if (sOwner == token) sOwner = 0; }   // not the gate of a save that went ahead
         public static void Reset() { sOwner = 0; }
+        public static bool Held() { return sOwner != 0; }   // entered and never left, stale or not
         // EA ignores a travel save's result, so it waits for the running save and then goes ahead
         public static bool Wait(int now, int since) { return Busy(now) && unchecked(now - since) < kTravelWaitMs; }
     }
@@ -145,6 +146,21 @@ namespace Ts3Fixes
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
+
+        // audit F2: a killed save or trip task never thaws, and then no lot pages in. Thaw once nothing has owned the freeze for kStaleMs.
+        // SaveGameInProgress stays true after a killed save: our gate, entered and gone stale, shows that one is dead
+        static bool sSbIdle;
+        static int sSbIdleAt, sSbSwept;
+        static void SbSweep(int now)
+        {
+            if (!sSaveBarrier || sSbTravel || SaveGate.Busy(now) || (!SaveGate.Held() && SaveInProgress()) || sThBusy || TravelUtil.PlayerMadeTravelRequest
+                || GameStates.WorldMoveRequested || GameStates.IsTravelling || GameStates.IsEditTownState) { sSbIdle = false; return; }
+            if (!sSbIdle) { sSbIdle = true; sSbIdleAt = now; return; }
+            if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
+            sSbIdle = false; SaveThaw(); sSbSwept++;
+            string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
+            ShortcutLog(l); DiagLine(l);
+        }
 
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
