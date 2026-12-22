@@ -43,7 +43,7 @@ namespace Ts3Fixes
         static bool FrbOn() { return ShortcutOn("farrebuildunseen"); }
         static void FrbAdd(int i) { int[] c = PatchCounters(); if (kFrb + i < c.Length) c[kFrb + i]++; }
         static void FrbNote(string s) { if (sFrbLines++ < 200) { ShortcutLog("farrebuild: " + s); DiagLine("farrebuild: " + s); } }
-        static void FrbReset() { sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length); sFrbSpotLines = 0; Array.Clear(sFrbSrcN, 0, sFrbSrcN.Length); }
+        static void FrbReset() { TgVisitsReset(); sFrbWaits.Clear(); sFrbLines = 0; sTieLots.Clear(); Array.Clear(sTieN, 0, sTieN.Length); sFrbSpotLines = 0; Array.Clear(sFrbSrcN, 0, sFrbSrcN.Length); }
         // which spot source the last FrbFind answered with (UD.kSrc*), per world counts, and one capped line per build (far-review M2)
         static int sFrbSrc, sFrbSpotLines;
         static readonly int[] sFrbSrcN = new int[UD.kSrcs];
