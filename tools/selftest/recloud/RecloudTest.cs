@@ -633,6 +633,11 @@ static class RecloudTest
         List<string> cpD = RecloudCore.StateDiff(cpW, cpN);
         Chk(cpD.Count == 1 && cpD[0].EndsWith("mCollectedCoinCount"), "state: another pile field still differs");
         Chk(!RecloudCore.RerolledAtImport("00000000000000B1:Lamp.mCointCount") && !RecloudCore.RerolledAtImport(null), "state: the re-roll rule is the pile's field only");
+        // §240 (0x08F3004CBB58CD90, hhaway mv): MagicGnome picks a random pose at every startup; other magic gnomes and other fields still count
+        Type gn = typeof(Sims3.Gameplay.Objects.Environment.MagicGnome), gs = typeof(Sims3.Gameplay.Objects.Environment.VGnome), go = typeof(Sims3.Gameplay.Objects.Environment.MagicGnomeCat);
+        Chk(RecloudCore.RerolledAtStartup(gn, "mCanKick") && RecloudCore.RerolledAtStartup(gn, "mCurrentModelName") && RecloudCore.RerolledAtStartup(gs, "mCanKick"), "state: MagicGnome and its subclasses re-roll the pose at startup");
+        Chk(!RecloudCore.RerolledAtStartup(go, "mCanKick") && !RecloudCore.RerolledAtStartup(go, "mCurrentModelName"), "state: a gnome that keeps its pose still counts");
+        Chk(!RecloudCore.RerolledAtStartup(gn, "mIsAngry") && !RecloudCore.RerolledAtStartup(gn, "mGnomeAge") && !RecloudCore.RerolledAtStartup(null, "mCanKick"), "state: the other gnome fields still count");
         Chk(RecloudCore.StateValue(0.123456f) == "0.123456" && RecloudCore.StateValue(1234.5) == "1234.5" && RecloudCore.StateValue(null) == "null"
             && RecloudCore.StateValue(DayOfWeek.Monday) == "Monday" && RecloudCore.StateValue(true) == "True", "state: values invariant, floats round-trip");
         Chk(RecloudCore.StateKind(typeof(int)) && RecloudCore.StateKind(typeof(string)) && RecloudCore.StateKind(typeof(DayOfWeek)) && RecloudCore.StateKind(typeof(float))
@@ -661,3 +666,12 @@ class Base { public object B1 = new object(); }
 class Derived : Base { public object D1 = new object(); public Plain P; }
 class Node { public Node Next; public int V; }
 class LeafMix { public Action A; public Type T; public MethodInfo M; public object O1, O2, Box; public List<Action> L; public Action[] Arr; public LeafMix Next; public string S; public int I; }
+
+// §240 stand-ins for the EA class chain (names only)
+namespace Sims3.Gameplay.Objects.Environment
+{
+    class MagicGnomeBase { }
+    class MagicGnome : MagicGnomeBase { }
+    class VGnome : MagicGnome { }
+    class MagicGnomeCat : MagicGnomeBase { }
+}

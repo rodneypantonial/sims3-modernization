@@ -407,7 +407,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
         const simsAfter = await simsOf();
         if (simsAfter) { const sc = stuckSims(simsBefore, simsAfter, lot.name!); if (sc.na) na++; else if (sc.stuck.length) fails.push(`stuck Sims on the lot, same place and interaction across the cycle: ${sc.stuck.slice(0, 4).join(', ')}`); }
       }
-      return mk('PASS', one(l2.slice(l2.indexOf('census=')), 160) + (early ? ' (first page-in by play)' : ''));
+      return mk('PASS', one(l2.slice(l2.indexOf('census=')), 400) + (early ? ' (first page-in by play)' : ''));
     };
     const r0 = await runLot();
     if (r0 === 'retry') { retried.add(lot.id); work.push(lot); d.out(`sweep 0x${hex}: re-cloud refused, retry later: ${one(refNote, 100)}`); continue; }

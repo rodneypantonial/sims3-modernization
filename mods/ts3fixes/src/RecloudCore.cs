@@ -218,6 +218,16 @@ namespace Ts3Fixes
         // AncientCoinPile.mCointCount: ImportContent sets the size, whose setter rolls Random.Next again [verified, decompile]
         public static bool RerolledAtImport(string key) { return key != null && key.EndsWith(":AncientCoinPile.mCointCount", StringComparison.Ordinal); }
 
+        // docs/370 §240: MagicGnome.OnStartup (and subclasses, through base) ends in ChangePose(random pose) after every EA load, vanilla
+        // included, which sets these two MagicGnomeBase fields again [verified, decompile]: not captured on that class. The other magic
+        // gnomes (MagicGnomeBase without MagicGnome) keep their pose over a load, so there both fields still count.
+        public static bool RerolledAtStartup(Type t, string field)
+        {
+            if (field != "mCanKick" && field != "mCurrentModelName") return false;
+            for (; t != null; t = t.BaseType) if (t.FullName == "Sims3.Gameplay.Objects.Environment.MagicGnome") return true;
+            return false;
+        }
+
         // keys "<object hex>:<Decl>.<field>" captured at the page-out whose value differs (or is gone) at the page-in. An object
         // with no key at all now (not back, or no script) is the census's business and is skipped
         public static List<string> StateDiff(Dictionary<string, string> was, Dictionary<string, string> now)

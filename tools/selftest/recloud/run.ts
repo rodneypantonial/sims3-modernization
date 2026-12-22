@@ -67,6 +67,8 @@ const MUTATIONS: [string, string, string][] = [
   ['§4.1 r2k unexplained without the charge', 'return OutByDrop(ours, baseline, ringLost, game) && !ours', 'return !ours'],
   ['§186 state: re-rolled coin count counts again', 'if (RerolledAtImport(e.Key)) continue;', ''],
   ['§186 state: re-roll rule matches any class', 'EndsWith(":AncientCoinPile.mCointCount"', 'EndsWith(".mCointCount"'],
+  ['§240 state: a gnome without the startup roll is skipped too', 't.FullName == "Sims3.Gameplay.Objects.Environment.MagicGnome"', 't.FullName.StartsWith("Sims3.Gameplay.Objects.Environment.MagicGnome")'],
+  ['§240 state: every MagicGnome field is skipped', 'if (field != "mCanKick" && field != "mCurrentModelName") return false;', ''],
   ['§194 stone: the tagged id is not made', 'if (tags.Contains(id)) return "WeatherStone.spawn";', ''],
   ['§194 stone: any effect is made', 'return tags.Contains(owner) ? "WeatherStone.fx" : null;', 'return "WeatherStone.fx";'],
   ['§194 stone: a part of any parent is made', 'return par != 0 && tags.Contains(par) ? "WeatherStone.part" : null;', 'return par != 0 ? "WeatherStone.part" : null;'],
