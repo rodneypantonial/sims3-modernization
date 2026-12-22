@@ -27,6 +27,13 @@ static class SaveCompleteTest
         Check(SaveAllCore.AfterSliced("recloud: REFUSED frozen lot cancelled (household)", 0, t, t) == 1, "household arrived: stays in");
         Check(SaveAllCore.AfterSliced("recloud: recloud out lot=0x09 objects=1", 0, t, t) == 0, "sliced: re-clouded answer");
         Check(SaveAllCore.After(late, t, t) == 1, "switch off: a timed-out walk stays in as before");
+        // a stale walk, then a retry reason past 60 s: still retried (new window), and it clouds
+        const string desim = "recloud: recloud refused lot=0x09: desim in flight (retry)";
+        Check(SaveAllCore.AfterSliced(stale, 0, t, t + 25000000) == 2 && SaveAllCore.AfterSliced(desim, 1, t, hour) == 2, "retry reason past 60 s after a stale walk: retried");
+        Check(SaveAllCore.Counted(desim, t, hour) && !SaveAllCore.Counted(desim, t, t + 1000000), "a retry reason is counted only past 60 s");
+        Check(SaveAllCore.AfterSliced(desim, SaveAllCore.kWalkRetries, t, hour) == 1, "retry reasons past 60 s have a limit");
+        Check(!SaveAllCore.Counted(null, t, hour) && SaveAllCore.AfterSliced("recloud: recloud out lot=0x09 objects=1", 1, hour, hour) == 0, "the retried lot clouds");
+        Check(SaveAllCore.BatchLots(new System.Collections.Generic.List<ulong> { 1, 2 }, true) == 3 && SaveAllCore.BatchLots(new System.Collections.Generic.List<ulong> { 1, 2 }, false) == 2, "carried lots= counts the queued and the running lot");
         var kept = SaveAllCore.Carry(new System.Collections.Generic.List<ulong> { 1, 2 }, new System.Collections.Generic.List<ulong> { 2, 3 });
         Check(string.Join(",", kept.ConvertAll(x => x.ToString()).ToArray()) == "1,2,3", "second save keeps the queued lots, none twice");
         Console.WriteLine(sFails == 0 ? "savecomplete selftest: PASS" : "savecomplete selftest: " + sFails + " FAIL");

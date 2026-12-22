@@ -60,7 +60,9 @@ shape.push(
   ['second save carries the queue, switch on only', /List<ulong> next = keep \? SaveAllCore\.Carry\(sScQueue, done\) : done;/.test(sa)],
   ['step cost around RcStep, both arms', /long sc0 = ScCostT0\(\);[^\n]*\n\s+RcStep\(\);[^\n]*\n[^\n]*ScCost\(sc0\);/.test(born) && !/ScCostT0\(\) \{[^\n]*kCloudedSliceSaveComplete/.test(sa)],
   ['step cost reset per save, logged', /sc\[kScStepMax\] = sc\[kScStepTotal\] = sc\[kScSteps\] = sc\[kScWalkRetry\] = 0;/.test(sa) && (sa.match(/ScCostLine\(\)/g) || []).length === 3],
-  ['walk retry is counted', /sScTries\[id\] = tries \+ 1; PatchCounters\(\)\[kScWalkRetry\]\+\+;/.test(sa)],
+  ['walk retry is counted', /sScTries\[id\] = tries \+ 1; PatchCounters\(\)\[kScWalkRetry\]\+\+; sScFirst\.Remove\(id\);/.test(sa)],
+  ['lots= recounted when a second save carries lots', /if \(!ScOn\(\) \|\| \(sScLots == 0 && !carry\)\) return;/.test(sa) && /if \(carry\) sScLots = SaveAllCore\.BatchLots\(next, sScRunning != 0\);/.test(sa)],
+  ['pause time off the freeze cap, switch on only', /sFpoIt != null && Instantiator\.kCloudedSliceSaveComplete\) sFpoUs = RecloudCore\.UnheldT0\(sFpoUs,/.test(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'))],
 );
 // docs/1001 + docs/1005 §1: a lot carry-save took for this save is not paged in by save-complete; every other out lot is. A carried
 // lot that pages in anyway loses its mark and logs the line the carry queues forbid; native writes such a lot live.
@@ -113,6 +115,9 @@ const mutants: [string, string, string][] = [
   ['stale walk not retried', 'a.Contains("walk stale") || ', ''],
   ['timed-out walk not retried', 'a.Contains("cancelled (frozen-timeout)") || ', ''],
   ['save cancel not retried', ' || a.Contains("cancelled (save)")', ''],
+  ['retry reason past 60 s not counted', ' || (a != null && a.Contains("(retry)") && nowUs - firstUs >= kRetryUs)', ''],
+  ['every retry reason counted', ' && nowUs - firstUs >= kRetryUs)', ')'],
+  ['running lot not in lots=', '(running ? 1 : 0)', '0'],
   ['second save drops the queue', 'new List<ulong>(queued)', 'new List<ulong>()'],
   ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];

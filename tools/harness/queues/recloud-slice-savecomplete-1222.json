@@ -1,5 +1,5 @@
 {
- "note": "docs/1056 H1 sliced save-complete re-cloud, needs quiet machine (timing). SMOKE first (on arm, proves max-step-us / total-us / steps / walk-retries are logged), then A (switch off, current behaviour, baseline) and B (switch on), same SV save round trip with ~24 born lots out. Read from the final `clouded-savecomplete: lots=` line of each arm: longest freeze = max-step-us, total frozen = total-us, lots clouded again = reclouded, retries = walk-retries; recloud-ms is wall time. NOT ARMED.",
+ "note": "docs/1056 H1 sliced save-complete re-cloud, needs quiet machine (timing). SMOKE first (on arm, proves max-step-us / total-us / steps / walk-retries are logged), then ABBA: A (switch off, current behaviour, baseline), B (switch on), B2, A2, same SV save round trip with ~24 born lots out. Read from the final `clouded-savecomplete: lots=` line of each arm: longest freeze = max-step-us, total frozen = total-us, lots clouded again = reclouded, counted retries = walk-retries; recloud-ms is wall time. NOT ARMED.",
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
  "gateBranch": "bugfix/recloud-slice-savecomplete-1222",
@@ -575,6 +575,144 @@
     "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
     "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
     "recloud: FAIL": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "b2-sv-slice-on",
+   "note": "B2 test: switch on, sliced walk (ABBA)",
+   "asi": "game-copy/ts3native.asi.cfold1222d-steam167",
+   "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.recloudslice-1222",
+   "pinReason": "docs/1056 H1: only ts3fixes differs between the arms (kCloudedSliceSaveComplete); native and agent are set cfold1222d/e",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0
+   },
+   "run": {
+    "repro": "clouded-savecomplete-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "clouded: born mark-written lots=[1-9]": 1,
+    "clouded: born list .* lots=[1-9]": 1,
+    "cloudedborn: npcpick lot ": 1,
+    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: clouded-savecomplete: status on=1 out=0 lots=[1-9]": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete rc=(0|-21) .* census=equal": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=[0-9.]+ recloud-ms=[0-9.]+ save=game:\\d+ left=0 reclouded=[1-9]": 1,
+    "recloud out lot=0x[0-9A-F]{16} objects=\\d+ census=0x[0-9A-F]{8} same=1": 1,
+    "clouded: born manifest-read lots=0 ": 1,
+    "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9][0-9]* .* reclouded=[1-9][0-9]* refused=\\d+ max-step-us=[1-9][0-9]* total-us=[1-9][0-9]* steps=[1-9][0-9]* walk-retries=\\d+": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: save flush threw": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
+    "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
+    "recloud: FAIL": 0
+   },
+   "clearUserDirs": [
+    "ts3native/lw/clouded/skip"
+   ]
+  },
+  {
+   "id": "a2-sv-slice-off",
+   "note": "A2 baseline: switch off (ABBA)",
+   "asi": "game-copy/ts3native.asi.cfold1222d-steam167",
+   "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.recloudsliceoff-1222",
+   "pinReason": "docs/1056 H1: only ts3fixes differs between the arms (kCloudedSliceSaveComplete); native and agent are set cfold1222d/e",
+   "releaseDefaults": true,
+   "noiseCheck": false,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "scriptErrorsMax": 0,
+   "timeoutMin": 90,
+   "ini": {
+    "Clouded.Born": 1,
+    "Startup.DxDiagCache": 1,
+    "Clouded.Verbose": 0
+   },
+   "run": {
+    "repro": "clouded-savecomplete-sv"
+   },
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+    "^OK   clouded: born version 1 Born=1 ": 1,
+    "clouded: born mark-written lots=[1-9]": 1,
+    "clouded: born list .* lots=[1-9]": 1,
+    "cloudedborn: npcpick lot ": 1,
+    "cloudedborn: roundtrip listed [1-9][0-9]* equal [1-9][0-9]* differs 0 pending 0": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+    "^ts3fixes: clouded-savecomplete: status on=1 out=0 lots=[1-9]": 1,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete rc=(0|-21) .* census=equal": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9][0-9]* pagein-ms=[0-9.]+ recloud-ms=[0-9.]+ save=game:\\d+ left=0 reclouded=[1-9]": 1,
+    "recloud out lot=0x[0-9A-F]{16} objects=\\d+ census=0x[0-9A-F]{8} same=1": 1,
+    "clouded: born manifest-read lots=0 ": 1,
+    "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+    "^ts3fixes: clouded-savecomplete: lots=[1-9][0-9]* .* reclouded=[1-9][0-9]* refused=\\d+ max-step-us=[1-9][0-9]* total-us=[1-9][0-9]* steps=[1-9][0-9]* walk-retries=\\d+": 1
+   },
+   "logForbid": {
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "cloudedborn: .* threw": 0,
+    "clouded: born manifest-fail": 0,
+    "clouded: born mark-fail": 0,
+    "[/]Users[/][^<]": 0,
+    "cloudedborn: roundtrip .* differs [1-9]": 0,
+    "clouded: born mark-refused": 0,
+    "^ts3fixes: cloudedborn: differs lot=": 0,
+    "^ts3fixes: cloudedborn: pagein lot=0x[0-9A-F]{16} why=.* census=differs": 0,
+    "^ts3fixes: cloudedborn: foreign lot=": 0,
+    "clouded: born manifest-read .* world file changed": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=must-load: tomb room or apartment shell": 0,
+    "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
+    "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
+    "^ts3fixes: cloudedborn: household-born lot=0x": 0,
+    "cloudedborn: save flush threw": 0,
+    "cloudedborn: pagein lot=0x[0-9A-F]{16} why=savecomplete .* census=differs": 0,
+    "clouded-savecomplete: pagein lot=0x[0-9A-F]{16} threw": 0,
+    "recloud: FAIL": 0,
+    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 0
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"

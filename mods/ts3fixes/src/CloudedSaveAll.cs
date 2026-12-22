@@ -29,18 +29,26 @@ namespace Ts3Fixes
             return 1;
         }
 
-        // docs/1056 H1 (kCloudedSliceSaveComplete): a sliced walk that went stale or ran out of freeze time, or a freeze a save ended,
-        // queues the lot again kWalkRetries times (counted, not timed: one attempt takes 10-25 s); every retry walks anew
+        // docs/1056 H1 (kCloudedSliceSaveComplete): a sliced walk that went stale or ran out of freeze time, a freeze a save ended, or a
+        // "(retry)" refusal past kRetryUs (one walk may take 10-25 s) is a counted retry: kWalkRetries per lot, each with a new window
         public const int kWalkRetries = 3;
         public static bool WalkFailed(string a)
         {
             return a != null && (a.Contains("walk stale") || a.Contains("cancelled (frozen-timeout)") || a.Contains("cancelled (save)"));
         }
 
+        public static bool Counted(string a, long firstUs, long nowUs)
+        {
+            return WalkFailed(a) || (a != null && a.Contains("(retry)") && nowUs - firstUs >= kRetryUs);
+        }
+
         public static int AfterSliced(string answer, int triesUsed, long firstUs, long nowUs)
         {
-            return WalkFailed(answer) ? (triesUsed < kWalkRetries ? 2 : 1) : After(answer, firstUs, nowUs);
+            return Counted(answer, firstUs, nowUs) ? (triesUsed < kWalkRetries ? 2 : 1) : After(answer, firstUs, nowUs);
         }
+
+        // lots= when a second save carries lots over: every queued lot and the running one end as reclouded or refused
+        public static int BatchLots(List<ulong> next, bool running) { return next.Count + (running ? 1 : 0); }
 
         // a second save keeps the lots still queued: the queued ones first, then the newly paged in, none twice
         public static List<ulong> Carry(List<ulong> queued, List<ulong> pagedIn)
@@ -113,18 +121,20 @@ namespace Ts3Fixes
         // after EA wrote the save: queue the lots for re-cloud (game saves only)
         static void ScAfterSave(List<ulong> done, bool travel, uint result, double flushMs)
         {
-            if (!ScOn() || sScLots == 0) return;
+            bool keep = Instantiator.kCloudedSliceSaveComplete;
+            bool carry = keep && (sScQueue.Count > 0 || sScRunning != 0);
+            if (!ScOn() || (sScLots == 0 && !carry)) return;
             sScPageMs = flushMs;   // page-in plus the check drain: what the save waited for
             sScSave = (travel ? "travel" : "game") + ":" + result;
             sScReclouded = sScRefused = 0;
             int[] sc = PatchCounters(); sc[kScStepMax] = sc[kScStepTotal] = sc[kScSteps] = sc[kScWalkRetry] = 0;
+            List<ulong> next = keep ? SaveAllCore.Carry(sScQueue, done) : done;
+            if (carry) sScLots = SaveAllCore.BatchLots(next, sScRunning != 0);
             if (travel || !RecloudOn() || !RcNative())
             {
                 DiagLine(SaveAllCore.Line(sScLots, sScPageMs, travel ? "skip-travel" : "off", sScSave, sScLeft, 0, 0));
                 return;
             }
-            bool keep = Instantiator.kCloudedSliceSaveComplete;
-            List<ulong> next = keep ? SaveAllCore.Carry(sScQueue, done) : done;
             long first = 0; bool running = keep && sScFirst.TryGetValue(sScRunning, out first);   // ScStep still reads the running lot's answer
             sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScTries.Clear();
             sScQueue.AddRange(next);
@@ -146,8 +156,9 @@ namespace Ts3Fixes
                 string ans = RcAnswerOf(op);
                 long first; sScFirst.TryGetValue(id, out first);
                 int tries; sScTries.TryGetValue(id, out tries);
-                int a = Instantiator.kCloudedSliceSaveComplete ? SaveAllCore.AfterSliced(ans, tries, first, CbNowUs()) : SaveAllCore.After(ans, first, CbNowUs());
-                if (a == 2 && Instantiator.kCloudedSliceSaveComplete && SaveAllCore.WalkFailed(ans)) { sScTries[id] = tries + 1; PatchCounters()[kScWalkRetry]++; }
+                long now = CbNowUs();
+                int a = Instantiator.kCloudedSliceSaveComplete ? SaveAllCore.AfterSliced(ans, tries, first, now) : SaveAllCore.After(ans, first, now);
+                if (a == 2 && Instantiator.kCloudedSliceSaveComplete && SaveAllCore.Counted(ans, first, now)) { sScTries[id] = tries + 1; PatchCounters()[kScWalkRetry]++; sScFirst.Remove(id); }   // the next hand starts a new window
                 if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame
                 else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + ans); }
                 if (sScQueue.Count == 0)

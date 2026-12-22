@@ -2803,6 +2803,7 @@ namespace Ts3Fixes
                 if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();
                 return;
             }
+            if (sRcHeldSince != 0 && sFpoIt != null && Instantiator.kCloudedSliceSaveComplete) sFpoUs = RecloudCore.UnheldT0(sFpoUs, sRcHeldSince, CbNowUs());   // docs/1056 H1: the freeze cap counts unheld time too
             if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;

@@ -37,3 +37,17 @@ Paths below are under `mods/ts3fixes/src/`.
 
 ## Deferred
 All selftests and TIMING suites (nothing to test yet; a timing gate runs in the fold worktree).
+
+## Rule review fixes 2026-12-22 (on top of 4d7de36176)
+Done:
+- Finding 1 (confirmed by reading): a "(retry)" refusal past 60 s is now a counted retry like a walk failure (`SaveAllCore.Counted`), 3 per lot, each with a new 60 s window (`sScFirst.Remove`), so the in-job wait in `RcStep` restarts too. Switch off: unchanged. `walk-retries=` counts both.
+- Finding 4 (confirmed by reading: `sFpoUs` never moved on pause): `RcStep` gives held time back to the freeze cap while F waits, only with the switch on.
+- Finding 5 (confirmed; also: a second save with no lot out returned early or kept a stale `lots=`): `lots=` = queued + running lots when a save carries lots over, so `reclouded+refused <= lots`.
+- Queue: ABBA (a, b, b2, a2 after smoke).
+- Test cases and 3 mutants in `tools/selftest/savecomplete`: compiles, **suite NOT run** (the task allowed only `recloud`).
+
+Left:
+- Build and register `ts3fixes.package.recloudslice*-1222` again (lineage `recloudslice`; on + off with kCloudedSliceSaveComplete=False), stage, repin the queue (it still names the 4d7de36 build, so it does not test these fixes), dry-run it.
+- Run suites `savecomplete` and `recloud`, `check-docs-code.ts`.
+- Finding 2: PLAN.md, fix-ledger row, registry 9614-9617 rows (still "reserved"; 9617 = counted retries), static review and pre-mortem. Only the index line is added. docs/1056 is not on this branch (dev `128d1c6d3`).
+- A counted retry's first attempt may log "lot-limit: queued-take-out ... refused" although the lot is tried again (inferred).
