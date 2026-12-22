@@ -42,6 +42,31 @@ static class FarCbCensusTest
         Check(Math.Abs(FarCbCensusCore.MsPerS(2000, 1000000) - 2.0) < 1e-9, "2000 us in 1 s = 2 ms/s");
         Check(FarCbCensusCore.MsPerS(2000, 0) == 0 && FarCbCensusCore.MsPerS(2000, -5) == 0, "no elapsed time: 0");
 
+        // LogLines: far-cb-census-bp 12-22 logged the census cut at DiagLine's 470 characters inside the alarm names, so the
+        // queue's log check (child= ... | grade children=N n=N perDay=) found no line. Shapes as the Bridgeport run printed them.
+        string head = "farcbcensus: child=0 classmate=0 schoolModded=0 daycare=0 service=0 | career medical=2 law=2 pageRunning=0 | wake hhKids=0 classmatePool=0 homeSchoolDaily=0 | alarms24h noSim=0 wake=48 top";
+        string tail = " | grade children=11 n=11 perDay=-0.012 absPerDay=0.030 days=3.84 | cost frames=123456 ft4=0.120 fctick=0.050 fhsdue=0.010 settle(in fctick)=0.004 ms/s settles=1234 held mean=31.6 max=44 | reflect failed=0";
+        System.Collections.Generic.List<string> top = new System.Collections.Generic.List<string>(new string[] {
+            "Career.RegularWorkDayFastWalkAlarmHandler=4", "Career.RegularWorkDayHourAfterStartAlarmHandler=4", "Career.RegularWorkDayRunAlarmHandler=4",
+            "Career.RegularWorkDayStartAlarmHandler=4", "CelebrityManager.FalselyAccuseCheck=4", "CelebrityManager.ResetCallOverPaparazziCount=4",
+            "HealthManager.TimedSicknessCallback=4", "Occupation.RegularWorkDayTwoHourBeforeStartAlarmHandler=4" });
+        string whole = head + " " + string.Join(" ", top.ToArray()) + tail;
+        System.Text.RegularExpressions.Regex need = new System.Text.RegularExpressions.Regex(@"^farcbcensus: child=[0-9]+ .* \| grade children=[0-9]+ n=[0-9]+ perDay=");
+        Check(whole.Length > FarCbCensusCore.kLogMax && !need.IsMatch(whole.Substring(0, FarCbCensusCore.kLogMax)), "the one-line census is cut before its grade part (the 12-22 bug)");
+        System.Collections.Generic.List<string> ls = FarCbCensusCore.LogLines(head, tail, top);
+        bool fit = true; foreach (string x in ls) fit &= x.Length <= FarCbCensusCore.kLogMax;
+        Check(ls.Count >= 2 && fit, "every log line within DiagLine's 470 characters");
+        Check(need.IsMatch(ls[0]) && ls[0] == head + tail && ls[0].EndsWith("| reflect failed=0"), "first line: whole census without the names, grade and cost kept");
+        string names = "";
+        for (int i = 1; i < ls.Count; i++) { Check(ls[i].StartsWith("farcbcensus: top ") && !need.IsMatch(ls[i]), "name line " + i + " is a top line"); names += ls[i].Substring("farcbcensus: top".Length); }
+        Check(names == " " + string.Join(" ", top.ToArray()), "every name once, in order");
+        System.Collections.Generic.List<string> one = FarCbCensusCore.LogLines(head, tail, new System.Collections.Generic.List<string>());
+        Check(one.Count == 1 && one[0] == head + tail, "no names: one line, no empty top line");
+        System.Collections.Generic.List<string> big = new System.Collections.Generic.List<string>();
+        for (int i = 0; i < 8; i++) big.Add(new string('N', 300) + i + "=1");
+        ls = FarCbCensusCore.LogLines(head, tail, big); fit = true; foreach (string x in ls) fit &= x.Length <= FarCbCensusCore.kLogMax;
+        Check(ls.Count == 1 + 8 && fit, "long names: one per line, none past the cap");
+
         Console.WriteLine(fails == 0 ? "farcbcensus: " + n + " checks OK" : "farcbcensus: " + fails + " of " + n + " FAILED");
         return fails == 0 ? 0 : 1;
     }

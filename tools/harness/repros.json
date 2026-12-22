@@ -379331,10 +379331,10 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600,
+          "maxS": 1800,
           "sameMaxS": 150
         },
-        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): far-cb-census-sv 12-22 timed out with the feed still moving (39 fed, 18 answered, the 19th running, about 33 s a lot; since docs/405 §26 each feed attempt runs a sliced walk of 9 to 15 s); sameMaxS 150 still fails a feed that stops"
       },
       {
         "cmd": "reflect_call",

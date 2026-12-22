@@ -181,16 +181,20 @@ namespace Ts3Fixes
             int[] k2 = PatchCounters();
             long el = sFcbT0 < 0 ? 0 : CbNowUs() - sFcbT0;
             int fr = k2[kFcbFrames];
-            string l = "farcbcensus: child=" + child + " classmate=" + classmate + " schoolModded=" + modded + " daycare=" + dayc + " service=" + svc
+            string head = "farcbcensus: child=" + child + " classmate=" + classmate + " schoolModded=" + modded + " daycare=" + dayc + " service=" + svc
                 + " | career medical=" + med + " law=" + law + " pageRunning=" + page
                 + " | wake hhKids=" + hhKids + " classmatePool=" + pool + " homeSchoolDaily=" + modded
                 + " | alarms24h noSim=" + noSim + " wake=" + wake + (sFhsRead ? "" : " (queue unread)") + " top";
-            for (int i = 0; i < top.Count && i < 8; i++) l += " " + top[i].Key + "=" + top[i].Value;
-            l += " | grade children=" + graded + (first ? " stored" : " n=" + ds.N + " perDay=" + CB.Mean(ds.Signed, ds.N).ToString("0.000") + " absPerDay=" + CB.Mean(ds.Abs, ds.N).ToString("0.000") + " days=" + (day - sFcbDay0).ToString("0.00"))
+            List<string> topN = new List<string>();
+            for (int i = 0; i < top.Count && i < 8; i++) topN.Add(top[i].Key + "=" + top[i].Value);
+            string tail = " | grade children=" + graded + (first ? " stored" : " n=" + ds.N + " perDay=" + CB.Mean(ds.Signed, ds.N).ToString("0.000") + " absPerDay=" + CB.Mean(ds.Abs, ds.N).ToString("0.000") + " days=" + (day - sFcbDay0).ToString("0.00"))
                 + " | cost frames=" + fr + " ft4=" + CB.MsPerS(k2[kFcbFt4Us], el).ToString("0.000") + " fctick=" + CB.MsPerS(k2[kFcbTickUs], el).ToString("0.000")
                 + " fhsdue=" + CB.MsPerS(k2[kFcbDueUs], el).ToString("0.000") + " settle(in fctick)=" + CB.MsPerS(k2[kFcbSettleUs], el).ToString("0.000") + " ms/s settles=" + k2[kFcbSettles]
                 + " held mean=" + CB.Mean(sFcbHeldSum, fr).ToString("0.0") + " max=" + sFcbHeldMax + " | reflect failed=" + k2[kFcbReflect];
-            DiagLine(l);
+            string l = head;
+            foreach (string t in topN) l += " " + t;
+            l += tail;
+            foreach (string x in CB.LogLines(head, tail, topN)) DiagLine(x);   // DiagLine keeps 470 characters: the names go on their own lines
             return l;
         }
 

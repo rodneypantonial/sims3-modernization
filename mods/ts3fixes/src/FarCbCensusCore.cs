@@ -47,5 +47,28 @@ namespace Ts3Fixes
 
         // ms of work per real second since the first measured frame.
         public static double MsPerS(long us, long elapsedUs) { return elapsedUs <= 0 ? 0 : us * 1000.0 / elapsedUs; }
+
+        // The census as ts3native.log lines. DiagLine (UserDiag.cs) keeps kLogMax characters of a line, and the one-line census with
+        // its top-8 alarm names ran past that: far-cb-census 12-22 logged it cut inside the names, without its grade and cost parts.
+        // So the first line is the census without the names (head ends with " top", tail starts with " | grade"), and the names follow
+        // in "farcbcensus: top" lines of at most kLogMax characters. The op's answer stays the one whole line.
+        public const int kLogMax = 470;
+        const string kTopHead = "farcbcensus: top";
+        // mutant: ["census log: names kept in the first line","r.Add(head + tail);","r.Add(head + \" \" + string.Join(\" \", top.ToArray()) + tail);"]
+        // mutant: ["census log: a top line runs past the cap","l.Length > kTopHead.Length && l.Length + 1 + t.Length > kLogMax","false"]
+        // mutant: ["census log: last top line lost","if (l.Length > kTopHead.Length) r.Add(l);",""]
+        public static System.Collections.Generic.List<string> LogLines(string head, string tail, System.Collections.Generic.List<string> top)
+        {
+            System.Collections.Generic.List<string> r = new System.Collections.Generic.List<string>();
+            r.Add(head + tail);
+            string l = kTopHead;
+            foreach (string t in top)
+            {
+                if (l.Length > kTopHead.Length && l.Length + 1 + t.Length > kLogMax) { r.Add(l); l = kTopHead; }
+                l += " " + t;
+            }
+            if (l.Length > kTopHead.Length) r.Add(l);
+            return r;
+        }
     }
 }
