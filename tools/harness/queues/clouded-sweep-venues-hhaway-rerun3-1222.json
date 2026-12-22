@@ -286,6 +286,15 @@
       "noMatch": [
         "ts3fixes: recloud in lot=0x6C11001CC6D05A30 census=equal objects=256/256"
       ]
+    },
+    "[/]Users[/][^<]": {
+      "match": [
+        "path C:/Users/x/Documents"
+      ],
+      "noMatch": [
+        "no path here",
+        "path <user>/Documents"
+      ]
     }
   },
   "jobs": [
