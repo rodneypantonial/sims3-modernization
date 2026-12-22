@@ -108,3 +108,11 @@ Open:
 - NOT mutated, unmutated self-check fails: tools/harness/fix-repro-check.ts (1 failed check), tools/hh-lint.ts.
 - No survivors in: CloudedSaveGuardCore (48), sandbox-run, cleanup, gate-check, mutation-plan, mutation-store, preflight, propagate, run-mutants, test-audit, waitfor.
 - Not reached: publish-public (partial) and the files after it in `node build/secfold1223d/mutants.mjs --list`. The same resume command reruns them; files without a record run again.
+
+## Leg 6 (2026-12-23, stopped at context cap; NOT landed)
+
+- Done, pushed: 1eac6065cf (fix-repro-check + hh-lint green: agent names list, EXEMPT row, split path for the PURE scan, hh-allow on the save write gate), 9c938f710d (`repairlostsim` OFF; leg 5's "Rodney decided ON" was the main session's own release condition, not his; no game run). With it OFF, `clearnpc` removes never-played NPCs again after failed saves.
+- Build set secfold1223e-steam167 added to builds.json (ts3fixes + agent new, asi/ini = secfold1223c bytes). NOT yet `builds.ts register secfold1223e-steam167 --lineage integration`, so queues still pin secfold1223d (repairlostsim ON): register before any game run.
+- repin.log of secfold1223d: only refusals besides started queues are rc1219d2-fpidle-rerun1/2-1220-ea (also pin rc1219d, another lineage): leave as they are.
+- `builds.ts add` printed a regex-cases V line for queue clouded-census-rerun1-1204 (`/[/]Users[/][^<]/` has no regexCases); look at it.
+- Left: register; delta review `git diff 7e2e531e86..HEAD` (ts3-rule-reviewer); full selftest, non-TIMING first, TIMING in a gap between game chains; gate with the mutation waiver as in dddd7d5c28; ff master (keep the main checkout's uncommitted docs/data/fix-ledger.jsonl line, its only real change; the other ~1250 status lines are line endings); push dev master; one PR #3 comment.
