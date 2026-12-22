@@ -108,8 +108,8 @@ function selfCheck() {
   assert.ok(usageBlocked(st(96, '2026-12-12T01:00:00Z'), at('05:00:00'), L), 'stale (28 h) still counts'); assert.ok(usageReason(st(96, '2026-12-12T01:00:00Z'), at('05:00:00'), L).includes('stale'), 'text says stale');
   assert.ok(!usageReason(st(96), at('05:30:00'), L).includes('stale'), 'fresh'); assert.ok(usageReason(st(96), at('05:30:00'), L).includes('30 min old'), 'age text');
   assert.ok(usageReason(st(96), at('05:30:00'), L).startsWith('usage above 95%: scripts only'));
-  const late = (d: string) => usageBlocked(st(99, '2026-12-25T05:00:00Z', Date.parse('2026-12-31T06:00:00Z') / 1000), new Date(d), L);
-  assert.ok(!late('2026-12-25T23:59:59+08:00'), 'dated 100% cap (usageCap)'); assert.ok(late('2026-12-26T00:00:00+08:00'), '95% again after it');
+  const late = (d: string) => usageBlocked(st(99, '2026-12-24T05:00:00Z', Date.parse('2026-12-31T06:00:00Z') / 1000), new Date(d), L);
+  assert.ok(!late('2026-12-24T23:59:59+08:00'), 'dated 100% cap (usageCap)'); assert.ok(late('2026-12-25T00:00:00+08:00'), '95% again after it');
   assert.ok(!usageBlocked(null, at('05:00:00'), L), 'no file: no cap');
   assert.equal(parseUsage('{"at":"2026-12-13T05:00:00Z","rate_limits":{}}'), null, 'no seven_day'); assert.throws(() => parseUsage('{broken'), 'broken json throws, readUsage catches');
   const man = { percent: 99, time: '2026-12-13T06:00:00Z' };
