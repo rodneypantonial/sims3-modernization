@@ -83,3 +83,9 @@ Not done, in order:
 Not run: C# build, pr-preflight, bornensure, cloudedidentity, cloudedtimestatue, csldeferredcatchup, savekept selftests (they name the
 touched methods). Untracked .claude/_*.mjs and _*.log files are patch scripts and logs (delete hook).
 Also seen, not changed: SgRetry's per-lot `catch (Exception)` around CbPageIn would swallow a ResetException too.
+
+## Findings 1-5 of the second review (5cbebae27e)
+- Done: urn refusal once with a notice then full copy (NoScriptRefuses pattern, SgKeepWrite); sSbDead cleared in SaveFreeze; BuPark.Stuck for a failed detach; saveaudit + savebarrier listed TIMING. C# build, saveaudit, saveguard, savebarrier PASS; package re-registered.
+- Follows the guard, not proved: travel/move with a failed copy is written with a warning (old save file untouched by a trip; retried next save). [guess] savewrite.cpp:435: the travel info step holds the save file's path.
+- A cancellable move save is now written after the copy (was refused every time), as the no-scripts rule does.
+- Not run: selftest-all, gate-check, any game run, queue dry-run, mutation record; no AttachObject-failure game repro.
