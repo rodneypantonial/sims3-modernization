@@ -222,7 +222,7 @@ The coordinator's reading of it, approved to build as its own commit, after R2 a
 - The safety copy of the old save must have succeeded before anything is cleared.
 - Selftests: passing error, permanent NPC failure, household, selected, unknown scope, copy failed.
 - If EA has no safe removal for a Sim without a body: do not improvise, report it.
-Status: open, NOT built.
+Status: built on `feature/fold-clear-npc-1222`, not run in the game, review findings open (fold-clear-npc-1222.md).
 
 ### Rodney's rule for household Sims in the same case (2026-12-22)
 
