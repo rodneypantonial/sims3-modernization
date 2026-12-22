@@ -108,7 +108,7 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 9 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 11 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
@@ -133,7 +133,7 @@ const shape: [string, boolean][] = [
   ['hhbodiless: the copy flag and the skip are the tested rules, the tick keeps the switch-off one', /all\.Add\(o\);\s*if \(o == UD\.kHbFine\) continue;/.test(ds) && ds.includes('sHhbCopy = UD.HbCopy(all);') && ds.includes('bool skip = DsHhSkip(d, home, hb);') && ds.includes('DsHhSkip(d, home, false), held);')
     && ds.includes('return UD.HhSkip(hb, home == null, delegate { return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); });')],
   ['hhbodiless: no home means no reset, the reset waits for the copy of a game save, the trip warns, far records are asked too',
-    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear; };') && ds.split('CnSureNow()').length === 7 && ds.includes('delegate { return sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); }, parts,') && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
+    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear; };') && ds.split('CnSureNow()').length === 8 && ds.includes('delegate { return sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); }, parts,') && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',

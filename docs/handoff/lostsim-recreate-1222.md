@@ -208,3 +208,5 @@ Done: in-session repair of a short body (0031beb751); design section 4, PLAN.md 
 Open: final checks on the head (clearnpc and the managed build passed on the code; unloaddesim, farcareer, farrhl1, savebarrier, saveguard, householdexempt, check-docs-code not rerun), gate-check, mutants for the `// mutant:` lines on Strict, CannotConfirm, Recreate, ShortRepair in ClearNpcCore.cs.
 Stale lock: `docs/registry.md.lock` in the main checkout (pid 516 of a crashed `registry.ts reserve`, 2026-12-22 21:38 local); delete it by hand.
 Gap: a household whose only selectable Sim is the short one keeps the body and refuses every save (never without a selected Sim).
+Final checks (after the above): unloaddesim (counts updated), farcareer, farrhl1, savebarrier, saveguard, householdexempt, check-docs-code all pass.
+Mutants (merger only, scope guard denies lanes): `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/ClearNpcCore.cs`.
