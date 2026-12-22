@@ -1,6 +1,6 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Items 1-3 are built (not run in game); items 4-6 have no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1-4 are built (not run in game); items 5-6 have no code.** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
@@ -9,7 +9,7 @@ Everything here is [read in our source] unless marked [inferred]. What makes EA 
 | 1 | MAJOR save flush loses a failed rebuild | holds | built, selftests and package compile green, not run in game |
 | 2 | MAJOR FcReattach leaves a broken record | holds | built, selftests and package compile green, not run in game |
 | 3 | alarms stripped before the record | holds | built, selftests and package compile green, not run in game |
-| 4 | far take: throw after car and items | holds, wider | not built |
+| 4 | far take: throw after car and items | holds, wider | built, selftests and package compile green, not run in game |
 | 5 | demote: throw after car and items | holds, wider | not built |
 | 6 | one catch for the whole T4 frame | holds | not built |
 
@@ -76,6 +76,13 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   exception logged. Registering the take first is worse: UhTick would then hold a take whose fade never started.
 - UdRestore treats what the inventory holds as fresh EA grants; check that it drops nothing of a Sim that was never rebuilt.
 
+- As built: `d4d9621d19` is merged and the catch calls `UdUndo` (alarm, opacity, items, car, claim). The far take keeps the car in `UhTake.Car`,
+  which `UdUndo` does not know, so the catch first puts it in `sUdCar`: it goes back to the Sim, or waits for the next Sim when the fade
+  alarm cannot be ended. The Sim is put in `sUdFading` first, so in that case the ceiling tries once more. A throw before the car step undoes
+  nothing; a take already registered answers Pending. The answer stays Refused, so the stub may still fade the Sim, whole again.
+- Not given back: bed ownership and the references DhScrub cleared (as in `UdUndo`). When the alarm cannot be ended, the moodlets of
+  `UhTake.Buffs` are not kept for the next Sim. A living Sim still has its own: FbTake only reads them.
+
 ## 5. FarSimT4.cs Ft4Demote 323-369
 - With a record, the catch calls Ft4Wake: the Sim still exists, so `Built` runs and Forget gives back car and moodlets. Items and
   beds do not come back, and the exception is not logged. Add UdRestore for a living Sim, and the log line.
@@ -90,6 +97,6 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
 ## Left
-Items 1-3 are done; one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1-4 are done; one commit per topic. Item 5 can use `UdUndo` the same way (`sFt4Car` holds the car there). Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.

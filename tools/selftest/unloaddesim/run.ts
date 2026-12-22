@@ -178,6 +178,7 @@ const shape: [string, boolean][] = [
   ['take: EA reset then fade-and-destroy', /s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ft)],
   ['take: inventory kept, vehicle off the Sim before dispose', /UdKeepState\(s\);/.test(ft) && /s\.SetReservedVehicle\(null\)/.test(ft)],
   ['take: T3 park dropped first', /Fp\.Parked\(id\)\) \{ Fp\.Drop\(id, FpOpsFor\(s\)\)/.test(ft)],
+  ['take: a throw after the car left the Sim gives car, items and claim back (UdUndo), a registered take stands', /began = t;[^\n]*\n\s*t\.Car = s\.GetReservedVehicle\(\);/.test(ft) && /if \(began == null\) return FarTake\.Refused;[^\n]*\n\s*if \(UhTaken\(s\)\) return FarTake\.Pending;[^\n]*\n\s*if \(began\.Car != null\) sUdCar\[began\.Id\] = began\.Car;[^\n]*\n\s*sUdFading\[s\] = began\.T0;[^\n]*\n\s*UdUndo\(s, "far take threw "/.test(ft)],
   ['held = FS-16 record with no placeholder', /sFt4Desc\[t\.Id\] = t\.D; sFt4Pos\[t\.Id\] = t\.At; sUhNoPh\[t\.Id\] = true;/.test(ft) && /sFt4\.Held\(t\.Id/.test(ft)],
   ['timeout = stub', /UdStart\(t\.S, t\.L\)/.test(ft)],
   ['key log lines', ['far-take sim=', 'far-held sim=', 'far-confirm lot=', 'far-cancel sim=', 'far-fallback sim='].every(x => ft.includes(x) || ud.includes(x))],
