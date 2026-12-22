@@ -1,6 +1,6 @@
 # Save-unsafe hook frames in the clouding fold: handoff (2026-12-22), branch bugfix/fold-waitinglocals-1222
 
-Base: bugfix/dalexlol-proven-1222 @00ba27ac4b. Static only, no game run. **No fix is written yet**: the first agent reached its context limit after the triage.
+Base: bugfix/dalexlol-proven-1222 @00ba27ac4b. Static only, no game run. Step 1 (SaveHold) is done; the hooks still hold the list, so the bug is **not fixed yet**.
 
 ## What goes wrong
 When the game saves, it writes the script stack of every sleeping Sim, with each frame's locals, arguments and stack values; a value of our own class, a closure or an enumerator cannot be written, so that Sim's whole task fails to save. At the next load the Sim is reset once and loses the running and queued interactions (docs/1016, docs/51 section 873).
@@ -26,7 +26,29 @@ When the game saves, it writes the script stack of every sleeping Sim, with each
 CloudedRhGateSlots.cs has 48 more hook bodies with the same local over the EA call (RhSProm00-15, RhSDem00-15, RhSLvl00-15). Their stub is named `O`, not `*Orig`, so the checker does not find them. Fix them with the REAL group and teach `isOrigName` about them.
 known-offenders.txt also still lists other RhHh hooks with the same local.
 
+## Done: SaveHold never drops a held record (second agent, 2026-12-22)
+The old `Put` cleared the whole table at 4096 records, so a held record could be lost [read]. Now nothing is dropped: the table grows and logs `savehold: LEAK?` at 4096 and at every doubling. The only `Clear` is at world quit; the old comment also named world load, which was wrong [read, Instantiator.cs]. New `SaveHold.All<T>()` lists the held records of one type. Selftest `savehold` passes, including `LimitTests`; Ts3Fixes compiles.
+
+## Design for the hooks (not written)
+What a save holds [read in decompiled Career.cs]: `mCareerLoc` is `Persistable(false)`, so the stand-in in that field is never saved; only `mCareerLocOwnerGuid` is. At load, `Career.OnLoadFixup` finds the location again from that id. So a frame resumed after a load has nothing to take back: an unknown number must do nothing.
+
+Two holes to close with it:
+- **Wrong id in the save.** EA's `CareerLoc` setter writes an invalid id when the stand-in has no building (`Owner` null); `School.LeaveJobNow` sets it that way, and `RhHhUnlend` repairs it only afterwards. Before the write (start of `CbSaveFlush`, next to `WalkHandSave`), go through `SaveHold.All<List<RhHhLent>>()` and, where the field is still the stand-in, write the owner id `G` back. No sleep between the setter and the unlend was seen in School.LeaveJobNow, so this is a guard [inferred].
+- **Rebound while lent.** The save pages lots in. `RhHhBind` skips a career whose field is not null (the stand-in), yet reports success, and the Sim leaves `sRhHhParked`. `RhHhUnlend` then sets null: no work location until the next load [read from code, not seen in a game]. In `RhHhUnlend`, after the undo, call `RhHhBind(owner)` for an owner no longer in `sRhHhParked`.
+
+Shape:
+- `RhHhLend`, `RhGate`, `RhHhLendPeers`, `RhHhPsLend`, `RhLjEnter` return `long`; `RhHhLendCore` keeps the list and `RhHhLend` does the `Put`.
+- `RhHhUnlend(long)`: Get, Drop, undo, rebind. `RhLjExit(long)`: `RhLjOrphanLeave` gets the list by Get, before the unlend. For a number that is not 0 and has no record, do not lower `sLjDepth` (the depth belongs to the old session).
+- `RhHhJoin(long a, long b)` merges two records (RhLjEnter, ActiveHook). `kLjSkip` becomes `const long -1`. ActiveHook's loop goes to a helper.
+- CloudedRhGateSlots.cs has **128** slots with this local, not 48: also 64 `RhSLjn` and 16 `RhSLj`. Change all.
+- `tools/selftest/rhhousehold/run.ts` pins the text `List<RhHhLent> l = ...` at lines 239-311 and in the mutant rows at 371-442: update both.
+- Run the `hookbodies` selftest: bodies released in v0.3.5 may need a frozen `_v035` copy (LeaveHook has an allow line).
+- Checker first: make `isOrigName` (tools/waiting-hook-locals.ts line 64) also accept `O`, and record that the slots fail before the slot change and pass after it.
+
+Not checked: whether a Sim task that is destroyed while asleep runs its `finally`. If it does not, the stand-in stays for that session (same as before this work); the id written at the save stays right with the guard above.
+
 ## Next steps
+Step 1's "check first" is settled above. After step 1, the 24 other findings, the allow lines and the selftest-all notice (steps 2 to 4) are still open.
 1. One shared fix for all RhHhLent hooks: `RhHhLend`, `RhGate`, `RhHhLendPeers`, `RhHhPsLend`, `RhLjEnter` return a SaveHold number (`long`, 0 = nothing lent), `RhHhUnlend` / `RhLjExit` take it, Get then Drop. Callers change only `List<RhHhLent> l` to `long l`. Special cases: `kLjSkip` needs its own number (such as -1); `RhLjEnter` and `ActiveHook` merge two lists; move ActiveHook's loop to a helper so its enumerator leaves the frame.
    Check first: SaveHold clears everything at 4096 records and at world quit/load. A lost record here means the stand-in location is not taken back, which is more than the "EA fallback" SaveHold.cs assumes.
 2. Remove the fixed RhHh lines from known-offenders.txt; regenerate the 18 sleep-free allow lines with `--emit-allow` and drop the 10 stale ones.

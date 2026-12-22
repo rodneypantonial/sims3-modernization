@@ -5104,6 +5104,7 @@ namespace Ts3Fixes
             return CsTownieCamera(sim, UtbBits(sim));
         }
 
+        internal static void SaveHoldLog(string line) { ShortcutLog(line); DiagLine(line); }
         static void ShortcutLog(string line)
         {
             List<object> log = RecentLog();

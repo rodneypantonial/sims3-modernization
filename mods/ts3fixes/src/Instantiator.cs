@@ -1831,6 +1831,7 @@ namespace Ts3Fixes
 
         static Instantiator()
         {
+            SaveHold.Log = Fixes.SaveHoldLog;
             try { Fixes.Apply(); } // never take the game down at startup
             catch (Exception e) { try { Fixes.AppliedLog().Add("Fixes.Apply stopped: " + e.GetType().Name + ": " + e.Message); } catch (Exception) { } }  // later Apply* calls did not run
             World.OnStartupAppEventHandler += delegate { try { if (kInstantiator) Fixes.ApplyTuned("app startup"); } catch (Exception) { } try { Fixes.TuneIsolateStartup(null); } catch (Exception) { } };  // TuneIsolate.cs (docs/339)
