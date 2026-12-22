@@ -61,3 +61,22 @@ World-quit clears from .claude/audit-1222-J3.md (main checkout): J3-1 sSmPend (c
 old lot-type cleanup to the next save), J3-2 sCiOut, J3-4 sRhHhTrips, J3-3 sRcDamaged (reset for the next world, keep it after a
 native fault). Re-check each at the code first. One selftest that quits a world and checks all four. Skip J3-5 and sRcKeptCancel.
 Note for J3-3: the A3 catch also sets sRcDamaged.
+
+## Review findings on ec2f6adab4 (12-22, second builder)
+Done: review 1 (ef95bd9094, save gate under a travel save), review 2 (commit after it, ResetException rethrown at the three sites).
+saveaudit, savebarrier, travelhold, cloudedcarry, saveguard, savecomplete PASS on that head.
+Not done, in order:
+- Review 3: CloudedSaveBarrier.cs, the wait loop's `catch (ResetException)` in SbRun has no log. Real by reading: the waiting save never
+  enters the gate, so if EA's SaveGameInProgress stays true and the running save has left, SbSweep's `(!SaveGate.Held() && SaveInProgress())`
+  skips a left freeze (e.g. a trip hold's) until world quit. Plan: log, set `sSbDead = true`, rethrow; sweep condition becomes
+  `(!SaveGate.Held() && !sSbDead && SaveInProgress())`; clear sSbDead at SaveGate.Enter, after a sweep thaw and in SbReset.
+  The f2-sweep stub in tools/selftest/saveaudit/run.ts needs the field (and its `ea-flag-blocks` mutant text updated).
+- Review 4: `try { BuSaveAttach(); } catch {}` in SbSnapshot drops urns silently, and a throw half way leaves sBuSaveAttached false
+  (attached logics never detached). Plan: per-urn try with one retry inside BuSaveAttach, log failures, keep the lost count; in
+  SbRunOnce's write delegates refuse a refusable save while lost > 0 (as an out lot: every time; SgNotice; 11), write travel/move/hold
+  with a log line; nothing when sSgOff. DisposeSpread.cs:197/218 call BuSaveAttach too.
+- Review 5: confirmed, neither docs/data/fix-ledger.jsonl nor PLAN.md has any save-audit row. Add both.
+- After these: C# build, the selftests above, re-register the lane build, pr-preflight --base c12459cb1b.
+Not run: C# build, pr-preflight, bornensure, cloudedidentity, cloudedtimestatue, csldeferredcatchup, savekept selftests (they name the
+touched methods). Untracked .claude/_*.mjs and _*.log files are patch scripts and logs (delete hook).
+Also seen, not changed: SgRetry's per-lot `catch (Exception)` around CbPageIn would swallow a ResetException too.
