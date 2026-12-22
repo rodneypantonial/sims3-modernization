@@ -379383,8 +379383,8 @@
             "farcensus"
           ]
         },
-        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)",
-        "note": "after: counters 9611-9616, must0=0"
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)",
+        "note": "after: counters 9611-9616, must0=0; takes=0/0 rejected (no take)"
       },
       {
         "cmd": "reflect_call",
@@ -379398,6 +379398,16 @@
       }
     ],
     "regexCases": {
+      "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*) returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)": {
+        "match": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0",
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/1 returns=6/0 nohook=0 must0=0",
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=10/0 returns=6/0 nohook=0 must0=0"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 routewait=0/0/0 eligible-teen=4 eligible-elder=1 fte takes=0/0 returns=6/0 nohook=0 must0=0"
+        ]
+      },
       "^clouded-desim: far census npc=[1-9][0-9]* .* eligible-teen=[0-9]+ eligible-elder=[0-9]+ fte takes=[0-9]+/[0-9]+ returns=[0-9]+/[0-9]+ nohook=[0-9]+ must0=0( \\||$)": {
         "match": [
           "clouded-desim: far census npc=65 held=12 far=12 nobody=0 twice=0 household=3 why age=7 eligible=13 eligible-teen=4 eligible-elder=1 fte takes=6/1 returns=6/0 nohook=0 must0=0 | clouded-desim: far buffcensus far-old=21 far-new=25 buff-end=1 buff-other=0 buff-carry=19 rule-on=1",
