@@ -35,6 +35,8 @@ static class ClearNpcTest
     }
     static void Stale()
     {
+        Is("short: what stayed is named", C.ShortText("ann", "ann: book, their car", true).Contains("Could not be set aside first: ann: book, their car. "), true);
+        Is("short: nothing stayed, nothing said", C.ShortText("ann", "", true).Contains("set aside"), false);
         Is("short: never-saved town writes", C.ShortWrites(true, false, () => false), true);
         Is("short: old native writes", C.ShortWrites(true, true, () => true), true);
         Is("short: copy still to come refuses", C.ShortWrites(true, true, () => false), false);

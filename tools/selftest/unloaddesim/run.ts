@@ -108,12 +108,12 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 11 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 12 && !ds.includes('return d.CreatedSim != null;')],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
   ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
-  ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
+  ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, homeless || s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
   ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
   ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
   // docs/handoff/far-household-1212.md F9

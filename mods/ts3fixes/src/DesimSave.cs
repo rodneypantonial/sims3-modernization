@@ -1,6 +1,7 @@
 using System.Reflection;
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
@@ -66,7 +67,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -122,6 +123,7 @@ namespace Ts3Fixes
             FcOnCreation(d);   // DsBuilt and the far career hand-back
             if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
             if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
+            DsBedsBack(d);
             HeldBackTick();
         }
         // facts d: only for a body just built. Older bodies keep DsHasSim
@@ -483,11 +485,42 @@ namespace Ts3Fixes
         // the value is the body that was remembered, null once we dropped it
         static readonly Dictionary<SimDescription, Sim> sDsShort = new Dictionary<SimDescription, Sim>();
         static bool sDsShortBusy;
+        static string sDsShortLeft = "";   // what could not be set aside, for the refusal
+        // the beds a dropped short body owned: given to its new body (DsAccept)
+        static readonly Dictionary<ulong, List<KeyValuePair<Bed, BedData>>> sDsBeds = new Dictionary<ulong, List<KeyValuePair<Bed, BedData>>>();
+        static void DsBedsOff(Sim s)
+        {
+            try
+            {
+                if (s == null || s.LotHome == null) return;
+                List<KeyValuePair<Bed, BedData>> owned = new List<KeyValuePair<Bed, BedData>>();
+                foreach (Bed b in s.LotHome.GetObjects<Bed>())
+                {
+                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) owned.Add(new KeyValuePair<Bed, BedData>(b, p));
+                    if (s.Bed == b) sUdBeds++;
+                    b.RelinquishOwnership(s, s.Household);
+                }
+                if (owned.Count == 0) return;
+                sDsBeds[s.SimDescription.SimDescriptionId] = owned;
+                ShortcutLog("desimsave: short beds released=" + owned.Count + " sim=" + DsName(s.SimDescription));
+            }
+            catch (Exception x) { ShortcutLog("desimsave: short beds threw " + x.GetType().Name); }
+        }
+        static void DsBedsBack(SimDescription d)
+        {
+            List<KeyValuePair<Bed, BedData>> owned;
+            if (!sDsBeds.TryGetValue(d.SimDescriptionId, out owned)) return;
+            sDsBeds.Remove(d.SimDescriptionId);
+            foreach (KeyValuePair<Bed, BedData> e in owned)
+                try { if (!e.Key.HasBeenDestroyed && e.Value.Owner == null) e.Key.ClaimOwnership(d.CreatedSim, e.Value); }   // not one given away since
+                catch (Exception x) { ShortcutLog("desimsave: short bed back threw " + x.GetType().Name + " sim=" + DsName(d)); }
+        }
         static int sDsShortNamed;
         static void DsShortSave(ref string names)
         {
             sDsShortBusy = false;
             sDsShortNamed = 0;
+            sDsShortLeft = "";
             foreach (KeyValuePair<SimDescription, Sim> e in new List<KeyValuePair<SimDescription, Sim>>(sDsShort))
             {
                 SimDescription d = e.Key;
@@ -553,19 +586,25 @@ namespace Ts3Fixes
                         if (s == null) return true;
                         haveAt = true; at = s.Position;
                         if (CbOut(LotManager.GetLotAtPoint(at))) haveAt = false;   // never onto a clouded lot
-                        UdKeepState(s);
-                        UdCarOff(s);
-                        if (s.GetReservedVehicle() != null) return false;
+                        UdKeepState(s, false);
+                        UdCarOff(s, true);
+                        List<string> left = new List<string>();
+                        if (s.GetReservedVehicle() != null) left.Add("their car");
                         Inventory inv = s.Inventory;
                         if (inv != null)
                             foreach (Sims3.Gameplay.Interfaces.IGameObject o in inv.FindAll<Sims3.Gameplay.Interfaces.IGameObject>(false))
-                                if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) return false;
-                        return true;
+                                if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) left.Add(DsItemName(o));
+                        if (left.Count == 0) return true;
+                        string what = DsName(d) + ": " + string.Join(", ", left.ToArray());
+                        sDsShortLeft += (sDsShortLeft.Length > 0 ? "; " : "") + what;
+                        ShortcutLog("desimsave: short body keeps " + what);
+                        return false;
                     },
                     delegate { if (s != null) { sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); UdCarBack(d, s); } },
                     delegate
                     {
                         DsClaim(d, null);   // a failed rebuild stays ours: made again later
+                        DsBedsOff(s);
                         DsDropBody(d);
                         sDsShort[d] = null;
                         FcBodyDropped(d);
@@ -575,6 +614,12 @@ namespace Ts3Fixes
                     delegate(string step, Exception x) { ShortcutLog("desimsave: short " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
             }
             finally { if (selected && DsHasSim(d)) PlumbBob.SelectActor(d.CreatedSim); }
+        }
+
+        static string DsItemName(Sims3.Gameplay.Interfaces.IGameObject o)
+        {
+            try { return o.GetLocalizedName(); }
+            catch (Exception) { return o.GetType().Name; }
         }
 
         // nothing of the Sim is touched without the copy; the save that wants one asks for it and refuses
@@ -938,7 +983,7 @@ namespace Ts3Fixes
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
-            if (sRpWait.Count == 0 && sDsShortNamed > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, CnFileThere());
+            if (sRpWait.Count == 0 && sDsShortNamed > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, sDsShortLeft, CnFileThere());
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());

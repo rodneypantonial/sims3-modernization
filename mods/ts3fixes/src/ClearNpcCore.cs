@@ -272,9 +272,12 @@ namespace Ts3Fixes
                 + "Let them finish (or select another Sim) and save again. " + (intact ? "Your previous save is intact." : "");
         }
 
-        public static string ShortText(string names, bool intact)
+        // left = belongings or a car that stayed on the body, "" = none
+        // mutant: ["what stayed is not named","(left.Length > 0 ? ","(false ? "]
+        public static string ShortText(string names, string left, bool intact)
         {
             return names + " could not be put back in the world complete, so the game was not saved. Nothing was removed. "
+                + (left.Length > 0 ? "Could not be set aside first: " + left + ". " : "")
                 + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
         }
 

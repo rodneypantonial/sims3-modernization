@@ -269,12 +269,14 @@ namespace Ts3Fixes
         // Never a household, selected or unknown-scope Sim: UdFade refuses those before this.
         static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar = new Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle>();
         static int sUdCarsOff, sUdCarsBack;
-        static void UdCarOff(Sim s)
+        static void UdCarOff(Sim s) { UdCarOff(s, false); }
+        // homeless: also off a Sim with no home lot (a short body about to be dropped: UdCarBack or the record gives it back)
+        static void UdCarOff(Sim s, bool homeless)
         {
             try
             {
                 Sims3.Gameplay.Objects.Vehicles.Vehicle car = s.GetReservedVehicle();
-                if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;
+                if (!UnloadDesimCore.CarOff(car != null, homeless || s.LotHome != null)) return;
                 sUdCar[s.SimDescription.SimDescriptionId] = car;
                 s.SetReservedVehicle(null);
                 sUdCarsOff++;
@@ -337,7 +339,9 @@ namespace Ts3Fixes
             CbDiag(r);
             return r;
         }
-        static int UdKeepState(Sim s)
+        static int UdKeepState(Sim s) { return UdKeepState(s, true); }
+        // beds false: the caller releases them itself, once the body is certain to go (DsBedsOff)
+        static int UdKeepState(Sim s, bool beds)
         {
             int n = 0;
             // an urn ghost (docs/370 §65.11): EA's ReturnToGraveCleanup keeps no inventory for it either (vanilla return path)
@@ -358,7 +362,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { }
-            try { if (s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
+            try { if (beds && s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
             return n;
         }
 
