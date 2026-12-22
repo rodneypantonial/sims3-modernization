@@ -92,7 +92,7 @@ namespace Ts3Fixes
                     bool held = !GameStates.IsLiveState || GameStates.IsTravelling || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState
                         || GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;
                     a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,
-                        DsHhSkip(d, home), held);
+                        DsHhSkip(d, home, false), held);
                     if (a == UD.kHhEnd || a == UD.kHhMake) { hit = r; break; }
                 }
                 catch (Exception) { }
@@ -117,7 +117,7 @@ namespace Ts3Fixes
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
         }
 
-        static bool DsHhSkip(SimDescription d, Lot home) { return home == null || !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); }
+        static bool DsHhSkip(SimDescription d, Lot home, bool hb) { return UD.HhSkip(hb, home == null, delegate { return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); }); }
 
         // F-D (docs/handoff/cand-review-1213.md): a save between the switch and the tick's make (Edit Town, buy mode, one make a second)
         // wrote a household member with no Sim; the save leaves household scope alone and nothing makes the member after the load.
@@ -170,7 +170,7 @@ namespace Ts3Fixes
             if (hb && !ours && (c == null || c != PlumbBob.SelectedActor)) return UD.kHhNone;
             Lot home = DsHome(d);
             // with hhbodiless a member with no home lot is not skipped: it is repaired or the save says so
-            bool skip = hb ? !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home) : DsHhSkip(d, home);
+            bool skip = DsHhSkip(d, home, hb);
             return UD.HouseholdClaim(ours || (c != null && c == PlumbBob.SelectedActor), c != null && c == r.Old, DsDoomed(d), c != null, skip, false);
         }
 
@@ -183,7 +183,7 @@ namespace Ts3Fixes
         static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
         {
             List<ulong> lost = new List<ulong>();
-            int waits = 0;
+            List<int> all = new List<int>();
             UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };
             foreach (ulong one in recs.Keys)
             {
@@ -200,6 +200,7 @@ namespace Ts3Fixes
                     finally { sNoYield--; }
                 };
                 int o = UD.HouseholdFix(id, delegate (ulong x) { return DsHhClaim(r, act); }, delegate (ulong x) { if (!DsMake(d, 1)) DsMake(d, 2); }, reset, copied);
+                all.Add(o);
                 if (o == UD.kHbFine) continue;
                 string name = DsName(d), l;
                 if (o == UD.kHbRepaired || o == UD.kHbReset)
@@ -214,12 +215,11 @@ namespace Ts3Fixes
                     lost.Add(id);
                     DsAddName(ref names, d);
                     DsAddName(ref sHhbNames, d);
-                    if (o == UD.kHbNeedCopy) waits++;
                     l = "hhbodiless: lost sim=" + name + " why=" + (o == UD.kHbNeedCopy ? "no copy of the old save yet" : home == null ? "no home lot" : "repair and reset failed");
                 }
                 ShortcutLog(l); DiagLine(l);
             }
-            sHhbCopy = waits > 0 && waits == lost.Count;
+            sHhbCopy = UD.HbCopy(all);
             return lost;
         }
         // never empty and never throws: a refusal must not get lost over a name

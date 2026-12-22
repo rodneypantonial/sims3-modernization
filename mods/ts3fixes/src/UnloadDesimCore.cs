@@ -317,6 +317,23 @@ namespace Ts3Fixes
             try { reset(id); } catch (System.Exception) { }
             return HbClaim(id, claim) == kHhNone ? kHbReset : kHbLost;
         }
+        // copy the old save for the next save's reset? Only when some wait for it and none is lost for good. all = the HouseholdFix answers
+        // mutant: ["hhbodiless: a copy although a Sim is lost for good","if (o == kHbLost) return false;",""]
+        // mutant: ["hhbodiless: a copy nobody waits for","if (o == kHbNeedCopy) any = true;","any = true;"]
+        public static bool HbCopy(IEnumerable<int> all)
+        {
+            bool any = false;
+            foreach (int o in all)
+            {
+                if (o == kHbLost) return false;
+                if (o == kHbNeedCopy) any = true;
+            }
+            return any;
+        }
+        // HouseholdClaim's skip. No home = EA's, but with hhbodiless such a member is repaired or the save says so. gone is not asked for EA's
+        // mutant: ["hhbodiless: a member with no home is skipped","return (!hb && noHome) || gone();","return noHome || gone();"]
+        // mutant: ["switch off: a member with no home is claimed","return (!hb && noHome) || gone();","return gone();"]
+        public static bool HhSkip(bool hb, bool noHome, SaveAsk gone) { return (!hb && noHome) || gone(); }
         static int HbClaim(ulong id, SaveRule claim) { try { return claim(id); } catch (System.Exception) { return -1; } }
 
         // the player's texts. intact: the file of this save name is there and the refused save did not touch it

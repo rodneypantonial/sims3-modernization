@@ -214,6 +214,19 @@ static class UnloadDesimTest
             Eq(home ? 2 : 0, asked, "hhbodiless: the copy is asked once a failed repair, only with a reset" + w);
         }
         Eq(UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, id => UnloadDesimCore.kHhMake, id => { }, id => { }, () => true), "hhbodiless: both fail");
+        const int F = UnloadDesimCore.kHbFine, P = UnloadDesimCore.kHbRepaired, R = UnloadDesimCore.kHbReset, N = UnloadDesimCore.kHbNeedCopy, L = UnloadDesimCore.kHbLost;
+        Eq(false, UnloadDesimCore.HbCopy(new int[0]) || UnloadDesimCore.HbCopy(new[] { F, P, R }), "hhbodiless: no copy when nobody waits");
+        Eq(true, UnloadDesimCore.HbCopy(new[] { N }) && UnloadDesimCore.HbCopy(new[] { F, N, P, N, R }), "hhbodiless: a copy when every Sim left waits for it");
+        Eq(false, UnloadDesimCore.HbCopy(new[] { N, L }) || UnloadDesimCore.HbCopy(new[] { L, N }) || UnloadDesimCore.HbCopy(new[] { L }), "hhbodiless: no copy when one is lost for good");
+        foreach (bool hb in new[] { false, true })
+            foreach (bool noHome in new[] { false, true })
+                foreach (bool dead in new[] { false, true })
+                {
+                    int read = 0;
+                    string w = " hb=" + hb + " noHome=" + noHome + " gone=" + dead;
+                    Eq(noHome && !hb || dead, UnloadDesimCore.HhSkip(hb, noHome, delegate { read++; return dead; }), "household skip" + w);
+                    Eq(noHome && !hb ? 0 : 1, read, "household skip: switch off and no home reads nothing else" + w);
+                }
         // a trip or town move is written anyway, with the warning
         Eq(false, UnloadDesimCore.SaveRefuses(true, true), "hhbodiless: a trip keeps saving");
         Eq(true, UnloadDesimCore.HbWarnText("Ann").Contains("Ann") && UnloadDesimCore.HbWarnText("Ann").Contains("saving anyway"), "hhbodiless: the warning names the Sim");
