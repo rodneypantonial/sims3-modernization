@@ -15,7 +15,7 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
   join(import.meta.dirname, 'TokenPruneTest.cs'), src('TokenPruneCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
-const read = (n: string) => readFileSync(src(n), 'utf8');
+const read = (n: string) => readFileSync(src(n), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts: the pins use LF
 const tp = read('TokenPrune.cs'), core = read('TokenPruneCore.cs'), rc = read('CloudedRecloud.cs'), born = read('CloudedBorn.cs');
 const cd = read('CloudedCreate.cs'), mg = read('ModGuard.cs'), rt = read('CloudedRecloudTrigger.cs'), inst = read('Instantiator.cs'), fixes = read('Fixes.cs');
 const drpl = read('DeadRefsPerLot.cs');
