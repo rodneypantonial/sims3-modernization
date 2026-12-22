@@ -1,6 +1,20 @@
 # Handoff: five proven Dalexlol fixes back on (branch bugfix/dalexlol-proven-1222)
 
-State: comparison done, NO code, switch or data file changed yet. Base f0175da676. The first agent stopped on its context limit.
+State: To do 1 and 2 are done (counters, result ops, ResetException rethrow, `sOccReverting`); ts3fixes compiles, rc 0. The ten
+switches are STILL OFF and no data file changed. Next: step 5 (switches) with step 6 (data) in one commit, then 7, then 3 and 4.
+Base f0175da676. Two agents stopped on their context limit.
+
+Slots reserved (`fixes-9591`), PR number to ours: 22946-22949 = 9591-9594 (lazyracing), 22808-22811 = 9595-9598 (zombieflagswap),
+22812-22815 = 9599-9602 and 22828 = 9603 (werewolfvoice), 22840-22842 = 9604-9606 (resurrectmarryable), 22849-22851 = 9607-9609
+(lifefruitextend). Check commands: `result lazyracing`, `result zombieflagswap`, `result werewolfvoice`, `result:resurrectmarryable`,
+`result:lifefruitextend`. Text differs from the PR in one place: `ea pitch write undone 9603=` (PR: `ea pitch write skipped`).
+
+On the werewolf way back to human our code stays. Its `fixed` counts only when the pitch is really put back, and its `would` only when
+EA is about to write another pitch; the PR counts every call there. None of the new counters has been seen in a game run.
+
+Still to look up for step 6: the PR comment links that hold the off/on proof (#1113, #1110, #1111); the links in the keep-return rows
+are the older, weaker reports. Files that also list the ten as off: proven-fixes.txt (returned block), return-to-dalexlol-1220.md,
+v036-off-and-returned-1221.md, and the counts in the keep-return JSON, CHANGELOG, PLAYERS and release notes (139 returned).
 
 Goal: kLazyRacing (#1113), kZombieFlagSwap and kWerewolfVoice (#1110), kResurrectMarryable and kLifeFruitExtend (#1111) match the
 code the PR proof ran on, with counters and repros, and are ON. horsesleepspot, ltwretest and ltwcareerhighest stay as they are.
