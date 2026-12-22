@@ -1,7 +1,7 @@
 {
-  "note": "Rerun 1 of far-child-beeper-census-1221 (both jobs FAIL 12-22). Needs a rebuilt ts3fixes package before it runs: FarCbCensus now logs the census without the alarm names (they go on farcbcensus: top lines), the 12-22 line was cut at DiagLine's 470 characters; replace the fixesPackage pins with that build. far-cb-census-sv: the secondpass wait cap is 1800 s (was 600). Same asi, ini and agent pins. RUN FIRST (docs/1041 §16-17): far child/beeper census before the take build. Read-only census (farcost test switch, default OFF); correctness only, no timing judgement (cost ms/s are informative). Results feed the take design.",
+  "note": "Rerun 1 of far-child-beeper-census-1221 (both jobs FAIL 12-22). Runs on ts3fixes far-child-beeper-census-rerun1-1222-ea169: FarCbCensus now logs the census without the alarm names (they go on farcbcensus: top lines), the 12-22 line was cut at DiagLine's 470 characters. far-cb-census-sv: the secondpass wait cap is 1800 s (was 600). Same asi, ini and agent pins. RUN FIRST (docs/1041 §16-17): far child/beeper census before the take build. Read-only census (farcost test switch, default OFF); correctness only, no timing judgement (cost ms/s are informative). Results feed the take design.",
   "agentPackage": "game-copy/ts3agent.package.gap2-rerun7b-1220-ea169",
-  "gateBranch": "feature/far-take-child-beeper-design-1221",
+  "gateBranch": "bugfix/far-child-beeper-census-rerun1-1222",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
@@ -456,8 +456,8 @@
       "note": "Rerun 1 (12-22 FAIL: secondpass wait 600 s ran out with the feed still moving; 2 lot-limit queued-take-out lines). Sunset Valley new game, first family: census twice around 10 min at ultra. HOLLOW if the second farcbcensus line never appears.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.far-child-beeper-census-1221-ea169",
-      "pinReason": "ts3fixes far-child-beeper-census-1221-ea169 (feature/far-take-child-beeper-design-1221): census op farcbcensus, farcost OFF by default (repro turns it on)",
+      "fixesPackage": "game-copy/ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169",
+      "pinReason": "lane build far-child-beeper-census-rerun1-1222-ea169: census log lines under the 470 cap, farcost OFF by default",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -538,8 +538,8 @@
       "note": "Rerun 1 (12-22 FAIL: census log line cut at 470 characters, no grade part). Bridgeport baseline save twin. HOLLOW if the second farcbcensus line never appears.",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.far-child-beeper-census-1221-ea169",
-      "pinReason": "ts3fixes far-child-beeper-census-1221-ea169 (feature/far-take-child-beeper-design-1221): census op farcbcensus, farcost OFF by default (repro turns it on)",
+      "fixesPackage": "game-copy/ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169",
+      "pinReason": "lane build far-child-beeper-census-rerun1-1222-ea169: census log lines under the 470 cap, farcost OFF by default",
       "releaseDefaults": true,
       "save": "Baseline-BP",
       "gameArgs": [

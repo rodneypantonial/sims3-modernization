@@ -553,3 +553,10 @@ Queue clouding-gap-b2-rerun1-1219 (EA): both jobs FAIL; detail in docs/handoff/g
 - gapb2-generic-decay: the chocolatespoil step was already soft; `tried=0` = no catalog product named "chocolate" (ChocolateFountain is a Store object, docs/51 I-870-2). Left as is. The job FAILed on a never-allowed `lot-limit: queued-take-out lot=0x7D6F001A00D62480 ms=84234` (Central Park, not the picked lot; re-cloud refused while an EA route cancel stayed in flight). Not fixed on this lane: it may FAIL again.
 - Rerun queue clouding-gap-b2-rerun3-1220 (the two jobs, ts3fixes/asi/ini pins as rerun1, agent = new build).
 
+## 29. Far child/beeper census 1221 FAIL: census line cut at the log cap, second-pass wait too short (2026-12-22, `bugfix/far-child-beeper-census-rerun1-1222`, queue `far-child-beeper-census-rerun1-1222`, NOT RUN)
+
+Both jobs failed. (a) bp: our mod, the one census line passed the 470 characters `DiagLine` keeps, so it was cut inside the alarm names. `FarCbCensusCore.LogLines` writes the names on separate `farcbcensus: top` lines; the step's answer is unchanged. (b) sv: the second-pass feed was still answering when the 600 s wait ran out; `maxS` 1800, `sameMaxS` 150 kept. Fix by Redemptor (5fa195a4f7). Read-only census, no new switch, nothing saved. Static review of the diff: log output only.
+
+Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit rule is unchanged.
+
+Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
