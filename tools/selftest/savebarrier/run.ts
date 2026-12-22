@@ -40,7 +40,7 @@ const shape: [string, boolean][] = [
   ['freeze read: ScStep', /sRcJob != null \|\| sSaveBarrier \|\| SaveInProgress\(\)\) return;/.test(sa)],
   ['freeze read: SpiStep', /if \(!SpiAny\(\) \|\| sSaveBarrier\) return false;/.test(spi)],
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
-  ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \? kGf1 : 0;/.test(fp)],
+  ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
   ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
   ['gate: inner normal save 11, inner travel waits, left in finally', /if \(SbBusy\(\) && !CloudedSaveGuardCore\.Ignored\(travel, kind\)\)\s*\{[^}]*return 11;\s*\}\s*if \(SbBusy\(\)\)\s*\{\s*while \(SaveGate\.Wait\([^]{0,700}int token = SaveGate\.Enter\([^\n]*\n\s*sThMoveCancel = move;[^\n]*\n\s*try \{ uint r = SbRunRedo\(travel, kind, write\); sThMoveCancel = move && r != 0; return r; \}\s*finally \{ SaveGate\.Leave\(token\); \}/.test(sb)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],

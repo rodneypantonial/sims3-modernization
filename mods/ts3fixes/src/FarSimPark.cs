@@ -114,7 +114,7 @@ namespace Ts3Fixes
         static int FpGate(Sim s, out int excl)
         {
             excl = FsExcl(s);
-            int bad = excl != FM.XNone || sSaveBarrier ? kGf1 : 0;   // docs/412 §3.2.1: no Sim parks inside a save window
+            int bad = excl != FM.XNone || sSaveBarrier || SaveInProgress() ? kGf1 : 0;   // docs/412 §3.2.1: no Sim parks inside a save window; an async save is only queued, the barrier thawed (audit 1222 F5)
             if (Simulator.CurrentTask != s.ObjectId || !FsSafe(s)) bad |= kGf2;
             Lot lc = s.LotCurrent;
             if (lc == null || sFs == null || sFsViewers.Count == 0 || World.IsObjectOnScreen(s.ObjectId) || FsDistCm(s.Position) <= sFs.C.FarRadiusCm
