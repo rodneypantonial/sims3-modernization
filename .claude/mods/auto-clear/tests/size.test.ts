@@ -76,9 +76,9 @@ const slow = { timeoutMs: 20_000 }
 const big = (head: string) => `${head}\n${'y'.repeat(20_000)}\n`
 const status = big('# S\n\n## Standing\n- a\n\n## Now\n### 2026-01-01 00:00 UTC, t')
 /** A first handoff (and STATUS.md) as given; `second` plays the turn of the extra request. */
-async function sized($: any, on: any, pad: string, old: string | null, second: (x: any) => void = () => {}) {
+async function sized($: any, on: any, pad: string, old: string | null, second: (x: any) => unknown = () => {}, tokens = 150_000) {
   return play($, on, {
-    tokens: 150_000,
+    tokens,
     env: { AUTO_CLEAR_WINDOW_MS: '1000' }, // under the hard limit: the real 60 s window would outlast the tests
     status: old ?? undefined,
     during: async x => { x.files.set('/p/memory/handoff-live.md', 'previous') },
@@ -87,7 +87,7 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
       if (x.sent.length < 2) return
       x.first = x.files.get('/p/memory/handoff-live.md')
       await x.$.turn.start({ turnId: 't2b', text: x.sent[1].text })
-      second(x)
+      await second(x)
       await x.$.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
       const at = new Date().toISOString()
       x.files.set('/p/memory/auto-handoff.md', `- session s1 pid 1 savedAt ${at}: auto-handoff/1-1.md (0 loops)\n`)
@@ -123,4 +123,12 @@ test('a big STATUS.md with one block: asked once, copied whole, then cleared', {
 test('a second try that breaks the handoff is undone, and the clear goes on', { timeoutMs: 100_000 }, async ($: any, on: any) => {
   const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.files.set('/p/memory/handoff-live.md', 'gone')))
   expect([x.clears, x.handoff]).toEqual([1, x.first])
+})
+test('a message of the user during the extra request postpones the clear', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, x => x.say('wait')))
+  expect([x.clears, count(x), x.entered]).toEqual([0, 2, ['wait']])
+})
+test('over the hard limit the extra request is sent, not kept as a message', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), null, undefined, 190_000))
+  expect([x.clears, count(x)]).toEqual([1, 2])
 })

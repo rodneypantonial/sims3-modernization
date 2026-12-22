@@ -779,6 +779,8 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    // The extra request is sent from a hook of this mod and comes back through here: not foreign, and never kept.
+    if (isShortening && e.origin.kind === 'plugin' && e.text.startsWith(marker)) return next(e)
     const a = cur
     if (a && e.origin.kind === 'scheduled-trigger') {
       a.firings++
@@ -799,7 +801,7 @@ export const register: Register = on => {
         if (m.isSending) return { drop: 'auto-clear: already sent on' }
       }
     }
-    foreign($) // our own prompts do not come through here
+    foreign($)
     return next(e)
   })
   on('prompt.edit', ($, e, next) => {
