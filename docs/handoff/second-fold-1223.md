@@ -98,3 +98,13 @@ Open:
   `taskkill /T /F /PID (Get-Content <main checkout>\.claude\worktrees\merge-second-fold-1223\build\secfold1223d\mutants.pid)`
   `git -C <main checkout>\.claude\worktrees\merge-second-fold-1223 checkout -- mods native tools`
 - 11 changed core files without markers (list only): claude-clear-probe drive, counter-slots, default-branch, export-plugins, git-env, skip-fixed, pr-evidence, pr-preflight, save-merge-real, turbo-compat, worktree-clean.
+
+### Leg 5 mutation result (run ended, nothing left alive)
+
+- The driver ended with exit 1 during `tools/publish-public.ts` (22 of 31 files reached), cause not read. It left a mutant in that file; restored. Public main is unchanged since 2026-12-21.
+- Survivors: 1, `CloudedSaveBarrier.cs` "the world load clears the refusals" (save code: write a better test).
+- Stale markers (NOT FOUND, test nothing), `CloudedSaveBarrier.cs`: "freeze outside the try", "any save frees the gate", "gate never left", "gate left only without a throw".
+- NOT mutated, `0 scripts selected` for the unmutated check (needs a `--check "<cmd>"` header): savewrite.cpp, CloudedCarryCore, CloudedBorn, ClearNpcCore, ClearNpc, CloudedCore, CostLinesCore, TokenPruneCore, UnloadDesimCore. Most of the save code is in this list.
+- NOT mutated, unmutated self-check fails: tools/harness/fix-repro-check.ts (1 failed check), tools/hh-lint.ts.
+- No survivors in: CloudedSaveGuardCore (48), sandbox-run, cleanup, gate-check, mutation-plan, mutation-store, preflight, propagate, run-mutants, test-audit, waitfor.
+- Not reached: publish-public (partial) and the files after it in `node build/secfold1223d/mutants.mjs --list`. The same resume command reruns them; files without a record run again.
