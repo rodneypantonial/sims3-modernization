@@ -171,7 +171,7 @@ behaviour('f3-trip', (body) => `using System;
 enum WorldName { A }
 static class T {
   static bool frozen, request, on = true;
-  static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string s) { return true; } static void ThEditStays() {}
+  static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string s) { return true; } static void ThEditStays() {}
   static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
   static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
   static bool boom; static void EditOrig(WorldName w, bool b) { if (boom) throw new Exception(); }
@@ -179,10 +179,15 @@ static class T {
   static bool Threw(Action a) { try { a(); return false; } catch (Exception) { return true; } }
   static int Main() {
     request = true; ThHomeTask(); if (!frozen || !request) return 1;
-    boom = true; if (!Threw(ThHomeTask) || frozen || request) return 2;
+    boom = true; busy = true; if (!Threw(ThHomeTask) || !frozen) return 5; busy = false; request = true;
+    if (!Threw(ThHomeTask) || frozen || request) return 2;
     if (!Threw(delegate { EditHook(WorldName.A, false); }) || frozen) return 3;
     boom = false; EditHook(WorldName.A, false); return frozen ? 0 : 4;
   }
-}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { ThHomeOff(); SaveThaw(); }', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok) SaveThaw();', '')]]);
+}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); }', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok && !SbBusy()) SaveThaw();', '')]]);
+
+// ---- F4: no thaw in the trip hooks takes the freeze off another running save ----
+wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l) && l.includes('SaveThaw();') && !l.includes('!SbBusy()')).map((l) => 'unguarded: ' + l.trim()), thc,
+  [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 process.exit(failures() === 0 ? 0 : 1);

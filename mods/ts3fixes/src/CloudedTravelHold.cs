@@ -9,9 +9,9 @@
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
 // mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
-// mutant: ["a stuck trip home leaves re-clouding frozen", "SaveThaw();   // the town plays on", ""]
+// mutant: ["a stuck trip home leaves re-clouding frozen", "if (!SbBusy()) SaveThaw();   // the town plays on", ""]
 // mutant: ["the last round does not load beside", "sThLast = !CloudedTravelHoldCore.HomeAgain(round);", ""]
-// mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go) SaveThaw();", ""]
+// mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go && !SbBusy()) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
 // mutant: ["attempts of one hold count as separate saves", "sCarryRedo = true;", ""]
@@ -160,7 +160,7 @@ namespace Ts3Fixes
                 try { ok = ThTry("travel home"); } finally { sThLast = false; }
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
-                SaveThaw();   // the town plays on
+                if (!SbBusy()) SaveThaw();   // the town plays on (audit F4: not out of another save)
                 int wait = CloudedTravelHoldCore.HomeWaitMs(round, Household.ActiveHousehold != null);
                 if (round == 1 || wait < 0) ThNotice();
                 if (wait < 0) { ThLog("travel home given up after " + round + " rounds, the household stays until it is asked again"); return false; }
@@ -183,7 +183,7 @@ namespace Ts3Fixes
             SaveFreeze("travel home");
             bool ok = false;
             try { ThHooks.HomeOrig(); ok = true; }
-            finally { if (!ok) { ThHomeOff(); SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
+            finally { if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
         }
 
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
@@ -198,7 +198,7 @@ namespace Ts3Fixes
         // Edit Town goes on as after a declined prompt. EA's callers hid the exit button and (on the way back) drop the height map after EditWorld.
         static void ThEditStays()
         {
-            SaveThaw();
+            if (!SbBusy()) SaveThaw();
             ThNotice();
             try
             {
@@ -227,7 +227,7 @@ namespace Ts3Fixes
                 bool go = false;
                 try { go = BoardOrig(household, sims, world, move); }
                 catch (Exception x) { ThLog("board threw " + x.GetType().Name + ": " + x.Message); throw; }
-                finally { if (!go) SaveThaw(); }
+                finally { if (!go && !SbBusy()) SaveThaw(); }
                 ThLog("board " + (go ? "ok" : "refused " + BoardRefusal(sims, world)) + " " + BoardState(household, sims));
                 return go;
             }
@@ -309,7 +309,7 @@ namespace Ts3Fixes
                 }
                 bool ok = false;
                 try { EditOrig(world, back); ok = true; }
-                finally { if (froze && !ok) SaveThaw(); }   // audit F3
+                finally { if (froze && !ok && !SbBusy()) SaveThaw(); }   // audit F3
             }
             public static void EditOrig(WorldName world, bool back) { }   // GameStates.EditWorld
         }
