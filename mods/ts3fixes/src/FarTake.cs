@@ -506,7 +506,7 @@ namespace Ts3Fixes
             }
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
-            { int[] kc = PatchCounters(); l += " eligible-teen=" + eTeen + " eligible-elder=" + eElder + " fte takes=" + kc[kFte] + "/" + kc[kFte + 1] + " returns=" + kc[kFte + 2] + "/" + kc[kFte + 3] + " nohook=" + kc[kFte + 4] + " must0=" + kc[kFte + 5]; }   // docs/1040: counters 9611-9616, teen/elder
+            { int[] kc = PatchCounters(); l += " routewait=" + kc[9668] + "/" + kc[9669] + "/" + kc[9670] + " eligible-teen=" + eTeen + " eligible-elder=" + eElder + " fte takes=" + kc[kFte] + "/" + kc[kFte + 1] + " returns=" + kc[kFte + 2] + "/" + kc[kFte + 3] + " nohook=" + kc[kFte + 4] + " must0=" + kc[kFte + 5]; }   // docs/1040: counters 9611-9616, teen/elder
             DiagLine(l);
             // counters 9365-9369 (fixes-9365; 9340-9344 until the 12-13 merge): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
             string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);
