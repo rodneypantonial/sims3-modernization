@@ -62,7 +62,18 @@ selftest-all, no TIMING, no game run, no chain start.
 - Walk timing 9619-9621 (count, max us, total us), appended to `recloud-status`. No walk sliced or dropped.
 - Repro: control re-cloud of the same lot before the cage, page-in, cage (`in_lot`, id kept), refusal must name `(id {{cage}})`.
 
+### Done 2026-12-22 (second pass, offline only)
+- ts3fixes.package.recloudtask-1222c built from 1fb3a080bb (`build-fixes.ts --tag recloudtask-1222c`), sha256
+  5c8d1836e5fd982adee0adc945ca467f589bfaff6984391dfeb4cbfd5a5296b2; queue pin edited by hand to it. Auto-repin skips
+  this queue by design: its job has a `pinReason`.
+- `{{cage}}`: repro.ts fills `until` and `mustMatch` (walk-target.ts fillStep). Checked with those functions on the real
+  step: id 4779 passes; 4780, 47790 and the unfilled placeholder fail; a missing keep fails the step. The literal
+  `{{cage}}` case in `regexCases` tests only the template.
+- Fixed dry-run V wait-progress: `sameMaxS` 150 on the page-in wait.
+- PASS: savecomplete (mutants 14/14), reprostep, repro-order-check, repro-wiring (32), queue-wiring, queuewake,
+  slicequeue, check-docs-code, registry check, queue dry run (exit 0; 2 reach WARNs, steps 5 and 9).
+
 ### Left to do
-1. Build ts3fixes under a new name (`recloudtask-1222c`), register in builds.json, repin `fixesPackage` in the queue, verify the pin by sha256.
-2. `tools/selftest/recloud/run.ts` with mutants, savecomplete tests, repro/queue harness selftests, check-docs-code, queue dry run (`{{cage}}` in regexCases untested).
-3. Gate, fix-ledger row if wanted. The pinned `-1222b` package lacks the "(id N)" message: the job FAILs on it.
+1. `tools/selftest/recloud/run.ts` with mutants was not run on 1fb3a080bb's CloudedRecloud.cs / RecloudCore.cs / RecloudTest.cs.
+2. Gate, fix-ledger row if wanted, then the game run: `node tools/harness/queue.ts tools/harness/queues/recloud-scripttask-1222.json`
+   (from this worktree).

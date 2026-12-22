@@ -234,7 +234,7 @@
       "note": "Correctness: a lot with a script-task object is refused before the lot save",
       "asi": "game-copy/ts3native.asi.cfold1222d-steam167",
       "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.recloudtask-1222b",
+      "fixesPackage": "game-copy/ts3fixes.package.recloudtask-1222c",
       "pinReason": "docs/handoff/recloud-scripttask-refuse-1222.md: ts3fixes build with the refusal; native and agent set cfold1222d/e",
       "releaseDefaults": true,
       "noiseCheck": false,

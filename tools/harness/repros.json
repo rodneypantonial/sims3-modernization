@@ -396420,7 +396420,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 150
         },
         "note": "page-in finished (RcFinish)"
       },
