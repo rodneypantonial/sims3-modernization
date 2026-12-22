@@ -224,18 +224,42 @@ namespace Ts3Fixes
                 return;
             }
             if (d.Household != null && d.Household == Household.ActiveHousehold) { FcCount(FcMust0, 1); return; }   // belt and braces
-            sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
-            foreach (FieldInfo f in sFcHandles)
+            FC.StepErr err = delegate(string what, Exception e) { FcThrew("detach " + what + " id=0x" + id.ToString("X16"), e); };
+            bool ok = FC.Detach(
+                delegate
+                {
+                    FC.Rec rec = new FC.Rec();
+                    rec.Id = id; rec.FromH = now; rec.Perf = c.Performance;
+                    sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
+                    FcCount(FcDetached, 1);
+                },
+                delegate
+                {
+                    sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
+                    foreach (FieldInfo f in sFcHandles)
+                    {
+                        AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
+                        f.SetValue(c, AlarmHandle.kInvalidHandle);
+                    }
+                    FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
+                },
+                delegate { FcClearRest(c, err); },
+                delegate { FcReattach(id, FC.AReleased, now); }, err);
+            if (ok) FcLog("detach sim=" + d.FullName + " job=" + c.GetType().Name + " level=" + c.CurLevel.Level + " perf=" + c.Performance.ToString("0.0"));
+        }
+
+        // after a strip that threw: every work-day alarm goes and the end handle reads invalid, else FC.SetupNeeded keeps a partial set
+        static void FcClearRest(Career c, FC.StepErr err)
+        {
+            FC.Guard("clear work day", delegate { sFcCleanM.Invoke(c, null); }, err);
+            List<FieldInfo> all = new List<FieldInfo>(sFcHandles);
+            all.Add(sFcEndF);
+            foreach (FieldInfo x in all)
             {
-                AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
+                FieldInfo f = x;
+                FC.Guard("clear " + f.Name, delegate { AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c)); }, err);
                 f.SetValue(c, AlarmHandle.kInvalidHandle);
             }
-            FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
-            FC.Rec rec = new FC.Rec();
-            rec.Id = id; rec.FromH = now; rec.Perf = c.Performance;
-            sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
-            FcCount(FcDetached, 1);
-            FcLog("detach sim=" + d.FullName + " job=" + c.GetType().Name + " level=" + c.CurLevel.Level + " perf=" + c.Performance.ToString("0.0"));
         }
 
         static FC.Job FcJob(Career c)

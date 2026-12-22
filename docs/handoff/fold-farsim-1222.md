@@ -1,6 +1,6 @@
 # Fold far-Sim review findings (branch bugfix/fold-farsim-1222, from 452f90531f)
 
-Status 2026-12-22: all six findings were read against the code and hold. **Items 1 and 2 are built (not run in game); items 3-6 have no code.** The first
+Status 2026-12-22: all six findings were read against the code and hold. **Items 1-3 are built (not run in game); items 4-6 have no code.** The first
 agent used its context on reading. The design below is complete enough to build without reading the files whole again.
 Everything here is [read in our source] unless marked [inferred]. What makes EA code throw at each site is still [inferred].
 
@@ -8,7 +8,7 @@ Everything here is [read in our source] unless marked [inferred]. What makes EA 
 |---|---|---|---|
 | 1 | MAJOR save flush loses a failed rebuild | holds | built, selftests and package compile green, not run in game |
 | 2 | MAJOR FcReattach leaves a broken record | holds | built, selftests and package compile green, not run in game |
-| 3 | alarms stripped before the record | holds | not built |
+| 3 | alarms stripped before the record | holds | built, selftests and package compile green, not run in game |
 | 4 | far take: throw after car and items | holds, wider | not built |
 | 5 | demote: throw after car and items | holds, wider | not built |
 | 6 | one catch for the whole T4 frame | holds | not built |
@@ -64,6 +64,10 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   a throw, reattach at once (AReleased). `FC.SetupNeeded` looks only at the end handle, so a partly stripped set whose end handle
   is still valid would not be completed: clear the rest first, then re-arm.
 
+- As built: `FC.Detach` (store, strip, then on a throw clear the rest and reattach). Not covered: `FcL1Strip` catches its own throw, so a
+  half-finished strip of the game-day, demotion or carpool alarms does not reach this undo (FarCareerL1.cs, other branch). A strip that
+  throws every time is tried again once a sim hour; the errors are counted and the log is capped.
+
 ## 4. FarTake.cs FxTakeForUnload 135-154
 - The catch returns Refused with the car, items and beds gone. UdHandOff then calls UdStart, which may let a living Sim walk off.
 - Wider: DsNote (143) has already claimed the Sim. If it lives on, DsBeforeSave (238-240) destroys it at the next save. The undo must
@@ -86,6 +90,6 @@ stays unbuildable refuses every save until the bounded clearing (Rodney, 2026-12
   the `break` after a demote. farsimt4/run.ts pins several lines of this method.
 
 ## Left
-Items 1 and 2 are done; one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
+Items 1-3 are done; one commit per topic. Then run the selftests farsimt4, farcareer, farrhl1, farsimbuffs, desimrefs, directsave,
 unloaddesim, savebarrier, belongings, eventcrowd and faron (they read these files) and the ts3fixes package compile. No new counter is
 needed. Mutation runs are waived until 12-25; do not call `mutants --dry`. No switch values change.

@@ -62,6 +62,33 @@ static class FarCareerTest
         Ok(served.Count == 2 && served[1] == 3 && who == "id=0x0000000000000002", "tick loop: a throwing id does not stop the later ids (" + who + ")");
     }
 
+    // a strip that throws after `cut` of 4 alarms (3 = the end alarm, the one SetupNeeded reads); cut 4 = no throw
+    static void StripThrows()
+    {
+        for (int cut = 0; cut <= 4; cut++)
+            for (int clearBad = 0; clearBad < 2; clearBad++)
+            {
+                int n = cut, errs = 0, setups = 0; bool stored = false, early = false, bad = clearBad == 1;
+                bool[] ea = { true, true, true, true };
+                FC.StepErr err = delegate(string w, Exception e) { errs++; };
+                bool ok = FC.Detach(
+                    delegate { stored = true; },
+                    delegate { early = !stored; for (int i = 0; i < 4; i++) { if (i == n) throw new Exception("strip"); ea[i] = false; } },
+                    delegate { for (int i = 0; i < 4; i++) ea[i] = false; if (bad) throw new Exception("clear"); },
+                    delegate
+                    {
+                        FC.Reattach(delegate { }, delegate { stored = false; }, delegate { },
+                            delegate { if (FC.SetupNeeded(ea[3])) { setups++; for (int i = 0; i < 4; i++) ea[i] = true; } }, err);
+                    }, err);
+                string w0 = "strip throws at " + cut + (bad ? " and the clear throws" : "") + ": ";
+                Ok(!early, w0 + "record exists before the first alarm goes");
+                Ok(ok == (cut == 4) && stored == ok, w0 + "detached only when the strip finished");
+                bool whole = true; foreach (bool a in ea) whole &= a != ok;
+                Ok(whole && setups == (ok ? 0 : 1), w0 + "all alarms back, set up once");
+                Ok(errs == (ok ? 0 : bad ? 2 : 1), w0 + "errors counted");
+            }
+    }
+
     // the FcTick hand-back loop (FarCareer.cs): one HandRule per frame; wait = next frame; gone = due dropped; else due paid once
     static long Apply(FC.Rec r, bool[] hasSim, bool[] ready, int max, out int outcome, out int frames)
     {
@@ -297,6 +324,7 @@ static class FarCareerTest
         }
 
         Throws();
+        StripThrows();
 
         Console.WriteLine("farcareer selftest: " + sPass + " passed, " + sFail + " failed");
         return sFail == 0 ? 0 : 1;

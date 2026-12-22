@@ -153,6 +153,17 @@ namespace Ts3Fixes
             }
         }
 
+        // detach order: the record exists before the first alarm goes; a strip that throws half way is finished and undone at once,
+        // so EA and the model never both run the job, and never neither. True = the Sim is detached.
+        public static bool Detach(Step store, Step strip, Step clear, Step reattach, StepErr err)
+        {
+            store();
+            if (Guard("strip", strip, err)) return true;
+            Guard("clear", clear, err);
+            Guard("reattach", reattach, err);
+            return false;
+        }
+
         // reattach order: the record is always dropped and the alarms are always armed again, whatever throws before
         public static void Reattach(Step settle, Step drop, Step levels, Step arm, StepErr err)
         {

@@ -67,6 +67,9 @@ const MUT: [string, string, string][] = [
   ['pay before take', 'long p = TakeDue(r);\n            if (p > 0) pay(p);\n            return p;', 'long p = r.DuePay;\n            if (p > 0) pay(p);\n            return TakeDue(r);'],
   ['one id stops the later ids', 'Guard("id=0x" + x.ToString("X16"), delegate { one(x); }, err);', 'one(x);'],
   ['settle throw skips the drop', '            Guard("settle", settle, err);\n            drop();', '            if (Guard("settle", settle, err)) drop();'],
+  ['strip before the record', '            store();\n            if (Guard("strip", strip, err)) return true;', '            if (Guard("strip", strip, err)) { store(); return true; }\n            store();'],
+  ['half strip not cleared', '            Guard("clear", clear, err);\n', ''],
+  ['half strip not reattached', '            Guard("reattach", reattach, err);\n', ''],
   ['levels throw skips the re-arm', '            Guard("levels", levels, err);\n            Guard("rearm", arm, err);', '            if (Guard("levels", levels, err)) Guard("rearm", arm, err);'],
   ['creation does not stop the model', '            r.Handed = true;\n', ''],
   ['due paid twice', '            r.DuePay = 0;\n', ''],
@@ -121,6 +124,8 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['tick: each id guarded in both loops', /FC\.Each\(new List<ulong>\(sFc\.Keys\), delegate\(ulong id\) \{ FcTickOne\(id, on, now\); \}, FcThrew\);/.test(fc)
       && /FC\.Each\(new List<ulong>\(far\.Keys\), delegate\(ulong id\)[^]{0,200}FcTryDetach\(id, d, now\);\s*\}, FcThrew\);/.test(fc)],
     ['reattach: guarded steps, the three tables dropped together after the settle', /FC\.Reattach\([^]*FcSettle\(id, d, c, now, true\);\s*\},\s*delegate \{ sFc\.Remove\(id\); sFcDesc\.Remove\(id\); sFcJob\.Remove\(id\); \},/.test(body(fc, 'static void FcReattach('))],
+    ['detach: record stored first, then the strip, a throw clears the rest and reattaches', /FC\.Detach\(\s*delegate\s*\{[^}]*sFc\[id\] = rec; sFcDesc\[id\] = d; sFcJob\[id\] = c;[^}]*\},\s*delegate\s*\{\s*sFcCleanM\.Invoke\(c, null\);[^]*FcL1Strip\(id, d, c\);[^\n]*\s*\},\s*delegate \{ FcClearRest\(c, err\); \},\s*delegate \{ FcReattach\(id, FC\.AReleased, now\); \}, err\);/.test(body(fc, 'static void FcTryDetach('))],
+    ['clear rest: the end handle too, each handle guarded and left invalid', /all\.Add\(sFcEndF\);[^]*FC\.Guard\("clear " \+ f\.Name, [^\n]*\n\s*f\.SetValue\(c, AlarmHandle\.kInvalidHandle\);/.test(body(fc, 'static void FcClearRest('))],
     ['settle: performance written even when the pay throws', /FcPayOut\(d, c, r\);\s*\}\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}/.test(body(fc, 'static FC.Settle FcSettle('))],
     ['gone: no pay, no levels, log only', /long due = FC\.TakeDue\(r\);/.test(body(fc, 'static void FcHandGone(')) && /FcLog\("handback gone/.test(body(fc, 'static void FcHandGone('))
       && !/PayOwnerSim|FcPayOut|PromoteSim|DemoteSim|sFcSetupM/.test(body(fc, 'static void FcHandGone('))],
