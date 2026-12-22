@@ -111,9 +111,7 @@ namespace Ts3Fixes
             // EA's FinalizeSimDeathRelationships reads the other Sim unchecked, halfway through the kill
             foreach (Relationship rel in Relationship.GetRelationships(d))
                 if (rel != null && rel.GetOtherSimDescription(d) == null) return "relationship without a Sim";
-            bool trace = false;
-            foreach (SimDescription m in h.AllSimDescriptions) trace |= CnTrace(m);
-            string past = CN.History(sPlayedStoreReady, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
+            string past = CnPast(d);
             if (past != null) return past;
             string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
             if (no != null) return no;
@@ -121,6 +119,16 @@ namespace Ts3Fixes
             foreach (SimDescription m in h.AllSimDescriptions)
                 if (m != d) rest.Add(new CN.Member(m.IsPet, m.TeenOrAbove, !m.IsDead || m.IsPlayableGhost, sCnLost.Contains(m.SimDescriptionId)));
             return CN.Abandons(h.LotHome == null, h.IsPetHousehold, rest);
+        }
+
+        // null = this NPC's household was never played
+        static string CnPast(SimDescription d)
+        {
+            Household h = d.Household;
+            if (h == null) return "no household";
+            bool trace = false;
+            foreach (SimDescription m in h.AllSimDescriptions) trace |= CnTrace(m);
+            return CN.History(sPlayedStoreReady, sPlayedComplete, HouseholdPlayed(h), trace || CnTrace(d));
         }
 
         // EA adds both only to a Sim the player could select (IncrementLifetimeHappiness, ProcessLifeEvent). A throw refuses (Blocked)

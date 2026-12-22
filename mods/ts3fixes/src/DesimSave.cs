@@ -290,7 +290,9 @@ namespace Ts3Fixes
         }
 
         // try 1: footpath beside the home; later tries: the home's entry point (the Instantiate hook pages a clouded home in)
-        static bool DsMake(SimDescription d, int attempt)
+        static bool DsMake(SimDescription d, int attempt) { Vector3 spot; bool have; return DsMake(d, attempt, out spot, out have); }
+        // have = a spot was found, spot = that one (DsRepair)
+        static bool DsMake(SimDescription d, int attempt, out Vector3 spot, out bool have)
         {
             bool real = false;   // EA's Instantiate was reached with its lot in the world (ClearNpcCore.Tried)
             bool noSpot = false, haveAt = false;
@@ -315,9 +317,9 @@ namespace Ts3Fixes
             }
             catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + d.FullName + " try=" + attempt); }
             finally { sNoYield--; }
-            if (noSpot) return attempt == 2 && DsRepair(d, at, false);   // no spot: not a try (ClearNpcCore.Tried)
+            spot = at; have = haveAt;
+            if (noSpot) return false;   // no spot: not a try (ClearNpcCore.Tried)
             if (haveAt ? DsBuild(d, "try=" + attempt, delegate { real = CnReal(d, at); d.Instantiate(at); }) : DsHasSim(d)) return true;
-            if (attempt == 2 && DsRepair(d, at, haveAt)) return true;   // only after the normal tries
             sCn.Tried(d.SimDescriptionId, ClearNpcCore.kMakeFailed, real);
             return false;
         }
@@ -343,6 +345,11 @@ namespace Ts3Fixes
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!Instantiator.kRepairLostSim) return false;
+            // shortcut: never-played NPCs only, until part C of docs/handoff/lostsim-repair-1222.md asks for the copy of the old save here
+            string no;
+            try { no = CnScope(d) != ClearNpcCore.kNpc ? "household" : CnPast(d); }
+            catch (Exception x) { no = "scope threw " + x.GetType().Name; }
+            if (no != null) { ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + no); return false; }
             string what = "";
             // a leftover link to a destroyed body: EA's Instantiate hands that one back instead of building
             if (DsDoomed(d)) DsWait();
@@ -350,27 +357,27 @@ namespace Ts3Fixes
             bool stale = DsDoomed(d), cut = false;
             bool ok = ClearNpcCore.Repair(delegate
             {
-                if (!haveAt)
-                {   // no spawn spot: by the lot corners of its home, else of the active home; never on a clouded lot
-                    Lot lot = DsHome(d);
-                    if (lot == null || CbOut(lot)) lot = Household.ActiveHousehold == null ? null : Household.ActiveHousehold.LotHome;
-                    if (lot == null || CbOut(lot)) return false;
-                    at = Service.GetPositionNearLotCorners(lot);
-                    if (CbOut(LotManager.GetLotAtPoint(at))) return false;
-                    what += " spot";
-                }
-                if (stale)
-                {   // its cleanup runs now, while the link is still its own (it unlinks whatever the description points at)
-                    what += " link";
-                    cut = true;
-                    // through the proxy: it always drops the old Sim, so the engine's own later Dispose does nothing to the new link
-                    try { if (before.Proxy != null) before.Proxy.Dispose(); else before.Dispose(); }
-                    catch (Exception x) { ShortcutLog("desimsave: old body cleanup threw " + x.GetType().Name + " sim=" + DsName(d)); }
-                    d.CreatedSim = null;
-                }
                 sNoYield++;
                 try
                 {
+                    if (!haveAt)
+                    {   // no spawn spot: by the lot corners of its home, else of the active home; never on a clouded lot
+                        Lot lot = DsHome(d);
+                        if (lot == null || CbOut(lot)) lot = Household.ActiveHousehold == null ? null : Household.ActiveHousehold.LotHome;
+                        if (lot == null || CbOut(lot)) return false;
+                        at = Service.GetPositionNearLotCorners(lot);
+                        what += " spot";
+                    }
+                    if (CbOut(LotManager.GetLotAtPoint(at))) { what += " (lot is out)"; return false; }   // a try's own spot too
+                    if (stale)
+                    {   // its cleanup runs now, while the link is still its own (it unlinks whatever the description points at)
+                        what += " link";
+                        cut = true;
+                        // through the proxy: it always drops the old Sim, so the engine's own later Dispose does nothing to the new link
+                        try { if (before.Proxy != null) before.Proxy.Dispose(); else before.Dispose(); }
+                        catch (Exception x) { ShortcutLog("desimsave: old body cleanup threw " + x.GetType().Name + " sim=" + DsName(d)); }
+                        d.CreatedSim = null;
+                    }
                     if (DsBuild(d, "repair", delegate { d.Instantiate(at); })) return true;
                     // EA destroys the new Sim when the visible outfit is invalid: build in another valid one. The description is not changed
                     foreach (ResourceKey key in DsOtherOutfits(d))
@@ -470,7 +477,9 @@ namespace Ts3Fixes
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
-                if (!DsMake(d, attempt) && !(CnPageIn(d) && DsMake(d, attempt))) return false;   // a try with its lot out is made again with the lot in
+                Vector3 at; bool haveAt;
+                if (!DsMake(d, attempt, out at, out haveAt) && !(CnPageIn(d) && DsMake(d, attempt, out at, out haveAt))   // a try with its lot out is made again with the lot in
+                    && !(attempt == 2 && DsRepair(d, at, haveAt))) return false;   // only after the normal tries
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
