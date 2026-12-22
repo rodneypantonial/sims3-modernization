@@ -201,7 +201,7 @@ export function diffNeeds(map: FeatureMap, names: string[], records: Record<stri
     const hit = Object.entries(map.features).find(([, f]) => (f.on?.tuning ?? []).includes(n) || (f.match ?? '').split('|').some(p => p === n || new RegExp(p).test(`+${n}=`)));
     if (!hit) { out.push(`${n}: no feature map entry with a gain`); continue; }
     const r = records[hit[0]];
-    if (!r || r.result !== 'proven') out.push(`${n} (${hit[0]}): no proven record; returned OFF, bring counters and a repro run`);
+    if (!r || r.result !== 'proven') out.push(`${n} (${hit[0]}): no proven record; returned OFF, bring a repro run or counters`);
   }
   return out;
 }

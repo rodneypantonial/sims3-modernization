@@ -1,5 +1,6 @@
 // Evidence check for a PR from an outside contributor (CONTRIBUTING.md "Evidence comes with the PR"): every fix switch the PR adds or turns on
-// by default needs, in the PR description, a repro or queue name, its counter slot(s), the value with the switch off and on, and errors 0.
+// by default needs, in the PR description, errors 0 and ONE kind of proof: a repro result (repro or queue name, off BROKEN, on FIXED) or
+// harness counters (slot(s), value with the switch off and on). Both may be given; then both must pass.
 //   node tools/pr-evidence.ts <PR number> [--repo <owner/name>]
 //   node tools/pr-evidence.ts --body-file <f> --diff-file <f>          before the PR is open
 //   node tools/pr-evidence.ts --event-file <f> --diff-file <f>         CI: GitHub's pull_request event JSON
@@ -7,10 +8,11 @@
 // Prints READY, MISSING or CHECK BY HAND per switch, and CHECK BY HAND per native/ or mods/ file (or build-fixes.ts) with a change it cannot read.
 // Exit 0 = nothing missing, 1 = something missing, 2 = could not check, 3 = nothing missing but something to check by hand. The PRs of the repo owner and of bots pass.
 // Accepted, and nothing else:
-//   table       | <switch> | <repro> | 102 | 0 | 1 | 0 |   or   | <switch> | <repro> | 101, 102 | 101=1, 102=0 | 101=1, 102=1 | 103=0 |
-//   batch line  - <switch>-force (<queue>): off BROKEN, on FIXED, errors max 0: **proven**. Counters: off: would 1=1, fixed 2=0, errors 3=0 | on: ...
+//   table       | <switch> | <repro> | | BROKEN | FIXED | 0 |   or   | <switch> | | 102 | 0 | 1 | 0 |   or   | <switch> | <repro> | 101, 102 | 101=1, 102=0 | 101=1, 102=1 | 103=0 |
+//   batch line  - <switch>-force (<queue>): off BROKEN, on FIXED, errors max 0: **proven**.   optionally + Counters: off: would 1=1, fixed 2=0, errors 3=0 | on: ...
 //   paragraph   - Off: <text>. BROKEN; would 1=1, fixed 2=0, errors 3=0.   and   - On: <text>. FIXED; would 1=1, fixed 2=1, errors 3=0.
-// The last row of a switch counts; only a batch line that says "not triggered" is passed over.
+// The last repro result, the last counters and the last row of a switch must all pass: a later pass of one kind does not hide a fail.
+// Only a batch line that says "not triggered" is passed over.
 // A line after that row which names the switch and is no result in an accepted form, or an Off/On line whose slots name no switch: CHECK BY HAND.
 // The PR text is untrusted: it is only matched, never run or printed. A claim is not proof: the reviewer still reads the row.
 import assert from 'node:assert/strict';
@@ -23,7 +25,7 @@ export interface Pr { author?: string; bot?: boolean; owner?: string; body: stri
 interface Switch { name: string; on: boolean }
 type Slots = Map<string, { name: string; kind: string }>;
 type Values = Map<string, number>;
-interface Row { name: string; repro: boolean; slots?: Set<string>; off?: Values; on?: Values; errors: number[]; would: Set<string>; skip?: boolean; para?: boolean; unread?: boolean; loose?: boolean }
+interface Row { name: string; repro: boolean; slots?: Set<string>; off?: Values; on?: Values; errors: number[]; would: Set<string>; skip?: boolean; para?: boolean; unread?: boolean; loose?: boolean; verdict?: boolean; counted?: boolean; hedged?: boolean }
 
 const FIXES = 'mods/ts3fixes/src/', TUNING = 'tools/setup/build-fixes.ts', INI = 'native/ts3native/ts3native.ini';
 const WATCHED = /[ "](?:\w\/)?(?:native|mods)\/|tools\/setup\/build-fixes\.ts/i;
@@ -110,7 +112,8 @@ export function switchesOf(diff: string, fixesCs = ''): { switches: Switch[]; sl
 }
 
 const norm = (s: string) => s.replace(/[`*[\]]/g, '').trim().toLowerCase().replace(/ enabled$/, '');
-const HEDGE = /(?<![\w-])(?:not?|none|never|untested|n\/a|todo|tbd|pending|planned|expected|later|will|crash\w*|errors?)(?![\w-])/i;
+const HEDGE = /(?<![\w-])(?:not?|none|never|untested|n\/a|todo|tbd|pending|planned|expected|later|will|x{3,}|crash\w*|errors?)(?![\w-])/i;
+const FAILED = /(?<![\w-])(?:broken|nobug|fail(?:ed|s|ure)?|void|hollow)(?![\w-])/i;
 const errorsIn = (s: string) => [...s.matchAll(/\berrors?(?: max)?[ :=]+(?:\d{1,9} ?= ?)?(\d{1,15})/gi), ...s.matchAll(/(?<!\d)(\d{1,15}) (?:\w+ )?errors?\b/gi)].map(m => +m[1]);
 
 export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
@@ -146,7 +149,13 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
       if (!cols || !hit) continue;
       read(hit.name); // another switch named in this row keeps its mark
       const cell = (c: string) => norm(cells[cols![c]] ?? ''), slots = new Set(/^\d{1,9}(?: ?, ?\d{1,9})*$/.test(cell('slots')) ? cell('slots').split(',').map(s => s.trim()) : []);
-      const row = add({ name: hit.name, repro: /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro')), slots });
+      const none = /^(?:-|n\/a|none)?$/.test(cell('repro')), named = !none && /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro'));
+      const row = add({ name: hit.name, repro: named, hedged: !none && !named, slots });
+      const [was, is] = [cell('off'), cell('on')], words = [was, is].every(c => /^(?:broken|fixed)$/.test(c));
+      if (words) row.verdict = was === 'broken' && is === 'fixed';
+      else row.counted = !!(was || is);
+      // a harness verdict written anywhere else in the row: any case alone in a cell or in a repro cell that names no other switch, else upper case
+      if (cells.some((c, i) => i && i !== cols!.off && (/(?<![\w-])(?:FAIL(?:ED)?|BROKEN|NOBUG|VOID|HOLLOW)(?![\w-])/.test(c) || (i === cols!.repro && !rows.slice(from).some(r => r.loose && r.name !== hit.name) || /^\W*[a-z]+\W*$/i.test(c) && i !== cols!.on) && FAILED.test(c)))) row.verdict = false;
       const value = (c: string): Values | undefined => /^\d{1,15}$/.test(cell(c)) ? (slots.size === 1 ? new Map([[[...slots][0], +cell(c)]]) : undefined) : pairs(cell(c), row, false);
       row.off = value('off'); row.on = value('on');
       // exactly 0 or slot=value pairs; else only the errors it admits count, and there is no error count of 0
@@ -165,7 +174,8 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
       para.errors.push(...errorsIn(item).filter(n => n));
       if (m && m[1] === (which === 'off' ? 'broken' : 'fixed') && !/\bcrash/.test(item)) para[which] = pairs(m[2], para, true);
       const [owner] = owners;
-      if (!para[which] || owners.size > 1 || (owner && para.name && para.name !== owner)) para.unread = true;
+      para.counted = true;
+      if (!para[which] || owners.size > 1 || (owner && para.name && para.name !== owner)) { para.unread = true; para.verdict = false; }
       para.name ||= owner ?? '';
       read(para.name);
       for (const o of owners) if (o && o !== para.name) add({ name: o, loose: true });
@@ -177,10 +187,14 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
     read(hit.name);
     const rest = item.slice(hit.key.length), queue = /^(?:-force)? \(([\w./-]+)\)/.exec(rest)?.[1];
     const row = add({ name: hit.name, repro: queue ? !HEDGE.test(queue) : rest.startsWith('-force') });
-    const m = /^(?:-force)?(?: \([\w./-]+\))?: off broken, on fixed, errors max (\d{1,15}): proven\. counters: off: ([^|]*)\| on: ([^|]*?)\.?$/.exec(rest);
-    if (m) { row.errors.push(+m[1]); row.off = pairs(m[2], row, true); row.on = pairs(m[3], row, true); }
-    else row.unread = true;
+    const m = /^(?:-force)?(?: \([\w./-]+\))?: off broken, on fixed, errors max (\d{1,15}): proven\.(?: counters: off: ([^|]*)\| on: ([^|]*?)\.?)?$/.exec(rest);
+    if (m) {
+      row.errors.push(+m[1]); row.verdict = true;
+      if (m[2] !== undefined) { row.counted = true; row.off = pairs(m[2], row, true); row.on = pairs(m[3], row, true); }
+    } else row.unread = true;
     row.skip = /^(?:-force)? \([\w./-]+\): off \w+, on \w+, errors max 0: not triggered\. why: /.test(rest) && !errorsIn(rest).some(n => n);
+    // an unread line that reads as a run's result is a failed one; prose about the switch is not
+    if (row.unread && !row.skip && (/^(?:-force| \()/.test(rest) || FAILED.test(rest) || errorsIn(rest).some(n => n))) row.verdict = false;
   }
   for (const r of rows) if (r.para && r.name) r.repro = rows.some(o => o.name === r.name && o.repro); // the named batch line elsewhere gives the queue
   return rows.filter(r => r.name || r.para);
@@ -190,10 +204,14 @@ export function missingIn(r: Row | undefined, slotOf: Slots): string[] {
   if (!r) return ['an evidence row (repro or queue, counter slots, value off, value on, errors)'];
   const out: string[] = [], { off, on } = r;
   if (r.unread) out.push('a result line in the accepted form (off BROKEN, on FIXED, counters; see the head of tools/pr-evidence.ts)');
-  if (!r.repro) out.push('repro or queue name');
-  if (r.slots ? !r.slots.size : !off && !on) out.push('counter slot');
-  if (!off) out.push('value with the switch off');
-  if (!on) out.push('value with the switch on');
+  const repro = r.verdict !== undefined, counters = r.counted || !repro; // neither given: list what both lack
+  if (r.hedged || !r.repro && (repro || !r.counted)) out.push('repro or queue name');
+  if (r.verdict === false && !r.unread) out.push('a passing repro result (off BROKEN, on FIXED)');
+  if (counters) {
+    if (r.slots ? !r.slots.size : !off && !on) out.push('counter slot');
+    if (!off) out.push('value with the switch off');
+    if (!on) out.push('value with the switch on');
+  }
   if (!r.errors.length) out.push('error count');
   else if (r.errors.some(n => n !== 0)) out.push(`errors 0 (the row says ${Math.max(...r.errors)})`);
   if (off && on) {
@@ -214,8 +232,12 @@ export function check(pr: Pr, fixesCs = ''): { lines: string[]; missing: number;
   let missing = 0, twins = 0, doubts = 0;
   for (const s of switches) {
     const base = s.name.endsWith('hh') && names.includes(s.name.slice(0, -2)) && !pick(s.name) ? s.name.slice(0, -2) : ''; // household twin: follows its base switch
-    const row = pick(base || s.name), m = missingIn(row, slotOf);
-    if (!m.length && rows.slice(rows.indexOf(row!) + 1).some(r => !r.name || r.loose && (r.name === s.name || r.name === base))) {
+    const own = rows.filter(r => r.name === (base || s.name) && !r.loose && !r.skip);
+    // the last row of the switch too, so a later line that is no proof is not passed over
+    const last = [own.findLast(r => r.verdict !== undefined), own.findLast(r => r.counted)].filter(r => r !== undefined);
+    const used = own.length ? [...new Set([...last, own.at(-1)])] : [pick(base || s.name)];
+    const m = [...new Set(used.flatMap(r => missingIn(r, slotOf)))];
+    if (!m.length && rows.slice(Math.max(...used.map(r => rows.indexOf(r!))) + 1).some(r => !r.name || r.loose && (r.name === s.name || r.name === base))) {
       doubts++;
       lines.push(`CHECK BY HAND ${s.name} (default ${s.on ? 'on' : 'off'}): has an evidence row, but a later line may report another result`);
       continue;
@@ -291,12 +313,43 @@ function selfCheck() {
   assert.equal(run(`${good}\n\nRetest: foofixhh is broken`, inst(add('kFooFix'), add('kFooFixHh'))).byHand, 1); // the twin only
   // repro and row name
   bad(run(good.replace('| foofix |', '| foofix (not tested yet) |')), /an evidence row/);
-  for (const q of ['', 'todo', 'not run yet', 'untested, placeholder']) bad(run(row('102', '0', '1', '0', q)), /repro or queue name$/);
+  for (const q of ['todo', 'not run yet', 'untested, placeholder']) bad(run(row('102', '0', '1', '0', q)), /repro or queue name$/);
   bad(run(batch.replace('foofix-force', 'foofix-other-force')), /an evidence row/);
   ok(run(batch.replace('foofix-force', 'foofix')));
   bad(run('| Switch | EA bug | Default |\n|---|---|---|\n| `foofix` | 1 bug | on / on |\n\nfoofix corrected: 2 days.'), /repro or queue name; counter slot/);
   bad(run(''), /an evidence row/);
   bad(run(row('102', '0', '1').replace('| foofix |', '| foofix2 |')), /an evidence row/);
+
+  // one kind of proof is enough; a fail of the other kind is never hidden
+  const reproRow = row('', 'BROKEN', 'FIXED'), reproLine = '- foofix-force (q1): off BROKEN, on FIXED, errors max 0: **proven**.';
+  for (const p of [reproRow, reproLine]) ok(run(p));
+  for (const q of ['', '-', 'n/a']) ok(run(row('102', '0', '1', '0', q)));
+  bad(run(HEAD), /an evidence row/);
+  bad(run(row('', '', '')), /counter slot; value with the switch off; value with the switch on$/);
+  for (const [off, on] of [['BROKEN', 'BROKEN'], ['NOBUG', 'FIXED'], ['BROKEN', 'FAIL'], ['VOID', 'VOID'], ['HOLLOW', 'HOLLOW'], ['BROKEN', '1'], ['FIXED', 'BROKEN']]) assert.equal(run(row('', off, on)).missing, 1, `${off} ${on}`);
+  bad(run(row('', 'BROKEN', 'FIXED', '2')), /errors 0 \(the row says 2\)/);
+  bad(run(row('', 'BROKEN', 'FIXED', '0', '')), /repro or queue name$/);
+  // repro passes, counters fail
+  for (const d of [row('102', '0', '0'), `${reproLine} Counters: off: fixed 102=0 | on: fixed 102=0`, `${reproLine} Counters: off: not run | on: not run`, `${row('102', '0', '0')}\n\n${reproLine}`, `${reproLine}\n\n${row('102', '0', '0')}`]) assert.equal(run(d).missing, 1, d);
+  // counters pass, repro fails
+  const counts = row('102', '0', '1');
+  for (const f of ['off BROKEN, on BROKEN, errors max 0: failed', 'FAIL', 'VOID', 'HOLLOW']) for (const d of [`- foofix-force (q1): ${f}\n\n${counts}`, `${counts}\n\n- foofix-force (q1): ${f}`]) assert.equal(run(d).missing, 1, d);
+  for (const d of [row('102', '0', '1', '0', 'foofix-force FAIL'), `${row('', 'BROKEN', 'BROKEN')}\n| foofix | | 102 | 0 | 1 | 0 |`, `${para.replace('FIXED', 'BROKEN')}\n${counts}`]) assert.equal(run(d, known).missing, 1, d);
+  ok(run(`- foofix-force (q1): HOLLOW\n\n${reproRow}`)); // a retest of the same kind replaces it
+
+  // the last row of the switch is checked too, whatever it holds; verdict words and placeholder names in a row
+  for (const pass of [counts, reproRow, reproLine]) {
+    for (const later of ['- foofix: crashed', '- foofix: still crashes the game', '- foofix: not fixed']) assert.equal(run(`${pass}\n\n${later}`).missing, 1, `${pass} ${later}`);
+    for (const later of ['| foofix | foofix-force | 102 | | | 5 |', '| foofix | crashed | | | | |']) {
+      const d = pass === reproLine ? `${pass}\n\n${HEAD}${later}` : `${pass}\n${later}`;
+      assert.equal(run(d).missing, 1, d);
+    }
+  }
+  for (const w of ['fail', 'Failed', 'broken', 'void', 'hollow', 'nobug']) assert.equal(run(row('102', '0', '1', '0', `foofix-force ${w}`)).missing, 1, w);
+  assert.equal(run(`${row('102', '0', '1')} Fail |`).missing, 1);
+  for (const q of ['failsafe-door', 'door-void', 'hollowtree']) ok(run(row('102', '0', '1', '0', q)));
+  ok(run(`${row('102', '0', '1')} no more broken doors |`));
+  for (const d of [row('', 'BROKEN', 'FIXED', '0', 'xxx'), row('102', '0', '1', '0', 'XXX'), reproLine.replace('q1', 'xxx')]) assert.equal(run(d).missing, 1, d);
 
   // which switches count: turned on (name from Fixes.cs), tuning file, native keys; not a comment edit or a switch turned off
   const flip = ['-  public static bool kOldFix = false;', '+  public static bool kOldFix = true;'];
