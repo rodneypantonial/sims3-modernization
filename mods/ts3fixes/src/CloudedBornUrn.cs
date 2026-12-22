@@ -36,7 +36,7 @@ namespace Ts3Fixes
 
         sealed class BuPark
         {
-            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged, Back, Failed, NoProxy;   // In: attached to its group for the running save; Back: its page-in made the urn, not restored yet; Failed, NoProxy: logged once
+            public ulong Guid; public Urnstone Logic; public IScriptObjectGroup Group; public SimDescription Desc; public bool Served, HadAlarm, In; public bool Stuck, Logged, Back, Failed, NoProxy, Doomed;   // In: attached to its group for the running save; Back: its page-in made the urn, not restored yet; Failed, NoProxy: logged once
         }
 
         // by urn guid until its page-in; bounded by the world file's urns
@@ -48,6 +48,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
+        static readonly FieldInfo sBuGenealogy = typeof(SimDescription).GetField("mGenealogy", BindingFlags.Instance | BindingFlags.NonPublic);   // null after SimDescription.Dispose
 
         static readonly FieldInfo sBuGroups = Type.GetType("ScriptCore.LoadSaveManager, ScriptCore") == null ? null
             : Type.GetType("ScriptCore.LoadSaveManager, ScriptCore").GetField("mObjectGroups", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -364,7 +365,10 @@ namespace Ts3Fixes
         static bool BuTripRefuse()
         {
             if (!sThOut || sBuParked.Count == 0) return false;
+            foreach (BuPark p in sBuParked.Values) p.Doomed = false;
             BuSaveAttach();
+            if (sThBack && sThLast) try { BuLastTry(); }
+                catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }   // the trip home goes whatever happens to an urn
             int left = 0, all = sBuParked.Count;
             foreach (BuPark p in sBuParked.Values) if (!p.In) left++;
             BuSaveDetach();
@@ -373,6 +377,79 @@ namespace Ts3Fixes
             if (left > 0 && sThBack && sThLast) { PatchCounters()[9634]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
             if (left > 0) sThWhy = sThBack ? CloudedSaveGuardCore.UrnHomeNotice(left) : CloudedSaveGuardCore.UrnTripNotice(left);
             return left > 0;
+        }
+
+        // ---- an urn the trip home cannot take: repaired if it can be, else left broken; deleted only without an owner ----
+        // 1 = no dead Sim's record is left behind it (never one, or disposed), 0 = owned, -1 = unreadable (kept, unknown scope = household).
+        // Judged before any Fixup; a household or selected Sim's record always counts as owned
+        static int BuOwnerless(BuPark p, Urnstone f)
+        {
+            try
+            {
+                foreach (SimDescription d in new SimDescription[] { p.Desc, f == null ? null : f.DeadSimsDescription })
+                    if (d != null && (IsPlayerDesc(d) || d.IsValidDescription || sBuGenealogy.GetValue(d) != null)) return 0;
+                return 1;
+            }
+            catch (Exception) { return -1; }
+        }
+
+        static void BuLastTry()
+        {
+            List<BuPark> bad = new List<BuPark>();
+            foreach (BuPark p in sBuParked.Values) if (!p.In) bad.Add(p);
+            if (bad.Count == 0) return;
+            foreach (BuPark p in bad)
+            {
+                int owner = BuOwnerless(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
+                p.Doomed = owner == 1;
+                if (owner == 0) try { if (p.Desc != null && p.Desc.CreatedSim == null) p.Desc.Fixup(); }
+                    catch (Exception x) { DiagLine("bornurn: repair threw " + x.GetType().Name + " urn=0x" + p.Guid.ToString("X16")); }
+            }
+            BuReattach();
+            BuSaveAttach();
+            foreach (BuPark p in bad)
+                if (p.In || !sBuParked.ContainsKey(p.Guid)) { p.Doomed = false; BuOutcome(p, 9636, "repaired"); }
+                else if (!p.Doomed) BuOutcome(p, 9637, "left broken");
+        }
+
+        // after the travel save (SgKeepWrite): an ownerless urn that save left out goes, only with the full copy made. The urn object
+        // only, never a Sim's record: Urnstone.Dispose without a description destroys a claiming Sim, so a claimed or ghost urn stays
+        static void BuDeleteDoomed(List<ulong> written, bool copied)
+        {
+            foreach (ulong g in written)
+            {
+                BuPark p;
+                if (!sBuParked.TryGetValue(g, out p) || !p.Doomed) continue;
+                p.Doomed = false;
+                try
+                {
+                    Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(g));
+                    if (f == p.Logic) f = null;   // its page-in has not made the urn
+                    if (!copied || p.In || p.Stuck || BuOwnerless(p, f) != 1 || BuInUse(g, f)) { BuOutcome(p, 9637, "left broken"); continue; }
+                    if (f != null) { f.DeadSimsDescription = null; f.Destroy(); }
+                    sBuParked.Remove(g);
+                    if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
+                    BuOutcome(p, 9638, "deleted");
+                }
+                catch (Exception x) { DiagLine("bornurn: delete threw " + x.GetType().Name); BuOutcome(p, 9637, "left broken"); }
+            }
+        }
+
+        static bool BuInUse(ulong g, Urnstone f)
+        {
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                WorldBuilderDeathComponent wb = s == null ? null : s.WorldBuilderDeath;
+                if (wb != null && wb.ClaimedGrave.Value == g) return true;
+            }
+            return sBuWbClaimed.ContainsKey(g) || f != null && f.MyGhost != null;
+        }
+
+        static void BuOutcome(BuPark p, int slot, string what)
+        {
+            PatchCounters()[slot]++;
+            string l = "bornurn: trip home urn " + what + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " urn=0x" + p.Guid.ToString("X16");
+            ShortcutLog(l); DiagLine(l);
         }
 
         // ---- harness op "urns": every dead Sim an urn holds (live urns + held), relationship and family-tree hash ----
