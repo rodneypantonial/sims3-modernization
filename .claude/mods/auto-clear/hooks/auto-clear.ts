@@ -21,7 +21,7 @@ let phase: Phase = 'idle'
 let statusName = 'STATUS.md' // from .claude/claude-autoclear.json (statusFile)
 let statusCap = 12_288 // bytes; statusCap, liveCap and statusSections of the same file, defaults as in hooks/config.ts
 let liveCap = 8192
-let sections: string[] = []
+let sections: string[] = [] // empty: the layout of the status file is not known, so it is only edited in place and has no size limit
 let isShortening = false // the one extra request for smaller files is out or done
 let firstSaved = '' // the handoff before that request
 let limits = { tokens: 140_000, hard: 180_000, windowMs: 60_000, retryMs: 600_000, idleMin: 52, idleCtx: 70_000 }
@@ -221,6 +221,7 @@ async function keepStatus($: any): Promise<string | null> {
     return ''
   }
 }
+const sectionRule = () => `Keep exactly the sections ${sections.map(s => `"## ${s}"`).join(', ')}, with one "### " block under "## Now".`
 /** The files over their limit; empty when none, or when they cannot be measured: size never holds a clear. */
 async function tooBig($: any): Promise<string> {
   const out: string[] = []
@@ -228,7 +229,7 @@ async function tooBig($: any): Promise<string> {
     const live = (await paths($)).live
     for (const [name, file, max] of [['handoff-live.md', live, liveCap], [statusName, `${await $.session.root()}/${statusName}`, statusCap]] as const) {
       const size = bytes(await read($, file))
-      if (size > max) out.push(`${name} is ${size} bytes (limit ${max})`)
+      if (size > max && (file === live || sections.length)) out.push(`${name} is ${size} bytes (limit ${max})`)
     }
   } catch { /* not measured */ }
   return out.join(', ')
@@ -377,6 +378,7 @@ async function addLate($: any) {
 
 /** Moves old blocks out of STATUS.md, which the next session reads in full. Never throws: the clear goes on without it. */
 async function trimStatus($: any): Promise<string> {
+  if (!sections.length) return ''
   try {
     const file = `${await $.session.root()}/${statusName}`
     if (!(await $.fs.exists(file))) return ''
@@ -449,7 +451,9 @@ These still run and their ids must all be in the file:
 ${list}
 2. In ${p.index}, keep exactly one line that points to it, near the top: "- [Live handoff](handoff-live.md) — READ FIRST (newest)". Change no other line.
 ${copy === null ? `3. There is no ${statusName} to update.` : copy
-    ? `3. Update ${statusName} in the repo root (Read it, then Edit or Write). It holds one current state block: replace that block, add no second one.${sections.length ? ` Keep exactly the sections ${sections.map(s => `"## ${s}"`).join(', ')}, with one "### " block under "## Now".` : ''} At most ${statusCap} bytes. Its full old text is already kept in ${copy}.`
+    ? `3. ${sections.length
+      ? `Update ${statusName} in the repo root (Read it, then Edit or Write). It holds one current state block: replace that block, add no second one. ${sectionRule()} At most ${statusCap} bytes.`
+      : `Update ${statusName} in the repo root briefly with Edit, never Write: correct outdated facts in place and leave every other line as it is.`} Its full old text is already kept in ${copy}.`
     : `3. Do not change ${statusName}: no copy of it could be saved.`}
 No secrets in any file. Then answer with the one word READY.
 ${isHard
@@ -471,9 +475,8 @@ async function shorten($: any, big: string): Promise<boolean> {
   deadline = Date.now() + 60_000
   seqAtAsk = seq
   const text = `${marker}
-The handoff is saved, but too big: ${big}. Shorten it once, with Read, Write and Edit only, then answer READY. The clear goes on either way, and full copies of both files are already kept.
-${p.live}: the line above stays its first line; keep every heading, every loop with its full prompt, every running id and every open question; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.
-${statusName}: one short current block.`
+The handoff is saved, but too big: ${big}. Shorten it once, with Read, Write and Edit only, then answer READY. The clear goes on either way, and full copies are already kept.
+${p.live}: the line above stays its first line; keep every heading, every loop with its full prompt, every running id and every open question; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.${big.includes(`${statusName} is `) ? `\n${statusName}: one short current block. ${sectionRule()}` : ''}`
   $.prompt.submit({ text }).catch(() => {
     if (phase === 'asked') void settle($)
   })

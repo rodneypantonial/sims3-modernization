@@ -31,10 +31,12 @@ Optional file `.claude/claude-autoclear.json` in the project. Every key is optio
 | `statusFile` | `STATUS.md` | file in the repo root the handoff updates and the guard checks |
 | `statusCap` | 12288 | bytes allowed in the status file |
 | `liveCap` | 8192 | bytes allowed in `memory/handoff-live.md` |
-| `statusSections` | `[]` | `##` headings the status file must have, in order (`[]` = not checked); also needs exactly one `###` block under `## Now` |
+| `statusSections` | `[]` | `##` headings the status file must have, in order (`[]` = not checked, and the mod only edits the file in place, with no size limit); also needs exactly one `###` block under `## Now` |
 | `mainWarn` / `autoClearAt` / `hardLimit` | 120000 / 140000 / 180000 | context tokens: warning, auto-clear, deny |
 
 The size guard (a PreToolUse hook on Write, Edit, Bash and PowerShell) enforces only when this file exists, so it never blocks writes in a repo that did not opt in. Environment overrides for the mod: `AUTO_CLEAR=0` (off), `AUTO_CLEAR_TOKENS`, `AUTO_CLEAR_HARD_TOKENS`, `AUTO_CLEAR_WINDOW_MS`, `AUTO_CLEAR_IDLE_MIN`, `AUTO_CLEAR_IDLE_CTX`.
+
+Before each handoff the mod copies the status file to `.claude/status-archive-*.md` and never deletes these copies: add `.claude/status-archive-*` to your `.gitignore`.
 
 ## Design
 - **Limits.** Soft limit 140k context tokens: the mod asks for a handoff, checks that the handoff has its required sections (it asks again after a failed check and gives up after 3 failed attempts), then waits a 60 s window in which you can cancel (`/auto-clear cancel`), runs `/clear` and `/handoff`. Hard limit 180k: the size guard denies further writes. Warning at 120k. One clear per crossing: the mod re-arms only after the context has dropped below the soft limit.

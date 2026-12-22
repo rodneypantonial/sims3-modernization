@@ -1,11 +1,12 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string; status?: string }) {
+async function play($: any, on: any, o: { env?: Record<string, string>; tokens?: number; noDisk?: boolean; during?: (x: any) => Promise<unknown>; after?: (x: any) => Promise<unknown>; questions?: string; left?: string; reason?: string; status?: string; config?: object; loops?: string; noWrite?: RegExp; refuse?: boolean }) {
   const clock = mock.clock(on)
   mock.store(on)
   mock.env(on, o.env ?? {})
   const files = new Map([['/p/memory/MEMORY.md', '- [Live](handoff-live.md)\n']])
   if (o.status !== undefined) files.set('/r/STATUS.md', o.status)
+  if (o.config) files.set('/r/.claude/claude-autoclear.json', JSON.stringify(o.config))
   const norm = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
   const value = (v?: unknown) => ({ value: v })
   const saved = () => {
@@ -16,7 +17,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   }
   const sent: any[] = []
   const entered: string[] = []
-  const x: any = { $, sent, entered, files, handoff: '', args: '', draft: '', clears: 0, say: (text: string, kind = 'composer', more = {}) => $.prompt.submit({ text, origin: { kind }, wait: false, ...more }) }
+  const x: any = { $, ran: [], sent, entered, files, handoff: '', args: '', draft: '', clears: 0, say: (text: string, kind = 'composer', more = {}) => $.prompt.submit({ text, origin: { kind }, wait: false, ...more }) }
   let id = 's1'
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('session.info', () => value({ transcriptPath: '/p/s1.jsonl' }))
@@ -28,12 +29,13 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   on('prompt.read', () => value({ text: x.draft }))
   on('prompt.fill', (_: any, e: any) => { x.draft = e.text; return { isFilled: true, text: e.text, cursor: 0 } })
   on('prompt.submit', (_: any, e: any) => { (e.origin?.kind === 'plugin' || !e.origin ? sent : entered).push(e.origin?.kind === 'plugin' || !e.origin ? e : e.text); return { text: e.text } })
+  on('process.run', (_: any, e: any) => { x.ran.push(e); return value({ exitCode: 0, stdout: '', stderr: '' }) })
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   for (const n of ['command.register', 'ui.toast', 'ui.log', 'ui.status']) on(n, () => value())
   on('fs.exists', (_: any, e: any) => value(files.has(norm(e.path))))
   on('fs.read', (_: any, e: any) => value(files.get(norm(e.path))))
-  on('fs.write', (_: any, e: any) => { if (o.noDisk && e.path.includes('held-')) throw new Error('disk'); files.set(norm(e.path), e.text); return value() })
+  on('fs.write', (_: any, e: any) => { if (o.noDisk && e.path.includes('held-')) throw new Error('disk'); if (o.noWrite?.test(e.path)) throw new Error('full'); files.set(norm(e.path), e.text); return value() })
   on('fs.rename', (_: any, e: any) => { files.set(norm(e.to), files.get(norm(e.from))!); files.delete(norm(e.from)); return value() })
   on('command.run', { command: 'handoff' }, (_: any, e: any) => { x.args = e.args; return { text: '' } })
   on('command.run', { command: 'clear' }, async () => {
@@ -58,7 +60,7 @@ async function play($: any, on: any, o: { env?: Record<string, string>; tokens?:
   const ask = sent[0].text
   await $.turn.start({ turnId: 't2', text: ask })
   await o.during?.(x)
-  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\nnone\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n${(o as any).pad ?? ''}`)
+  files.set('/p/memory/handoff-live.md', `${/auto-clear s1 \w+/.exec(ask)![0]}\n\n## Loops\n${o.loops ?? 'none'}\n\n## Agents\nnone\n\n## Open questions\n${o.questions ?? 'none'}\n\n## Half-done\nnone\n\n## Dead ends\nnone\n\n## Next\nwait\n${(o as any).pad ?? ''}`)
   await $.classic.Stop({ stop_hook_active: false, session_crons: [], background_tasks: [] })
   saved()
   await $.turn.complete({ turnId: 't2', reason: o.reason ?? 'answer', answer: 'READY' })
@@ -75,8 +77,9 @@ const slow = { timeoutMs: 20_000 }
 
 const big = (head: string) => `${head}\n${'y'.repeat(20_000)}\n`
 const status = big('# S\n\n## Standing\n- a\n\n## Now\n### 2026-01-01 00:00 UTC, t')
+const config = { statusSections: ['Standing', 'Now', 'Later'] }
 /** A first handoff (and STATUS.md) as given; `second` plays the turn of the extra request. */
-async function sized($: any, on: any, pad: string, old: string | null, second: (x: any) => unknown = () => {}, tokens = 150_000) {
+async function sized($: any, on: any, pad: string, old: string | null, second: (x: any) => unknown = () => {}, tokens = 150_000, more: object = {}) {
   return play($, on, {
     tokens,
     env: { AUTO_CLEAR_WINDOW_MS: '1000' }, // under the hard limit: the real 60 s window would outlast the tests
@@ -97,6 +100,7 @@ async function sized($: any, on: any, pad: string, old: string | null, second: (
       await x.wait(61_000 - 55_000)
     },
     pad,
+    ...more,
   } as any)
 }
 const copies = (x: any, part: string) => [...x.files].filter(([k]: any) => k.includes(part)).map(([, v]: any) => v)
@@ -104,7 +108,7 @@ const count = (x: any) => x.sent.filter((e: any) => !String(e.text).startsWith('
 const end = async (x: any) => { for (let i = 0; i < 65 && !x.clears; i++) await x.wait(1000); return x }
 
 test('small files: one request, no extra one', slow, async ($: any, on: any) => {
-  const x = await end(await sized($, on, '', '# S\n'))
+  const x = await end(await sized($, on, '', '# S\n', undefined, undefined, { config }))
   expect([x.clears, count(x)]).toEqual([1, 1])
   expect(x.sent[0].text).toMatch(/At most 8192 bytes[\s\S]*At most 12288 bytes\. Its full old text is already kept in \.claude\/status-archive-/)
 })
@@ -115,9 +119,11 @@ test('a big handoff: one extra request naming the size, then the clear goes on, 
   expect(copies(x, 'handoff-live-archive-')).toContain(x.first)
 })
 test('a big STATUS.md with one block: asked once, copied whole, then cleared', { timeoutMs: 100_000 }, async ($: any, on: any) => {
-  const x = await end(await sized($, on, '', status, x => x.files.set('/r/STATUS.md', '# S\nshort\n')))
+  const x = await end(await sized($, on, '', status, x => x.files.set('/r/STATUS.md', '# S\nshort\n'), undefined, { config }))
   expect([x.clears, count(x)]).toEqual([1, 2])
   expect(x.sent[1].text).toMatch(/STATUS\.md is \d+ bytes \(limit 12288\)/)
+  expect(x.sent[1].text).toContain('STATUS.md: one short current block. Keep exactly the sections "## Standing", "## Now", "## Later"')
+  expect(x.ran.length).toBe(1)
   expect(copies(x, 'status-archive-')).toContain(status)
 })
 test('a second try that breaks the handoff is undone, and the clear goes on', { timeoutMs: 100_000 }, async ($: any, on: any) => {
@@ -131,4 +137,18 @@ test('a message of the user during the extra request postpones the clear', { tim
 test('over the hard limit the extra request is sent, not kept as a message', { timeoutMs: 100_000 }, async ($: any, on: any) => {
   const x = await end(await sized($, on, 'y'.repeat(20_000), null, undefined, 190_000))
   expect([x.clears, count(x)]).toEqual([1, 2])
+})
+for (const none of [undefined, { statusSections: [] }]) {
+  test(`a big STATUS.md of unknown layout (${none ? 'empty statusSections' : 'no config file'}): edited in place, no size limit, no trim`, { timeoutMs: 100_000 }, async ($: any, on: any) => {
+    const x = await end(await sized($, on, '', status, undefined, undefined, { config: none }))
+    expect([x.clears, count(x), x.ran.length]).toEqual([1, 1, 0])
+    expect(x.sent[0].text).toContain('Update STATUS.md in the repo root briefly with Edit, never Write: correct outdated facts in place')
+    expect(x.sent[0].text).not.toMatch(/replace that block|12288/)
+    expect(x.files.get('/r/STATUS.md')).toBe(status)
+  })
+}
+test('only the handoff is too big: the extra request does not ask for a new STATUS.md', { timeoutMs: 100_000 }, async ($: any, on: any) => {
+  const x = await end(await sized($, on, 'y'.repeat(20_000), '# S\n', undefined, undefined, { config }))
+  expect([x.clears, count(x)]).toEqual([1, 2])
+  expect(x.sent[1].text).not.toContain('one short current block')
 })
