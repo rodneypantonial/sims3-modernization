@@ -5,14 +5,6 @@
  "edition": "steam",
  "rewind": "off",
  "regexCases": {
-  "^ts3native 0\\.36\\.373-cfold1222d ": {
-   "match": [
-    "ts3native 0.36.373-cfold1222d 2026-12-22 18:00:00"
-   ],
-   "noMatch": [
-    "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
-   ]
-  },
   "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
    "match": [
     "ts3fixes: settings on: kCloudedA, kCloudedRecloud"
@@ -68,6 +60,14 @@
    "noMatch": [
     "ts3fixes: recloud: owner re-ask lot=0x7D6F001A00D62480 household-switch asked=0 before=137"
    ]
+  },
+  "^ts3native 0\\.36\\.373-savesmall1222 ": {
+   "match": [
+    "ts3native 0.36.373-savesmall1222 2026-12-22 18:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.36.373-cfold1222d 2026-12-22 18:00:00"
+   ]
   }
  },
  "jobs": [
@@ -97,7 +97,7 @@
    "timeoutMin": 60,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.373-cfold1222d ": 1,
+    "^ts3native 0\\.36\\.373-savesmall1222 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
     "^ts3fixes: recloud: frozen done ": 1,
