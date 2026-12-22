@@ -180,7 +180,7 @@ Save/load review:
 
 Recloud/born/carry review:
 - R1 MAJOR CloudedRecloud.cs:2224,2225,2235: if one kept item fails to reattach (`why` set at 2154), AcApply, child check, catch-up and season replay are skipped, yet the lot stays live: carried timers are lost and a later save can keep the loss. Fix: skip only on a page-in rc failure. Check whether the save guard already blocks that save. Status: open.
-- R2 MAJOR UnloadDesim.cs:201,546: UdFade swallows every exception; a throw after UdKeepState leaves the Sim alive without its stashed items, and the Fade walker has no ceiling, so ClearArea refuses that lot until world reset. Fix: log, restore the stash, drop the walker after a ceiling. Status: open.
+- R2 MAJOR UnloadDesim.cs:201,546: UdFade swallows every exception; a throw after UdKeepState leaves the Sim alive without its stashed items, and the Fade walker has no ceiling, so ClearArea refuses that lot until world reset. Fix: log, restore the stash, drop the walker after a ceiling. Status: done in c2ce976693, not run in game.
 - R3 MAJOR UnloadDesim.cs:529: with DrOn() off, one throw clears sUdRsLater, every waiting resident stays without a Sim. Fix: per-entry catch. Status: open.
 - R4 minor UnloadDesim.cs:295: a failed family TryToAdd returns the item to a Sim about to be destroyed, unlogged. Use Spare(), log. Status: open.
 - R5 minor CloudedCarry.cs:171: ObjectGroupSaving exception swallowed, carry can still return 1. Return 0. Status: open.
@@ -299,3 +299,12 @@ R2: NOT coded (context limit). For the next agent, on top of the two sections ab
 - The far take (FarTake.cs) also calls DsNote and runs its own fade, so a ceiling over all sDs claims with a live Old would catch far takes too. Keep a separate list that only UdFade fills, and clear it in UdReset.
 - Clear the Sim from sRcRouteFaded in the undo, or the two re-cloud routes never try it again.
 - Pins that move: unloaddesim/run.ts "area held until the touched Sims are gone", "D7 babies and toddlers fade" and "D2/D13"; desimrefs/run.ts line 33 cuts UdFade at its first closing brace at method level, and line 70 counts the UdFade calls.
+
+### R2 done (2026-12-22)
+
+R2: coded in c2ce976693. The undo is UdUndo(Sim, why) in UnloadDesim.cs; FarTake.cs and FarSimT4.cs do not call it yet. Not run in game; no mutation run.
+- [inferred] The Timer class of AlarmManager keeps the alarm name in a string field; UdFadeAlarmOff looks for that value. If it has no string field, the log says "fade-undo step=alarm threw MissingFieldException" and the alarm stays. Check this before the first game run.
+- [assumed values] kFadeCeilingMin = 10 sim-minutes, kFadeRetryMs = 10 s.
+- A far take keeps its car in UhTake.Car, not in sUdCar, so its caller must give that one back itself.
+
+Still open: UdReinstateRetry (next-frame retry), own commit. Design: run UnloadDesimCore.LaterPass over sUdRsRetry itself, with a step that always answers drop or make (UdRsMake with tries = 2 is expected never to add to that list; check AfterTry). Its fail calls DrFail and, unless that answers kRetDrop, UdReinstateLater(d, home), then answers kRetDrop: the later list honours sDrDue, so the three tries stay bounded. Remove the Clear() at the caller in UdTick. LaterPass gives fail only the key, so the home comes from DsHome(d).
