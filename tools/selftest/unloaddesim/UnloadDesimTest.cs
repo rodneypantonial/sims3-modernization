@@ -318,6 +318,80 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
         Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
 
+        // R2: a fade that throws at any stage gives items, car and claim back; one undo step that throws does not stop the others,
+        // but with the destroy alarm still on (step 0 threw) the Sim is shown again and gets nothing back
+        for (int stage = 0; stage <= 5; stage++)
+            for (int bad = -1; bad < 5; bad++)
+            {
+                bool claim = false, items = true, car = true, alarm = false, shown = false, ended = true; string failed = "";
+                bool claimWas = false, itemsWas = true, carWas = true;
+                Action<int> at = delegate(int step) { if (step == stage) throw new InvalidOperationException("stage " + step); };
+                try { at(0); claim = true; at(1); items = false; at(2); car = false; at(3); at(4); alarm = true; at(5); }
+                catch (InvalidOperationException)
+                {
+                    claimWas = claim; itemsWas = items; carWas = car;
+                    UnloadDesimCore.UndoStep[] undo = { delegate { alarm = false; }, delegate { shown = true; }, delegate { items = true; }, delegate { car = true; }, delegate { claim = false; } };
+                    if (bad >= 0) undo[bad] = delegate { throw new InvalidOperationException(); };
+                    ended = UnloadDesimCore.UndoAll(new[] { "0", "1", "2", "3", "4" }, undo, 2, delegate(string step, Exception x) { failed += step; });
+                }
+                string w = "fade undo: stage " + stage + " bad step " + bad;
+                Eq(bad < 0 ? "" : bad.ToString(), failed, w + ": the throwing step is told");
+                Eq(bad != 0, ended, w + ": answers whether the alarm is off");
+                if (bad != 1) Eq(true, shown, w + ": opacity back");
+                if (bad == 0)
+                {
+                    Eq(itemsWas, items, w + ": alarm on, items stay in the family inventory");
+                    Eq(carWas, car, w + ": alarm on, car not handed back");
+                    Eq(claimWas, claim, w + ": alarm on, claim kept");
+                    continue;
+                }
+                Eq(false, alarm, w + ": alarm ended");
+                if (bad != 2) Eq(true, items, w + ": items back");
+                if (bad != 3) Eq(true, car, w + ": car back");
+                if (bad != 4) Eq(false, claim, w + ": claim ended");
+            }
+        Dictionary<string, double> fading = new Dictionary<string, double>();
+        fading["normal"] = 100; fading["stuck"] = 100; fading["late"] = 105;
+        string undone = ""; bool gone = false;
+        UnloadDesimCore.FadeAlive<string> isAlive = delegate(string who) { return who != "normal" || !gone; };
+        UnloadDesimCore.FadeUndo<string> undoIt = delegate(string who) { undone += who + ";"; };
+        UnloadDesimCore.FadePass<string>(fading, 101, isAlive, undoIt);
+        Eq(3, fading.Count, "fade: all wait for EA's alarm");
+        gone = true;
+        UnloadDesimCore.FadePass<string>(fading, 101.5, isAlive, undoIt);
+        Eq(2, fading.Count, "fade: a destroyed Sim leaves the list");
+        UnloadDesimCore.FadePass<string>(fading, 109.9, isAlive, undoIt);
+        Eq("", undone, "fade: a normal fade is never undone, nor one under the ceiling");
+        UnloadDesimCore.FadePass<string>(fading, 110, isAlive, undoIt);
+        UnloadDesimCore.FadePass<string>(fading, 110, isAlive, undoIt);
+        Eq("stuck;", undone, "fade: undone once at the ceiling, the later one waits");
+        Eq(true, UnloadDesimCore.FadeHolds(true, true, 1e9), "fade: a running fade holds the area");
+        Eq(true, UnloadDesimCore.FadeHolds(true, false, 9999), "fade: a failed fade holds the area until its next try");
+        Eq(false, UnloadDesimCore.FadeHolds(true, false, 10000), "fade: undone = walker dropped");
+        Eq(false, UnloadDesimCore.FadeHolds(false, true, 0), "fade: destroyed = walker dropped");
+
+        // R3: one entry that throws never costs another resident its return, and is itself tried a bounded number of times
+        List<KeyValuePair<string, int>> later = new List<KeyValuePair<string, int>>();
+        foreach (string name in new[] { "a", "bad", "c", "waits" }) later.Add(new KeyValuePair<string, int>(name, 0));
+        string made = ""; int tries = 0;
+        UnloadDesimCore.LaterStep<string, int> one = delegate(string d, int h)
+        {
+            if (d == "bad") throw new InvalidOperationException();
+            if (d == "waits") return UnloadDesimCore.kRetHome;
+            made += d; return UnloadDesimCore.kRetMake;
+        };
+        UnloadDesimCore.LaterFail<string> fail = delegate(string d, Exception x) { return ++tries >= UnloadDesimCore.kRetMaxTries ? UnloadDesimCore.kRetDrop : UnloadDesimCore.kRetRate; };
+        UnloadDesimCore.LaterPass<string, int>(later, one, fail);
+        Eq("ca", made, "later: the entries beside a throwing one are made");
+        Eq(2, later.Count, "later: the throwing and the waiting entry stay");
+        for (int i = 0; i < 5; i++) UnloadDesimCore.LaterPass<string, int>(later, one, fail);
+        Eq(UnloadDesimCore.kRetMaxTries, tries, "later: a throwing entry is retried, then bounded");
+        Eq("ca", made, "later: nobody made twice");
+        Eq(1, later.Count, "later: only the waiting entry is left");
+        later.Add(new KeyValuePair<string, int>("quit", 0));
+        UnloadDesimCore.LaterPass<string, int>(later, delegate(string d, int h) { later.Clear(); return UnloadDesimCore.kRetMake; }, fail);
+        Eq(0, later.Count, "later: the list cleared during a make (world quit) ends the pass");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

@@ -302,6 +302,50 @@ namespace Ts3Fixes
 
         // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
+        // R2: every undo step runs; one that throws is told to fail and does not stop the next. Step 0 ends the destroy alarm: when it
+        // throws, the Sim may still be destroyed, so only the first `safe` steps run, nothing is handed to it, and the answer is false
+        public delegate void UndoStep();
+        public delegate void UndoFail(string step, System.Exception x);
+        public static bool UndoAll(string[] names, UndoStep[] steps, int safe, UndoFail fail)
+        {
+            bool ended = true;
+            for (int i = 0; i < steps.Length && (ended || i < safe); i++)
+                try { steps[i](); } catch (System.Exception x) { if (i == 0) ended = false; fail(names[i], x); }
+            return ended;
+        }
+        // the fades in flight, by the sim-minute they began. EA's alarm is one sim-minute, fires once and stands still in pause, buy mode and CAS
+        public const double kFadeCeilingMin = 10;   // [assumed value]
+        public const double kFadeRetryMs = 10000;   // [assumed value] a fade that failed holds the area this long, then the next scan tries again
+        public delegate bool FadeAlive<K>(K s);
+        public delegate void FadeUndo<K>(K s);
+        public static void FadePass<K>(Dictionary<K, double> fading, double nowMin, FadeAlive<K> alive, FadeUndo<K> undo)
+        {
+            foreach (KeyValuePair<K, double> e in new List<KeyValuePair<K, double>>(fading))
+            {
+                if (!alive(e.Key)) { fading.Remove(e.Key); continue; }
+                if (nowMin - e.Value < kFadeCeilingMin) continue;
+                fading.Remove(e.Key);
+                undo(e.Key);
+            }
+        }
+        public static bool FadeHolds(bool alive, bool fading, double elapsedMs) { return alive && (fading || elapsedMs < kFadeRetryMs); }
+
+        // One pass over the later list, newest first. An entry leaves the list only after its own step says so (made or dropped), so a
+        // throw loses nobody: fail answers whether it is tried again, and the other entries go on. The step may clear the list (world quit).
+        public delegate int LaterStep<K, V>(K d, V home);
+        public delegate int LaterFail<K>(K d, System.Exception x);
+        public static void LaterPass<K, V>(List<KeyValuePair<K, V>> l, LaterStep<K, V> one, LaterFail<K> fail) where K : class
+        {
+            for (int i = l.Count - 1; i >= 0; i--)
+            {
+                KeyValuePair<K, V> e = l[i];
+                int s;
+                try { s = one(e.Key, e.Value); }
+                catch (System.Exception x) { s = fail(e.Key, x); }
+                if (i >= l.Count || l[i].Key != e.Key) return;
+                if (s == kRetDrop || s == kRetMake) l.RemoveAt(i);
+            }
+        }
 
         // docs/handoff/desim-return-1212.md (clouddesimreturn): a claim goes on the return list once its Sim is gone (the caller asked),
         // when it is not far-Sim's, not listed yet, did not use up its tries and the return may make it at all (DrReturnable: scope, dead, odd).

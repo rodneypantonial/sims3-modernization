@@ -42,7 +42,7 @@ const shape: [string, boolean][] = [
   ['rebuild: an unseen spot by UfPosUnseen, a home that is out gives none', frb.includes('if (UfPosUnseen(p, kUfSimRadiusM)) return true;') && frb.includes('if (CbIndex(home.LotId) < 0)')],
   ['rebuild: the wait is bounded', frb.includes('if (!UD.RebuildWaits(FrbFind(d, own, ownFirst, out at), have ? us - w.Since : 0)) { sFrbWaits.Remove(d.SimDescriptionId); return false; }')],
   ['rebuild: the last save try does not look at the view', ds.includes('if (attempt != 1) at = home.EntryPoint();') && ds.includes('else if (!FrbAt(d, Vector3.Zero, false, "save", out at)) at = Service.GetPositionInRandomLot(home);')],
-  ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;')
+  ['rebuild: the return lists and the approach wake wait, nothing else', dr.includes('(FrbOn() ? !FrbWaits(d, home.EntryPoint(), true) : DrUnseen(home))') && ud.includes('d.VirtualLotHome == null && FrbWaits(d, home.EntryPoint(), true)) return UnloadDesimCore.kRetSeen;')
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
@@ -81,6 +81,7 @@ const shape: [string, boolean][] = [
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: on by default (2026-12-13), keep-occupied off', /public static bool kCloudedDesimReturn = true;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
+  ['later (R3): a throw goes to DrFail, waits for its retry time, and never clears the list', ud.includes('return DrFail(d, us, "threw "') && ud.includes('if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;') && ud.split('sUdRsLater.Clear();').length === 2],
   ['return: DrTick in UdTick only with the switch', /if \(DrOn\(\)\)\s*\{[^}]*DrTick\(\)/.test(ud)],
   ['return: scope by IsPlayerDesc, unreadable = scope', /UD\.RetDecide\(hasSim, IsPlayerDesc\(d\), clouded,/.test(dr) && /catch \(Exception\) \{ return UD\.kRsScope; \}/.test(dr)],
   ['return: one make per pass', /rate = !made && us >= due;/.test(dr) && /made = true;/.test(dr)],
@@ -132,13 +133,17 @@ const shape: [string, boolean][] = [
   ['mark lifts with the switch', /if \(UdOn\(\)\) f\.DesimClear = CloudedCore\.kYes;/.test(born)],
   ['live scan calls UdLive', /UdLive\(lot, f, vac, r\)/.test(born)],
   ['walk-offs polled each frame', /UdTick\(\);/.test(born)],
+  // docs/handoff/clouding-fold-1221.md R2
+  ['fade undo: a throw in UdFade reaches it, the ceiling reaches it for every caller, reset per world', /catch \(Exception x\) \{ UdUndo\(s, "fade threw "/.test(ud) && ud.indexOf('sUdFading[s] = SimClock') < ud.indexOf('int st = UdKeepState(s);') && /FadePass<Sim>\(sUdFading,[^]{0,200}UdUndo\(x, /.test(ud) && ud.indexOf('FadePass<Sim>(') < ud.indexOf('if (sUdWalks.Count == 0) return;') && ud.includes('sUdFading.Clear();')],
+  ['fade undo: alarm by its callback first, opacity, items without a copy swap, car, own claim', /alarms = UdFadeAlarmOff\(s\);[^]*?s\.FadeIn\(\);[^]*?sUdStashOps, null\);[^]*?UdCarBack\(d, s\);[^]*?r\.Old != s\) return;\s*sDs\.Remove\(d\.SimDescriptionId\);[^\n]*\n\s*DrBuilt\(d\);/.test(ud) && ud.includes('if (cb != null && cb.Target == (object)s && cb.Method.Name == "DestroyObjectOnFadeOutCallBack") { m.RemoveAlarm(')],
+  ['fade undo: alarm not removed = only alarm and opacity ran, the ceiling keeps the Sim, the log says it', /new string\[\] \{ "alarm", "opacity", "items", "car", "claim", "route" \}/.test(ud) && /\}, 2, delegate\(string step/.test(ud) && /if \(!ended\)[^\n]*\n\s*\{\s*UdLog\("clouded-desim: fade-undo REFUSED [^\n]*\n\s*return;\s*\}\s*sUdFading\.Remove\(s\);/.test(ud)],
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
   ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
   ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
-  ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(alive\) continue;/.test(ud)],
+  ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(UnloadDesimCore\.FadeHolds\(alive, alive && sUdFading\.ContainsKey\(w\.S\), /.test(ud)],
   ['D7 odd Sims keep the area (carried, carriers, role, statue, genie, imaginary)', /s\.Parent != null \|\| carriers\.ContainsKey\(s\) \|\| d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend/.test(ud) && /bool p = UdPlayer\(s\); player = UnloadDesimCore\.KeepScope\(p, onLot, heading, !p && \(onLot \|\| heading\) && UdOdd\(s, carriers\)\);/.test(ud)
     && /KeepScope\(bool player, bool onLot, bool heading, bool odd\) \{ return player \|\| \(\(onLot \|\| heading\) && odd\); \}/.test(core)],
   ['D7 babies and toddlers fade (no Go Here)', /if \(small \|\| TownieUnseen\(s, null\)\) \{ w\.Fade = true; UdFade\(s\);/.test(ud)],

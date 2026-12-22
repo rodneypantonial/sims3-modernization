@@ -188,6 +188,7 @@ namespace Ts3Fixes
             {
                 if (s.HasBeenDestroyed) return;
                 SimDescription d = s.SimDescription;
+                if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
                 DsNote(s);
                 DhScrub(s);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
                 int st = UdKeepState(s);
@@ -198,7 +199,58 @@ namespace Ts3Fixes
                 s.FadeOut(false, true);
                 if (d != null && sUdGone.Count < 64) sUdGone.Add(d);
             }
-            catch (Exception) { }
+            catch (Exception x) { UdUndo(s, "fade threw " + x.GetType().Name + ": " + x.Message); }
+        }
+
+        // R2: the Sims UdFade is fading, all callers (sim-minutes, UnloadDesimCore.FadePass). A far take is not in it.
+        static readonly Dictionary<Sim, double> sUdFading = new Dictionary<Sim, double>();
+        // R2: a Sim we began to remove stays: what the removal took goes back. For any living Sim whose fade, take or demote threw; never
+        // throws. Not given back: bed ownership and the references DhScrub cleared (neither is remembered).
+        static void UdUndo(Sim s, string why)
+        {
+            if (s == null) return;
+            if (s.HasBeenDestroyed) { sUdFading.Remove(s); UdLog("clouded-desim: fade-undo skipped, Sim destroyed: " + why); return; }
+            SimDescription d = s.SimDescription;
+            int alarms = 0, items = 0;
+            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
+                delegate { alarms = UdFadeAlarmOff(s); },   // first: with it live the Sim still goes, and the items with it
+                delegate { s.FadeIn(); },
+                delegate { if (d != null) items = sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); },   // no placing: a same-type copy here is the Sim's own
+                delegate { if (d != null) UdCarBack(d, s); },
+                delegate
+                {
+                    DsRec r;
+                    if (d == null) return;
+                    sUdGone.Remove(d);
+                    if (!sDs.TryGetValue(d.SimDescriptionId, out r) || r.Old != s) return;
+                    sDs.Remove(d.SimDescriptionId);   // else the next save destroys it as "still fading"; DsBuilt keeps the claim of a fading Sim
+                    DrBuilt(d);
+                },
+                delegate { sRcRouteFaded.Remove(s); }   // the re-cloud routes may try it again
+            }, 2, delegate(string step, Exception x) { UdLog("clouded-desim: fade-undo step=" + step + " threw " + x.GetType().Name + ": " + x.Message); });
+            if (!ended)   // still in sUdFading after a throw in UdFade: the area stays held and the ceiling tries once more
+            {
+                UdLog("clouded-desim: fade-undo REFUSED sim=" + RcSimName(s) + " alarm not removed, the Sim may still be destroyed: items stay in the family inventory, car and claim kept why=" + why);
+                return;
+            }
+            sUdFading.Remove(s);
+            sUdRestored += items;
+            UdLog("clouded-desim: fade-undo sim=" + RcSimName(s) + " alarms=" + alarms + " items=" + items + " why=" + why);
+        }
+        // ends EA's fade-and-destroy alarm of this Sim and no other alarm of it. Known by its callback: AlarmManager.Timer keeps no
+        // alarm name [verified, decompiled Timer and GameObject.FadeOut]. Nothing asks for a yield, so it is never a pending one-shot
+        static int UdFadeAlarmOff(Sim s)
+        {
+            AlarmManager m = AlarmManager.Global;
+            if (m == null) return 0;
+            if (!AcReflect()) throw new MissingFieldException("AlarmManager fields");
+            int n = 0;
+            foreach (object t in AcTimers(m, s))
+            {
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb != null && cb.Target == (object)s && cb.Method.Name == "DestroyObjectOnFadeOutCallBack") { m.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t)); n++; }
+            }
+            return n;
         }
 
         // F5 (docs/handoff/far-household-1212.md): EA's Sim.Dispose hands the Sim's reserved vehicle to OnReservingSimDisposed. For a Sim
@@ -482,17 +534,23 @@ namespace Ts3Fixes
             long us = CbNowUs();
             if (us - sUdRsLaterUs < 1000000) return;
             sUdRsLaterUs = us;
-            for (int i = sUdRsLater.Count - 1; i >= 0; i--)
-            {
-                KeyValuePair<SimDescription, Lot> e = sUdRsLater[i];
-                int r = UdRsDecide(e.Key, e.Value);
-                if (!UnloadDesimCore.LaterEnds(r)) continue;
-                ulong hid = e.Value.LotId;
-                if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) continue;
-                if (r == UnloadDesimCore.kRsYes && e.Key.VirtualLotHome == null && FrbWaits(e.Key, e.Value.EntryPoint(), true)) continue;
-                sUdRsLater.RemoveAt(i);
-                if (r == UnloadDesimCore.kRsYes) UdRsMake(e.Key, e.Value, 1);
-            }
+            // a throw is a failed make: DrFail tries again after kRetRetryS, kRetMaxTries in all
+            UnloadDesimCore.LaterPass<SimDescription, Lot>(sUdRsLater, delegate(SimDescription d, Lot home) { return UdRsLaterOne(d, home, us); },
+                delegate(SimDescription d, Exception x) { return DrFail(d, us, "threw " + x.GetType().Name + ": " + x.Message); });
+        }
+        // one entry of the later list: kRetDrop / kRetMake = it leaves the list
+        static int UdRsLaterOne(SimDescription d, Lot home, long us)
+        {
+            long due;
+            if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;
+            int r = UdRsDecide(d, home);
+            if (!UnloadDesimCore.LaterEnds(r)) return UnloadDesimCore.kRetHome;
+            ulong hid = home.LotId;
+            if (!UnloadDesimCore.LaterReady(CbLive(), SpiPipeline(hid) || RcSlicing(hid), sCbChecks.Exists(k => k.Id == hid))) return UnloadDesimCore.kRetBusy;
+            if (r != UnloadDesimCore.kRsYes) return UnloadDesimCore.kRetDrop;
+            if (d.VirtualLotHome == null && FrbWaits(d, home.EntryPoint(), true)) return UnloadDesimCore.kRetSeen;
+            UdRsMake(d, home, 1);   // no Sim: sUdRsRetry has it now
+            return UnloadDesimCore.kRetMake;
         }
         // the next frame after the pass: each failed make once more if still eligible, then one count line
         static void UdReinstateRetry()
@@ -526,7 +584,7 @@ namespace Ts3Fixes
                     try { DrTick(); } catch (Exception x) { UdLog("desimreturn: tick threw " + x.GetType().Name + ": " + x.Message); }
             }
             else if (sUdRsLater.Count > 0 && !sUdRsPending && GameStates.IsLiveState)
-                try { UdReinstateLaterTick(); } catch (Exception x) { sUdRsLater.Clear(); UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
+                try { UdReinstateLaterTick(); } catch (Exception x) { UdLog("desim: reinstate later threw " + x.GetType().Name + ": " + x.Message); }
             try { DhTick(); } catch (Exception x) { UdLog("desimrefs: tick threw " + x.GetType().Name); }   // the pass after EA's Dispose, the clean once per load
             try { DsHouseholdTick(); } catch (Exception x) { UdLog("desimsave: switched-to tick threw " + x.GetType().Name); }   // F9, before UhTick: a take sees the new Sim
             UhTick();   // docs/385 far takes in flight
@@ -536,6 +594,13 @@ namespace Ts3Fixes
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             FcTick();   // docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
+            if (sUdFading.Count > 0)
+                try
+                {
+                    UnloadDesimCore.FadePass<Sim>(sUdFading, SimClock.ElapsedTime(TimeUnit.Minutes), delegate(Sim x) { return !x.HasBeenDestroyed; },
+                        delegate(Sim x) { UdUndo(x, "still alive " + UnloadDesimCore.kFadeCeilingMin + " sim-minutes after its fade"); });
+                }
+                catch (Exception x) { UdLog("clouded-desim: fade pass threw " + x.GetType().Name + ": " + x.Message); }
             if (sUdWalks.Count == 0) return;
             long now = CbNowUs();
             for (int i = sUdWalks.Count - 1; i >= 0; i--)
@@ -543,7 +608,7 @@ namespace Ts3Fixes
                 UdWalk w = sUdWalks[i];
                 bool alive = w.S != null && !w.S.HasBeenDestroyed;
                 bool player = alive && UdPlayer(w.S);
-                if (w.Fade) { if (alive) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute)
+                if (w.Fade) { if (UnloadDesimCore.FadeHolds(alive, alive && sUdFading.ContainsKey(w.S), (now - w.T0) / 1000.0)) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute); undone = dropped
                 if (alive && !player && UdTied(w.S)) player = true;   // clouddesimtied: tied on the way out (a call, an invitation): hands off
                 bool unseen = alive && !player && TownieUnseen(w.S, null);
                 // desimsitkeep (K2): a situation named it on the way out: hands off. Asked only on the frame the body would go
@@ -567,7 +632,7 @@ namespace Ts3Fixes
             return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
         }
 
-        static void UdReset() { UhReset(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
+        static void UdReset() { UhReset(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }
         static string sUdNatHome;   // last natural go-home to an out home (harness check only)
 
         // destination rule: a lot that is out pages in before a Sim is made for it or sent home to it; true = it was out
