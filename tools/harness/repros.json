@@ -154788,7 +154788,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330, "sameMaxS": 330
         },
         "note": "wait at the main menu for the Mod Scripts Found dialog and accept it: a load requested under it never reaches the world (cycle.ts, new-save.ts)"
       },
@@ -154822,7 +154822,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 120, "sameMaxS": 120,
           "hollow": "atlas.asi never set the oop or log internal-call flag, or its static boots never all returned (atlas.log: no 'atlas:icalls oop:' or 'atlas:icalls ready' line; look for 'atlas:icalls ... waiting' or SKIP)"
         },
         "note": "wait for atlas.asi's internal calls (oop) before the first reflect_call (TransitionToEditTown): a second call to a missing internal call crashes at EIP 0 (boundless-atlas docs/031 §12)"
@@ -154853,7 +154853,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 600
+          "maxS": 600, "sameMaxS": 600
         },
         "note": "new game in the generated world, live mode; the step time is the load time"
       },
@@ -154878,7 +154878,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120,
+          "maxS": 120, "sameMaxS": 120,
           "hollow": "atlas.asi never reported every internal-call group final after the region store gate (Groups ready 3), or a script boot still waits (atlas.log: 'atlas:icalls ready 3' and 'atlas:ready ... decided' lines; with Oop=1 the held installs, the terrain pagers among them, run at world load start)"
         },
         "note": "wait until Atlas main's script half is settled (boundless-atlas docs/031 §16.2): every group final (ready 3: the registry released the held installs, the pagers among them) and no boot waiting, before the first Edit Town step"
@@ -154896,6 +154896,7 @@
         "waitS": 3,
         "note": "largest free after the load"
       },
+      { "cmd": "screenshot", "args": { "name": "pp-loaded" }, "waitS": 3, "note": "ground check: compare the arms" },
       {
         "cmd": "reflect_call_async",
         "args": {
@@ -154911,7 +154912,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 180
         },
         "note": "enter Edit Town as its button does: EditTownModel loads the height data (World.LoadHeightMapRelatedData, 0x787040 -> 0xC63840): height map 0xAA86FB (134.3 MB) + optimizer copy 0xC884A5 (268.5 MB) at 8192 m"
       },
@@ -154955,7 +154956,7 @@
           "failOn": "error",
           "hollow": "no lot placed and bulldozed (no lot-only game bin entry or no empty unowned plot it fits)",
           "everyS": 3,
-          "maxS": 300
+          "maxS": 300, "sameMaxS": 300
         },
         "note": "HOLLOW GUARD: et_lot_cycle picks the entry and the plot before it places anything; no lot-only entry or no empty plot sets result.error, which failOn turns into an immediate FAIL (done alone would pass a run that placed nothing). Then one library lot placed on an empty plot, then EditTownModel.BulldozeLot (bulldoze path 0xB04B70 -> 0xC63840; the water grid rebuild loads its own height map, 0xC2A370 -> 0xAA86FB); marks <prefix>-full / <prefix>-empty; stays in Edit Town"
       },
@@ -154980,6 +154981,7 @@
         "waitS": 3,
         "note": "back in live mode: hm / optRows expected 0 again"
       },
+      { "cmd": "screenshot", "args": { "name": "pp-live" }, "waitS": 3, "note": "ground check: compare the arms" },
       {
         "cmd": "save_game",
         "args": {
@@ -154999,7 +155001,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 300
+          "maxS": 300, "sameMaxS": 300
         },
         "note": "until the save is written"
       },
