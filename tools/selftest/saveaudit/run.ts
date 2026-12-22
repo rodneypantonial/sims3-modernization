@@ -75,8 +75,10 @@ behaviour('f1-gate', (body) => `using System;
 static class CloudedSaveGuardCore { public const string kMove = "move"; public static bool MoveCancels; public static bool Ignored(bool travel, string k) { return travel || k == kMove; } }
 static class SaveBarrierCore { public delegate uint Write(); }
 static class Simulator { public static void Sleep(int n) {} }
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
+  static bool sSbTravel; static void SaveThaw() {}
   static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
@@ -189,5 +191,30 @@ static class T {
 // ---- F4: no thaw in the trip hooks takes the freeze off another running save ----
 wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l) && l.includes('SaveThaw();') && !l.includes('!SbBusy()')).map((l) => 'unguarded: ' + l.trim()), thc,
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
+
+// ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
+const sbRun = method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)');
+behaviour('f2-travel', (body) => `using System;
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
+static class Simulator { public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); } }
+static class CloudedSaveGuardCore { public const string kMove = "move"; public static bool MoveCancels; public static bool Ignored(bool t, string k) { return t; } }
+static class SaveBarrierCore { public delegate uint Write(); }
+${method(sbs, 'public static class SaveGate')}
+static class T {
+  static bool sSaveBarrier, sSbTravel, sThMoveCancel, boom; static int wrote;
+  static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static void SaveThaw() { if (!sSbTravel) sSaveBarrier = false; }
+  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { sSaveBarrier = true; if (travel) sSbTravel = true; if (boom) throw new Exception(); wrote++; return 0; }
+  ${body}
+  static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }
+  static int Main() {
+    if (Threw(true) || !sSaveBarrier) return 1;
+    boom = true; if (!Threw(true) || sSaveBarrier || sSbTravel) return 2;
+    boom = false; SaveGate.Enter(Environment.TickCount); Simulator.Boom = new Sims3.SimIFace.ResetException(); wrote = 0;
+    if (!Threw(true) || wrote != 0) return 3;
+    Simulator.Boom = new InvalidOperationException(); return !Threw(true) && wrote == 1 ? 0 : 4;
+  }
+}`, sbRun, [['stays-frozen', swap(sbRun, 'sSbTravel = false; if (!SbBusy()) SaveThaw();', '')], ['reset-swallowed', swap(sbRun, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
 
 process.exit(failures() === 0 ? 0 : 1);

@@ -177,7 +177,10 @@ namespace Ts3Fixes
             }
             if (SbBusy())
             {
-                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); } catch (Exception) { break; } }   // not in a task: the other save cannot go on
+                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
+                    catch (Sims3.SimIFace.ResetException) { throw; }   // audit J3b-1: this task was destroyed, do not write
+                    catch (Exception) { break; }   // not in a task: the other save cannot go on
+                }
                 string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
                 ShortcutLog(l); DiagLine(l);
             }
@@ -185,8 +188,14 @@ namespace Ts3Fixes
             CloudedSaveGuardCore.MoveCancels = move;
             int token = SaveGate.Enter(System.Environment.TickCount);
             sThMoveCancel = move;   // stays when the save throws
-            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; return r; }
-            finally { SaveGate.Leave(token); }
+            bool done = false;
+            try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; done = true; return r; }
+            finally
+            {
+                SaveGate.Leave(token);
+                // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
+                if (travel && !done) { sSbTravel = false; if (!SbBusy()) SaveThaw(); }
+            }
         }
 
         // docs/1001 §5: a save that failed with carried lots before EA's backup and copy steps is written again at once with every
