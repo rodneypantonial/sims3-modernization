@@ -79,6 +79,19 @@ const shape: [string, boolean][] = [
   ['tied: phone: calls, relation-panel calls, answers', frb.includes('if (ii is Phone.Call) return true;') && frb.includes('if (n.StartsWith("Call") || n.StartsWith("Answer")) return true;')],
   ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
+  // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
+  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  // the refusal is asked again ("(retry)"), so the Sim's cancel must outlive the op: refused before any cancel, never cancelled per rerun
+  ['no return: the route fade and the object-user fade refuse at the fade and keep the cancel',
+    /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) \{ RcKeepCancel\(x\.S, t\); return RcNoReturnRoute\(x\); \}[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
+    && /\n\s*if \(st == FrozenPageOutCore\.kUsFade && UdNoReturn\(u\)\) \{ RcKeepCancel\(u, t\); return FpoNoReturnUser\(g, u\); \}[^\n]*\n\s*ready = false; wait\+\+;[\s\S]*?UdFade\(u\);/.test(fpo)],
+  ['no return: a rerun refuses before any cancel, a near Sim is not cancelled again',
+    /if \(!x\.Household && x\.Reach && RcCancelKept\(x\.S\)\) return RcNoReturnRoute\(x\);[\s\S]*?if \(st == RecloudCore\.kRtCancel && RcCancelKept\(x\.S\)\) continue;[\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl.slice(rcl.indexOf('static string RcRouteClear(')))
+    && /if \(RcCancelKept\(u\) && !TownieUnseen\(u, null\)\) return FpoNoReturnUser\(g, u\);[\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo.slice(fpo.indexOf('static string FpoResetScan(')))],
+  ['no return: only the world reset and the age limit drop a kept cancel', rcl.split('sRcKeptCancel.Clear()').length === 2 && rcl.includes('sRcKeepWant.Clear(); sRcKeptCancel.Clear();')],
+  ['no return: both refusals ask for a retry without "in flight"; an unreadable route has its own text',
+    [...rcl.matchAll(/"a role Sim, genie or imaginary friend [^"]*"/g)].length === 2 && !/a role Sim, genie or imaginary friend [^\n]*in flight/.test(rcl + fpo)
+    && /return \(x\.Unread \? "a role Sim[^"]*unreadable route[^\n]*\(retry\)";/.test(rcl) && /static string FpoNoReturnUser\([^\n]*\(retry\)";/.test(fpo) && rcl.includes('if (!named) by[s].Unread = true;')],
   ['tied: counted once per lot and reason', ud.includes('keep++; UdTieCount(s, lot, carriers);') && frb.includes('if (why == 0 || (had & (1 << why)) != 0) return;') && frb.includes('sTieN[why]++; FrbAdd(5);')],
   ['return: on by default (2026-12-13), keep-occupied off', /public static bool kCloudedDesimReturn = true;/.test(inst) && /public static bool kCloudedHomesKeepOccupied = false;/.test(inst)],
   ['later (R3): a throw goes to DrFail, waits for its retry time, and never clears the list', ud.includes('return DrFail(d, us, "threw "') && ud.includes('if (sDrDue.TryGetValue(d.SimDescriptionId, out due) && us < due) return UnloadDesimCore.kRetRate;') && ud.split('sUdRsLater.Clear();').length === 2],
@@ -144,7 +157,7 @@ const shape: [string, boolean][] = [
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
   ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(UnloadDesimCore\.FadeHolds\(alive, alive && sUdFading\.ContainsKey\(w\.S\), /.test(ud)],
-  ['D7 odd Sims keep the area (carried, carriers, role, statue, genie, imaginary)', /s\.Parent != null \|\| carriers\.ContainsKey\(s\) \|\| d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend/.test(ud) && /bool p = UdPlayer\(s\); player = UnloadDesimCore\.KeepScope\(p, onLot, heading, !p && \(onLot \|\| heading\) && UdOdd\(s, carriers\)\);/.test(ud)
+  ['D7 odd Sims keep the area (carried, carriers, role, statue, genie, imaginary)', /s\.Parent != null \|\| carriers\.ContainsKey\(s\) \|\| UdNoReturn\(s\)/.test(ud) && /bool p = UdPlayer\(s\); player = UnloadDesimCore\.KeepScope\(p, onLot, heading, !p && \(onLot \|\| heading\) && UdOdd\(s, carriers\)\);/.test(ud)
     && /KeepScope\(bool player, bool onLot, bool heading, bool odd\) \{ return player \|\| \(\(onLot \|\| heading\) && odd\); \}/.test(core)],
   ['D7 babies and toddlers fade (no Go Here)', /if \(small \|\| TownieUnseen\(s, null\)\) \{ w\.Fade = true; UdFade\(s\);/.test(ud)],
   ['D4 base Instantiate(Vector3, ResourceKey, bool, bool) hooked, page-in by point', /typeof\(Vector3\), typeof\(ResourceKey\), typeof\(bool\), typeof\(bool\) \}, typeof\(UdDescHook\), "PosHook", "PosOrig"/.test(ud) && /BeforeEnter\(LotManager\.GetLotAtPoint\(position\)/.test(ud)],

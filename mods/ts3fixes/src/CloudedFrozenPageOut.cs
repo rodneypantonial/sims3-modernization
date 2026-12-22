@@ -707,6 +707,8 @@ namespace Ts3Fixes
             return FrozenPageOutCore.Transient(g.InUse, g.ActorsUsingMe.Count, g.ReferenceList.Count, g.RoutingReferenceList == null ? 0 : g.RoutingReferenceList.Count);
         }
 
+        static string FpoNoReturnUser(GameObject g, Sim u) { return "a role Sim, genie or imaginary friend uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)"; }
+
         // one scan of the census: null = the objects to reset are in todo; else the refusal. Household, selected and unknown-scope users refuse
         // the whole pass before anything is cancelled; NPC users are cancelled, waited for, faded (seen) or kicked by the reset (unseen)
         static string FpoResetScan(Lot lot, List<ulong> vector, List<GameObject> todo)
@@ -723,6 +725,7 @@ namespace Ts3Fixes
             }
             // docs/416 sec. 1: a job of the in-play trigger never cancels an NPC user, it gives the lot up
             if (RtOurs(lot.LotId)) foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) return "a Sim uses " + g.GetType().Name + ": " + RcSimName(u) + " (retry)";
+            foreach (GameObject g in busy) foreach (Sim u in FpoUsers(g)) if (RcCancelKept(u) && !TownieUnseen(u, null)) return FpoNoReturnUser(g, u);   // before any cancel: a rerun that still refuses disturbs nobody
             int wait = 0;
             List<GameObject> go = new List<GameObject>();
             foreach (GameObject g in busy)
@@ -735,6 +738,7 @@ namespace Ts3Fixes
                     long t; bool cancelled = sRcRouteCancel.TryGetValue(u, out t);
                     int st = FrozenPageOutCore.UserStep(false, !TownieUnseen(u, null), cancelled, cancelled ? CbNowUs() - t : 0);
                     if (st == FrozenPageOutCore.kUsReset) { c[kFpo + 23]++; continue; }
+                    if (st == FrozenPageOutCore.kUsFade && UdNoReturn(u)) { RcKeepCancel(u, t); return FpoNoReturnUser(g, u); }   // cancelled, still seen on it: never faded, the lot stays
                     ready = false; wait++;
                     if (st == FrozenPageOutCore.kUsCancel)
                     {

@@ -127,7 +127,7 @@ namespace Ts3Fixes
             sRcNative = -1;
             CbWarpWorldReset();   // docs/370 §234: every link is unknown again
             RtReset();   // docs/416
-            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
+            sSpMadeBy.Clear(); sMtTags.Clear(); sMtScope = 0; sFpKids.Clear(); sFpPole = 0; FpoReset(); sRcLots.Clear(); sRcBorn.Clear(); RkWorldReset(); RcDropTokens(); sRcJob = sRcJobAnswer = null; sRcAnswers.Clear(); sRcSlice = null; sCiScan = null; sRcFlushedAt.Clear(); sRcDropEnd.Clear(); sRcKeepWant.Clear(); sRcKeptCancel.Clear(); AcWorldReset(); MrpWorldReset(); FlWorldReset();
             ulong g = 0; try { g = LoadSaveManager.GetCurrentGameGuid(); } catch (Exception) { }
             if (g != sRcSavedGuid) { sRcSaved.Clear(); sRcSavedPose.Clear(); sRcGrew.Clear(); }
         }
@@ -384,7 +384,7 @@ namespace Ts3Fixes
         static bool sRcRefNpc, sRcRefComplete; static List<ulong> sRcRefVia;
 
         // docs/376 §11.9: the Sims whose routes touch the lot RcFacts last judged (RcOut reads them right after its RcFacts call)
-        sealed class RcRouter { public Sim S; public bool Reach, Household; }
+        sealed class RcRouter { public Sim S; public bool Reach, Household, Unread; }   // Unread: its route walk was unreadable or over the cap, so it counts as reaching every lot
         static List<RcRouter> sRcRouters = new List<RcRouter>();
         static RcWalk sRcOp;
 
@@ -463,7 +463,7 @@ namespace Ts3Fixes
                     Dictionary<Sim, RcRouter> by = new Dictionary<Sim, RcRouter>();
                     foreach (Sim s in near) RcAddRouter(by, s, false);
                     if (reach != null) foreach (Sim s in reach) RcAddRouter(by, s, true);
-                    foreach (Sim s in w.RouteUnread) RcAddRouter(by, s, true);
+                    foreach (Sim s in w.RouteUnread) { RcRouter known; bool named = by.TryGetValue(s, out known) && known.Reach; RcAddRouter(by, s, true); if (!named) by[s].Unread = true; }
                     bool hhRoute = false;
                     foreach (RcRouter x in by.Values) { sRcRouters.Add(x); if (x.Household) hhRoute = true; }
                     f.PendingRoutes = CldB(hhRoute);
@@ -839,6 +839,19 @@ namespace Ts3Fixes
                 DiagLine("recloud route-cancel-early lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near") + " scope=npc cancel=" + (ok ? "ea" : "none"));
             }
         }
+        // the cancel time of each Sim that is never faded (UdNoReturn) and still held a lot after it. Kept when the op ends (RcHand / RcBegin clear
+        // only the op's own record): the queues ask a "(retry)" refusal again, and each ask would cancel the Sim once more. World reset clears it.
+        static readonly Dictionary<Sim, long> sRcKeptCancel = new Dictionary<Sim, long>();
+        static void RcKeepCancel(Sim s, long cancelUs)
+        {
+            foreach (Sim old in new List<Sim>(sRcKeptCancel.Keys)) if (old.HasBeenDestroyed || !RecloudCore.CancelKept(CbNowUs() - sRcKeptCancel[old])) sRcKeptCancel.Remove(old);
+            sRcKeptCancel[s] = cancelUs;
+        }
+        static bool RcCancelKept(Sim s) { long t; return sRcKeptCancel.TryGetValue(s, out t) && RecloudCore.CancelKept(CbNowUs() - t) && UdNoReturn(s); }
+        static string RcNoReturnRoute(RcRouter x)
+        {
+            return (x.Unread ? "a role Sim, genie or imaginary friend has an unreadable route (counts as every lot): sim=" : "a role Sim, genie or imaginary friend routes to the lot: sim=") + RcSimName(x.S) + " (retry)";
+        }
         static string RcRouteClear(Lot lot)
         {
             int wait = 0;
@@ -846,6 +859,7 @@ namespace Ts3Fixes
             string at = " lot=0x" + lot.LotId.ToString("X16");
             bool cross = RtCrossOn();   // docs/416 sec. 8, 8b: every re-cloud op (trigger, §187 feed, agent recloud:)
             if (cross && !RtOurs(lot.LotId) && sRcRouters.Count > 0) RtFeedScan(lot);   // no last check but the trigger's: any other op takes its own fresh scan, same step
+            foreach (RcRouter x in sRcRouters) if (!x.Household && x.Reach && RcCancelKept(x.S)) return RcNoReturnRoute(x);   // before any cancel: a rerun that still refuses disturbs nobody
             foreach (RcRouter x in sRcRouters)
             {
                 // mutant: ["near-only keeper holds the lot", "if (DhKeeps(x.S)) { if (x.Reach) return", "if (DhKeeps(x.S)) { if (true) return"]
@@ -858,6 +872,8 @@ namespace Ts3Fixes
                 if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
                 if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
+                if (st == RecloudCore.kRtCancel && RcCancelKept(x.S)) continue;   // only near the lot (a reaching one refused above): it had its cancel, and near never holds the lot
+                if (st == RecloudCore.kRtFade && UdNoReturn(x.S)) { RcKeepCancel(x.S, t); return RcNoReturnRoute(x); }   // cancelled, still routing: never faded, the lot stays
                 wait++;
                 if (st == RecloudCore.kRtCancel)
                 {

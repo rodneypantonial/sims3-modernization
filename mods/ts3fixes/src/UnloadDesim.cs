@@ -45,9 +45,17 @@ namespace Ts3Fixes
             try
             {
                 SimDescription d = s.SimDescription;
-                return s.Parent != null || carriers.ContainsKey(s) || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend
+                return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)
                     || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);   // accepted opportunity, clouddesimtied, desimsitkeep
             }
+            catch (Exception) { return true; }
+        }
+
+        // role Sims, genies and imaginary friends: our return and the save never make their body again (UdRsDecide, DrReturnable, DsDecide),
+        // so nothing of ours fades one. Unreadable = keeps its body
+        static bool UdNoReturn(Sim s)
+        {
+            try { SimDescription d = s.SimDescription; return d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend; }
             catch (Exception) { return true; }
         }
 
@@ -622,9 +630,9 @@ namespace Ts3Fixes
                 if (w.Fade) { if (UnloadDesimCore.FadeHolds(alive, alive && sUdFading.ContainsKey(w.S), (now - w.T0) / 1000.0)) continue; sUdWalks.RemoveAt(i); continue; }   // EA's fade alarm destroys it (one sim-minute); undone = dropped
                 if (alive && !player && UdTied(w.S)) player = true;   // clouddesimtied: tied on the way out (a call, an invitation): hands off
                 bool unseen = alive && !player && TownieUnseen(w.S, null);
-                // desimsitkeep (K2): a situation named it on the way out: hands off. Asked only on the frame the body would go
+                // desimsitkeep (K2): a situation named it, or it got a role (UdNoReturn), on the way out: hands off. Asked only on the frame the body would go
                 // (cand-review-1213 F-B: every frame for every walker was a field walk of up to 64 situations each)
-                if (alive && !player && UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, true, false, unseen, w.Failed) != UnloadDesimCore.kWait && DhKeeps(w.S)) player = true;
+                if (alive && !player && UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, true, false, unseen, w.Failed) != UnloadDesimCore.kWait && (DhKeeps(w.S) || UdNoReturn(w.S))) player = true;
                 int r = UnloadDesimCore.WalkStep((now - w.T0) / 1000.0, alive, player, unseen, w.Failed);
                 if (r == UnloadDesimCore.kWait) continue;
                 if (r == UnloadDesimCore.kDoneDestroy || r == UnloadDesimCore.kDoneFade) UdFade(w.S);

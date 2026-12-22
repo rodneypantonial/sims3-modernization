@@ -923,6 +923,10 @@ namespace Ts3Fixes
             if (sinceCancelUs < kRtCeilingUs) return kRtWait;
             return reach ? kRtFade : kRtClear;
         }
+        // fold-fade-odd-1222: a Sim that is never faded (UdNoReturn) and held a lot after its cancel is not cancelled again by the reruns of that
+        // refusal: the after-save and EP-venue queues ask up to every few seconds for 60 s, the stone step 8 times in about 8 minutes
+        public const long kCancelKeptUs = 600000000L;
+        public static bool CancelKept(long sinceCancelUs) { return sinceCancelUs >= 0 && sinceCancelUs < kCancelKeptUs; }
         // far-claims-tied-1221 (Rodney 2026-12-21): a non-household Sim whose running situation names a route to the lot has the route cancelled
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
