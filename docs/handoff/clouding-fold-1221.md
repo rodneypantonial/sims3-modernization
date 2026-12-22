@@ -324,3 +324,24 @@ Coded as designed: UdReinstateRetry runs LaterPass over sUdRsRetry itself, and t
 - If the list was emptied during the step (world quit), nothing is carried into the next world.
 - The log line "desim: reinstate retry threw" stays, because queues fail on it. It now comes once per entry that threw.
 - NOT covered, by design: a Sim after "fade-undo REFUSED" at the ceiling. This list makes missing Sims; that Sim still has a body, so UdRsDecide drops it. Nothing retries that undo by itself. If EA's alarm does destroy the Sim later, the kept claim lets the return make it again (clouddesimreturn on) [read].
+
+## Leg 20 (2026-12-22): six branches merged
+
+One merge commit each, compiled after each code merge, on top of 183504fce0. Not run in game, no build registered.
+
+| Branch | Merge | Conflict |
+|---|---|---|
+| bugfix/fold-bindcheck-1222 | b16cce9842 | ClExportRc passes both -8 and -24; SaveGuardTest keeps both cases |
+| bugfix/fold-manifest-1222 | 739f36ea58 | none; savebarrier and cloudedcarry ran after it, both green |
+| bugfix/fold-farl1-1222 | fae99e2ab5 | the save write nests manifest, safety copy, then the far-career alarms |
+| bugfix/fold-savematrix-1222 | bb7e478c05 | none |
+| bugfix/repro-on-arms-1222 | b28ce60ad9 | PLAN.md rows, both kept |
+| bugfix/cl-recloud-keepnear-1220 | d2f996fdaa | docs/ai-usage.md rows, both kept |
+
+Open after this leg:
+- farl1: a game job that saves with a far athlete and reloads, plus the repair of an older save.
+- savematrix rerun11: needs an EA build of the fold, a repin, new gateBranch and gateWaived texts, and a ts3fixes version read-back in the queue.
+- bindcheck: open decision on Save As over another save when a lot has unbound scripts (docs/handoff/fold-bindcheck-1222.md).
+- Later, together: feature/fold-clear-npc-1222 and bugfix/fold-farsim-1222 (in review). Also not in: bugfix/cl-gnome-state-1222, bugfix/fold-hh-bodiless-1222.
+- The registered ts3fixes and ts3native builds predate this leg: build and register the set after the last merge round, then repin.
+- Mutation rows (waived to 12-25), rule review, gate and the full selftest with TIMING.
