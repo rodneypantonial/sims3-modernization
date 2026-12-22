@@ -188,3 +188,14 @@ Not done:
 - `build/recreate.py`, `build/wire.py` are used one-off edit scripts (ignored, not committed).
 
 Inferred, confirm in game: borrowed outfits pass EA's Instantiate and are disposed independently of the source; empty maternity map on a pregnant Sim; `SimBuilder.CacheOutfit` with our name gives a persistent own key; a readable outfit that only fails the build is restored afterwards (design choice); `LeaveJob` on a job that reads as broken.
+
+## Handoff 2026-12-22 (agent 7, context cap)
+
+Done: item 1 (8c95cef32b, the four source-shape checks: all moved harmlessly). Items 2, 3, 4 in this commit.
+- Item 2: `sDsShort` + `DsShortSave` (DesimSave.cs), `ShortText` (ClearNpcCore.cs). A body kept for want of the copy refuses that save and each later one until complete. It is NOT dropped in session (it has lived, items and car are on it); loading the previous save rebuilds it with the copy there. Decision for Rodney if he wants in-session repair instead.
+- Item 3: second SetObjectToReset removed.
+- Item 4: `FcOnCreation` stops after `DsBuilt` while the body is judged, `DsAccept` calls it again; a drop keeps the far record and strips the re-armed alarms (`FcBodyDropped`, `FcStrip`); `FcL1Strip` ORs its record.
+
+Open: item 5 (design section 4 text, PLAN.md line, registry rows 9622-9629, fix ledger rows, build registration `fixes.lostsim-recreate-1222`) and item 6 (run managed build with `TS3_REF_DIR=<main checkout>/game-copy/assemblies`, clearnpc, savebarrier, saveguard, householdexempt, unloaddesim, farcareer, farrhl1, check-docs-code; all passed on this code except as noted in the commit).
+Mutants for the merger (scope guard denies lanes): the `// mutant:` lines on Strict, CannotConfirm and Recreate in ClearNpcCore.cs.
+Inferred: EA work alarms re-armed by a dropped creation are covered by the strip; FailureObject and alarm behaviour of a dropped body in game.

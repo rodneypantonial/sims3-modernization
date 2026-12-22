@@ -104,7 +104,7 @@ namespace Ts3Fixes
                 bool pool = c.PickUpCarpool != null || c.TakeHomeCarpool != null || (ps != null && (ps.GameDayPickupCarpool != null || ps.GameDayTakeHomeCarpool != null));
                 int m = L1.StripMask(false, gd, dem, pool);
                 if (dem) sFcL1Dem[id] = new double[] { AlarmManager.Global.GetTimeLeft((AlarmHandle)sL1DemH.GetValue(c), TimeUnit.Hours), FcNowH() };
-                if (m != 0) sFcL1[id] = m;   // before the first removal: a throw below still leaves the re-arm its record
+                int had; if (m != 0) sFcL1[id] = sFcL1.TryGetValue(id, out had) ? m | had : m;   // before the first removal: a throw below still leaves the re-arm its record
                 if (gd)
                     for (int i = 0; i < sL1Gd.Length; i++) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1Gd[i].GetValue(ps)); sL1Gd[i].SetValue(ps, AlarmHandle.kInvalidHandle); }
                 if (dem) { AlarmManager.Global.RemoveAlarm((AlarmHandle)sL1DemH.GetValue(c)); sL1DemH.SetValue(c, AlarmHandle.kInvalidHandle); }   // imminent flag kept

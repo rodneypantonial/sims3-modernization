@@ -217,6 +217,12 @@ namespace Ts3Fixes
             return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
         }
 
+        public static string ShortText(string names, bool intact)
+        {
+            return names + " could not be put back in the world complete, so the game was not saved. Nothing was removed. "
+                + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
+        }
+
         // a body just built is good only if nothing is missing (docs/handoff/lostsim-recreate-facts-1222.md d). Returns the first miss,
         // null = complete. A part that cannot be read is a miss
         // mutant: ["a missing part passes","if (!parts[i]()) return names[i];","parts[i]();"]

@@ -192,6 +192,7 @@ namespace Ts3Fixes
         {
             if (d == null) return;
             DsBuilt(d);
+            if (sDsStrict.Holds(d)) return;   // a body still being judged: DsAccept comes back here; a dropped one keeps its record
             try
             {
                 FC.Rec r;
@@ -233,19 +234,31 @@ namespace Ts3Fixes
                     sFc[id] = rec; sFcDesc[id] = d; sFcJob[id] = c;
                     FcCount(FcDetached, 1);
                 },
-                delegate
-                {
-                    sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
-                    foreach (FieldInfo f in sFcHandles)
-                    {
-                        AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
-                        f.SetValue(c, AlarmHandle.kInvalidHandle);
-                    }
-                    FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
-                },
+                delegate { FcStrip(id, d, c); },
                 delegate { FcClearRest(c, err); },
                 delegate { FcReattach(id, FC.AReleased, now); }, err);
             if (ok) FcLog("detach sim=" + d.FullName + " job=" + c.GetType().Name + " level=" + c.CurLevel.Level + " perf=" + c.Performance.ToString("0.0"));
+        }
+
+        static void FcStrip(ulong id, SimDescription d, Career c)
+        {
+            sFcCleanM.Invoke(c, null);   // Occupation.CleanUpAlarmHandles: go-to-work, two hours before, start, end
+            foreach (FieldInfo f in sFcHandles)
+            {
+                AlarmManager.Global.RemoveAlarm((AlarmHandle)f.GetValue(c));
+                f.SetValue(c, AlarmHandle.kInvalidHandle);
+            }
+            FcL1Strip(id, d, c);   // FarCareerL1.cs (farrhl1): ProSports game days, demotion, carpool
+        }
+
+        // a strict build was dropped: its creation re-armed EA's alarms (Career.OnLoadFixup), the record still owns the job
+        static void FcBodyDropped(SimDescription d)
+        {
+            if (d == null || !sFc.ContainsKey(d.SimDescriptionId)) return;
+            ulong id = d.SimDescriptionId;
+            FC.StepErr err = delegate(string what, Exception e) { FcThrew("drop " + what + " id=0x" + id.ToString("X16"), e); };
+            try { FcStrip(id, d, sFcJob[id]); }
+            catch (Exception e) { err("strip", e); FcClearRest(sFcJob[id], err); }
         }
 
         // after a strip that threw: every work-day alarm goes and the end handle reads invalid, else FC.SetupNeeded keeps a partial set

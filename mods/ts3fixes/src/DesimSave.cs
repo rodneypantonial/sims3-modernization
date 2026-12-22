@@ -66,7 +66,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -106,8 +106,10 @@ namespace Ts3Fixes
                     string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
                     if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
                     if (miss != null) ShortcutLog("desimsave: body incomplete part=" + miss + " sim=" + DsName(d) + " " + what);
+                    // no copy, so not dropped: kept, and remembered for DsShortSave
+                    if (miss != null && !strict && ShortcutOn("repairlostsim") && DsHasSim(d) && !sDsShort.Contains(d)) sDsShort.Add(d);
                     return miss == null;
-                }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(had, at); }, delegate { DsAccept(d); })) return false;
+                }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(had, at); FcBodyDropped(d); }, delegate { DsAccept(d); })) return false;
                 if (!DsHasSim(d)) return false;
                 made = d.CreatedSim;
                 return true;
@@ -117,7 +119,7 @@ namespace Ts3Fixes
         static void DsAccept(SimDescription d)
         {
             if (!DsHasSim(d)) return;
-            DsBuilt(d);
+            FcOnCreation(d);   // DsBuilt and the far career hand-back
             if (sUdStash.Count > 0) UdRestore(d.CreatedSim);
             if (sUdCar.Count > 0) UdCarBack(d, d.CreatedSim);
             HeldBackTick();
@@ -305,7 +307,6 @@ namespace Ts3Fixes
                 SimDescription d = recs[id].D;
                 Vector3 door = DsHome(d).EntryPoint();
                 if (!DsBuild(d, "switched-to", door, delegate { Sim s = d.Instantiate(door); if (s != null) s.SetObjectToReset(); return s; })) return;
-                d.CreatedSim.SetObjectToReset();
                 string l = "desimsave: switched-to sim=" + DsName(d) + " made at home for the save";
                 ShortcutLog(l); DiagLine(l);
             });
@@ -475,6 +476,22 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { ShortcutLog("desimsave: outfits threw " + x.GetType().Name + " sim=" + DsName(d)); }
             return keys;
+        }
+
+        // bodies kept incomplete for want of the copy (DsBuild). This save and each later one of the world refuses until the body is
+        // complete; nothing is removed, a load of the old save builds it again with the copy there
+        static readonly List<SimDescription> sDsShort = new List<SimDescription>();
+        static void DsShortSave(ref string names)
+        {
+            foreach (SimDescription d in new List<SimDescription>(sDsShort))
+                try
+                {
+                    string others;
+                    if (DsHasSim(d) && DsMissing(d, d.CreatedSim, false, out others) == null) { sDsShort.Remove(d); continue; }
+                    DsNoCopy(d);
+                    DsAddName(ref names, d);
+                }
+                catch (Exception x) { names = "?"; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
         }
 
         // nothing of the Sim is touched without the copy; the save that wants one asks for it and refuses
@@ -811,6 +828,7 @@ namespace Ts3Fixes
             sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;   // a save that clears some shows no number
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
+            DsShortSave(ref names);
             if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;   // repairlostsim: the next save repairs
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
             if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
@@ -837,6 +855,7 @@ namespace Ts3Fixes
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
+            if (sDsShort.Count > 0) return ClearNpcCore.ShortText(names, CnFileThere());   // saving again does not repair these
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
