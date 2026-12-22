@@ -478,20 +478,82 @@ namespace Ts3Fixes
             return keys;
         }
 
-        // bodies kept incomplete for want of the copy (DsBuild). This save and each later one of the world refuses until the body is
-        // complete; nothing is removed, a load of the old save builds it again with the copy there
+        // bodies kept incomplete for want of the copy (DsBuild). The first save asks for the copy and refuses; with the copy there the
+        // next one rebuilds the Sim in the session and is written when the new body passes (ClearNpcCore.ShortRepair)
         static readonly List<SimDescription> sDsShort = new List<SimDescription>();
+        static bool sDsShortBusy;
         static void DsShortSave(ref string names)
         {
+            sDsShortBusy = false;
             foreach (SimDescription d in new List<SimDescription>(sDsShort))
                 try
                 {
-                    string others;
-                    if (DsHasSim(d) && DsMissing(d, d.CreatedSim, false, out others) == null) { sDsShort.Remove(d); continue; }
-                    DsNoCopy(d);
+                    int r = DsShortRepair(d);
+                    if (r == ClearNpcCore.kShDone) { sDsShort.Remove(d); continue; }
+                    if (r == ClearNpcCore.kShWait) DsNoCopy(d);
+                    if (r == ClearNpcCore.kShBusy) sDsShortBusy = true;
+                    ShortcutLog("desimsave: short body stays refused sim=" + DsName(d) + " why=" + r);
                     DsAddName(ref names, d);
+                    sCnNamed++;   // RepairText's "only": every name counted
                 }
                 catch (Exception x) { names = "?"; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
+        }
+
+        // the short body has lived: it goes only after its items and car are verifiably in the stash and car records, which the
+        // accepted new body takes back (DsAccept). Household included (Rodney 2026-12-22), behind the same copy as DsRepair
+        static int DsShortRepair(SimDescription d)
+        {
+            Sim s = DsHasSim(d) ? d.CreatedSim : null;
+            bool selected = false, haveAt = false;
+            Vector3 at = Vector3.Zero;
+            try
+            {
+                return ClearNpcCore.ShortRepair(
+                    delegate { string others; return DsHasSim(d) && DsMissing(d, d.CreatedSim, false, out others) == null; },
+                    delegate { return !ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
+                        || sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); },
+                    delegate
+                    {
+                        if (s == null) return true;
+                        // carried, riding, in a vehicle, ridden or carrying: what is held would go with the body
+                        if (s.Parent != null || s.Posture is Sims3.Gameplay.ActorSystems.SimCarryingObjectPosture) return false;
+                        foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (o.Parent == s) return false;
+                        if (PlumbBob.SelectedActor != s) return true;
+                        selected = true;
+                        foreach (Sim o in Household.ActiveHousehold.Sims)   // never without a selected Sim: no other one, the body stays
+                        {
+                            if (o == s) continue;
+                            PlumbBob.SelectActor(o);
+                            if (PlumbBob.SelectedActor == o) return true;
+                        }
+                        return false;
+                    },
+                    delegate
+                    {
+                        if (s == null) return true;
+                        haveAt = true; at = s.Position;
+                        if (CbOut(LotManager.GetLotAtPoint(at))) haveAt = false;   // never onto a clouded lot
+                        UdKeepState(s);
+                        UdCarOff(s);
+                        if (s.GetReservedVehicle() != null) return false;
+                        Inventory inv = s.Inventory;
+                        if (inv != null)
+                            foreach (Sims3.Gameplay.Interfaces.IGameObject o in inv.FindAll<Sims3.Gameplay.Interfaces.IGameObject>(false))
+                                if (DirectSaveCore.ItemStash(DvItemsOn(), DvGranted(inv, d.SimDescriptionId, o))) return false;
+                        return true;
+                    },
+                    delegate { if (s != null) { sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); UdCarBack(d, s); } },
+                    delegate
+                    {
+                        DsClaim(d, null);   // a failed rebuild stays ours: made again later
+                        DsDropBody(d);
+                        FcBodyDropped(d);
+                        sDsBuilds.Late = true;   // the old body's queued Dispose must not unlink the new one
+                    },
+                    delegate { return DsRepair(d, at, haveAt); },   // recreate inside, when the repair fails
+                    delegate(string step, Exception x) { ShortcutLog("desimsave: short " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); });
+            }
+            finally { if (selected && DsHasSim(d)) PlumbBob.SelectActor(d.CreatedSim); }
         }
 
         // nothing of the Sim is touched without the copy; the save that wants one asks for it and refuses
@@ -855,7 +917,7 @@ namespace Ts3Fixes
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
-            if (sDsShort.Count > 0) return ClearNpcCore.ShortText(names, CnFileThere());   // saving again does not repair these
+            if (sRpWait.Count == 0 && sDsShort.Count > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, CnFileThere());
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());

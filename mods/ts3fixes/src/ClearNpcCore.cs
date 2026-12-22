@@ -217,6 +217,36 @@ namespace Ts3Fixes
             return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
         }
 
+        // a body kept incomplete for want of the copy, at a later save. Dropped only when free (nothing held, a selected Sim left)
+        // and keep has put items and car away; else undo, and the body stays
+        // mutant: ["a short body goes without a copy","if (!copy()) return kShWait;",""]
+        // mutant: ["a busy body is dropped","if (!free()) return kShBusy;",""]
+        // mutant: ["a body goes although items stayed on it","if (!kept) { undo(); return kShKept; }",""]
+        // mutant: ["a failed keep is not undone","{ undo(); return kShKept; }","return kShKept;"]
+        // mutant: ["a failed rebuild counts as saved","return rebuild() && complete() ? kShDone : kShFailed;","rebuild(); return kShDone;"]
+        public const int kShDone = 0, kShWait = 1, kShBusy = 2, kShKept = 3, kShFailed = 4;
+        public static int ShortRepair(BodyFn complete, BodyFn copy, BodyFn free, BodyFn keep, UndoFn undo, UndoFn drop, BodyFn rebuild, ThrewFn threw)
+        {
+            if (complete()) return kShDone;
+            if (!copy()) return kShWait;
+            if (!free()) return kShBusy;
+            bool kept = false;
+            try { kept = keep(); } catch (Exception x) { threw("keep", x); }
+            if (!kept) { undo(); return kShKept; }
+            try
+            {
+                drop();
+                return rebuild() && complete() ? kShDone : kShFailed;
+            }
+            catch (Exception x) { threw("rebuild", x); return kShFailed; }
+        }
+
+        public static string BusyText(string names, bool intact)
+        {
+            return names + " could not be repaired while carrying, riding or as your only selectable Sim, so the game was not saved. Nothing was removed. "
+                + "Let them finish (or select another Sim) and save again. " + (intact ? "Your previous save is intact." : "");
+        }
+
         public static string ShortText(string names, bool intact)
         {
             return names + " could not be put back in the world complete, so the game was not saved. Nothing was removed. "

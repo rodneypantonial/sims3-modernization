@@ -20,6 +20,67 @@ static class ClearNpcTest
         c.Note(attempt, lost, w);
         if (sTell) c.Tell();
     }
+    // one household Sim kept incomplete: its items and car through the saves of ShortRepair, with the real StashBook and copy rules
+    sealed class Bags : Ts3Fixes.IStashOps
+    {
+        public readonly List<object> Fam = new List<object>(), Body = new List<object>(), NewBody = new List<object>();
+        public bool Gone(object o) { return false; }
+        public object Entry(object inv, object o) { return ((List<object>)inv).Contains(o) ? o : null; }
+        public bool Take(object inv, object o) { return ((List<object>)inv).Remove(o); }
+        public bool Put(object inv, object o) { ((List<object>)inv).Add(o); return true; }
+        public object Family(object who) { return Fam; }
+        public object Spare() { return null; }
+        public bool Valid(object who) { return true; }
+        public void Lost(object who, object o, string why) { Is("item lost: " + why, true, false); }
+    }
+    static void ShortBody()
+    {
+        foreach (string mode in new string[] { "good", "stash fails", "keep throws", "no copy", "busy", "rebuild fails", "new body short" })
+        {
+            Bags b = new Bags(); b.Body.Add("book"); b.Body.Add("fish");
+            Ts3Fixes.StashBook stash = new Ts3Fixes.StashBook();
+            C c = new C();
+            C.Carry carry = (op, lo, hi) => 1;
+            bool body = true, complete = false, bodyCar = true, recCar = false, newCar = false;
+            int refused = 0, saved = 0, dropped = 0;
+            for (int save = 0; save < 3; save++)
+            {
+                int r = C.ShortRepair(() => body && complete, () => c.CopyThere("A", carry), () => mode != "busy", () =>
+                    {
+                        foreach (object o in new List<object>(b.Body))
+                        {
+                            if (mode != "good" && mode != "rebuild fails" && mode != "new body short" && (string)o == "fish") { if (mode == "keep throws") throw new NullReferenceException(); continue; }
+                            b.Body.Remove(o); b.Fam.Add(o); stash.Note(7, "ann", b.Fam, o, b);
+                        }
+                        recCar |= bodyCar; bodyCar = false;
+                        return b.Body.Count == 0;
+                    },
+                    () => { stash.Back(7, b.Body, b, null); bodyCar |= recCar; recCar = false; },
+                    () => { dropped++; Is(mode + ": nothing on the dropped body", b.Body.Count == 0 && !bodyCar, true); body = false; },
+                    () =>
+                    {
+                        if (mode == "rebuild fails") return false;
+                        body = true; complete = mode != "new body short";
+                        if (complete) { stash.Back(7, b.NewBody, b, null); newCar = recCar; recCar = false; }   // DsAccept
+                        return true;
+                    }, (step, x) => { });
+                if (r == C.kShDone) saved++;
+                else
+                {
+                    refused++;
+                    if (r == C.kShWait && mode != "no copy") c.Copied("A", true, 1, 11);   // the refused save wrote the copy
+                }
+                if (saved > 0) break;
+            }
+            int items = b.Body.Count + b.NewBody.Count + b.Fam.Count, cars = (bodyCar ? 1 : 0) + (recCar ? 1 : 0) + (newCar ? 1 : 0);
+            Is(mode + ": items once", items, 2); Is(mode + ": car once", cars, 1);
+            Is(mode + ": saved", saved, mode == "good" ? 1 : 0); Is(mode + ": refused", refused, mode == "good" ? 1 : 3);
+            if (mode == "good") { Is("items on the new body", b.NewBody.Count, 2); Is("car on the new body", newCar, true); Is("dropped once", dropped, 1); }
+            if (mode == "stash fails" || mode == "keep throws") { Is(mode + ": body kept", body && dropped == 0, true); Is(mode + ": items back on it", b.Body.Count, 2); Is(mode + ": car back on it", bodyCar, true); }
+            if (mode == "no copy" || mode == "busy") Is(mode + ": body untouched", dropped == 0 && b.Body.Count == 2 && bodyCar, true);
+        }
+    }
+
     static bool sTell = true;   // false = the dialog of that save did not announce the clear
 
     delegate bool Passes(string o, string j);
@@ -260,6 +321,8 @@ static class ClearNpcTest
         Save(c, 4, None); Save(c, 5, One); Save(c, 6, One); Is("read well in between: announced again", c.Plan(true, true, "A", ok), C.kCopy);
         c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
         sTell = true;
+
+        ShortBody();
 
         // part C: who waits for a copy, and what counts as one
         Is("never played NPC: no copy", C.NeedsCopy(Npc, 7, () => null), false);
