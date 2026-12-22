@@ -225,6 +225,7 @@ The Alienware's answer on PR #3 (7954082504): "`CrowdPort.cs:280`: yes, keep the
 | Site (file) | Before | Now |
 |---|---|---|
 | `CpRhIn` -> `CpRhTeleport` (`CrowdPort.cs`, rabbit hole going in; was :280) | scope from `CpScope` = `ShortcutOn("crowdporthh") \|\| !IsPlayerSim(s)`: with `crowdporthh` on, a household, selected or unknown-scope Sim was faded and set on the enter slot | `if (IsPlayerSim(s))` right before the teleport (plain player-Sim test, not HouseholdToo-aware): counted in `kCpExempt` (4558), returns `kGotTurn` (the game's wait follows); `crowdporthh` still puts household Sims in scope for the elevator skip (`CpScope` :130) and the exit pacing (:342) and for crowdport's own wait, unchanged here |
+| `CpElevatorLine` -> the game's elevator teleport skip (`CrowdPort.cs`, elevator line; was :131, now :139) | scope from `CpScope`: with `crowdporthh` on, a household, selected or unknown-scope Sim in a crowd (3 Sims) or after 1 sim-minute was answered "timed out" at once (`kGo`, the game's caller then fades it and sets it into the car) or had its 15 sim-minute line timeout cut (`kWait` / `kKeep`, the same skip sooner) | `!IsPlayerSim(a)` is the scope handed to `CrowdPortCore.Elevator` (plain player-Sim test, not HouseholdToo-aware): `kExempt`, counted once a wait in `kCpExempt` (4558), the game's line and timeout unchanged; `crowdporthh` now reaches only crowdport's own rabbit hole wait (`CpRhDecide`) and the exit pacing (:359), unchanged here |
 
 **Pre-mortem (CrowdPort row, 2026-12-22, branch `duet/hh-lint-noise-1222`, [not compiled] against the EA DLLs, no game run):**
 - With `crowdporthh` on, a household Sim still waits in crowdport's loop (`kCrowdPortWait`, 1 sim-minute at most; a cancel, a free slot or a
@@ -240,3 +241,23 @@ comment sentence, six mutant markers; no switch, hook class or method added, rem
 `cscdiff` 0 head-only errors. Self-test: `tools/selftest/crowdport/run.ts` source pin (2 checks: one call site; `IsPlayerSim(s)`,
 counted, `kGotTurn`, right before it); 51 core checks unchanged. Mutation: 6 markers on the changed line, 6 killed. hh-lint full tree
 139 -> 138 (CrowdPort.cs:280 gone; :215, the definition of `CpRhTeleport`, stays as before).
+
+**Pre-mortem (elevator row, 2026-12-22, Alienware PR #3 7955315004, branch `duet/crowdport-elevator-hh-1222`, [not compiled] against the
+EA DLLs, no game run):**
+- With `crowdporthh` on, a household, selected or unknown-scope Sim at a crowded elevator now stands in the game's line with the game's
+  15 sim-minute timeout, as with `crowdporthh` off; the game's own skip after that timeout (vanilla) is untouched. Elevskip
+  (`EskLineAsk`, asked first, its own `elevskiphh` / `elevskiphhunseen` opt-ins) is a separate switch and not changed here.
+- `CpElevatorLine` is called from `LdsQueueHook.WaitHook` before the game's body (`WaitOrig`) and returns before any sleep: it never sits
+  on a saved stack, and the hook method's IL is unchanged (hookbodies rule). `CpRhIn`'s sleeping loop is not touched.
+- `kCpExempt` now also counts household Sims at elevators (same meaning). `CpScope` stays for `CpRhDecide` and the exit pacing.
+- Exit pacing (:359) with `crowdporthh` on [inferred from docs/613 §2, `CanSimSkipExitWait` = `IsSelectable`]: selectable Sims (the
+  selected Sim, active-household members) skip the game's pacing before our code asks, so no change for them; a player-scope Sim that is
+  not selectable (an `IsNeverSelectable` member, a household-less Sim, any Sim while none is selected) enters our burst wait and can
+  leave with a crowd of NPCs before the 15 sim-minute pacing ends: no teleport, the door's exit slots still pace it. Not changed (not asked).
+
+**Static review (elevator row):** diff read against `d3651a943`: one argument changed (`CpScope(a)` -> `!IsPlayerSim(a)`), two comment
+lines, four mutant markers, two header comment sentences; no switch, counter, hook class or method added, removed or renamed; nothing
+written to a save. `cscdiff` 0 head-only errors. Self-test: `tools/selftest/crowdport/run.ts` source pin 2 -> 4 checks (`CpElevatorLine`
+asks neither `CpScope` nor `HouseholdExempt`; its only `Elevator` call passes `!IsPlayerSim(a)` right before the `kGo` branch); the pin
+fails on the `d3651a943` source (2 FAIL); 51 core checks unchanged. Mutation: 10 markers in the file, 10 killed (4 new). hh-lint full
+tree 138 -> 138 (the site had no lint hit: the skip is the game's, called from its own caller).
