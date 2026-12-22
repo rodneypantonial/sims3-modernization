@@ -193,3 +193,26 @@ miss. Each was first written as a failing case and run against `a9d965e65`: all 
 game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps its signature; `methodSpans` gains `pos`/`close` fields only.
 Self-test: 62 -> 111 assert statements (each blind spot failing first, the guarded shapes still passing, all F4 asserts kept). Mutation:
 96 markers (56 old, 6 retargeted to the new code text, 1 dropped as covered by a new one, 41 new), 96 killed, 0 survived.
+
+**V3: three more unsafe shapes (2026-12-22, same branch, Alienware PR #3 7954082504, tools only, no game run).** All three passed the site at
+`24653607f` (probe: 11 unsafe cases, 10 reported 0 findings there; `b.Sim.Teleport(p)` was caught only because the receiver read `im`); now
+flagged in `useOf`/`covered`:
+1. **Direct exit.** `if (UfWhy(a) != 0) { if (x) return; } Teleport(a);` counted because any `return` in the guarded block did. Now the guarded
+   branch must itself be `return`/`continue`/`break`/`throw`, or a block holding one as a statement of its own (not inside a nested if/else,
+   block or lambda); otherwise the site must sit inside the guard's own block. Applies to `gated` too (a gated method's exit must be direct).
+2. **Reassignment.** `if (UfWhy(a) != 0) return; a = b; Teleport(a);` passed. Now a plain-identifier guard Sim assigned between the guard call
+   and the site (`a =`, compound `a ??=` etc., `out a`, `ref a`, a new declaration of `a`) fails; `a == b`, `a.Pos = p`, `b = a` and a lambda
+   parameter `a =>` do not count.
+3. **Member-access target.** `if (UfWhy(a) != 0) return; Teleport(b.Sim);` passed (a site with no plain-identifier target passed any guard).
+   Now a member access on a lower-case name (`b.Sim`, `a.Sim`, `this.Actor`, as an argument or receiver chain) never matches a guard on a
+   plain identifier; the site passes only when a plain target equals the guard's Sim, or when it has no target at all (as before). A
+   class-name path (`Vector3.Zero`, `Fixes.Teleport`) is no target. The receiver read now takes the whole chain (it read `im` from `b.Sim.`).
+
+- **Whole tree:** 139 -> 139 (52 site + 86 creep + CrowdPort.cs:280, which commit B below closes); no new hit, no hit gone.
+- **Pre-mortem (V3):** an exit in a nested block that always runs (`{ { return; } }`) is refused (stricter, none in the tree). A `break` or
+  `continue` that leaves an inner loop before a site after that loop still counts as an exit (not one of the three shapes; open). The
+  reassignment test is textual from the guard call to the site, so an assignment in a branch that cannot run before the site also fails
+  (stricter). A site whose only target is a call result (`Teleport(Get(a))`) still passes any guard on the same method (unchanged).
+- **Static review (V3):** diff read against `24653607f` (tools/hh-lint.ts, this paragraph, PLAN line, fix-ledger row, mutation record);
+  `lintHousehold` keeps its signature. Self-test: 28 new asserts (16 flagged, 12 guarded or
+  target-less shapes that still pass). Mutation: 116 markers (96 old, 2 retargeted to the new text, 20 new), 116 killed, 0 survived.

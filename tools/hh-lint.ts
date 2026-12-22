@@ -13,7 +13,8 @@
 //   "hh-lint false hits"): a site word must start at a word or camel-case boundary and not sit in a switch constant; SnapToFloor and the
 //   save timing names are not sites; a listed scope helper (SCOPE_HELPERS) counts as the exemption only where it guards the site (U2,
 //   same doc: a condition before the site in its method, on the same Sim; or the site is a gated same-file method, its definition or a
-//   call of it). Interpolation holes {...} of C# $"..." strings stay code. A helper whose household test a switch skips does not count.
+//   call of it; V3: the guarded branch exits directly or holds the site, the Sim is not reassigned in between, and a member-access
+//   target like b.Sim never matches a guard on a plain identifier). Interpolation holes {...} of C# $"..." strings stay code. A helper whose household test a switch skips does not count.
 //   Creep keeps its kind words on the raw window (comments name the kind); only its exemption token must be code.
 // shortcut: regex scope matching and a brace scan for methods, not a C#/C++ parse; tune the word lists per FAIL round (docs/1024 table).
 import { strict as assert } from 'node:assert';
@@ -109,8 +110,29 @@ import { join, resolve } from 'node:path';
 // mutant: ["U2: expr guard outside its statement", "u.kind === 'expr' && u.stmt[0] <= a && a < u.stmt[1]", "u.kind === 'expr'"]
 // mutant: ["U2: expr guard not accepted", "|| u.kind === 'expr' && u.stmt[0] <= a", "|| false && u.stmt[0] <= a"]
 // mutant: ["U2: call after the site passes", "guards(own).some(u => u.p < a", "guards(own).some(u => true"]
-// mutant: ["U2: other Sim passes", "on.includes(u.arg))", "true)"]
-// mutant: ["U2: receiver not read", "const r = /([a-z_]\\w*)\\s*\\.\\s*$/.exec(text.slice(Math.max(0, a - 80), a)), v = r ? [r[1]] : [];", "const v: string[] = [];"]
+// mutant: ["U2: other Sim passes", "(on.plain.includes(u.arg) ||", "(true ||"]
+// mutant: ["U2: receiver not read", "const all = (r ? [", "const all = (false ? ["]
+// V3 (2026-12-22, Alienware PR #3 7954082504: direct exit, reassignment, member-access targets):
+// mutant: ["V3: any exit in the branch counts", "u.exit = directExit(t, a, b);", "u.exit = /\\b(return|continue|break|throw)\\b/.test(t.slice(a, b + 1));"]
+// mutant: ["V3: a non-block branch always exits", "if (t[a] !== '{') return EXIT.test(t.slice(a, b + 1));", "if (t[a] !== '{') return true;"]
+// mutant: ["V3: exit not at a statement start", "if (start && EXIT.test(", "if (EXIT.test("]
+// mutant: ["V3: nested braces not counted", "if (c === '{') d++;", "if (c === '{') d += 0;"]
+// mutant: ["V3: a closing brace starts no statement", "if (--d === 0) start = true;", "--d;"]
+// mutant: ["V3: a semicolon starts no statement", "else if (c === ';' && d === 0) start = true;", ""]
+// mutant: ["V3: exit word without its boundary", "const EXIT = /^(return|continue|break|throw)\\b/;", "const EXIT = /^(return|continue|break|throw)/;"]
+// mutant: ["V3: throw not an exit", "const EXIT = /^(return|continue|break|throw)", "const EXIT = /^(return|continue|break)"]
+// mutant: ["V3: reassignment not checked", " && !reassigned(u.arg, u.p, a)));", "));"]
+// mutant: ["V3: out/ref not a reassignment", "|\\\\b(out|ref)\\\\s+(\\\\w+\\\\s+)?${v}\\\\b`)", "`)"]
+// mutant: ["V3: compound assignment not seen", "(?:[-+*/%&|^]|<<|>>|\\\\?\\\\?)?=", "="]
+// mutant: ["V3: member write taken as reassignment", "(?<![\\\\w.])${v}", "${v}"]
+// mutant: ["V3: comparison taken as reassignment", "=(?![=>])|", "=|"]
+// mutant: ["V3: lambda arrow taken as reassignment", "=(?![=>])|", "=(?!=)|"]
+// mutant: ["V3: reassignment searched from the method start", "reassigned(u.arg, u.p, a)", "reassigned(u.arg, own.pos, a)"]
+// mutant: ["V3: member targets ignored", "const member = all.filter(x => /^[a-z_]\\w*(\\.\\w+)+$/.test(x));", "const member: string[] = [];"]
+// mutant: ["V3: class-name path is a member target", "/^[a-z_]\\w*(\\.\\w+)+$/", "/^\\w+(\\.\\w+)+$/"]
+// mutant: ["V3: member target alone passes", "|| !on.plain.length && !on.member.length)", "|| !on.plain.length)"]
+// mutant: ["V3: class-name receiver is a target", "(x !== all[0] || !r || /^[a-z_]/.test(x))", "true"]
+// mutant: ["V3: receiver chain cut at a space", "(?<![\\w.])((?:[A-Za-z_]\\w*\\s*\\.\\s*)+)$/", "(?<![\\w.])((?:[A-Za-z_]\\w*\\.)+)$/"]
 // mutant: ["U2: gated callee not followed", "if (call && spans.some(s => s.name === id && s !== own && gated(s))) return true;", ""]
 // mutant: ["U2: ungated callee passes", "&& s !== own && gated(s))) return true;", "&& s !== own)) return true;"]
 // mutant: ["U2: definition not checked", "if (def) return gated(def) ||", "if (def) return true ||"]
@@ -258,6 +280,23 @@ export function scopeHelpers(code: string[], spans: Span[]): string[] {
 // exit = that holds a return/continue/break/throw), 'expr' (operand of ?:, && or || at its statement's top level), 'ret' (the plain value
 // of a return), or '' (a bare statement, an assignment, or an argument of another call: not a guard). arg = the call's first argument.
 type Use = { p: number; kind: string; arg: string; ctrl: number[]; stmt: number[]; exit: boolean };
+// V3 #1 (Alienware PR #3 7954082504): the guarded branch [a, b] exits directly: it is itself a return/continue/break/throw, or a block
+// with one of those as a statement of its own (not inside a nested if/else, loop, lambda or block). `{ if (x) return; }` does not exit.
+const EXIT = /^(return|continue|break|throw)\b/;
+function directExit(t: string, a: number, b: number): boolean {
+  if (t[a] !== '{') return EXIT.test(t.slice(a, b + 1));
+  // shortcut: braces only; a ; inside a for(;;) header is followed by an expression or ), never by an exit keyword
+  for (let k = a + 1, d = 0, start = true; k < b; k++) {
+    const c = t[k];
+    if (/\s/.test(c)) continue;
+    if (start && EXIT.test(t.slice(k, b))) return true;  // start is only set at depth 0
+    start = false;
+    if (c === '{') d++;
+    else if (c === '}') { if (--d === 0) start = true; }
+    else if (c === ';' && d === 0) start = true;
+  }
+  return false;
+}
 function useOf(t: string, p: number, lo: number): Use {
   const opens: number[] = [];
   let i = p - 1;
@@ -277,7 +316,7 @@ function useOf(t: string, p: number, lo: number): Use {
       while (/\s/.test(t[a] ?? '')) a++;
       if (t[a] === '{') { for (let d = 0, k = a; k < t.length; k++) { if (t[k] === '{') d++; else if (t[k] === '}' && --d === 0) { b = k; break; } } }
       else b = stmtEnd(t, a) - 1;
-      u.kind = w[1]; u.ctrl = [a, b]; u.exit = /\b(return|continue|break|throw)\b/.test(t.slice(a, b + 1));
+      u.kind = w[1]; u.ctrl = [a, b]; u.exit = directExit(t, a, b);
       return u;
     }
     if (/[\w\])>]$/.test(before)) return u;  // the argument of another call, an index or a cast: not a guard
@@ -299,12 +338,18 @@ export function lintHousehold(path: string, lines: string[], added: { line: numb
     && spans.some(t => t.name === x && callsOf(t, helpers).some(u => u.kind !== '')))]);
   // a method whose body is gated: a guard in an if that exits, or a returned ?: / && / || (the act sits behind it)
   const gated = (s: Span) => guards(s).some(u => u.kind === 'if' && u.exit || u.kind === 'expr' && /^\s*return\b/.test(text.slice(u.stmt[0], u.stmt[1])));
-  // what the site acts on: a lower-case receiver and the plain identifiers among its call arguments
+  // what the site acts on: a lower-case receiver and the call arguments; plain = plain identifiers, member = member accesses on a
+  // lower-case name (V3 #3: `b.Sim`, `this.Actor`; a class-name path like `Vector3.Zero` is neither)
   const acts = (a: number, b: number, call: boolean) => {
-    const r = /([a-z_]\w*)\s*\.\s*$/.exec(text.slice(Math.max(0, a - 80), a)), v = r ? [r[1]] : [];
-    if (call) v.push(...callArgs(text, text.indexOf('(', b)).map(x => x.replace(/^(out|ref|in)\s+/, '')).filter(x => /^[A-Za-z_]\w*$/.test(x) && !/^(true|false|null)$/.test(x)));
-    return v;
+    const r = /(?<![\w.])((?:[A-Za-z_]\w*\s*\.\s*)+)$/.exec(text.slice(Math.max(0, a - 80), a));
+    const all = (r ? [r[1].replace(/\s+/g, '').replace(/\.$/, '')] : [])
+      .concat(call ? callArgs(text, text.indexOf('(', b)).map(x => x.replace(/^(out|ref|in)\s+/, '').replace(/\s+/g, '')) : []);
+    const plain = all.filter(x => /^[A-Za-z_]\w*$/.test(x) && !/^(true|false|null)$/.test(x) && (x !== all[0] || !r || /^[a-z_]/.test(x)));
+    const member = all.filter(x => /^[a-z_]\w*(\.\w+)+$/.test(x));
+    return { plain, member };
   };
+  // V3 #2: the guarded Sim is assigned between the guard and the site (`a = b;`, `a += ..`, `out a`, `ref a`, a new declaration of a)
+  const reassigned = (v: string, from: number, to: number) => new RegExp(`(?<![\\w.])${v}\\s*(?:[-+*/%&|^]|<<|>>|\\?\\?)?=(?![=>])|\\b(out|ref)\\s+(\\w+\\s+)?${v}\\b`).test(text.slice(from, to));
   const covered = (own: Span, p: number) => {
     let a = p, b = p;
     while (a > 0 && /\w/.test(text[a - 1])) a--;
@@ -317,7 +362,7 @@ export function lintHousehold(path: string, lines: string[], added: { line: numb
     return guards(own).some(u => u.p < a
       && (u.kind === 'if' && (u.exit || u.ctrl[0] <= a && a <= u.ctrl[1]) || u.kind === 'while' && u.ctrl[0] <= a && a <= u.ctrl[1]
         || u.kind === 'expr' && u.stmt[0] <= a && a < u.stmt[1])
-      && (!/^[A-Za-z_]\w*$/.test(u.arg) || !on.length || on.includes(u.arg)));
+      && (!/^[A-Za-z_]\w*$/.test(u.arg) || (on.plain.includes(u.arg) || !on.plain.length && !on.member.length) && !reassigned(u.arg, u.p, a)));
   };
   const byHelper = (at: number, cols: number[]) => {
     if (!text) { text = code.join('\n'); spans = methodSpans(code); helpers = scopeHelpers(code, spans); for (let o = 0, k = 0; k < code.length; o += code[k++].length + 1) offs.push(o); }
@@ -526,6 +571,39 @@ function selfTest(root: string) {
   assert.equal(site(helperFile(UW.replace('if (!cut', 'if (ShortcutOn("x")) return 0;\n    if (!cut'), [], g5)).length, 1, 'U2 #5: switch in the callee before the household test');
   assert.equal(site(helperFile('static bool CpScope(Sim s) { return ShortcutOn("crowdporthh") || !IsPlayerSim(s); }', [], IN('if (!CpScope(s)) return 0;', 'Teleport(s);'))).length, 1, 'U2 #5: CpScope (crowdporthh shape) does not exempt');
   assert.ok(!('CpScope' in SCOPE_HELPERS), 'U2 #5: CpScope stays off the list while its switch skips the household test');
+  // V3 (Alienware PR #3 7954082504): three unsafe shapes passed the site at 24653607f (each probe case below reported 0 there); now flagged
+  const g = (...b: string[]) => site(helperFile(CP, [], IN('if (UfWhy(s) != 0) return 0;', ...b))).length;
+  // #1 the guarded branch must exit directly (be the exit, or hold it as a statement of its own), or hold the site
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { if (x) return 0; }', 'Teleport(s);'))).length, 1, 'V3 #1: exit only inside a nested if');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { if (x) Log(s); else return 0; }', 'Teleport(s);'))).length, 1, 'V3 #1: exit only in a nested else');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { Run(() => { return; }); }', 'Teleport(s);'))).length, 1, 'V3 #1: exit only inside a lambda');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { if (x) { Log(s); return 0; } }', 'Teleport(s);'))).length, 1, 'V3 #1: exit only inside a nested block');
+  assert.equal(site(helperFile(CP, [], ['static bool UfTeleport(Sim sim)', '{', '    if (UfWhy(sim) != 0) { if (x) return false; }', '    return Move(sim);', '}'])).length, 1, 'V3 #1: gated definition whose exit is nested');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { Log(s); return 0; }', 'Teleport(s);'))).length, 0, 'V3 #1: block that ends in its own return');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { if (x) Log(s); return 0; }', 'Teleport(s);'))).length, 0, 'V3 #1: return after an inner if');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { if (x) { Log(s); } return 0; }', 'Teleport(s);'))).length, 0, 'V3 #1: return after an inner block');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) throw new X();', 'Teleport(s);'))).length, 0, 'V3 #1: throw');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) { returned = 1; }', 'Teleport(s);'))).length, 1, 'V3 #1: a word that starts with return is no exit');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) breaks++;', 'Teleport(s);'))).length, 1, 'V3 #1: a word that starts with break is no exit');
+  // #2 the guarded Sim must not be assigned between the guard and the site
+  assert.equal(g('s = other;', 'Teleport(s);'), 1, 'V3 #2: reassigned after the guard');
+  assert.equal(g('Pick(out s);', 'Teleport(s);'), 1, 'V3 #2: out argument after the guard');
+  assert.equal(g('Swap(ref s, ref other);', 'Teleport(s);'), 1, 'V3 #2: ref argument after the guard');
+  assert.equal(g('s ??= other;', 'Teleport(s);'), 1, 'V3 #2: compound assignment after the guard');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) == 0)', '{', '    s = other;', '    Teleport(s);', '}'))).length, 1, 'V3 #2: reassigned inside the guarded block');
+  assert.equal(g('bool same = s == other || s != null;', 's.Pos = p;', 'other = s;', 'Run(s => Log(s));', 'Teleport(s);'), 0, 'V3 #2: compared, member set, read, lambda parameter');
+  assert.equal(site(helperFile(CP, [], IN('s = other;', 'if (UfWhy(s) != 0) return 0;', 'Teleport(s);'))).length, 0, 'V3 #2: assigned before the guard');
+  // #3 a member-access target never matches a guard on a plain identifier
+  assert.equal(g('Teleport(other.Sim);'), 1, 'V3 #3: teleport of b.Sim');
+  assert.equal(g('Teleport(s.Sim);'), 1, 'V3 #3: teleport of a member of the guarded Sim');
+  assert.equal(g('other.Sim.Teleport(p);'), 1, 'V3 #3: receiver b.Sim');
+  assert.equal(g('return other . Sim . Teleport(p);'), 1, 'V3 #3: receiver b.Sim after a keyword, spaced');
+  assert.equal(g('Teleport(s, other.Pos);'), 0, 'V3 #3: plain target beside a member argument');
+  assert.equal(g('return s.Teleport(p);'), 0, 'V3 #3: plain receiver after a keyword');
+  assert.equal(g('return s . Teleport(p);'), 0, 'V3 #3: plain receiver, spaced');
+  assert.equal(g('Fixes.Teleport(s);'), 0, 'V3 #3: class-name receiver, plain argument');
+  assert.equal(g('Helper.Teleport();'), 0, 'V3 #3: a class-name receiver is no target');
+  assert.equal(g('Teleport(Vector3.Zero);'), 0, 'V3 #3: a class-name path argument is no target');
   // the real tree: every listed helper still holds the exemption in its own file (a stale list entry fails here)
   for (const [h, f] of Object.entries(SCOPE_HELPERS)) {
     const code = blankCode(readFileSync(join(root, f), 'utf8')).split('\n');
