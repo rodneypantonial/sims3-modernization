@@ -70,6 +70,21 @@ The near rule is asked only after the job's own walk, so each refusal also froze
   RabbitHoleCloud=1 the trigger cannot take such a lot while one is inside. Fix: skip `RkStays` Sims at the facts and the commit and
   `RkHiddenOn` Sims in the pre-check; first prove that a worker who leaves between facts and commit (`RkExit`) stops the job.
 
+## 8b. Route cross for every re-cloud op (2026-12-22, branch bugfix/fold-savematrix-1222, NOT RUN)
+Port of 7689d3859a (gap2-far-away rerun13, HOLLOW: an agent `recloud:` op treated every NPC routing within 250 m as a blocker, cancelled
+13+ pass-by NPCs and ended `lot-limit: queued-take-out ... ms=66611 end=refused`). The fold filtered only the trigger's and the §187 feed op.
+- `RcRouteClear`: `cross = RtCrossOn()`. The trigger's op asks its last check; every other op takes one `RtFeedScan` per call, bound to the
+  op's lot. One scan and one rule: `RtCrossesOp` of 7689d3859a is not ported. The fold's tied-Sim and situation lines are unchanged.
+- Holds as before: a scan that throws, a Sim missing from it, a blind route near the lot, no lot box. Household, selected and unknown-scope
+  routers never reach the filter (`!x.Household`).
+- Static review: the diff only widens the pass-by filter; nobody new is cancelled, faded or moved. Cost: one unsliced `RtScan` per call of
+  such an op (not measured). Switch unchanged (`cloudedrecloudroutecross`).
+- Pre-mortem: an NPC that replans onto the lot after the op passed it meets an out lot (`CaArrive`); a scan of another lot is never used
+  (`sRtFresh.LotId`); a slow scan on a crowded world would show in `scan-us`.
+- Open [inferred from the code]: for a non-trigger op, a tied or situation-kept NPC only near the lot does not hold it even when its route
+  crosses (the fold's keepnear rule).
+- Tests: tools/selftest/recloudtrigger/run.ts, route cross shape checks (the old line fails them); mutants listed there, not run on this branch.
+
 ## 2. Static review
 Diff read against §1: every rule maps to one core line, each with a mutant (25 killed, 0 survived). Household-scope Sims are
 only anchors; no household Sim is touched by the trigger itself.
