@@ -198,18 +198,22 @@ static class UnloadDesimTest
             UnloadDesimCore.SaveAct ok = delegate (ulong id) { ran.Add("ok"); body = true; };
             UnloadDesimCore.SaveAct bad = delegate (ulong id) { ran.Add("bad"); throw new Exception(); };
             UnloadDesimCore.SaveAct reset = home ? ok : null;
+            int asked = 0;
+            UnloadDesimCore.SaveAsk no = delegate { asked++; return false; }, yes = delegate { asked++; return true; };
             string w = home ? " (home)" : " (no home)";
-            Eq(UnloadDesimCore.kHbRepaired, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, false), "hhbodiless: repair works" + w);
-            Eq(UnloadDesimCore.kHbFine, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, true), "hhbodiless: body its Sim" + w);
+            Eq(UnloadDesimCore.kHbRepaired, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, no), "hhbodiless: repair works" + w);
+            Eq(UnloadDesimCore.kHbFine, UnloadDesimCore.HouseholdFix(1, claim, ok, reset, yes), "hhbodiless: body its Sim" + w);
             Eq("ok", string.Join(",", ran.ToArray()), "hhbodiless: no second body" + w);
+            Eq(0, asked, "hhbodiless: the copy is not asked for a Sim that has or gets its body" + w);
             body = false; ran.Clear();
-            Eq(home ? UnloadDesimCore.kHbNeedCopy : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, false), "hhbodiless: repair fails, no copy" + w);
+            Eq(home ? UnloadDesimCore.kHbNeedCopy : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, no), "hhbodiless: repair fails, no copy" + w);
             Eq("bad", string.Join(",", ran.ToArray()), "hhbodiless: no reset before the copy" + w);
             ran.Clear();
-            Eq(home ? UnloadDesimCore.kHbReset : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, true), "hhbodiless: repair fails, copy there" + w);
+            Eq(home ? UnloadDesimCore.kHbReset : UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, claim, bad, reset, yes), "hhbodiless: repair fails, copy there" + w);
             Eq(home ? "bad,ok" : "bad", string.Join(",", ran.ToArray()), "hhbodiless: each step once" + w);
+            Eq(home ? 2 : 0, asked, "hhbodiless: the copy is asked once a failed repair, only with a reset" + w);
         }
-        Eq(UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, id => UnloadDesimCore.kHhMake, id => { }, id => { }, true), "hhbodiless: both fail");
+        Eq(UnloadDesimCore.kHbLost, UnloadDesimCore.HouseholdFix(1, id => UnloadDesimCore.kHhMake, id => { }, id => { }, () => true), "hhbodiless: both fail");
         // a trip or town move is written anyway, with the warning
         Eq(false, UnloadDesimCore.SaveRefuses(true, true), "hhbodiless: a trip keeps saving");
         Eq(true, UnloadDesimCore.HbWarnText("Ann").Contains("Ann") && UnloadDesimCore.HbWarnText("Ann").Contains("saving anyway"), "hhbodiless: the warning names the Sim");

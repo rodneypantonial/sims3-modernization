@@ -182,7 +182,7 @@ namespace Ts3Fixes
         {
             List<ulong> lost = new List<ulong>();
             int waits = 0;
-            bool copied = sHhbGame && CnSureNow() && sCn.CopyIs(sCnName);
+            UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };
             foreach (ulong one in recs.Keys)
             {
                 ulong id = one;

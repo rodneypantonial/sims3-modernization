@@ -301,7 +301,10 @@ namespace Ts3Fixes
         // Repair first. Reset only for one with a home lot (reset == null: no home) and only after the old save is copied.
         // Each step runs once; a step that throws counts as failed. A claim that answers kHhNone has its Sim: nothing is made.
         public const int kHbFine = 0, kHbRepaired = 1, kHbReset = 2, kHbNeedCopy = 3, kHbLost = 4;
-        public static int HouseholdFix(ulong id, SaveRule claim, SaveAct repair, SaveAct reset, bool copied)
+        // copied: asked only when the repair failed and a reset is possible (it lists the save files); a throw there refuses the save
+        // mutant: ["hhbodiless: the save list is read for a repaired Sim","if (a == kHhNone) return kHbRepaired;","if (copied() | a == kHhNone) return kHbRepaired;"]
+        public delegate bool SaveAsk();
+        public static int HouseholdFix(ulong id, SaveRule claim, SaveAct repair, SaveAct reset, SaveAsk copied)
         {
             int a = HbClaim(id, claim);
             if (a == kHhNone) return kHbFine;
@@ -310,7 +313,7 @@ namespace Ts3Fixes
             a = HbClaim(id, claim);
             if (a == kHhNone) return kHbRepaired;
             if (a != kHhMake || reset == null) return kHbLost;
-            if (!copied) return kHbNeedCopy;
+            if (!copied()) return kHbNeedCopy;
             try { reset(id); } catch (System.Exception) { }
             return HbClaim(id, claim) == kHhNone ? kHbReset : kHbLost;
         }

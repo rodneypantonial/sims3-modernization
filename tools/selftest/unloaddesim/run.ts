@@ -116,7 +116,7 @@ const shape: [string, boolean][] = [
     && /static List<ulong> DsHouseholdSave\(bool make, ref string names\)\s*\{\s*Household act = Household\.ActiveHousehold;\s*bool hb = HhbOn\(\);[^\n]*\s*if \(act == null && !hb\) return new List<ulong>\(\);/.test(ds)
     && ds.includes('desimsave: ERROR household member has no Sim in this save sim=')],
   ['hhbodiless: no home means no reset, the reset waits for the copy of a game save, the trip warns, far records are asked too',
-    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('bool copied = sHhbGame && CnSureNow() && sCn.CopyIs(sCnName);') && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
+    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };') && ds.split('CnSureNow()').length === 3 && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
