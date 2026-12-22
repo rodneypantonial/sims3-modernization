@@ -240,6 +240,9 @@ static class HhTest
             Eq(CloudedCore.kOwnNone, CloudedCore.OwnedReason(true, true, true, false, false, true, true), "own reason: a thing on its own owner lot does not hold");
             Eq(CloudedCore.kOwnUnknownOrigin, CloudedCore.OwnLotReason(true), "own reason: on its owner lot, unknown origin holds: unknown origin");
             Eq(CloudedCore.kOwnNone, CloudedCore.OwnLotReason(false), "own reason: on its owner lot, known origin does not hold");
+            Eq(false, CloudedCore.OhStale(3, 3, 0xA, 0xA), "owner answers: same record, same household: kept");
+            Eq(true, CloudedCore.OhStale(3, 3, 0xA, 0xB), "owner answers: switched from household A to B: asked again");
+            Eq(true, CloudedCore.OhStale(3, 4, 0xA, 0xA), "owner answers: record changed: asked again");
             // no relaxing: a reason exactly when OwnedHold holds, for every input
             int differ = 0;
             for (int m = 0; m < 128; m++)

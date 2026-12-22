@@ -184,6 +184,7 @@ namespace Ts3Fixes
         {
             foreach (List<CiUrn> l in sCiUrns.Values) foreach (CiUrn e in l) sCiHeld.Remove(e.Desc.SimDescriptionId);
             sCiUrns.Clear();
+            sCiOut.Clear();   // released career refs name the ending world's Sims and buildings
         }
 
         static readonly FieldInfo sCiGhostAlarm = typeof(Urnstone).GetField("mGhostAlarm", BindingFlags.Instance | BindingFlags.NonPublic);

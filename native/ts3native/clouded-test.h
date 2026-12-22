@@ -1246,7 +1246,20 @@ static void TestClouded() {
                     _snwprintf_s(half, MAX_PATH, _TRUNCATE, L"%s.keep-20261214-201508", sv), t0.wSecond = 8;
                     HANDLE lk = CreateFileW(kn, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // the old save cannot be read: the copy fails
                     assert(lk != INVALID_HANDLE_VALUE && SwKeepCopy(kn, t0) == -1 && GetFileAttributesW(half) == INVALID_FILE_ATTRIBUTES), CloseHandle(lk);  // no half copy left
-                    RemoveTree(sv);
+                    wchar_t part[MAX_PATH];  // what a crash left mid-copy is replaced, and the final name appears only when whole
+                    _snwprintf_s(part, MAX_PATH, _TRUNCATE, L"%s.part", half);
+                    assert(CreateDirectoryW(part, NULL) && SwKeepCopy(kn, t0) == 1);
+                    assert(GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES && GetFileAttributesW(half) != INVALID_FILE_ATTRIBUTES);
+                    RemoveTree(sv), RemoveTree(half);
+                    // a file held inside .part (a scanner): the rename waits for it, and gives up on one that is never let go
+                    wchar_t held[MAX_PATH];
+                    _snwprintf_s(held, MAX_PATH, _TRUNCATE, L"%s\\held", part);
+                    assert(CreateDirectoryW(part, NULL) && ClWriteAll(held, "x", 1));
+                    HANDLE hs = CreateFileW(held, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                    assert(hs != INVALID_HANDLE_VALUE && !SwRename(part, half) && GetFileAttributesW(part) != INVALID_FILE_ATTRIBUTES);
+                    HANDLE th = CreateThread(NULL, 0, [](void* h) -> DWORD { return Sleep(300), CloseHandle((HANDLE)h), 0; }, hs, 0, NULL);
+                    assert(th && SwRename(part, half) && GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES);
+                    WaitForSingleObject(th, INFINITE), CloseHandle(th), RemoveTree(half);
                     ts3native_counters.saveReady = ready0, to = nsrc;
                 }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);

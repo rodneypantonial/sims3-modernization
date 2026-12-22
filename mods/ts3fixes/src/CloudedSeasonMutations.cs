@@ -48,6 +48,7 @@ namespace Ts3Fixes
         // CbWorldLoaded: this world's log starts empty; listeners only while the switch is on
         static void SmWorldLoaded()
         {
+            sSmPend.Clear();   // lot ids repeat across saves of one town: a pending cleanup must not reach the next world's lot
             sSmSeasonT.Clear(); sSmSeasonS.Clear(); sSmSeasonP.Clear(); sSmMeltT.Clear(); sSmMeltA.Clear();
             try { if (sSmSeasonL != null) EventTracker.RemoveListener(sSmSeasonL); if (sSmMeltL != null) EventTracker.RemoveListener(sSmMeltL); } catch (Exception) { }
             sSmSeasonL = sSmMeltL = null;
