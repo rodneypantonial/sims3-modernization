@@ -369,3 +369,16 @@ Agent check to build (mods/ts3agent/src/plugin/Handlers, beside DesimSaveHandler
 - Not read yet: queue format for save and reload (`save_game`, `save_result`, `load_save` exist).
 
 Point 3 (quit between the refused save and the next one), [I] from the same reading, not traced: a queued pet means that save failed to build it, so HhbSave / DsShortSave name it and the save is refused. Nothing is written, so the disk keeps the old save and a quit loses only unsaved play. Exception: travel, move and hold saves write despite it (`DsRefuse(travel || sSgMove || kHold)` returns false). There the pet is written without a body, and whether its far record, stash items and career survive in that file is still unchecked. DsPetTick itself calls only DsRepair.
+
+## Handoff 2026-12-23 (fourth leg: pet_break and the repro queue; no game run)
+
+Done: agent steps `pet_break` / `pet_state` (f9fb386e8b; refusals in PetBreakRules.cs, offline test tools/selftest/petbreak PASS). Queue tools/harness/queues/pet-recreate-1223.json (run with TS3_PROPAGATE=0): pet-recreate-dog-on/off, pet-recreate-cat-on/off, repros of the same ids. Agent ts3agent.package.lostsim-recreate-1222b, fixes ts3fixes.package.lostsim-recreate-1222b (= fixes.lostsim-recreate-1222b), asi/ini cfold1221b-steam167. The queue drops the `save: end result [1-9]` forbid rule, since refused saves are expected.
+
+Unproven (nothing run in game):
+- EA behaviour with empty outfit maps; whether Destroy and Clear leave the pet broken (pet_break throws if not).
+- A refused save shows as save_result "error ... refused the save", and the autopilot closes its dialog.
+- Control arm: `petwait=0` and every save refused.
+- The recorded pet id survives load_save in the same session (agent statics).
+- "Valid outfit" is checked; no-CC parts and same outfit key after reload are not.
+- reflect_get of `Ts3Fixes.Fixes.sDsRe[i]` returns a bare number.
+- Still open from leg 3: gate-check, README switch line, horses.
