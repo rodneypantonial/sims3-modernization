@@ -39,3 +39,12 @@ Causes of a failed rebuild (`DsMake`, DesimSave.cs), each needing its repair, on
 
 ## Left
 Seal (with native build and test), repairs a, b, c, d, their switch, selftests and mutants (incl. the never-run `History` ones), static review, docs/index.md line, selftest-all, gate. Nothing else was run this session.
+
+## Agent 3 (2026-12-22): steps 1-6 built
+- Save stamp: `played: seal|sealis <clock>`, last line of the sidecar; bad, cut or full set loses mark 1 (970d83c5a1). Travel saves are not stamped, so a travelled town counts as incomplete from then on (errs to never remove). [inferred] clock at load equals clock at save.
+- Switch `repairlostsim` (`kRepairLostSim`, OFF): `DesimSave.cs` `DsRepair`, only on attempt 2 after the normal try. Frame `ClearNpcCore.Repair`. Link, outfit, lot-corner spot, reset; one log line per Sim (84cacafce4 .. 57e4fbfffa).
+- Stale body: old Sim disposed before the build, then its private `mSimDescription` cleared by reflection [inferred safe: a second Dispose may throw after skipping the description block]. Needs a static check or game run.
+- Career/school repair: left out, unconfirmed.
+- Passed: ts3fixes build, clearnpc selftest, source shape 31/31, native selftest (step 1).
+- NOT run: all mutants (selftest scope guard denies lane agents; `// mutant:` lines are in ClearNpcCore.cs, for the merger), selftest-all, gate-check, native ASI build and builds.json, registry counters (none added), game.
+- Left: static review entry and pre-mortem in a doc, selftest-all, gate, build registration.
