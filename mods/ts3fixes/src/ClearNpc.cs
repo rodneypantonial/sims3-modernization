@@ -87,14 +87,10 @@ namespace Ts3Fixes
             Relationship.GetRelationships(d);   // read only: must not throw
             string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));
             if (no != null) return no;
-            if (h.LotHome == null && d.TeenOrAbove)
-            {   // EA would dispose the children and pets that stay behind
-                bool other = false, older = false;
-                foreach (SimDescription m in h.AllSimDescriptions)
-                    if (m != d && !(m.TeenOrAbove && sCnLost.Contains(m.SimDescriptionId))) { other = true; older |= m.TeenOrAbove; }   // one that goes in the same clear looks after nobody
-                if (other && !older) return "last teen or older of a homeless household";
-            }
-            return null;
+            List<CN.Member> rest = new List<CN.Member>();
+            foreach (SimDescription m in h.AllSimDescriptions)
+                if (m != d) rest.Add(new CN.Member(m.IsPet, m.TeenOrAbove, !m.IsDead || m.IsPlayableGhost, sCnLost.Contains(m.SimDescriptionId)));
+            return CN.Abandons(h.LotHome == null, h.IsPetHousehold, rest);
         }
 
         // where a rebuild puts it: the home, for a homeless NPC the lot at its last spot (the world lot on a street). null = no spot is known
@@ -114,7 +110,14 @@ namespace Ts3Fixes
         // DsMake, right before EA's Instantiate: does a failure count as a real try?
         static bool CnReal(SimDescription d, Vector3 at)
         {
-            try { return CnHomeIn(d) == null && !CbOut(LotManager.GetLotAtPoint(at)); }
+            try { return CN.RealMake(d.CreatedSim != null, sFi.Building(d.SimDescriptionId), CnHomeIn(d), CbOut(LotManager.GetLotAtPoint(at))); }
+            catch (Exception) { return false; }
+        }
+
+        // does a read that threw count as a real try?
+        static bool CnRealRead(SimDescription d)
+        {
+            try { return CnHomeIn(d) == null; }
             catch (Exception) { return false; }
         }
 
@@ -142,7 +145,7 @@ namespace Ts3Fixes
             {
                 int w;
                 if (DsDecide(d, out w) != UD.kRsUnsure || w != CN.kReadThrew) return;
-                sCn.Tried(id, w, true);
+                sCn.Tried(id, w, CnRealRead(d));
             }
         }
 

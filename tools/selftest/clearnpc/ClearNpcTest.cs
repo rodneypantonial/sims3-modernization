@@ -59,6 +59,26 @@ static class ClearNpcTest
         c = new C(); Save(c, 1, One, C.kReadThrew, 3); c.Copied("A", true, 1, 11); Save(c, 2, One); Is("another failure at the second save", c.Plan(true, true, "A", new string[] { null }), C.kCopy);
         c = new C(); for (int t = 0; t < 3; t++) c.Tried(7, C.kMakeFailed, true); c.Tried(7, C.kReadThrew, true); Is("make tries are no read tries", c.Blocked(7, C.kReadThrew, Npc, Free), "only 1 real tries");
 
+        // a failed make is real only when EA built: no leftover body, no other build of the Sim, home and spot in
+        Is("real make", C.RealMake(false, false, null, false), true); Is("leftover body", C.RealMake(true, false, null, false), false);
+        Is("another build runs", C.RealMake(false, true, null, false), false); Is("home out", C.RealMake(false, false, "home or last spot is out", false), false); Is("spot out", C.RealMake(false, false, null, true), false);
+
+        // who EA would dispose with a homeless household (member: pet, teen or older, alive, lost)
+        C.Member child = new C.Member(false, false, true, false), dog = new C.Member(true, true, true, false), lostDog = new C.Member(true, true, true, true);
+        C.Member adult = new C.Member(false, true, true, false), lostAdult = new C.Member(false, true, true, true), dead = new C.Member(false, true, false, false);
+        Func<C.Member[], bool> free = m => C.Abandons(true, false, m) == null;
+        Is("lost adult, child, adult dog", free(new[] { child, dog }), false);
+        Is("lost adult, lost adult dog: the adult", free(new[] { lostDog }), false); Is("lost adult, lost adult dog: the dog", free(new[] { lostAdult }), true);
+        int pairKills = 0;   // the pair through the check of all, in both orders: no half clear
+        foreach (ulong[] pair in new[] { new ulong[] { 1, 2 }, new ulong[] { 2, 1 } })
+            Is("lost adult and dog: blocked", C.ClearAll(pair, Npc, i => C.Abandons(true, false, new[] { i == 1 ? lostDog : lostAdult }), i => { pairKills++; return true; }) != null, true);
+        Is("lost adult and dog: none killed", pairKills, 0);
+        Is("two lost adults, adult dog", free(new[] { lostAdult, dog }), false);
+        Is("two lost adults: first", free(new[] { lostAdult }), true); Is("two lost adults: second", free(new C.Member[0]), true);
+        Is("lost adult or child, dog alone", free(new[] { dog }), false); Is("two lost adults, child", free(new[] { lostAdult, child }), false);
+        Is("an adult stays", free(new[] { child, dog, adult }), true); Is("only a dead adult stays with the child", free(new[] { dead, child }), false);
+        Is("has a home", C.Abandons(false, false, new[] { child }), null); Is("EA's strays", C.Abandons(true, true, new[] { dog }), null);
+
         // copy first
         c = Failed(3);
         string[] ok = { null }, mixed = { null, "household" };

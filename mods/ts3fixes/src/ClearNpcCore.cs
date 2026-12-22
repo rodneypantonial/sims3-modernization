@@ -69,6 +69,31 @@ namespace Ts3Fixes
         // the giver of an object, a thief, or the father of a pregnancy: the save needs its body. A scan that did not end proves nothing
         public static string Needed(bool scanned, bool needed) { return !scanned ? "scan of the needed Sims incomplete" : needed ? "still needed" : null; }
 
+        // a make that failed proves something only when EA really built: no body left over (EA hands that one back), no other build of the Sim
+        // under way, and its home and the spot in the world. home = CnHomeIn's answer, null = in
+        public static bool RealMake(bool body, bool building, string home, bool spotOut) { return !body && !building && home == null && !spotOut; }
+
+        // alive as EA counts it: not dead, or a playable ghost. lost = goes in the same clear
+        public struct Member
+        {
+            public readonly bool Pet, Teen, Alive, Lost;
+            public Member(bool pet, bool teen, bool alive, bool lost) { Pet = pet; Teen = teen; Alive = alive; Lost = lost; }
+        }
+        // EA's Urnstone.CheckForAbandonedChildren: without a living human teen or older a homeless household is disposed with every child and pet
+        // in it. rest = the household without the one to clear; petPool = EA's household of strays, which it leaves alone. null = nobody goes along
+        public static string Abandons(bool homeless, bool petPool, IEnumerable<Member> rest)
+        {
+            if (!homeless || petPool) return null;
+            bool left = false;
+            foreach (Member m in rest)
+            {
+                bool older = m.Teen && !m.Pet;
+                if (older && m.Alive && !m.Lost) return null;
+                left |= !older;
+            }
+            return left ? "last teen or older of a homeless household" : null;
+        }
+
         // null = this id may be cleared. A household Sim never is: its own answer (repair, reset, then refuse) goes in at "household".
         public string Blocked(ulong id, int why, ScopeFn scope, BlockFn block)
         {
