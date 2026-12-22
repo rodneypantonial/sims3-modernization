@@ -84,7 +84,7 @@ function main() {
       cpSync(out, clone, { recursive: true });
       git(clone, 'add', '-A');
       if (!git(clone, 'status', '--porcelain').trim()) { console.log('export: nothing changed, nothing pushed'); return; }
-      const src = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+      const src = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', windowsHide: true }).trim();
       git(clone, '-c', 'core.autocrlf=false', 'commit', '-q', '-m', `Update from source ${src}\n\nAssisted with AI`);
       git(clone, 'push', '-q', 'origin', 'HEAD');
       console.log('export: pushed ' + git(clone, 'rev-parse', 'HEAD').trim());
