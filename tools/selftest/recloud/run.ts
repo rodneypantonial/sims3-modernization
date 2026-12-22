@@ -24,6 +24,10 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
+  ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
+  ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
+  ['task: a throwing probe passes', 'catch (Exception x) { return "object " + id.ToString("X16") + " script task', 'catch (Exception x) { x.ToString(); if (id == 0) return "object " + id.ToString("X16") + " script task'],
   ['lot-race: limits never hit', 'return usedMs >= limitMs; }', 'return false; }'],
   ['lot-race: no hurry before a limit', 'return usedMs * 2 >= limitMs; }', 'return usedMs >= limitMs; }'],
   ['lot-race: a preload counts as late', 'return !preload && nowUs -', 'return nowUs -'],

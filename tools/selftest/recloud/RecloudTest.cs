@@ -328,6 +328,12 @@ static class RecloudTest
         Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
         Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
+        // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7) == "object 0000000000000007 runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2) == "object 0000000000000002 runs a script task the save would end", "task: a contained threaded object refuses");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false) == null, "task: none threaded passes");
+        string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); });
+        Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
         // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)
         // docs/370 §114 item 1: in-census diff rows in clouded-objdiff.ts ROW shape
         Chk(RecloudCore.DiffRow(0x7D6F001A00D62480UL, "missing", RecloudCore.EffectLine(0xF87500F611A1E000UL, 0x6fdb3ffeUL), "Stereo") == "cloudedborn: objdiff lot=0x7D6F001A00D62480 kind=missing class=<no_script> key=fx:6FDB3FFE id=- pos=- owner=F87500F611A1E000/Stereo", "diff row: effect by owner + instance");
