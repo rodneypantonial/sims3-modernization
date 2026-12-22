@@ -166,6 +166,8 @@ namespace Ts3Fixes
             SimDescription d = r.D;
             Sim c = d.CreatedSim;
             bool hb = HhbOn(), ours = hb ? DsPlayer(d) : d.Household == act;
+            // before the reads that can throw: a throw means lost, and an NPC would get the household's refusal. SaveMake handles it
+            if (hb && !ours && (c == null || c != PlumbBob.SelectedActor)) return UD.kHhNone;
             Lot home = DsHome(d);
             // with hhbodiless a member with no home lot is not skipped: it is repaired or the save says so
             bool skip = hb ? !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home) : DsHhSkip(d, home);

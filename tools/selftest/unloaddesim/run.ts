@@ -115,6 +115,8 @@ const shape: [string, boolean][] = [
     && ds.indexOf('DsHouseholdSave(true, ref names);') > ds.indexOf('Exists(r => DsDoomed(r.D))') && ds.indexOf('DsHouseholdSave(true, ref names);') < ds.indexOf('UD.SaveCount n = UD.SaveMake(')
     && /static List<ulong> DsHouseholdSave\(bool make, ref string names\)\s*\{\s*Household act = Household\.ActiveHousehold;\s*bool hb = HhbOn\(\);[^\n]*\s*if \(act == null && !hb\) return new List<ulong>\(\);/.test(ds)
     && ds.includes('desimsave: ERROR household member has no Sim in this save sim=')],
+  ['hhbodiless: an NPC leaves the household pass before the reads that can throw, only with the switch',
+    /ours = hb \? DsPlayer\(d\) : d\.Household == act;\s*(\/\/[^\n]*\n\s*)?if \(hb && !ours && \(c == null \|\| c != PlumbBob\.SelectedActor\)\) return UD\.kHhNone;\s*Lot home = DsHome\(d\);/.test(ds)],
   ['hhbodiless: no home means no reset, the reset waits for the copy of a game save, the trip warns, far records are asked too',
     ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName); };') && ds.split('CnSureNow()').length === 3 && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
