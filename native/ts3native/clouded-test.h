@@ -1176,7 +1176,7 @@ static void TestClouded() {
                         if (h != INVALID_HANDLE_VALUE) FindClose(h);
                         return n;
                     };
-                    RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));
+                    copies(), RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));   // copies(): leftovers of an aborted run
                     const LONG ready0 = ts3native_counters.saveReady;
                     ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
                     ts3native_counters.saveReady = 1, to = kn, put = "new save";
