@@ -140,10 +140,6 @@ namespace Ts3Fixes
             return true;
         }
 
-        // claims-tied r15 gap: a hold the home wake has no out -> in page-in to wait for counts as "was out" from the start (false =
-        // set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take made while the home was not in.
-        static void UhHomeOutAtHold(ulong id) { sUhHomeOut[id] = false; }
-
         // claims-tied r15 gap: a hold with no out -> in page-in left to wait for counts as "was out" from the start, so the home wake
         // takes it once the home is in (false = set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take
         // made while the home was not in.
