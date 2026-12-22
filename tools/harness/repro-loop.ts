@@ -3,6 +3,7 @@
 // beside (or instead of) its explicit steps. profile-world.ts runs the plain steps first, then the loop body once per arm, the
 // arms list over and over (one pass of the list = one ABBA cycle), and ends the profile window early once the rule holds.
 // - In loop step args the string "$on" becomes true on an "on" firing and false on an "off" one (e.g. a patches switch).
+//   Only there: a plain step has no arm, so "$on" elsewhere is refused (ignoredKeys); write true or false, one set of steps per arm.
 // - Every loop step's note becomes "<note or cmd> <arm> #<firing>" (e.g. "arm off #1", "fire off #1"), the form the
 //   hand-written ABBA repros use; the hitch reports label repro windows by that arm (worst-hitches.ts runContext).
 // - Events: a step with count: {counter: name} adds the rise of that ts3fixes counter (agent `patches`, read just before the
@@ -277,13 +278,18 @@ const COMPARE = ['equals', 'atLeast', 'atMost', 'matches'];
 // mutant: ["a wait key without waitUntil passes", "if (s.waitUntil === undefined) for", "if (false) for"]
 // mutant: ["a one-Sim household passes", "n < 2 || ", ""]
 // mutant: ["a nine-Sim household passes", " || n > 8", ""]
+// mutant: ["an unfilled $on passes", "if (left) out.push", "if (false) out.push"]
 // mutant: ["keys after expectError pass", "s.expectError !== undefined && ", "false && "]
+const unfilledOn = (o: unknown) => /(?<!\\)"\$on(:[^"]*)?"/.exec(JSON.stringify(o))?.[0];
 export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
   const out: string[] = [];
   const keys = (o: any, allowed: string, where: string) => { const known = allowed.split(' '); for (const k of Object.keys(o ?? {})) if (!known.includes(k)) out.push(`${where}: ${k}`); };
   const step = (s: any, run: Runner, where: string) => {
     if (s.probe !== undefined) { keys(s, 'probe max waitS soft note', where); return; }
     keys(s, STEP_KEYS[run], where);
+    // sent as text the agent reads it as false: both arms ran with the switch off (ip-boat-roam-cap 2026-12-22)
+    const left = unfilledOn(run === 'loop' ? { ...s, args: subst(s.args, 'on') } : s);
+    if (left) out.push(`${where}: ${left} is filled in only in loop step args; write the arm's value`);
     if (s.waitUntil === undefined) for (const k of ['minS', 'maxS', 'sameMaxS']) if (s[k] !== undefined) out.push(`${where}: ${k} without waitUntil`);
     if (s.hollow !== undefined && s.mustMatch === undefined && s.cmd !== 'value_check') out.push(`${where}: hollow without mustMatch`);
     if (s.expectError !== undefined && (s.until || s.mustMatch || s.waitUntil || s.waitS)) out.push(`${where}: until / mustMatch / waitUntil / waitS after expectError`);
@@ -306,7 +312,11 @@ export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
   (e.steps ?? []).forEach((s: any, i: number) => step(s, runner, `step ${i} ${s.cmd ?? 'probe'}`));
   if (runner === 'prof') (e.loop?.steps ?? []).forEach((s: any, i: number) => step(s, 'loop', `loop step ${i} ${s.cmd}`));
   else if (e.loop) out.push('loop: only profile-world.ts runs it');
-  (e.cleanup ?? []).forEach((c: any, i: number) => keys(c, CLEANUP_KEYS[runner]!, `cleanup ${i} ${c.cmd}`));
+  (e.cleanup ?? []).forEach((c: any, i: number) => {
+    keys(c, CLEANUP_KEYS[runner]!, `cleanup ${i} ${c.cmd}`);
+    const left = unfilledOn(c);
+    if (left) out.push(`cleanup ${i} ${c.cmd}: ${left} is filled in only in loop step args; write the value`);
+  });
   return out;
 }
 
@@ -916,6 +926,17 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
     assert.match(ig({ cmd: 'a', waitUntil: { simMinutes: 4 } })[0], /maxS/);
     const lp = { loop: { steps: [{ cmd: 'f', count: {} }] }, cleanup: [{ cmd: 'c', until: {} }] };
     assert.deepEqual(ignoredKeys(lp, 'prof'), ['cleanup 0 c: until']); assert.equal(ignoredKeys(lp, 'repro')[0], 'loop: only profile-world.ts runs it');
+    // "$on" outside loop step args reaches the game as text; other "$" texts (regexes, prose) are meant
+    for (const run of ['repro', 'prof'] as const) {
+      assert.match(ig({ cmd: 'patches', args: { a: '$on' } }, run)[0], /^step 0 patches: "\$on" is filled in only in loop step args/);
+      assert.equal(ig({ cmd: 'x', args: { n: [{ h: '$on:2:1' }] } }, run).length, 1);
+      assert.equal(ig({ cmd: 'x', until: { cmd: 'patches', args: { a: '$on' }, all: [] } }, run).length, 1);
+      assert.deepEqual(ig({ cmd: 'x', args: { a: true, re: 'problems=0( |$)', t: 'say "$on"' }, mustMatch: '^on$' }, run), []);
+      assert.equal(ignoredKeys({ steps: [], cleanup: [{ cmd: 'patches', args: { a: '$on' } }] }, run).length, 1);
+    }
+    const lo = (s: any) => ignoredKeys({ loop: { steps: [s] } }, 'prof');
+    assert.deepEqual(lo({ cmd: 'patches', args: { a: '$on', b: '$on:2:1' } }), []);
+    assert.equal(lo({ cmd: 'x', args: { a: '$on:2' } }).length, 1); assert.equal(lo({ cmd: 'x', until: { cmd: 'y', args: { a: '$on' }, all: [] } }).length, 1);
     assert.deepEqual(showKeys({ ab: 1, c: 2 }, 'a'), { ab: 1 });
     const { readFileSync: rd } = await import('node:fs');
     for (const f of ['repro.ts', 'profile-world.ts', 'queue.ts']) assert.match(rd(new URL('./' + f, import.meta.url), 'utf8'), /ignoredKeys\((e|r|reproEntry), /, `${f} checks the step keys`);
@@ -945,6 +966,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(badSpeed({ steps: [{ cmd: 'set_speed', args: { speed: 'fastest' } }] }), 1);
   assert.equal(badSpeed({ loop: { steps: [{ cmd: 'set_speed', args: { speed: 'ultra' } }] } }), 0);
   for (const e of repros) assert.equal(badSpeed(e), 0, `${e.id}: set_speed speed must be pause, normal, fast, ultra or skip`);
+  for (const e of repros) assert.deepEqual(ignoredKeys(e, 'prof').filter(x => x.includes('$on')), [], `${e.id}: "$on" outside loop step args`);
   let adaptive = 0;
   for (const e of repros) {
     for (const s of e.steps ?? []) if (s.waitUntil) { checkStep(s); adaptive++; }

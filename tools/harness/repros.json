@@ -1220,9 +1220,84 @@
       {
         "cmd": "patches",
         "args": {
-          "castfill": "$on"
+          "castfill": false
         },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"castfill\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "cas",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "cas",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "buy",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cas_state",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
         "waitS": 1
+      },
+      {
+        "cmd": "buy_close",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "castfill": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"castfill\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "cas_open",
@@ -1294,7 +1369,25 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "cas_state cast_bench rows (CAS twice, Buy once): open / category steps with fill_ms, frames and tiles; the same tiles per category on and off. On: frames well under tiles (several tiles per frame), fill_ms well under the off run's; patches castfill_fills > 0, castfill_names_skipped = castfill_tiles minus saved colours. Pattern and colour steps (applied_ms, done_ms, max_frame_ms) about the same on and off. Check by eye: same tiles, thumbnails and order in the bin, the worn pattern selected after a fill. No script errors."
+    "expect": "cas_state cast_bench rows (CAS twice, Buy once): open / category steps with fill_ms, frames and tiles; the same tiles per category on and off. On: frames well under tiles (several tiles per frame), fill_ms well under the off run's; patches castfill_fills > 0, castfill_names_skipped = castfill_tiles minus saved colours. Pattern and colour steps (applied_ms, done_ms, max_frame_ms) about the same on and off. Check by eye: same tiles, thumbnails and order in the bin, the worn pattern selected after a fill. No script errors.",
+    "regexCases": {
+      "^(?=[^]*\"castfill\":false)": {
+        "match": [
+          "{\"castfill\":false}"
+        ],
+        "noMatch": [
+          "{\"castfill\":true}"
+        ]
+      },
+      "^(?=[^]*\"castfill\":true)": {
+        "match": [
+          "{\"castfill\":true}"
+        ],
+        "noMatch": [
+          "{\"castfill\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "cast-quick",
@@ -1306,10 +1399,12 @@
         "cmd": "patches",
         "args": {
           "castfill": true,
-          "castquick": "$on",
-          "castcolornow": "$on"
+          "castquick": false,
+          "castcolornow": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"castquick\":false)(?=[^]*\"castcolornow\":false)",
+        "note": "off arm: switch off, read back"
       },
       {
         "cmd": "cas_open",
@@ -1371,9 +1466,91 @@
         "waitS": 1,
         "args": {
           "castfill": true,
-          "castquick": "$on",
-          "castcolornow": "$on"
-        }
+          "castquick": false,
+          "castcolornow": false
+        },
+        "mustMatch": "^(?=[^]*\"castquick\":false)(?=[^]*\"castcolornow\":false)"
+      },
+      {
+        "cmd": "buy_close",
+        "args": {},
+        "waitS": 10
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "castfill": true,
+          "castquick": true,
+          "castcolornow": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"castquick\":true)(?=[^]*\"castcolornow\":true)",
+        "note": "on arm: switch on, read back"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {},
+        "waitS": 30
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 10
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "cas",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "cas",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20
+      },
+      {
+        "cmd": "buy_open",
+        "args": {},
+        "waitS": 15
+      },
+      {
+        "cmd": "cast_bench",
+        "args": {
+          "where": "buy",
+          "cats": 4,
+          "clicks": 4,
+          "colors": 3
+        },
+        "waitS": 120
+      },
+      {
+        "cmd": "cas_state",
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "args": {
+          "castfill": true,
+          "castquick": true,
+          "castcolornow": true
+        },
+        "mustMatch": "^(?=[^]*\"castquick\":true)(?=[^]*\"castcolornow\":true)"
       },
       {
         "cmd": "buy_close",
@@ -1386,7 +1563,25 @@
       "sims": [],
       "minutes": 1
     },
-    "expect": "cas_state cast_bench rows: category steps with fill_ms, frames and tiles; the same tiles per category on and off. On: fill_ms and frames about 30-45 % under the off run's; colour steps applied_ms near 0 instead of ~190-200; patches castquick_fills > 0, castcolornow_applied > 0. Pattern clicks apply as off. No script errors."
+    "expect": "cas_state cast_bench rows: category steps with fill_ms, frames and tiles; the same tiles per category on and off. On: fill_ms and frames about 30-45 % under the off run's; colour steps applied_ms near 0 instead of ~190-200; patches castquick_fills > 0, castcolornow_applied > 0. Pattern clicks apply as off. No script errors.",
+    "regexCases": {
+      "^(?=[^]*\"castquick\":false)(?=[^]*\"castcolornow\":false)": {
+        "match": [
+          "{\"castquick\":false,\"castcolornow\":false}"
+        ],
+        "noMatch": [
+          "{\"castquick\":true,\"castcolornow\":true}"
+        ]
+      },
+      "^(?=[^]*\"castquick\":true)(?=[^]*\"castcolornow\":true)": {
+        "match": [
+          "{\"castquick\":true,\"castcolornow\":true}"
+        ],
+        "noMatch": [
+          "{\"castquick\":false,\"castcolornow\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "bp-apartment-gohome",
@@ -70657,9 +70852,38 @@
       {
         "cmd": "patches",
         "args": {
-          "boattaximemo": "$on"
+          "boattaximemo": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"boattaximemo\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "boat_nopath_repro",
+        "args": {
+          "start": true,
+          "sims": 2,
+          "pet": true,
+          "tries": 4
+        },
+        "waitS": 60,
+        "note": "teleport, seat, 4 plans per rider"
+      },
+      {
+        "cmd": "boat_nopath_repro",
+        "args": {
+          "result": true
+        },
+        "note": "per rider: plan results + ms; counters 1264-1269"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "boattaximemo": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"boattaximemo\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "boat_nopath_repro",
@@ -70694,7 +70918,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"boattaximemo\":false)": {
+        "match": [
+          "{\"boattaximemo\":false}"
+        ],
+        "noMatch": [
+          "{\"boattaximemo\":true}"
+        ]
+      },
+      "^(?=[^]*\"boattaximemo\":true)": {
+        "match": [
+          "{\"boattaximemo\":true}"
+        ],
+        "noMatch": [
+          "{\"boattaximemo\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "ip-bridge-height-load",
@@ -119515,9 +119757,39 @@
       {
         "cmd": "patches",
         "args": {
-          "houseboatlegmemo": "$on"
+          "houseboatlegmemo": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"houseboatlegmemo\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "houseboat_leg_repro",
+        "args": {
+          "start": true,
+          "sims": 2,
+          "tries": 4,
+          "mode": "undock",
+          "undock": true
+        },
+        "waitS": 150,
+        "note": "probe spots, then 4 plans home per Sim"
+      },
+      {
+        "cmd": "houseboat_leg_repro",
+        "args": {
+          "result": true
+        },
+        "note": "per Sim: probes, per try kind/result/ms, legs seen, counter deltas 1378-1381"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "houseboatlegmemo": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"houseboatlegmemo\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "houseboat_leg_repro",
@@ -119553,7 +119825,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"houseboatlegmemo\":false)": {
+        "match": [
+          "{\"houseboatlegmemo\":false}"
+        ],
+        "noMatch": [
+          "{\"houseboatlegmemo\":true}"
+        ]
+      },
+      "^(?=[^]*\"houseboatlegmemo\":true)": {
+        "match": [
+          "{\"houseboatlegmemo\":true}"
+        ],
+        "noMatch": [
+          "{\"houseboatlegmemo\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "ip-houseboat-gangway-rescue",
@@ -119565,10 +119855,41 @@
       {
         "cmd": "patches",
         "args": {
-          "houseboatlegmemo": "$on",
-          "houseboatgangwayrescue": "$on"
+          "houseboatlegmemo": false,
+          "houseboatgangwayrescue": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"houseboatlegmemo\":false)(?=[^]*\"houseboatgangwayrescue\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "houseboat_leg_repro",
+        "args": {
+          "start": true,
+          "mode": "docked",
+          "sims": 2,
+          "waitS": 150,
+          "shortcutsOff": true
+        },
+        "waitS": 170,
+        "note": "teleport to a far coast, MakeSimGoHome, watch the boat trip home 150 s"
+      },
+      {
+        "cmd": "houseboat_leg_repro",
+        "args": {
+          "result": true
+        },
+        "note": "per Sim: boat, get_out + get_out_gangway_m, first_gangway_leg (result, ms, Sim position), rescued, reached_home, plans seen; counter deltas 1378-1381 and 1382-1391"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "houseboatlegmemo": true,
+          "houseboatgangwayrescue": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"houseboatlegmemo\":true)(?=[^]*\"houseboatgangwayrescue\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "houseboat_leg_repro",
@@ -119604,7 +119925,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"houseboatlegmemo\":false)(?=[^]*\"houseboatgangwayrescue\":false)": {
+        "match": [
+          "{\"houseboatlegmemo\":false,\"houseboatgangwayrescue\":false}"
+        ],
+        "noMatch": [
+          "{\"houseboatlegmemo\":true,\"houseboatgangwayrescue\":true}"
+        ]
+      },
+      "^(?=[^]*\"houseboatlegmemo\":true)(?=[^]*\"houseboatgangwayrescue\":true)": {
+        "match": [
+          "{\"houseboatlegmemo\":true,\"houseboatgangwayrescue\":true}"
+        ],
+        "noMatch": [
+          "{\"houseboatlegmemo\":false,\"houseboatgangwayrescue\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "ip-boat-roam-cap",
@@ -119616,9 +119955,37 @@
       {
         "cmd": "patches",
         "args": {
-          "boatroamcap": "$on"
+          "boatroamcap": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"boatroamcap\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "boat_roam_repro",
+        "args": {
+          "start": true,
+          "sims": 1,
+          "seconds": 300
+        },
+        "waitS": 320,
+        "note": "board, then BoatAround while idle at the helm for 300 s"
+      },
+      {
+        "cmd": "boat_roam_repro",
+        "args": {
+          "result": true
+        },
+        "note": "per Sim: BoatAround runs (roams), ReturnToShore runs, ashore; counter deltas 1392-1399"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "boatroamcap": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"boatroamcap\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "boat_roam_repro",
@@ -119652,7 +120019,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"boatroamcap\":false)": {
+        "match": [
+          "{\"boatroamcap\":false}"
+        ],
+        "noMatch": [
+          "{\"boatroamcap\":true}"
+        ]
+      },
+      "^(?=[^]*\"boatroamcap\":true)": {
+        "match": [
+          "{\"boatroamcap\":true}"
+        ],
+        "noMatch": [
+          "{\"boatroamcap\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "pie-menu-cost",
@@ -126688,9 +127073,44 @@
         "cmd": "patches",
         "args": {
           "routecauselog": true,
-          "petarrivepoint": "$on"
+          "petarrivepoint": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petarrivepoint\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "mode": "arrive",
+          "start": true,
+          "seconds": 180
+        },
+        "waitS": 215,
+        "note": "setup (teleport, up to 30 s), then EA's GoHome and 180 s"
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "result": true
+        },
+        "note": "before / after lot cache, counter deltas"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "routecauselog": true,
+          "petarrivepoint": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petarrivepoint\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "set_speed",
@@ -126730,7 +127150,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"petarrivepoint\":false)": {
+        "match": [
+          "{\"petarrivepoint\":false}"
+        ],
+        "noMatch": [
+          "{\"petarrivepoint\":true}"
+        ]
+      },
+      "^(?=[^]*\"petarrivepoint\":true)": {
+        "match": [
+          "{\"petarrivepoint\":true}"
+        ],
+        "noMatch": [
+          "{\"petarrivepoint\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "pet-stray-leave",
@@ -126742,9 +127180,60 @@
       {
         "cmd": "patches",
         "args": {
-          "strayleave": "$on"
+          "strayleave": false
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"strayleave\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "reflect_set",
+        "args": {
+          "path": "Ts3Fixes.Instantiator.kStrayLeaveHours",
+          "value": 1
         },
         "waitS": 1
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "mode": "stray",
+          "start": true,
+          "seconds": 420
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 420,
+        "note": "about 3 sim-hours: two or more StrayPetHelper alarms"
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "result": true
+        },
+        "note": "left, stray_buff, counter deltas 4174-4177"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1,
+        "note": "back to normal speed before the on arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "strayleave": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"strayleave\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "reflect_set",
@@ -126806,7 +127295,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"strayleave\":false)": {
+        "match": [
+          "{\"strayleave\":false}"
+        ],
+        "noMatch": [
+          "{\"strayleave\":true}"
+        ]
+      },
+      "^(?=[^]*\"strayleave\":true)": {
+        "match": [
+          "{\"strayleave\":true}"
+        ],
+        "noMatch": [
+          "{\"strayleave\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "pet-long-visit",
@@ -126818,9 +127325,42 @@
       {
         "cmd": "patches",
         "args": {
-          "petlongvisit": "$on"
+          "petlongvisit": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petlongvisit\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "mode": "visit",
+          "start": true,
+          "seconds": 180
+        },
+        "waitS": 215
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "result": true
+        },
+        "note": "push_dist_m, jumped_s, reached_s, counter deltas 4179-4180"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petlongvisit": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petlongvisit\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "set_speed",
@@ -126859,7 +127399,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"petlongvisit\":false)": {
+        "match": [
+          "{\"petlongvisit\":false}"
+        ],
+        "noMatch": [
+          "{\"petlongvisit\":true}"
+        ]
+      },
+      "^(?=[^]*\"petlongvisit\":true)": {
+        "match": [
+          "{\"petlongvisit\":true}"
+        ],
+        "noMatch": [
+          "{\"petlongvisit\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "pet-long-home",
@@ -126871,9 +127429,42 @@
       {
         "cmd": "patches",
         "args": {
-          "petlonghome": "$on"
+          "petlonghome": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petlonghome\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "mode": "home",
+          "start": true,
+          "seconds": 180
+        },
+        "waitS": 215
+      },
+      {
+        "cmd": "pet_repro",
+        "args": {
+          "result": true
+        },
+        "note": "push_dist_m, jumped_s, reached_s, petlonghome_placed_4622"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "petlonghome": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"petlonghome\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "set_speed",
@@ -126912,7 +127503,25 @@
           "enabled": true
         }
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"petlonghome\":false)": {
+        "match": [
+          "{\"petlonghome\":false}"
+        ],
+        "noMatch": [
+          "{\"petlonghome\":true}"
+        ]
+      },
+      "^(?=[^]*\"petlonghome\":true)": {
+        "match": [
+          "{\"petlonghome\":true}"
+        ],
+        "noMatch": [
+          "{\"petlonghome\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "ip-workerhold-storm",
@@ -167768,12 +168377,13 @@
       {
         "cmd": "patches",
         "args": {
-          "castintreset": "$on",
-          "casdefaultskin": "$on",
-          "optionsnoopapply": "$on"
+          "castintreset": false,
+          "casdefaultskin": false,
+          "optionsnoopapply": false
         },
         "waitS": 1,
-        "note": "off arm: EA's behaviour, the probe records where a stale index sits; on arm: the unconfirmed candidate clears it"
+        "note": "off arm: switch off, read back",
+        "mustMatch": "^(?=[^]*\"castintreset\":false)(?=[^]*\"casdefaultskin\":false)(?=[^]*\"optionsnoopapply\":false)"
       },
       {
         "cmd": "cas_open",
@@ -167801,7 +168411,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-open-swimwear"
+          "name": "cas-skin-open-swimwear-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167822,7 +168432,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-clothing-tab"
+          "name": "cas-skin-clothing-tab-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167843,7 +168453,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-body"
+          "name": "cas-skin-body-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167864,7 +168474,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-swimwear"
+          "name": "cas-skin-swimwear-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167885,7 +168495,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-everyday"
+          "name": "cas-skin-everyday-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167906,7 +168516,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-basics"
+          "name": "cas-skin-basics-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167927,7 +168537,7 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-hair"
+          "name": "cas-skin-hair-off"
         },
         "waitS": 2,
         "optional": true,
@@ -167949,7 +168559,217 @@
       {
         "cmd": "screenshot",
         "args": {
-          "name": "cas-skin-after-applyoptions"
+          "name": "cas-skin-after-applyoptions-off"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "castintreset_cleared, casdefaultskin_loads / _changed read back"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "castintreset": true,
+          "casdefaultskin": true,
+          "optionsnoopapply": true
+        },
+        "waitS": 1,
+        "note": "on arm: switch on, read back",
+        "mustMatch": "^(?=[^]*\"castintreset\":true)(?=[^]*\"casdefaultskin\":true)(?=[^]*\"optionsnoopapply\":true)"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "swimwear"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        },
+        "note": "CAS on the active Sim in swimwear"
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: open-swimwear"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-open-swimwear-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "tops"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: clothing-tab"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-clothing-tab-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "body"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: body"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-body-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "swimwear"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: swimwear"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-swimwear-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: everyday"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-everyday-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "basics"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: basics"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-basics-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "hair"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: hair"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-hair-on"
+        },
+        "waitS": 2,
+        "optional": true,
+        "note": "game screenshot (key C, full game resolution). spectacle -b -n -f -o is not possible: the harness has no shell step"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Sims3.UI.UIManager.ApplyOptions"
+        },
+        "waitS": 3,
+        "note": "player lead (Options menu in CAS, then exit): EA's native options re-apply, as OptionsDialog OK runs it; a lighter torso right after confirms the native re-apply as the trigger"
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1,
+        "note": "probe: after-applyoptions"
+      },
+      {
+        "cmd": "screenshot",
+        "args": {
+          "name": "cas-skin-after-applyoptions-on"
         },
         "waitS": 2,
         "optional": true,
@@ -167985,7 +168805,25 @@
       "castintreset",
       "casdefaultskin",
       "optionsnoopapply"
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"castintreset\":false)(?=[^]*\"casdefaultskin\":false)(?=[^]*\"optionsnoopapply\":false)": {
+        "match": [
+          "{\"castintreset\":false,\"casdefaultskin\":false,\"optionsnoopapply\":false}"
+        ],
+        "noMatch": [
+          "{\"castintreset\":true,\"casdefaultskin\":true,\"optionsnoopapply\":true}"
+        ]
+      },
+      "^(?=[^]*\"castintreset\":true)(?=[^]*\"casdefaultskin\":true)(?=[^]*\"optionsnoopapply\":true)": {
+        "match": [
+          "{\"castintreset\":true,\"casdefaultskin\":true,\"optionsnoopapply\":true}"
+        ],
+        "noMatch": [
+          "{\"castintreset\":false,\"casdefaultskin\":false,\"optionsnoopapply\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "cas-propagate",
@@ -167997,11 +168835,89 @@
       {
         "cmd": "patches",
         "args": {
-          "caspropagateoutfits": "$on",
-          "caspropagateextra": "$on",
-          "casoccultlog": "$on"
+          "caspropagateoutfits": false,
+          "caspropagateextra": false,
+          "casoccultlog": false
         },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"caspropagateoutfits\":false)(?=[^]*\"caspropagateextra\":false)(?=[^]*\"casoccultlog\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "cas_open",
+        "args": {
+          "outfit": "everyday"
+        },
+        "waitS": 30,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "cas_ready",
+              "equals": true
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "swimwear"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
         "waitS": 1
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "formal"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_category",
+        "args": {
+          "category": "everyday"
+        },
+        "waitS": 15
+      },
+      {
+        "cmd": "cas_skin_probe",
+        "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "waitS": 1,
+        "note": "caspropagateoutfits_* / caspropagateextra_* / casoccultlog_* counters"
+      },
+      {
+        "cmd": "cas_close",
+        "waitS": 20,
+        "until": {
+          "cmd": "cas_state",
+          "all": [
+            {
+              "path": "state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "maxS": 180
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "caspropagateoutfits": true,
+          "caspropagateextra": true,
+          "casoccultlog": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"caspropagateoutfits\":true)(?=[^]*\"caspropagateextra\":true)(?=[^]*\"casoccultlog\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "cas_open",
@@ -168079,7 +168995,25 @@
       "caspropagateoutfits",
       "caspropagateextra",
       "casoccultlog"
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"caspropagateoutfits\":false)(?=[^]*\"caspropagateextra\":false)(?=[^]*\"casoccultlog\":false)": {
+        "match": [
+          "{\"caspropagateoutfits\":false,\"caspropagateextra\":false,\"casoccultlog\":false}"
+        ],
+        "noMatch": [
+          "{\"caspropagateoutfits\":true,\"caspropagateextra\":true,\"casoccultlog\":true}"
+        ]
+      },
+      "^(?=[^]*\"caspropagateoutfits\":true)(?=[^]*\"caspropagateextra\":true)(?=[^]*\"casoccultlog\":true)": {
+        "match": [
+          "{\"caspropagateoutfits\":true,\"caspropagateextra\":true,\"casoccultlog\":true}"
+        ],
+        "noMatch": [
+          "{\"caspropagateoutfits\":false,\"caspropagateextra\":false,\"casoccultlog\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "elevatorlightrig-check",
@@ -168420,9 +169354,46 @@
       {
         "cmd": "patches",
         "args": {
-          "dishpilecap": "$on"
+          "dishpilecap": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"dishpilecap\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "dish_census",
+        "args": {
+          "top": 8
+        },
+        "note": "per-lot dishes, nightly_cleanup verdict, history"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "a few sim-hours: hourly passes"
+      },
+      {
+        "cmd": "dish_census",
+        "args": {
+          "top": 8
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "counters 4130-4139"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "dishpilecap": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"dishpilecap\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "dish_census",
@@ -168451,7 +169422,25 @@
         "note": "counters 4130-4139"
       }
     ],
-    "expect": "OFF: dishpilecap_removed 0, the biggest pile is the active home (nightly_cleanup 'skipped: active Sim's home'), other lots <= cap after a 3 AM; ON: same on the home lot (never touched), lots over the cap elsewhere drop to the cap when unseen"
+    "expect": "OFF: dishpilecap_removed 0, the biggest pile is the active home (nightly_cleanup 'skipped: active Sim's home'), other lots <= cap after a 3 AM; ON: same on the home lot (never touched), lots over the cap elsewhere drop to the cap when unseen",
+    "regexCases": {
+      "^(?=[^]*\"dishpilecap\":false)": {
+        "match": [
+          "{\"dishpilecap\":false}"
+        ],
+        "noMatch": [
+          "{\"dishpilecap\":true}"
+        ]
+      },
+      "^(?=[^]*\"dishpilecap\":true)": {
+        "match": [
+          "{\"dishpilecap\":true}"
+        ],
+        "noMatch": [
+          "{\"dishpilecap\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "owelevidle-check",
@@ -168550,18 +169539,51 @@
       {
         "cmd": "patches",
         "args": {
-          "perfjobmissedlistener": "$on",
-          "socialunlinkend": "$on",
-          "objfailmemo": "$on",
-          "paparazzicooldown": "$on",
-          "shuffleboardnpccap": "$on",
-          "picnicexit": "$on",
-          "poolfailmemo": "$on",
-          "trashoutsidefallback": "$on",
-          "npcstallend": "$on",
-          "streetparkinglisten": "$on"
+          "perfjobmissedlistener": false,
+          "socialunlinkend": false,
+          "objfailmemo": false,
+          "paparazzicooldown": false,
+          "shuffleboardnpccap": false,
+          "picnicexit": false,
+          "poolfailmemo": false,
+          "trashoutsidefallback": false,
+          "npcstallend": false,
+          "streetparkinglisten": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"perfjobmissedlistener\":false)(?=[^]*\"socialunlinkend\":false)(?=[^]*\"objfailmemo\":false)(?=[^]*\"paparazzicooldown\":false)(?=[^]*\"shuffleboardnpccap\":false)(?=[^]*\"picnicexit\":false)(?=[^]*\"poolfailmemo\":false)(?=[^]*\"trashoutsidefallback\":false)(?=[^]*\"npcstallend\":false)(?=[^]*\"streetparkinglisten\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "about 10 min of natural NPC traffic"
+      },
+      {
+        "cmd": "leak_census",
+        "args": {},
+        "note": "fix_counters per switch"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "perfjobmissedlistener": true,
+          "socialunlinkend": true,
+          "objfailmemo": true,
+          "paparazzicooldown": true,
+          "shuffleboardnpccap": true,
+          "picnicexit": true,
+          "poolfailmemo": true,
+          "trashoutsidefallback": true,
+          "npcstallend": true,
+          "streetparkinglisten": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"perfjobmissedlistener\":true)(?=[^]*\"socialunlinkend\":true)(?=[^]*\"objfailmemo\":true)(?=[^]*\"paparazzicooldown\":true)(?=[^]*\"shuffleboardnpccap\":true)(?=[^]*\"picnicexit\":true)(?=[^]*\"poolfailmemo\":true)(?=[^]*\"trashoutsidefallback\":true)(?=[^]*\"npcstallend\":true)(?=[^]*\"streetparkinglisten\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "set_speed",
@@ -168577,7 +169599,25 @@
         "note": "fix_counters per switch"
       }
     ],
-    "expect": "each switch's fix_counters rise only in the ON arm where its case occurs in natural traffic; no new exceptions, no crash, no new hitches >= 300 ms from the switches"
+    "expect": "each switch's fix_counters rise only in the ON arm where its case occurs in natural traffic; no new exceptions, no crash, no new hitches >= 300 ms from the switches",
+    "regexCases": {
+      "^(?=[^]*\"perfjobmissedlistener\":false)(?=[^]*\"socialunlinkend\":false)(?=[^]*\"objfailmemo\":false)(?=[^]*\"paparazzicooldown\":false)(?=[^]*\"shuffleboardnpccap\":false)(?=[^]*\"picnicexit\":false)(?=[^]*\"poolfailmemo\":false)(?=[^]*\"trashoutsidefallback\":false)(?=[^]*\"npcstallend\":false)(?=[^]*\"streetparkinglisten\":false)": {
+        "match": [
+          "{\"perfjobmissedlistener\":false,\"socialunlinkend\":false,\"objfailmemo\":false,\"paparazzicooldown\":false,\"shuffleboardnpccap\":false,\"picnicexit\":false,\"poolfailmemo\":false,\"trashoutsidefallback\":false,\"npcstallend\":false,\"streetparkinglisten\":false}"
+        ],
+        "noMatch": [
+          "{\"perfjobmissedlistener\":true,\"socialunlinkend\":true,\"objfailmemo\":true,\"paparazzicooldown\":true,\"shuffleboardnpccap\":true,\"picnicexit\":true,\"poolfailmemo\":true,\"trashoutsidefallback\":true,\"npcstallend\":true,\"streetparkinglisten\":true}"
+        ]
+      },
+      "^(?=[^]*\"perfjobmissedlistener\":true)(?=[^]*\"socialunlinkend\":true)(?=[^]*\"objfailmemo\":true)(?=[^]*\"paparazzicooldown\":true)(?=[^]*\"shuffleboardnpccap\":true)(?=[^]*\"picnicexit\":true)(?=[^]*\"poolfailmemo\":true)(?=[^]*\"trashoutsidefallback\":true)(?=[^]*\"npcstallend\":true)(?=[^]*\"streetparkinglisten\":true)": {
+        "match": [
+          "{\"perfjobmissedlistener\":true,\"socialunlinkend\":true,\"objfailmemo\":true,\"paparazzicooldown\":true,\"shuffleboardnpccap\":true,\"picnicexit\":true,\"poolfailmemo\":true,\"trashoutsidefallback\":true,\"npcstallend\":true,\"streetparkinglisten\":true}"
+        ],
+        "noMatch": [
+          "{\"perfjobmissedlistener\":false,\"socialunlinkend\":false,\"objfailmemo\":false,\"paparazzicooldown\":false,\"shuffleboardnpccap\":false,\"picnicexit\":false,\"poolfailmemo\":false,\"trashoutsidefallback\":false,\"npcstallend\":false,\"streetparkinglisten\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "stairflow-ladderfp",
@@ -269883,9 +270923,33 @@
       {
         "cmd": "patches",
         "args": {
-          "objfailmemohh": "$on"
+          "objfailmemohh": false
         },
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"objfailmemohh\":false)",
+        "note": "off arm: switch off, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 600,
+        "note": "about 10 min of natural household play"
+      },
+      {
+        "cmd": "leak_census",
+        "args": {},
+        "note": "fix_counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "objfailmemohh": true
+        },
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"objfailmemohh\":true)",
+        "note": "on arm: switch on, read back"
       },
       {
         "cmd": "set_speed",
@@ -269901,7 +270965,25 @@
         "note": "fix_counters"
       }
     ],
-    "expect": "on arm: [6860] and [6863] rise when a household Sim keeps failing one object; [6862] counts toilets/beds/fridges left alone; no player-directed action refused; no new exceptions, stuck Sims or hitches >= 300 ms"
+    "expect": "on arm: [6860] and [6863] rise when a household Sim keeps failing one object; [6862] counts toilets/beds/fridges left alone; no player-directed action refused; no new exceptions, stuck Sims or hitches >= 300 ms",
+    "regexCases": {
+      "^(?=[^]*\"objfailmemohh\":false)": {
+        "match": [
+          "{\"objfailmemohh\":false}"
+        ],
+        "noMatch": [
+          "{\"objfailmemohh\":true}"
+        ]
+      },
+      "^(?=[^]*\"objfailmemohh\":true)": {
+        "match": [
+          "{\"objfailmemohh\":true}"
+        ],
+        "noMatch": [
+          "{\"objfailmemohh\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "flagwait-check",
@@ -352266,10 +353348,11 @@
       {
         "cmd": "patches",
         "args": {
-          "hudselectkeep": "$on"
+          "hudselectkeep": true
         },
         "note": "on first",
-        "waitS": 1
+        "waitS": 1,
+        "mustMatch": "^(?=[^]*\"hudselectkeep\":true)"
       },
       {
         "cmd": "reflect_call",
@@ -352322,7 +353405,17 @@
         "note": "off: EventTracker drops the opportunity and map-tag selection listeners (EA behaviour)",
         "waitS": 2
       }
-    ]
+    ],
+    "regexCases": {
+      "^(?=[^]*\"hudselectkeep\":true)": {
+        "match": [
+          "{\"hudselectkeep\":true}"
+        ],
+        "noMatch": [
+          "{\"hudselectkeep\":false}"
+        ]
+      }
+    }
   },
   {
     "id": "houseboatwait-check",
