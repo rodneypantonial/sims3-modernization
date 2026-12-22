@@ -34,6 +34,8 @@ namespace Ts3Fixes
 
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
         public int Lost { get { return mFails.Count; } }
+        // more used up their real tries than one save may clear. After Note: Sims lost for a passing reason may still come back
+        public bool Over { get { return Lost > kMaxClear; } }
         public void Good(ulong id) { mFails.Remove(id); }
 
         // the dialog with AskText was shown: it is about every id that is lost now

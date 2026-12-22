@@ -139,6 +139,13 @@ static class ClearNpcTest
         // the number is the number of the names, also when none of them used up its tries
         ulong[] four = { 1, 2, 3, 4 };
         C o = new C(); Save(o, 1, four, C.kMakeFailed, 1);
+        string[] fourTries = { "only 1 real tries", "only 1 real tries", "only 1 real tries", "only 1 real tries" };
+        Is("four, a passing reason: not over the cap", o.Over, false); Is("four, a passing reason: refused", o.Plan(true, true, "A", fourTries), C.kRefuse);
+        Is("four that can never be cleared: a way out", o.RefuseText(o.Over, 4, "Ann, Bo, Cy, Di", false, true), C.StayText("Ann, Bo, Cy, Di", true));
+        Save(o, 2, four, C.kFadeStuck, 0); Is("four stuck bodies: not over the cap, refused", o.Over || o.Plan(true, true, "A", new string[4]) != C.kRefuse, false);
+        Save(o, 3, new ulong[] { 1, 2, 3 }); Is("three used up their tries: not over the cap", o.Over, false);
+        Save(o, 4, four); Is("four used up their tries: over the cap", o.Over, true); Is("four used up their tries: refused", o.Plan(true, true, "A", new string[4]), C.kRefuse);
+        Is("four used up their tries: the text", o.RefuseText(o.Over, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
         Is("text: as many as are named", o.RefuseText(true, 4, "Ann, Bo, Cy, Di", false, true), C.OverText(4, "Ann, Bo, Cy, Di"));
 
         Is("text: switch off, as it was", C.StayText("Ann", false), "These Sims could not be put back in the world: Ann. Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.");

@@ -24,7 +24,7 @@ namespace Ts3Fixes
 
         static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
 
-        static bool sCnOver;      // the refused save lost more NPCs than one save may clear
+        static bool sCnOver;      // more NPCs used up their tries at the refused save than one save may clear
         static int sCnNamed;      // how many Sims the names of the refused save hold
         static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
 
@@ -224,9 +224,9 @@ namespace Ts3Fixes
         static bool CnPlan(bool hh, List<ulong> lost, Dictionary<ulong, int> why, Dictionary<ulong, SimDescription> desc)
         {
             sCnLost = new List<ulong>(lost);
-            sCnOver = lost.Count > CN.kMaxClear;
             foreach (ulong id in lost) { int w; if (why.TryGetValue(id, out w) && w == CN.kReadThrew) CnReadAgain(id, desc[id]); }
             sCn.Note(sCnAttempt, lost, why);
+            sCnOver = sCn.Over;
             if (!hh && lost.Count == 0) return false;
             bool sure = CnSureNow();
             List<string> blocked = new List<string>();
