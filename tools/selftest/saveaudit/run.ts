@@ -67,4 +67,28 @@ wiring('g22-native', (s: string[]) => {
   ['no-op', [src('native/ts3native/savewrite.cpp'), swap(src('native/ts3native/clouded.cpp'), 'what == 101 ? (DWORD)SaveNotReplaced() : ', '')]],
 ]);
 
+
+// ---- F1: a second save refused at the gate leaves the running town-move save's flags alone ----
+const sbs = fix('CloudedSaveBarrier.cs');
+const f1 = method(sbs, 'static uint SbRun(bool travel');
+behaviour('f1-gate', (body) => `using System;
+static class CloudedSaveGuardCore { public const string kMove = "move"; public static bool MoveCancels; public static bool Ignored(bool travel, string k) { return travel || k == kMove; } }
+static class SaveBarrierCore { public delegate uint Write(); }
+static class Simulator { public static void Sleep(int n) {} }
+${method(sbs, 'public static class SaveGate')}
+static class T {
+  static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
+  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { return w(); }
+  ${body}
+  static int Main() {
+    bool ran = false;
+    uint r = SbRun(false, "move", delegate {
+      uint second = SbRun(false, "save", delegate { ran = true; return 0; });
+      return second == 11 && CloudedSaveGuardCore.MoveCancels && sThMoveCancel ? 16u : 0u; });
+    return r == 16 && !ran && sThMoveCancel ? 0 : 1;
+  }
+}`, f1, [['flags-before-gate', swap(f1, 'int t0 = System.Environment.TickCount;', 'int t0 = System.Environment.TickCount; CloudedSaveGuardCore.MoveCancels = kind == "move"; sThMoveCancel = false;')]]);
+
 process.exit(failures() === 0 ? 0 : 1);

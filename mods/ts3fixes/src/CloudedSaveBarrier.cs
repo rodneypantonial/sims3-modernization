@@ -153,8 +153,6 @@ namespace Ts3Fixes
         {
             int t0 = System.Environment.TickCount;
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
-            CloudedSaveGuardCore.MoveCancels = move;
-            sThMoveCancel = false;
             if (move && !ThTry(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
@@ -167,6 +165,8 @@ namespace Ts3Fixes
                 string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
                 ShortcutLog(l); DiagLine(l);
             }
+            // set only by a save that goes ahead: a refused second save must not change the running town-move save's
+            CloudedSaveGuardCore.MoveCancels = move;
             int token = SaveGate.Enter(System.Environment.TickCount);
             sThMoveCancel = move;   // stays when the save throws
             try { uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; return r; }
