@@ -153873,9 +153873,9 @@
         "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -153883,7 +153883,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
@@ -154154,9 +154154,9 @@
         "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -154164,7 +154164,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
@@ -154282,9 +154282,9 @@
         "note": "largest free after the 300 MB squeeze"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -154292,7 +154292,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
@@ -154410,9 +154410,9 @@
         "note": "largest free after the 270 MB squeeze"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -154420,7 +154420,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
@@ -154538,9 +154538,9 @@
         "note": "largest free after the 240 MB squeeze"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -154548,7 +154548,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
@@ -154922,9 +154922,9 @@
         "note": "ends accept_all: with it the autopilot answered EA's 'save your town before continuing?' with save and Edit Town never opened; the dialog rule picks 'just continue' (atlas-paint-proof-1222)"
       },
       {
-        "cmd": "reflect_call_async",
+        "cmd": "et_move_lot",
         "args": {
-          "path": "Sims3.Gameplay.GameStates.TransitionToEditTown"
+          "action": "enter"
         },
         "waitS": 20,
         "until": {
@@ -154932,7 +154932,7 @@
           "all": [
             {
               "path": "sub_state",
-              "equals": "EditTown"
+              "equals": "EditTownState"
             }
           ],
           "everyS": 5,
