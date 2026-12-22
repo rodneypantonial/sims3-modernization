@@ -197,6 +197,8 @@ namespace Ts3Agent
             if (c.Length > 45) { r["overwatch_checks"] = c[44]; r["overwatch_yields"] = c[45]; } // NRaas Stuck Check plans seen / spread to their own tick
             if (c.Length > 51) { r["watchdog_idle_unroutable"] = c[46]; r["watchdog_idle_hidden_room"] = c[47]; r["watchdog_idle_stationary"] = c[48]; r["watchdog_route_fails"] = c[49]; r["watchdog_idle_verdicts"] = c[50]; r["watchdog_route_fail_sims"] = c[51]; } // watchdog idle cases (switch watchdogidle): resets per case, routability verdicts asked, Sims with failing plans tracked
             if (c.Length > 4039) { r["watchdog_ocean_skipped"] = c[4036]; r["watchdog_ocean_seen_off"] = c[4037]; r["watchdog_failcap_refused"] = c[4038]; r["watchdog_failcap_seen_off"] = c[4039]; } // watchdogocean / watchdogfailcap (RouteFixes.cs)
+            if (c.Length > 5256) { r["followveh_would"] = c[5253]; r["followveh_fixed_dropped"] = c[5250]; r["followveh_fixed_trips"] = c[5251]; r["followveh_no_follower_left"] = c[5252];
+                r["followveh_household_left"] = c[5254]; r["followveh_errors"] = c[5255]; r["followveh_fixed_callerlist"] = c[5256]; } // FollowVeh.cs
             if (c.Length > 52) r["savecleanup_lifeevent_lists"] = c[52]; // empty life-event lists trimmed (docs/14 7a)
             if (c.Length > 53) r["savecleanup_snapshots"] = c[53]; // old memory pictures removed by the snapshot cap (docs/14 7b)
             if (c.Length > 55) { r["portaladaptor_unsubscribes"] = c[54]; r["savecleanup_route_callbacks"] = c[55]; } // route adaptor leak on ocean/houseboat portals (docs/09 section 5)
