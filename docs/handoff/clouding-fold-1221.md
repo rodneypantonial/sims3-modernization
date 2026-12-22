@@ -164,7 +164,7 @@ No runs alive.
 Verify each finding before fixing it. Order: A, S, then R. One logical commit per topic, a selftest case for each MAJOR. No switch value changes, no full selftest, no gate, no master in this leg. Paths are in `mods/ts3fixes/src` unless named. Status is `open` until a commit is named.
 
 First list (rule review):
-- A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: open.
+- A1 (save loss) DesimSave.cs:146,149: a switched-to household member that cannot be rebuilt is only logged and the save goes on. Status: FIXED 2026-12-22 (commit "Save refuses when a removed Sim is missing"): a household member still fading, doomed, not made, or whose claim or make throws is named and the game save is refused with the NPC notice; not run in game.
 - A2 CloudedSaveGuard.cs:760: a retried safety copy is called a full copy although the save was already overwritten. Status: open.
 - A3 PLAN.md rows: `BesideSkip`, `[Far] Sidecar=0`, `kFarHold`, `kFarHoldShadow`, `kFarObj*`. Status: open.
 - A4 PkgLock text: confirmed, Rodney 2026-12-22, "Keep them as recommended", Mode=1 stays on; the forced EA test is still not run. Status: open.
@@ -172,7 +172,7 @@ First list (rule review):
 
 Save/load review:
 - S1 MAJOR CloudedSaveGuard.cs:755: a failed safety copy (SwKeepCopy -1, disk full) does not stop EA's write; the notice comes after. Fix: SaveInfoHook (savewrite.cpp:531) returns an error on -1, the save is refused, the player told. Same rule as RecordSkip (Rodney): align with or reuse bugfix/recskip-copyfail-refuse-1220 @04ded22e17, no second mechanism. Status: open.
-- S2 MAJOR DesimSave.cs:170: if the check throws, an NPC we removed counts as household scope, SaveMake skips it, Left stays 0, the save goes on without its Sim. DvRecheck does the same after dropping the alarm. Fix: a separate "unreadable" result that refuses game saves. Status: open.
+- S2 MAJOR DesimSave.cs:170: if the check throws, an NPC we removed counts as household scope, SaveMake skips it, Left stays 0, the save goes on without its Sim. DvRecheck does the same after dropping the alarm. Fix: a separate "unreadable" result that refuses game saves. Status: FIXED, same commit: kRsUnsure (cannot be read, or its fade cannot be ended; also when IsPlayerDesc itself would swallow the throw) refuses the game save; DvRecheck keeps the alarm, refuses and shows the notice. Travel and town move are still written. Pre-mortem: a description that stays unreadable refuses every game save, on purpose; the log line "unsure=" and the name in the notice show it. Not run in game.
 - S3 MAJOR only with RecordSkip on (default 0) native/ts3native/clouded-recskip-ops.inl:194,217: a failed page-in logs "records are missing from this save", no lot is judged, nothing refuses; CloudedRecSkip.cs:48 swallows throws. Fix: every lot left in g_rkOut is reported short; a throw refuses. Status: open.
 - S4 minor clouded-recskip.inl:185: a record we paged out after reconcile counts as removed by play. Test g_rkOut first. Status: open.
 - S5 minor CloudedSaveBarrier.cs:59-62: a throw in notSettled or snapshot skips the thaw. Move both inside the try. Status: open.
@@ -212,4 +212,4 @@ What leg 19 found. It stopped at its token limit: NO code changed, nothing built
 - A3: the source comments (Instantiator.cs:322-332, docs/346, 350, 358) say what each switch does. kFarHoldShadow, kFarObjShadow, kFarObjLotShadow and kFarObjPulseProbe are marked as diagnostics there, so "off on purpose". For kFarHold, kFarObj, kFarObjLight, kFarObjLot, kFarObjApply and kFarObjFire the comments give no reason for off; the docs were not read. `BesideSkip` and `Sidecar` were not looked at beyond the ini line ts3native.ini:3193.
 - A5: a C-stack headroom check before a fresh interpreter activation (interpdepth.cpp, docs/873 sec. 9). A repro handler exists (StackGuardReproHandlers.cs, tools/harness/repros.json); whether a run exists was not checked.
 
-No runs alive. Next: a fresh agent does A1 + S2, then S1 + A2, S3, R1-R3, then A3-A5, N1 and the minors.
+A1 + S2 are done (2026-12-22); R2 and R3 were not started. Next: a fresh agent does R2 + R3, then S1 + A2, S3, R1, then A3-A5, N1 and the minors.

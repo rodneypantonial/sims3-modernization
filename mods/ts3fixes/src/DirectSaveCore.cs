@@ -44,6 +44,7 @@ namespace Ts3Fixes
         public const int kHoldDone = 0, kHoldFar = 1, kHoldWait = 2, kHoldLater = 3, kHoldEa = 4, kHoldKinds = 5;
         public static int HoldRule(int decide, bool farOk, bool farOn, bool late)
         {
+            if (decide == UnloadDesimCore.kRsUnsure) return kHoldEa;   // no save here: unreadable = unknown scope
             if (decide == UnloadDesimCore.kRsScope) return kHoldEa;
             if (decide == UnloadDesimCore.kRsAway) return kHoldLater;
             if (decide != UnloadDesimCore.kRsYes) return kHoldDone;
@@ -86,12 +87,15 @@ namespace Ts3Fixes
 
         // right before the write (the settle may take time): an alarm must match an NPC still missing. Returns those whose alarm is
         // gone though the NPC still has no Sim: they are made now
-        public List<ulong> Recheck(Rule rule, ArmedFn armed, RemoveFn remove)
+        // unsure = could not be read: its alarm stays (the file keeps the Sim if EA ignores a refusal), the caller refuses the save
+        public List<ulong> Recheck(Rule rule, ArmedFn armed, RemoveFn remove, List<ulong> unsure)
         {
             List<ulong> make = new List<ulong>();
             foreach (ulong id in new List<ulong>(Ids))
             {
-                bool yes = rule(id) == UnloadDesimCore.kRsYes;
+                int r = rule(id);
+                if (r == UnloadDesimCore.kRsUnsure) { unsure.Add(id); continue; }
+                bool yes = r == UnloadDesimCore.kRsYes;
                 if (yes && armed(id)) continue;
                 remove(id); Ids.Remove(id);
                 if (yes) make.Add(id);

@@ -46,8 +46,8 @@ const shape: [string, boolean][] = [
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
-  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('try { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, IsPlayerDesc(d)); }')
-    && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
+  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
+    && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && rdn(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
@@ -105,16 +105,19 @@ const shape: [string, boolean][] = [
   // docs/handoff/far-household-1212.md F9
   ['switch: polled each frame before the far takes, in every game state', /try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*UhTick\(\);/.test(ud) && !ds.slice(ds.indexOf('static void DsHouseholdTick()'), ds.indexOf('Household act = Household.ActiveHousehold;')).includes('IsLiveState')],
   ['switch: unknown scope (no active household) = nothing destroyed, nothing made', /Household act = Household\.ActiveHousehold;\s*if \(act == null\) return;/.test(ds)],
-  ['switch: only the active household or the selected Sim, by the rule', ds.includes('bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);') && ds.split('if (!active) continue;').length === 3 && ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,')],
+  ['switch: only the active household or the selected Sim, by the rule', ds.includes('bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);') && ds.split('if (!active) continue;').length === 2 && ds.includes('return UD.HouseholdClaim(d.Household == act || (c != null && c == PlumbBob.SelectedActor), c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, DsHome(d)), false);') && ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null,')],
   ['switch: the fade ends as before a save (destroy + EA alarm cleanup)', /if \(a == UD\.kHhEnd\)\s*\{\s*Sim s = hit\.Old;\s*try \{ s\.Destroy\(\); AlarmManager\.Global\.OnDispose\(s\); \}/.test(ds)],
   ['switch: made as EA makes a missing member (entry point, reset), no yield, one a second', ds.includes('try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }') && ds.includes('sDsHhUs = CbNowUs() + 1000000;') && ds.includes('|| GameStates.IsPlayFlowState || CbNowUs() < sDsHhUs;')],
   // docs/handoff/cand-review-1213.md F-D: a save before the tick's make (Edit Town, buy mode, one a second) wrote a member with no Sim
   ['switch save: the save ends the fade before its drain and makes the member after it, by the tick\'s rule with nothing held',
-    ds.includes('a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, home), false);')
-    && ds.indexOf('DsHouseholdSave(false);') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('DsHouseholdSave(false);') < ds.indexOf('Exists(r => DsDoomed(r.D))')
-    && ds.indexOf('DsHouseholdSave(true);') > ds.indexOf('Exists(r => DsDoomed(r.D))') && ds.indexOf('DsHouseholdSave(true);') < ds.indexOf('UD.SaveCount n = UD.SaveMake(')
-    && /static void DsHouseholdSave\(bool make\)\s*\{\s*Household act = Household\.ActiveHousehold;\s*if \(act == null\) return;/.test(ds)
+    ds.indexOf('DsHouseholdSave(false, ref names);') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('DsHouseholdSave(false, ref names);') < ds.indexOf('Exists(r => DsDoomed(r.D))')
+    && ds.indexOf('DsHouseholdSave(true, ref names);') > ds.indexOf('Exists(r => DsDoomed(r.D))') && ds.indexOf('DsHouseholdSave(true, ref names);') < ds.indexOf('UD.SaveCount n = UD.SaveMake(')
+    && /static List<ulong> DsHouseholdSave\(bool make, ref string names\)\s*\{\s*Household act = Household\.ActiveHousehold;\s*if \(act == null\) return new List<ulong>\(\);/.test(ds)
     && ds.includes('desimsave: ERROR household member has no Sim in this save sim=')],
+  // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
+  ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
+    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ names = "\?";/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
+  ['save refuses: unreadable, or a fade we could not end, is unsure and not household scope', ds.includes('if (!player && DsFades(d)) return UD.kRsUnsure;') && ds.includes('catch (Exception) { return UD.kRsUnsure; }') && !ds.includes('return UD.kRsScope;')],
   ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
   ['household rule IsPlayerSim (unknown = household: null description)', /s == null \|\| s\.SimDescription == null \|\| IsPlayerSim\(s\)/.test(ud)],
@@ -231,7 +234,10 @@ if (process.argv.includes('--mutate')) {
     ['save: household made', 'return Reinstate(hasSim, player, false, away', 'return Reinstate(hasSim, false, false, away', 'core'],
     ['save: one try', 't <= kSaveTries && !ok', 't <= 1 && !ok', 'core'],
     ['save: both lists twice', 'if (!ids.Contains(id)) ids.Add(id);', 'ids.Add(id);', 'core'],
-    ['save: no read-back', 'if (rule(id) == kRsYes) n.Left++;', ';', 'core'],
+    ['save: no read-back', 'if (r == kRsYes || r == kRsUnsure) n.Lost.Add(id);', ';', 'core'],
+    ['save: unreadable skipped', 'r == kRsYes || r == kRsUnsure', 'r == kRsYes', 'core'],
+    ['household save: not asked again after the make', 'make(id); a = claim(id);', 'make(id); a = kHhNone;', 'core'],
+    ['household save: a doomed or fading member written', 'ok = a == kHhNone;', 'ok = true;', 'core'],
     ['save: written with one Sim-less', 'return left && !travel;', 'return false;', 'core'],
     ['save: travel refused', 'return left && !travel;', 'return left;', 'core'],
     ['save: resume household', 'return ours && !player && !seen', 'return ours && !seen', 'core'],

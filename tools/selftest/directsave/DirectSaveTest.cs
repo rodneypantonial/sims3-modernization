@@ -34,8 +34,13 @@ static class DirectSaveTest
 
         // before the write: 2 got a Sim (no second one), 3's alarm vanished (made now), 4 became the player's
         armed.Remove(3);
-        List<ulong> make = c.Recheck(delegate(ulong id) { return id == 2 ? U.kRsHasSim : id == 4 ? U.kRsScope : U.kRsYes; }, isArmed, remove);
-        Is(L(make), "3", "missed NPC made"); Is(L(c.Ids), "1", "kept"); Is(L(armed.Keys), "1", "no duplicate, no player alarm");
+        List<ulong> unsure = new List<ulong>();
+        List<ulong> make = c.Recheck(delegate(ulong id) { return id == 2 ? U.kRsHasSim : id == 4 ? U.kRsScope : U.kRsYes; }, isArmed, remove, unsure);
+        Is(L(unsure), "", "all readable"); Is(L(make), "3", "missed NPC made"); Is(L(c.Ids), "1", "kept"); Is(L(armed.Keys), "1", "no duplicate, no player alarm");
+
+        // S2: 1 cannot be read: reported, not made, its alarm stays
+        Is(L(c.Recheck(delegate(ulong id) { return U.kRsUnsure; }, isArmed, remove, unsure)), "", "unreadable: not made"); Is(L(unsure), "1", "unreadable: reported"); Is(L(c.Ids), "1", "unreadable: still listed"); Is(L(armed.Keys), "1", "unreadable: alarm kept");
+        Is(D.HoldRule(U.kRsUnsure, true, true, false), D.kHoldEa, "hold unreadable: EA's");
 
         // after the write: one removal throws, the others still go, and it is tried again
         armed[2] = 1; c.Ids.Add(2);

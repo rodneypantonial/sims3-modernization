@@ -226,7 +226,7 @@ namespace Ts3Fixes
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
                     delegate { ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
-                    delegate { return DvRecheck() ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
+                    delegate { return DvRecheck(travel || sSgMove || kind == CloudedSaveGuardCore.kHold) ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
                     delegate
                     {
                         CbSnapClear();   // the reload takes the row path

@@ -169,6 +169,26 @@ static class UnloadDesimTest
         Eq(4, sc.Held, "save: held (4 once, household not)"); Eq(3, sc.Made, "save: made"); Eq(1, sc.Refused, "save: refused"); Eq(1, sc.Left, "save: read back");
         Eq(true, has.ContainsKey(2), "save: second group made, on the retry"); Eq(false, tried.Contains(3), "save: household never touched"); Eq(3, tries5, "save: three tries");
         Eq(1, sc.Skip[UnloadDesimCore.kRsScope], "save: household counted as scope");
+        {
+        // S2: a removed Sim that cannot be read is never made and never skipped; one that reads again on the read-back is judged by that
+        int reads = 0; bool madeIt = false;
+        UnloadDesimCore.SaveCount su = UnloadDesimCore.SaveMake(new ulong[] { 1 }, new ulong[] { 2, 3 },
+            delegate (ulong id) { return id == 1 ? UnloadDesimCore.kRsUnsure : id == 2 ? UnloadDesimCore.kRsScope : reads++ == 0 ? UnloadDesimCore.kRsUnsure : UnloadDesimCore.kRsHasSim; },
+            delegate (ulong id, int t) { madeIt = true; return true; });
+        Eq(false, madeIt, "save unsure: not made"); Eq(1, su.Left, "save unsure: left over"); Eq(1ul, su.Lost[0], "save unsure: named"); Eq(2, su.Skip[UnloadDesimCore.kRsUnsure], "save unsure: counted");
+        Eq(true, UnloadDesimCore.SaveRefuses(false, su.Left > 0), "save unsure: game save refused");
+        }
+        {
+        // A1: 1 made, 2 make gives no Sim, 3 make throws, 4 still doomed, 5 still fades, 6 NPC, 7 away, 8 the claim throws, 9 has its Sim
+        System.Collections.Generic.Dictionary<ulong, bool> hs = new System.Collections.Generic.Dictionary<ulong, bool>(); hs[9] = true;
+        List<ulong> mk = new List<ulong>();
+        UnloadDesimCore.SaveRule claim = delegate (ulong id) { if (id == 8) throw new Exception(); return UnloadDesimCore.HouseholdClaim(id != 6, id == 5, id == 4, id == 5 || hs.ContainsKey(id), id == 7, false); };
+        UnloadDesimCore.SaveAct act = delegate (ulong id) { mk.Add(id); if (id == 3) throw new Exception(); if (id != 2) hs[id] = true; };
+        List<ulong> lost = UnloadDesimCore.HouseholdMake(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, claim, act);
+        Eq("2,3,4,5,8", string.Join(",", lost.ConvertAll(x => x.ToString()).ToArray()), "household save: who the file would miss");
+        Eq("1,2,3", string.Join(",", mk.ConvertAll(x => x.ToString()).ToArray()), "household save: only a missing member is made, once");
+        Eq(0, UnloadDesimCore.HouseholdMake(new ulong[] { 1, 6, 7, 9 }, claim, act).Count, "household save: all fine, nothing refused");
+        }
         // G2 (docs/handoff/far-gap-fix-1213.md): the save's scope with no active household
         Eq(false, UnloadDesimCore.SaveScope(true, false, false, true), "save scope: no active household, an NPC with a household is ours to make");
         Eq(true, UnloadDesimCore.SaveScope(true, true, false, false), "save scope: no active household, no description = unknown");

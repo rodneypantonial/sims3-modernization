@@ -118,16 +118,19 @@ namespace Ts3Fixes
         }
 
         // in the write step, after the settle: false = an NPC would be lost, nothing is written
-        static bool DvRecheck()
+        // (ignored = EA ignores the result: written as it is, as DsRefuse)
+        static bool DvRecheck(bool ignored)
         {
             if (sDv.Ids.Count == 0) return true;
-            bool ok = true;
-            foreach (ulong id in sDv.Recheck(delegate(ulong i) { return DsDecide(SimDescription.Find(i)); }, DvArmed, DvRemove))
+            List<ulong> unsure = new List<ulong>();
+            string names = "";
+            foreach (ulong id in sDv.Recheck(delegate(ulong i) { return DsDecide(SimDescription.Find(i)); }, DvArmed, DvRemove, unsure))
             {
                 SimDescription d = SimDescription.Find(id);
-                if (!DsMake(d, 1)) { ok = false; ShortcutLog("directsave: lost alarm and no Sim: " + d.FullName); }
+                if (!DsMake(d, 1)) { DsAddName(ref names, d); ShortcutLog("directsave: lost alarm and no Sim: " + DsName(d)); }
             }
-            return ok;
+            foreach (ulong id in unsure) { SimDescription d = SimDescription.Find(id); DsAddName(ref names, d); ShortcutLog("directsave: cannot be read: " + DsName(d)); }
+            return names.Length == 0 || !DsRefuse(ignored, names);
         }
 
         // after the write, also a failed one

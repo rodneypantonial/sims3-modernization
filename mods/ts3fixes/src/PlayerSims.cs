@@ -118,14 +118,16 @@ namespace Ts3Fixes
         // the active household, or a live Sim that is selected or selectable = exempt.
         public static bool IsPlayerDesc(SimDescription d)
         {
-            try
-            {
-                if (d == null) return true;
-                Household h = d.Household, act = Household.ActiveHousehold;
-                Sim c = d.CreatedSim;
-                return PlayerScopeCore.PlayerDesc(false, h == null, act == null, h == act, c != null && (c == PlumbBob.SelectedActor || c.IsSelectable));
-            }
+            try { return PlayerDescRead(d); }
             catch (Exception) { return true; }
+        }
+        // the same answer, but a read that throws reaches the caller (the save must know: DsDecide)
+        static bool PlayerDescRead(SimDescription d)
+        {
+            if (d == null) return true;
+            Household h = d.Household, act = Household.ActiveHousehold;
+            Sim c = d.CreatedSim;
+            return PlayerScopeCore.PlayerDesc(false, h == null, act == null, h == act, c != null && (c == PlumbBob.SelectedActor || c.IsSelectable));
         }
     }
 }

@@ -122,41 +122,60 @@ namespace Ts3Fixes
         // wrote a household member with no Sim; the save leaves household scope alone and nothing makes the member after the load.
         // The save does the tick's own two steps for every claim of the active household, nothing held: make false ends the fades
         // (before the drain), make true makes the members (after it). Only our claims; with no active household nothing is done.
-        static void DsHouseholdSave(bool make)
+        // Returns the members the file would miss, joined into names: the save refuses for them as for an NPC. A switched-to member is
+        // made only by Household.PrepareToBecomeActiveHousehold, so after a load it would stay without a Sim.
+        static List<ulong> DsHouseholdSave(bool make, ref string names)
         {
             Household act = Household.ActiveHousehold;
-            if (act == null) return;
-            foreach (DsRec r in new List<DsRec>(sDs.Values))
-                try
-                {
-                    SimDescription d = r.D;
-                    Sim c = d.CreatedSim;
-                    bool active = d.Household == act || (c != null && c == PlumbBob.SelectedActor);
-                    if (!active) continue;
-                    Lot home = DsHome(d);
-                    int a = UD.HouseholdClaim(active, c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, home), false);
-                    if (a == UD.kHhEnd && !make) { c.Destroy(); AlarmManager.Global.OnDispose(c); }
-                    if (!make || a == UD.kHhNone) continue;
-                    if (a == UD.kHhMake)
-                    {
-                        sNoYield++;
-                        try { Sim s = d.Instantiate(home.EntryPoint()); if (s != null) s.SetObjectToReset(); }
-                        finally { sNoYield--; }
-                    }
-                    string l = DsHasSim(d) ? "desimsave: switched-to sim=" + d.FullName + " made at home for the save" : "desimsave: ERROR household member has no Sim in this save sim=" + d.FullName;
-                    ShortcutLog(l); DiagLine(l);
-                }
-                catch (Exception x) { ShortcutLog("desimsave: switched-to save step threw " + x.GetType().Name); }
+            if (act == null) return new List<ulong>();
+            Dictionary<ulong, DsRec> recs = new Dictionary<ulong, DsRec>(sDs);   // a copy: the make ends the claim
+            if (!make)
+            {
+                foreach (DsRec r in recs.Values)
+                    try { if (DsHhClaim(r, act) == UD.kHhEnd) { r.Old.Destroy(); AlarmManager.Global.OnDispose(r.Old); } }
+                    catch (Exception x) { ShortcutLog("desimsave: switched-to save step threw " + x.GetType().Name); }   // the make pass asks again
+                return new List<ulong>();
+            }
+            List<ulong> lost = UD.HouseholdMake(recs.Keys, delegate (ulong id) { return DsHhClaim(recs[id], act); }, delegate (ulong id)
+            {
+                SimDescription d = recs[id].D;
+                sNoYield++;
+                try { Sim s = d.Instantiate(DsHome(d).EntryPoint()); if (s != null) s.SetObjectToReset(); }
+                catch (Exception x) { ShortcutLog("desimsave: switched-to save make threw " + x.GetType().Name); throw; }
+                finally { sNoYield--; }
+                if (!DsHasSim(d)) return;
+                string l = "desimsave: switched-to sim=" + d.FullName + " made at home for the save";
+                ShortcutLog(l); DiagLine(l);
+            });
+            foreach (ulong id in lost)
+            {
+                DsAddName(ref names, recs[id].D);
+                string l = "desimsave: ERROR household member has no Sim in this save sim=" + DsName(recs[id].D);
+                ShortcutLog(l); DiagLine(l);
+            }
+            return lost;
         }
+        static int DsHhClaim(DsRec r, Household act)
+        {
+            SimDescription d = r.D;
+            Sim c = d.CreatedSim;
+            return UD.HouseholdClaim(d.Household == act || (c != null && c == PlumbBob.SelectedActor), c != null && c == r.Old, DsDoomed(d), c != null, DsHhSkip(d, DsHome(d)), false);
+        }
+        // never empty and never throws: a refusal must not get lost over a name
+        static string DsName(SimDescription d) { try { string s = d.FullName; return string.IsNullOrEmpty(s) ? "?" : s; } catch (Exception) { return "?"; } }
+        static void DsAddName(ref string names, SimDescription d) { names += (names.Length > 0 ? ", " : "") + DsName(d); }
 
         // G2: the save's scope answer (UD.SaveScope). Only for the ids of sDs / sFt4Desc, NPCs when we took them; every other site keeps IsPlayerDesc
         static int sDsNoActive;   // NPCs made in saves with no active household (counter kDsNoActive)
         const int kDsNoActive = 9363;
         static bool DsPlayer(SimDescription d)
         {
-            try { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, IsPlayerDesc(d)); }
+            try { return DsScope(d); }
             catch (Exception) { return true; }   // unreadable = unknown scope = household
         }
+        static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }   // throws when unreadable
+        // our fade still runs: its destroy alarm would go into the file and take the Sim after the load
+        static bool DsFades(SimDescription d) { DsRec r; return d != null && sDs.TryGetValue(d.SimDescriptionId, out r) && r.Old != null && d.CreatedSim == r.Old && !DsDoomed(d); }
 
         // UdRsDecide's rules without the clouded-home one; no home = EA's service / townie pool
         static int DsDecide(SimDescription d)
@@ -164,10 +183,12 @@ namespace Ts3Fixes
             try
             {
                 Lot home = d == null ? null : DsHome(d);
-                return UD.SaveDecide(d == null || DsHasSim(d), DsPlayer(d), home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
+                bool player = DsScope(d);
+                if (!player && DsFades(d)) return UD.kRsUnsure;   // DsBeforeSave could not end it
+                return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home), d != null && (!d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost)),
                     d != null && (home == null || d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend));
             }
-            catch (Exception) { return UD.kRsScope; }   // unreadable = unknown scope = household: EA's
+            catch (Exception) { return UD.kRsUnsure; }   // unreadable: not touched, and the save refuses (it may be an NPC we removed)
         }
 
         // try 1: footpath beside the home; later tries: the home's entry point (the Instantiate hook pages a clouded home in)
@@ -220,13 +241,16 @@ namespace Ts3Fixes
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
                 }
                 catch (Exception) { }
-            try { DsHouseholdSave(false); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
+            string names = "";
+            List<ulong> hhLost = new List<ulong>();
+            try { DsHouseholdSave(false, ref names); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
                 try { Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             UhTick();   // a far take whose Sim just went becomes a far record (its car with it)
-            try { DsHouseholdSave(true); } catch (Exception) { }   // F-D: after the drain
+            try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
+            catch (Exception x) { names = "?"; ShortcutLog("desimsave: switched-to save pass threw " + x.GetType().Name); }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             HeldSaveScan();   // before DvBeforeSave: a giver or father needs its body in the file
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>();
@@ -238,24 +262,25 @@ namespace Ts3Fixes
             DvBeforeSave(travel, all, desc);   // kDirectSimSave: an armed NPC needs no Sim in the file
             far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
-            string names = "";
             UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { return DsDecide(desc[id]); }, delegate (ulong id, int attempt)
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
-                if (!DsMake(d, attempt)) { if (attempt == UD.kSaveTries) names += (names.Length > 0 ? ", " : "") + d.FullName; return false; }
+                if (!DsMake(d, attempt)) return false;
                 sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + d.FullName); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
                 return true;
             });
-            if (n.Left == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
+            foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
+            if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
             try { noActive = Household.ActiveHousehold == null; } catch (Exception) { }
             if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }
             string l = "desimsave: held " + n.Held + " made " + n.Made + " refused " + n.Refused + " simless-by-us " + n.Left + " kind=" + kind + " placeholders-left=" + placeholders
-                + " not-ours scope=" + n.Skip[UD.kRsScope] + " away=" + n.Skip[UD.kRsAway] + " dead=" + n.Skip[UD.kRsDead] + " odd=" + n.Skip[UD.kRsOdd] + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (noActive ? " no-active-household=1" : "");   // appended: older regexes still match
+                + " not-ours scope=" + n.Skip[UD.kRsScope] + " away=" + n.Skip[UD.kRsAway] + " dead=" + n.Skip[UD.kRsDead] + " odd=" + n.Skip[UD.kRsOdd] + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + (noActive ? " no-active-household=1" : "")
+                + (hhLost.Count + n.Skip[UD.kRsUnsure] > 0 ? " household-lost=" + hhLost.Count + " unsure=" + n.Skip[UD.kRsUnsure] : "");   // appended: older regexes still match
             ShortcutLog(l); DiagLine(l);
             if (direct)
             {
@@ -265,7 +290,7 @@ namespace Ts3Fixes
                 for (int w = 1; w < DirectSaveCore.kWhy; w++) l += " " + DirectSaveCore.kWhyName[w] + "=" + sDv.Why[w];
                 ShortcutLog(l); DiagLine(l);
             }
-            return n.Left == 0 ? null : names;
+            return names.Length == 0 ? null : names;
         }
 
         // refused save: EA's travel ignores the result and leaves the world, so only a game save can be refused

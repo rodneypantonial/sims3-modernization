@@ -174,7 +174,8 @@ namespace Ts3Fixes
         // do), household / selected / unknown scope (EA's), home clouded (far / de-simmed by design), away (boarding school,
         // free vacation, passport, placeholder), dead or invalid, odd (role, genie, imaginary friend).
         public const int kRsYes = 0, kRsHasSim = 1, kRsScope = 2, kRsClouded = 3, kRsAway = 4, kRsDead = 5, kRsOdd = 6;
-        static readonly string[] sRs = { "yes", "has-sim", "scope", "clouded", "away", "dead", "odd" };
+        public const int kRsUnsure = 7;   // the save only: a Sim we removed that cannot be read, or whose fade cannot be ended. Never made, never skipped: the save refuses
+        static readonly string[] sRs = { "yes", "has-sim", "scope", "clouded", "away", "dead", "odd", "unsure" };
         public static string RsName(int r) { return r >= 0 && r < sRs.Length ? sRs[r] : "rs " + r; }
         public static int Reinstate(bool hasSim, bool player, bool homeClouded, bool away, bool dead, bool odd)
         {
@@ -217,7 +218,7 @@ namespace Ts3Fixes
         public const int kSaveTries = 3;
         public delegate int SaveRule(ulong id);
         public delegate bool SaveTry(ulong id, int attempt);
-        public sealed class SaveCount { public int Held, Made, Refused, Left; public int[] Skip = new int[8]; }
+        public sealed class SaveCount { public int Held, Made, Refused, Left; public int[] Skip = new int[8]; public List<ulong> Lost = new List<ulong>(); }
         public static SaveCount SaveMake(IEnumerable<ulong> far, IEnumerable<ulong> gone, SaveRule rule, SaveTry make)
         {
             SaveCount n = new SaveCount();
@@ -232,7 +233,12 @@ namespace Ts3Fixes
                 for (int t = 1; t <= kSaveTries && !ok; t++) ok = make(id, t);
                 if (ok) n.Made++; else n.Refused++;
             }
-            foreach (ulong id in ids) if (rule(id) == kRsYes) n.Left++;   // read back, not assumed
+            foreach (ulong id in ids)   // read back, not assumed
+            {
+                int r = rule(id);
+                if (r == kRsYes || r == kRsUnsure) n.Lost.Add(id);
+            }
+            n.Left = n.Lost.Count;
             return n;
         }
         // EA's travel ignores the save's result and leaves the world: refusing there would lose the whole session
@@ -269,6 +275,26 @@ namespace Ts3Fixes
             if (fading) return kHhEnd;
             if (hasSim || skip) return kHhNone;
             return held ? kHhWait : kHhMake;
+        }
+        // the save's make pass over our claims: claim = HouseholdClaim with nothing held, asked again after the make. Returns the members
+        // the file would miss: still fading or doomed, not made, or the claim or the make threw. kHhNone = EA's or has its Sim.
+        public delegate void SaveAct(ulong id);
+        public static List<ulong> HouseholdMake(IEnumerable<ulong> ids, SaveRule claim, SaveAct make)
+        {
+            List<ulong> lost = new List<ulong>();
+            foreach (ulong id in ids)
+            {
+                bool ok = false;
+                try
+                {
+                    int a = claim(id);
+                    if (a == kHhMake) { make(id); a = claim(id); }
+                    ok = a == kHhNone;
+                }
+                catch (System.Exception) { }
+                if (!ok) lost.Add(id);
+            }
+            return lost;
         }
 
         // a later make waits for the whole page-in: live native answer, home in, not in the sliced pipeline, its checks done
