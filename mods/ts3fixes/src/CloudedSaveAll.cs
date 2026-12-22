@@ -49,6 +49,8 @@ namespace Ts3Fixes
         static double sScPageMs;
         static string sScSave;
         static long sScT0;
+        static int sScWalkU0, sScWalkS0; static long sScWalkUs0;   // docs/1056 step 1: house walk totals when the pass began (RcWalkNote)
+        static string ScWalkTail() { return CostLinesCore.WalkTail(sRcWalksUnsliced - sScWalkU0, sRcWalksSliced - sScWalkS0, sRcWalkUs - sScWalkUs0); }
 
         static void ScReset() { SbReset(); sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear(); sScRunning = 0; sScHold = false; sScLots = 0; }
 
@@ -85,7 +87,8 @@ namespace Ts3Fixes
             sScQueue.Clear(); sScFirst.Clear(); sScDue.Clear();
             sScQueue.AddRange(done);
             sScT0 = CbNowUs();
-            if (sScQueue.Count == 0) DiagLine(SaveAllCore.Line(sScLots, sScPageMs, "0.0", sScSave, sScLeft, 0, 0));
+            sScWalkU0 = sRcWalksUnsliced; sScWalkS0 = sRcWalksSliced; sScWalkUs0 = sRcWalkUs;
+            if (sScQueue.Count == 0) DiagLine(SaveAllCore.Line(sScLots, sScPageMs, "0.0", sScSave, sScLeft, 0, 0) + ScWalkTail());
             else CbEnsureTask();
         }
 
@@ -104,7 +107,7 @@ namespace Ts3Fixes
                 if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame
                 else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + ans); }
                 if (sScQueue.Count == 0)
-                    DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused));
+                    DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused) + ScWalkTail());   // docs/1056 step 1: walks of the pass, appended
                 return;
             }
             if (sScQueue.Count == 0 || sScHold || sRcJob != null || sSaveBarrier || SaveInProgress()) return;

@@ -198,7 +198,8 @@ namespace Ts3Fixes
             FarHoldCounters();
             r = "farhold: " + what + (r.Length > 0 ? ": " + r : "") + "; on " + sFhOn + ", shadow " + sFhShadow + ", hook " + sFhIn + ", lots " + FarHoldCore.Lots + " (high " + FarHoldCore.LotsHigh
                 + "), sims " + FarHoldCore.Sims + ", parks " + FarHoldCore.Parks + ", releases " + FarHoldCore.Releases + ", skipped " + FarHoldCore.Skipped + ", would " + FarHoldCore.WouldSkip
-                + ", evicted " + FarHoldCore.Evicted + ", refused " + FarHoldCore.Refused + ", ownerConflict " + FarHoldCore.OwnerConflict + ", errors " + FarHoldCore.Errors;
+                + ", evicted " + FarHoldCore.Evicted + ", refused " + FarHoldCore.Refused + ", ownerConflict " + FarHoldCore.OwnerConflict + ", errors " + FarHoldCore.Errors
+                + ", " + CostLinesCore.HookAText(sFhaCalls, sFhaWalks);   // docs/1056 step 1: appended last
             DiagLine(r);
             return r;
         }

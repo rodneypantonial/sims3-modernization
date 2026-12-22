@@ -649,7 +649,10 @@ namespace Ts3Fixes
             int r2 = CloudedCore.Decide(f, vacant, VnOn());
             if (r2 != CloudedCore.kCloudable) return r2;
             string refs;
-            return ClearArea(lot, "born", true, out refs) ? CloudedCore.kCloudable : r;
+            long t0 = sCbInScan ? CbNowUs() : 0;   // docs/1056 step 1: the 1 s scan's ClearArea time (CbScanCost), timing only
+            bool clear = ClearArea(lot, "born", true, out refs);
+            if (t0 != 0) { sCbScanClearUs += CbNowUs() - t0; sCbScanClears++; }
+            return clear ? CloudedCore.kCloudable : r;
         }
 
         static void UdReset() { UhReset(); DsReset(); DhReset(); DrReset(); FrbReset(); FcReset(); sCiGhosts.Clear(); sUdWalks.Clear(); sUdFading.Clear(); sUdGone.Clear(); sUdHomeForced.Clear(); sUdRecoverRefused = 0; sUdStash.Clear(); sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0; sDvGranted.Clear(); sUdKinds.Clear(); sUdFades = sUdStashed = sUdRestored = sUdBeds = 0; sUdLines = 0; sUdNatHome = null; sUdRsLater.Clear(); sUdRsPending = false; sUdRsRetry.Clear(); }

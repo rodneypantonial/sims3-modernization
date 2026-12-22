@@ -21,6 +21,8 @@ struct ClSlLoad {
     ClU64 gateLot, rkLot;
     int rc;
     LONGLONG ticks;  // pre + slices + post (total-us)
+    LONGLONG frameT0;  // docs/1056 step 1 (NA-N2): start of the call in progress (begin, step or flush); 0 = none
+    DWORD maxFrameUs;  // longest such call: prep + pre in the begin, lot-lock waits, the finish frame (max-slice-us leaves them out)
 };
 static ClSlLoad g_clSlL;
 static bool g_clSlOn, g_clSlBad;
@@ -118,6 +120,14 @@ static void ClSlLeaveSlice() {  // an EA lot load between slices sees the vanill
     L.csN = ClSlCsLeaveAll((CRITICAL_SECTION*)(uintptr_t)(L.ls.lot + 0xD0));
     L.held = false;
 }
+// docs/1056 step 1 (NA-N2, lane T3): the wall time of one sliced page-in call, log only (max-frame-us on the done line)
+static void ClSlFrameNote() {
+    ClSlLoad& L = g_clSlL;
+    if (!L.frameT0) return;
+    const DWORD us = ClUs(ClQpc() - L.frameT0);
+    L.frameT0 = 0;
+    if (us > L.maxFrameUs) L.maxFrameUs = us;
+}
 static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted); post, teardown, end as the one-call page-in
     ClSlLoad& L = g_clSlL;
     const ClU64 id = L.id;
@@ -161,10 +171,11 @@ static void ClSlFinish(bool fault) {  // main fiber: the fiber ended (or faulted
     L.ticks += ClQpc() - t;
     InterlockedIncrement(&ts3native_counters.spDone);
     if ((LONG)maxUs > ts3native_counters.spMaxSliceUs) ts3native_counters.spMaxSliceUs = (LONG)maxUs;
+    ClSlFrameNote();  // the finish call, up to here
     if (ClSlLogOk(CL_SLL_DONE))
-        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld",
+        Log("sliced-pagein: done lot=0x%016I64X rc=%d slices=%lu max-slice-us=%lu total-us=%lu objects=%d hidden=%lu restored=%lu gc-main=%ld gc-fiber=%ld gc-stress=%ld max-frame-us=%lu",
             id, rc, slices, maxUs, ClUs(L.ticks), ClLotObjects(L.ls.lot), hidden, restored, ts3native_counters.spGcPushMain, ts3native_counters.spGcPushFiber,
-            ts3native_counters.spGcStress);
+            ts3native_counters.spGcStress, L.maxFrameUs);
     L.on = false, L.held = false, L.rc = rc, L.rcReady = true;
 }
 // one slice on the main fiber (budget 0: until done); true when the page-in finished (rc in L.rc, L.rcReady)
@@ -186,6 +197,7 @@ static bool ClSlSlice(DWORD budgetUs) {
     if (g_clVerbose) Log("sliced-pagein: slice lot=0x%016I64X n=%lu us=%lu budget-us=%lu%s", L.id, g_clSlc.slices, ClUs(ClQpc() - t), budgetUs, done || fault ? " last" : "");
     if (!done && !fault) {
         ClSlLeaveSlice();
+        ClSlFrameNote();
         return false;
     }
     ClSlFinish(fault);
@@ -200,6 +212,7 @@ static bool ClSlFlush(const char* why) {
     }
     InterlockedIncrement(&ts3native_counters.spFlushes);
     if (ClSlLogOk(CL_SLL_FLUSH)) Log("sliced-pagein: flush lot=0x%016I64X why=%s", L.id, why);
+    L.frameT0 = ClQpc();
     return ClSlSlice(0);
 }
 // docs/384 §16: world quit drops the page-in in flight instead of finishing it (finishing ran EA's lot load to the end and the
@@ -264,6 +277,7 @@ static int ClSlBeginImpl(ClU64 id, DWORD budgetUs) {
     if (g_clSlBad) return ClSlRefused(id, "a fault in an earlier sliced page-in"), ClPageInImpl(id);
     const LONGLONG t = ClQpc();
     memset(&L, 0, sizeof L);
+    L.frameT0 = t;  // docs/1056 step 1: the begin call (prep + pre + the first slice)
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     int rc = ClPageInPrep(id, L.p);
     if (rc) return g_clInPageIn = 0, rc;
@@ -295,6 +309,7 @@ static int ClSlStepImpl(DWORD budgetUs) {
         L.rcReady = false;
         return L.rc;
     }
+    L.frameT0 = ClQpc();  // docs/1056 step 1: this step call
     if (!ClSlSlice(budgetUs)) return 1;
     L.rcReady = false;
     return L.rc;

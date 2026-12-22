@@ -577,7 +577,7 @@ namespace Ts3Fixes
             string w = why == "run" || why == "queue" ? "household" : why;
             FpoFClear(); FpoCancel(id, w); PatchCounters()[kFpo + 13]++;
             RcAnswer(sRcJob, "recloud: REFUSED frozen lot cancelled (" + w + ")"); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
-            RcStage("done");
+            RcStageDone();
         }
 
         // F step 3: the Global timers of the lot's objects are pushed out by kGlobalHoldTicks (UpdateAlarmTime adds to the due, verified in

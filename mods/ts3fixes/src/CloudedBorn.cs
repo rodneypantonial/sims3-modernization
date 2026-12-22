@@ -2683,6 +2683,29 @@ namespace Ts3Fixes
             RkScanBegin();   // docs/1003: NPCs inside kept rabbit holes do not page their lot in
             try { CbScanBody(); } finally { sRkScan = null; }
         }
+
+        // docs/1056 step 1 (TK-T2, lane T3): the 1 s scan's cost, as "clouded: cost scan" and "clouded: cost cleararea" 60 s summaries
+        // (CxAdd: calls = scans, us = their total, so us / calls = us per scan; same 200-line cap as the other cost lines) and two
+        // names-only max counters. cleararea = the scan's ClearArea calls (UdLive) of that scan, n = how many.
+        static bool sCbInScan;
+        static long sCbScanClearUs, sCbScanMaxUs, sCbScanClearMaxUs;
+        static int sCbScanClears;
+        static void CbScanTimed()
+        {
+            long scanT0 = CbNowUs(); sCbScanClearUs = 0; sCbScanClears = 0; sCbInScan = true;
+            try { CbScan(); } finally { sCbInScan = false; CbScanCost(CbNowUs() - scanT0); }
+        }
+        static void CbScanCost(long us)
+        {
+            try
+            {
+                CxAdd("scan", CbCount(), 0, 0, us);
+                CxAdd("cleararea", sCbScanClears, 0, 0, sCbScanClearUs);
+                if (CostLinesCore.NewMax(sCbScanMaxUs, us)) { sCbScanMaxUs = us; CostCounter(CostLinesCore.kSlotScanMaxUs, us, true); }
+                if (CostLinesCore.NewMax(sCbScanClearMaxUs, sCbScanClearUs)) { sCbScanClearMaxUs = sCbScanClearUs; CostCounter(CostLinesCore.kSlotClearAreaScanMaxUs, sCbScanClearUs, true); }
+            }
+            catch (Exception) { }   // a cost line never changes the scan's outcome
+        }
         static void CbScanBody()
         {
             CbDrainRequests();
@@ -2810,7 +2833,7 @@ namespace Ts3Fixes
             if (!GameStates.IsLiveState) return;
             HbSplitCheck();   // docs/370 §44: once per session, a unit split at load pages in
             long now = CbNowUs();
-            if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScan(); SmLateRun(0, "tick"); }
+            if (now >= sCbNextScan) { sCbNextScan = now + 1000000; CbScanTimed(); SmLateRun(0, "tick"); }   // docs/1056 step 1: CbScan, timed
             NevStep();   // docs/405 §3: flushes held back inside a native event
             if (CbAfterFlushStep()) return;   // one per frame, before the must-loads
             while (sCbMust.Count > 0)
