@@ -372,7 +372,7 @@ namespace Ts3Fixes
             if (!sThBack || sThLast) try { BuLastTry(); }   // outbound, and the trip home's last round
                 catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }   // the trip home goes whatever happens to an urn
             int left = 0, held = 0, all = sBuParked.Count;
-            foreach (BuPark p in sBuParked.Values) if (!p.In) { left++; if (!p.Doomed) held++; }
+            foreach (BuPark p in sBuParked.Values) if (!p.In && !BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) { left++; if (!p.Doomed) held++; }
             BuSaveDetach();
             string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + (left - held);
             ShortcutLog(l); DiagLine(l);
@@ -407,10 +407,14 @@ namespace Ts3Fixes
             foreach (BuPark p in bad)
             {
                 if (!p.Gone && (p.In || !sBuParked.ContainsKey(p.Guid))) { if (sThBack) BuOutcome(p, 9636, "repaired"); continue; }
+                if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;
                 p.Doomed = !p.In && !p.Stuck && BuMayDestroy(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
                 if (!p.Doomed && sThBack) BuOutcome(p, 9637, "left broken");
             }
         }
+
+        // the loaded urn already holds its record (a restore step after the link threw): it saves by itself
+        static bool BuUrnHolds(BuPark p, Urnstone f) { return p.Desc != null && f != null && f != p.Logic && f.DeadSimsDescription == p.Desc; }
 
         // the urn object may go: it is loaded, and nothing living or playable hangs on it. Unreadable = keep.
         // The household exemption does not cover a dead Sim's urn (Rodney 2026-12-23); a member or playable ghost keeps it
@@ -419,7 +423,7 @@ namespace Ts3Fixes
             try
             {
                 SimDescription d = p.Desc;
-                if (d == null || f == null || f == p.Logic) return false;
+                if (d == null || f == null || f == p.Logic || BuUrnHolds(p, f)) return false;
                 if (f.DeadSimsDescription != null && f.DeadSimsDescription != d) return false;   // the urn holds another Sim
                 if (d.CreatedSim != null || d.Household != null || d.IsPlayableGhost || f.MyGhost != null) return false;
                 if (Household.ActiveHousehold != null)
