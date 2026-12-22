@@ -77,7 +77,7 @@
       "note": "Correctness, SV: trip to Egypt and home. (b) urn of a clouded Sim: urns ref equal after the trip. (c) ownerless urn: NOT staged; record only, any \"bornurn: trip home urn deleted|left broken\" line is read by hand, FAIL only for a delete without a complete save copy. (a) household urn: a member dies before the trip, urn id must be the same after coming home; one member or no urn = HOLLOW. Visa days, fare refund on cancel, save copy: NOT read (no step). Not staged = HOLLOW for that case, not PASS.",
       "asi": "game-copy/ts3native.asi.save-trip-hold-1222",
       "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.save-trip-hold-1222b",
+      "fixesPackage": "game-copy/ts3fixes.package.save-trip-hold-1222c",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

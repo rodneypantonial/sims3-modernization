@@ -80,12 +80,12 @@ About 1.5 h of game time in two queues. Writing them: about 30 min.
 
 - **Park kept:** `BuReattach` drops a parked urn only after the restore worked; a parked urn without a proxy is logged once (9631) and counts as not attached; restore failures 9632.
 - **Trip out:** any parked urn that does not attach cancels the trip by EA's own path, one notice (9630).
-- **Trip home, urn rule (Rodney 2026-12-22):** the household goes on the last round, the old save kept as a full copy (9634). The owner is judged first, then one `Fixup` and reattach (9636 repaired). Not repairable: left broken (9637). Deleted (9638) only if the urn points to no dead Sim's record that still exists, only the urn object, only after the full copy (`res == 1`). Owner unreadable, claimed grave, ghost, household or selected record, or no copy: left broken. **`Destroy()` on a paged-in ownerless urn is unverified in game** [inferred from the decompile].
+- **Trip home, urn rule (Rodney 2026-12-22):** the household goes on the last round, the old save kept as a full copy (9634). The owner is judged first, then one `Fixup` and reattach (9636 repaired). Not repairable: left broken (9637). The delete branch (9638) is unreachable with EA's code [verified in the decompile]: `Dispose` nulls the household, and an unknown owner counts as household, so the urn is kept.
 - **Visa days once:** EA's `VisaManager.UpdateDaysSpentInWorld` adds are recorded (hook), taken off while the trip home is held and put back when it goes (9633). A fifth hook: if it does not go in, no travel hook is used.
 - **Fare:** a watcher refunds the travel cost once if the waiting Sim stops ticking (100 yields) or unwinds, and takes it back if the Sim returns (9635).
 - **University:** `OnTermCompleted` runs once, a refused and repeated trip does not complete the term again [verified, decompile].
 - **Failed safety copy:** a trip whose full copy failed has its own notice (`kKeepFailedTrip`).
-- **Household:** the change to save data (urn delete) refuses household and selected records and unknown owners. Holds and cancels apply to all Sims (docs/1024).
+- **Household:** the change to save data (the unreachable urn delete) refuses household and selected records and unknown owners. Holds and cancels apply to all Sims (docs/1024).
 
 Tests: `saveaudit` (`bu-attach`, `bu-lasttry`, `keep-travel`, `th-board`, `visa-days`, `travel-fare`, with mutants), `travelhold`.
 

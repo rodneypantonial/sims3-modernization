@@ -396315,7 +396315,24 @@
           ]
         },
         "mustMatch": "bornurn: hhurn ref id 0x[0-9A-F]+",
-        "mustMatchRetryS": 600,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "hhurnref"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "bornurn: hhurn ref id 0x"
+            }
+          ],
+          "everyS": 10,
+          "maxS": 600,
+          "hollow": "household urn not staged", "sameMaxS": 600
+        },
         "soft": true,
         "note": "(a) urn id before the trip; never appears = HOLLOW"
       },
