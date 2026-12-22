@@ -28,6 +28,8 @@ jobs:
         with:
           node-version: '22.18'
       - name: Evidence row for every fix switch the PR adds or turns on (CONTRIBUTING.md "Evidence comes with the PR")
+        # Advisory: this runs the PR's own copy of the tool. The maintainer's local run on master decides.
         run: |
-          git diff "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > "$RUNNER_TEMP/pr.diff"
+          echo "Advisory only: the maintainer's local run of tools/pr-evidence.ts decides. Exit 3 = nothing missing, but files to check by hand."
+          git diff --text --no-ext-diff "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > "$RUNNER_TEMP/pr.diff"
           node tools/pr-evidence.ts --event-file "$GITHUB_EVENT_PATH" --diff-file "$RUNNER_TEMP/pr.diff"

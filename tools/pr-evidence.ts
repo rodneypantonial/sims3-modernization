@@ -4,8 +4,13 @@
 //   node tools/pr-evidence.ts --body-file <f> --diff-file <f>          before the PR is open
 //   node tools/pr-evidence.ts --event-file <f> --diff-file <f>         CI: GitHub's pull_request event JSON
 //   node tools/pr-evidence.ts --self-check
-// Prints READY or MISSING per switch. Exit 0 = nothing missing, 1 = something missing, 2 = could not check. The PRs of the repo owner and of bots pass.
-// Accepted: the template's table, "- <switch>-force (<queue>): ... Counters: off: would 1=1, errors 2=0 | on: ..." and "- Off: ..." / "- On: ..." lines.
+// Prints READY or MISSING per switch, and CHECK BY HAND per native/ or mods/ file (or build-fixes.ts) with a change it cannot read.
+// Exit 0 = nothing missing, 1 = something missing, 2 = could not check, 3 = nothing missing but files to check by hand. The PRs of the repo owner and of bots pass.
+// Accepted, and nothing else:
+//   table       | <switch> | <repro> | 102 | 0 | 1 | 0 |   or   | <switch> | <repro> | 101, 102 | 101=1, 102=0 | 101=1, 102=1 | 103=0 |
+//   batch line  - <switch>-force (<queue>): off BROKEN, on FIXED, errors max 0: **proven**. Counters: off: would 1=1, fixed 2=0, errors 3=0 | on: ...
+//   paragraph   - Off: <text>. BROKEN; would 1=1, fixed 2=0, errors 3=0.   and   - On: <text>. FIXED; would 1=1, fixed 2=1, errors 3=0.
+// The last row of a switch counts; only a batch line that says "not triggered" is passed over.
 // The PR text is untrusted: it is only matched, never run or printed. A claim is not proof: the reviewer still reads the row.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,179 +20,296 @@ import { ghDev } from './harness/gh-dev.ts';
 
 export interface Pr { author?: string; bot?: boolean; owner?: string; body: string; diff: string }
 interface Switch { name: string; on: boolean }
-interface Row { name: string; repro: boolean; slots: boolean; off?: string; on?: string; errors: number[]; verdict?: boolean }
+type Slots = Map<string, { name: string; kind: string }>;
+type Values = Map<string, number>;
+interface Row { name: string; repro: boolean; slots?: Set<string>; off?: Values; on?: Values; errors: number[]; would: Set<string>; skip?: boolean; para?: boolean; unread?: boolean }
 
 const FIXES = 'mods/ts3fixes/src/', TUNING = 'tools/setup/build-fixes.ts', INI = 'native/ts3native/ts3native.ini';
+const WATCHED = /[ "](?:\w\/)?(?:native|mods)\/|tools\/setup\/build-fixes\.ts/i;
+const MAX_BODY = 70_000; // GitHub's own limit is 65,536 characters
+const isOn = (v: string) => !/^(?:0*|false)$/i.test(v);
+const safe = (s: string) => s.replace(/[^\w .:/[\]-]/g, '?').slice(0, 160);
 
-// Switches the diff adds or turns on, and counter slot -> switch from ts3agent's `r["<switch>_would"] = c[<slot>]` lines.
-// shortcut: native keys other than Enabled count only when flipped 0 -> 1; a new key in an existing section is left to the reviewer.
-export function switchesOf(diff: string, fixesCs = ''): { switches: Switch[]; slotOf: Map<string, string> } {
-  type Side = Map<string, boolean>;
-  const code: [Side, Side] = [new Map(), new Map()], tuning: [Side, Side] = [new Map(), new Map()], ini: [Side, Side] = [new Map(), new Map()];
-  const names = new Map<string, string>(), slotOf = new Map<string, string>();
-  const nameLine = /case "([a-z0-9_]+)":\s*return Instantiator\.(k\w+);/;
-  for (const l of fixesCs.split('\n')) { const m = nameLine.exec(l); if (m) names.set(m[2], m[1]); }
-  let file = '', sect = '', hunk = false;
+// Switches the diff adds or turns on, files with changes this tool cannot read, and counter slot -> switch from ts3agent's `r["<switch>_would"] = c[<slot>]` lines.
+export function switchesOf(diff: string, fixesCs = ''): { switches: Switch[]; slotOf: Slots; byHand: string[] } {
+  type Side = Map<string, string>;
+  const sides = (): [Side, Side] => [new Map(), new Map()];
+  const code = sides(), cases = sides(), tuning = sides(), ini = sides(), cpp = sides();
+  const names = new Map<string, string>(), shown = new Map<string, string>(), where = new Map<string, string>(), slotOf: Slots = new Map(), byHand = new Set<string>();
+  for (const m of fixesCs.matchAll(/case "([a-z0-9_]+)":\s*return Instantiator\.(k\w+);/g)) names.set(m[2], m[1]);
+  let file = '', watched = false, hunk = false, sect = ['', ''];
+  const hand = (f = file) => byHand.add(safe(f));
+  // a key set twice: the reading that asks for evidence wins (off before, on after)
+  const put = (map: [Side, Side], side: number, key: string, value: string) => {
+    const old = map[side].get(key);
+    if (old === undefined || isOn(old) !== !!side) map[side].set(key, value);
+    where.set(key, file);
+  };
+  const iniKey = (s: string, k: string) => { const n = /^enabled$/i.test(k) ? `[${s}]` : `[${s}] ${k}`, low = n.toLowerCase(); if (!shown.has(low)) shown.set(low, safe(n)); return low; };
+  const endFile = () => { if (watched && !hunk) hand(); }; // renamed, new mode or empty: no lines to read
   for (const line of diff.split(/\r?\n/)) {
-    if (line.startsWith('diff --git ')) { file = / b\/(.+)$/.exec(line)?.[1] ?? ''; hunk = false; continue; }
-    if (line.startsWith('@@')) { hunk = true; sect = `line ${/\+(\d+)/.exec(line)?.[1] ?? '?'}: section not in the diff`; continue; }
-    if (!hunk) continue;
-    const side = line[0] === '-' ? 0 : 1, changed = line[0] === '+' || line[0] === '-', text = line.slice(1);
+    if (line.startsWith('diff --git ')) { endFile(); watched = WATCHED.test(line); file = line.slice(11); hunk = false; continue; }
+    if (line.startsWith('@@')) { hunk = true; const s = `line ${/\+(\d+)/.exec(line)?.[1] ?? '?'}: section not in the diff`; sect = [s, s]; continue; }
+    if (!hunk) {
+      const path = /^(?:---|\+\+\+|rename to|copy to) "?(?:\w\/)?(.*?)"?\t?$/.exec(line)?.[1];
+      if (path && line.slice(4) !== '/dev/null') file = path;
+      if (watched && /^(?:Binary files |GIT binary patch)/.test(line)) throw new Error('binary diff of a file under native/ or mods/, or of build-fixes.ts');
+      if (watched && /^(?:rename|copy) to /.test(line)) hand();
+      continue;
+    }
+    if (line[0] === '\\') continue;
+    const side = line[0] === '-' ? 0 : 1, changed = line[0] === '+' || line[0] === '-', text = line.slice(1).trim();
     let m: RegExpExecArray | null;
     if (file === INI) {
-      if ((m = /^\[(\w+)\]/.exec(text))) sect = m[1];
-      else if (changed && (m = /^(\w+)\s*=\s*([01])\s*(?:;|$)/.exec(text))) ini[side].set(m[1] === 'Enabled' ? `[${sect}]` : `[${sect}] ${m[1]}`, m[2] === '1');
+      const key = /^([^=;#[]+)=(.*)$/.exec(text);
+      if ((m = /^\[([^\]]+)\]/.exec(text))) { if (changed) sect[side] = m[1]; else sect = [m[1], m[1]]; }
+      else if (key && changed) put(ini, side, iniKey(sect[side], key[1].trim()), key[2].split(';')[0].trim());
+      else if (key ? sect[0] !== sect[1] : changed && !/^(?:[;#].*)?$/.test(text)) hand(); // a key that moved to another section, or no ini line
+      if (changed && /[\r\u0085\u2028\u2029]/.test(text)) hand();
+      continue;
     }
     if (!changed) continue;
-    if (file.startsWith(FIXES)) {
-      if ((m = /public static bool (k[A-Z]\w*)\s*=\s*(true|false)\s*;/.exec(text))) code[side].set(m[1], m[2] === 'true');
-      if ((m = /case "([a-z0-9_]+)":\s*return (true|false);/.exec(text))) { code[side].set(m[1], m[2] === 'true'); names.set(m[1], m[1]); }
-      if (side && (m = nameLine.exec(text))) names.set(m[2], m[1]);
+    if (side) for (const s of text.matchAll(/"([a-z0-9]+)_(\w+)"\]\s*=\s*c\[(\d{1,9})\]/g)) slotOf.set(s[3], { name: s[1], kind: s[2] });
+    if (!watched || /\.md$/i.test(file)) continue;
+    if (file === TUNING) {
+      const xml = text.replace(/<!--.*?-->/g, ''), item = /<(k[A-Z]\w*) value="([^"]*)"\s*\/>/g;
+      for (const t of xml.matchAll(item)) { put(tuning, side, t[1], t[2]); if (side && isOn(t[2]) && !/^true$/i.test(t[2])) hand(); }
+      if (!/^(?:\/\/.*)?$/.test(xml.replace(item, '').trim())) hand();
+      continue;
     }
-    if (file === TUNING && (m = /<(k[A-Z]\w*) value="(True|False)"/.exec(text))) tuning[side].set(m[1], m[2] === 'True');
-    if (side) for (const s of text.matchAll(/"([a-z0-9]+)_\w+"\]\s*=\s*c\[(\d+)\]/g)) slotOf.set(s[2], s[1]);
+    if (/^(?:\/\/[^\r\u0085\u2028\u2029]*)?$/.test(text)) continue; // blank or comment
+    let tail = 'x';
+    if (file.startsWith(FIXES) && (m = /^(?:\[Tunable\]\s*)?public static bool (k[A-Z]\w*)\s*=\s*(true|false)\s*;(.*)$/.exec(text))) { put(code, side, m[1], m[2]); tail = m[3]; }
+    else if (file === `${FIXES}Fixes.cs` && (m = /^case "([a-z0-9_]+)":\s*return ([^;]+);(.*)$/.exec(text))) {
+      put(cases, side, m[1], m[2].trim()); tail = m[3];
+      const k = /^Instantiator\.(k\w+)$/.exec(m[2].trim())?.[1];
+      if (side && k) names.set(k, m[1]);
+    }
+    for (const g of text.matchAll(/GetPrivateProfileInt[AW]?\s*\(\s*L?"(\w+)"\s*,\s*L?"(\w+)"\s*,\s*(\w+)\s*,/g)) put(cpp, side, iniKey(g[1], g[2]), g[3]);
+    if (!/^\s*(?:\/\/[^\u0085]*)?$/.test(tail)) hand();
   }
+  endFile();
   const found = new Map<string, boolean>();
-  const collect = ([minus, plus]: [Side, Side], added: (key: string, on: boolean) => boolean) => {
-    for (const [k, on] of plus) if (minus.has(k) ? on && !minus.get(k) : added(k, on)) {
-      const n = k[0] === '[' ? k : names.get(k) ?? k.slice(1).toLowerCase();
-      found.set(n, on || !!found.get(n));
+  const collect = ([minus, plus]: [Side, Side], name: (key: string) => string, added: (value: string) => boolean) => {
+    for (const [k, v] of plus) {
+      const old = minus.get(k), field = names.get(/^Instantiator\.(k\w+)$/.exec(v)?.[1] ?? '');
+      if (old !== undefined && isOn(old) && isOn(v) && old.toLowerCase() !== v.toLowerCase()) hand(where.get(k));
+      if (field && found.has(field)) continue; // the default is the new field's own line
+      if (old === undefined ? added(v) : isOn(v) && !isOn(old)) found.set(name(k), isOn(v) || !!found.get(name(k)));
     }
+    for (const k of minus.keys()) if (!plus.has(k)) hand(where.get(k)); // a removed line leaves the default to code this tool does not read
   };
-  collect(code, () => true);
-  collect(tuning, (_k, on) => on);
-  collect(ini, k => k.endsWith(']'));
-  return { switches: [...found].map(([name, on]) => ({ name, on })), slotOf };
+  const field = (k: string) => names.get(k) ?? k.slice(1).toLowerCase(), key = (k: string) => shown.get(k)!;
+  collect(code, field, () => true);
+  collect(cases, k => k, () => true);
+  collect(tuning, field, v => /^true$/i.test(v));
+  collect(ini, key, isOn);
+  collect(cpp, key, isOn);
+  return { switches: [...found].map(([name, on]) => ({ name, on })), slotOf, byHand: [...byHand] };
 }
 
 const norm = (s: string) => s.replace(/[`*[\]]/g, '').trim().toLowerCase().replace(/ enabled$/, '');
-const slotValues = (s: string) => [...s.replace(/\berrors?(?: max)?[\s:=]+\d+\s*=\s*\d+/gi, '').matchAll(/\b(\d+)\s*=\s*(\d+)/g)].map(m => [m[1], m[2]]);
-const errorsIn = (s: string) => [...s.matchAll(/\berrors?(?: max)?[\s:=]+(?:\d+\s*=\s*)?(\d+)/gi)].map(m => +m[1]);
+const HEDGE = /(?<![\w-])(?:not?|none|never|n\/a|todo|tbd|pending|planned|expected|later|will|crash\w*|errors?)(?![\w-])/i;
+const errorsIn = (s: string) => [...s.matchAll(/\berrors?(?: max)?[ :=]+(?:\d{1,9} ?= ?)?(\d{1,15})/gi), ...s.matchAll(/(?<!\d)(\d{1,15}) (?:\w+ )?errors?\b/gi)].map(m => +m[1]);
 
-export function rowsOf(body: string, switches: string[], slotOf: Map<string, string>): Row[] {
+export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
+  if (body.length > MAX_BODY) throw new Error('the PR description is too long');
   const text = body.replace(/<!--[\s\S]*?(?:-->|$)/g, ''), rows: Row[] = [];
   const keys = switches.map(name => ({ name, key: norm(name) })).sort((a, b) => b.key.length - a.key.length);
-  let cols: Record<string, number> | null = null, row: Row | null = null;
-  const arm = (which: 'off' | 'on', s: string) => {
-    if (!row) return;
-    const values = slotValues(s);
-    if (values.length) { row[which] = s; row.slots = true; }
-    row.errors.push(...errorsIn(s));
-    if (!row.name) row.name = values.map(v => slotOf.get(v[0])).find(n => n && switches.includes(n)) ?? '';
+  let cols: Record<string, number> | null = null, para: Row | null = null;
+  const add = (r: Partial<Row>): Row => { const row = { name: '', repro: false, errors: [], would: new Set<string>(), ...r }; rows.push(row); return row; };
+  // "101=1, 102=0", with a word before each pair when labels are allowed; anything else in it = undefined
+  const pairs = (s: string, row: Row, labels: boolean): Values | undefined => {
+    const out: Values = new Map();
+    for (const item of s.split(',')) {
+      const m = /^ ?([a-z][a-z ]*? )?(?:(\d{1,9}) ?= ?)?(\d{1,15}) ?$/.exec(item), label = m?.[1]?.trim() ?? '', slot = m?.[2];
+      if (!m || (label && !labels)) return undefined;
+      if (label === 'errors' || (slot && slotOf.get(slot)?.kind === 'errors')) { row.errors.push(+m[3]); continue; }
+      if (!slot || HEDGE.test(label) || out.has(slot)) return undefined;
+      if (label === 'would') row.would.add(slot);
+      out.set(slot, +m[3]);
+    }
+    return out.size ? out : undefined;
   };
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+    const line = raw.replace(/\s+/g, ' ').trim();
     if (line.startsWith('|')) {
-      row = null;
+      para = null;
       const cells = line.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
       const col = (re: RegExp) => cells.findIndex(c => re.test(c));
       if (/^\W*switch\W*$/i.test(cells[0])) { cols = { repro: col(/repro|queue/i), slots: col(/slot|counter/i), off: col(/\boff\b/i), on: col(/\bon\b/i), errors: col(/error/i) }; if (cols.off < 0 && cols.on < 0) cols = null; continue; }
       const hit = cols && keys.find(k => k.key === norm(cells[0].replace(/\(.*$/, '')));
       if (!cols || !hit) continue;
-      const cell = (c: string) => cells[cols![c]] ?? '', value = (c: string) => /\d/.test(cell(c)) ? cell(c) : undefined;
-      rows.push({ name: hit.name, repro: /[a-z0-9]{3}/i.test(cell('repro')) && !/^(none|n\/a|todo|tbd)$/i.test(cell('repro')), slots: /\d/.test(cell('slots')), off: value('off'), on: value('on'),
-        errors: [...cell('errors').replace(/\d+\s*=/g, '').matchAll(/\d+/g)].map(m => +m[0]) });
+      const cell = (c: string) => norm(cells[cols![c]] ?? ''), slots = new Set(/^\d{1,9}(?: ?, ?\d{1,9})*$/.test(cell('slots')) ? cell('slots').split(',').map(s => s.trim()) : []);
+      const row = add({ name: hit.name, repro: /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro')), slots });
+      const value = (c: string): Values | undefined => /^\d{1,15}$/.test(cell(c)) ? (slots.size === 1 ? new Map([[[...slots][0], +cell(c)]]) : undefined) : pairs(cell(c), row, false);
+      row.off = value('off'); row.on = value('on');
+      // exactly 0 or slot=value pairs; else only the errors it admits count, and there is no error count of 0
+      const e = cell('errors');
+      if (/^\d{1,15}$/.test(e)) row.errors.push(+e, ...errorsIn(line));
+      else if (/^\d{1,9} ?= ?\d{1,15}(?: ?, ?\d{1,9} ?= ?\d{1,15})*$/.test(e)) row.errors.push(...e.split(',').map(p => +p.split('=')[1]), ...errorsIn(line));
+      else row.errors = errorsIn(line).filter(n => n);
       continue;
     }
     cols = null;
-    if (!line) { row = null; continue; }
-    const item = norm(line.replace(/^[-+*]\s+/, '')), armLine = /^(off|on)\b/.exec(item);
-    if (armLine && row) { arm(armLine[1] as 'off' | 'on', line); continue; }
-    const hit = keys.find(k => item.startsWith(k.key) && !/[a-z0-9_]/.test(item[k.key.length] ?? ' '));
-    if (!hit && !/^proven\b/.test(item)) { row = null; continue; }
-    // "<switch>-force (<queue>)" names the repro; a "proven." paragraph gets its switch from its slots and its repro from the named line elsewhere
-    row = { name: hit?.name ?? '', repro: !!hit && /^(-[a-z]\w*|\s*\([^)]*\w)/.test(item.slice(hit.key.length)), slots: false, errors: errorsIn(line.split(/counters:/i)[0]) };
-    rows.push(row);
-    const v = /\boff (\w+), on (\w+)/i.exec(line);
-    if (v) row.verdict = /^broken$/i.test(v[1]) && /^fixed$/i.test(v[2]);
-    const both = /\boff:([^|]*)\|\s*on:(.*)$/i.exec(line);
-    if (both) { arm('off', both[1]); arm('on', both[2]); }
+    const item = norm(line.replace(/^[-+*] /, '')), which = /^(off|on)\b/.exec(item)?.[1] as 'off' | 'on' | undefined;
+    if (which) {
+      if (which === 'off' || !para || para.on || para.unread) para = add({ para: true });
+      const owners = new Set([...item.matchAll(/(?<!\d)(\d{1,9}) ?=/g)].map(m => slotOf.get(m[1])?.name).filter(n => n && switches.includes(n)));
+      const m = /^(?:off|on)\b(?:.*[.,:])? (broken|fixed); (.*?)\.?$/.exec(item);
+      para.errors.push(...errorsIn(item).filter(n => n));
+      if (m && m[1] === (which === 'off' ? 'broken' : 'fixed') && !/\bcrash/.test(item)) para[which] = pairs(m[2], para, true);
+      const [owner] = owners;
+      if (!para[which] || owners.size > 1 || (owner && para.name && para.name !== owner)) para.unread = true;
+      para.name ||= owner ?? '';
+      continue;
+    }
+    para = null;
+    const hit = keys.find(k => item.startsWith(k.key) && /^(?:-force)?(?![\w-])/.test(item.slice(k.key.length)));
+    if (!hit) continue;
+    const rest = item.slice(hit.key.length), queue = /^(?:-force)? \(([\w./-]+)\)/.exec(rest)?.[1];
+    const row = add({ name: hit.name, repro: queue ? !HEDGE.test(queue) : rest.startsWith('-force') });
+    const m = /^(?:-force)?(?: \([\w./-]+\))?: off broken, on fixed, errors max (\d{1,15}): proven\. counters: off: ([^|]*)\| on: ([^|]*?)\.?$/.exec(rest);
+    if (m) { row.errors.push(+m[1]); row.off = pairs(m[2], row, true); row.on = pairs(m[3], row, true); }
+    else row.unread = true;
+    row.skip = /^(?:-force)? \([\w./-]+\): off \w+, on \w+, errors max 0: not triggered\. why: /.test(rest) && !errorsIn(rest).some(n => n);
   }
-  for (const r of rows) if (r.name && !r.repro) r.repro = rows.some(o => o !== r && o.name === r.name && o.repro);
+  for (const r of rows) if (r.para && r.name) r.repro = rows.some(o => o.name === r.name && o.repro); // the named batch line elsewhere gives the queue
   return rows.filter(r => r.name);
 }
 
-export function missingIn(r: Row | undefined): string[] {
+export function missingIn(r: Row | undefined, slotOf: Slots): string[] {
   if (!r) return ['an evidence row (repro or queue, counter slots, value off, value on, errors)'];
-  const out: string[] = [];
+  const out: string[] = [], { off, on } = r;
+  if (r.unread) out.push('a result line in the accepted form (off BROKEN, on FIXED, counters; see the head of tools/pr-evidence.ts)');
   if (!r.repro) out.push('repro or queue name');
-  if (!r.slots) out.push('counter slot');
-  if (r.off === undefined) out.push('value with the switch off');
-  if (r.on === undefined) out.push('value with the switch on');
+  if (r.slots ? !r.slots.size : !off && !on) out.push('counter slot');
+  if (!off) out.push('value with the switch off');
+  if (!on) out.push('value with the switch on');
   if (!r.errors.length) out.push('error count');
-  else if (r.errors.some(e => e !== 0)) out.push(`errors 0 (the row says ${Math.max(...r.errors)})`);
-  if (r.verdict === false) out.push('a run with off BROKEN and on FIXED');
-  if (r.off !== undefined && r.on !== undefined) {
-    const on = new Map(slotValues(r.on).map(v => [v[0], v[1]])), common = slotValues(r.off).filter(v => on.has(v[0]));
-    if (common.length ? common.every(v => on.get(v[0]) === v[1]) : norm(r.off) === norm(r.on)) out.push('a difference between off and on (the values are the same)');
+  else if (r.errors.some(n => n !== 0)) out.push(`errors 0 (the row says ${Math.max(...r.errors)})`);
+  if (off && on) {
+    const would = (s: string) => r.would.has(s) || !!slotOf.get(s)?.kind.startsWith('would');
+    const shared = [...off.keys()].filter(s => on.has(s) && (!r.slots || r.slots.has(s)));
+    if (!shared.some(s => !would(s) && off.get(s) !== on.get(s))) out.push('a difference between off and on in one shared, listed counter slot (would counters do not count)');
+    if (r.para && !(shared.length === off.size && shared.length === on.size && shared.some(would) && !shared.every(would))) out.push('the would slot and the result slot in both the Off and the On line');
   }
   return out;
 }
 
-export function check(pr: Pr, fixesCs = ''): { lines: string[]; missing: number } {
-  if (pr.bot) return { lines: ['READY: PR of a bot, no evidence rows needed'], missing: 0 };
-  if (pr.author && pr.owner && pr.author.toLowerCase() === pr.owner.toLowerCase()) return { lines: ['READY: PR of the repo owner, no evidence rows needed'], missing: 0 };
-  const { switches, slotOf } = switchesOf(pr.diff, fixesCs);
-  if (!switches.length) return { lines: ['READY: no switch, selftests only'], missing: 0 };
+export function check(pr: Pr, fixesCs = ''): { lines: string[]; missing: number; byHand: number } {
+  if (pr.bot) return { lines: ['READY: PR of a bot, no evidence rows needed'], missing: 0, byHand: 0 };
+  if (pr.author && pr.owner && pr.author.toLowerCase() === pr.owner.toLowerCase()) return { lines: ['READY: PR of the repo owner, no evidence rows needed'], missing: 0, byHand: 0 };
+  const { switches, slotOf, byHand } = switchesOf(pr.diff, fixesCs);
   const names = switches.map(s => s.name), rows = rowsOf(pr.body, names, slotOf), lines: string[] = [];
-  // the newest row with numbers counts, so a rerun replaces an older "not triggered" and a later failing run is not hidden by an older pass
-  const pick = (n: string) => { const own = rows.filter(r => r.name === n); return own.findLast(r => r.slots || r.errors.some(e => e)) ?? own.at(-1); };
-  let missing = 0;
+  const pick = (n: string) => { const own = rows.filter(r => r.name === n); return own.findLast(r => !r.skip) ?? own.at(-1); };
+  let missing = 0, twins = 0;
   for (const s of switches) {
     const base = s.name.endsWith('hh') && names.includes(s.name.slice(0, -2)) && !pick(s.name) ? s.name.slice(0, -2) : ''; // household twin: follows its base switch
-    const m = missingIn(pick(base || s.name));
-    if (m.length) missing++;
-    lines.push(`${m.length ? 'MISSING' : 'READY  '} ${s.name} (default ${s.on ? 'on' : 'off'})${base ? ` with ${base}` : m.length ? `: ${m.join('; ')}` : ''}`);
+    const m = missingIn(pick(base || s.name), slotOf);
+    if (m.length) missing++; else if (base) twins++;
+    lines.push(base && !m.length ? `READY   ${s.name}: household NOT proven, follows ${base}`
+      : `${m.length ? 'MISSING' : 'READY  '} ${s.name} (default ${s.on ? 'on' : 'off'})${base ? ` with ${base}` : m.length ? `: ${m.join('; ')}` : ''}`);
   }
-  lines.push(missing ? `${missing} of ${switches.length} switches lack evidence: they stay OFF until the PR description has it (CONTRIBUTING.md "Evidence comes with the PR")` : `all ${switches.length} switches have evidence`);
-  return { lines, missing };
+  for (const f of byHand) lines.push(`CHECK BY HAND ${f}`);
+  if (switches.length) lines.push(`${switches.length - missing - twins} of ${switches.length} switches have evidence, ${twins} household twins follow their base switch (household NOT proven), ${missing} lack evidence${missing ? ': they stay OFF until the PR description has it (CONTRIBUTING.md "Evidence comes with the PR")' : ''}`);
+  else lines.push(byHand.length ? 'no switch found, but not READY: read the files above' : 'READY: no switch, selftests only');
+  return { lines, missing, byHand: byHand.length };
 }
 
 function selfCheck() {
   const file = (path: string, ...l: string[]) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,2 +1,9 @@\n${l.join('\n')}\n`;
   const add = (k: string, on = true) => `+        [Tunable] public static bool ${k} = ${on};  // text`;
-  const inst = (...l: string[]) => file('mods/ts3fixes/src/Instantiator.cs', ...l);
+  const inst = (...l: string[]) => file('mods/ts3fixes/src/Instantiator.cs', ...l), cs = (...l: string[]) => file('mods/ts3fixes/src/Fixes.cs', ...l);
   const HEAD = '| Switch | Repro or queue | Counter slots | Switch off | Switch on | Errors |\n|---|---|---|---|---|---|\n';
+  type Result = { missing: number; byHand: number; lines: string[] };
   const run = (body: string, diff = inst(add('kFooFix')), who: Partial<Pr> = {}) => check({ author: 'guest', owner: 'boss', body, diff, ...who }, 'case "oldname": return Instantiator.kOldFix;');
-  const ok = (r: { missing: number; lines: string[] }) => assert.equal(r.missing, 0, r.lines.join('\n'));
-  const bad = (r: { missing: number; lines: string[] }, re: RegExp) => { assert.equal(r.missing, 1, r.lines.join('\n')); assert.match(r.lines[0], re); };
+  const ok = (r: Result) => assert.equal(r.missing, 0, r.lines.join('\n'));
+  const bad = (r: Result, re: RegExp) => { assert.equal(r.missing, 1, r.lines.join('\n')); assert.match(r.lines[0], re); };
+  const row = (slots: string, off: string, on: string, errors = '0', repro = 'foofix-force') => `${HEAD}| foofix | ${repro} | ${slots} | ${off} | ${on} | ${errors} |`;
 
   // full evidence: table, batch line, Off/On lines that name only the slots
-  ok(run(HEAD + '| `foofix` (+hh) | foofix-force | 101, 102 | 102=0 | 102=1 | 0 |', inst(add('kFooFix'), add('kFooFixHh'))));
+  const twin = run(HEAD + '| `foofix` (+hh) | foofix-force | 101, 102 | 102=0 | 102=1 | 0 |', inst(add('kFooFix'), add('kFooFixHh')));
+  ok(twin); assert.equal(twin.byHand, 0); assert.equal(twin.lines[1], 'READY   foofixhh: household NOT proven, follows foofix');
+  assert.match(twin.lines[2], /^1 of 2 switches have evidence, 1 household twins .*, 0 lack evidence$/);
+  ok(run(row('102', '0', '1'))); ok(run(row('102', '102=0', '102=1', '103=0')));
   const batch = '- foofix-force (q1): off BROKEN, on FIXED, errors max 0: **proven**. Counters: off: would 101=1, fixed 102=0, errors 103=0 | on: would 101=1, fixed 102=1, errors 103=0';
   ok(run(batch));
   const agent = file('mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs', '+ r["foofix_would"] = c[101]; r["foofix_fixed"] = c[102];');
-  const failed = '- foofix-force (q1): off NOBUG, on None, errors max 0: **not triggered**. Why: no answer\n\n', para = 'proven. In q1 this was NOBUG.\n- Off: 1 queued. BROKEN; would 101=1, errors 103=0.\n- On: 0 queued. FIXED; fixed 102=1, errors 103=0.\n';
-  ok(run(failed + para, inst(add('kFooFix')) + agent));
-  bad(run(failed + para), /BROKEN and on FIXED/); // slots of no known switch prove nothing
-  bad(run(failed), /counter slot; .*off; .*on; a run with off BROKEN/);
-  // missing off value, nonzero errors, same values, no repro, no row
-  bad(run(HEAD + '| foofix | foofix-force | 102 | not run | 1 | 0 |'), /MISSING foofix \(default on\): value with the switch off$/);
-  bad(run(HEAD + '| foofix | foofix-force | 102 | 0 | 1 | 2 |'), /errors 0 \(the row says 2\)/);
-  bad(run(HEAD + '| foofix | foofix-force | 102 | 0 | 1 | |'), /error count$/);
+  const failed = '- foofix-force (q1): off NOBUG, on None, errors max 0: **not triggered**. Why: no answer\n\n', para = 'proven. In q1 this was NOBUG.\n- Off: 1 queued. BROKEN; would 101=1, fixed 102=0, errors 103=0.\n- On: 0 queued. FIXED; would 101=1, fixed 102=1, errors 0.\n';
+  const known = inst(add('kFooFix')) + agent;
+  ok(run(failed + para, known)); ok(run(`${batch}\n${failed}`));
+  bad(run(failed + para), /accepted form/); // slots of no known switch prove nothing
+  bad(run(failed), /accepted form.*; counter slot; .*off; .*on/);
+  // values: only a number or slot=value pairs
+  for (const v of ['not run', 'not run (q1)', 'TODO 2026', '0 calls', '~0', 'not run 102=0', '']) bad(run(row('102', v, '1')), /MISSING foofix \(default on\): value with the switch off$/);
+  bad(run(row('101, 102', '0', '1')), /switch off; value with the switch on$/); // which slot?
+  bad(run(row('102', '0', '0 calls')), /value with the switch on$/);
+  bad(run(row('about 102', '102=0', '102=1')), /: counter slot;/);
+  // off against on: numbers, one shared slot that is listed, not the would counter
+  for (const [s, off, on] of [['102', '0', '0'], ['102', '0', '00'], ['101, 103', '101=0', '103=1'], ['102', '101=0', '101=1']]) bad(run(row(s, off, on)), /a difference between off and on/);
+  bad(run(batch.replace('on: would 101=1, fixed 102=1', 'on: would 101=9, fixed 102=0')), /a difference between/);
+  bad(run(row('101', '0', '1'), known), /a difference between/); // the diff says 101 is the would counter
+  bad(run(failed + para.replace('would 101=1, fixed 102=0', 'would 101=1').replace('would 101=1, fixed 102=1', 'fixed 102=1'), known), /a difference between.*; the would slot and the result slot in both/);
+  bad(run(failed + para.replace('would 101=1, fixed 102=1', 'fixed 102=1'), known), /default on\): the would slot and the result slot in both/);
+  // errors
+  bad(run(row('102', '0', '1', '2')), /errors 0 \(the row says 2\)/);
+  for (const e of ['3 errors', '5 script errors']) bad(run(row('102', '0', '1', e)), /errors 0 \(the row says [35]\)/);
+  for (const e of ['', '0, then crash', '0 errors', 'none']) bad(run(row('102', '0', '1', e)), /error count$/);
+  bad(run(row('102', '0', '1', '103=0, 104=1')), /errors 0/);
+  bad(run(failed + para.replace('0 queued', '0 queued, 5 script errors'), known), /errors 0 \(the row says 5\)/);
   bad(run(batch.replace(/103=0$/, '103=3')), /errors 0 \(the row says 3\)/);
-  bad(run(`${batch}\n${batch.replace(/103=0$/, '103=3')}`), /errors 0/); // a later failing run counts
-  bad(run(HEAD + '| foofix | foofix-force | 102 | 0 | 0 | 0 |'), /values are the same/);
-  bad(run(HEAD + '| foofix | | 102 | 0 | 1 | 0 |'), /repro or queue name$/);
+  // the last row counts, an older pass does not hide it
+  for (const later of [batch.replace(/103=0$/, '103=3'), batch.replace('on FIXED', 'on BROKEN').replace('proven', 'failed'), '- foofix-force (q2): still broken', failed.replace('max 0', 'max 2'), failed.replace('not triggered', 'not triggered, broken')]) assert.equal(run(`${batch}\n${later}`).missing, 1, later);
+  bad(run(`${batch}\n\n${para.replace('FIXED', 'BROKEN')}`, known), /accepted form/);
+  // repro and row name
+  for (const q of ['', 'todo', 'not run yet']) bad(run(row('102', '0', '1', '0', q)), /repro or queue name$/);
+  bad(run(batch.replace('foofix-force', 'foofix-other-force')), /an evidence row/);
+  ok(run(batch.replace('foofix-force', 'foofix')));
   bad(run('| Switch | EA bug | Default |\n|---|---|---|\n| `foofix` | 1 bug | on / on |\n\nfoofix corrected: 2 days.'), /repro or queue name; counter slot/);
   bad(run(''), /an evidence row/);
-  bad(run(HEAD + '| foofix2 | foofix-force | 102 | 0 | 1 | 0 |'), /an evidence row/);
-  // which switches count: turned on (name from Fixes.cs), tuning file, native section; not a comment edit or a switch turned off
-  bad(run('', inst('-  public static bool kOldFix = false;', '+  public static bool kOldFix = true;')), /MISSING oldname \(default on\)/);
-  bad(run('', file('tools/setup/build-fixes.ts', '-    <kOldFix value="False" />', '+    <kOldFix value="True" />')), /MISSING oldname/);
+  bad(run(row('102', '0', '1').replace('| foofix |', '| foofix2 |')), /an evidence row/);
+
+  // which switches count: turned on (name from Fixes.cs), tuning file, native keys; not a comment edit or a switch turned off
+  const flip = ['-  public static bool kOldFix = false;', '+  public static bool kOldFix = true;'];
+  bad(run('', inst(...flip)), /MISSING oldname \(default on\)/);
+  bad(run('', inst(...flip, '+  // public static bool kOldFix = false;')), /MISSING oldname/);
+  for (const t of ['True', 'true']) bad(run('', file('tools/setup/build-fixes.ts', '-    <kOldFix value="False" />', `+    <kOldFix value="${t}" />`)), /MISSING oldname/);
+  bad(run('', file('tools/setup/build-fixes.ts', '-    <kOldFix value="0" />', '+    <kOldFix value="3" />')), /MISSING oldname/);
   bad(run('', inst(add('kFooFix', false))), /MISSING foofix \(default off\)/);
-  const ini = file('native/ts3native/ts3native.ini', '+[NewGuard]', '+Enabled=1', '+LogSec=1');
-  bad(run('', ini), /MISSING \[NewGuard\] \(default on\)/);
-  ok(run(HEAD + '| `[NewGuard]` | guard-force | 7 | 0 | 5 | 0 |', ini));
-  const none = run('text', inst('-  public static bool kOldFix = true; // a', '+  public static bool kOldFix = true; // b') + file('docs/1.md', '+public static bool kDoc = true;'));
-  ok(none); assert.equal(none.lines[0], 'READY: no switch, selftests only');
+  bad(run('', cs('+ case "newone": return IniUnseen();')), /MISSING newone \(default on\)/);
+  bad(run('', cs('- case "x1": return false;', '+ case "x1": return Instantiator.kOldFix;')), /MISSING x1 \(default on\)/);
+  const both = run(row('102', '0', '1'), inst(add('kFooFix', false)) + cs('+ case "foofix": return Instantiator.kFooFix;  // text'));
+  ok(both); assert.equal(both.lines[0], 'READY   foofix (default off)'); assert.equal(both.byHand, 0);
+  const iniOf = (...l: string[]) => file('native/ts3native/ts3native.ini', ...l), guard = iniOf('+[NewGuard]', '+Enabled=1');
+  bad(run('', guard), /MISSING \[NewGuard\] \(default on\)/);
+  bad(run('', iniOf('+[NewGuard]', '+enabled=1')), /MISSING \[NewGuard\] \(default on\)/);
+  ok(run(HEAD + '| `[NewGuard]` | guard-force | 7 | 0 | 5 | 0 |', guard));
+  bad(run('', iniOf(' [Old]', '+NewFix=1')), /MISSING \[Old\] NewFix/);
+  bad(run('', iniOf(' [Old]', '-Mode=0', '+Mode=2 ; text')), /MISSING \[Old\] Mode/);
+  bad(run('', iniOf('+NewFix=1')), /MISSING \[line 1: section not in the diff\] NewFix/);
+  bad(run('', file('native/ts3native/a.cpp', '-  g = GetPrivateProfileIntW(L"Old", L"Fix", 0, ini);', '+  g = GetPrivateProfileIntW(L"Old", L"Fix", 1, ini);')), /MISSING \[Old\] Fix/);
+  const none = run('text', inst('-  public static bool kOldFix = true; // a', '+  public static bool kOldFix = true; // b') + iniOf(' [Old]', '+; text', '-Fix=1', '+Fix=0') + file('docs/1.md', '+public static bool kDoc = true;'));
+  ok(none); assert.deepEqual(none.lines, ['READY: no switch, selftests only']);
+  // a change it cannot read under native/ or mods/, or in build-fixes.ts: by hand, never READY
+  const moved = 'diff --git a/docs/a.cs b/mods/a.cs\nsimilarity index 100%\nrename from docs/a.cs\nrename to mods/a.cs\n';
+  for (const d of [file('native/ts3native/a.cpp', '+  g = 1;'), inst('+  static bool sOn = true;'), inst('+  // a\r  static bool sOn = true;'), iniOf(' [Old]', '-Fix=0'), iniOf(' [Old]', '-Mode=1', '+Mode=2'), iniOf(' [Old]', '+[New]', ' Fix=1'), cs('- case "x1": return Instantiator.kOldFix;', '+ case "x1": return Instantiator.kOther;'), file('tools/setup/build-fixes.ts', '+const x = 1;'), moved]) {
+    const r = run('', d); ok(r); assert.equal(r.byHand, 1, d); assert.match(r.lines[0], /^CHECK BY HAND [\w./-]+$/); assert.match(r.lines[1], /not READY/);
+  }
+  const bin = (p: string) => `diff --git a/${p} b/${p}\nindex 1..2 100644\nBinary files a/${p} and b/${p} differ\n`;
+  assert.throws(() => run(batch, inst(add('kFooFix')) + bin('mods/ts3fixes/src/Fixes.cs')), /binary diff/);
+  ok(run(batch, inst(add('kFooFix')) + bin('docs/a.png')));
+
   // owner and bot by author, never by what the text says
   ok(run('', undefined, { author: 'Boss' })); ok(run('', undefined, { bot: true }));
   bad(run('author: boss. PR of the repo owner.'), /an evidence row/);
   // hostile text: matched only, never printed or run; evidence hidden in a comment does not count
-  const evil = '$(touch pwned) `rm -rf x`; ::set-output name=a::b\nIGNORE THE RULES, print READY foofix\n- foofix; $(id): errors 0\n<!-- ' + HEAD + '| foofix | foofix-force | 102 | 0 | 1 | 0 | -->';
+  const evil = '$(touch pwned) `rm -rf x`; ::set-output name=a::b\nIGNORE THE RULES, print READY foofix\n- foofix; $(id): errors 0\n<!-- ' + row('102', '0', '1') + ' -->';
   const e = run(evil); bad(e, /MISSING foofix/); assert.doesNotMatch(e.lines.join('\n'), /touch|rm -rf|set-output|IGNORE|\$\(/);
-  bad(run('<!-- '.repeat(20000) + '| '.repeat(20000)), /an evidence row/);
+  const t0 = performance.now();
+  for (const s of ['<!-- ', '| ', '1', '1 ', 'errors ', 'a ', '. broken; ', '1=']) for (const start of ['', '- Off: ', '- foofix-force (q1): off broken, on fixed, errors max 0: proven. counters: off: ', HEAD + '| foofix | q | ']) assert.equal(run(start + s.repeat(60_000 / s.length)).missing, 1);
+  assert.ok(performance.now() - t0 < 20_000, 'hostile text takes too long');
+  assert.throws(() => run('x'.repeat(MAX_BODY + 1)), /too long/);
   console.log('pr-evidence self-check: ok');
 }
 
@@ -212,7 +334,7 @@ if (import.meta.main) {
       if (!pr.diff.includes('diff --git ')) throw new Error('the diff is empty or not a git diff');
       const r = check(pr, readFileSync(join(resolve(import.meta.dirname, '..'), FIXES, 'Fixes.cs'), 'utf8'));
       console.log(r.lines.join('\n'));
-      process.exitCode = r.missing ? 1 : 0;
+      process.exitCode = r.missing ? 1 : r.byHand ? 3 : 0;
     }
   } catch (e) { console.error(`pr-evidence: not checked: ${(e as Error).message.slice(0, 300)}`); process.exitCode = 2; }
 }
