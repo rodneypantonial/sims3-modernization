@@ -104,6 +104,13 @@ export const recloudInOk = (l: string) => /census=equal/.test(l) && /pose=equal/
 export const refusedSkip = (t: string) => /^recloud: (REFUSED |recloud refused lot=0x[0-9A-F]{16}: (pinned: |a Sim refers to the lot$|object [0-9A-F]+: generic alarm reaches outside \(\d+\)$|holds the world's WeatherStone |a household lives here \(desim kept: (keep [^;]+; )+\)$))/.test(t);
 // any other "recloud refused lot=...: <reason>" line: a guard refusal that may clear (retry once, then SKIP)
 export const refusedTransient = (t: string) => !refusedSkip(t) && /^recloud: recloud refused lot=0x[0-9A-F]{16}: \S/.test(t);
+// "a Sim is on the lot" with unloaddesim on: RecloudDecide lifts that rule (UnloadDesimCore.Lifts) unless the household walk reaches the lot
+// (RcFactsBody DesimClear = kNo), so the lot refuses with "a Sim refers to the lot" once the Sim has left (hs 0xE56F003D39938230: rerun1 "refers",
+// via=Diner, rerun2 "on the lot"). By design then, after the retry; with unloaddesim off or unread it stays a transient refusal.
+// RcFactsBody gives the same refusal when the household walk was incomplete or threw, so by design also needs houseWalkHolds
+export const simOnLot = (t: string) => /^recloud: recloud refused lot=0x[0-9A-F]{16}: a Sim is on the lot$/.test(t);
+// RcRefersLine's answer: the household walk ended and named what reaches the lot ("via=-" = nothing did)
+export const houseWalkHolds = (t: string) => /house-walk=complete via=(?!-)/.test(t);
 // the reason with ids and counts folded to N, so the same reason counts together
 export const refusalReason = (t: string) => t.replace(/^recloud: (recloud )?refused( lot=0x[0-9A-F]{16}:)? ?/i, '').replace(/0x[0-9A-Fa-f]+/g, 'N').replace(/\d+/g, 'N').trim().slice(0, 80) || 'refused';
 export const pageInOk = (l: string) => / rc=0 /.test(l) && /census=equal\b/.test(l);
@@ -253,6 +260,7 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
   await ring('off');
   const scriptErrs = () => d.scriptErrors?.() ?? 0;
   let i = 0;
+  const desimOn = async () => { const u = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.UdOn', args: [] }); return u.ok && /^true$/i.test(text(u)); };
   // hhAway (sweep-hhaway.ts): the household stands > hhAwayM from the lots it is asked to leave alone (RecloudDecide refuses a lot within 250 m of a household Sim)
   const work = [...todo], retried = new Set<string>();
   const groupOf = new Map<string, number>(); let hhSpots: { spot: { id: string; x: number; z: number }; ids: string[] }[] = [], hhAt = -1;
@@ -380,7 +388,14 @@ export async function cloudedSweep(a: SweepArgs, d: Deps): Promise<{ ok: boolean
       if (refusedTransient(ans)) {
         refNote = refusalReason(ans);
         if (!isRetry) return 'retry';
-        const r = mk('SKIP', `re-cloud refused twice (retried once): ${one(ans.slice(9))}`); r.refused = refNote; return r;
+        let refers = '';
+        if (simOnLot(ans)) {
+          // first call after the poll: RcRefersLine reads the last facts of any lot
+          const w = await d.ag('reflect_call', { path: 'Ts3Fixes.Fixes.RcRefersLine', args: [lot.id] });
+          refers = ` | ${w.ok ? '' : 'RcRefersLine failed: '}${one(text(w), 500)}`;
+          if (w.ok && houseWalkHolds(text(w)) && await desimOn()) return mk('SKIP', `re-cloud refused (by design, household walk reaches the lot): ${one(ans.slice(9))}${refers}`);
+        }
+        const r = mk('SKIP', `re-cloud refused twice (retried once): ${one(ans.slice(9))}${refers}`); r.refused = refNote; return r;
       }
       if (!/^recloud: recloud out lot=/.test(ans)) return mk('FAIL', `re-cloud: ${one(ans, 300)}`);
       await lane('out');
@@ -504,6 +519,8 @@ async function selfTest() {
   assert.ok(!refusedTransient('recloud: recloud refused lot=0xAE66005049690BD0: pinned: urnstone') && !refusedTransient('recloud: recloud out lot=0xAE66005049690BD0 objects=9') && !refusedTransient('recloud: begun x'));
   assert.equal(refusalReason('recloud: recloud refused lot=0xAE66005049690BD0: object 0x1 in use'), 'object N in use');
   assert.equal(refusedCounts([]), '');
+  assert.ok(simOnLot('recloud: recloud refused lot=0xE56F003C72E302C0: a Sim is on the lot'));   // real line, hs hhaway-rerun2
+  assert.ok(!simOnLot('recloud: recloud refused lot=0xE56F003D39938230: frozen: 1 user Sims in flight (retry)') && !simOnLot('recloud: recloud refused lot=0xE56F003D39938230: a Sim refers to the lot'));
   // EA 12-08 store sweeps, real lines: DV grocer (rule 11), MH Bizarre Beach role Sim (D7 keep); mixed keep + heading still FAILs
   assert.ok(refusedSkip('recloud: recloud refused lot=0x28590052D72AE010: a Sim refers to the lot'));
   assert.ok(refusedSkip('recloud: recloud refused lot=0xAE66005601EA90A0: a household lives here (desim kept: keep Tatiana Salas; )'));
@@ -663,6 +680,21 @@ async function selfTest() {
     const rr = await cloudedSweep({ world: 'Fake', pageInS: 10 }, { ...deps, ag: agBusy, out: () => {}, alive: async () => down-- <= 0 });
     assert.deepEqual(rr.rows.map(x => x.kind), ['PASS'], JSON.stringify(rr.rows)); assert.equal(late, 3);
     clouded.clear(); for (const x of keep) clouded.add(x); }
+  // a Sim on the lot twice: by design (not counted as refused) only when unloaddesim reads on and the household walk is complete with a via name; else it stays a transient refusal
+  const via = 'house-walk=complete via=Diner:0x00000000000000FF';
+  for (const [ud, walk, design] of [[true, via, true], [false, via, false], [null, via, false], [true, 'house-walk=incomplete via=Diner:0x00000000000000FF', false],
+    [true, 'house-walk=complete via=-', false], [true, null, false]] as const) {
+    const keep = [...clouded];
+    clouded.clear(); clouded.add('1');
+    const calls: string[] = [];
+    const agUd = async (cmd: string, args?: any): Promise<AgRes> => args?.path === 'Ts3Fixes.Fixes.UdOn' ? (ud === null ? { ok: false, error: 'no reply' } : { ok: true, result: ud ? 'True' : 'False' })
+      : args?.path === 'Ts3Fixes.Fixes.RcRefersLine' ? (assert.equal(calls.at(-1), 'recloud-poll'), assert.deepEqual(args.args, ['1']), walk === null ? { ok: false, error: 'no reply' } : { ok: true, result: `recloud refers lot=0x${hx(1)} npc=False ${walk}` })
+      : args?.args?.[0] === 'recloud-poll' ? { ok: true, result: `recloud: recloud refused lot=0x${pending}: a Sim is on the lot` } : ag(cmd, args);
+    const rr = await cloudedSweep({ world: 'Fake', pageInS: 10, onlyLots: [hx(1)] }, { ...deps, ag: async (cmd, args) => { const r = await agUd(cmd, args); calls.push(args?.args?.[0] ?? args?.path ?? cmd); return r; }, out: () => {} });
+    assert.deepEqual(rr.rows.map(x => [x.kind, x.refused]), [['SKIP', design ? undefined : 'a Sim is on the lot']], JSON.stringify(rr.rows));
+    assert.ok(rr.rows[0].detail.includes(walk ?? 'RcRefersLine failed: "no reply"'), rr.rows[0].detail);
+    clouded.clear(); for (const x of keep) clouded.add(x);
+  }
   // transient refusal of lot 1: persists = SKIP with the reason counted in the summary; clears on the retry = PASS; a lot after it runs between
   for (const [persist, want] of [[true, 'SKIP'], [false, 'PASS']] as const) {
     const keep = [...clouded];
@@ -811,6 +843,7 @@ if (process.argv.includes('--self-test') && import.meta.main) await selfTest(); 
 // mutant: ["page-in error code passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/census=equal\\b/.test(l)"]
 // mutant: ["page-in census passes","/ rc=0 /.test(l) && /census=equal\\b/.test(l)","/ rc=0 /.test(l)"]
 // mutant: ["permanent refusal retried","!refusedSkip(t) && /^recloud: recloud refused","/^recloud: recloud refused"]
+// mutant: ["incomplete household walk by design","w.ok && houseWalkHolds(text(w)) && await desimOn()","await desimOn()"]
 // mutant: ["ended sweep resumes","s.begun && !s.ended","s.begun"]
 // mutant: ["retry refusal ignored","?? recloudInLine(log, hex) ?? pageInRetryRefused(log, hex)","?? recloudInLine(log, hex)"]
 // mutant: ["lag never asked again","if (reAsks < REASKS && pageInLagLine(log, hex)) {","if (false) {"]
