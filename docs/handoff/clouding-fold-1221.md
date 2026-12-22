@@ -376,3 +376,18 @@ Next, in this order:
 - selftest-all `--only` over the checks of the touched files: 19 PASS, 0 FAIL, 0 TIMEOUT; compile gate 19 ok.
 - `selftest-all --self-check` first failed: tools/selftest/clearnpc/run.ts missing from LOCAL_ONLY. Row added; self-check ok. No other check rerun: the edit is that one list row.
 - Not in: bugfix/fold-hh-bodiless-1222, bugfix/fold-waitinglocals-1222. No full selftest with TIMING, gate, build registration or game run on this head.
+
+## Leg 23 (2026-12-22): fold-hh-bodiless2 merged, build cfold1222c
+
+- In: merge 91841531e6 (84a9cb54099df6d9391a7c397043fee64b4d85ba). One text conflict, PLAN.md: both sides' rows kept. No code change in the merge.
+- Read for the save flow, by eye only: `HhbSave` takes the far records the flush left; an NPC leaves `DsHhClaim` at once and `SaveMake` handles it as before. The caps of leg 22 and of this branch do not meet: `CnRealRead` (no body, no other build) decides what counts as a try, `Plan` then asks for 3 at most and `Told`.
+- Still open, by reading: a save in the same tick as a demote can meet a Sim that is `Going`. `DsBeforeSave` waits only for the Sims in `sDs`, not for far records. The result should be a Sim made on a later try, or a save refused by name; not a clear, because `CnReal` sees the old body.
+- Also by reading: `HhbSave` calls `DsCareer` only for a Sim that still has a far record. A household Sim whose rebuild failed in the flush itself (`Lost` claim, record gone) is repaired without it, so its work alarms may be missing in that file. EA's `Career.OnLoadFixup` arms them again at load. Not tested.
+- Review notes, no code change:
+  - With `hhbodiless` and `clearnpc` both off, a refused save now shows a notice when modal dialogs are off. The base was silent. Kept on purpose.
+  - `DesimSave.cs` line 391 (`DsRefuseText`): with `hhbodiless` off, the number in the over-cap text can count a household Sim as a "neighborhood Sim".
+- Build: `ts3fixes.package.cfold1222c-steam167`, sha256 3d1b146ab5fe88cd60cdfff1e2712757b4946c3f8ad30d4cf3a2b36fb72acb8d, registered in lineage `integration`. Only ts3fixes was built; no queue is repinned, because the head changes again with the game test branch. refs-resolve-check with `--game`: 0 / 0 / 0 / 0.
+- `mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs` changed since the agent build of set cfold1221 (edc08e35f5): the next set needs a new agent package.
+- Tests: 17 checks of the touched files with `--only`, in two runs (9 and 8): 17 PASS, 0 FAIL, 0 TIMEOUT; `--self-check` ok. `--defer-timing` leaves out 8 of these without a FAIL, so they were run again with `--timing`. The first run has no valid stamp (PLAN.md and this file changed during it). The code did not change.
+- Next: adapt feature/clear-npc-gametest-1222 (02495e65e4) to this head, review, merge. Its clear jobs need modal dialogs on (`Told`). Then once: `selftest-trace.ts --stale`, full selftest with TIMING, mutants of the changed core files (`HouseholdFix`, `HbCopy`, `HhSkip` are new and not run), gate-check, a full set build and the repin.
+- Not in: bugfix/fold-waitinglocals-1222, the Lenovo lanes.
