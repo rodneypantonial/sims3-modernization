@@ -2,6 +2,11 @@
 
 Base: merge/clouding-fold-1221 @c12459cb1b. Audit files (untracked, main checkout): .claude/audit-1222-SUMMARY.md section 2, -G1/-G2/-G3.md.
 
+## State after session 4 (12-22); read this first
+- F4 (32848e25ea), F2 travel gap + J3b-1 (774b609268), C# usings (15a02ea300). C# build and native build + selftest OK.
+- Build save-audit-1222 registered (native.*, ts3native.asi.*, ts3fixes.package.*); queue tools/harness/queues/save-audit-1222.json, dry-run preflight ok, NOT armed. No travel, no A3 throw coverage.
+- Left: selftest-all + gate-check, pr-preflight, G2-5/G2-4/G2-3, F5, J3 world-quit clears (below). Untracked .claude/_a3,_f,_g,_h,_i,_j.mjs: a delete hook refuses removal.
+
 ## State after session 2 (12-22); read this first
 - game-copy junction made in this worktree (remove only via cleanup.ts / worktree-clean.ts). A3 compiles: tools/setup/build-fixes.ts OK, refs-resolve 0.
 - Done: A3 (37a4fcf013), G2-2 (0c5c7ae5a3; managed + native, native/ts3native/build.cmd build + selftest OK), F1 (commit after it).
