@@ -1,4 +1,5 @@
 {
+ "repin": false,
  "note": "atlas-lazyslide-pond-1204 (2026-12-04): all-ON correctness queue for the Boundless Atlas slide speedups, main ac6021b (docs/022 §8.8.29 items 1-6, §8.8.30, §8.8.38; handoff slide-speedups-1204): jobs slide-allon-pond (black layer 0, registry 1), registry-compare-pond (RdRegistry=2), edge-hold-pond (household held at a terrain-pending tile, released), lots-fog-sv (fog stages, clouded loader A budget, decode on the worker, a Sim walking while a lot is clouded). Replaces the affa93e queue (RdRegistry=2, BlackLayerSkipMs=33). Correctness only, no timing A/B: the in-window and black-layer ms are a first measurement. Bin state apex (Apex + RTX Remix bridge) is set by the chain. Dry run only; not started. Not expressed: \"P1 cost ... (visible)\" (see lots-fog-sv).",
  "agentPackage": "game-copy/ts3agent.package.m1203n",
  "stopQueueOnFail": false,
