@@ -27,7 +27,7 @@ return [
   ['a switched-to member: repaired only behind the switch and only when a make is due', inOrder(ds, 'if (ShortcutOn("repairlostsim")) lost.RemoveAll(', 'if (DsHhClaim(r, act) != UD.kHhMake) return false;', 'return (DsMake(r.D, 2, out at, out haveAt) || DsRepair(r.D, at, haveAt)) && DsHhClaim(r, act) == UD.kHhNone;')],
   ['the save name is read for the repair too', cn.includes('!ShortcutOn("repairlostsim")) || SbBusy()) return;')],
   ['a destroy that throws still drops the link', repair.includes('finally { d.CreatedSim = cut ? null : before; }')],
-  ['repairlostsim is ON by default, tunable XML too', src('Instantiator.cs').includes('kRepairLostSim = true;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kRepairLostSim value="True" />')],
+  ['repairlostsim is OFF by default, tunable XML too', src('Instantiator.cs').includes('kRepairLostSim = false;') && readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').includes('<kRepairLostSim value="False" />')],
   ['the switch is in the take row', src('FarTake.cs').includes('repairlostsim')],
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
