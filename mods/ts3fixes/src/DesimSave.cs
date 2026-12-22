@@ -359,6 +359,7 @@ namespace Ts3Fixes
                 return true;
             });
             bool hh = names.Length > 0 || hhLost.Count > 0;
+            sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;   // a save that clears some shows no number
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
@@ -396,7 +397,7 @@ namespace Ts3Fixes
             try
             {
                 bool shown = ModalDialog.EnableModalDialogs;   // EA's Show does nothing without it
-                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sHhbNames.Length > 0 ? (sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere())) : sCnOver ? ClearNpcCore.OverText(sCn.Lost, names) : ask ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : ClearNpcCore.StayText(names, CnOn()), ModalDialog.PauseMode.PauseSimulator);
+                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sHhbNames.Length > 0 ? (sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere())) : sCn.RefuseText(sCnOver, sCnNamed, names, ask, CnOn()), ModalDialog.PauseMode.PauseSimulator);
                 if (ask && shown) sCn.Tell();   // only now may the next save clear them
             }
             catch (Exception) { }

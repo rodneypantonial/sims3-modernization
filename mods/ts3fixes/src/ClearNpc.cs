@@ -25,6 +25,7 @@ namespace Ts3Fixes
         static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
 
         static bool sCnOver;      // the refused save lost more NPCs than one save may clear
+        static int sCnNamed;      // how many Sims the names of the refused save hold
         static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
 
         // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep

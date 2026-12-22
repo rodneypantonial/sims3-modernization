@@ -198,6 +198,11 @@ namespace Ts3Fixes
             return null;
         }
 
+        // the text of a refused save that lost no household Sim for good. n = how many names there are, for whatever reason they are lost
+        public string RefuseText(bool over, int n, string names, bool ask, bool way)
+        {
+            return over ? OverText(n, names) : ask ? AskText(n, names, HasCopy) : StayText(names, way);
+        }
         // the player's texts. names holds "?" for each name that did not read: then nobody is named
         public static string AskText(int n, string names, bool copied)
         {
