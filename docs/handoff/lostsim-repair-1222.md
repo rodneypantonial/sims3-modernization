@@ -205,3 +205,9 @@ Open:
 - Checks run: ts3fixes build, clearnpc, savebarrier, saveguard, farrhl1, householdexempt (the last four before the test-only commit).
 
 Still to do: fix ledger rows, PLAN.md line, builds.json entry (register the package with a lane tag), checks unloaddesim, directsave, farrepro, farsimt4, desimrefs, belongings, deadrefs, `builds.ts check`, then pr-preflight against c12459cb1b and read every warning (the push of fcbf81a00b printed "pr-preflight warns" again; unread).
+
+## Agent 11 (2026-12-22): records and checks, no code changed
+- 8d683a2153: ledger rows for B, C and the write re-link, PLAN.md line, builds.json `ts3fixes.package.lostsim-1222-steam167` (tag lostsim-1222, lineage lostsim, not registered for repin, no queue repinned).
+- Selftests passed: unloaddesim (142 shape), directsave (38/38), farrepro, farsimt4, desimrefs (35/35), belongings (21/21), deadrefs; `builds.ts --self-check` ok.
+- `pr-preflight --base c12459cb1b --maintainer --no-prs`: no problems; only the report-only log-sinks note over all queues.
+- Left: static review, selftest-all, gate, game run, merge.
