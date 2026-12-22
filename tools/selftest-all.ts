@@ -448,6 +448,7 @@ const MTS_EXT = 'Chrome extension script (chrome.* APIs); its parsers run in too
 // Paths kept out of the public repo by .gitattributes export-ignore (maintainer-only tools).
 const INTERNAL = ['tools/mts-helper/', '.claude/hooks/']; // hooks: the maintainer's agent rules are not published, only orchestrator-guard.ts is
 const NO_SELF_CHECK: Record<string, string> = {
+  '.claude/hooks/rgb-off.ts': 'spawns the local AlienFX CLI and always exits 0; no logic to check',
   'tools/plugin-claude-autoclear/tools/cache-cold-backtest.ts': 'shipped to users as is; reads their own transcripts, nothing to assert offline',
   'tools/claude-clear-probe/driver/drive.ts': 'live driver of the auto-clear mod: needs a real claude session in a pseudo-console',
   'tools/claude-clear-probe/driver/hard.ts': 'live driver of the auto-clear hard limit: needs a real claude session',

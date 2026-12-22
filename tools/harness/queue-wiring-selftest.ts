@@ -20,7 +20,7 @@ import { promisify } from 'node:util';
 // mutant: ["third member stays in the world", "'clouded-native-defer-sv']", "'nraas-roles-sv-control']"]
 
 const here = dirname(fileURLToPath(import.meta.url));
-const smoke = join(here, 'queues', 'fold-smoke-1211.json');
+const smoke = join(here, 'queues', 'archive', 'fold-smoke-1211.json');
 // --no-preflight: the builds a queue pins (game-copy/) exist only on a test machine; this checks the wiring, not the pins
 const dry = async (file: string): Promise<string[]> => {
   const { stdout } = await promisify(execFile)(process.execPath, [join(here, 'queue.ts'), file, '--dry-run', '--no-preflight'], { maxBuffer: 64 << 20, timeout: 200000, env: { ...process.env, TS3_AUDIT_EXIT: '0' } });
