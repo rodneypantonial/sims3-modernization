@@ -23,7 +23,7 @@ namespace Ts3Fixes
         public const int kMaxClear = 3;   // lost NPCs one save may clear; above that the save is refused and none is cleared (Rodney 2026-12-22)
         public const int kTries = 3;   // failed real tries (make or read) each of those saves needs, = UD.kSaveTries
 
-        sealed class Count { public int N, Attempt, Why; }
+        sealed class Count { public int N, Attempt, Why; public bool Told; }   // Told: a dialog that was shown said this Sim is removed next
         readonly Dictionary<ulong, Count> mTries = new Dictionary<ulong, Count>();   // this save only: N failed real tries of the kind Why
         readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
         string mCopied;            // the save whose old file is copied (or had none)
@@ -35,6 +35,9 @@ namespace Ts3Fixes
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
         public int Lost { get { return mFails.Count; } }
         public void Good(ulong id) { mFails.Remove(id); }
+
+        // the dialog with AskText was shown: it is about every id that is lost now
+        public void Tell() { foreach (Count c in mFails.Values) c.Told = true; }
 
         public void Begin() { mTries.Clear(); }   // every run of the save step counts its own tries
         // one failed try. real: a make reached EA's call with the home and the spot in the world, a read threw with the home in. Another kind starts again
@@ -112,7 +115,7 @@ namespace Ts3Fixes
         {
             if (!on || !game || Broken != null || string.IsNullOrEmpty(save) || blocked.Count > kMaxClear) return kRefuse;   // one entry per lost NPC (+1 for a lost household Sim, which refuses anyway)
             foreach (string b in blocked) if (b != null) return kRefuse;
-            foreach (Count c in mFails.Values) if (c.N < kLimit) return kCopy;   // lost for the first time: another Sim's copy does not clear it
+            foreach (Count c in mFails.Values) if (c.N < kLimit || !c.Told) return kCopy;   // lost for the first time, or never announced: another Sim's copy does not clear it
             return mCopied == save ? kClear : kCopy;
         }
 

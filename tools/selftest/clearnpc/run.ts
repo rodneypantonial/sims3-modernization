@@ -32,6 +32,7 @@ const shape: [string, boolean][] = [
   ['the check never pages in', cn.split('CbFirst(').length === 2 && /static bool CnPageIn\([^]*?CbFirst\(/.test(cn) && cn.includes('string no = CnHomeIn(d) ?? CN.Needed(sHeldScanned, sHeldNeeded.ContainsKey(d.SimDescriptionId));')],
   ['the scan counts as complete only at its end, with every field found', /sHeldNeeded\.Clear\(\);\s*sHeldScanned = false;/.test(hr) && /\}\s*sHeldScanned = sPregDad != null && sPregCheckDad != null && Household\.sHouseholdList != null && sOwnerOwner != null && sOwnerThief != null;[^\n]*\n\s*\}\s*catch/.test(hr)],
   ['as many tries as the save makes', /kSaveTries = 3;/.test(src('UnloadDesimCore.cs')) && /kTries = 3;/.test(src('ClearNpcCore.cs'))],
+  ['announced only after the dialog that says so was shown', /bool ask = sCn\.Broken == null && sHhbNames\.Length == 0 && sCnAsk;[^]*?bool shown = ModalDialog\.EnableModalDialogs;[^]*?SimpleMessageDialog\.Show\([^]*?: ask \? ClearNpcCore\.AskText\([^]*?if \(ask && shown\) sCn\.Tell\(\);[^]*?catch/.test(ds) && ds.split('sCn.Tell(').length === 2],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);

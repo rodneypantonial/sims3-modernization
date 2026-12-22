@@ -18,7 +18,9 @@ static class ClearNpcTest
         c.Begin();
         foreach (ulong id in lost) { w[id] = why; for (int t = 0; t < tries; t++) c.Tried(id, why, true); }
         c.Note(attempt, lost, w);
+        if (sTell) c.Tell();
     }
+    static bool sTell = true;   // false = the dialog of that save did not announce the clear
 
     static int Main()
     {
@@ -160,6 +162,14 @@ static class ClearNpcTest
         c = Failed(3); Is("still there", c.Clear(7, Npc, Free, kill, i => false, finish, i => false), "still there after the clear"); Is("still there = broken", c.Broken != null, true);
         c = Failed(3); Is("finish throws", c.Clear(7, Npc, Free, kill, i => true, boom, i => true), "finish threw NullReferenceException");
         c = Failed(3); c.Copied("A", true, 1, 11); c.Reset(false); Is("world reset: count", c.Fails(7), 0); Is("world reset: copy", c.Plan(true, true, "A", ok), C.kCopy);
+
+        // the copy of the save before was made for a household Sim: its dialog never said that the NPC goes
+        sTell = false; c = new C(); Save(c, 1, One); Is("household Sim lost too", c.Plan(true, true, "A", mixed), C.kRefuse); c.Copied("A", true, 1, 11);
+        Save(c, 2, One); Is("NPC never announced: not cleared", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Copied("A", true, 1, 11); c.Tell(); Save(c, 3, One); Is("announced: cleared", c.Plan(true, true, "A", ok), C.kClear);
+        Save(c, 4, None); Save(c, 5, One); Save(c, 6, One); Is("read well in between: announced again", c.Plan(true, true, "A", ok), C.kCopy);
+        c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
+        sTell = true;
 
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;

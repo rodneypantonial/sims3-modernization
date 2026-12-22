@@ -390,9 +390,12 @@ namespace Ts3Fixes
                 if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
+            bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk;
             try
             {
-                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sHhbNames.Length > 0 ? (sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere())) : sCnAsk ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
+                bool shown = ModalDialog.EnableModalDialogs;   // EA's Show does nothing without it
+                SimpleMessageDialog.Show("Save not written", sCn.Broken != null ? ClearNpcCore.BrokenText() : sHhbNames.Length > 0 ? (sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere())) : ask ? ClearNpcCore.AskText(sCn.Lost, names, sCn.HasCopy) : "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.", ModalDialog.PauseMode.PauseSimulator);
+                if (ask && shown) sCn.Tell();   // only now may the next save clear them
             }
             catch (Exception) { }
             return true;
