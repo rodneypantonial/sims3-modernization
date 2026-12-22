@@ -5,7 +5,7 @@
   "ini": { "Far.Surface": 1, "Clouded.KeepObjects": 1, "Clouded.RecloudKeep": 1 },
   "switchesOn": ["farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimnraas",
     "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "cloudedsaveloadnpc", "farcareer", "farrhl1", "farsimbuffs", "farsimsearch",
-    "farsimfloor", "farsimvisitt4", "farsimaway", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "farrebuildunseen", "cloudedrecloudauto"],
+    "farsimfloor", "farsimvisitt4", "farsimaway", "fartakete", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "farrebuildunseen", "cloudedrecloudauto"],
   "switchesOff": ["farsimshadow", "unloaddesimfarblock", "farsimoccult", "directsimsave", "directsimitems", "clouddesimkeep", "cloudedrecloudhomes"],
   "tunablesOn": ["kEventCrowd", "kCloudedDesimReturn", "kCloudedHbSailLive", "kCloudedHbSail", "kCloudedBorn", "kCloudedDesimStub", "kFarSimNraas", "kDesimRefs", "kDesimSitKeep"]
 }

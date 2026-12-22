@@ -100,7 +100,7 @@ namespace Ts3Fixes
             if (d == null || home == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;
             ulong id = d.SimDescriptionId;
             if (sFt4.Has(id)) return true;
-            sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
+            sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true; FteTake(d);
             sFt4.Held(id, SimClock.CurrentTicks);
             PatchCounters()[kUhLoadHeld]++;
             UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
@@ -216,7 +216,7 @@ namespace Ts3Fixes
                         try { home = t.D.LotHome; } catch (Exception) { }
                         ulong from = t.L != null ? t.L.LotId : t.Lot;
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
-                        sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
+                        sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true; FteTake(t.D);
                         if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhHomeOut[t.Id] = true;   // gap2-rerun7: unloaddesimhomewake may wake it once its home is in
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
@@ -457,7 +457,7 @@ namespace Ts3Fixes
         {
             if (sFs == null) return "clouded-desim: far census none (no far driver)";
             Dictionary<ulong, int> bodies = new Dictionary<ulong, int>();
-            int twice = 0, npc = 0, hh = 0, held = 0, far = 0, nobody = 0, farOld = 0, farNew = 0, bEnd = 0, bOther = 0, bCarry = 0;
+            int twice = 0, npc = 0, eTeen = 0, eElder = 0, hh = 0, held = 0, far = 0, nobody = 0, farOld = 0, farNew = 0, bEnd = 0, bOther = 0, bCarry = 0;
             bool buffsOn = ShortcutOn("farsimbuffs");
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
@@ -487,6 +487,7 @@ namespace Ts3Fixes
                     if (w == "age" && (Ft4HumanAgeOk(d) || FchAgeOk(d))) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
                     why.TryGetValue(w, out c);
                     why[w] = c + 1;
+                    if (w == "eligible") { int ag = FteAge(d); if (ag == 1) eTeen++; else if (ag == 3) eElder++; }   // docs/1040 census split
                     // old and new moodlet rule (far-buff-rule-1212.md to-do 2): the switch is not flipped, the rule is asked both ways.
                     // The tie and every later fact are asked again, so a Sim the new rule lets through must still pass them.
                     int cls = FbClass(s);
@@ -506,6 +507,7 @@ namespace Ts3Fixes
             }
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
+            { int[] kc = PatchCounters(); l += " routewait=" + kc[9668] + "/" + kc[9669] + "/" + kc[9670] + " eligible-teen=" + eTeen + " eligible-elder=" + eElder + " fte takes=" + kc[kFte] + "/" + kc[kFte + 1] + " returns=" + kc[kFte + 2] + "/" + kc[kFte + 3] + " nohook=" + kc[kFte + 4] + " must0=" + kc[kFte + 5]; }   // docs/1040: counters 9611-9616, teen/elder
             DiagLine(l);
             // counters 9365-9369 (fixes-9365; 9340-9344 until the 12-13 merge): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
             string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);
@@ -542,7 +544,7 @@ namespace Ts3Fixes
         static readonly string[][] sUhSw = {
             new[] { "core", "farfirst", "farsim", "farsimt3", "farsimt4", "farsimoneinst", "farhold", "farsimring", "farsimshadow", "farsimnraas" },
             new[] { "take", "unloaddesim", "unloaddesimfar", "unloaddesimfarsave", "unloaddesimfarwake", "unloaddesimhomewake", "unloaddesimfarblock", "cloudedsaveloadnpc", "farcareer", "farrhl1",
-                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems" },
+                "farsimbuffs", "farsimoccult", "farsimsearch", "directsimsave", "directsimitems", "fartakete" },
             new[] { "live", "farsimfloor", "farsimvisitt4", "npcpartyhost", "clubkeep", "eventcrowd", "clouddesimreturn", "clouddesimwake", "clouddesimtied", "clouddesimkeep",
                 "farrebuildunseen", "cloudedrecloudauto", "cloudedrecloudhomes", "farsimaway" } };
         static string UhSwLine(string[] g)

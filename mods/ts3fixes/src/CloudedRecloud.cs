@@ -875,6 +875,30 @@ namespace Ts3Fixes
             return wait > 0 ? "route cancel in flight " + wait + " (retry)" : null;
         }
 
+        // cloudedrecloudroutewait: the Sims RcRouteClear cancelled that still hold the lot. One that stopped leaves the list for good: a
+        // new route of any Sim is the commit's question (RtNpcHold, fresh scan). last = the 2 s are over: a near Sim passes as in RouteStep
+        // unless its route crosses the lot (the commit would refuse it). A reach Sim is never faded here: its walk is old, the retry reads it again.
+        // This lane asks the route-cross check as RcRouteClear does (trigger op, or the born-second-pass feed op with a fresh feed scan).
+        const int kRcRw = 9668;   // 9668 waits, 9669 waits that cleared, 9670 waits that ended in the retry
+        static int RcRoutersLeft(Lot lot, List<Sim> left, bool last)
+        {
+            bool cross = last && RtCrossOn() && (RtOurs(lot.LotId) || Cb2Feeding(lot.LotId));
+            if (cross && !RtOurs(lot.LotId) && left.Count > 0) RtFeedScan(lot);
+            left.RemoveAll(s =>
+            {
+                try
+                {
+                    if (s.HasBeenDestroyed) return true;
+                    SimRoutingComponent rc = s.SimRoutingComponent;
+                    if (rc == null) return false;   // unreadable: holds
+                    if (!rc.IsRouting) return true;
+                    return last && !sRcRouters.Exists(x => x.S == s && x.Reach) && !(cross && RtCrosses(s, lot));
+                }
+                catch (Exception) { return false; }
+            });
+            return left.Count;
+        }
+
         static string RcSimName(Sim s) { try { return s.FullName; } catch (Exception) { return "?"; } }
 
         // the routing Sims of the last RcFacts, household ones only (the refusal names them; unknown scope counts as household)
@@ -1578,6 +1602,25 @@ namespace Ts3Fixes
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRcOp = keepF; }
+            // docs/handoff/gap2-faraway15-1221.md, cause B: wait here for the cancelled routes instead of a new 10 s walk per retry
+            if (sw != null && why != null && why.StartsWith("route cancel in flight") && ShortcutOn("cloudedrecloudroutewait"))
+            {
+                List<Sim> left = new List<Sim>();
+                foreach (RcRouter x in sRcRouters) if (sRcRouteCancel.ContainsKey(x.S)) left.Add(x.S);
+                long rw0 = CbNowUs(); int rwAll = left.Count, rw;
+                do { yield return false; long rwt = CbNowUs() - rw0; rw = RecloudCore.RouteWaitStep(RcRoutersLeft(lot, left, rwt >= RecloudCore.kRtCeilingUs), rwt); } while (rw == RecloudCore.kRwWait);
+                c[kRcRw]++; c[rw == RecloudCore.kRwGo ? kRcRw + 1 : kRcRw + 2]++;
+                DiagLine("recloud route-wait lot=0x" + id.ToString("X16") + " sims=" + rwAll + " left=" + left.Count + " ms=" + (CbNowUs() - rw0) / 1000 + " end=" + (rw == RecloudCore.kRwGo ? "go" : "retry"));
+                if (rw == RecloudCore.kRwGo)
+                {
+                    string st = RcStale(id, vector, swGen);   // household scope, Sims on the lot, camera, objects: as before the facts
+                    if (st != null) { ans[0] = st; yield break; }
+                    sRcOp = sw.W;
+                    try { why = RcObjectsRefusal(lot, rkDrop); }
+                    catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                    finally { sRcOp = keepF; }
+                }
+            }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
             if (why == null && SgClear(lot, null, "recloud") > 0)
