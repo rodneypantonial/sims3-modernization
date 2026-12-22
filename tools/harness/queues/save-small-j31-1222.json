@@ -1,6 +1,6 @@
 {
  "note": "NOT RUN. Correctness queue of bugfix/save-audit-small-1222 (clouded-lottype-nextsave-sv). Do not arm before the fold decision.",
- "agentPackage": "game-copy/ts3agent.package.save-small-1222",
+ "agentPackage": "game-copy/ts3agent.package.secfold1223-steam167",
  "gateBranch": "bugfix/save-audit-small-1222",
  "edition": "steam",
  "rewind": "off",
@@ -69,9 +69,9 @@
     "ts3fixes: cloudedborn: lot-type page-in lot=0x7D6F001A00D62480 to=kMisc_NoVisitors failed"
    ]
   },
-  "^ts3native 0\\.36\\.373-savesmall1222 ": {
+  "^ts3native 0\\.36\\.373-secfold1223 ": {
    "match": [
-    "ts3native 0.36.373-savesmall1222 2026-12-22 18:00:00"
+    "ts3native 0.36.373-secfold1223 2026-12-22 18:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.373-cfold1222d 2026-12-22 18:00:00"
@@ -82,9 +82,9 @@
   {
    "id": "j31",
    "note": "[est 20 min] repro clouded-lottype-nextsave-sv",
-   "asi": "game-copy/ts3native.asi.save-small-1222",
-   "iniBase": "game-copy/ts3native.ini.save-small-1222",
-   "fixesPackage": "game-copy/ts3fixes.package.save-small-1222",
+   "asi": "game-copy/ts3native.asi.secfold1223-steam167",
+   "iniBase": "game-copy/ts3native.ini.secfold1223-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.secfold1223-steam167",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -105,7 +105,7 @@
    "timeoutMin": 60,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.373-savesmall1222 ": 1,
+    "^ts3native 0\\.36\\.373-secfold1223 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
     "^ts3fixes: cloudedborn: world quit cleared lot-type pending n=[1-9][0-9]*": 1

@@ -1,7 +1,7 @@
 {
   "note": "Save audit fixes (bugfix/save-audit-fixes-1222): one correctness job, no timing. NOT ARMED. Covers the save barrier path only: no travel, no A3 throw.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1222d-steam167",
+  "agentPackage": "game-copy/ts3agent.package.secfold1223-steam167",
   "gateBranch": "bugfix/save-audit-fixes-1222",
   "edition": "ea",
   "rewind": "off",
@@ -417,9 +417,9 @@
         "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 stays in: recloud: recloud refused lot=0x6C11001AEE894380: a household lives here"
       ]
     },
-    "^ts3native 0\\.36\\.373-saveaudit1222 ": {
+    "^ts3native 0\\.36\\.373-secfold1223 ": {
       "match": [
-        "ts3native 0.36.373-saveaudit1222 2026-12-22 20:00:00"
+        "ts3native 0.36.373-secfold1223 2026-12-22 20:00:00"
       ],
       "noMatch": [
         "ts3native 0.36.370-rc1219n 2026-12-19 15:20:00"
@@ -430,9 +430,9 @@
     {
       "id": "save-audit-epvenue-pending",
       "note": "[est 10 min] Save-audit smoke on save copies: save while the new-game EP venue lot waits for its re-cloud, whole after reload. Does NOT inject the A3 throw (no harness hook for it). [est 10 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.save-audit-1222",
-      "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.save-audit-1222",
+      "asi": "game-copy/ts3native.asi.secfold1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.secfold1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.secfold1223-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -453,7 +453,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-saveaudit1222 ": 1,
+        "^ts3native 0\\.36\\.373-secfold1223 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,
