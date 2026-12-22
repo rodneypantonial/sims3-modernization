@@ -14,3 +14,7 @@ Read with save-trip-hold-1222c.md. Offline only so far, no game run.
 3. docs/registry.md text for 9636-9638 (and 9633-9635), PLAN.md line, fix ledger rows, design doc (urn rule), build registration `fixes.save-trip-hold-1222`, gate-check.
 4. Run savebarrier, saveguard, householdexempt, cloudedcarry, check-docs-code (or selftest-all).
 5. In-game: that `Destroy()` on a paged-in ownerless urn behaves is [inferred] from the decompile.
+
+## selftest-all at bce79ba2df: 504 PASS, 5 FAIL (none in files of the urn rule; causes inferred from the messages)
+- `tools/swap-stack-audit.ts`: `VisaManager.UpdateDaysSpentInWorld` swap not in the table (item 1; `--recompute` and review, docs/242).
+- `tools/selftest/clearnpc` (copy-step shape in CloudedSaveBarrier.cs), `cloudedalarmcarry` (RcOut order), `cloudedsliced` (CbRunChecks parked check), `pageincollections` (anchor in CloudedBorn.cs): not urn code. Not checked whether the branch or its base broke them.
