@@ -64,3 +64,6 @@ Native selftest-only build with all five items: ok. `hook-sites --check`: exit 0
 ## Pre-mortem
 - A bind that throws for our own reason (a wrong index) counts as "EA leaves it" and only the later managed checks can see it.
 - A stale snapshot job leaves its file on disk until the next snapshot; nothing reads it.
+
+## Selftests savecomplete and cloudedcensus
+Both failed since 407f53ed1d (not 6b1a2f609e): it gave `DvRecheck` an argument, and both source shape checks looked for `DvRecheck()`. The barrier order is unchanged, so only the two patterns were updated. The savecomplete check no longer accepts a write without the recheck. By hand: the write placed before the snapshot, and the write removed, each fail savecomplete with the barrier line; both reverted.
