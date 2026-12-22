@@ -141,6 +141,7 @@ struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU
 // CL_SLDEF lives in `defer` (session only, never written): deferred on a save load ([Clouded] SaveLoad, docs/370 §10.1: source the
 // save's .nhd working copy, binds by save index at page-in)
 static const DWORD CL_SLDEF = 0x400;
+static const DWORD CL_UNBOUND = 0x800;  // in `defer` too: its page-in ended -24 (a saved script not bound); a second load would double its objects
 // save-load bind (docs/51 V-712-1/2, capstone Steam 1.67): host [0x11D4BBC] (0x7692B0), object manager [0x11DC350] (0x938B50), lookup
 // 0x939560 (thiscall lo, hi; ret 8), component 0x935770 (thiscall [0x11E90F8]; ret 4), gates 0x11E90F4 / 0x11E90F5
 static const DWORD CL_HOST_PP = TS3A(0x011D4BBC), CL_OBJMGR_PP = TS3A(0x011DC350), CL_OBJ_FIND = TS3A(0x00939560), CL_COMP = TS3A(0x00935770), CL_COMP_KEY = TS3A(0x011E90F8);
@@ -2076,6 +2077,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return -1;
     if (ClPageInBusy()) return -2;
+    if (g_clSet[k].defer & CL_UNBOUND) return -24;
     const DWORD wm = ClWorld();
     const bool def = (g_clSet[k].defer & CL_SLDEF) != 0;  // docs/370 §10.1: deferred on a save load
     if (!wm || !Readable((const void*)(uintptr_t)wm, 0xB4) || (!CL_RB(wm + 0x41) && !(def && g_clInLoad))) return -3;
@@ -2135,6 +2137,7 @@ static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sl
     return k < 0 ? NULL : &g_clSet[k].defer;
 }
 static DWORD ClDeferRowOn(int dk);
+static int ClLoadNowRc(int rc, DWORD objects, int bound, int rows);
 // Is a deferred lot what its save holds? By the object ids the save wrote for it (every object of the lot's vector: random, kept and
 // foreign-owned ones too), never by the managed row count, which leaves those out (sv-workday-resave 12-14: 2 against 3).
 // 1 = the same set, 0 = one is missing or one is there too many, -1 = the list has no complete id line for it.
@@ -2162,7 +2165,14 @@ static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
     const int ids = p.def ? ClDeferWhole(id, after) : -1;
-    return refill || (k >= 0 && (ids < 0 ? after == (int)vanilla : ids == 1)) ? 0 : -21;
+    const int in = refill || (k >= 0 && (ids < 0 ? after == (int)vanilla : ids == 1)) ? 0 : -21;
+    // every deferred page-in (one call, sliced, load-now): not in while a saved script is missing, the row and its save copy stay
+    const int rc = p.def ? ClLoadNowRc(in, vanilla, g_clBoundB, g_clBoundW) : in;
+    if (rc == -24 && k >= 0) {
+        g_clSet[k].defer |= CL_UNBOUND;
+        Log("clouded: ERROR saveload page-in lot=0x%016I64X bound %d of %d save indexes: a saved script is missing, the lot counts as out and is not loaded again", id, g_clBoundB, g_clBoundW);
+    }
+    return rc;
 }
 static int ClPageInBody(ClU64 id) {
     ClPrep p = {};
@@ -2230,7 +2240,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
 }
 static int __cdecl ClExportPageIn(DWORD lo, DWORD hi) {  // Atlas / any caller: page-in and record it (no census check)
     const ClU64 id = lo | (ClU64)hi << 32;
-    CL_GUARDED(ClDoneImpl(id, ClLoadNowOne(id), 1) >= 0 ? 0 : -1)  // a fault inside still reaches Done, which frees g_clReq
+    const int rc = ClLoadNowOne(id);
+    CL_GUARDED(ClDoneImpl(id, rc, 1) < 0 ? -1 : rc == -24 ? rc : 0)  // a fault inside still reaches Done, which frees g_clReq
 }
 #include "clouded-recskip-ops.inl"  // §57 load hook, index file, page-in / page-out, save
 

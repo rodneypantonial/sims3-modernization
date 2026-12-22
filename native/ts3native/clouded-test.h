@@ -844,7 +844,7 @@ static void TestClouded() {
                     CL_RD(L + 0x14) = (DWORD)(uintptr_t)ov, CL_RD(L + 0x18) = (DWORD)(uintptr_t)(ov + n), ClLmDrop();
                 };
                 ClPrep dp = {};
-                dp.lot = L, dp.def = true, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1;
+                dp.lot = L, dp.def = true, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clBoundB = g_clBoundW = 1;
                 const ClU64 a = g_clDefIdV[g_clDefOff[0]], b = g_clDefIdV[g_clDefOff[0] + 1];
                 for (DWORD c = 1; c < 4; c++) {
                     g_clSet[0].count = c;
@@ -855,10 +855,26 @@ static void TestClouded() {
                     onLot({a, b, 99}), assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21);    // one too many
                     onLot({a, b}), assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && ClPageInEnd(lotId, dp, 1, 0, 0) == -20 && ClPageInEnd(lotId, dp, 1, 1, -9) == -9);
                 }
+                {   // every object is there, one saved script is not: out, the row stays, no second load; one call and sliced both end here
+                    onLot({a, b}), g_clBoundB = 3, g_clBoundW = 4, g_clDefN = 1;
+                    assert(ClPageInEnd(lotId, dp, 0, 1, 0) == -20 && g_clSet[0].defer == CL_SLDEF);  // a failed load keeps its own result
+                    assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -24 && (g_clSet[0].defer & CL_UNBOUND));
+                    ClPrep again = {};
+                    const auto live = g_clLive;
+                    g_clLive = 1, g_clReq = 0;
+                    assert(ClPageInPrep(lotId, again) == -24 && !g_clReq);
+                    assert(ClExportPageIn((DWORD)lotId, (DWORD)(lotId >> 32)) == -24);  // the caller is told
+                    assert(ClSlBeginImpl(lotId, 1000) == -24 && !g_clInPageIn);
+                    g_clLive = live;
+                    assert(ClDoneImpl(lotId, -24, 1) == 2 && g_clSetN == 1 && g_clDefN == 1 && (g_clSet[0].defer & CL_SLDEF));
+                    g_clSet[0].defer = CL_SLDEF, g_clBoundB = 4, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0 && g_clSet[0].defer == CL_SLDEF);
+                    g_clBoundB = 3, dp.def = false, g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0), dp.def = true;  // a page row binds nothing here
+                    g_clBoundB = g_clBoundW = 1, g_clDefN = 0;
+                }
                 g_clDefCnt[0] = -1, g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // no id line: the row's count, as before
                 g_clSet[0].count = 3, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clDefCnt[0] = 2;
                 dp.def = false, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == -21), g_clSet[0].count = 2, assert(ClPageInEnd(lotId, dp, 1, 1, 0) == 0);  // a born row: its count
-                CL_RD(L + 0x14) = o14, CL_RD(L + 0x18) = o18, ClLmDrop(), g_clSetN = 0;
+                CL_RD(L + 0x14) = o14, CL_RD(L + 0x18) = o18, ClLmDrop(), g_clSetN = 0, g_clBoundB = g_clBoundW = 0;
                 CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1;
                 const ClU64 w3[] = {1, 2, 3}, o3[] = {3, 1, 2}, o2[] = {3, 1};
                 assert(ClIdsIn(w3, 3, o3, 3) == 3 && ClIdsIn(w3, 3, o2, 2) == 2 && ClIdsIn(o2, 2, w3, 3) == 2);

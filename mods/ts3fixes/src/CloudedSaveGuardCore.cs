@@ -130,6 +130,7 @@ namespace Ts3Fixes
 
         // a re-cloud page-in that brought less than its page holds. Native's ClRowEnds keeps the row for it (any rc but 0 / -21)
         public const int kRcShort = -23;
+        public const int kRcUnbound = -24;   // native: the objects of a deferred lot are in, a saved script is not (row kept, never loaded again)
         public const int kShortLoads = 4;   // the first load and three retries; a save tries on its own (SgRetry)
 
         // The line no job may log (queue.ts NEVER_LOG), also when a retry repairs the lot. sinceUs = long.MaxValue: no drop end known

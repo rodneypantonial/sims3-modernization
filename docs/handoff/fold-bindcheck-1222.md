@@ -22,11 +22,25 @@ Branch `bugfix/fold-bindcheck-1222` from `merge/clouding-fold-1221` @452f90531f.
 - `ClRowEnds(-24)` is false: `ClDoneImpl` keeps the row, its defer mark and its reserved ids. The save's .nhd is only read, never rewritten or dropped.
 - `CslLoadNowLeft` finds saved objects on the lot and calls `SgNoScript`: the lot is not loaded a second time, the next save is refused once, and later saves go on after a full copy.
 
+## Page-ins later in play (was open, now fixed)
+[verified in code] The managed side did not catch a partly bound lot before its row ended. `CbPageIn` (CloudedBorn.cs) calls `SgLoaded` (CloudedSaveGuard.cs), which for a deferred lot only counts object ids (`SgRowLost`) and compares a census only for re-clouded lots. Then native `Done` ends the row; `CbJudge` runs after that. An object whose script bind was refused still has its id on the lot, so it passed.
+
+Only deferred rows (source: the save's .nhd copy) bind in native. Page rows and born rows are not touched by this check.
+- `ClPageInEnd` uses `ClLoadNowRc` with the same counts, so the one-call, sliced and load-now paths all end in -24. Managed code never slices a deferred lot today.
+- -24 keeps the row, its defer mark, its reserved ids and its .nhd source (`ClRowEnds`). The row gets `CL_UNBOUND` (session only, never written): `ClPageInPrep` answers -24 without loading, because a second load would double the objects.
+- `SgPageInEnd` sends -24 to the existing path `SgNoScript`: `SgHold` stops every second load, the next save is refused once, and later saves go on after a full copy. This is the outcome load-now already had.
+- `ClExportPageIn` returns -24 instead of 0. Its caller has no managed step; the next managed page-in of the lot, also the save's retry, gets -24 and reaches `SgNoScript`.
+- A deferred page-in without a reader binds nothing, so it now ends in -24 too. Before, its row ended and `CslBlindIn` marked it; both end in `SgNoScript`.
+
+Not verified in the game. Not traced: what a later save (after the refusal and the full copy) writes for the kept row; load-now has the same question.
+
 ## Checks
-Native selftest-only build with all five items: ok. `hook-sites --check`: exit 0. The commits were split afterwards, so the states between them were not built. Not run: full selftest, gate, mutants, managed selftests (no managed code changed), game. No counter used, no build registered.
+Page-in fix: ts3fixes compiled with `build-fixes.ts` (TS3_REF_DIR set to the main checkout), `bornensure/native-check.ts` (native selftest build, --clouded, one-call, export and sliced begin), `saveguard/run.ts` and `hook-sites --check`. The sliced last step is covered only through the shared `ClPageInEnd`, not by a whole sliced load. `cslreader` and `recloud` were not run: both run their own mutants, which are waived until 12-25.
+
+Earlier items:
+Native selftest-only build with all five items: ok. `hook-sites --check`: exit 0. The commits were split afterwards, so the states between them were not built. Not run: full selftest, gate, mutants, game. No counter used, no build registered.
 
 ## Left
-- `ClLoadNowRc` is used only by load-now. A deferred page-in later in play (`ClPageInEnd`) and `ClExportPageIn` do not compare bound with wanted rows; whether the managed class check catches that was not traced. `ClExportPageIn` belongs to bugfix/fold-manifest-1222.
 - `g_clBound` holds 8192 indexes. Of a larger lot the rest gets no `PersistPostLoad` from ts3fixes (`CslAfterPageIn`).
 - PLAN.md, docs/51 and the fix ledger are not updated; the fold has to do that.
 

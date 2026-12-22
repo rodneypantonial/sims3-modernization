@@ -321,6 +321,7 @@ namespace Ts3Fixes
             SgShortReset(); Ok(sSgPartial.Count == 0, "partial load: world quit clears");
             ShortPageIn();
             SgPageInEnd(K(10, 3), 0); SgPageInEnd(K(10, 3), -21); SgPageInEnd(K(10, 3), -7); Ok(sSgPartial.Count == 0 && SgOutReason(10) == "objects beside it rc=-7", "refused is not partial");
+            OnLot = 2; SgPageInEnd(K(10, 3), -24); Ok(sSgNoScript.ContainsKey(10) && SgHold(10) && sSgPartial.Count == 0, "a page-in with a script unbound: no second load, the save asks"); Reset(); OnLot = 2;
             sSgOff = true; SgPageInEnd(K(10, 3), -99); Ok(sSgPartial.Count == 0, "guard off: no partial mark"); sSgOff = false; OnLot = 0;
             SgBegin(); Ok(SgOutReason(10) == "page-in not started", "the reason is of this save");
             // travel / town move, ceiling reached: deferred lots load beside what stands there; not a paged, household-born, Lot-less or half loaded one
