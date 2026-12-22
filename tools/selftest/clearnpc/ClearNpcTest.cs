@@ -115,7 +115,7 @@ static class ClearNpcTest
         bool done; List<string> seq = new List<string>();
         Func<int, int, C.Carry> nat = (arm, res) => (op, lo, hi) => { seq.Add(op + ":" + lo); return op == 12 ? arm : res; };
         C.Write refuse = () => { seq.Add("ea"); return 11u; }, wrote = () => 0u, bad = () => { throw new InvalidOperationException(); };
-        c = Failed(3); Is("copy run", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("copy run done", done, true); Is("order", string.Join(",", seq.ToArray()), "12:2,ea,13:0"); Is("then clear", c.Plan(true, true, "A", ok), C.kClear);
+        c = Failed(3); Is("copy run", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("copy run done", done, true); Is("order", string.Join(",", seq.ToArray()), "12:2,ea,13:0"); Is("then clear", c.Plan(true, true, "A", ok), C.kClear); c.Written();
         foreach (int arm in new[] { -1, 0, 1 }) { seq.Clear(); Is("not 2", c.CopyRun("A", nat(arm, 1), refuse, out done), 11u); Is("not 2: EA not called", string.Join(",", seq.ToArray()), "12:2"); Is("not 2: no clear", done || c.Plan(true, true, "A", ok) == C.kClear, false); }
         seq.Clear(); Is("arm throws", c.CopyRun("A", (op, lo, hi) => { throw new MissingMethodException(); }, refuse, out done), 11u); Is("arm throws: EA not called", seq.Count, 0);
         foreach (int res in new[] { -1, 0 }) { c.CopyRun("A", nat(2, res), refuse, out done); Is("no copy " + res, done || c.Plan(true, true, "A", ok) == C.kClear, false); }
