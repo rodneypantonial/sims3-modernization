@@ -112,7 +112,7 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
-            if (step == CloudedTravelHoldCore.kGo && sThOut) BuDestroyDoomed();
+            if (step != CloudedTravelHoldCore.kGo) BuUnmark();
             return step == CloudedTravelHoldCore.kGo;
         }
 
@@ -335,6 +335,7 @@ namespace Ts3Fixes
                 finally
                 {
                     sThOut = false;
+                    if (!go) BuUnmark();   // the trip is cancelled: no urn goes
                     if (fare != null) { ThPay(household, fare.End(returned)); if (sThFare == fare) sThFare = null; }
                 }
             }

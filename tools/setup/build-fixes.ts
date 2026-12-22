@@ -613,6 +613,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPlayWaitGuardMinMs value="120000" />
     <kPlayWaitGuardStillMs value="60000" />
     <kPlayWaitTestStall value="False" />
+    <kCloudedUrnTestOps value="False" />
     <kBoatGetOutDiag value="False" />
     <kBoatGetOutGuard value="False" />
     <kUnseenOutfitDefer value="True" />
