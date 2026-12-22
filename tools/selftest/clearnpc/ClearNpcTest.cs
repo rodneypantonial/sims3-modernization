@@ -85,6 +85,10 @@ static class ClearNpcTest
         Is("two lost adults: first", free(new[] { lostAdult }), true); Is("two lost adults: second", free(new C.Member[0]), true);
         Is("lost adult or child, dog alone", free(new[] { dog }), false); Is("two lost adults, child", free(new[] { lostAdult, child }), false);
         Is("an adult stays", free(new[] { child, dog, adult }), true); Is("only a dead adult stays with the child", free(new[] { dead, child }), false);
+        Is("new town", "" + C.Complete(true, true, false), "True");
+        Is("stamped save", "" + C.Complete(true, false, true), "True");
+        Is("stale set", "" + C.Complete(true, false, false), "False");
+        Is("no mark", "" + C.Complete(false, true, true), "False");
         Is("never played", C.History(true, true, false, false), null);
         Is("no played set", C.History(false, true, false, false), "history unreadable");
         Is("set not from the start", C.History(true, false, false, false), "history unreadable");

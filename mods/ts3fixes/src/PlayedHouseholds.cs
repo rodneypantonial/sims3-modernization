@@ -51,7 +51,9 @@ namespace Ts3Fixes
             sPlayedKey = PlayedSaveKey();
             sPlayedStoreReady = DiagLine("played: open " + sPlayedKey + " " + GameUtils.GetCurrentWorld()) && DiagSend(6, 0);
             if (sPlayedStoreReady && GameStates.IsNewGame && !GameStates.IsTravelling) DiagLine("played: add " + kPlayedSinceNew);
-            sPlayedComplete = sPlayedStoreReady && DiagLine("played: ask " + kPlayedSinceNew) && DiagSend(6, 0);
+            bool mark = sPlayedStoreReady && DiagLine("played: ask " + kPlayedSinceNew) && DiagSend(6, 0);
+            // a saved town: only the save the set was stamped for, or the set may lack households played without the mod
+            sPlayedComplete = ClearNpcCore.Complete(mark, GameStates.IsNewGame, mark && DiagLine("played: sealis " + SimClock.CurrentTicks) && DiagSend(6, 0));
             if (sPlayedStoreReady)
                 foreach (Household h in Household.sHouseholdList)
                     if (h != null && DiagLine("played: ask " + h.HouseholdId) && DiagSend(6, 0)) sPlayed[h.HouseholdId] = true;
@@ -71,6 +73,12 @@ namespace Ts3Fixes
             if (key == sPlayedKey) return;
             sPlayedKey = key;
             DiagLine("played: saveas " + key + " " + GameUtils.GetCurrentWorld());
+        }
+
+        // after a successful save: stamp the set with that save's clock
+        static void PlayedSeal()
+        {
+            if (sPlayedComplete) DiagLine("played: seal " + SimClock.CurrentTicks);
         }
 
         static void MarkPlayed(Household h)

@@ -1917,7 +1917,7 @@ namespace Ts3Fixes
                     SaveNamesLog("save");   // docs/1016 save names (v0.3.5)
                     // docs/2016: right after EA's write, as the clouded set's own list. OptionsModel.SaveGame only queues a task when it is
                     // not synchronous and returns before the file exists
-                    if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }
+                    if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }
                     return r;
                 });
             }

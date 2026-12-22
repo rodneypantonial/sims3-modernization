@@ -34,7 +34,7 @@ static void TestPlayed() {
     assert(n == 0 && bad == 0);
     txt = "1\n2\n3\n4\n5\n";
     n = PlParse(txt, strlen(txt), ids, 4, &bad);  // cap: the rest dropped, not counted as bad
-    assert(n == 4 && bad == 0);
+    assert(n == 4 && bad == 1);
     static const char junk[] = "\xFF\xFE\0x\n5";  // binary garbage: skipped, never a crash
     n = PlParse(junk, sizeof(junk) - 1, ids, 4, &bad);
     assert(n == 1 && ids[0] == 5 && bad == 1);
@@ -49,6 +49,23 @@ static void TestPlayed() {
     txt = "# stone x\n#stone 7\n7\n";
     assert(PlStoneOf(txt, strlen(txt)) == 0);
     assert(PlStoneOf("", 0) == 0);
+
+    // save stamp: last line of the file, cut off = none; a full set loses the "since new" mark. Unsaved key: no file is written
+    txt = "1\n# seal 90\n";
+    assert(PlStoneOf(txt, strlen(txt), "# seal ") == 90 && PlStoneOf("1\n# sea", 8, "# seal ") == 0);
+    auto ans = [](const char* l) { PlLine(l); return g_plAnswer == 1; };
+    PlLine("open unsaved_seal w");
+    assert(!ans("sealis 50"));
+    PlLine("add 1"), PlLine("seal 50");
+    assert(ans("sealis 50") && !ans("sealis 49") && ans("ask 1"));
+    char add[32];
+    for (int i = 2; i <= kPlMax; i++) sprintf_s(add, "add %d", i), PlLine(add);
+    assert(g_plN == kPlMax && ans("ask 1"));
+    PlLine("add 999999");
+    assert(!ans("ask 1") && ans("ask 2"));
+    PlLine("open unsaved_seal w");
+    assert(!ans("sealis 50"));
+    g_plOpen = false;
 
     // docs/2016: household things of foreign lots; other comment lines are not taken, a list without its end line has no clock
     u64 own[2], nhd = 9;

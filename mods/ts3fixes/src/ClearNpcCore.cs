@@ -75,6 +75,11 @@ namespace Ts3Fixes
         // mutant: ["an unreadable played set removes","if (!storeReady || !complete) return \"history unreadable\";",""]
         // mutant: ["a played household is removed","played || trace","trace"]
         // mutant: ["a household with a trace is removed","played || trace","played"]
+        // the set is complete: it has the "new town" mark, and it is this new town or it carries this save's stamp
+        // mutant: ["a stale played set passes","mark && (newGame || stamped)","mark"]
+        // mutant: ["a set without the mark passes","mark && (newGame || stamped)","newGame || stamped"]
+        public static bool Complete(bool mark, bool newGame, bool stamped) { return mark && (newGame || stamped); }
+
         public static string History(bool storeReady, bool complete, bool played, bool trace)
         {
             if (!storeReady || !complete) return "history unreadable";
