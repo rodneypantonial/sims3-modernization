@@ -209,11 +209,10 @@ namespace Ts3Fixes
         static void UdUndo(Sim s, string why)
         {
             if (s == null) return;
-            sUdFading.Remove(s);
-            if (s.HasBeenDestroyed) { UdLog("clouded-desim: fade-undo skipped, Sim destroyed: " + why); return; }
+            if (s.HasBeenDestroyed) { sUdFading.Remove(s); UdLog("clouded-desim: fade-undo skipped, Sim destroyed: " + why); return; }
             SimDescription d = s.SimDescription;
             int alarms = 0, items = 0;
-            UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
+            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
                 delegate { alarms = UdFadeAlarmOff(s); },   // first: with it live the Sim still goes, and the items with it
                 delegate { s.FadeIn(); },
                 delegate { if (d != null) items = sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); },   // no placing: a same-type copy here is the Sim's own
@@ -228,11 +227,18 @@ namespace Ts3Fixes
                     DrBuilt(d);
                 },
                 delegate { sRcRouteFaded.Remove(s); }   // the re-cloud routes may try it again
-            }, delegate(string step, Exception x) { UdLog("clouded-desim: fade-undo step=" + step + " threw " + x.GetType().Name + ": " + x.Message); });
+            }, 2, delegate(string step, Exception x) { UdLog("clouded-desim: fade-undo step=" + step + " threw " + x.GetType().Name + ": " + x.Message); });
+            if (!ended)   // still in sUdFading after a throw in UdFade: the area stays held and the ceiling tries once more
+            {
+                UdLog("clouded-desim: fade-undo REFUSED sim=" + RcSimName(s) + " alarm not removed, the Sim may still be destroyed: items stay in the family inventory, car and claim kept why=" + why);
+                return;
+            }
+            sUdFading.Remove(s);
             sUdRestored += items;
             UdLog("clouded-desim: fade-undo sim=" + RcSimName(s) + " alarms=" + alarms + " items=" + items + " why=" + why);
         }
-        // ends EA's fade-and-destroy alarm of this Sim and no other alarm of it (GameObject.FadeOut names it)
+        // ends EA's fade-and-destroy alarm of this Sim and no other alarm of it. Known by its callback: AlarmManager.Timer keeps no
+        // alarm name [verified, decompiled Timer and GameObject.FadeOut]. Nothing asks for a yield, so it is never a pending one-shot
         static int UdFadeAlarmOff(Sim s)
         {
             AlarmManager m = AlarmManager.Global;
@@ -241,11 +247,8 @@ namespace Ts3Fixes
             int n = 0;
             foreach (object t in AcTimers(m, s))
             {
-                bool names = false, ours = false;
-                foreach (System.Reflection.FieldInfo f in t.GetType().GetFields(kInstAll))
-                    if (f.FieldType == typeof(string)) { names = true; if ((string)f.GetValue(t) == "Fade Out Callback") ours = true; }
-                if (!names) throw new MissingFieldException("AlarmManager.Timer has no name");
-                if (ours) { m.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t)); n++; }
+                Delegate cb = sCxCb.GetValue(t) as Delegate;
+                if (cb != null && cb.Target == (object)s && cb.Method.Name == "DestroyObjectOnFadeOutCallBack") { m.RemoveAlarm((AlarmHandle)sAcHandle.GetValue(t)); n++; }
             }
             return n;
         }

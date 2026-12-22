@@ -318,25 +318,37 @@ static class UnloadDesimTest
         Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
         Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
 
-        // R2: a fade that throws at any stage gives items, car and claim back; one undo step that throws does not stop the others
+        // R2: a fade that throws at any stage gives items, car and claim back; one undo step that throws does not stop the others,
+        // but with the destroy alarm still on (step 0 threw) the Sim is shown again and gets nothing back
         for (int stage = 0; stage <= 5; stage++)
-            for (int bad = -1; bad < 4; bad++)
+            for (int bad = -1; bad < 5; bad++)
             {
-                bool claim = false, items = true, car = true, alarm = false; string failed = "";
+                bool claim = false, items = true, car = true, alarm = false, shown = false, ended = true; string failed = "";
+                bool claimWas = false, itemsWas = true, carWas = true;
                 Action<int> at = delegate(int step) { if (step == stage) throw new InvalidOperationException("stage " + step); };
                 try { at(0); claim = true; at(1); items = false; at(2); car = false; at(3); at(4); alarm = true; at(5); }
                 catch (InvalidOperationException)
                 {
-                    UnloadDesimCore.UndoStep[] undo = { delegate { alarm = false; }, delegate { items = true; }, delegate { car = true; }, delegate { claim = false; } };
+                    claimWas = claim; itemsWas = items; carWas = car;
+                    UnloadDesimCore.UndoStep[] undo = { delegate { alarm = false; }, delegate { shown = true; }, delegate { items = true; }, delegate { car = true; }, delegate { claim = false; } };
                     if (bad >= 0) undo[bad] = delegate { throw new InvalidOperationException(); };
-                    UnloadDesimCore.UndoAll(new[] { "0", "1", "2", "3" }, undo, delegate(string step, Exception x) { failed += step; });
+                    ended = UnloadDesimCore.UndoAll(new[] { "0", "1", "2", "3", "4" }, undo, 2, delegate(string step, Exception x) { failed += step; });
                 }
                 string w = "fade undo: stage " + stage + " bad step " + bad;
                 Eq(bad < 0 ? "" : bad.ToString(), failed, w + ": the throwing step is told");
-                if (bad != 0) Eq(false, alarm, w + ": alarm ended");
-                if (bad != 1) Eq(true, items, w + ": items back");
-                if (bad != 2) Eq(true, car, w + ": car back");
-                if (bad != 3) Eq(false, claim, w + ": claim ended");
+                Eq(bad != 0, ended, w + ": answers whether the alarm is off");
+                if (bad != 1) Eq(true, shown, w + ": opacity back");
+                if (bad == 0)
+                {
+                    Eq(itemsWas, items, w + ": alarm on, items stay in the family inventory");
+                    Eq(carWas, car, w + ": alarm on, car not handed back");
+                    Eq(claimWas, claim, w + ": alarm on, claim kept");
+                    continue;
+                }
+                Eq(false, alarm, w + ": alarm ended");
+                if (bad != 2) Eq(true, items, w + ": items back");
+                if (bad != 3) Eq(true, car, w + ": car back");
+                if (bad != 4) Eq(false, claim, w + ": claim ended");
             }
         Dictionary<string, double> fading = new Dictionary<string, double>();
         fading["normal"] = 100; fading["stuck"] = 100; fading["late"] = 105;

@@ -303,8 +303,16 @@ R2: NOT coded (context limit). For the next agent, on top of the two sections ab
 ### R2 done (2026-12-22)
 
 R2: coded in c2ce976693. The undo is UdUndo(Sim, why) in UnloadDesim.cs; FarTake.cs and FarSimT4.cs do not call it yet. Not run in game; no mutation run.
-- [inferred] The Timer class of AlarmManager keeps the alarm name in a string field; UdFadeAlarmOff looks for that value. If it has no string field, the log says "fade-undo step=alarm threw MissingFieldException" and the alarm stays. Check this before the first game run.
+- CORRECTED 2026-12-22 [verified, decompiled AlarmManager.Timer]: Timer has NO string field; the constructor drops the alarm name. In c2ce976693 the alarm step therefore always threw when the Sim had any global alarm, and the items still went back. UdFadeAlarmOff now finds the alarm by its callback (target = the Sim, method DestroyObjectOnFadeOutCallBack).
+- If the alarm step throws: only the opacity comes back. Items stay in the family inventory, car and claim are kept, the log says "fade-undo REFUSED". After a throw in UdFade the Sim stays in sUdFading, so the ceiling tries once more; after a refusal at the ceiling nothing tries again by itself [read]. Selftest cases added; not run in game.
 - [assumed values] kFadeCeilingMin = 10 sim-minutes, kFadeRetryMs = 10 s.
 - A far take keeps its car in UhTake.Car, not in sUdCar, so its caller must give that one back itself.
 
 Still open: UdReinstateRetry (next-frame retry), own commit. Design: run UnloadDesimCore.LaterPass over sUdRsRetry itself, with a step that always answers drop or make (UdRsMake with tries = 2 is expected never to add to that list; check AfterTry). Its fail calls DrFail and, unless that answers kRetDrop, UdReinstateLater(d, home), then answers kRetDrop: the later list honours sDrDue, so the three tries stay bounded. Remove the Clear() at the caller in UdTick. LaterPass gives fail only the key, so the home comes from DsHome(d).
+
+Status 2026-12-22: UdReinstateRetry still NOT coded (context limit of that agent). Checked for the next one:
+- AfterTry(false, 2) answers give up (kRsMaxTries = 2) [read], so UdRsMake with tries = 2 never adds to sUdRsRetry.
+- Take the home from a local that the step sets, not from DsHome(d): the step always runs before its fail.
+- Once the Clear() at the caller is gone, a throw inside fail itself would come back every frame. Catch inside fail, put the entry on the later list first, and answer kRetDrop.
+- Pin that moves: unloaddesim/run.ts "retry bounded by AfterTry, re-decided, only after the pass" (e.Key / e.Value texts).
+- directsave, savebarrier and deadrefs run.ts run their mutants by default; copies that stop before them were used here (ignored folder build/nomut).

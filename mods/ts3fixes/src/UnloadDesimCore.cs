@@ -302,13 +302,16 @@ namespace Ts3Fixes
 
         // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
-        // R2: every undo step runs; one that throws is told to fail and does not stop the next
+        // R2: every undo step runs; one that throws is told to fail and does not stop the next. Step 0 ends the destroy alarm: when it
+        // throws, the Sim may still be destroyed, so only the first `safe` steps run, nothing is handed to it, and the answer is false
         public delegate void UndoStep();
         public delegate void UndoFail(string step, System.Exception x);
-        public static void UndoAll(string[] names, UndoStep[] steps, UndoFail fail)
+        public static bool UndoAll(string[] names, UndoStep[] steps, int safe, UndoFail fail)
         {
-            for (int i = 0; i < steps.Length; i++)
-                try { steps[i](); } catch (System.Exception x) { fail(names[i], x); }
+            bool ended = true;
+            for (int i = 0; i < steps.Length && (ended || i < safe); i++)
+                try { steps[i](); } catch (System.Exception x) { if (i == 0) ended = false; fail(names[i], x); }
+            return ended;
         }
         // the fades in flight, by the sim-minute they began. EA's alarm is one sim-minute, fires once and stands still in pause, buy mode and CAS
         public const double kFadeCeilingMin = 10;   // [assumed value]
