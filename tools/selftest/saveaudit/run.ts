@@ -183,23 +183,25 @@ wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').
 const thc = fix('CloudedTravelHold.cs');
 const f3 = method(thc, 'static void ThHomeTask()') + '\n' + method(thc, 'public static void EditHook(').replace('public static', 'static');
 behaviour('f3-trip', (body) => `using System;
+using System.Collections.Generic;
 enum WorldName { A }
 static class T {
   static bool frozen, request, on = true;
   static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string s) { return true; } static void ThEditStays() {}
   static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
   static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
+  static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
   static bool boom; static void EditOrig(WorldName w, bool b) { if (boom) throw new Exception(); }
   ${body}
   static bool Threw(Action a) { try { a(); return false; } catch (Exception) { return true; } }
   static int Main() {
-    request = true; ThHomeTask(); if (!frozen || !request) return 1;
+    request = true; ThHomeTask(); if (!frozen || !request || days.Count != 1 || days[0] != 1) return 1;
     boom = true; busy = true; if (!Threw(ThHomeTask) || !frozen) return 5; busy = false; request = true;
-    if (!Threw(ThHomeTask) || frozen || request) return 2;
+    days.Clear(); if (!Threw(ThHomeTask) || frozen || request || days.Count != 2 || days[1] != -1) return 2;
     if (!Threw(delegate { EditHook(WorldName.A, false); }) || frozen) return 3;
     boom = false; EditHook(WorldName.A, false); return frozen ? 0 : 4;
   }
-}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); }', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok && !SbBusy()) SaveThaw();', '')]]);
+}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); }', '')], ['days-not-given-back', swap(f3, 'ThDaysApply(sThHeld, -1); ', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok && !SbBusy()) SaveThaw();', '')]]);
 
 // ---- F4: no thaw in the trip hooks takes the freeze off another running save ----
 wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l) && l.includes('SaveThaw();') && !l.includes('!SbBusy()')).map((l) => 'unguarded: ' + l.trim()), thc,
