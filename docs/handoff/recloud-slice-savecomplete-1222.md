@@ -1,0 +1,28 @@
+# H1: slice the save-complete re-cloud walk (handoff 2026-12-22)
+
+Branch `bugfix/recloud-slice-savecomplete-1222` off `6fe0d30315`, worktree `.claude/worktrees/recloud-slice-1222`.
+State: analysis done, **no code, test, queue or slot reservation yet**. Audit: dev `128d1c6d3`, docs/1056 H1.
+Paths below are under `mods/ts3fixes/src/`.
+
+## Facts (verified by reading the source)
+- `CloudedRecloud.cs:1492` slices the walk only when `CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id))` (`CloudedCore.cs:456`).
+- `stepped` is true only for a frozen sliced op (`CloudedFrozenPageOut.cs:345-353`, `kCloudedFrozenPageOut`, default on). If `FpoBegin` fails, the walk stays one call.
+- Unsliced stepped op: each `RcStep` makes a new `RcWalk` (`:2810`), so pre-decide and facts each walk (2 per attempt). `sw` gives one walk for both.
+- Stale refusal exists already: `RcStale` before the facts (`:1566`) and at the commit (next to `RtNpcHold`), both "(retry)". `SaveAllCore.After` retries 60 s from the first try, then the lot stays live.
+- The commit `RtNpcHold` then applies to save-complete too. `ClearArea` in the facts step can change `RcGen`, so the first attempt on a lot with NPCs may end stale and pass on retry (inferred).
+
+## To do
+1. Switch `kCloudedSliceSaveComplete`, default True (clouding feature switch): `Instantiator.cs` near :844, `tools/setup/build-fixes.ts` near :431.
+2. `RecloudSlicedWalk(stepped, trigger, feed, saveComplete)` => `stepped && (trigger || feed || saveComplete)`. Caller passes `Instantiator.kCloudedSliceSaveComplete && id == sScRunning && id != 0`. Update `tools/selftest/householdexempt/HhTest.cs:180-183` and grep its `run.ts` text pins.
+3. `ScAfterSave` calls `sScQueue.Clear()`: a second save during a now much longer re-cloud drops the pending lots (they stay live). With the switch on, carry `sScQueue` + `sScRunning` into the new queue (no duplicates). Pure helper in `SaveAllCore` so `tools/selftest/savecomplete` can test and mutate it.
+4. Cost counter, both switch arms: time `RcStep()` in `CloudedBorn.cs` (~:2763, beside `RtJobCost`) while `sScRunning != 0 && sRcJob == "recloud:0x..."`. Max step us, total us, steps. Reserve 3 slots: `node tools/registry.ts reserve fixes 3 --by recloud-slice-1222 --what "save-complete re-cloud step cost"`. Reset per save; add to the `savecomplete-status` line and the final DiagLine.
+5. Selftests and mutants: `tools/selftest/savecomplete` (shape pins, carry helper), `householdexempt` (predicate).
+6. Queue: base on `tools/harness/queues/archive/clouded-savecomplete-1205.json` (repro `clouded-savecomplete-sv`, ~24 lots out). Smoke job first, then switch off and on arms: compare max step, total us, `reclouded=`/`refused=`, stale count. Find how a queue turns a tunable off (grep `tuningPinMiss` in `queue.ts`; likely a second fixes package variant). Current fold pins: `*.cfold1222d-steam167` / `ts3agent.package.cfold1222e-steam167`. Repro waits may need raising: a sliced walk takes 10-25 s wall per lot (audit, measured on trigger/feed). Run `test-audit.ts`, dry-run. Do not arm or start.
+7. Build package, register `ts3fixes.package.recloudslice-1222` in builds.json, docs + index line + fix-ledger row, PLAN.md.
+
+## Risks
+- Freeze cap `kCapUs` = 30 s wall (`CloudedFrozenPageOutCore.cs:16`). A 10-25 s sliced walk, or a pause mid-walk, can end in `frozen-timeout`: not retried, lot stays live. Read `reclouded=` in the on arm; if low, make that cancel a retry for save-complete.
+- The lot is frozen (NPC interactions refused, alarms held) for the whole walk, as for the trigger today.
+
+## Deferred
+All selftests and TIMING suites (nothing to test yet; a timing gate runs in the fold worktree).
