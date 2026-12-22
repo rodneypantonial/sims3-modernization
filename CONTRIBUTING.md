@@ -52,7 +52,7 @@ Read first: `CLAUDE.md` (constraints and tooling), `PLAN.md` ("Resume here" and 
 - **Evidence comes with the PR.** Evidence and fixes come from the contributor. Each fix switch the PR adds or turns on by default has a row in the PR description: switch, repro or queue name, counter slots, value with the switch off, value with it on, errors 0. A counter that only shows that the code ran does not count. `node tools/pr-evidence.ts <PR number>` (or `--body-file` / `--diff-file` before you open it) prints READY or what is missing; the `commit-check` workflow runs it too.
   - Without evidence the switch stays OFF. We do not build, triage or rerun repros for it.
   - Issues are noted in the PR or fixed on it, and you retest.
-  - With evidence we run the selftests and one short smoke run, then merge with the switch on, in free time. Drafts wait until you mark them ready.
+  - With evidence we run our selftests only, no game run of our own, then merge with the switch on, in free time. Drafts wait until you mark them ready.
 - **Docs and plan.** The relevant `docs/NN-*.md` section updated, and `PLAN.md` "Resume here" updated in the same PR.
 - **New behaviour off by default** (`[Section] Enabled=0`, a `[Tunable]` default false) with a runtime switch for A/B, until results show it helps and does not crash: your evidence rows for a bug fix, at least two machines for a speed claim.
 

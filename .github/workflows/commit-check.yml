@@ -32,4 +32,7 @@ jobs:
         run: |
           echo "Advisory only: the maintainer's local run of tools/pr-evidence.ts decides. Exit 3 = nothing missing, but files to check by hand."
           git diff --text --no-ext-diff "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" > "$RUNNER_TEMP/pr.diff"
-          node tools/pr-evidence.ts --event-file "$GITHUB_EVENT_PATH" --diff-file "$RUNNER_TEMP/pr.diff"
+          rc=0
+          node tools/pr-evidence.ts --event-file "$GITHUB_EVENT_PATH" --diff-file "$RUNNER_TEMP/pr.diff" || rc=$?
+          if [ "$rc" -eq 3 ]; then echo "::warning::Nothing missing, but something needs a check by hand (see CHECK BY HAND in this log)."; exit 0; fi
+          exit "$rc"

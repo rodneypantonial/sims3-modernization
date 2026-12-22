@@ -4,13 +4,14 @@
 //   node tools/pr-evidence.ts --body-file <f> --diff-file <f>          before the PR is open
 //   node tools/pr-evidence.ts --event-file <f> --diff-file <f>         CI: GitHub's pull_request event JSON
 //   node tools/pr-evidence.ts --self-check
-// Prints READY or MISSING per switch, and CHECK BY HAND per native/ or mods/ file (or build-fixes.ts) with a change it cannot read.
-// Exit 0 = nothing missing, 1 = something missing, 2 = could not check, 3 = nothing missing but files to check by hand. The PRs of the repo owner and of bots pass.
+// Prints READY, MISSING or CHECK BY HAND per switch, and CHECK BY HAND per native/ or mods/ file (or build-fixes.ts) with a change it cannot read.
+// Exit 0 = nothing missing, 1 = something missing, 2 = could not check, 3 = nothing missing but something to check by hand. The PRs of the repo owner and of bots pass.
 // Accepted, and nothing else:
 //   table       | <switch> | <repro> | 102 | 0 | 1 | 0 |   or   | <switch> | <repro> | 101, 102 | 101=1, 102=0 | 101=1, 102=1 | 103=0 |
 //   batch line  - <switch>-force (<queue>): off BROKEN, on FIXED, errors max 0: **proven**. Counters: off: would 1=1, fixed 2=0, errors 3=0 | on: ...
 //   paragraph   - Off: <text>. BROKEN; would 1=1, fixed 2=0, errors 3=0.   and   - On: <text>. FIXED; would 1=1, fixed 2=1, errors 3=0.
 // The last row of a switch counts; only a batch line that says "not triggered" is passed over.
+// A line after that row which names the switch and is no result in an accepted form, or an Off/On line whose slots name no switch: CHECK BY HAND.
 // The PR text is untrusted: it is only matched, never run or printed. A claim is not proof: the reviewer still reads the row.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ export interface Pr { author?: string; bot?: boolean; owner?: string; body: stri
 interface Switch { name: string; on: boolean }
 type Slots = Map<string, { name: string; kind: string }>;
 type Values = Map<string, number>;
-interface Row { name: string; repro: boolean; slots?: Set<string>; off?: Values; on?: Values; errors: number[]; would: Set<string>; skip?: boolean; para?: boolean; unread?: boolean }
+interface Row { name: string; repro: boolean; slots?: Set<string>; off?: Values; on?: Values; errors: number[]; would: Set<string>; skip?: boolean; para?: boolean; unread?: boolean; loose?: boolean }
 
 const FIXES = 'mods/ts3fixes/src/', TUNING = 'tools/setup/build-fixes.ts', INI = 'native/ts3native/ts3native.ini';
 const WATCHED = /[ "](?:\w\/)?(?:native|mods)\/|tools\/setup\/build-fixes\.ts/i;
@@ -109,13 +110,14 @@ export function switchesOf(diff: string, fixesCs = ''): { switches: Switch[]; sl
 }
 
 const norm = (s: string) => s.replace(/[`*[\]]/g, '').trim().toLowerCase().replace(/ enabled$/, '');
-const HEDGE = /(?<![\w-])(?:not?|none|never|n\/a|todo|tbd|pending|planned|expected|later|will|crash\w*|errors?)(?![\w-])/i;
+const HEDGE = /(?<![\w-])(?:not?|none|never|untested|n\/a|todo|tbd|pending|planned|expected|later|will|crash\w*|errors?)(?![\w-])/i;
 const errorsIn = (s: string) => [...s.matchAll(/\berrors?(?: max)?[ :=]+(?:\d{1,9} ?= ?)?(\d{1,15})/gi), ...s.matchAll(/(?<!\d)(\d{1,15}) (?:\w+ )?errors?\b/gi)].map(m => +m[1]);
 
 export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
   if (body.length > MAX_BODY) throw new Error('the PR description is too long');
   const text = body.replace(/<!--[\s\S]*?(?:-->|$)/g, ''), rows: Row[] = [];
   const keys = switches.map(name => ({ name, key: norm(name) })).sort((a, b) => b.key.length - a.key.length);
+  const named = keys.map(k => ({ name: k.name, re: new RegExp(`(?<![a-z0-9])${k.key.replace(/[^a-z0-9]/g, '\\$&')}(?![a-z0-9])`) }));
   let cols: Record<string, number> | null = null, para: Row | null = null;
   const add = (r: Partial<Row>): Row => { const row = { name: '', repro: false, errors: [], would: new Set<string>(), ...r }; rows.push(row); return row; };
   // "101=1, 102=0", with a word before each pair when labels are allowed; anything else in it = undefined
@@ -132,14 +134,17 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
     return out.size ? out : undefined;
   };
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/\s+/g, ' ').trim();
+    const line = raw.replace(/\s+/g, ' ').trim(), low = norm(line), from = rows.length;
+    for (const n of named) if (n.re.test(low)) add({ name: n.name, loose: true }); // stays only when the line is not read as a result below
+    const read = (name: string) => { const i = rows.findIndex((r, n) => n >= from && r.loose && r.name === name); if (i >= 0) rows.splice(i, 1); };
     if (line.startsWith('|')) {
       para = null;
       const cells = line.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
       const col = (re: RegExp) => cells.findIndex(c => re.test(c));
       if (/^\W*switch\W*$/i.test(cells[0])) { cols = { repro: col(/repro|queue/i), slots: col(/slot|counter/i), off: col(/\boff\b/i), on: col(/\bon\b/i), errors: col(/error/i) }; if (cols.off < 0 && cols.on < 0) cols = null; continue; }
-      const hit = cols && keys.find(k => k.key === norm(cells[0].replace(/\(.*$/, '')));
+      const hit = cols && keys.find(k => k.key === norm(cells[0].replace(/[`*]/g, '').replace(/\(\+hh\)$/i, '')));
       if (!cols || !hit) continue;
+      rows.length = from; // its repro cell may name another switch
       const cell = (c: string) => norm(cells[cols![c]] ?? ''), slots = new Set(/^\d{1,9}(?: ?, ?\d{1,9})*$/.test(cell('slots')) ? cell('slots').split(',').map(s => s.trim()) : []);
       const row = add({ name: hit.name, repro: /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro')), slots });
       const value = (c: string): Values | undefined => /^\d{1,15}$/.test(cell(c)) ? (slots.size === 1 ? new Map([[[...slots][0], +cell(c)]]) : undefined) : pairs(cell(c), row, false);
@@ -162,11 +167,14 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
       const [owner] = owners;
       if (!para[which] || owners.size > 1 || (owner && para.name && para.name !== owner)) para.unread = true;
       para.name ||= owner ?? '';
+      read(para.name);
+      for (const o of owners) if (o && o !== para.name) add({ name: o, loose: true });
       continue;
     }
     para = null;
     const hit = keys.find(k => item.startsWith(k.key) && /^(?:-force)?(?![\w-])/.test(item.slice(k.key.length)));
     if (!hit) continue;
+    read(hit.name);
     const rest = item.slice(hit.key.length), queue = /^(?:-force)? \(([\w./-]+)\)/.exec(rest)?.[1];
     const row = add({ name: hit.name, repro: queue ? !HEDGE.test(queue) : rest.startsWith('-force') });
     const m = /^(?:-force)?(?: \([\w./-]+\))?: off broken, on fixed, errors max (\d{1,15}): proven\. counters: off: ([^|]*)\| on: ([^|]*?)\.?$/.exec(rest);
@@ -175,7 +183,7 @@ export function rowsOf(body: string, switches: string[], slotOf: Slots): Row[] {
     row.skip = /^(?:-force)? \([\w./-]+\): off \w+, on \w+, errors max 0: not triggered\. why: /.test(rest) && !errorsIn(rest).some(n => n);
   }
   for (const r of rows) if (r.para && r.name) r.repro = rows.some(o => o.name === r.name && o.repro); // the named batch line elsewhere gives the queue
-  return rows.filter(r => r.name);
+  return rows.filter(r => r.name || r.para);
 }
 
 export function missingIn(r: Row | undefined, slotOf: Slots): string[] {
@@ -202,19 +210,24 @@ export function check(pr: Pr, fixesCs = ''): { lines: string[]; missing: number;
   if (pr.author && pr.owner && pr.author.toLowerCase() === pr.owner.toLowerCase()) return { lines: ['READY: PR of the repo owner, no evidence rows needed'], missing: 0, byHand: 0 };
   const { switches, slotOf, byHand } = switchesOf(pr.diff, fixesCs);
   const names = switches.map(s => s.name), rows = rowsOf(pr.body, names, slotOf), lines: string[] = [];
-  const pick = (n: string) => { const own = rows.filter(r => r.name === n); return own.findLast(r => !r.skip) ?? own.at(-1); };
-  let missing = 0, twins = 0;
+  const pick = (n: string) => { const own = rows.filter(r => r.name === n && !r.loose); return own.findLast(r => !r.skip) ?? own.at(-1); };
+  let missing = 0, twins = 0, doubts = 0;
   for (const s of switches) {
     const base = s.name.endsWith('hh') && names.includes(s.name.slice(0, -2)) && !pick(s.name) ? s.name.slice(0, -2) : ''; // household twin: follows its base switch
-    const m = missingIn(pick(base || s.name), slotOf);
+    const row = pick(base || s.name), m = missingIn(row, slotOf);
+    if (!m.length && rows.slice(rows.indexOf(row!) + 1).some(r => !r.name || r.loose && (r.name === s.name || r.name === base))) {
+      doubts++;
+      lines.push(`CHECK BY HAND ${s.name} (default ${s.on ? 'on' : 'off'}): has an evidence row, but a later line may report another result`);
+      continue;
+    }
     if (m.length) missing++; else if (base) twins++;
     lines.push(base && !m.length ? `READY   ${s.name}: household NOT proven, follows ${base}`
       : `${m.length ? 'MISSING' : 'READY  '} ${s.name} (default ${s.on ? 'on' : 'off'})${base ? ` with ${base}` : m.length ? `: ${m.join('; ')}` : ''}`);
   }
   for (const f of byHand) lines.push(`CHECK BY HAND ${f}`);
-  if (switches.length) lines.push(`${switches.length - missing - twins} of ${switches.length} switches have evidence, ${twins} household twins follow their base switch (household NOT proven), ${missing} lack evidence${missing ? ': they stay OFF until the PR description has it (CONTRIBUTING.md "Evidence comes with the PR")' : ''}`);
+  if (switches.length) lines.push(`${switches.length - missing - twins - doubts} of ${switches.length} switches have evidence, ${twins} household twins follow their base switch (household NOT proven), ${doubts ? `${doubts} to check by hand, ` : ''}${missing} lack evidence${missing ? ': they stay OFF until the PR description has it (CONTRIBUTING.md "Evidence comes with the PR")' : ''}`);
   else lines.push(byHand.length ? 'no switch found, but not READY: read the files above' : 'READY: no switch, selftests only');
-  return { lines, missing, byHand: byHand.length };
+  return { lines, missing, byHand: byHand.length + doubts };
 }
 
 function selfCheck() {
@@ -262,8 +275,21 @@ function selfCheck() {
   // the last row counts, an older pass does not hide it
   for (const later of [batch.replace(/103=0$/, '103=3'), batch.replace('on FIXED', 'on BROKEN').replace('proven', 'failed'), '- foofix-force (q2): still broken', failed.replace('max 0', 'max 2'), failed.replace('not triggered', 'not triggered, broken')]) assert.equal(run(`${batch}\n${later}`).missing, 1, later);
   bad(run(`${batch}\n\n${para.replace('FIXED', 'BROKEN')}`, known), /accepted form/);
+  // a later line that names the switch, or an Off/On line of no known switch, is never passed over in silence
+  const good = row('102', '0', '1'), hand = (r: Result) => { assert.equal(r.missing, 0, r.lines.join('\n')); assert.equal(r.byHand, 1, r.lines.join('\n')); assert.match(r.lines[0], /^CHECK BY HAND foofix /); };
+  const lost = '1. foofix-force (q2): off BROKEN, on BROKEN, errors max 3: failed', retest = 'Retest: foofix still broken, 3 script errors';
+  for (const later of [lost, `### ${lost}`, retest, '_foofix_ is broken', para.replace('FIXED', 'BROKEN'), '| Fix | Repro | Slots | Off | On | Errors |\n|---|---|---|---|---|---|\n| foofix | q2 | 102 | 0 | 0 | 7 |', '| foofix (not tested yet) | q2 |']) {
+    hand(run(`${good}\n\n${later}`)); hand(run(`${batch}\n\n${later}`));
+    const above = run(`${later}\n\n${good}`); ok(above); assert.equal(above.byHand, 0, later); // text above the evidence
+  }
+  assert.equal(run(`${good}\n\nfoofix2 is broken. Tested on Windows.`).byHand, 0);
+  assert.match(run(`${failed}${para.replace('0 queued', 'foofix, 0 queued')}`, known).lines[0], /^READY   foofix /);
+  const two = run(`${good}\n| barfix | bar-force | 202 | 0 | 1 | 0 |\n\n- Off: BROKEN; fixed 102=0, fixed 202=0.`, inst(add('kFooFix'), add('kBarFix')) + file('mods/ts3agent/a.cs', '+ r["foofix_fixed"] = c[102]; r["barfix_fixed"] = c[202];'));
+  assert.match(two.lines[0], /^MISSING foofix /); assert.match(two.lines[1], /^CHECK BY HAND barfix /); // one line for two switches
+  assert.equal(run(`${good}\n\nRetest: foofixhh is broken`, inst(add('kFooFix'), add('kFooFixHh'))).byHand, 1); // the twin only
   // repro and row name
-  for (const q of ['', 'todo', 'not run yet']) bad(run(row('102', '0', '1', '0', q)), /repro or queue name$/);
+  bad(run(good.replace('| foofix |', '| foofix (not tested yet) |')), /an evidence row/);
+  for (const q of ['', 'todo', 'not run yet', 'untested, placeholder']) bad(run(row('102', '0', '1', '0', q)), /repro or queue name$/);
   bad(run(batch.replace('foofix-force', 'foofix-other-force')), /an evidence row/);
   ok(run(batch.replace('foofix-force', 'foofix')));
   bad(run('| Switch | EA bug | Default |\n|---|---|---|\n| `foofix` | 1 bug | on / on |\n\nfoofix corrected: 2 days.'), /repro or queue name; counter slot/);
