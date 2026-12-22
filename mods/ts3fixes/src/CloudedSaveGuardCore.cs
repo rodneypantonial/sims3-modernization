@@ -207,6 +207,20 @@ namespace Ts3Fixes
         public static bool KeepRefused(bool strict, int armed, int res, uint write) { return strict && armed == 1 && res == -1 && write != 0; }
         public static bool KeepWarned(int armed, int res, uint write) { return write == 0 && (armed != 1 || res == -1 || res == 0); }
         public const string kKeepRefused = "The full copy of your save could not be made, so the save was not written. Your last save is untouched. Free some disk space and save again, or use Save As with a new name.";
+        // EA's name of a save is "<name>.sims3", or "<name>.sims3:<world>" for a world inside it (GameStates.SetLoadFileName).
+        // Native checks the name again before it builds a path from it.
+        public static string TripSave(string loaded, string travelData)
+        {
+            foreach (string s in new string[] { loaded, travelData })
+            {
+                if (s == null) continue;
+                int i = s.IndexOf(':');
+                string n = i < 0 ? s : s.Substring(0, i);
+                if (n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase)) return n;
+            }
+            return "";
+        }
+
         // native's answer to a copy (ClIcCarry op 13): 1 copied, 2 no old save of that name (Save As), -1 failed, 0 not reached
         public static string KeepResult(int armed, int res)
         {

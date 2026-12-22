@@ -759,7 +759,9 @@ namespace Ts3Fixes
             if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive()) return ea();   // not live: SgRefuse did not run, the lists are a refused write's
             int armed = -1, res = 0;
             bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
-            try { armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
+            // has no such call and would copy the working folder, so it is not armed.
+            try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             // unarmed: no refusal. Save As over a name and the Passport delete the old save before this point, a refusal then leaves no save at all
             SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1, us.Count));
             uint w = ea();
@@ -782,6 +784,22 @@ namespace Ts3Fixes
             if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
             if (armed != 1 || res == 1 || res == 2 || w == 0 && !travel) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; foreach (ulong id in us) sBuKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
             return w;
+        }
+
+        // The player's save on a trip. LoadFileName is it at departure; in a vacation world it can be the plain world file (first visit),
+        // then EA's travel data holds the home save's name (GameStates.sTravelData.mSaveName, set after the departure save). "" = not known.
+        static string SgTripSave()
+        {
+            string away = null;
+            try
+            {
+                System.Reflection.FieldInfo f = typeof(Sims3.Gameplay.GameStates).GetField("sTravelData", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                object d = f == null ? null : f.GetValue(null);
+                System.Reflection.FieldInfo n = d == null ? null : d.GetType().GetField("mSaveName");
+                if (n != null) away = n.GetValue(d) as string;
+            }
+            catch (Exception x) { SgThrew(0, "trip save name", x); }
+            return CloudedSaveGuardCore.TripSave(Sims3.Gameplay.GameStates.LoadFileName, away);
         }
 
         static string SgOp(string op)

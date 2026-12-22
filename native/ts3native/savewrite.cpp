@@ -432,13 +432,17 @@ static void SwNoteNhd(const u8* info) {
 // the info step copies the old save <name>.sims3 whole to <name>.sims3.keep-<UTC time>, next to it, before anything is written. The
 // copy is never deleted or rotated. Result (op 13): 1 copied, 2 no old save of that name (Save As: the file loaded stays as it was),
 // -1 failed, 0 not reached (no info step, or the info step failed and nothing is written). A travel save copies too: it writes only
-// the working copy, which the next save after the trip writes over the save file (review F4). [guess] the info step of a travel save
-// holds the same <Saves>\<name>.sims3\<world>.nhd path (docs/15 "Where a save goes" step 3 runs before the travel stop at step 7);
-// without it the copy answers -1 and the player is told.
+// the working copy, which the next save after the trip writes over the save file (review F4). A travel save's info step does NOT hold
+// the save's path: with travelSave set, 0xAB10F6 -> 0xAAE950 skips the Saves-path helper 0xAAB430 and takes the user folder plus a fixed
+// name from [0x1182DDC] (CurrentGame.sims3 [inferred]). ts3fixes names the save first (CloudedNative.KeepFrom); the copy takes
+// Saves\<that name> in the first folder above the working file that has it. No name, a bad one or no such save: -1, never "copied".
 // mutant: ["the armed copy is not made", "if (g_swKeepArm) {", "if (false) {"]
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
+// mutant: ["a travel save copies the working folder", "if (travel) {", "if (false) {"]
+// mutant: ["a travel name may leave Saves", "|| wcspbrk(n, L\"\\\\/:*?\\\"<>|\"))", ")"]
+// mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
 // mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
 // mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
@@ -462,12 +466,28 @@ static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy'
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
-static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
+static wchar_t g_swKeepName[MAX_PATH];  // "<name>.sims3" for a travel save's copy, from ts3fixes; cleared with the arm
+static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
+    const wchar_t* n = g_swKeepName;
+    if (wcslen(n) <= 6 || !EndsWithI(n, L".sims3") || wcspbrk(n, L"\\/:*?\"<>|")) return false;  // one file name, inside Saves
+    wchar_t up[MAX_PATH];
+    WCpy(up, nhd);
+    for (int i = 0; i < 3 && wcschr(up, L'\\'); i++) {
+        CutLast(up);
+        if (PathFmt(src, L"%s\\Saves\\%s", up, n) && GetFileAttributesW(src) != INVALID_FILE_ATTRIBUTES) return true;
+    }
+    return false;
+}
+static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
-    WCpy(src, nhd);
-    CutLast(src);  // <Saves>\<name>.sims3
-    if (!EndsWithI(src, L".sims3")) return -1;
+    if (travel) {
+        if (!SwTripSource(nhd, src)) return -1;
+    } else {
+        WCpy(src, nhd);
+        CutLast(src);  // <Saves>\<name>.sims3
+        if (!EndsWithI(src, L".sims3")) return -1;
+    }
     const DWORD a = GetFileAttributesW(src);
     if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
@@ -516,6 +536,7 @@ static DWORD __fastcall SaveGameHook(void* lsm, void*, void* desc, int travelSav
     ClSavePost(r, done);  // the file is complete after step 9 (0xAB1363)
     if (r == 0 && done) WCpy(g_swDone, done);
     g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only
+    g_swKeepName[0] = 0;  // and its name
     g_swNhd[0] = 0;  // used
     UdPhase("after the game's save (our flush and log)");
     InterlockedExchange(&g_saveTid, outerTid);
@@ -562,7 +583,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         UdPhase("keep (full copy of the old save)");
         SYSTEMTIME t;
         GetSystemTime(&t);
-        g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t) : 0;
+        g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;
         if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;

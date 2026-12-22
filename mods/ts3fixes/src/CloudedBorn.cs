@@ -65,6 +65,7 @@ namespace Ts3Fixes
         // docs/1001 (ic version >= 14): [Clouded] CarrySave. op 0 ready (record + patch table, switch on), 1 a held task stack, 2 mark
         // carried for this save, 3 clear every mark; < 0 off
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Carry(int op, uint lo, uint hi);
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int KeepFrom(string save);   // the save a travel save's full copy takes (savewrite.cpp); 1 taken
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int DeferLoadNow();
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint Census(int op, uint lo, uint hi, uint count, uint census);   // 0 begin, 1 add, 2 write, 3 read (count 0 = count, else census)
         // docs/384 §12 (P2, ic version >= 5 only: 3 = M0 PageInCost, 4 = TreeMerge): native page-in of one lot in slices. budgetUs > 0 = one slice,
@@ -132,6 +133,7 @@ namespace Ts3Fixes
         public static int Bound(int i) { return Fixes.CbLive() ? CloudedNative.Bound(i) : -1; }
         public static uint DeferRow(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.DeferRow(lo, hi, what) : ~0u; }
         public static int Carry(int op, uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.Carry(op, lo, hi) : -1; }   // docs/1001, ic >= 14
+        public static int KeepFrom(string save) { return Fixes.CbLive() ? CloudedNative.KeepFrom(save) : -1; }
         public static int DeferLoadNow() { return Fixes.CbLive() ? CloudedNative.DeferLoadNow() : -1; }
         public static uint Census(int op, uint lo, uint hi, uint count, uint census) { return Fixes.CbLive() ? CloudedNative.Census(op, lo, hi, count, census) : 0; }
         public static int OutBegin(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.OutBegin(lo, hi) : -1; }
