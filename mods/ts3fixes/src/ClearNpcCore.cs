@@ -23,6 +23,7 @@ namespace Ts3Fixes
         sealed class Count { public int N, Attempt; }
         readonly Dictionary<ulong, Count> mFails = new Dictionary<ulong, Count>();
         string mCopied;            // the save whose old file is copied (or had none)
+        string mNoFile;            // the name that had no file at the last save of the player
         public string Broken;      // set = a clear stopped halfway: every later game save is refused
 
         public int Fails(ulong id) { Count c; return mFails.TryGetValue(id, out c) ? c.N : 0; }
@@ -71,7 +72,38 @@ namespace Ts3Fixes
             mCopied = armed && write != 0 && (res == 1 || res == 2) ? save : null;
             return mCopied != null;
         }
-        public void Written() { mCopied = null; }   // the old save is a new one now: the copy is not of it
+
+        // May a save under this name be copied or cleared? Save As over an old name and the Passport delete that file before our hook, so a
+        // missing file counts as "no old save" only when it was missing at the player's save before this one too. Ask once per save.
+        public bool Sure(string save, bool exists)
+        {
+            bool ok = exists || mNoFile == save || mCopied == save;
+            mNoFile = exists ? null : save;
+            return ok;
+        }
+
+        public delegate int Carry(int op, uint lo, uint hi);   // CloudedIc.Carry
+        public delegate uint Write();                          // EA's save call
+        public const uint kRefused = 11;                       // eLoadSaveErrorCode.kPreSaveCallbackFailure
+        // The copy-only save. Only the answer 2 arms it: an older native answers 1 and would write, so EA is not called then.
+        // Returns EA's result (0 = the game wrote after all, without the Sim); done = the next save may clear.
+        public uint CopyRun(string save, Carry carry, Write ea, out bool done)
+        {
+            done = false;
+            bool armed = false;
+            try { armed = carry(12, 2, 0) == 2; } catch (Exception) { }
+            if (!armed) { mCopied = null; return kRefused; }
+            uint w = 0;   // a throw in EA's call counts as written: never a proven copy
+            int res = 0;
+            try { w = ea(); }
+            finally
+            {
+                try { res = carry(13, 0, 0); } catch (Exception) { }
+                done = Copied(save, true, res, w);
+            }
+            return w;
+        }
+        public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
         // null = cleared. The scope is read again here. Before kill nothing has changed; from kill on every throw and every failed check is Broken.
         // stays: valid with no urn (EA's early return), or an urn that keeps the description; finish: Dispose, or the urn's
@@ -95,6 +127,6 @@ namespace Ts3Fixes
         }
 
         // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not
-        public void Reset(bool travelling) { mFails.Clear(); mCopied = null; if (!travelling) Broken = null; }
+        public void Reset(bool travelling) { mFails.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
     }
 }

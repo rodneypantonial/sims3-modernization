@@ -1,6 +1,6 @@
 # fold-clear-npc-1222: clear a lost NPC from the save
 
-Status: **decision logic with its selftest, and the native copy-only request (step 1 below). Not wired: nothing asks for the copy yet, no switch, no EA call.** Next: step 2, managed.
+Status: **rules with selftest, now also the copy-only call (`CopyRun`) and the Save As test (`Sure`), and the native copy-only request. NOT wired: nothing in the game calls any of it, there is no switch and no EA kill call. The game behaves as before.** Next: "Wiring plan" below.
 Branch `feature/fold-clear-npc-1222` from 59e4d53e15, with 78c0ea59ac merged in. Rule: "Rodney's decision on a Sim that stays unreadable" in clouding-fold-1221.md. EA's side: `.claude/ea-bodiless-removal-1222.md` in the main checkout (uncommitted).
 
 Done: `mods/ts3fixes/src/ClearNpcCore.cs` and `tools/selftest/clearnpc` (passing error, permanent failure, household and selected as one scope answer, unknown scope, copy failed, pregnant, throw midway, early return). "Selected" is only a scope answer there: the game-side scope test still has to be written and pinned.
@@ -22,6 +22,22 @@ Refuse the save, make the copy, clear at the next attempt.
 9. Own claims, right before the kill: take the car from `sUdCar` and `sFt4Car` first (`Ft4Ops.Forget` forgets it when there is no body), then `sFt4.Drop`, `sDs`, `sDsResume`. Stashed items already lie in the family inventory of the NPC's household; for its last member they end with it. StashBook has no call that forgets one id.
 10. EA's early return for a known Sim: with an urn the damaged description stays in the save, so end the urn; its Dispose may run only in the next tick (as the drain loop in `DsBeforeSave`).
 11. Switch: own `[Tunable]` in Instantiator.cs, `ShortcutOn` case in Fixes.cs, list in FarTake.cs `sUhSw`. The feature (`kCloudedDesimStub`) is ON by default, so this one follows. Off = today's refusal.
+
+## Wiring plan (static reading done 2026-12-22, no game code written)
+**Telling the saves apart is possible** [read: OptionsModel.SaveGameSynchronous, LiveModeState, PassportWizardModel, Passport]:
+- Trip, town move and hold: `travel` and `kind`. The Passport and forced town saves run through `SaveWhenModalExits`, autosave through `AutoSave`: all are `kBackground`. So only `kind == kGame`, `!travel` and `!sCarryRedo` may copy or clear.
+- Save As over a name is `kGame` too, but EA has called `GameUtils.DeleteSaveFile` before our hook, so the file is missing. A new name looks the same. `ClearNpcCore.Sure(name, exists)` allows a missing file only when it was missing at the player's save before too: the first such save is refused as today. `exists`: loop over `new WorldFileSearch(1u)`, strip `.sims3`, compare in lower case (as EA's `SaveFileNameExists`); a throw = name null = refuse.
+- Name: `info.ID` in `CbSaveHook.SaveGameHook`. Not `OptionsModel.SaveName`: a plain save writes under the ID of the loaded save.
+
+Steps:
+1. `SaveGameHook`, before `SbRun` and only when `!SbBusy()` (a second save may come in while the first sleeps): store the name and add 1 to an own attempt counter. `sSgSave` does not work: `SgBegin` adds to it after `DsBeforeSave`, so a refused save never counts.
+2. `DsDecide(d, out why)`, with `DsDecide(d)` kept as a wrapper: directsave/run.ts pins that text in `DvBeforeSave`. Only `SaveMake` in `DsBeforeSave` needs `why`. A Lost id whose last rule was kRsYes = kMakeFailed.
+3. `DsBeforeSave`, after `SaveMake`: any name from the household pass, or `hhLost`, blocks. Sets `sCnCopy`; reset it at the start of the method.
+4. `SbRunOnce`: `bool copy = noSim != null && sCnCopy` as a local; with it skip the early `DsRefuse` return and let the settle run. In the `write` delegate, after the `SgRefuse` line and whatever `CbLive` says: `if (copy) return sCn.CopyRun(name, CloudedIc.Carry, ea, out done);`. It must never fall through to `SgKeepWrite`: that would write the save without the Sim. After the `finally`: `if (copy) carried = 0;`, then the dialog. `r == 0`: `Written()`. `kThDry` is not 0, so a hold does not count.
+5. Dialog when `done`, title "Save not written": "The game could not restore these townspeople: NAMES. A backup copy of your last save was made. Save again and the game will save normally, but they will be gone from the town, as if they had died." Not done: today's `DsRefuse` text. **Show it only once the clear exists; until then it is not true.**
+6. The block list can use `d.IsPregnant`, `d.AssignedRole` (Roles.Bouncer, Pianist, KissingBoothAttendant), `d.Occupation as Medical` with `ShortcutOn("medalarmnull")`, `Urnstone.FindGhostsGrave(d)`, `Relationship.GetRelationships(d)`, `d.TeenOrAbove`. EA's kill: `Sims3.Gameplay.StoryProgression.KillSim` is an **internal** class, so our code cannot name it as things are. `PUB_REF` in tools/setup/build-fixes.ts makes one type of the reference copy public (`Lot.IObjectCache` today, a nested type); whether tools/setup/publicize.ts also handles a top-level type was not read. `Urnstone.KillSim` is another class.
+
+With `kLimit` = 3 the player's saves 1 and 2 are refused as today, 3 makes the copy, 4 clears.
 
 ## Native copy only: the call
 The existing `Ts3Fixes.CloudedNative::Carry` (`CloudedIc.Carry(op, lo, hi)`); no new export, version or counter. The handshake is the answer to op 12.
@@ -47,6 +63,9 @@ The existing `Ts3Fixes.CloudedNative::Carry` (`CloudedIc.Carry(op, lo, hi)`); no
 - `CbLotHook.MoveOutHook` (CloudedBorn.cs:3374) handles a move-out of a lot that is out; whether it covers the last member's death was not read.
 
 ## Checks
+After `CopyRun` and `Sure`: selftests clearnpc, saveguard, unloaddesim green, ts3fixes compile rc 0, `hook-sites --check` rc 0. No mutants, gate or game run.
+
+Before that:
 Green: selftests clearnpc, saveguard, unloaddesim. The native step: `build.cmd` with its selftest and `hook-sites --check` green (cases in clouded-test.h after the strict ones: copied, no old save, copy failed, next normal save, unused request). Not run: directsave, savebarrier and deadrefs (their run.ts always runs its mutants, and mutation runs are waived; no file with existing code was changed by that commit; the native step changed savewrite.cpp, its new `// mutant:` lines were not run), the ts3fixes package compile, full selftest, gate, game. These also were not run on the merge of 78c0ea59ac. No build, counter or switch registered. Nothing is running.
 
 ## Pre-mortem

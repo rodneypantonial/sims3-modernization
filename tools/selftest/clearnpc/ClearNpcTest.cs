@@ -45,6 +45,23 @@ static class ClearNpcTest
         c.Written(); Is("copy is old after a write", c.Plan(true, true, "A", ok), C.kCopy);
         Is("first save, no old file", c.Copied("A", true, 2, 11), true);
 
+        // the copy-only save: 12, EA, 13, in that order; anything but 2 never reaches EA
+        bool done; List<string> seq = new List<string>();
+        Func<int, int, C.Carry> nat = (arm, res) => (op, lo, hi) => { seq.Add(op + ":" + lo); return op == 12 ? arm : res; };
+        C.Write refuse = () => { seq.Add("ea"); return 11u; }, wrote = () => 0u, bad = () => { throw new InvalidOperationException(); };
+        c = Failed(3); Is("copy run", c.CopyRun("A", nat(2, 1), refuse, out done), 11u); Is("copy run done", done, true); Is("order", string.Join(",", seq.ToArray()), "12:2,ea,13:0"); Is("then clear", c.Plan(true, true, "A", ok), C.kClear);
+        foreach (int arm in new[] { -1, 0, 1 }) { seq.Clear(); Is("not 2", c.CopyRun("A", nat(arm, 1), refuse, out done), 11u); Is("not 2: EA not called", string.Join(",", seq.ToArray()), "12:2"); Is("not 2: no clear", done || c.Plan(true, true, "A", ok) == C.kClear, false); }
+        seq.Clear(); Is("arm throws", c.CopyRun("A", (op, lo, hi) => { throw new MissingMethodException(); }, refuse, out done), 11u); Is("arm throws: EA not called", seq.Count, 0);
+        foreach (int res in new[] { -1, 0 }) { c.CopyRun("A", nat(2, res), refuse, out done); Is("no copy " + res, done || c.Plan(true, true, "A", ok) == C.kClear, false); }
+        Is("the game wrote anyway", c.CopyRun("A", nat(2, 1), wrote, out done), 0u); Is("written: no clear", done, false);
+        seq.Clear(); bool threw = false; try { c.CopyRun("A", nat(2, 1), bad, out done); } catch (InvalidOperationException) { threw = true; }
+        Is("EA throws: passed on", threw, true); Is("EA throws: request ended", seq[seq.Count - 1], "13:0"); Is("EA throws: no clear", c.Plan(true, true, "A", ok), C.kCopy);
+
+        // Save As over an old name: its file is deleted before our hook
+        c = Failed(3); Is("old save there", c.Sure("A", true), true); Is("just deleted", c.Sure("A", false), false); Is("missing twice", c.Sure("A", false), true);
+        Is("another name", c.Sure("B", false), false); c.Written(); Is("written between", c.Sure("B", false), false);
+        c.CopyRun("A", nat(2, 1), refuse, out done); Is("deleted, but copied", c.Sure("A", false), true);
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };
