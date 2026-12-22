@@ -145,3 +145,51 @@ game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps i
 34 new asserts (each fix's false hit gone and true hit kept, helper depth, list, verification, other-file helper, local function, if-block,
 Allman definition line, StairDup82 shape, real-tree helper check). Mutation: 56 markers (34 old, 13 retargeted to the new code text, 22 new),
 56 killed, 0 survived.
+
+### U2 follow-up: five blind spots (2026-12-22, same branch, tools only, no game run)
+
+The Alienware's review of F4 (PR #3 comment 7951505967, item 3: PASS, follow-up welcome) named five ways the F4 rules could hide a future
+miss. Each was first written as a failing case and run against `a9d965e65`: all 11 probe cases passed the site there (0 findings), now flagged.
+
+1. **`byHelper`**: a helper call counted anywhere in the site's method. Now it must guard the site: in an `if`/`while` condition (the `if`
+   exits with return/continue/break/throw, or its block holds the site), or an operand of `?:`/`&&`/`||` in the site's own statement;
+   before the site; and on the same Sim (best effort: when the helper's first argument and the site's lower-case receiver or call arguments
+   are plain identifiers, they must match). A bare call, a stored result, an argument of another call, a call after the site and a call on
+   another Sim no longer pass. The one-hop method must itself use the helper's answer (a condition or a returned value). A site that is a
+   gated same-file method (its definition line, a one-line overload that forwards to it, or a call of it) counts: that keeps
+   UnseenFallback.cs:1748/1851/1853 (`UfCutRecover` -> `UfTeleport`) clean.
+2. **`UfWhy` with `cut`**: `UfWhyBody(Sim s, bool cut)` has no default, so the helper's call must pass `false` (by position or `cut: false`);
+   `true`, a variable or a missing argument fails; a callee whose `cut` defaults to false may leave it out.
+3. **Save kind**: `SaveWrite*` is a site again except the four timing names of `savewrite.cpp` (the F4 false hits): `SaveWriteResolve`,
+   `SaveWriteText`, `SaveWriteYieldToApex`, the `SaveWriteFn` typedef. `SaveWriteBlock(...)` hits.
+4. **Interpolated strings**: `$"..."`, `$@"..."` and `@$"..."` keep their holes `{...}` as code (nested braces, strings and interpolations
+   inside a hole); the text, `{{ }}` escapes, `\"` (plain) and `""` (verbatim) stay blank.
+5. **`CpScope`: dropped from `SCOPE_HELPERS`.** `CpScope` (`CrowdPort.cs:91`) is `ShortcutOn("crowdporthh") || !IsPlayerSim(s)`: with
+   `crowdporthh` on it answers "in scope" for household Sims with no household test (by design: that switch puts household and selected
+   Sims in scope for crowdport's teleport skip, default off, docs/686 §19). The switch branch never checks the household, so it cannot be
+   required to; the helper does not exempt anything. Verification now refuses any listed helper (or its one-hop callee) that reads a switch
+   (`ShortcutOn`, `Instantiator.k*`, `HouseholdToo`) before its household token or in that token's statement, so a future helper of this
+   shape fails the real-tree check.
+
+- **Whole tree** (`node tools/hh-lint.ts --base $(git hash-object -t tree /dev/null)`): 138 (52 site + 86 creep) -> 139 (53 + 86). The one
+  new hit is CrowdPort.cs:280 (`CpRhTeleport` called after `CpRhDecide`, whose scope comes from `CpScope`). It is real for the lint: with
+  `crowdporthh` on, household Sims reach that teleport, so it needs a docs/1024 row (`hh-allow`) or a rule decision on `crowdporthh`; no
+  `hh-allow` line added here (Alienware rule: added only by a lane that touches the line). No interpolation-hole, save-name or guard hit
+  elsewhere in the tree.
+
+**Pre-mortem (U2):**
+- The guard test reads shape, not meaning: `if (UfWhy(s) == 0) return;` (exits when unseen) passes like the right sense, and an `if` with
+  an exit in a sibling block before the site counts. A reviewer still reads the site.
+- Same-Sim is best effort: a site whose Sim is a field, an expression or a capitalised local is not compared, and a class-name receiver
+  is skipped (lower-case receivers only). A site with no plain-identifier argument passes on any guarded helper call.
+- A gated callee is found by name; with overloads, any gated overload of the name counts (UfTeleport has two; the one-line one forwards).
+- The switch-bypass check is stricter than needed: a switch read before the household token that only logs also refuses the helper (the
+  real-tree check would then fail loudly, not silently).
+- Interpolation: a format clause (`{x:F2}`) stays code; a hole's `:` text could in theory hold a site word (none in the tree).
+- One prior self-test fixture moved: "if-block inside the gated method" had the helper after the site, which is blind spot 1; it now has the
+  guard first, and that old layout is a new failing case. The F4 CpScope fixtures use a UfWhy-named helper since CpScope left the list.
+
+**Static review (U2):** diff read against `a9d965e65` (tools/hh-lint.ts, this subsection, PLAN line, fix-ledger row, mutation record); no
+game, mod, ini or save path touched; `lintHousehold(path, lines, added)` keeps its signature; `methodSpans` gains `pos`/`close` fields only.
+Self-test: 62 -> 111 assert statements (each blind spot failing first, the guarded shapes still passing, all F4 asserts kept). Mutation:
+96 markers (56 old, 6 retargeted to the new code text, 1 dropped as covered by a new one, 41 new), 96 killed, 0 survived.

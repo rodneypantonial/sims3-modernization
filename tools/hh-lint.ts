@@ -11,7 +11,9 @@
 //   Both silenced by `hh-allow: <reason>` in the window (the reason is the site table row; an empty reason does not count).
 //   Site and exemption words are matched on the code with comments, strings and char literals blanked (F4, 2026-12-22, docs/1024
 //   "hh-lint false hits"): a site word must start at a word or camel-case boundary and not sit in a switch constant; SnapToFloor and the
-//   save timing names are not sites; a listed scope helper (SCOPE_HELPERS) called by the site's method counts as its exemption.
+//   save timing names are not sites; a listed scope helper (SCOPE_HELPERS) counts as the exemption only where it guards the site (U2,
+//   same doc: a condition before the site in its method, on the same Sim; or the site is a gated same-file method, its definition or a
+//   call of it). Interpolation holes {...} of C# $"..." strings stay code. A helper whose household test a switch skips does not count.
 //   Creep keeps its kind words on the raw window (comments name the kind); only its exemption token must be code.
 // shortcut: regex scope matching and a brace scan for methods, not a C#/C++ parse; tune the word lists per FAIL round (docs/1024 table).
 import { strict as assert } from 'node:assert';
@@ -29,9 +31,9 @@ import { join, resolve } from 'node:path';
 // mutant: ["teleport kind dropped", "(teleport\\w*|", "("]
 // mutant: ["snap kind dropped", "SnapTo(?!Floor)\\w*|SnapSim\\w*|", ""]
 // mutant: ["fake kind dropped", "FakeResult\\w*|FakedResult\\w*|FakeFinish\\w*|", ""]
-// mutant: ["save-write kind dropped", "|WriteSave\\w*|SaveWrite(Hook|Orig)?\\b)", ")"]
-// mutant: ["site words case-sensitive", "(Hook|Orig)?\\b)/i;", "(Hook|Orig)?\\b)/;"]
-// mutant: ["site without exemption passes", "if (siteWord(t) && !EXEMPT.test(w)", "if (siteWord(t) && EXEMPT.test(w)"]
+// mutant: ["save-write kind dropped", "|WriteSave\\w*|SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\\b)\\w*)", ")"]
+// mutant: ["site words case-sensitive", "|SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\\b)\\w*)/i;", "|SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\\b)\\w*)/;"]
+// mutant: ["site without exemption passes", "if (sw.length && !EXEMPT.test(w)", "if (sw.length && EXEMPT.test(w)"]
 // mutant: ["IsPlayerSim not an exemption", "const EXEMPT = /\\b(IsPlayerSim|", "const EXEMPT = /\\b("]
 // mutant: ["HhExempt not an exemption", "const EXEMPT = /\\b(IsPlayerSim|HhExempt|", "const EXEMPT = /\\b(IsPlayerSim|"]
 // mutant: ["HouseholdExempt not an exemption", "|HhExempt|HouseholdExempt)\\b/;", "|HhExempt)\\b/;"]
@@ -65,10 +67,9 @@ import { join, resolve } from 'node:path';
 // mutant: ["switch constants counted", "if (/[A-Z]/.test(c) && /\\bk(", "if (false && /\\bk("]
 // mutant: ["bare k prefix not a constant", "/\\bk([A-Z]\\w*)?$/", "/\\bk[A-Z]\\w*$/"]
 // mutant: ["SnapToFloor counted", "SnapTo(?!Floor)\\w*", "SnapTo\\w*"]
-// mutant: ["save timing names counted", "SaveWrite(Hook|Orig)?\\b", "SaveWrite\\w*"]
-// mutant: ["trampoline not a save site", "SaveWrite(Hook|Orig)?\\b", "SaveWrite(Hook)?\\b"]
-// mutant: ["scope helper not consulted", " && !byHelper(a.line))", ")"]
-// mutant: ["helper through one method not followed", "(calls(own) || [...own.calls]", "(calls(own) || false && [...own.calls]"]
+// mutant: ["save timing names counted", "SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\\b)\\w*", "SaveWrite\\w*"]
+// mutant: ["scope helper not consulted", " && !byHelper(a.line, sw))", ")"]
+// mutant: ["helper through one method not followed", "[...helpers, ...[...s.calls].filter(x =>", "[...helpers, ...[].filter((x: string) =>"]
 // mutant: ["outermost span taken", ".sort((x, y) => (x.end - x.start) - (y.end - y.start))[0]", ".sort((x, y) => (y.end - y.start) - (x.end - x.start))[0]"]
 // mutant: ["keyword blocks taken as methods", "if (m && !KEYWORD.test(m[1]) &&", "if (m &&"]
 // mutant: ["span starts at the brace line", "start = line - (text.slice(last + m.index, i).split('\\n').length - 1);", "start = line;"]
@@ -76,7 +77,51 @@ import { join, resolve } from 'node:path';
 // mutant: ["any method with the token is a helper", "Object.keys(SCOPE_HELPERS).filter(", "spans.map(s => s.name).filter("]
 // mutant: ["helper body not verified", ".filter(h => named(h).some(", ".filter(h => true || named(h).some("]
 // mutant: ["helper one-hop verification dropped", "|| [...s.calls].some(x => x !== h &&", "|| false && [...s.calls].some(x => x !== h &&"]
-const TELE = /(teleport\w*|SnapTo(?!Floor)\w*|SnapSim\w*|FakeResult\w*|FakedResult\w*|FakeFinish\w*|WriteSave\w*|SaveWrite(Hook|Orig)?\b)/i;
+// U2 (2026-12-22, Alienware PR #3 7951505967 item 3: blind spots of the F4 fixes):
+// mutant: ["U2: save kind back to the F4 list (SaveWriteBlock passes)", "SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\\b)\\w*", "SaveWrite(Hook|Orig)?\\b"]
+// mutant: ["U2: SaveWriteResolve counted", "(Resolve|Text|YieldToApex|Fn)", "(Text|YieldToApex|Fn)"]
+// mutant: ["U2: SaveWriteText counted", "(Resolve|Text|YieldToApex|Fn)", "(Resolve|YieldToApex|Fn)"]
+// mutant: ["U2: SaveWriteYieldToApex counted", "(Resolve|Text|YieldToApex|Fn)", "(Resolve|Text|Fn)"]
+// mutant: ["U2: SaveWriteFn counted", "(Resolve|Text|YieldToApex|Fn)", "(Resolve|Text|YieldToApex)"]
+// mutant: ["U2: interpolated strings parsed as plain strings", "else if ((c === '$' || (c === '@' && d === '$')) &&", "else if (false &&"]
+// mutant: ["U2: @$ form not recognised", "(c === '$' || (c === '@' && d === '$'))", "(c === '$')"]
+// mutant: ["U2: nested braces close the hole", "if (hole && c === '{') depth++;", "if (false) depth++;"]
+// mutant: ["U2: {{ escapes taken as holes", "if ((c === '{' || c === '}') && src[i + 1] === c) { i++; continue; }", ""]
+// mutant: ["U2: verbatim and plain escapes swapped", "if (verbatim ? c === '\"' && src[i + 1] === '\"' : c === '\\\\')", "if (!verbatim ? c === '\"' && src[i + 1] === '\"' : c === '\\\\')"]
+// mutant: ["U2: newline does not end a plain interpolated string", "(!verbatim && c === '\\n')", "(false)"]
+// mutant: ["U2: name offset not recorded", "pos = last + m.index; ", ""]
+// mutant: ["U2: switch before the token not checked", "return !!e && !SWITCH.test(b.slice(0, stmtEnd(b, e.index)));", "return !!e;"]
+// mutant: ["U2: switch in the token's statement not checked", "b.slice(0, stmtEnd(b, e.index))", "b.slice(0, e.index)"]
+// mutant: ["U2: Instantiator switch not a switch", "|\\bInstantiator\\s*\\.\\s*k\\w+", ""]
+// mutant: ["U2: switch in the helper before its callee not checked", "if (SWITCH.test(hb.slice(0, m.index))) return false;", ""]
+// mutant: ["U2: cut value not checked", "return v === undefined ? /=\\s*false$/.test(ps[ci]) : v === 'false';", "return true;"]
+// mutant: ["U2: cut default not checked", "/=\\s*false$/.test(ps[ci])", "true"]
+// mutant: ["U2: cut by name not read", "byName ? byName.replace(/^cut\\s*:\\s*/, '') : a[ci]", "a[ci]"]
+// mutant: ["U2: ignored result is a value", "else if (/^\\s*return\\b/.test(top)) u.kind = 'ret';", "else u.kind = 'ret';"]
+// mutant: ["U2: argument of another call taken as a guard", "if (/[\\w\\])>]$/.test(before)) return u;", ""]
+// mutant: ["U2: if/while keyword not read", "if (w && (w[1] === 'if' || w[1] === 'while'))", "if (false)"]
+// mutant: ["U2: if block not scanned", "if (t[a] === '{') { for (", "if (false) { for ("]
+// mutant: ["U2: ?: not a condition", "if (/&&|\\|\\||\\?/.test(", "if (/&&|\\|\\|/.test("]
+// mutant: ["U2: && not a condition", "if (/&&|\\|\\||\\?/.test(", "if (/\\|\\||\\?/.test("]
+// mutant: ["U2: if guard need not exit", "u.kind === 'if' && (u.exit ||", "u.kind === 'if' && (true ||"]
+// mutant: ["U2: site in the if block not accepted", "(u.exit || u.ctrl[0] <= a && a <= u.ctrl[1])", "(u.exit)"]
+// mutant: ["U2: while not a guard", "|| u.kind === 'while' && u.ctrl[0] <= a && a <= u.ctrl[1]", ""]
+// mutant: ["U2: expr guard outside its statement", "u.kind === 'expr' && u.stmt[0] <= a && a < u.stmt[1]", "u.kind === 'expr'"]
+// mutant: ["U2: expr guard not accepted", "|| u.kind === 'expr' && u.stmt[0] <= a", "|| false && u.stmt[0] <= a"]
+// mutant: ["U2: call after the site passes", "guards(own).some(u => u.p < a", "guards(own).some(u => true"]
+// mutant: ["U2: other Sim passes", "on.includes(u.arg))", "true)"]
+// mutant: ["U2: receiver not read", "const r = /([a-z_]\\w*)\\s*\\.\\s*$/.exec(text.slice(Math.max(0, a - 80), a)), v = r ? [r[1]] : [];", "const v: string[] = [];"]
+// mutant: ["U2: gated callee not followed", "if (call && spans.some(s => s.name === id && s !== own && gated(s))) return true;", ""]
+// mutant: ["U2: ungated callee passes", "&& s !== own && gated(s))) return true;", "&& s !== own)) return true;"]
+// mutant: ["U2: definition not checked", "if (def) return gated(def) ||", "if (def) return true ||"]
+// mutant: ["U2: forwarding overload not accepted", "|| spans.some(s => s !== def && gated(s) && new RegExp(", "|| false && spans.some(s => s !== def && gated(s) && new RegExp("]
+// mutant: ["U2: overload that does more passes", "{\\\\s*(return\\\\s+)?${s.name}", "{[^]*?${s.name}"]
+// mutant: ["U2: gated: if without exit counts", "u.kind === 'if' && u.exit || u.kind === 'expr' && /^", "u.kind === 'if' || u.kind === 'expr' && /^"]
+// mutant: ["U2: gated: returned expr not accepted", "|| u.kind === 'expr' && /^\\s*return\\b/", "|| false && /^\\s*return\\b/"]
+// mutant: ["U2: hop with an unused helper counts", "callsOf(t, helpers).some(u => u.kind !== '')", "callsOf(t, helpers).length > 0"]
+// U2: every SaveWrite* name is the save kind except the four timing names of native/ts3native/savewrite.cpp listed here (the F4 false hits):
+// a new save path (SaveWriteBlock) still hits.
+const TELE = /(teleport\w*|SnapTo(?!Floor)\w*|SnapSim\w*|FakeResult\w*|FakedResult\w*|FakeFinish\w*|WriteSave\w*|SaveWrite(?!(Resolve|Text|YieldToApex|Fn)\b)\w*)/i;
 const SOFT = /\b(cap|skip|throttle|deadline|defer|golive|go-live|relax|unseen)\w*/i;
 const EXEMPT = /\b(IsPlayerSim|HhExempt|HouseholdExempt)\b/;
 const ALLOW = /hh-allow:\s*\S/;
@@ -84,75 +129,200 @@ const DEFN = /\b(bool|static|inline|BOOL)\b[^;=]*\b(IsPlayerSim|HhExempt|Househo
 
 // Comments, string and char literals blanked to spaces (C# and C++: //, /* */, "..." with escapes, @"..." with "", '.'), newlines kept
 // so line numbers stay; quotes stay so the code keeps its shape. The lint matches site, exemption and helper words on this text only.
+// U2 (2026-12-22): C# interpolated strings ($"...", $@"...", @$"...") keep their holes {...} as code (nested braces, strings and
+// interpolations inside a hole too); the text around the holes and {{ }} escapes are blanked.
 export function blankCode(src: string): string {
   const out: string[] = [], n = src.length, sp = (a: number, b: number) => src.slice(a, b).replace(/[^\n]/g, ' ');
-  let i = 0, k = 0;  // k: start of the code run not yet copied
-  while (i < n) {
-    const c = src[i], d = src[i + 1];
-    let j = -1, q = '';
-    if (c === '/' && d === '/') { j = src.indexOf('\n', i); if (j < 0) j = n; }
-    else if (c === '/' && d === '*') { j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; }
-    else if (c === '@' && d === '"') {
-      for (j = i + 2; j < n; j++) if (src[j] === '"') { if (src[j + 1] === '"') j++; else break; }
-      out.push(src.slice(k, i), '@"', sp(i + 2, j), j < n ? '"' : ''); i = k = Math.min(n, j + 1); continue;
-    } else if (c === '"' || c === "'") {
-      for (j = i + 1; j < n && src[j] !== c && src[j] !== '\n'; j++) if (src[j] === '\\') j++;
-      q = j < n && src[j] === c ? c : '';
-      out.push(src.slice(k, i), c, sp(i + 1, j), q); i = k = j + q.length; continue;
+  // copies code from i; inside a hole (hole = true) it stops at the } that closes the hole and returns that index
+  const code = (i: number, hole: boolean): number => {
+    let k = i, depth = 0;  // k: start of the code run not yet copied
+    while (i < n) {
+      const c = src[i], d = src[i + 1];
+      let j = -1, q = '';
+      if (hole && c === '{') depth++;
+      else if (hole && c === '}' && depth-- === 0) { out.push(src.slice(k, i)); return i; }
+      if (c === '/' && d === '/') { j = src.indexOf('\n', i); if (j < 0) j = n; }
+      else if (c === '/' && d === '*') { j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; }
+      else if ((c === '$' || (c === '@' && d === '$')) && /^(\$@?|@\$)"/.test(src.slice(i, i + 3))) {
+        const o = src[i + 1] === '"' ? 2 : 3;
+        out.push(src.slice(k, i + o)); i = k = interp(i + o, o === 3); continue;
+      } else if (c === '@' && d === '"') {
+        for (j = i + 2; j < n; j++) if (src[j] === '"') { if (src[j + 1] === '"') j++; else break; }
+        out.push(src.slice(k, i), '@"', sp(i + 2, j), j < n ? '"' : ''); i = k = Math.min(n, j + 1); continue;
+      } else if (c === '"' || c === "'") {
+        for (j = i + 1; j < n && src[j] !== c && src[j] !== '\n'; j++) if (src[j] === '\\') j++;
+        q = j < n && src[j] === c ? c : '';
+        out.push(src.slice(k, i), c, sp(i + 1, j), q); i = k = j + q.length; continue;
+      }
+      if (j < 0) { i++; continue; }
+      out.push(src.slice(k, i), sp(i, j)); i = k = j;
     }
-    if (j < 0) { i++; continue; }
-    out.push(src.slice(k, i), sp(i, j)); i = k = j;
-  }
-  out.push(src.slice(k));
+    out.push(src.slice(k)); return n;
+  };
+  // the text of an interpolated string from i (after its opening quote); returns the index after its closing quote
+  const interp = (i: number, verbatim: boolean): number => {
+    let k = i;
+    for (; i < n; i++) {
+      const c = src[i];
+      if (verbatim ? c === '"' && src[i + 1] === '"' : c === '\\') { i++; continue; }
+      if (c === '"' || (!verbatim && c === '\n')) break;
+      if ((c === '{' || c === '}') && src[i + 1] === c) { i++; continue; }  // {{ and }} are literal braces
+      if (c === '{') {
+        out.push(sp(k, i), '{');
+        const e = code(i + 1, true);
+        if (e >= n) return n;
+        out.push('}'); i = e; k = e + 1;
+      }
+    }
+    const q = i < n && src[i] === '"' ? '"' : '';
+    out.push(sp(k, i), q); return i + q.length;
+  };
+  code(0, false);
   return out.join('');
 }
 
 // Methods of a blanked file: name, first line (the name's line) and last line, 1-based; plus the names each span calls.
 // shortcut: a header is the text since the last ; { } before a { that ends in a ) whose ( follows a name (not a keyword, not after new/.)
 const KEYWORD = /^(if|for|foreach|while|switch|catch|using|lock|fixed|return|delegate|sizeof|typeof|checked|unchecked|when|base|this|new|else|do|try)$/;
-export function methodSpans(code: string[]): { name: string; start: number; end: number; calls: Set<string> }[] {
-  const text = code.join('\n'), spans: { name: string; start: number; end: number; calls: Set<string> }[] = [];
-  const stack: { name: string; start: number }[] = [];
+// U2: also the offset of the name (pos) and of the closing brace (close) in the joined text.
+export type Span = { name: string; start: number; end: number; pos: number; close: number; calls: Set<string> };
+export function methodSpans(code: string[]): Span[] {
+  const text = code.join('\n'), spans: Span[] = [];
+  const stack: { name: string; start: number; pos: number }[] = [];
   let last = 0, line = 1;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (ch === '\n') line++;
     else if (ch === ';') last = i + 1;
-    else if (ch === '}') { const t = stack.pop(); if (t && t.name) spans.push({ name: t.name, start: t.start, end: line, calls: new Set() }); last = i + 1; }
+    else if (ch === '}') { const t = stack.pop(); if (t && t.name) spans.push({ name: t.name, start: t.start, end: line, pos: t.pos, close: i, calls: new Set() }); last = i + 1; }
     else if (ch === '{') {
-      const h = text.slice(last, i).replace(/\s*:\s*(base|this)\s*\([^]*\)\s*$/, '').replace(/\s+$/, ''); let name = '', start = line;
+      const h = text.slice(last, i).replace(/\s*:\s*(base|this)\s*\([^]*\)\s*$/, '').replace(/\s+$/, ''); let name = '', start = line, pos = i;
       if (h.endsWith(')')) {
         let d = 0, k = h.length - 1;
         for (; k >= 0; k--) { if (h[k] === ')') d++; else if (h[k] === '(' && --d === 0) break; }
         const m = /(\w+)\s*$/.exec(h.slice(0, Math.max(0, k)));
-        if (m && !KEYWORD.test(m[1]) && !/(\bnew|\.)\s*$/.test(h.slice(0, m.index))) { name = m[1]; start = line - (text.slice(last + m.index, i).split('\n').length - 1); }
+        if (m && !KEYWORD.test(m[1]) && !/(\bnew|\.)\s*$/.test(h.slice(0, m.index))) { name = m[1]; pos = last + m.index; start = line - (text.slice(last + m.index, i).split('\n').length - 1); }
       }
-      stack.push({ name, start }); last = i + 1;
+      stack.push({ name, start, pos }); last = i + 1;
     }
   }
   for (const s of spans) for (const m of code.slice(s.start - 1, s.end).join('\n').matchAll(/\b(\w+)\s*\(/g)) s.calls.add(m[1]);
   return spans;
 }
 
-// Scope helpers (fix c, 2026-12-22): a method that answers the household / selected / unknown-scope test for a teleport. A site counts as
-// exempt when its own method calls one, directly or through one same-file method, and the helper is defined in the same file with
-// IsPlayerSim/HhExempt/HouseholdExempt in its body or in one same-file callee. Explicit list, not every method that holds the token
-// (UfWhyCut reaches the same body with the household line cut, docs/1024 §1); never by distance alone.
-export const SCOPE_HELPERS: Record<string, string> = { CpScope: 'mods/ts3fixes/src/CrowdPort.cs', UfWhy: 'mods/ts3fixes/src/UnseenFallback.cs' };
-type Span = ReturnType<typeof methodSpans>[number];
+// Scope helpers (fix c, 2026-12-22; tightened by U2, docs/1024 "hh-lint false hits"): a method that answers the household / selected /
+// unknown-scope test for a teleport. Explicit list, not every method that holds the token (UfWhyCut reaches the same body with the
+// household line cut, docs/1024 §1); never by distance alone. A listed helper counts only when it is defined in the same file and its body,
+// or one same-file callee, holds IsPlayerSim/HhExempt/HouseholdExempt with no switch read (ShortcutOn, Instantiator.k*, HouseholdToo)
+// before the token or in its statement (U2 #5: a switch that answers "in scope" without the household test is a bypass), and every call
+// of that callee passes a `cut` parameter as false or leaves it to a false default (U2 #2: UfWhyCut's path). CpScope left the list in U2:
+// its crowdporthh switch puts household Sims in scope with no household test, so it does not exempt anything.
+export const SCOPE_HELPERS: Record<string, string> = { UfWhy: 'mods/ts3fixes/src/UnseenFallback.cs' };
+const SWITCH = /\bShortcutOn\s*\(|\bInstantiator\s*\.\s*k\w+|\bHouseholdToo\w*/;
+// index after the statement that holds i (the next ; { or } outside the parentheses i sits in), or the text's end
+function stmtEnd(t: string, i: number): number {
+  for (let d = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '(') d++; else if (c === ')') d--; else if (d <= 0 && (c === ';' || c === '{' || c === '}')) return i + 1;
+  }
+  return t.length;
+}
+// the arguments of the call whose ( is at i, split at depth-0 commas, trimmed
+function callArgs(t: string, i: number): string[] {
+  const a: string[] = [];
+  for (let j = i, d = 0, k = i + 1; i >= 0 && j < t.length; j++) {
+    const c = t[j];
+    if (c === '(' || c === '[' || c === '{') d++;
+    else if ((c === ')' || c === ']' || c === '}') && --d === 0) { a.push(t.slice(k, j).trim()); break; }
+    else if (c === ',' && d === 1) { a.push(t.slice(k, j).trim()); k = j + 1; }
+  }
+  return a.length === 1 && a[0] === '' ? [] : a;
+}
 export function scopeHelpers(code: string[], spans: Span[]): string[] {
-  const named = (n: string) => spans.filter(s => s.name === n), body = (s: Span) => code.slice(s.start - 1, s.end).join('\n');
-  return Object.keys(SCOPE_HELPERS).filter(h => named(h).some(s => EXEMPT.test(body(s)) || [...s.calls].some(x => x !== h && named(x).some(t => EXEMPT.test(body(t))))));
+  const text = code.join('\n'), named = (n: string) => spans.filter(s => s.name === n), body = (s: Span) => text.slice(s.pos, s.close + 1);
+  const clean = (s: Span) => { const b = body(s), e = EXEMPT.exec(b); return !!e && !SWITCH.test(b.slice(0, stmtEnd(b, e.index))); };
+  const viaCallee = (h: Span, x: Span) => {
+    const hb = body(h), xb = body(x), ps = callArgs(xb, xb.indexOf('(')), ci = ps.findIndex(p => /\bcut\b/.test(p));
+    const calls = [...hb.matchAll(new RegExp(`\\b${x.name}\\s*\\(`, 'g'))];
+    return calls.length > 0 && calls.every(m => {
+      if (SWITCH.test(hb.slice(0, m.index))) return false;
+      if (ci < 0) return true;
+      const a = callArgs(hb, m.index + m[0].length - 1), byName = a.find(v => /^cut\s*:/.test(v)), v = byName ? byName.replace(/^cut\s*:\s*/, '') : a[ci];
+      return v === undefined ? /=\s*false$/.test(ps[ci]) : v === 'false';
+    });
+  };
+  return Object.keys(SCOPE_HELPERS).filter(h => named(h).some(s => clean(s) || [...s.calls].some(x => x !== h && named(x).some(t => clean(t) && viaCallee(s, t)))));
+}
+
+// How the call named at p is used (U2 #1): 'if' / 'while' (inside that keyword's condition; ctrl = the statement or block it controls,
+// exit = that holds a return/continue/break/throw), 'expr' (operand of ?:, && or || at its statement's top level), 'ret' (the plain value
+// of a return), or '' (a bare statement, an assignment, or an argument of another call: not a guard). arg = the call's first argument.
+type Use = { p: number; kind: string; arg: string; ctrl: number[]; stmt: number[]; exit: boolean };
+function useOf(t: string, p: number, lo: number): Use {
+  const opens: number[] = [];
+  let i = p - 1;
+  for (let d = 0; i >= lo; i--) {
+    const c = t[i];
+    if (c === ')') d++;
+    else if (c === '(') { if (d === 0) opens.push(i); else d--; }
+    else if (d === 0 && (c === ';' || c === '{' || c === '}')) break;
+  }
+  const st = i + 1, en = stmtEnd(t, p), u: Use = { p, kind: '', arg: callArgs(t, t.indexOf('(', p))[0] ?? '', ctrl: [], stmt: [st, en], exit: false };
+  for (const o of opens) {
+    const before = t.slice(st, o).replace(/\s+$/, ''), w = /(\w+)$/.exec(before);
+    if (w && (w[1] === 'if' || w[1] === 'while')) {
+      let e = o;
+      for (let d = 0; e < t.length; e++) { if (t[e] === '(') d++; else if (t[e] === ')' && --d === 0) break; }
+      let a = e + 1, b = 0;
+      while (/\s/.test(t[a] ?? '')) a++;
+      if (t[a] === '{') { for (let d = 0, k = a; k < t.length; k++) { if (t[k] === '{') d++; else if (t[k] === '}' && --d === 0) { b = k; break; } } }
+      else b = stmtEnd(t, a) - 1;
+      u.kind = w[1]; u.ctrl = [a, b]; u.exit = /\b(return|continue|break|throw)\b/.test(t.slice(a, b + 1));
+      return u;
+    }
+    if (/[\w\])>]$/.test(before)) return u;  // the argument of another call, an index or a cast: not a guard
+  }
+  let top = '';
+  for (let k = st, d = 0; k < en; k++) { const c = t[k]; if (c === '(' || c === '[') d++; else if (c === ')' || c === ']') d--; else if (d === 0) top += c; }
+  if (/&&|\|\||\?/.test(top.replace(/\?\?|\?\./g, ''))) u.kind = 'expr';
+  else if (/^\s*return\b/.test(top)) u.kind = 'ret';
+  return u;
 }
 
 export function lintHousehold(path: string, lines: string[], added: { line: number; text: string }[]): string[] {
   const out: string[] = [], code = blankCode(lines.join('\n')).split('\n');
-  let spans: Span[] | undefined, helpers: string[] = [];
-  const byHelper = (at: number) => {
-    if (!spans) { spans = methodSpans(code); helpers = scopeHelpers(code, spans); }
+  let spans: Span[] = [], helpers: string[] = [], text = '', offs: number[] = [];
+  const callsOf = (s: Span, names: string[]) => names.flatMap(n => [...text.slice(s.pos, s.close + 1).matchAll(new RegExp(`\\b${n}\\s*\\(`, 'g'))]
+    .map(m => useOf(text, s.pos + m.index, s.pos)));
+  // the guards of a method: calls of a listed helper, or of a same-file method whose own helper call is used as a value (one hop)
+  const guards = (s: Span) => callsOf(s, [...helpers, ...[...s.calls].filter(x => x !== s.name && !helpers.includes(x)
+    && spans.some(t => t.name === x && callsOf(t, helpers).some(u => u.kind !== '')))]);
+  // a method whose body is gated: a guard in an if that exits, or a returned ?: / && / || (the act sits behind it)
+  const gated = (s: Span) => guards(s).some(u => u.kind === 'if' && u.exit || u.kind === 'expr' && /^\s*return\b/.test(text.slice(u.stmt[0], u.stmt[1])));
+  // what the site acts on: a lower-case receiver and the plain identifiers among its call arguments
+  const acts = (a: number, b: number, call: boolean) => {
+    const r = /([a-z_]\w*)\s*\.\s*$/.exec(text.slice(Math.max(0, a - 80), a)), v = r ? [r[1]] : [];
+    if (call) v.push(...callArgs(text, text.indexOf('(', b)).map(x => x.replace(/^(out|ref|in)\s+/, '')).filter(x => /^[A-Za-z_]\w*$/.test(x) && !/^(true|false|null)$/.test(x)));
+    return v;
+  };
+  const covered = (own: Span, p: number) => {
+    let a = p, b = p;
+    while (a > 0 && /\w/.test(text[a - 1])) a--;
+    while (/\w/.test(text[b] ?? '')) b++;
+    const id = text.slice(a, b), def = spans.find(s => s.pos === a), call = /^\s*\(/.test(text.slice(b, b + 40));
+    // the definition line of a method (UfTeleport): its own body is gated, or it only forwards to a gated same-file method (an overload)
+    if (def) return gated(def) || spans.some(s => s !== def && gated(s) && new RegExp(`^[^{]*\\{\\s*(return\\s+)?${s.name}\\s*\\(`).test(text.slice(def.pos, def.close + 1)));
+    if (call && spans.some(s => s.name === id && s !== own && gated(s))) return true;  // a call of a same-file method that is gated itself
+    const on = acts(a, b, call);
+    return guards(own).some(u => u.p < a
+      && (u.kind === 'if' && (u.exit || u.ctrl[0] <= a && a <= u.ctrl[1]) || u.kind === 'while' && u.ctrl[0] <= a && a <= u.ctrl[1]
+        || u.kind === 'expr' && u.stmt[0] <= a && a < u.stmt[1])
+      && (!/^[A-Za-z_]\w*$/.test(u.arg) || !on.length || on.includes(u.arg)));
+  };
+  const byHelper = (at: number, cols: number[]) => {
+    if (!text) { text = code.join('\n'); spans = methodSpans(code); helpers = scopeHelpers(code, spans); for (let o = 0, k = 0; k < code.length; o += code[k++].length + 1) offs.push(o); }
     const own = spans.filter(s => s.start <= at && at <= s.end).sort((x, y) => (x.end - x.start) - (y.end - y.start))[0];
-    const calls = (s: Span) => helpers.some(h => s.calls.has(h));
-    return !!own && (calls(own) || [...own.calls].some(x => spans!.some(s => s.name === x && s !== own && calls(s))));
+    return !!own && cols.every(c => covered(own, offs[at - 1] + c));
   };
   for (const a of added) {
     const t = code[a.line - 1] ?? '';
@@ -160,24 +330,26 @@ export function lintHousehold(path: string, lines: string[], added: { line: numb
     const lo = Math.max(0, a.line - 31), hi = a.line + 30;
     const raw = lines.slice(lo, hi).join('\n'), w = code.slice(lo, hi).join('\n');
     if (ALLOW.test(raw)) continue;
-    const at = `${path}:${a.line}: ${a.text.trim().slice(0, 90)}`;
-    if (siteWord(t) && !EXEMPT.test(w) && !byHelper(a.line)) out.push(`${at}  [teleport/fake/save site without IsPlayerSim/HhExempt/HouseholdExempt within 30 lines or a scope helper call in its method]`);
+    const at = `${path}:${a.line}: ${a.text.trim().slice(0, 90)}`, sw = siteWords(t);
+    if (sw.length && !EXEMPT.test(w) && !byHelper(a.line, sw)) out.push(`${at}  [teleport/fake/save site without IsPlayerSim/HhExempt/HouseholdExempt within 30 lines or a guarding scope helper call before it in its method]`);
     else if (EXEMPT.test(t) && SOFT.test(raw) && !TELE.test(raw)) out.push(`${at}  [exemption creep: household exemption next to a cap/skip/throttle kind; add "hh-allow: <reason>" only for a docs/1024 row]`);
   }
   return out;
 }
 
 // Fix b (2026-12-22): a site word starts at a word or camel-case boundary (UfTeleport yes, "nonteleport" no) and is not inside a switch
-// constant (kUnseenFallbackTeleport: reading a switch is not the act); SnapToFloor is a height query; the save kind is the write itself
-// (SaveWriteHook, g_saveWriteOrig), not the names that time or describe it (SaveWriteText, SaveWriteResolve, SaveWriteYieldToApex).
-function siteWord(t: string): boolean {
+// constant (kUnseenFallbackTeleport: reading a switch is not the act); SnapToFloor is a height query; the save kind is every SaveWrite*
+// name but the four timing names (SaveWriteResolve, SaveWriteText, SaveWriteYieldToApex, the SaveWriteFn typedef; U2 #3).
+// Returns the column of each site word on the line.
+function siteWords(t: string): number[] {
+  const at: number[] = [];
   for (const m of t.matchAll(new RegExp(TELE.source, TELE.flags + 'g'))) {
     const i = m.index, p = t[i - 1] ?? '', c = t[i];
     if (/[A-Za-z0-9]/.test(p) && !(/[a-z0-9]/.test(p) && /[A-Z]/.test(c))) continue;
     if (/[A-Z]/.test(c) && /\bk([A-Z]\w*)?$/.test(t.slice(0, i))) continue;
-    return true;
+    at.push(i);
   }
-  return false;
+  return at;
 }
 
 // Constants of the household decisions that survived the 12-17 narrowing (memory household-still-valid-decisions), asserted on source text.
@@ -274,19 +446,86 @@ function selfTest(root: string) {
   const far = pad(31);
   const helperFile = (helper: string, mid: string[], method: string[]) => ['class C', '{', ...helper.split('\n'), ...far, ...mid, ...far, ...method, '}'];
   const site = (f: string[]) => lintHousehold('a.cs', f, L(...f).filter(x => /Teleport\(/.test(x.text)));
-  const CP = 'static bool CpScope(Sim s) { return ShortcutOn("crowdporthh") || !IsPlayerSim(s); }';
-  const DEC = ['static int Decide(Sim s) { return CpScope(s) ? 1 : 0; }'];
-  assert.equal(site(helperFile(CP, [], ['static int In(Sim s)', '{', '    if (!CpScope(s)) return 0;', '    Teleport(s);', '    return 1;', '}'])).length, 0, 'helper called by the site method');
+  // U2: CpScope left SCOPE_HELPERS (its switch bypasses the household test), so these fixtures use a plain UfWhy-named helper
+  const CP = 'static int UfWhy(Sim s) { return IsPlayerSim(s) ? 2 : 0; }';
+  const DEC = ['static int Decide(Sim s) { return UfWhy(s) != 0 ? 1 : 0; }'];
+  assert.equal(site(helperFile(CP, [], ['static int In(Sim s)', '{', '    if (UfWhy(s) != 0) return 0;', '    Teleport(s);', '    return 1;', '}'])).length, 0, 'helper called by the site method');
   assert.equal(site(helperFile(CP, DEC, ['static int In(Sim s)', '{', '    if (Decide(s) == 0) return 0;', '    Teleport(s);', '    return 1;', '}'])).length, 0, 'helper through one same-file method (CrowdPort shape)');
   assert.equal(site(helperFile(CP, ['static int D2(Sim s) { return Decide(s); }', ...DEC], ['static int In(Sim s)', '{', '    if (D2(s) == 0) return 0;', '    Teleport(s);', '}'])).length, 1, 'helper two methods away does not count');
   assert.equal(site(helperFile(CP, [], ['static int In(Sim s)', '{', '    Teleport(s);', '}'])).length, 1, 'helper in the file but not called by the method: distance alone does not count');
-  assert.equal(site(helperFile(CP.replace(/CpScope/g, 'CpOther'), [], ['static int In(Sim s)', '{', '    if (!CpOther(s)) return 0;', '    Teleport(s);', '}'])).length, 1, 'a helper not on the list does not count');
-  assert.equal(site(helperFile('static bool CpScope(Sim s) { return Ready(s); }', [], ['static int In(Sim s)', '{', '    if (!CpScope(s)) return 0;', '    Teleport(s);', '}'])).length, 1, 'listed helper without the exemption in its body does not count');
-  assert.equal(site(['class C', '{', ...far, 'static int In(Sim s)', '{', '    if (!CpScope(s)) return 0;', '    Teleport(s);', '}', '}']).length, 1, 'listed helper defined in another file does not count');
+  assert.equal(site(helperFile(CP.replace(/UfWhy/g, 'CpOther'), [], ['static int In(Sim s)', '{', '    if (CpOther(s) != 0) return 0;', '    Teleport(s);', '}'])).length, 1, 'a helper not on the list does not count');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { return Ready(s); }', [], ['static int In(Sim s)', '{', '    if (UfWhy(s) != 0) return 0;', '    Teleport(s);', '}'])).length, 1, 'listed helper without the exemption in its body does not count');
+  assert.equal(site(['class C', '{', ...far, 'static int In(Sim s)', '{', '    if (UfWhy(s) != 0) return 0;', '    Teleport(s);', '}', '}']).length, 1, 'listed helper defined in another file does not count');
   const UW = ['static int UfWhy(Sim s)', '{', '    return UfWhyBody(s, false);', '}', 'static int UfWhyBody(Sim s, bool cut)', '{', '    if (!cut && IsPlayerSim(s)) return 2;', '    return 0;', '}'].join('\n');
   assert.equal(site(helperFile(UW, [], ['bool UfTeleport(Sim sim, Vector3 dest)', '{', '    if (UfWhy(sim) != 0) return false;', '    return true;', '}'])).length, 0, 'definition line (Allman) of a method gated by a one-hop helper (UfWhy shape)');
   assert.equal(site(helperFile(UW, [], ['void Outer(Sim s)', '{', '    if (UfWhy(s) != 0) return;', '    Action a = delegate { };', '    void Inner(Sim x)', '    {', '        Teleport(x);', '    }', '}'])).length, 1, 'a local function that does not call the helper itself');
-  assert.equal(site(helperFile(UW, [], ['void Outer(Sim s)', '{', '    if (s == null) {', '        Teleport(s);', '    }', '    if (UfWhy(s) != 0) return;', '}'])).length, 0, 'if-block inside the gated method is not a method');
+  assert.equal(site(helperFile(UW, [], ['void Outer(Sim s)', '{', '    if (UfWhy(s) != 0) return;', '    void Inner()', '    {', '        Teleport(s);', '    }', '}'])).length, 1, 'U2: a local function on the same Sim: the guard of the enclosing method does not count');
+  // U2: this layout passed before (helper called after the site); the if-block case now has the guard first
+  assert.equal(site(helperFile(UW, [], ['void Outer(Sim s)', '{', '    if (UfWhy(s) != 0) return;', '    if (s != null) {', '        Teleport(s);', '    }', '}'])).length, 0, 'if-block inside the gated method is not a method');
+  // U2 (Alienware PR #3 7951505967 item 3): each blind spot passed the site at a9d965e65 (findings 0); now flagged, the guarded shapes still pass
+  const IN = (...b: string[]) => ['static int In(Sim s, Sim other)', '{', ...b.map(x => '    ' + x), '    return 1;', '}'];
+  // #1 the helper call must guard the site: a condition before it, on the same Sim
+  assert.equal(site(helperFile(CP, [], IN('UfWhy(s);', 'Teleport(s);'))).length, 1, 'U2 #1: helper result ignored');
+  assert.equal(site(helperFile(CP, [], IN('int w = UfWhy(s);', 'Teleport(s);'))).length, 1, 'U2 #1: helper result stored, never tested');
+  assert.equal(site(helperFile(CP, [], IN('Teleport(s);', 'if (UfWhy(s) != 0) return 0;'))).length, 1, 'U2 #1: helper called after the site');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(other) != 0) return 0;', 'Teleport(s);'))).length, 1, 'U2 #1: helper on another Sim');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(other) != 0) return 0;', 'other.Teleport(p);'))).length, 0, 'U2 #1: helper on the receiver Sim');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(other) != 0) return 0;', 's.Teleport(p);'))).length, 1, 'U2 #1: helper on another Sim than the receiver');
+  assert.equal(site(helperFile(CP, [], IN('Log(UfWhy(s));', 'Teleport(s);'))).length, 1, 'U2 #1: helper only an argument of another call');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) Log(s);', 'Teleport(s);'))).length, 1, 'U2 #1: if that neither exits nor holds the site');
+  assert.equal(site(helperFile(CP, [], IN('if (Log(UfWhy(s))) return 0;', 'Teleport(s);'))).length, 1, 'U2 #1: helper only an argument of another call inside an if');
+  assert.equal(site(helperFile(CP, DEC, IN('Decide(s);', 'Teleport(s);'))).length, 1, 'U2 #1: one-hop method result ignored');
+  assert.equal(site(helperFile(CP, ['static int D3(Sim s) { UfWhy(s); return 1; }'], IN('if (D3(s) == 0) return 0;', 'Teleport(s);'))).length, 1, 'U2 #1: one-hop method that ignores the helper');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) == 0)', '{', '    Teleport(s);', '}'))).length, 0, 'U2 #1: site inside the guarded block');
+  assert.equal(site(helperFile(CP, [], IN('while (UfWhy(s) == 0) Teleport(s);'))).length, 0, 'U2 #1: site inside a guarded while');
+  assert.equal(site(helperFile(CP, [], IN('foreach (Sim x in all) { if (UfWhy(x) != 0) continue; Teleport(x); }'))).length, 0, 'U2 #1: early continue');
+  assert.equal(site(helperFile(CP, [], IN('bool ok = UfWhy(s) == 0 && Teleport(s);'))).length, 0, 'U2 #1: && guard in the site statement');
+  assert.equal(site(helperFile(CP, [], IN('return UfWhy(s) != 0 ? 0 : Teleport(s);'))).length, 0, 'U2 #1: ?: guard in the site statement');
+  assert.equal(site(helperFile(CP, [], IN('bool ok = UfWhy(s) == 0 && s != null;', 'Teleport(s);'))).length, 1, 'U2 #1: && value used nowhere before the site');
+  assert.equal(site(helperFile(CP, [], IN('if (UfWhy(s) != 0) return 0; Teleport(s);'))).length, 0, 'U2 #1: guard and site on one line');
+  assert.equal(site(helperFile(CP, [], IN('Teleport(s); if (UfWhy(s) != 0) return 0;'))).length, 1, 'U2 #1: guard after the site on one line');
+  // a call of a same-file method that is gated itself (UfCutRecover calling UfTeleport); one that is not gated still hits
+  const GT = ['static bool UfTeleport(Sim sim)', '{', '    if (UfWhy(sim) != 0) return false;', '    return Move(sim);', '}'];
+  assert.equal(site(helperFile(CP, [], [...GT, ...IN('if (!UfTeleport(s)) return 0;')])).length, 0, 'U2 #1: call of a gated same-file method');
+  assert.equal(site(helperFile(CP, [], ['static bool UfTeleport(Sim sim, int n) { return UfTeleport(sim); }', ...GT])).length, 0, 'U2 #1: one-line overload that forwards to a gated overload');
+  assert.equal(site(helperFile(CP, [], ['static bool UfTeleport(Sim sim, int n) { Log(n); return UfTeleport(sim); }', ...GT])).length, 1, 'U2 #1: an overload that does more than forward');
+  assert.equal(site(helperFile(CP, [], [...GT.map(x => x.replace('if (UfWhy(sim) != 0) return false;', 'UfWhy(sim);')), ...IN('if (!UfTeleport(s)) return 0;')])).length, 2, 'U2 #1: call of an ungated same-file method (and its definition)');
+  assert.equal(site(helperFile(CP, [], [...GT.map(x => x.replace('return false;', 'Log(sim);')), ...IN('if (!UfTeleport(s)) return 0;')])).length, 2, 'U2 #1: callee whose guard neither exits nor holds the act');
+  assert.equal(site(helperFile(CP, [], ['static bool UfTeleport(Sim sim) { return UfWhy(sim) == 0 && Move(sim); }', ...IN('if (!UfTeleport(s)) return 0;')])).length, 0, 'U2 #1: callee gated by a returned && guard');
+  // #2 UfWhy must reach the household line with cut false
+  const UWc = (call: string, sig = 'bool cut') => UW.replace('UfWhyBody(s, false)', call).replace('bool cut)', sig + ')');
+  const g1 = IN('if (UfWhy(s) != 0) return 0;', 'Teleport(s);');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s, true)'), [], g1)).length, 1, 'U2 #2: UfWhy passes cut true');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s, cutOn)'), [], g1)).length, 1, 'U2 #2: UfWhy passes a variable cut');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s, cut: true)'), [], g1)).length, 1, 'U2 #2: UfWhy passes cut true by name');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s, cut: false)'), [], g1)).length, 0, 'U2 #2: UfWhy passes cut false by name');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s)'), [], g1)).length, 1, 'U2 #2: cut left out with no default');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s)', 'bool cut = false'), [], g1)).length, 0, 'U2 #2: cut left out, default false');
+  assert.equal(site(helperFile(UWc('UfWhyBody(s)', 'bool cut = true'), [], g1)).length, 1, 'U2 #2: cut left out, default true');
+  // #3 any SaveWrite* but the four timing names is a save site
+  for (const t of ['SaveWriteBlock(pkg);', 'r = SaveWriteChunked(pkg, n);', 'SaveWrite(pkg);'])
+    assert.equal(run([t]).length, 1, `U2 #3: save site ${t}`);
+  // #4 interpolation holes stay code; the text and {{ }} escapes stay blank
+  for (const t of ['Log($"moved {Teleport(sim)} now");', 'Log($@"moved {Teleport(sim)} now");', 'Log(@$"moved {Teleport(sim)} now");',
+    'Log($"a {(b ? "x" : $"in {Teleport(s)}")} c");', 'Log($"{n} {{x}} {F(new[] {1}, Teleport(s))}");', 'Log($"a \\" b"); Teleport(s);'])
+    assert.equal(run([t]).length, 1, `U2 #4: teleport in an interpolation hole: ${t}`);
+  for (const t of ['Log($"no teleport {n} here");', 'Log($"{{Teleport(s)}} {n}");', 'Log($@"say ""teleport"" {n}");', "Log($\"{'{'} teleport\");"])
+    assert.equal(run([t]).length, 0, `U2 #4: teleport word in interpolated text: ${t}`);
+  assert.equal(run(['Log($"open', 'Teleport(s);'], 2).length, 1, 'U2 #4: a newline ends a plain interpolated string');
+  assert.equal(run(['Log($@"a "" {Teleport(s)} b");']).length, 1, 'U2 #4: doubled quote inside a verbatim interpolated string');
+  assert.equal(run(['Log(@$"a "" {Teleport(s)} b");']).length, 1, 'U2 #4: doubled quote inside an @$ interpolated string');
+  assert.equal(run(['Log($"open {n', 'Teleport(s);'], 2).length, 1, 'U2 #4: an unterminated hole stays code to the end of the file');
+  // #5 a switch read that answers "in scope" before the household test is a bypass (CpScope's crowdporthh shape)
+  const g5 = IN('if (UfWhy(s) != 0) return 0;', 'Teleport(s);');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { return ShortcutOn("ufhh") || IsPlayerSim(s) ? 0 : 2; }', [], g5)).length, 1, 'U2 #5: switch or-ed with the household test');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { if (ShortcutOn("ufhh")) return 0; return IsPlayerSim(s) ? 2 : 0; }', [], g5)).length, 1, 'U2 #5: switch early return before the household test');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { if (Instantiator.kUfHh) return 0; return IsPlayerSim(s) ? 2 : 0; }', [], g5)).length, 1, 'U2 #5: Instantiator switch before the household test');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { return IsPlayerSim(s) && !ShortcutOn("ufhh") ? 2 : 0; }', [], g5)).length, 1, 'U2 #5: switch in the household test statement');
+  assert.equal(site(helperFile('static int UfWhy(Sim s) { if (IsPlayerSim(s)) return 2; return ShortcutOn("x") ? 1 : 0; }', [], g5)).length, 0, 'U2 #5: switch read after the household test');
+  assert.equal(site(helperFile(UWc('ShortcutOn("ufhh") ? 0 : UfWhyBody(s, false)'), [], g5)).length, 1, 'U2 #5: switch in the helper before its one-hop callee');
+  assert.equal(site(helperFile(UW.replace('if (!cut', 'if (ShortcutOn("x")) return 0;\n    if (!cut'), [], g5)).length, 1, 'U2 #5: switch in the callee before the household test');
+  assert.equal(site(helperFile('static bool CpScope(Sim s) { return ShortcutOn("crowdporthh") || !IsPlayerSim(s); }', [], IN('if (!CpScope(s)) return 0;', 'Teleport(s);'))).length, 1, 'U2 #5: CpScope (crowdporthh shape) does not exempt');
+  assert.ok(!('CpScope' in SCOPE_HELPERS), 'U2 #5: CpScope stays off the list while its switch skips the household test');
   // the real tree: every listed helper still holds the exemption in its own file (a stale list entry fails here)
   for (const [h, f] of Object.entries(SCOPE_HELPERS)) {
     const code = blankCode(readFileSync(join(root, f), 'utf8')).split('\n');
