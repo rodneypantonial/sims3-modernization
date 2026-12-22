@@ -13,3 +13,11 @@ Open:
 3. repros.json `far-take-teen-elder-sv`, the "after" farcensus step: take count `fte takes=(?:[0-9]*[1-9][0-9]*/[0-9]+|[0-9]+/[0-9]*[1-9][0-9]*)` (today it accepts 0/0), with a regexCases entry that has 0/0 in noMatch.
 4. Queue `far-take-teen-elder-rerun3-1221.json` from rerun2: new package and pin, logRequire `settings on: ... kCloudedRecloudRouteWait` and `far census .* routewait=\d+/\d+/\d+ eligible-teen=`, with regexCases. The lot-limit never-log check stays. A mods/ change means no gateWaived. Dry run.
 5. Slot script `ftrw-all.cjs` modelled on epslice2-all.cjs, naming bcfix, epslice2, seasonfu, impcp, shrgt; `slots-graph-1222.cjs` with no cycle; start detached, last in line.
+
+## Update 2026-12-22 (second agent, head after 3c7fced32)
+
+- Port review (by eye, not compiled): `mods/ts3fixes/src` matches ff98500bf. Two pieces were missing and are added: `cloudedrecloudroutewait` in the ts3agent patch names (PatchHandlers.cs, so the agent package needs a rebuild too) and the exempt entry in fix-repro-check.ts (passes). sites.json entries of 41e2d6f97 are cancel-first only.
+- repros.json `far-take-teen-elder-sv` "after" farcensus rejects takes=0/0 (open item 3 done).
+- registry.md next free is 9671+. `registry.ts check`: same output as base 55e14c47b, exit 1 on both.
+- Selftests `recloud`, `recloudtrigger`, `frozenpageout`: run started by the second agent, results not read yet (rerun them if no result is recorded below).
+- Left: the three selftest results, route-wait mutants, EA builds (ts3fixes + agent), queue rerun3 + dry run, slot script.
