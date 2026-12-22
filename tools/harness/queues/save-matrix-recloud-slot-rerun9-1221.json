@@ -1,14 +1,14 @@
 {
   "note": "save-matrix-recloud-slot-rerun9-1221 (lane savematrix-slot4-1220): rerun8 HOLLOW kept1 0: a must-load page-in flushed the round-1 owner job at the tail of CbStep (RcSliceFlush after Cb2FeedStep), so no competitor could take the slot before EvrStep read. Build savematrix-slot4-1221b adds the test-only race hold (Fixes.sEvrRaceTest, off by default, set ON by the repro for both rounds): the owner read waits up to 10 s until another job has the slot; slice-flush / feed-wait diag lines under the same flag.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
   "gateBranch": "bugfix/savematrix-slot4-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.373-cfold1222d ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -474,9 +474,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 10 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -497,7 +497,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x6C11001ADE9027C0 (out|stays in: (recloud: recloud refused lot=0x6C11001ADE9027C0: |(recloud: )?REFUSED frozen lot cancelled))": 1,

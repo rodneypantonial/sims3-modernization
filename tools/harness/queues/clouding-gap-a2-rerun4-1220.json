@@ -1,14 +1,14 @@
 {
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
   "edition": "ea",
   "rewind": "off",
   "independentJobs": true,
   "note": "Rerun 4 of clouding-gap-a2-1219: gapa2-holidaylights + gapa2-protestpage. clouded-timed-lights now begins a normal re-cloud job for lights-out and retries another lot on a household cancel. Lane gapa2-protest-lights4-1220 (pin restored, lights until regex fixed). Correctness only.",
   "gateBranch": "bugfix/gapa2-protest-lights4-1220",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.373-cfold1222d ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1358,9 +1358,9 @@
     {
       "id": "gapa2-holidaylights",
       "note": "[forced repro] kCloudedHolidayLights: light a loaded NPC home, force its re-cloud, page in, lights kept. HOLLOW (repro hollow steps): no loaded NPC home, re-cloud refused or unfinished, recloud-in asked 0. FAIL: recorded=0, the out / in lines of the lit lot (log_match step) or lights-read engine=0.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1418,7 +1418,7 @@
       },
       "timeoutMin": 75,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
         "cloudedborn: gapa2: lights-set ok lot=0x[0-9A-F]{16} recorded=1": 1,
         "cloudedborn: holidaylights out lot=0x[0-9A-F]{16} engine=1 recorded=1": 1,
@@ -1428,9 +1428,9 @@
     {
       "id": "gapa2-protestpage",
       "note": "[forced repro] kCloudedProtestPage: EA protest on a born park or City Hall lot, EA alarm runs StartImprovedProtest.Run, hook pages the lot in. HOLLOW (repro hollow steps): no protest planned, the lot left born before the start, or no 6163 move in the poll window ([guess] a hook miss reads the same). FAIL: the paged=1 line is not for the protest lot.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1488,7 +1488,7 @@
       },
       "timeoutMin": 75,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
         "cloudedborn: gapa2: protest created=1 lot=0x[0-9A-F]{16} ": 1,
         "cloudedborn: gapa2: protest-poll lot=0x[0-9A-F]{16} 6163delta=[1-9]": 1,

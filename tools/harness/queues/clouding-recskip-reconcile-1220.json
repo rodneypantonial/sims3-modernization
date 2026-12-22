@@ -1,13 +1,13 @@
 {
   "note": "recskip reconcile (1220): the records the picker drops with a skipped parent are reconciled (orphans paged in), one refusal for all short lots at the save, 2048 lot cap. Design docs/handoff/clouding-save-root-cause-1220.md 6.1, handoff docs/handoff/recskip-reconcile-1220.md. Steam 1.67, Apex pair. Arms: smoke, pickold (old picker must show orphans and still save whole), fixed (no orphan, no short), playdel (a play delete stays deleted). Never chain.ts stop.",
-  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
   "gateBranch": "feature/recskip-reconcile-1220",
   "edition": "steam",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.373-cfold1222d ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -1676,9 +1676,9 @@
     {
       "id": "recskip-rec-smoke",
       "note": "[repro] smoke: repro clouded-recskip-sv-smoke",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1696,7 +1696,7 @@
         "repro": "clouded-recskip-sv-smoke"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
@@ -1767,9 +1767,9 @@
     {
       "id": "recskip-rec-pickold",
       "note": "[repro] pickold: repro clouded-recskip-sv-pickold",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1787,7 +1787,7 @@
         "repro": "clouded-recskip-sv-pickold"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
@@ -1862,9 +1862,9 @@
     {
       "id": "recskip-rec-fixed",
       "note": "[repro] fixed: repro clouded-recskip-sv-fixed",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1882,7 +1882,7 @@
         "repro": "clouded-recskip-sv-fixed"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
@@ -1957,9 +1957,9 @@
     {
       "id": "recskip-rec-playdel",
       "note": "[repro] playdel: repro clouded-recskip-sv-playdel",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1977,7 +1977,7 @@
         "repro": "clouded-recskip-sv-playdel"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
         "^OK   clouded: born version 1 Born=1 ": 1,
         "^OK   clouded: (record skip|born keep objects) \\(create 0x939B60 at 0xC71067 gated\\): 1 call sites": 1,
@@ -2049,9 +2049,9 @@
     {
       "id": "sv-savematrix-recskip-rec",
       "note": "[est 45 to 60 min] Full save matrix, release mode (RecordSkip stays OFF, the shipped default): the save path files changed (RsSaveCheck in the write delegate); proves a default-off build saves as before. Pass: every case, 0 crashes, 0 script errors.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],

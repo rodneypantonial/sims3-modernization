@@ -1,14 +1,14 @@
 {
   "note": "save-matrix-recloud-slot-rerun4-1220 (lane savematrix-slot3-1220): rerun of the 2 HOLLOW jobs of save-matrix-recloud-slot-rerun3-1219. Pins as rerun3 (no mod change, same packages). Repro/harness fixes: travel recloud_free asks a single-lot route=near (retry) blocker again each second until maxS (rerun3: Agnes Crumplebottom GoHereWithSituation on no lot after vacate_home, situation_clear refused unknown scope at 9 s); ep-venue page_files mark moved to just before the quit (rerun3: mark ran paused right after Play, 0 pages).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.cfold1221b-steam167",
+  "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
   "gateBranch": "bugfix/savematrix-slot3-1220",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.373-cfold1222d ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.373-cfold1222d 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -456,9 +456,9 @@
     {
       "id": "sv-travel-in-recloud-slot",
       "note": "[est 22 min] Travel save in the middle of a re-cloud drop: the home world file holds the whole lot.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -479,7 +479,7 @@
         "repro": "clouded-travel-during-pageout-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "recloud: sliced lot=0x6C11001CBF267060 .* flushed-by=(travel|save)\\b": 1,
@@ -537,9 +537,9 @@
     {
       "id": "sv-save-epvenue-pending-slot",
       "note": "[est 20 min] Save while the new-game EP venue lot waits for its re-cloud: whole in the save, re-clouded after it, whole after a reload without our page files. HOLLOW when the re-cloud was not pending at the save.",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.cfold1221b-steam167",
+      "asi": "game-copy/ts3native.asi.cfold1222f-steam167",
+      "iniBase": "game-copy/ts3native.ini.cfold1222f-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.cfold1222f-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -560,7 +560,7 @@
         "repro": "clouded-epvenue-save-pending-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1,
+        "^ts3native 0\\.36\\.373-cfold1222d ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
         "cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 (out|stays in: (recloud: recloud refused lot=0x7D6F001A00D62480: |(recloud: )?REFUSED frozen lot cancelled))": 1,
