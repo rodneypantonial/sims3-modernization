@@ -128,7 +128,7 @@ namespace Ts3Fixes
         static List<ulong> DsHouseholdSave(bool make, ref string names)
         {
             Household act = Household.ActiveHousehold;
-            bool hb = HhbOn();   // with it, unknown scope is household too, so no active household is no reason to leave
+            bool hb = HhbOn();   // with it the pass runs with no active household too, but DsPlayer then takes only a Sim without a household: SaveMake tries the others
             if (act == null && !hb) return new List<ulong>();
             Dictionary<ulong, DsRec> recs = new Dictionary<ulong, DsRec>(sDs);   // a copy: the make ends the claim
             if (hb)
