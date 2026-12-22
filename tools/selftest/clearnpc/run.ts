@@ -11,6 +11,9 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 // the wiring
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
 const sb = src('CloudedSaveBarrier.cs'), ds = src('DesimSave.cs'), cn = src('ClearNpc.cs'), hr = src('HeldRefs.cs'), ph = src('PlayedHouseholds.cs');
+const repair = ds.slice(ds.indexOf('static bool DsRepair('), ds.indexOf('static void DsCareer('));
+// every text is there exactly once, each after the one before
+const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split(p).length === 2 && (i === 0 || t.indexOf(p) > t.indexOf(parts[i - 1])));
 const shape: [string, boolean][] = [
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
@@ -40,7 +43,7 @@ const shape: [string, boolean][] = [
   ['a relationship without the other Sim blocks the clear', /foreach \(Relationship rel in Relationship\.GetRelationships\(d\)\)\s*if \(rel != null && rel\.GetOtherSimDescription\(d\) == null\) return "relationship without a Sim";/.test(cn)],
   ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null, true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear;')],
   ['the repair only after the normal tries, behind its switch', ds.includes('if (attempt == 2 && DsRepair(d, at, haveAt)) return true;') && ds.includes('if (!Instantiator.kRepairLostSim) return false;') && src('Instantiator.cs').includes('public static bool kRepairLostSim = false;')],
-  ['a destroyed body is cleaned up before the build and cut off after it', ds.indexOf('before.Dispose();') > 0 && ds.indexOf('before.Dispose();') < ds.indexOf('d.CreatedSim = null;\n') + ds.indexOf('d.CreatedSim = null;') && ds.includes('if (ok && stale) DsCutDescription(before);')],
+  ['a destroyed body is cleaned up before the build and cut off after it', inOrder(repair, 'before.Dispose();', 'd.CreatedSim = null;', 'd.Instantiate(at);', 'd.Instantiate(at, key);', 'if (ok && stale) DsCutDescription(before);')],
   ['a repair spot is never on a clouded lot', ds.includes('if (lot == null || CbOut(lot)) return false;') && ds.includes('if (CbOut(LotManager.GetLotAtPoint(at))) return false;')],
   ['the save stamp: another clock must get a no, and an unsent line counts as a yes', ph.includes('bool other = !now || !DiagLine("played: sealis " + (SimClock.CurrentTicks + 1)) || DiagSend(6, 0);') && ph.includes('ClearNpcCore.Stamped(now, other)')],
   ['a travel world is told apart from a new town', ph.includes('ClearNpcCore.Complete(mark, GameStates.IsNewGame, GameStates.IsTravelling, ')],
