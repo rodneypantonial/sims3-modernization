@@ -262,6 +262,29 @@ Design notes for the build:
   - UdFade has six call sites (UnloadDesim 2, CloudedFrozenPageOut, CloudedHousehold, CloudedIdentityUrn, CloudedRecloud); desimrefs/run.ts pins that count, and unloaddesim/run.ts pins the `w.Fade = true; UdFade(s);` line and the car order.
 - R3 is real [read]. UdReinstateLaterTick has no catch per entry, and its caller clears sUdRsLater on a throw. DrTick (DrOn) already does it right: catch per entry, "one bad entry never stops the others". Do the same: catch inside the loop, log, keep the entry for the next pass, bounded by kRetMaxTries per id, and remove the Clear() at the caller. UdRsMake can clear the list (world quit), so re-check the index after it.
 
+### R2 and R3: second check (2026-12-22), still NOT coded (token limit again)
+
+No code changed and no test run. [read] = read in our source or EA's decompiled code; nothing was run in game.
+
+R2, EA's side:
+- [read] GameObject.FadeOut(false, true) does two things: SetOpacity(0), then AlarmManager.Global.AddAlarm(1 sim-minute, AlwaysPersisted, owner = the Sim) as its last statement. A throw in SetObjectToReset or SetOpacity therefore leaves no alarm. A throw inside AddAlarm is not ruled out: the body of AlarmManager.InternalAddAlarm (line 302) was NOT read. Read it first.
+- [read] AlarmManager.Simulate removes a one-shot alarm BEFORE it calls the callback. If Sim.Destroy throws (it does a lot before base.Destroy), nothing tries again: the Sim stays alive with no alarm, and the Fade walker waits until the world reset. This is the case the ceiling is for.
+- [read] AlarmManager.OnDispose(sim) clears ALL alarms of that Sim. It suits a Sim that we destroy, not one that stays alive. The undo must end only the alarm named "Fade Out Callback" of that owner; CloudedAlarmCarry.cs:61 and BuffSharedState.cs:61 already reach mGameObjectIndex and mTimers by reflection.
+
+R2, additions to the design above:
+- The undo also has to put the opacity back (SetOpacity(0) may have run): EA's FadeIn.
+- DsBuilt cannot end the claim: it returns early while CreatedSim is r.Old. Remove the id from sDs and call DrBuilt, or the count removed = back + other + gone no longer adds up.
+- StashBook.Back removes the record first, so a throw halfway forgets the rest (the items stay in the family inventory).
+- UdFade returns nothing and also returns early for a household Sim or a destroyed one, while UdStart sets w.Fade in every case. A bool result lets UdStart add a walker only for a fade that runs; the regex pins in unloaddesim/run.ts (the two "D7" / "area held" lines) then move.
+- Of the six call sites only UdStart leaves a Fade walker. The urn ghost has its own ceiling (CiGhostStep, 2 * kCiGhostCeilingS) but drops the wait without an undo; the frozen page-out, the re-cloud route and the household car drop have no ceiling, and the first two remember the Sim in sRcRouteFaded. A ceiling kept by UdFade itself (the claims with a live r.Old) would cover all of them; one in the walker alone does not.
+- DhScrub's cleared references are not remembered, so they cannot be given back, like the beds.
+
+R3:
+- [read] UdRsDecide and UdRsInstantiate already catch. What can still throw in the loop: LotId, EntryPoint, FrbWaits, the pipeline tests, and the log line in UdRsMake.
+- The entry is removed BEFORE UdRsMake: with a catch per entry it must be put back, or a throw there still loses that resident.
+- DrFail(d, us, why) in DesimReturn.cs already counts tries per id, sets the next try 10 s later, logs, and answers kRetDrop after kRetMaxTries; DrReset clears it per world. Reuse it; UdReinstateLaterTick then has to skip an entry until its sDrDue time, or the three tries are gone in three seconds.
+- Tests: the loop is game-side, so today only a source pin can cover it. A small pure rule in UnloadDesimCore would give real cases.
+
 Merged 2026-12-22: bugfix/fold-safetycopy-1222 @825b0c360b (S1 + A2). Only this file conflicted; CloudedSaveBarrier.cs was not touched by either side's conflict. Checks on the merge: selftests unloaddesim, saveguard, savebarrier, directsave and deadrefs, native selftest-only, ts3fixes package compile, hook-sites --check, all green. No full selftest, gate or game run.
 
 A1, S2, S1 and A2 are done (2026-12-22). Next, by a fresh agent: R2 + R3, then the two rules above (one commit each), then S3, R1, A3-A5, N1 and the minors.
