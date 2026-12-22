@@ -33,10 +33,10 @@ static string pack(const string& s) {  // RefPack, literals plus one short back 
     }
     lit(s.size()); o += (char)(0xFC + (s.size() - i)); o.append(s, i, string::npos); return o;
 }
-struct R { unsigned t, g; unsigned long long i; string b; bool z; };
+struct R { unsigned t, g; unsigned long long i; string b; bool z; string packed = ""; };  // packed: these packed bytes stand for b
 static string package(const std::vector<R>& rs) {
     string f(96, 0), ix = u32s(0); memcpy(&f[0], "DBPF\2", 5);
-    for (auto& r : rs) { string d = r.z ? pack(r.b) : r.b; ix += u32s(r.t) + u32s(r.g) + u32s((unsigned)(r.i >> 32)) + u32s((unsigned)r.i) + u32s((unsigned)f.size()) + u32s((unsigned)d.size() | 0x80000000) + u32s((unsigned)r.b.size()) + u32s(r.z ? 0x1FFFF : 0x10000); f += d; }
+    for (auto& r : rs) { string d = r.z ? (r.packed.empty() ? pack(r.b) : r.packed) : r.b; ix += u32s(r.t) + u32s(r.g) + u32s((unsigned)(r.i >> 32)) + u32s((unsigned)r.i) + u32s((unsigned)f.size()) + u32s((unsigned)d.size() | 0x80000000) + u32s((unsigned)r.b.size()) + u32s(r.z ? 0x1FFFF : 0x10000); f += d; }
     unsigned w[3] = {(unsigned)rs.size(), (unsigned)ix.size(), (unsigned)f.size()}; memcpy(&f[36], w, 4); memcpy(&f[44], w + 1, 4); f[60] = 3; memcpy(&f[64], w + 2, 4); return f + ix;
 }
 static string cls(const string& n, const string& codes, bool listed = true) { string s = string(1, 0) + (char)n.size() + n; s += listed ? (char)codes.size() : (char)127; for (char c : codes) s += string("\1f") + c; return s; }
@@ -47,7 +47,8 @@ static string objs(const std::vector<string>& recs, const std::vector<string>& c
     return h + o.substr(28) + off + ct + kt;
 }
 static string obj(unsigned c, const string& b) { return "\x10" + u32s(c) + b; }
-// a lot object: kind 0 = script part naming `name`, record v, task entry st; 1 = no script part; 2 = empty script part (-1, -1)
+// a lot object: kind 0 = script part naming `name`, record v, task entry st; 1 = no script part; 2 = empty script part (-1, -1);
+// 3 = a script part in its head but none in its bytes
 struct LO { unsigned long long id; string name; unsigned v, st; int kind; };
 static string lotObj(const LO& x) {
     string b = u64s(x.id) + u32s(10) + u32s(2) + u32s(0x54CB7EBB) + u32s(x.kind == 1 ? 0x2954E734 : 0x23177498) + string("\1\0\2\0\3\0", 6) + "\x01\x02\x03";
@@ -55,18 +56,19 @@ static string lotObj(const LO& x) {
     if (x.kind == 2) b += u32s(6) + u32s(0) + '\1' + u32s(0xFFFFFFFF) + u32s(0xFFFFFFFF);
     return b + "\x09\x09\x09\x09";
 }
-static string lotRec(int group, const std::vector<LO>& os) {  // the real layout, docs/handoff/save-merge-core-1211.md
+static string lotRec(int group, const std::vector<LO>& os, const string& shared = "zz") {  // the real layout, docs/handoff/save-merge-core-1211.md
     string b; for (auto& x : os) b += lotObj(x);
     return u32s(20) + u32s(1) + u32s(0x1234) + u32s(1) + string(12, '\x0B') + u32s(0) + string(16, '\xEE') + u32s(0) + u32s(0) + u32s(group) + u32s((unsigned)b.size() + 4) + u32s((unsigned)os.size()) + b +
-        string("\1\1\1\0", 4) + u32s(0x77) + u32s(2) + "zz";
+        string("\1\1\1\0", 4) + u32s(0x77) + u32s((unsigned)shared.size()) + shared;
 }
 static string tasks(const std::vector<unsigned>& e) { string s = u32s(257) + u32s((unsigned)e.size()) + u32s(20) + u32s(0) + u32s(20 + 4 * (unsigned)e.size()); for (unsigned x : e) s += u32s(x); return s; }
-static string keyTable(int n) { string s("\3\0\0", 3); s += u32s(n); for (int i = 0; i < n; i++) s += u32s(i + 1) + u32s(0) + u32s(7) + u32s(8) + (char)i + (char)0; return s + u32s(0); }
+static string keyTable(int n, unsigned salt = 0) { string s("\3\0\0", 3); s += u32s(n); for (int i = 0; i < n; i++) s += u32s(i + 1 + salt) + u32s(0) + u32s(7) + u32s(8) + (char)i + (char)0; return s + u32s(0); }
 static const unsigned O = 0x06B981ED, L = 0x4D1A5589, K = 0x05ED1226, KG = 0xF0B54D; static const unsigned long long A1 = 0x1100000001ull, A2 = 0x1100000002ull;
 static const char FOO[] = {1, 25, 9, 0}; static string key(char c) { return string(16, c); }
 
 struct Opt { unsigned long long dupId = 0; string pageClass = "Test.Bar", word = "npc", extra; const char* fooFields = FOO; bool noMap = false, twice = false, big = false, saveFull = false; unsigned stack = 2, native = 0xFFFFFFFF;
-    unsigned records = 0, pageObjs = 0, saveObjs = 0; };  // records: filler records of the save (0 = 70, or 200,000 when big); objects without a script added to page 0's lot and to the save's lot 77 (then packed)
+    unsigned records = 0, pageObjs = 0, saveObjs = 0;
+    int badOffs = 0; bool shortTail = false, saveLotFull = false, keysDiffer = false, noPart = false, twinFoo = false, badCount77 = false, badCountPage = false, wrongClass = false; };  // badOffs: 1 records out of order, 2 a record inside the header, 3 a record at the table; shortTail: lot 77 packed, its last 100 bytes missing  // records: filler records of the save (0 = 70, or 200,000 when big); objects without a script added to page 0's lot and to the save's lot 77 (then packed)
 static wstring job() { return dir + L"job.txt"; } static wstring work() { return dir + L"work.nhd"; } static wstring merged() { return dir + L"work.nhd.merge"; }
 static string narrow(const wstring& w) { char b[2048]; WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, 2048, 0, 0); return b; }
 static string foo(unsigned c, unsigned ref, unsigned k) { return obj(c, u32s(ref) + u32s(k) + u32s(0x55555555)); }
@@ -78,8 +80,17 @@ static void fixture(const Opt& o) {
     std::vector<LO> lot77 = {{0x900, "Test.Foo", 0, 0, 0}}; for (unsigned i = 0; i < o.saveObjs; i++) lot77.push_back({0x20000000ull + i, "", 0, 0, 1});
     for (int i = 0; i < 70; i++) bc.push_back(cls("Pad.C" + std::to_string(i), string("\x09")));
     recs.push_back(obj((unsigned)bc.size(), tasks({0x30, o.saveFull ? 0x30u : 0xFFFFFFFF, o.saveFull ? 0x30u : 0xFFFFFFFF}))); bc.push_back(cls("ScriptCore.TaskStateCollection", "", false));
-    save(work(), package({{0x1234, 5, 6, "kept bytes", false}, {0x1234, 5, 7, string(5000, 'z') + "q", true}, {O, 0, 9, objs(recs, bc, bk), true},
-        {L, 0, A1, lotRec(1, {}), false}, {K, KG, A1, keyTable(1), false}, {L, 0, A2, lotRec(2, {}), true}, {L, 0, 0x77, lotRec(0, lot77), o.saveObjs > 0}}));
+    string so = objs(recs, bc, bk), l77 = lotRec(0, lot77, o.shortTail ? string(300, 'z') : "zz"), p77;
+    if (o.badOffs) {  // the save's record offset table
+        unsigned at; memcpy(&at, &so[20], 4);
+        if (o.badOffs == 1) { string t = so.substr(at + 4, 4); so.replace(at + 4, 4, so, at + 8, 4); so.replace(at + 8, 4, t); }
+        if (o.badOffs == 2) so.replace(at, 4, u32s(20));
+        if (o.badOffs == 3) so.replace(at + 4 * (unsigned)(recs.size() - 1), 4, u32s(at));
+    }
+    if (o.badCount77) l77[64]++;  // its object count
+    if (o.shortTail) { p77 = pack(l77.substr(0, l77.size() - 100)); p77[2] = (char)(l77.size() >> 16); p77[3] = (char)(l77.size() >> 8); p77[4] = (char)l77.size(); }
+    save(work(), package({{0x1234, 5, 6, "kept bytes", false}, {0x1234, 5, 7, string(5000, 'z') + "q", true}, {O, 0, 9, so, true},
+        {L, 0, A1, lotRec(1, o.saveLotFull ? std::vector<LO>{{0xE00, "", 0, 0, 1}} : std::vector<LO>{}), false}, {K, KG, A1, keyTable(1, o.keysDiffer ? 100 : 0), false}, {L, 0, A2, lotRec(2, {}), true}, {L, 0, 0x77, l77, o.saveObjs > 0 || o.shortTail, p77}}));
     for (int p = 0; p < 2; p++) {
         // classes: token, Foo (the save has it as 1), a new one, an enum whose new number needs two bytes, a map, a driver handle
         string en = cls("Test.Kind", ""), map = string("\x21\0\x27", 3) + string("System.Collections.Generic.Dictionary`2").substr(0) + string("\0\x0c", 2) + "System.Int32" + string("\0\x09", 2) + "Test.Kind"; map += (char)127;
@@ -88,10 +99,13 @@ static void fixture(const Opt& o) {
         string bar = obj(3, u32s(2) + (char)inner.size() + inner + string("\x04\x09", 2) + u32s(3) + string("\x07\x03", 2) + u32s(7) + u32s(1) + u32s(0) + u32s(0));  // ref to the token, shared object, enum, two types, a method
         string dic = obj(5, string("\2", 1) + u32s(11) + string("\x04\x09", 2) + u32s(1) + u32s(12) + string("\x04\x09", 2) + u32s(2));
         std::vector<string> pr = {bar, token, foo(2, 2, 0), dic, obj(6, u32s(1) + u32s(o.native)), obj(7, "\2hi"), "\x18" + u32s(0), obj(0, tasks({0xFFFFFFFF, 0x40, 0xFFFFFFFF}))}, pk = {key('b')};
+        if (o.twinFoo) pr.push_back(foo(2, 2, 0));  // record 8: a second Foo, for a second Foo object
         pr[0].replace(pr[0].size() - 16, 4, u32s(7));
-        std::vector<LO> lo = {{o.dupId ? o.dupId : 0xA00u + p, o.pageClass, 0, 0, 0}, {0xB00u + p, "Test.Foo", 2, o.stack, 0}, {0xC00u + p, "", 0, 0, 1}, {0xD00u + p, "", 0, 0, 2}};
+        std::vector<LO> lo = {{o.dupId ? o.dupId : 0xA00u + p, o.pageClass, 0, 0, 0}, {0xB00u + p, o.wrongClass ? "Test.Bar" : "Test.Foo", 2, o.stack, 0}, {0xC00u + p, "", 0, 0, 1}, {0xD00u + p, "", 0, 0, 2}};
+        if (o.noPart) lo.push_back({0xF00u + p, "", 0, 0, 3});
+        if (o.twinFoo) lo.push_back({0xB10u + p, "Test.Foo", 8, 0xFFFFFFFF, 0});
         for (unsigned i = 0; !p && i < o.pageObjs; i++) lo.push_back({0x10000000ull + i, "", 0, 0, 1});
-        string lr = lotRec(0, lo);
+        string lr = lotRec(0, lo); if (o.badCountPage && !p) lr[64]++;  // its object count
         save(dir + L"page" + std::to_wstring(p), package({{O, 0, 1, objs(pr, pc, pk), p == 1}, {L, 0, p ? A2 : A1, lr, false}, {K, KG, p ? A2 : A1, keyTable(2), false}}));
     }
     auto lot = [&](int p) { char b[64]; sprintf_s(b, "lot %llX ", p ? A2 : A1); return string(b) + (p ? "npc" : o.word) + " " + narrow(dir) + "page" + (char)('0' + p) + "\r\n" + (o.noMap ? "" : "map 1 3\n"); };
@@ -129,6 +143,9 @@ int wmain(int n, wchar_t** a) {
     auto script = [&](unsigned long long id) { size_t x = good.find(u32s(6), good.find(u64s(id) + u32s(10)) + 30); unsigned k; memcpy(&k, &good[x + 4], 4); return x + 9 + k; };
     string cut = good; cut.replace(script(0xA00), 4, u32s(3)); save(merged(), cut); CHECK(SaveMergeVerify(job().c_str()), "verifier: an object on a record of the save");
     cut = good; cut.replace(script(0xA00), 4, good, script(0xB00), 4); save(merged(), cut); CHECK(SaveMergeVerify(job().c_str()), "verifier: two objects on one script");
+    auto partAt = [](const string& f, unsigned long long id) { size_t x = f.find(u32s(6), f.find(u64s(id) + u32s(10)) + 30); unsigned k; memcpy(&k, &f[x + 4], 4); return x + 9 + k; };
+    cut = good; cut.replace(script(0xB00) + 4, 4, u32s(0)); save(merged(), cut); CHECK(SaveMergeVerify(job().c_str()), "verifier: a task entry that is not free in the save");
+    { string p0 = read(dir + L"page0"), sl = p0; sl.replace(partAt(p0, 0xB00) + 4, 4, u32s(1)); save(dir + L"page0", sl); save(merged(), good); CHECK(SaveMergeVerify(job().c_str()), "verifier: the page's object sleeps"); save(dir + L"page0", p0); }
     string pg = read(dir + L"page1");
     DeleteFileW(merged().c_str()); for (size_t k = 0; k < w.size(); k += 41) { save(work(), w.substr(0, k)); CHECK(run() != SM_OK && gone(), "truncated save"); } save(work(), w);
     for (size_t k = 0; k < pg.size(); k += 23) { save(dir + L"page1", pg.substr(0, k)); CHECK(run() != SM_OK && gone(), "truncated page"); } save(dir + L"page1", pg);
@@ -146,6 +163,14 @@ int wmain(int n, wchar_t** a) {
     o = d; o.saveFull = true; refuse(o, "save task list full", "no free entry"); o = d; o.native = 4; refuse(o, "native handle", "live native");
     o = d; o.extra = "map 0 3\n"; refuse(o, "map of a record", "not a token"); o.extra = "map 1 99999\n"; refuse(o, "map out of range", "save record"); o.extra = "what\n"; refuse(o, "bad line", "bad line");
     o = d; o.fooFields = "\1\1\11"; refuse(o, "other fields", "other fields");
+    for (int b = 1; b <= 3; b++) { o = d; o.badOffs = b; refuse(o, "save record table", "record table"); }
+    o = d; o.shortTail = true; refuse(o, "a packed lot record of the save that ends early", "packed data length");
+    o = d; o.saveLotFull = true; refuse(o, "lot not empty in the save", "not empty"); o = d; o.keysDiffer = true; refuse(o, "key tables disagree", "disagree");
+    o = d; o.noPart = true; refuse(o, "script part named in the head, none in the bytes", "script parts");
+    o = d; o.badCount77 = true; refuse(o, "object count of a lot of the save", "lot object count");
+    o = d; o.badCountPage = true; refuse(o, "object count of a page lot", "objects of"); o = d; o.wrongClass = true; refuse(o, "script part names another class", "another class");
+    o = d; o.twinFoo = true; fixture(o); CHECK(run() == SM_OK, "two Foo objects");
+    { string g2 = read(merged()), c2 = g2; c2.replace(partAt(g2, 0xB10), 4, g2, partAt(g2, 0xB00), 4); save(merged(), c2); CHECK(SaveMergeVerify(job().c_str()), "verifier: two objects of one class on one script"); }
     for (const char* c : {"Sims3.Gameplay.CAS.Household", "Sims3.Gameplay.CAS.SimDescription", "Sims3.Gameplay.Actors.Sim"}) { o = d; o.pageClass = c; refuse(o, c, "page holds"); }
     o = d; o.big = true; fixture(o); CHECK(run() == SM_OK, "200,000 records");
     PROCESS_MEMORY_COUNTERS m; GetProcessMemoryInfo(GetCurrentProcess(), &m, sizeof m);

@@ -18,6 +18,26 @@
 #include <stdlib.h>
 #include <string.h>
 #include "savemerge.h"
+// Mutants (tools/harness/run-mutants.ts, check: bash native/savemerge/build.sh quick); each must make a test FAIL:
+// mutant: ["record order unchecked", "(ri && a <= prev)", "(false)"]
+// mutant: ["record inside the header accepted", "if (a < 28 || (ri && a <= prev))", "if ((ri && a <= prev))"]
+// mutant: ["last record past the tables", "(B.n && t.prev >= B.off)", "(false)"]
+// mutant: ["spill not read back", "spillRead(at, sb, k); put(sb, k);", "put(sb, k);"]
+// mutant: ["spill window never moves", "if (i - spFirst >= spCount)", "if (!spCount)"]
+// mutant: ["spill stays in the folder", "FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE", "FILE_ATTRIBUTE_TEMPORARY"]
+// mutant: ["cap raised to 16 MB", "ARENA = 8u << 20", "ARENA = 16u << 20"]
+// mutant: ["full task list accepted", "if (saveFree < 0) REFUSE", "if (false) REFUSE"]
+// mutant: ["sleeping task accepted", "if (!pt || !taskFree(pt, ptn, st))", "if (!pt || !taskFree(pt, ptn, 0))"]
+// mutant: ["script part of another class accepted", "if (!c || c->nmN != s.nmN || memcmp(c->nm, s.nm, s.nmN))", "if (!c)"]
+// mutant: ["object count unchecked", "if (k != L.count || (k && at[0] != L.objs))", "if (false)"]
+// mutant: ["two script parts accepted", "if (hits != (has ? 1u : 0u))", "if (hits > 1)"]
+// mutant: ["lot not empty in the save accepted", "if (Y.count || Y.end != Y.objs ||", "if ("]
+// mutant: ["live native handle kept", "if (i32() != 0xFFFFFFFF && !dry) REFUSE", "if (false) REFUSE"]
+// mutant: ["unmapped record kept", "if (x < 0) REFUSE(\"a record of the page points", "if (false) REFUSE(\"a record of the page points"]
+// mutant: ["key tables disagree accepted", "if (!ok) REFUSE(\"key tables of lot", "if (false) REFUSE(\"key tables of lot"]
+// mutant: ["no verify after the write", "if (code == SM_OK) if (const char* bad = SaveMergeVerify(job))", "if (false) if (const char* bad = SaveMergeVerify(job))"]
+// mutant: ["household lot read as a bad line", "else if (!strncmp(s, \"lot \", 4)) REFUSE(\"job: only npc lots are ever merged\");", ""]
+// mutant: ["Sim or household record merged", "for (auto s : NEVER) if (g(s)) REFUSE", "for (auto s : NEVER) if (g(s) && false) REFUSE"]
 
 namespace {
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned u32; typedef unsigned long long u64;

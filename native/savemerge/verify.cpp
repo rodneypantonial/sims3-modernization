@@ -37,6 +37,18 @@ template <size_t N> int strncpy_s(char (&d)[N], const char* s, size_t) { snprint
 #endif
 
 namespace {
+// Mutants (tools/harness/run-mutants.ts, check: bash native/savemerge/build.sh quick); each must make a test FAIL:
+// mutant: ["lot bytes not compared", "|| r[i] == q[i]) continue;", "|| true) continue;"]
+// mutant: ["skip list stuck", "while (k < skip.size() && skip[k] + 4 <= i) k++;", "while (false) k++;"]
+// mutant: ["group field compared as bytes", "skip.push_back(o.group);", ""]
+// mutant: ["object ids not collected", "if (ids) ids->push_back(r.u8(q));", "if (false) ids->push_back(r.u8(q));"]
+// mutant: ["packed tail unchecked", "if (r.packed) while (!done) step();", "if (false) while (!done) step();"]
+// mutant: ["sleeping task accepted", "check(pt < tasks.size() && tasks[pt] == 0xFFFFFFFF,", "check(true,"]
+// mutant: ["task entry not a free one", "check(saveFree(mt),", "check(saveFree(mt) || true,"]
+// mutant: ["script outside the lot", "check(v >= S.lo && v < S.hi,", "check(true,"]
+// mutant: ["two objects on one script", "check(scripts.insert(v).second,", "check(true || scripts.insert(v).second,"]
+// mutant: ["lot object count unchecked", "check(o.at.size() == count &&", "check(true ||"]
+// mutant: ["kept resource not compared", "if (A.byte((uint64_t)x.at + i) != M.byte((uint64_t)y.at + i)) throw", "if (false) throw"]
 using std::string; using std::vector;
 typedef vector<uint8_t> Bytes;
 struct Wrong { string what; };
