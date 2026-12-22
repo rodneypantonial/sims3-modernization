@@ -91,4 +91,18 @@ static class T {
   }
 }`, f1, [['flags-before-gate', swap(f1, 'int t0 = System.Environment.TickCount;', 'int t0 = System.Environment.TickCount; CloudedSaveGuardCore.MoveCancels = kind == "move"; sThMoveCancel = false;')]]);
 
+// ---- F6: the parked urns are attached again right before the write ----
+const snap = method(sbs, 'static void SbSnapshot(');
+behaviour('f6-urns', (body) => `using System; using System.Collections.Generic;
+static class CloudedSaveGuardCore { public const string kHold = "hold"; }
+static class LotManager { public static object GetLot(ulong id) { return null; } }
+static class T {
+  static int attached; static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
+  static void CslAlarmBackRaw(bool a, string b) {} static bool CbLive() { return false; } static void CbClock() {} static void CbSaveSnapTake() {}
+  static void CslStageStep(string k) {} static bool ScOn() { return false; } static int CbIndex(ulong id) { return -1; }
+  static void BuSaveAttach() { attached++; }
+  ${body}
+  static int Main() { SbSnapshot(false, "save", new List<ulong>()); int a = attached; SbSnapshot(false, "hold", new List<ulong>()); return a == 1 && attached == 1 ? 0 : 1; }
+}`, snap, [['no-attach', swap(snap, 'try { BuSaveAttach(); }', 'try { }')], ['hold-attaches', swap(snap, 'if (kind != CloudedSaveGuardCore.kHold) try', 'try')]]);
+
 process.exit(failures() === 0 ? 0 : 1);

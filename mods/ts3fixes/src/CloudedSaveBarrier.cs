@@ -316,6 +316,8 @@ namespace Ts3Fixes
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
+            // audit F6: CbStep may have detached the parked urns while this save waited (a dialog, another save), so attach again (idempotent)
+            if (kind != CloudedSaveGuardCore.kHold) try { BuSaveAttach(); } catch (Exception) { }
             // complete mode: changed re-clouded lots paged in by D3 re-cloud after the save too (RcOut's rules still decide)
             if (ScOn()) foreach (ulong id in sRcSaved.Keys) if (!paged.Contains(id) && CbIndex(id) < 0 && LotManager.GetLot(id) != null) paged.Add(id);
         }
