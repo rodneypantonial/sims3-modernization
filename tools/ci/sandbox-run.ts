@@ -25,6 +25,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { cleanGitEnv } from '../git-env.ts';
 
 export type Exec = (step: string, cmd: string, args: string[], o: { cwd: string; env: Record<string, string>; timeoutS: number }) => { code: number; out: string; seconds: number };
 export type Env = {
@@ -69,6 +70,7 @@ export function buildLines(out: string, srcRoot: string): string[] {
 }
 
 export function runAll(o: Opts, e: Env): Record<string, unknown> {
+  cleanGitEnv();
   const failing: string[] = [];
   e.copy(o.src, join(o.work, 'src'));
   const src = join(o.work, 'src');
@@ -119,6 +121,7 @@ function realEnv(out: string, t0: bigint): Env {
 }
 
 export function selfCheck(): void {
+  cleanGitEnv();
   // real format lines (tools/selftest-all.ts console.log strings)
   const so = ['  PASS    tools/ci/ci-common.ts --self-check (0.4 s)', '  FAIL    tools/x.ts --self-check (1.0 s)', 'phases: 500 PURE (no lock, 40 s), 30 SLOW (4 slots per machine), 20 TIMING (exclusive lock per check), 20 TIMING deferred',
     'self-checks: 812 PASS, 1 FAIL, 0 TIMEOUT, 14 SKIP', '  NOT PASS FAIL tools/x.ts', 'without self-check: 9 listed in NO_SELF_CHECK, 1 UNLISTED (add a self-check or a NO_SELF_CHECK entry):', '  UNLISTED tools/new.ts', 'total 230.1 s (own run 229.0 s)'].join('\n');

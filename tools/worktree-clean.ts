@@ -9,6 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
+import { cleanGitEnv } from './git-env.ts';
 
 const win = process.platform === 'win32';
 const norm = (p: string) => { const r = resolve(p); return win ? r.toLowerCase() : r; };
@@ -98,6 +99,7 @@ export function removeWorktree(main: string, w: { path: string; branch: string }
 }
 
 function selfCheck(): number {
+  cleanGitEnv();
   const d = mkdtempSync(join(tmpdir(), 'wt-clean-check-')), repo = join(d, 'repo'), target = join(d, 'real-game-copy');
   let bad = 0; const ok = (c: unknown, m: string) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
   const g = (cwd: string, ...a: string[]) => git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a);

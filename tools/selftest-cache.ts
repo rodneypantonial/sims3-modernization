@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { carrySelect, timingHits } from './selftest-lock.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 export const CACHE_VERSION = 1;   // bump when selftest-all.ts changes what PASS means
 const MUT = process.env.SELFTEST_CACHE_MUTANT ?? '';   // self-check mutants only
@@ -219,6 +220,7 @@ export function put(dir: string, e: Omit<Entry, 'status'> & { status: string }):
 
 // ---------------------------------------------------------------- self-check
 async function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-cache-sc-'));
   try {

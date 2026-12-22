@@ -15,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CODE_READ, traceValid, treeIndex, unitOf, type TraceEntry, type TreeIdx } from './selftest-cache.ts';
 import { acquireLock, classOf, loadClasses, sharedDir } from './selftest-lock.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 export type Inputs = Record<string, TraceEntry>;
 const HOOK = join(import.meta.dirname, 'selftest-trace-hook.mjs');
@@ -84,6 +85,7 @@ async function generate(root: string, only: string[], staleOnly: boolean, dry: b
 
 // ---------------------------------------------------------------- self-check
 async function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-trace-sc-'));
   try {

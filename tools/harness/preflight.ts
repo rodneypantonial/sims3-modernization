@@ -25,6 +25,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { csFormatToRegex, escapeRe, isCsFormat, lineNfa, literalWords, minWildLetters, printfToRegex, ruleAnchor, ruleLetters, ruleNfa, rulePairs, ruleWords, Unsupported, WILD } from './regex-intersect.ts';
 import { s3saImages } from '../extract-assemblies.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 const HERE = import.meta.dirname, ROOT = resolve(HERE, '..', '..');
 export type Level = 'OK' | 'WARN' | 'FAIL';
@@ -327,6 +328,7 @@ export const failed = (rows: Row[]) => rows.some(r => r.level === 'FAIL');
 
 // ---- self-check: fixtures for a stale regex, a moved string, a wrong sha, a missing commit, a forbid with no match ----
 function selfCheck() {
+  cleanGitEnv();
   const d = mkdtempSync(join(tmpdir(), 'preflight-'));
   try {
     const asiBytes = Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('atlas 0.3.21 p1=%d built Dec  4 2026 10:00:00, %s link stamp 0x%08X, commit abc1234\0', 'latin1'),

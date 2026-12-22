@@ -642,3 +642,4 @@ tools/harness/mutation-plan.ts TIMING
 tools/harness/mutation-store.ts TIMING
 tools/export-plugins.ts SLOW
 .claude/hooks/config.ts PURE
+tools/git-env.ts PURE

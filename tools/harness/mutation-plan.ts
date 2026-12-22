@@ -17,6 +17,7 @@ import { listComments, postComment } from '../ci/ci-common.ts';
 import { isCore, mainRoot } from './gate-check.ts';
 import { fetchStore, inputsHash, readStored, recordStale } from './mutation-store.ts';
 import { parseMutants } from './run-mutants.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 export const NEAR_MIN = 120;
 export const PR = { repo: 'rodneypantonial/sims3-modernization-dev', pr: 3 };
@@ -75,6 +76,7 @@ async function main() {
 }
 
 async function selfCheck() {
+  cleanGitEnv();
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
   ok(zoneOf(30, true).zone === 'near' && zoneOf(500, true).zone === 'far' && zoneOf(500, false).zone === 'near' && zoneOf(120, true).zone === 'far', 'zones: young = near, old gated = far, ungated = near, boundary far');
   const m = marker('0123456789abcdef0123', ['tools/a.ts', 'tools/b.ts']);

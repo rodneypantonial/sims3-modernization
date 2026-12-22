@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { createRequire } from 'node:module'
+import { cleanGitEnv } from '../../git-env.ts'
 const require = createRequire(import.meta.url)
 const pty = require('@lydell/node-pty')
 const { Terminal } = require('@xterm/headless')
@@ -47,7 +48,7 @@ if (!e.agent_id && !/SessionEnd|PostToolUse/.test(e.hook_event_name)) {
     settings.hooks.PreToolUse = [{ matcher: 'Bash|PowerShell|Edit|Write|NotebookEdit|Read|Grep|Glob|Agent|SendMessage|Monitor', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/orchestrator-guard.ts"', timeout: 10 }] }]
     writeFileSync(join(cwd, '.claude/settings.json'), JSON.stringify(settings))
   }
-  execFileSync('git', ['init', '-q'], { cwd, windowsHide: true })
+  execFileSync('git', ['init', '-q'], { cwd, env: cleanGitEnv({ ...process.env }), windowsHide: true })
   mkdirSync(memory, { recursive: true }); writeFileSync(join(memory, 'MEMORY.md'), '- [Old](old.md) fact\n')
   // 1000 tokens: every session is over the limit, the new one after the clear too
   Object.assign(env, { AUTO_CLEAR_TOKENS: '1000', AUTO_CLEAR_WINDOW_MS: '10000', AUTO_CLEAR_RETRY_MS: '20000' })

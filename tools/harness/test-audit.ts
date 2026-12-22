@@ -26,6 +26,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { AuditCtx, AuditQueue, Finding, Moment } from './audit/types.ts';
+import { cleanGitEnv } from '../git-env.ts';
 
 // mutant: ["gate runs every plugin","if (ctx.moment === 'gate') ps = ps.filter(","if (false) ps = ps.filter("]
 // mutant: ["gate needs a queue","(!positionals.length && m !== 'gate')","!positionals.length"]
@@ -238,6 +239,7 @@ async function selfCheck(mutants: boolean) {
 // must give a finding, so a dead or stubbed audit() fails here; each plugin carries an "audit() dead" run-mutants marker.
 let wired = 0;
 async function wiring() {
+  cleanGitEnv();
   const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
   const d = mkdtempSync(join(tmpdir(), 'ta-wire-'));
   const g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();

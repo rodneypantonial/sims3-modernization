@@ -30,6 +30,7 @@ import assert from 'node:assert/strict';
 import * as own from '../publish-public.ts';
 import { zip } from '../mts-zip.ts';
 import { FEATURES } from '../release-features.ts';
+import { cleanGitEnv } from '../git-env.ts';
 // mutant: ["first fail does not stop","if (!r.ok) return { sha, checks: out, failed: r };","if (false) return { sha, checks: out, failed: r };"]
 // mutant: ["--from runs earlier checks","if (idx(c.id) < idx(from) && c.id !== 'P5') continue;","if (false) continue;"]
 // mutant: ["--until ignored","if (idx(c.id) > idx(until)) break;","if (false) break;"]
@@ -73,6 +74,7 @@ async function load(tree: string, file: string): Promise<any> { const f = join(t
 const pick = (m: any, name: string) => typeof m[name] === 'function' ? m[name] : (own as any)[name];
 
 export async function preGate(o: Opts, work: string): Promise<{ sha: string; checks: Check[]; failed?: Check }> {
+  cleanGitEnv();
   const tree = join(work, 'tree'), sha = extract(o.repo, o.ref, work);
   const pp = await load(tree, 'tools/publish-public.ts'), rd = await load(tree, 'tools/release-defaults-check.ts');
   const m = { ...rd, verifyPackage: pp.verifyPackage, verifyZip: pp.verifyZip };
@@ -160,6 +162,7 @@ export function resumeLine(argv: string[], id: string): string {
 
 // ---------------------------------------------------------------- self-check (offline: fixture repos, no public remote)
 async function selfCheck(): Promise<void> {
+  cleanGitEnv();
   assert.equal(sourceVersion('#ifdef T\n#define TS3NATIVE_VERSION "0.36.189-rftest1"\n#else\n#define TS3NATIVE_VERSION "0.36.350-v035rc1"  // x\n#endif'), '0.36.350-v035rc1', 'release define, not the rftest one');
   assert.equal(sourceVersion('// #define TS3NATIVE_VERSION "1"'), undefined, 'commented define ignored');
   assert.deepEqual(resumeLine(['--ref', 'abc', '--from', 'P2', '--tag', 'v1.2.3'], 'P6').split(' ').slice(-6), ['--ref', 'abc', '--tag', 'v1.2.3', '--from', 'P6']);

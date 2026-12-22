@@ -35,6 +35,7 @@ import { parseArgs } from 'node:util';
 import { BIN, configBin, ensureVramSidecar, s3mmFiles } from './harness/game-exe.ts';
 import { extraMarker, extraOwned, extraSweep, iniBackupRestore, LEGACY_MARKER } from './harness/extra-asi.ts';
 import { BASELINE_AT } from './harness/player-baseline.ts';
+import { cleanGitEnv } from './git-env.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const USER = process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3');
@@ -545,6 +546,7 @@ function collect(dir: string, arm: string) {
 
 // ------------------------------------------------------------------------------------------------ cli
 function selfCheck() {
+  cleanGitEnv();
   assert.ok(MANAGED.includes('wininet.dll') && MANAGED.includes('d3d9.dll') && MANAGED.includes('.trex/NvRemixBridge.exe') && MANAGED.includes('ts3native.asi'));
   assert.deepEqual(Object.keys(STATES.turbo('u')), ['Turbo.asi']);
   assert.ok(Object.keys(STATES['apex-rewind']('u')).every(k => MANAGED.includes(k)), 'restore knows every file of the rewind arm');

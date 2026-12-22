@@ -82,6 +82,7 @@ function main(){
 }
 
 function selfCheck(){
+  for(const k of ['GIT_DIR','GIT_WORK_TREE','GIT_INDEX_FILE','GIT_COMMON_DIR','GIT_OBJECT_DIRECTORY','GIT_PREFIX'])delete process.env[k]; // tools/git-env.ts (cjs: inline)
   let bad=0;const ok=(c,m)=>{console.log(c?'ok  ':'FAIL',m);if(!c)bad++};
   for(const style of ['merge','diff3']){
     const d=fs.mkdtempSync(path.join(os.tmpdir(),'agent-merge-check-'));
