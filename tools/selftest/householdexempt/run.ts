@@ -122,7 +122,7 @@ const SHAPES: [string, string][] = [
   ['CloudedOwnedHold.cs', 'if (o == lot) return CloudedCore.OwnLotReason(HmUnknown(g, lot, ref spawned));'],
   ['CloudedOwnedHold.cs', 'return CloudedCore.OwnedReason(o != null, false, h != null, ah != null, h == ah, o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId));'],
   ['ModGuard.cs', 'if (ok && !fromDispose) HmTaken(from, obj);'],
-  ['CloudedBorn.cs', 'if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }'],
+  ['CloudedBorn.cs', 'if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }'],
   ['CloudedBorn.cs', 'return lot.IsResidentialLot && t != WorldType.Base && t != WorldType.Downtown;'],
   ['CloudedBorn.cs', 'if (r == CloudedCore.kCloudable) { r = CloudedCore.HeldGate(r, CldHeld(lot, hh)); if (r != CloudedCore.kCloudable) CbHeldBorn(id, r); }'],
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
@@ -210,7 +210,7 @@ function ownedWiring(get: (f: string) => string): string[] {
   need(load.includes('sHmWhole = follow;') && load.includes('sHmWhole = DiagLine("played: ownsame") && DiagSend(6, 0) && follow;') && load.split('sHmWhole =').length === 3, 'record: whole only with the handler and the mark of the loaded save');
   // the save: after EA's own, under the name it saved to, with every visit that still lasts
   // OptionsModel.SaveGame returns before a queued save has written anything: only the write itself knows its file
-  order(body(bare(get('CloudedBorn.cs')), 'public static uint SaveGameHook('), 'save: the list is written right after a write that worked, to its own sidecar', 'uint r = SaveGameOrig(info, bIsTravelling);', 'if (r == 0 && !travel) try { PlayedSyncKey(); HmSave(); } catch (Exception) { }', 'return r;');
+  order(body(bare(get('CloudedBorn.cs')), 'public static uint SaveGameHook('), 'save: the list is written right after a write that worked, to its own sidecar', 'uint r = SaveGameOrig(info, bIsTravelling);', 'if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }', 'return r;');
   need(bare(get('CloudedBorn.cs')).split('HmSave(').length === 2, 'save: written once, not before the write');
   need(!bare(get('DisposeSpread.cs')).includes('HmSave('), 'save: never at the end of the options save, which may only be queued');
   order(body(made, 'static void HmSave('), 'save: running visits settled, then the list, then its end', 'if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);', '"played: ownput "', 'DiagLine("played: ownend");');
@@ -389,7 +389,7 @@ const OWN: [string, string, string, string][] = [
   ['CloudedHouseholdMade.cs', 'new game whole without the handler', 'sHmWhole = follow;', 'sHmWhole = true;'],
   ['CloudedHouseholdMade.cs', 'record whole without the mark', 'DiagLine("played: ownsame") && ', ''],
   ['CloudedHouseholdMade.cs', 'a visit without a first look not settled at the save', 'if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);', 'if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);'],
-  ['CloudedBorn.cs', 'the list written after a failed save', 'if (r == 0 && !travel) try { PlayedSyncKey();', 'if (!travel) try { PlayedSyncKey();'],
+  ['CloudedBorn.cs', 'the list written after a failed save', 'if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave();', 'if (!travel) try { PlayedSyncKey(); PlayedSeal(); HmSave();'],
   ['CloudedBorn.cs', 'the list written before the save', 'try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }', 'HmSave(); try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }'],
   ['DisposeSpread.cs', 'the list written when the save is only queued', 'try { if (saved) StoneSidecarSave(); }', 'try { if (saved) HmSave(); if (saved) StoneSidecarSave(); }'],
 ];
