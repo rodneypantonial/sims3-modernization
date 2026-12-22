@@ -346,6 +346,16 @@ namespace Ts3Fixes
                 if (s == kRetDrop || s == kRetMake) l.RemoveAt(i);
             }
         }
+        // LaterPass's fail for the next-frame retry list: an entry that threw always leaves it (it would run every frame), to the later
+        // list unless fail says its tries are used up. An empty retry list = the world quit during the step: nothing is carried over.
+        public static int RetryFail<K, V>(List<KeyValuePair<K, V>> retry, List<KeyValuePair<K, V>> later, K d, V home, System.Exception x, LaterFail<K> fail)
+        {
+            if (retry.Count == 0) return kRetDrop;
+            int s = kRetRate;
+            try { s = fail(d, x); } catch (System.Exception) { }   // a throw here must not lose the entry
+            if (s != kRetDrop) later.Add(new KeyValuePair<K, V>(d, home));
+            return kRetDrop;
+        }
 
         // docs/handoff/desim-return-1212.md (clouddesimreturn): a claim goes on the return list once its Sim is gone (the caller asked),
         // when it is not far-Sim's, not listed yet, did not use up its tries and the return may make it at all (DrReturnable: scope, dead, odd).

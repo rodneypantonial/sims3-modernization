@@ -308,11 +308,19 @@ R2: coded in c2ce976693. The undo is UdUndo(Sim, why) in UnloadDesim.cs; FarTake
 - [assumed values] kFadeCeilingMin = 10 sim-minutes, kFadeRetryMs = 10 s.
 - A far take keeps its car in UhTake.Car, not in sUdCar, so its caller must give that one back itself.
 
-Still open: UdReinstateRetry (next-frame retry), own commit. Design: run UnloadDesimCore.LaterPass over sUdRsRetry itself, with a step that always answers drop or make (UdRsMake with tries = 2 is expected never to add to that list; check AfterTry). Its fail calls DrFail and, unless that answers kRetDrop, UdReinstateLater(d, home), then answers kRetDrop: the later list honours sDrDue, so the three tries stay bounded. Remove the Clear() at the caller in UdTick. LaterPass gives fail only the key, so the home comes from DsHome(d).
+UdReinstateRetry (next-frame retry): done, see below. Design: run UnloadDesimCore.LaterPass over sUdRsRetry itself, with a step that always answers drop or make (UdRsMake with tries = 2 is expected never to add to that list; check AfterTry). Its fail calls DrFail and, unless that answers kRetDrop, UdReinstateLater(d, home), then answers kRetDrop: the later list honours sDrDue, so the three tries stay bounded. Remove the Clear() at the caller in UdTick. LaterPass gives fail only the key, so the home comes from DsHome(d).
 
-Status 2026-12-22: UdReinstateRetry still NOT coded (context limit of that agent). Checked for the next one:
+Notes checked before coding (2026-12-22):
 - AfterTry(false, 2) answers give up (kRsMaxTries = 2) [read], so UdRsMake with tries = 2 never adds to sUdRsRetry.
 - Take the home from a local that the step sets, not from DsHome(d): the step always runs before its fail.
 - Once the Clear() at the caller is gone, a throw inside fail itself would come back every frame. Catch inside fail, put the entry on the later list first, and answer kRetDrop.
 - Pin that moves: unloaddesim/run.ts "retry bounded by AfterTry, re-decided, only after the pass" (e.Key / e.Value texts).
 - directsave, savebarrier and deadrefs run.ts run their mutants by default; copies that stop before them were used here (ignored folder build/nomut).
+
+### UdReinstateRetry done (2026-12-22)
+
+Coded as designed: UdReinstateRetry runs LaterPass over sUdRsRetry itself, and the Clear() at its caller in UdTick is gone. Not run in game; no mutation run.
+- A throw is handled by the new UnloadDesimCore.RetryFail: DrFail counts the try, then the entry goes to the later list with its own home, unless its tries are used up. If DrFail itself throws, the entry still goes to the later list.
+- If the list was emptied during the step (world quit), nothing is carried into the next world.
+- The log line "desim: reinstate retry threw" stays, because queues fail on it. It now comes once per entry that threw.
+- NOT covered, by design: a Sim after "fade-undo REFUSED" at the ceiling. This list makes missing Sims; that Sim still has a body, so UdRsDecide drops it. Nothing retries that undo by itself. If EA's alarm does destroy the Sim later, the kept claim lets the return make it again (clouddesimreturn on) [read].

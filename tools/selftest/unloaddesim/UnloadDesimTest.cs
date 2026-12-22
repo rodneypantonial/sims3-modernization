@@ -392,6 +392,33 @@ static class UnloadDesimTest
         UnloadDesimCore.LaterPass<string, int>(later, delegate(string d, int h) { later.Clear(); return UnloadDesimCore.kRetMake; }, fail);
         Eq(0, later.Count, "later: the list cleared during a make (world quit) ends the pass");
 
+        // the next-frame retry list: a throw costs no other entry its retry, and is itself handed to the later list, bounded by fail
+        for (int mode = 0; mode < 3; mode++)   // 0 = tries left, 1 = tries used up, 2 = fail itself throws
+        {
+            List<KeyValuePair<string, int>> retry = new List<KeyValuePair<string, int>>(), next = new List<KeyValuePair<string, int>>();
+            foreach (string name in new[] { "a", "bad", "c" }) retry.Add(new KeyValuePair<string, int>(name, name.Length));
+            int home = 0, asked = 0; made = "";
+            UnloadDesimCore.LaterFail<string> told = delegate(string d, Exception x)
+            {
+                asked++;
+                if (mode == 2) throw new InvalidOperationException();
+                return mode == 1 ? UnloadDesimCore.kRetDrop : UnloadDesimCore.kRetRate;
+            };
+            for (int frame = 0; frame < 3; frame++)
+                UnloadDesimCore.LaterPass<string, int>(retry, delegate(string d, int h) { home = h; if (d == "bad") throw new InvalidOperationException(); made += d; return UnloadDesimCore.kRetMake; },
+                    delegate(string d, Exception x) { return UnloadDesimCore.RetryFail<string, int>(retry, next, d, home, x, told); });
+            string w = "retry: mode " + mode;
+            Eq("ca", made, w + ": the entries beside a throwing one are made, once");
+            Eq(0, retry.Count, w + ": nothing stays for the next frame");
+            Eq(1, asked, w + ": the throwing entry is tried once here");
+            Eq(mode == 1 ? "" : "bad3", next.Count == 1 ? next[0].Key + next[0].Value : next.Count == 0 ? "" : "?", w + ": on the later list with its own home, unless its tries are used up");
+        }
+        List<KeyValuePair<string, int>> quit = new List<KeyValuePair<string, int>>(), carried = new List<KeyValuePair<string, int>>();
+        quit.Add(new KeyValuePair<string, int>("a", 0)); quit.Add(new KeyValuePair<string, int>("b", 0));
+        UnloadDesimCore.LaterPass<string, int>(quit, delegate(string d, int h) { quit.Clear(); throw new InvalidOperationException(); },
+            delegate(string d, Exception x) { return UnloadDesimCore.RetryFail<string, int>(quit, carried, d, 0, x, fail); });
+        Eq(0, carried.Count, "retry: a throw during a world quit carries nobody into the next world");
+
         Console.WriteLine(fails == 0 ? "unloaddesim: all cases pass" : "unloaddesim: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

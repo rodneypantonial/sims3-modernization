@@ -552,17 +552,28 @@ namespace Ts3Fixes
             UdRsMake(d, home, 1);   // no Sim: sUdRsRetry has it now
             return UnloadDesimCore.kRetMake;
         }
-        // the next frame after the pass: each failed make once more if still eligible, then one count line
+        // the next frame after the pass: each failed make once more if still eligible, then one count line. A throw is a failed make:
+        // it goes to the later list, which waits for its DrFail time
         static void UdReinstateRetry()
         {
-            List<KeyValuePair<SimDescription, Lot>> l = new List<KeyValuePair<SimDescription, Lot>>(sUdRsRetry);
-            sUdRsRetry.Clear();
+            long us = CbNowUs();
             int made = 0, failed = 0, gone = 0;
-            foreach (KeyValuePair<SimDescription, Lot> e in l)
+            Lot at = null;
+            UnloadDesimCore.LaterPass<SimDescription, Lot>(sUdRsRetry, delegate(SimDescription d, Lot home)
             {
-                if (UdRsDecide(e.Key, e.Value) != UnloadDesimCore.kRsYes) { gone++; continue; }   // EA made it meanwhile, or it left scope
-                if (UdRsMake(e.Key, e.Value, 2)) made++; else failed++;
-            }
+                at = home;
+                if (UdRsDecide(d, home) != UnloadDesimCore.kRsYes) { gone++; return UnloadDesimCore.kRetDrop; }   // EA made it meanwhile, or it left scope
+                if (UdRsMake(d, home, 2)) made++; else failed++;
+                return UnloadDesimCore.kRetMake;
+            }, delegate(SimDescription d, Exception x)
+            {
+                return UnloadDesimCore.RetryFail<SimDescription, Lot>(sUdRsRetry, sUdRsLater, d, at, x, delegate(SimDescription f, Exception y)
+                {
+                    int r = DrFail(f, us, "threw " + y.GetType().Name + ": " + y.Message);
+                    UdLog("desim: reinstate retry threw " + y.GetType().Name + ": " + y.Message);   // the line the queues fail on
+                    return r;
+                });
+            });
             string c = "desim: reinstate retry made=" + made + " failed=" + failed + " not-needed=" + gone;
             ShortcutLog(c); CbDiag(c);
         }
@@ -571,7 +582,7 @@ namespace Ts3Fixes
         static void UdTick()
         {
             if (sUdRsRetry.Count > 0 && !sUdRsPending)
-                try { UdReinstateRetry(); } catch (Exception x) { sUdRsRetry.Clear(); UdLog("desim: reinstate retry threw " + x.GetType().Name + ": " + x.Message); }
+                try { UdReinstateRetry(); } catch (Exception x) { UdLog("desim: reinstate retry threw " + x.GetType().Name + ": " + x.Message); }
             if (sUdRsPending && sCbWorldStarted && Household.ActiveHousehold != null && GameStates.IsLiveState)
             {
                 sUdRsPending = false;
