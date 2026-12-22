@@ -210,3 +210,71 @@ Stale lock: `docs/registry.md.lock` in the main checkout (pid 516 of a crashed `
 Gap: a household whose only selectable Sim is the short one keeps the body and refuses every save (never without a selected Sim).
 Final checks (after the above): unloaddesim (counts updated), farcareer, farrhl1, savebarrier, saveguard, householdexempt, check-docs-code all pass.
 Mutants (merger only, scope guard denies lanes): `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/ClearNpcCore.cs`.
+
+## Rule review of 2797931758: FAIL (agent report, not rechecked)
+
+Agent a564fadfba6cd8eae, session 30e8f348, 2026-12-22. Final message, verbatim except local paths.
+
+Review of `f11a0c4b34..2797931758`, paths under `mods/ts3fixes/src/`.
+
+`DesimSave.cs:494-505,511-562`: MAJOR [verified]: `sDsShort` is only pruned on success, and `DsShortRepair` has no dead, invalid, away or clouded-take check. A short Sim is remembered, then dies, is culled, moves away or is faded far before the next save. `complete()` is false, so `DsRepair` builds a body for it, or fails and refuses every later save. Re-run `DsDecide`/`UdAway`/far-record checks each pass and drop stale entries.
+`DesimSave.cs:564-573`: MAJOR [verified code; `HasCopy` behaviour inferred]: a never-saved town (or an old native) with one short Sim can never be saved. There is no old file, so `DsShortRepair` returns `kShWait` every time and the name is refused forever. Before this range that body was only logged and the save was written. With nothing to copy, write the save with a warning, or get Rodney's explicit OK.
+`DesimSave.cs:535-538`: MAJOR [verified]: some states refuse every save with a misleading "could not be put back complete". `UdCarOff` keeps the car when `LotHome == null`, so `GetReservedVehicle() != null`. Items also stay with no family inventory, a non-playable ghost, or a rejected `TryToAdd`. Handle these, or log and name the blocker.
+`DesimSave.cs:536` with `UnloadDesim.cs:362`: MINOR [verified]: `UdKeepState` releases bed ownership before the car and item checks, and `undo` does not restore it. A kept body loses its bed on every attempt, and a successful rebuild loses it too. Only the harness counter `beds=` records it. Log it per Sim and release it only once the drop is certain.
+`DesimSave.cs:650-665`: MINOR [inferred]: recreate on a pregnant Sim with a bad Everyday outfit empties the maternity map and never restores it. A pet gets another pet's whole outfit, so breed and coat change. An occult resident can be the source.
+`DesimSave.cs:520-526`: MINOR [inferred]: `s.Posture`, `s.Inventory` or `SelectActor` throwing on a broken body escapes `ShortRepair`. `names` becomes `?` and the save is refused every time. The selected Sim is still restored.
+`docs/registry.md`: MINOR [verified]: the 9622-9629 row (`fixes-9622`) is only in the main checkout's uncommitted file. The branch still says `9591+ next free`. No clash seen; commit the row with the merge.
+
+Checked and found OK:
+- **Items and car:** they go back exactly once after success, failed rebuild (the records stay for the next body), a failed keep (undo) and a second attempt. The drop copy spares restored items.
+- **Selected Sim:** control switches before the drop, and the `finally` switches back only if a body exists. A failed rebuild or failed switch back leaves the other household Sim selected, so there is never none.
+- **Source Sim and record:** the outfit source is only read. The record, ID, relationships, household and skills are not rewritten. A job is dropped only when unreadable.
+- **Refusal loops besides the above:** one selectable Sim, carrying or riding, and a completeness check that always misses (the part list has not been checked in game).
+- **Four source-shape checks in `8c95cef32b`:** each protection is still checked where the code moved.
+- **Defaults:** both switches are OFF. The only changes seen with them off are harmless: a duplicate `SetObjectToReset` removed, `sFcL1` now ORed, the refusal counter 9628 written, and `short=` added to a status line (no queue regex matches that spot).
+- **Tests:** they run the real `ClearNpcCore.cs` and `StashBook.cs`. `clearnpc` passes (66/66 shape, 42/42 mutants), as do `unloaddesim`, `farcareer`, `farrhl1` and `check-docs-code`. Commit trailers are correct.
+
+Not checked:
+- Nothing run in game.
+- Outfit persistence across save and reload, or after the source is disposed.
+- Outfit cache key behaviour.
+- EA's `Sim.Dispose` on a lived-in body.
+- Which items the family inventory rejects.
+- `gate-check`, the other selftests and the `// mutant:` lines in `ClearNpcCore.cs`.
+
+No runs of mine are still alive. One temp worktree is left at `<temp>/tmp.w4FjzhPLrd/wt`: the hook blocks `git worktree remove`, and `worktree-clean.ts` refuses that path.
+
+VERDICT: FAIL sha=2797931758a96cfd31e3b503199ed599f007479e
+
+## Recreating the only Sim of a one-Sim household (agent report, not rechecked)
+
+Agent ab77c8a7deaf10b9b, session 30e8f348, 2026-12-22. Final message, verbatim except local paths.
+
+**Answer:** use EA's own deselect. Call `PlumbBob.ForceSelectActor(null)`, drop the old body, build the new one, then `PlumbBob.ForceSelectActor(newBody)`. [V] = read in decompiled 1.67 code, [I] = inferred. Paths are under `game-copy/decompiled/Sims3GameplaySystems/`.
+
+**1. Selected body destroyed**
+- [V] `PlumbBob.OnObjectPendingDestruction` (PlumbBob.cs:492) calls `LotManager.SelectNextSim`. If the dying Sim is still selected, it calls `SelectActor(null)`, so EA already ends at "nobody selected" for a lone Sim. Whether this fires inside `Destroy` or later is native and unknown.
+- [V] `Household.ActiveHousehold` is just `ActiveActor?.Household`, so it becomes null too. `Sim.Destroy` and `Sim.Dispose` never touch the selection. `Dispose` stops camera follow, drops wishes and always sets `SimDescription.CreatedSim = null` (Sim.cs:56427).
+- [V] Unchecked readers: `BuffEnsorcelled.OnAddition`:80, `PlayDateManager.OnDailyPlayDateCheckAlarm`:156, `PieMenu.OnMenuItemSelect`:379, `HarvestPlant.UpdateGardeningSkillJournal`:1158. This came from a text scan, so it is not complete. [I] None run if the swap never yields.
+
+**2. EA precedents**
+- [V] Null selection: `Urnstone.cs`:2017-2022 (death, lone Sim), `GameStates.cs`:2544 (died while travelling), `Household.MoveToPreviousTravelerHousehold`:3870, plus Bin, PlayFlowModel and EditTownModel.
+- [V] New body, same description: `GameStates.cs`:2244-2459 (aged-up traveller: notes it was selected, destroys, unlinks, `Bin.ImportSim`, reselects), and `AgingState.cs`:120-150 (destroy, `Sleep(0)`, `Instantiate`).
+- [V] `AgeUp` and `AgeDown` reselect the same `Actor`. [I] CAS edit, stylist, surgery and occult changes keep the body; I did not trace them.
+
+**3. Order inside one frame**
+1. `ForceSelectActor(null)` while the old body is intact. [V] Hides the plumbbob, clears the pie menu, sends `kEventSimSelected(null, old)`. `HudModel` unhooks the old Sim and empties its list; the panels I read handle an invalid ID. The household-change block is skipped.
+2. Stash items, drop the old body, set `CreatedSim = null`.
+3. `Instantiate(at, addInitialObjects: false)`. [V] With nobody selected, `IsSelectable` is false, so the default `true` gives the player's Sim NPC starter items (`SeedNPCInventory`).
+4. `ForceSelectActor(newBody)`, then check `PlumbBob.SelectedActor == newBody`. [V] Plain `SelectActor` refuses here, and `DoSelectActor` returns true even after a swallowed exception. The current `finally` in `DesimSave.cs`:556 (`bugfix/lostsim-recreate-1222`) uses plain `SelectActor`, so it must change.
+- [V] Force reruns `OnBecameSelectable` for the whole household (wish, opportunity and map-tag managers, role removal, leaving an academic career outside University), refreshes neighbours and tomb rooms, removes neighbour pet adoptions, and sends `kHouseholdSelected`. Same household, so no party cancel, `Situation.OnActiveHouseholdChanged` or camera jump. Job and tomb music may restart [I].
+
+**4. Two bodies at once: reject**
+- [V] `Instantiate` returns the old body unless `CreatedSim` is nulled first. The old body's later `Dispose` then unlinks the new one, removes the shared trait listeners and calls `Occupation.OnDispose`. Relinking fixes only the link.
+
+**5. Risks of the recommended method**
+- If the build fails, nobody is selected. Retry or recreate in the same frame; if that fails too, refuse the save and tell the player.
+- Wishes and opportunities live on the body. [V] `DesimSave.cs` has no wish or opportunity handling, so multi-Sim households are exposed too. Export wishes before the drop and restore them after step 4 (`EaVacation.cs`:138-153 is our precedent).
+- **Only a game run can show:** when the pending-destruction callback and the queued `Dispose` land (a late one could deselect or unlink), that nothing yields, HUD, camera and music afterwards, kept wishes, opportunities and job, and a clean reload.
+
+Not checked: `CameraController` internals, NRaas selection hooks, EA 1.69. No ledger entries, edits or live runs.
