@@ -136,6 +136,9 @@ static class ClearNpcTest
         Is("text: over the cap", C.OverText(4, "Ann, Bo, Cy, Di").StartsWith("4 neighborhood Sims (Ann, Bo, Cy, Di) could") && C.OverText(4, "Ann").Contains("load your previous save") && !C.OverText(4, "Ann").Contains("save again"), true);
         Is("text: over the cap, name unreadable", C.OverText(4, "Ann, ?").Contains("Ann"), false);
 
+        Is("text: switch off, as it was", C.StayText("Ann", false), "These Sims could not be put back in the world: Ann. Saving now would lose them, so your last save was left as it is. Play on for a moment and save again.");
+        Is("text: a way out", C.StayText("Ann", true), C.StayText("Ann", false) + " If this keeps happening, quit without saving and load your previous save.");
+
         // the clear
         List<string> did = new List<string>();
         C.Step kill = i => did.Add("kill"), finish = i => did.Add("finish"), boom = i => { did.Add("kill"); throw new NullReferenceException(); };

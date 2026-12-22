@@ -206,6 +206,12 @@ namespace Ts3Fixes
             return "The game cannot read the data of " + (one ? "one neighborhood Sim" : n + " neighborhood Sims") + who + ", so nothing was saved this time. "
                 + (copied ? "A backup copy of your last save was made. " : "") + "If you save again, " + (one ? "this Sim" : "these Sims") + " will be removed from the town as if they had died, and the save will work.";
         }
+        // the default text. way: kClearLostNpc is on, but this Sim may not be cleared or the old save could not be copied
+        public static string StayText(string names, bool way)
+        {
+            return "These Sims could not be put back in the world: " + names + ". Saving now would lose them, so your last save was left as it is. Play on for a moment and save again."
+                + (way ? " If this keeps happening, quit without saving and load your previous save." : "");
+        }
         // more lost than one save may clear: saving again cannot help, so the way out is the last save
         public static string OverText(int n, string names)
         {
