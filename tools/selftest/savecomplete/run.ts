@@ -58,6 +58,8 @@ shape.push(
   ['slice switch default on', /\[Tunable\] public static bool kCloudedSliceSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSliceSaveComplete value="True" />')],
   ['only the running save-complete lot slices', /static bool ScSlices\(ulong id\) \{ return Instantiator\.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; \}/.test(sa)],
   ['second save carries the queue, switch on only', /List<ulong> next = keep \? SaveAllCore\.Carry\(sScQueue, done\) : done;/.test(sa)],
+  ['step cost around RcStep, both arms', /long sc0 = ScCostT0\(\);[^\n]*\n\s+RcStep\(\);[^\n]*\n[^\n]*ScCost\(sc0\);/.test(born) && !/ScCostT0\(\) \{[^\n]*kCloudedSliceSaveComplete/.test(sa)],
+  ['step cost reset per save, logged', /sc\[kScStepMax\] = sc\[kScStepTotal\] = sc\[kScSteps\] = sc\[kScWalkRetry\] = 0;/.test(sa) && (sa.match(/ScCostLine\(\)/g) || []).length === 3],
   ['walk retry is counted', /sScTries\[id\] = tries \+ 1; PatchCounters\(\)\[kScWalkRetry\]\+\+;/.test(sa)],
 );
 // docs/1001 + docs/1005 §1: a lot carry-save took for this save is not paged in by save-complete; every other out lot is. A carried

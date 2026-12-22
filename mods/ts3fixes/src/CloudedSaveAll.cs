@@ -65,7 +65,23 @@ namespace Ts3Fixes
         static readonly List<ulong> sScQueue = new List<ulong>();
         static readonly Dictionary<ulong, long> sScFirst = new Dictionary<ulong, long>(), sScDue = new Dictionary<ulong, long>();
         static readonly Dictionary<ulong, int> sScTries = new Dictionary<ulong, int>();   // walk retries used per lot
-        const int kScWalkRetry = 9617;
+        // docs/1056 H1 step cost, both switch arms, reset per save: longest RcStep of a save-complete lot, their sum, their number
+        const int kScStepMax = 9614, kScStepTotal = 9615, kScSteps = 9616, kScWalkRetry = 9617;
+        static string sScOp;
+        static long ScCostT0() { return sScRunning != 0 && sRcJob == sScOp && !RcPaused() ? CbNowUs() : 0; }
+        static void ScCost(long t0)
+        {
+            if (t0 == 0) return;
+            int us = (int)Math.Min(int.MaxValue, CbNowUs() - t0);
+            int[] c = PatchCounters();
+            if (us > c[kScStepMax]) c[kScStepMax] = us;
+            c[kScStepTotal] += us; c[kScSteps]++;
+        }
+        static string ScCostLine()
+        {
+            int[] c = PatchCounters();
+            return " max-step-us=" + c[kScStepMax] + " total-us=" + c[kScStepTotal] + " steps=" + c[kScSteps] + " walk-retries=" + c[kScWalkRetry];
+        }
         static ulong sScRunning;
         static bool ScSlices(ulong id) { return Instantiator.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; }
         static bool sScHold;   // harness savecomplete-hold: the re-cloud waits so a step can read the in state after the save
@@ -101,6 +117,7 @@ namespace Ts3Fixes
             sScPageMs = flushMs;   // page-in plus the check drain: what the save waited for
             sScSave = (travel ? "travel" : "game") + ":" + result;
             sScReclouded = sScRefused = 0;
+            int[] sc = PatchCounters(); sc[kScStepMax] = sc[kScStepTotal] = sc[kScSteps] = sc[kScWalkRetry] = 0;
             if (travel || !RecloudOn() || !RcNative())
             {
                 DiagLine(SaveAllCore.Line(sScLots, sScPageMs, travel ? "skip-travel" : "off", sScSave, sScLeft, 0, 0));
@@ -134,7 +151,7 @@ namespace Ts3Fixes
                 if (a == 0) sScReclouded++; else if (a == 2) { sScQueue.Add(id); sScDue[id] = CbNowUs() + RecloudCore.RetryGapUs(CbNowUs() - first); }   // docs/370 §78.3: not every frame
                 else { sScRefused++; DiagLine("clouded-savecomplete: stays in lot=0x" + id.ToString("X16") + ": " + ans); }
                 if (sScQueue.Count == 0)
-                    DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused));
+                    DiagLine(SaveAllCore.Line(sScLots, sScPageMs, ((CbNowUs() - sScT0) / 1000.0).ToString("F1"), sScSave, sScLeft, sScReclouded, sScRefused) + ScCostLine());
                 return;
             }
             if (sScQueue.Count == 0 || sScHold || sRcJob != null || sSaveBarrier || SaveInProgress()) return;
@@ -148,6 +165,7 @@ namespace Ts3Fixes
             if (LotManager.GetLot(next) == null) { sScRefused++; return; }
             if (!sScFirst.ContainsKey(next)) sScFirst[next] = CbNowUs();
             sScRunning = next;
+            sScOp = "recloud:0x" + next.ToString("X16");
             RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);   // AW33: the take-out wait counts from this lot's first try
         }
 
@@ -158,7 +176,7 @@ namespace Ts3Fixes
             if (op == "savecomplete-go") { sScHold = false; CbEnsureTask(); return "clouded-savecomplete: go queued " + sScQueue.Count; }
             string r = "clouded-savecomplete: status on=" + (ScOn() ? 1 : 0) + " out=" + CbCount() + " lots=" + sScLots + " queued=" + sScQueue.Count
                 + " running=" + (sScRunning != 0 ? 1 : 0) + " reclouded=" + sScReclouded + " refused=" + sScRefused + " hold=" + (sScHold ? 1 : 0)
-                + " recloud-pending=" + RecloudPending();
+                + " recloud-pending=" + RecloudPending() + ScCostLine();
             DiagLine(r);
             return r;
         }
