@@ -369,6 +369,32 @@ function gatePins(x: Src): string[] {
     pin(a > 0 && body.includes('sRhOwner.SetValue(c, ObjectGuid.InvalidObjectGuid);') && body.indexOf('CkNoMaskLog(c, why, g)') < body.indexOf('sRhOwner.SetValue'), 'nomask log is before the mask, behaviour unchanged'); }
   return bad;
 }
+// The two save holes of a lent career, run on fake game types with the real bodies; each fix undone must fail.
+{
+  const at = (sig: string): string => {
+    const a = srcNow.hh.indexOf('        static ' + sig), b = srcNow.hh.indexOf('\n        }\n', a);
+    if (a < 0 || b < 0) { console.log('FAIL rhlent: body not found: ' + sig); process.exit(1); }
+    return srcNow.hh.slice(a, b + 11);
+  };
+  const cls = /^ *sealed class RhHhLent .*$/m.exec(srcNow.hh)![0];
+  const bodies = [cls, at('bool RhHhBind('), at('void RhHhUnlend('), at('void RhHhIdBack('), at('void RhHhSaveIds(')].join('\n');
+  const run = (name: string, code: string): string => {
+    const cs = join(out, name + '.cs'), ex = join(out, name + '.exe');
+    writeFileSync(cs, lf(readFileSync(join(import.meta.dirname, 'RhLentTest.cs'), 'utf8')).replace('//BODIES//', () => code));
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/out:' + ex, cs, join(SRC, 'SaveHold.cs')], { stdio: 'inherit' });
+    try { return String(execFileSync(ex, [], { encoding: 'utf8' })); } catch (e) { return String((e as { stdout?: unknown }).stdout ?? ''); }
+  };
+  const now = run('rhlent-test', bodies);
+  must(now.trim() === 'rhlent ok', 'rhlent: ' + now);
+  const undone = (name: string, from: string, want: string): void => {
+    must(bodies.includes(from), 'rhlent: undo text not found: ' + from);
+    must(run('rhlent-' + name, bodies.replace(from, () => '')).includes(want), 'rhlent: the test passes without the fix ' + name);
+  };
+  undone('a', 'if (sRhLoc.GetValue(x.C) == x.L) RhHhIdBack(x, "save");', 'FAIL rhlent: (a) the right id');
+  undone('b', 'ok = RhHhBind(d);', 'FAIL rhlent: (b) the Sim has its work location');
+  must(/static void SbSnapshot\([^)]*\)\s*\{\s*try \{ RhHhSaveIds\(\); \}/.test(lf(readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))), 'the ids are written back right before the write (SbSnapshot)');
+  if (!fails) console.log('rhlent: both save holes closed, each fix undone fails');
+}
 const gNow = gatePins(srcNow);
 for (const b of gNow) { fails++; console.log('FAIL gate pin: ' + b); }
 const gGameMutants: [keyof Src, string, string, string][] = [

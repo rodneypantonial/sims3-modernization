@@ -23,6 +23,13 @@ const r = check(pa, ALLOW);
 const hit = (n: string) => r.violations.some((v) => v.includes('Planted::' + n + '('));
 for (const n of ['BadLocalClass', 'BadClosure', 'BadDelegate', 'BadEnumerator', 'BadArg', 'BadStack', 'BadStruct1', 'BadGeneric', 'BadTransitiveOuter']) if (!hit(n)) fail('planted offender not found: ' + n + '\n' + r.violations.join('\n'));
 for (const n of ['OkPlain', 'NotAHook', 'AllowedLocal', 'BadTransitiveInner']) if (hit(n)) fail('clean method flagged: ' + n);
+// slot classes: the stub is named O; the list local fails, the number passes, and the new hook is really in the checked set
+const checkedIds = discoverSet(pa).map((m) => m.id);
+for (const s of ['RhSProm', 'RhSLjn', 'RhSLj']) {
+  if (!r.violations.some((v) => v.includes('Old' + s + '::H('))) fail('slot hook with a list not found: ' + s);
+  if (!checkedIds.some((id) => id.includes('New' + s + '::H('))) fail('slot hook not checked: ' + s);
+  if (r.violations.some((v) => v.includes('New' + s + '::'))) fail('slot hook with a number flagged: ' + s);
+}
 if (!r.violations.some((v) => /BadStack.*stack/.test(v))) fail('BadStack must be found as an evaluation-stack value');
 if (!r.violations.some((v) => /BadArg.*arg/.test(v))) fail('BadArg must be found as an argument');
 if (!check(pa, 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC\n').violations.some((v) => /proof is required/.test(v))) fail('an allow line without a proof must fail');
@@ -55,7 +62,7 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   ] };
   const sl = analyze(pa, fx, true, (d) => (d === 2 ? [3] : [])).results;
   const cls = (n: string) => sl.find((r) => r.id.includes('PlantedSleep::' + n + '('))?.cls;
-  for (const [n, want] of [['SleepDirect', 'yes'], ['SleepViaOverride', 'yes'], ['NoSleep', 'no'], ['Unresolved', 'unknown'], ['OwnStubNoSite', 'unknown']] as const) if (cls(n) !== want) fail(`sleep triage ${n}: want ${want}, got ${cls(n)}`);
+  for (const [n, want] of [['SleepDirect', 'yes'], ['SleepViaOverride', 'yes'], ['NoSleep', 'no'], ['Unresolved', 'unknown'], ['OwnStubNoSite', 'unknown'], ['OwnSlotStub', 'unknown']] as const) if (cls(n) !== want) fail(`sleep triage ${n}: want ${want}, got ${cls(n)}`);
 }
 
 

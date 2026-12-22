@@ -288,6 +288,7 @@ namespace Ts3Fixes
         // 3.2.3: every row from the same settled state, right before the write; staged, written by native ClSavePost on r == 0
         static void SbSnapshot(bool travel, string kind, List<ulong> paged)
         {
+            try { RhHhSaveIds(); } catch (Exception) { }   // docs/1016 sec. 20: here, not in CbSaveFlush, because the settle passes sleep
             try { CslAlarmBackRaw(true, travel ? "travel save" : "save"); } catch (Exception) { }   // docs/418 §4.1: never written parked
             try { if (CbLive()) CbClock(); } catch (Exception) { }   // b2 1208: the manifest is named by the clock of this write
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)

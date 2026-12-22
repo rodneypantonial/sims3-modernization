@@ -2,7 +2,22 @@
 
 Base: bugfix/dalexlol-proven-1222 @00ba27ac4b. Static only, no game run. SaveHold and the career hooks are done (see "State after the third agent"); 42 other findings and the two extra fixes are open.
 
-## State after the third agent (2026-12-22): read this first
+## State after the fourth agent (2026-12-22): read this first
+Done, static only (no game run):
+- **Wrong id in the save:** `RhHhSaveIds` writes the Sim's own workplace id back while the career is still lent. It runs in `SbSnapshot`, right before EA's write, not at the start of `CbSaveFlush` as designed below, because the settle passes after that point sleep. `RhHhIdBack` restores only an invalid id; another valid id is kept and logged, now also in `RhHhUnlend` (it used to overwrite it).
+- **Rebound while lent:** `RhHhUnlend` runs `RhHhBind` for a Sim that is no longer in `sRhHhParked`. Building not found: the id stays, the field stays null, one log line.
+- Selftest: `tools/selftest/rhhousehold/RhLentTest.cs` runs the real method bodies on fake game types; run.ts also runs it with each fix removed and expects the failure.
+- Checker: a stub named exactly `O` counts in waiting-hook-locals.ts, waiting-hook-sleep.ts and waiting-hook-callees.ts. Planted.cs has the old and new text shape of a Prom, Ljn and Lj slot: old found, new passes. The 128 real slots give no finding.
+
+waitinglocals still exits 1: the same 42 findings and 10 stale allow lines.
+
+Open, in this order:
+1. **Not proven:** a null list saved in a v0.3.5 frame and restored into the new `long` local reads as 0, or the Sim resets safely. RhLentTest only shows that 0 and an unknown number do nothing. Read `TaskStateCollection` (decompiled ScriptCore), SavedStacks.cs and SaveStackHooks.cs.
+2. savedlanding and ssremap selftests (not run); selftest-all names waitinglocals when it is deferred.
+3. The 42 findings and the 10 stale allow lines.
+4. Not covered: `RhHhBind` never binds `GraduatedSchool`, but the lend does cover it, so it stays unbound until the next load (as before) [read from code].
+
+## State after the third agent (2026-12-22): its items 1 and 2 are done
 Done: every rabbit hole career hook and all 128 of 128 slots hold a SaveHold number (`long`, 0 = nothing lent). One commit, because the shared helpers changed their return type and the slots do not compile without it. A number without a record does nothing: no unlend, no change of `sLjDepth`. `RhHhJoin` merges two lends; ActiveHook's loop is in `RhGateActive`. The 12 REAL findings are gone, with 11 lines in known-offenders.txt and 5 `RhHhLent` allow lines. hookbodies: 11 released bodies allowed with reasons (8 keep their opcodes, 3 reset a Sim asleep in an old frame once).
 
 Open, in this order:

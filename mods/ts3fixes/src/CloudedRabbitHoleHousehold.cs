@@ -922,7 +922,44 @@ namespace Ts3Fixes
             List<RhHhLent> lent = SaveHold.Get<List<RhHhLent>>(held);
             SaveHold.Drop(held);
             if (lent == null) return;
-            foreach (RhHhLent x in lent) if (sRhLoc.GetValue(x.C) == x.L) { sRhLoc.SetValue(x.C, null); sRhOwner.SetValue(x.C, x.G); }   // a re-set of the same stand (School.LeaveJobNow) keeps the id
+            List<SimDescription> late = null;
+            foreach (RhHhLent x in lent)
+            {
+                if (sRhLoc.GetValue(x.C) != x.L) continue;   // EA ended or moved the job
+                RhHhIdBack(x, "unlend");   // a re-set of the same stand (School.LeaveJobNow) keeps the id
+                sRhLoc.SetValue(x.C, null);
+                SimDescription d = x.C.OwnerDescription;
+                if (d == null || sRhHhParked.ContainsKey(d)) continue;
+                if (late == null) late = new List<SimDescription>();
+                if (!late.Contains(d)) late.Add(d);
+            }
+            // The lot came in during the call: RhHhBind skipped the lent career and the Sim left sRhHhParked, so nobody else binds it.
+            if (late != null) foreach (SimDescription d in late)
+            {
+                bool ok = false;
+                try { ok = RhHhBind(d); } catch (Exception e) { ShortcutLog("cloudedborn: rhhh late bind threw " + e.GetType().Name); }
+                string l = "cloudedborn: rhhh late bind " + (ok ? "ok" : "FAIL (building not found, the id is kept)") + " sim=" + d.FullName;
+                ShortcutLog(l); DiagLine(l);
+            }
+        }
+        // EA's CareerLoc setter writes an invalid owner id for a stand-in without a building. While the field is still what we lent, the id
+        // from before the lend is the Sim's own. Any other valid id is not ours to judge: kept and logged.
+        static void RhHhIdBack(RhHhLent x, string why)
+        {
+            ObjectGuid now = (ObjectGuid)sRhOwner.GetValue(x.C);
+            if (now == x.G) return;
+            bool lost = now == ObjectGuid.InvalidObjectGuid;
+            if (lost) sRhOwner.SetValue(x.C, x.G);
+            string l = "cloudedborn: rhhh owner id " + (lost ? "written back" : "changed by others, kept") + " at " + why + " sim=" + (x.C.OwnerDescription == null ? "?" : x.C.OwnerDescription.FullName);
+            ShortcutLog(l); DiagLine(l);
+        }
+        // SbSnapshot, right before EA's write: careers lent by hooks that sleep now. Only the owner id is in the save, never the location.
+        static void RhHhSaveIds()
+        {
+            foreach (List<RhHhLent> lent in SaveHold.All<List<RhHhLent>>())
+                foreach (RhHhLent x in lent)
+                    try { if (sRhLoc.GetValue(x.C) == x.L) RhHhIdBack(x, "save"); }
+                    catch (Exception e) { ShortcutLog("cloudedborn: rhhh save ids threw " + e.GetType().Name); }
         }
         static SimDescription RhHhDesc(Sim s) { return s == null ? null : s.SimDescription; }
 
