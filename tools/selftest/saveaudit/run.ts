@@ -102,7 +102,7 @@ static class T {
   static int attached; static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
   static void CslAlarmBackRaw(bool a, string b) {} static bool CbLive() { return false; } static void CbClock() {} static void CbSaveSnapTake() {}
   static void CslStageStep(string k) {} static bool ScOn() { return false; } static int CbIndex(ulong id) { return -1; }
-  static void BuSaveAttach() { attached++; }
+  static void BuSaveAttach() { attached++; } static void ShortcutLog(string s) {}
   ${body}
   static int Main() { SbSnapshot(false, "save", new List<ulong>()); int a = attached; SbSnapshot(false, "hold", new List<ulong>()); return a == 1 && attached == 1 ? 0 : 1; }
 }`, snap, [['no-attach', swap(snap, 'try { BuSaveAttach(); }', 'try { }')], ['hold-attaches', swap(snap, 'if (kind != CloudedSaveGuardCore.kHold) try', 'try')]]);
@@ -243,5 +243,37 @@ static class T {
   ['drops-other', swap(sbRun, 'if (!keepTravel) ', '')], ['not-remarked', swap(sbRun, 'if (travel && sSaveBarrier) sSbTravel = true;', '')],
    ['reset-swallowed', swap(sbRun, 'DiagLine(d); throw;', 'DiagLine(d);')],
    ['dead-unmarked', swap(sbRun, 'sSbDead = true;', '')], ['dead-not-cleared', swap(sbRun, 'sSbDead = false;', '')]]);
+
+// ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
+const urn = fix('CloudedBornUrn.cs');
+const bu = ['static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)'].map((m) => method(urn, m)).join('\n');
+behaviour('bu-attach', (body) => `using System;
+using System.Collections.Generic;
+namespace Sims3.Gameplay.UI { public class Responder { public static Responder Instance = new Responder(); public Responder OptionsModel { get { return this; } } public bool SaveGameInProgress; } }
+class ObjectGuid { public ulong V; public ObjectGuid(ulong v) { V = v; } }
+class IScriptProxy {}
+class Urnstone { public object DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); }
+class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public void DetachObject(Urnstone u) { if (On > 0) On--; } }
+class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public object Desc = 1; public bool In; }
+class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
+static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool travel, string k) { return travel; } }
+static class T {
+  static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
+  static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  ${body}
+  static int Main() {
+    BuPark a = new BuPark(); a.Guid = 1; BuPark b = new BuPark(); b.Guid = 2; sBuParked[1] = a; sBuParked[2] = b;
+    a.Group.Fail = 9;
+    try { BuSaveAttach(); } catch (Exception) { return 1; }
+    if (a.In || a.Group.On != 0 || a.Logic.DeadSimsDescription != null) return 2;   // half done: undone
+    if (!b.In || b.Group.On != 1) return 3;
+    if (!BuSaveRefuse(false, "game") || BuSaveRefuse(true, "travel") || BuSaveRefuse(false, "hold")) return 4;
+    a.Group.Fail = 1; BuSaveAttach(); if (!a.In || a.Group.On != 1 || b.Group.On != 1 || BuSaveRefuse(false, "game")) return 5;   // one retry, no double attach
+    BuSaveDetach(); return !a.In && !b.In && a.Group.On == 0 && b.Group.On == 0 && !sBuSaveAttached && sBuProxyId.Last == 0 ? 0 : 6;
+  }
+}`, bu, [['no-undo', swap(bu, 'BuUnattach(p);\n', '\n')], ['no-retry', swap(bu, 'i < 2', 'i < 1')], ['never-refused', swap(bu, 'return !written;', 'return false;')],
+  ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In', 'i < 2')]]);
+wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
+  [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
 process.exit(failures() === 0 ? 0 : 1);

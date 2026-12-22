@@ -267,9 +267,9 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
-            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) ? 11 : CnCopy(ea); };
+            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind) ? 11 : CnCopy(ea); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
@@ -360,7 +360,7 @@ namespace Ts3Fixes
             if (!travel) { try { if (CbLive()) CbSaveSnapTake(); } catch (Exception) { } }   // §82 snapshot (travel keeps the row path)
             CslStageStep(kind);   // §212: the defer list after every page-in
             // audit F6: CbStep may have detached the parked urns while this save waited (a dialog, another save), so attach again (idempotent)
-            if (kind != CloudedSaveGuardCore.kHold) try { BuSaveAttach(); } catch (Exception) { }
+            if (kind != CloudedSaveGuardCore.kHold) try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
             // complete mode: changed re-clouded lots paged in by D3 re-cloud after the save too (RcOut's rules still decide)
             if (ScOn()) foreach (ulong id in sRcSaved.Keys) if (!paged.Contains(id) && CbIndex(id) < 0 && LotManager.GetLot(id) != null) paged.Add(id);
         }
