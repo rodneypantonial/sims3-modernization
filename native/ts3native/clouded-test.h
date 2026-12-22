@@ -7,6 +7,8 @@ static int g_tbBindCalls, g_tbStack[8], g_tbStackN;
 static DWORD TbFind(DWORD lo, DWORD) { return lo < 8 && lo != 5 ? lo + 1 : 0; }  // id 5: object gone
 static int TbComp(DWORD obj) { return obj == 3 ? 1 : obj == 4 ? 2 : obj == 7 ? -1 : 0; }  // id 2 component +0x20; id 3 +0x22; id 6 none
 static ClU64 TbBind(DWORD lo, DWORD, DWORD) { g_tbBindCalls++; return lo == 1 ? 0 : 1; }  // id 1: bind fails
+static bool g_tbHeld;  // id 1 still has a handle
+static bool TbHeld(DWORD lo, DWORD) { return g_tbHeld && lo == 1; }
 static void TbStack(DWORD, DWORD, int st) { g_tbStack[g_tbStackN++] = st; }
 static void TbFlag(DWORD obj) { g_tbObj[obj] |= 0x400000; }
 static void TestCloudedSaveLoad() {
@@ -53,13 +55,35 @@ static void TestCloudedSaveLoad() {
     assert(ClDeferMatchPure(7, 9, 7, 9) == 1 && !ClDeferMatchPure(7, 9, 7, 8) && !ClDeferMatchPure(7, 9, 6, 9) && !ClDeferMatchPure(0, 0, 0, 0));  // no list: never
     // rows: id 0 ok + stack 4, 1 bind fails, 2 component +0x20 (skipped), 3 component +0x22 (bound, flagged), 5 gone, 6 no component
     const ClRow rows[] = {{0, 0, 10, 4}, {1, 0, 11, -1}, {2, 0, 12, 0}, {3, 0, 13, -1}, {5, 0, 15, 0}, {6, 0, 16, 0}};
-    const ClBindOps ops = {TbFind, TbComp, TbBind, TbStack, TbFlag};
+    const ClBindOps ops = {TbFind, TbComp, TbHeld, TbBind, TbStack, TbFlag};
     DWORD out[8];
-    int nb = 0;
-    assert(ClBindRows(rows, 6, true, &ops, out, 8, &nb) == 2 && nb == 2 && out[0] == 10 && out[1] == 13);
+    int nb = 0, want = 0;
+    g_tbHeld = true;
+    assert(ClBindRows(rows, 6, true, &ops, out, 8, &nb, &want) == 2 && nb == 2 && want == 3 && out[0] == 10 && out[1] == 13);
     assert(g_tbBindCalls == 3 && g_tbStackN == 1 && g_tbStack[0] == 4);
     assert(g_tbObj[2] == 0x400000 && g_tbObj[4] == 0x400000 && g_tbObj[1] == 0 && g_tbObj[3] == 0);  // failed bind and +0x22 flagged
-    g_tbStackN = 0, ClBindRows(rows, 1, false, &ops, out, 8, &nb), assert(g_tbStack[0] == -1);  // 0x11E90F5 off: stack -1
+    g_tbStackN = 0, ClBindRows(rows, 1, false, &ops, out, 8, &nb, &want), assert(g_tbStack[0] == -1);  // 0x11E90F5 off: stack -1
+    assert(want == 1 && ClLoadNowRc(0, 1, 1, want) == 0);  // all fine
+    assert(ClLoadNowRc(0, 6, 2, 3) == -24);                // one refused bind: the lot is not in
+    g_tbHeld = false;                                      // the same row with no handle: its saved script is null, EA leaves it too
+    assert(ClBindRows(rows, 6, true, &ops, out, 8, &nb, &want) == 2 && want == 2 && ClLoadNowRc(0, 6, 2, want) == 0);
+    assert(ClBindRows(rows, 0, true, &ops, out, 8, &nb, &want) == 0 && nb == 0 && want == 0 && ClLoadNowRc(0, 6, 0, want) == -24);
+    {   // more rows than the index list holds: counted whole, list capped
+        const int big = 8200;
+        ClRow* br = (ClRow*)calloc(big, sizeof(ClRow));
+        DWORD* bo = (DWORD*)calloc(8193, sizeof(DWORD));
+        for (int i = 0; i < big; i++) br[i].index = i, br[i].stack = -1;
+        bo[8192] = 0xABCD;
+        assert(ClBindRows(br, big, true, &ops, bo, 8192, &nb, &want) == big && nb == 8192 && want == big && bo[8192] == 0xABCD);
+        assert(ClLoadNowRc(0, big, big, want) == 0);
+        free(br), free(bo);
+    }
+    {   // the handle map walk: two ids in one bucket
+        DWORD n2[5] = {9, 1, 0, 0, 0}, n1[5] = {5, 1, 0, 0, (DWORD)(uintptr_t)n2}, bk[4] = {0, (DWORD)(uintptr_t)n1, 0, 0}, mp[3] = {0, (DWORD)(uintptr_t)bk, 4};
+        const DWORD m = (DWORD)(uintptr_t)mp;
+        assert(ClBHeldIn(m, 5, 1) && ClBHeldIn(m, 9, 1) && !ClBHeldIn(m, 9, 2) && !ClBHeldIn(m, 6, 1));
+        mp[2] = 0, assert(!ClBHeldIn(m, 5, 1));
+    }
     // 1209f: rows are counted from begin, never from an end pointer read before the slot (an empty vector is null; a push reallocates)
     assert(ClRowsIn(0, 0) == 0 && ClRowsIn(0x1000, 0x1000) == 0 && ClRowsIn(0x0B000000, 0x0B000020) == 2);
     assert(ClRowsIn(0x1000, 0x1008) == 0 && ClRowsIn(0x1010, 0x1000) == 0 && ClRowsIn(0, 0x0B000020) == 0);  // torn, reversed, null begin
@@ -792,17 +816,17 @@ static void TestClouded() {
             assert(ClLoadNowRc(0, 40, 0, 0) == -24 && ClLoadNowRc(-21, 40, 4, 5) == -24 && ClLoadNowRc(0, 40, 0, 5) == -24 && ClLoadNowRc(-4, 40, 0, 0) == -4);
             static int bb, bn;
             const auto one0 = g_clLoadNowOne;
-            g_clLoadNowOne = [](ClU64) { g_clBoundB = bb, g_clBoundN = bn; return 0; };
+            g_clLoadNowOne = [](ClU64) { g_clBoundB = bb, g_clBoundW = bn; return 0; };
             for (int i = 0; i < 2; i++) {  // 0 of 0, then 3 of 4
                 bb = i * 3, bn = i * 4, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
                 assert(ClLoadNowImpl() == 1 && g_clSetN == 1 && g_clDefN == 1);
             }
             // a lot is judged by its own binds, not by those of the lot before (sv-mbx-guid 12-14: the first lot read 0 of 0)
             for (int i = 0; i < 2; i++) {  // before 0 of 0, own 2 of 2: in; before 2 of 2, own 0 of 0: refused
-                bb = bn = i ? 0 : 2, g_clBoundB = g_clBoundN = 2 - bb, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
+                bb = bn = i ? 0 : 2, g_clBoundB = g_clBoundW = 2 - bb, g_clSet[0] = row, g_clSet[0].defer = CL_SLDEF, g_clSetN = 1, g_clDefN = 1;
                 assert(ClLoadNowImpl() == i);
             }
-            g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundN = 0;
+            g_clLoadNowOne = one0, g_clSetN = g_clDefN = 0, g_clBoundB = g_clBoundW = 0;
             ClLmDrop(), CL_WM_PP = pp0, CL_RD(W + 0x9C) = v0, CL_RD(W + 0xA0) = v1, wm[0x45] = sv0;
             // the list's own count of a lot's objects
             assert(ClWriteAll(nsrc, body, sizeof body)), list(mark);
@@ -1387,14 +1411,15 @@ static void TestClouded() {
         struct F {  // the colliding live object holds a's old first id (obj 1); the paged-in copy holds the fresh id (obj 2)
             static DWORD Find(DWORD lo, DWORD hi) { return hi == 0x50000000 && lo == 4 ? 1 : hi == 0x90000000 && lo == 1 ? 2 : hi == 0x50000000 && lo == 8 ? 3 : 0; }
             static int Comp(DWORD) { return 0; }
+            static bool Held(DWORD, DWORD) { return false; }
             static ClU64 Bind(DWORD lo, DWORD hi, DWORD) { return F::Find(lo, hi); }
             static void Stack(DWORD, DWORD, int) {}
             static void Flag(DWORD) {}
         };
-        const ClBindOps fo = {F::Find, F::Comp, F::Bind, F::Stack, F::Flag};
+        const ClBindOps fo = {F::Find, F::Comp, F::Held, F::Bind, F::Stack, F::Flag};
         DWORD bo[4];
-        int bn = 0;
-        assert(ClBindRows(br, 3, false, &fo, bo, 4, &bn) == 2 && bo[0] == 20 && bo[1] == 21);  // index 20 binds obj 2, never obj 1
+        int bn = 0, bw = 0;
+        assert(ClBindRows(br, 3, false, &fo, bo, 4, &bn, &bw) == 2 && bo[0] == 20 && bo[1] == 21);  // index 20 binds obj 2, never obj 1
         g_clRemapOld[0] = po[0], g_clRemapNew[0] = pn[0], g_clRemapN = 1, g_clRemapFailN = 0;
         ClRow br2[1] = {{0x4, 0x50000000, 20, -1}};
         assert(ClRemapBindRows(br2, 1) == 1 && br2[0].hi == 0x90000000);

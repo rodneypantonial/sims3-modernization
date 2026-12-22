@@ -102,8 +102,10 @@ typedef void* ClP;
 // mutant: ["load-now hides a refused lot", "fail += rc != 0;", ""]
 // mutant: ["load-now takes rows that are not deferred", "if (!(g_clSet[i].defer & CL_SLDEF)) continue;", ""]
 // mutant: ["load-now stays on", "g_clInLoad = false;  // a fault", "// a fault"]
-// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);", "const int rc = one;"]
-// mutant: ["load-now judges a lot by the binds of the lot before", "const int one = g_clLoadNowOne(id);", "const int g_clBoundB = ::g_clBoundB, g_clBoundN = ::g_clBoundN, one = g_clLoadNowOne(id);"]
+// mutant: ["load-now does not ask for the binds", "const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundW);", "const int rc = one;"]
+// mutant: ["load-now judges a lot by the binds of the lot before", "const int one = g_clLoadNowOne(id);", "const int g_clBoundB = ::g_clBoundB, g_clBoundW = ::g_clBoundW, one = g_clLoadNowOne(id);"]
+// mutant: ["a refused bind is not counted", "if (held) (*want)++;", ""]
+// mutant: ["a row EA leaves unbound refuses the lot", "if (held) (*want)++;", "(*want)++;"]
 // mutant: ["a deferred lot is judged by the managed count", "const int ids = p.def ? ClDeferWhole(id, after) : -1;", "const int ids = -1;"]
 // mutant: ["a deferred lot: one object too many is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "on == (DWORD)g_clDefCnt[k]"]
 // mutant: ["a deferred lot: a swapped object is fine", "after == g_clDefCnt[k] && on == (DWORD)after", "after == g_clDefCnt[k]"]
@@ -1511,6 +1513,7 @@ struct ClRow { DWORD lo, hi, index; int stack; };
 struct ClBindOps {
     DWORD (*find)(DWORD lo, DWORD hi);            // object or 0
     int (*comp)(DWORD obj);                       // -1 no component; bit 0 component +0x20 (skip), bit 1 +0x22
+    bool (*held)(DWORD lo, DWORD hi);             // the id still has a script handle: bind refuses it (0xD7EC97 / 0xD7ECC3)
     ClU64 (*bind)(DWORD lo, DWORD hi, DWORD index);  // host +0xEC; 0 = not bound
     void (*stack)(DWORD lo, DWORD hi, int stack); // host +0xF0
     void (*flag)(DWORD obj);                      // object +0x28 |= 0x400000
@@ -1518,20 +1521,25 @@ struct ClBindOps {
 // rows in a [begin, end) row vector of 16-byte rows; 0 for a vector that does not look like one (empty = null pointers)
 static DWORD ClRowsIn(DWORD b, DWORD e) { return e > b && ((e - b) & 15) == 0 && (e - b) / 16 < 0x10000 ? (e - b) / 16 : 0; }
 static int ClRemapBindRows(ClRow* r, int n);  // docs/418 §9.1, after the id reserve
-// returns rows bound; bound save indexes in out[0..*nb)
-static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, DWORD* out, int cap, int* nb) {
+// returns rows bound; bound save indexes in out[0..*nb), capped. *want = rows that had to bind: the bound ones plus those refused because
+// the id still has a handle (the saved script exists and is lost). Not in *want, as EA leaves them unbound on any load: object gone, no
+// component, component +0x20, and a saved script that is null or fails its post-load (0xD7EC50 after the handle test).
+static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, DWORD* out, int cap, int* nb, int* want) {
     int k = 0;
-    *nb = 0;
+    *nb = 0, *want = 0;
     for (int i = 0; i < n; i++) {
         const DWORD obj = o->find(r[i].lo, r[i].hi);
         if (!obj) continue;
         const int c = o->comp(obj);
         if (c < 0 || (c & 1)) continue;
         bool failed = false;
-        if (!o->bind(r[i].lo, r[i].hi, r[i].index)) o->flag(obj), failed = true;
-        else {
+        const bool held = o->held(r[i].lo, r[i].hi);  // before the bind, which adds the handle
+        if (!o->bind(r[i].lo, r[i].hi, r[i].index)) {
+            o->flag(obj), failed = true;
+            if (held) (*want)++;
+        } else {
             if (r[i].stack >= 0) o->stack(r[i].lo, r[i].hi, stacksOn ? r[i].stack : -1);
-            k++;
+            k++, (*want)++;
             if (*nb < cap) out[(*nb)++] = r[i].index;
         }
         if ((c & 2) && !failed) o->flag(obj);
@@ -1858,12 +1866,21 @@ static ClU64 ClBBind(DWORD lo, DWORD hi, DWORD index) {
     const DWORD h = ClHost();
     return ((ClU64(__fastcall*)(ClP, ClP, DWORD, DWORD, DWORD))(uintptr_t)CL_VT(h, 0xEC))((ClP)(uintptr_t)h, 0, lo, hi, index);
 }
+// the script host's id -> handle maps, as bind tests them (host +0x1658, +0x1678: buckets +4, count +8; node: id, next +0x10)
+static bool ClBHeldIn(DWORD map, DWORD lo, DWORD hi) {
+    const DWORD cnt = CL_RD(map + 8);
+    for (DWORD n = cnt ? CL_RD(CL_RD(map + 4) + lo % cnt * 4) : 0; n; n = CL_RD(n + 0x10))
+        if (CL_RD(n) == lo && CL_RD(n + 4) == hi) return true;
+    return false;
+}
+static bool ClBHeld(DWORD lo, DWORD hi) { const DWORD h = ClHost(); return ClBHeldIn(h + 0x1658, lo, hi) || ClBHeldIn(h + 0x1678, lo, hi); }
 static void ClBStack(DWORD lo, DWORD hi, int st) { const DWORD h = ClHost(); CL_T3(CL_VT(h, 0xF0), h, lo, hi, (DWORD)st); }
 static void ClBFlag(DWORD obj) { CL_RD(obj + 0x28) |= 0x400000; }
-static const ClBindOps kClBind = {ClBFind, ClBComp, ClBBind, ClBStack, ClBFlag};
+static const ClBindOps kClBind = {ClBFind, ClBComp, ClBHeld, ClBBind, ClBStack, ClBFlag};
 static DWORD g_clBound[8192];  // save indexes bound by the last deferred page-in (ts3fixes runs their PersistPostLoad)
 static int g_clBoundN;
 static int g_clBoundB;  // bound by the last deferred page-in (its "bound N of M" line; set in ClLayerPost, sync or sliced)
+static int g_clBoundW;  // its M: rows that had to bind (ClBindRows *want); never the capped g_clBoundN
 
 // objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
 // (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
@@ -1960,7 +1977,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
         const DWORD r0 = b1 + s.n0 * 16;
         // docs/418 §9.1: a row of an object that the remap gave a fresh id binds that id; -1 (a remap failed unrecorded): no bind
         if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)) && ClRemapBindRows((ClRow*)(uintptr_t)r0, n) >= 0)
-            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN);
+            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN, &g_clBoundW);
         if (n1 > s.n0) CL_RD(s.script + 0x1C) = r0;  // rows consumed: the set dtor never sees them again
     }
     if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
@@ -2109,7 +2126,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
-    g_clBoundN = 0, g_clBoundB = 0;
+    g_clBoundN = 0, g_clBoundB = 0, g_clBoundW = 0;
     return 0;
 }
 static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sliced page-in spans frames
@@ -2139,7 +2156,7 @@ static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
             id, paged ? "page" : p.def ? "save" : "world", g_clCost[0], g_clCost[1], g_clCost[2], g_clCost[3], g_clCost[4], g_clCost[5], g_clCost[6], g_clCost[7] == 1 ? "tsc" : "us", after);
     }
     if (g_clVerbose || err || paged || p.def) Log("clouded: in lot=0x%016I64X io %d load 0x%X ctx %d objects %d (vanilla %lu%s)%s", id, err, r & 0xFF, ctxOk, after, vanilla, refill ? ", refill" : p.def ? ", at save" : "", paged ? " from its page" : "");
-    if (p.def) Log("clouded: saveload in lot=0x%016I64X bound %d of %d save indexes", id, g_clBoundB, g_clBoundN);
+    if (p.def) Log("clouded: saveload in lot=0x%016I64X bound %d of %d save indexes", id, g_clBoundB, g_clBoundW);
     if (paged) Log("clouded: recloud page-read lot=0x%016I64X gen=%lu page files read %ld written %ld", id, gen, (long)g_clPagesR, (long)g_clPagesW);
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
@@ -3697,9 +3714,9 @@ static int ClLoadNowImpl() {
             if (!(g_clSet[i].defer & CL_SLDEF)) continue;
             const ClU64 id = g_clSet[i].id;
             const DWORD objects = g_clSet[i].count;
-            const int one = g_clLoadNowOne(id);  // on its own line: it sets g_clBoundB / N, and as an argument beside them the compiler read them first (the lot before)
-            const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundN);
-            if (rc == -24) Log("clouded: ERROR saveload load-now lot=0x%016I64X bound %d of %d save indexes, %lu objects: their saved scripts are missing, the lot counts as out", id, g_clBoundB, g_clBoundN, objects);
+            const int one = g_clLoadNowOne(id);  // on its own line: it sets g_clBoundB / W, and as an argument beside them the compiler read them first (the lot before)
+            const int rc = ClLoadNowRc(one, objects, g_clBoundB, g_clBoundW);
+            if (rc == -24) Log("clouded: ERROR saveload load-now lot=0x%016I64X bound %d of %d save indexes, %lu objects: their saved scripts are missing, the lot counts as out", id, g_clBoundB, g_clBoundW, objects);
             ClDoneImpl(id, rc, 1);
             fail += rc != 0;
             if (i > g_clSetN) i = g_clSetN;
