@@ -2,6 +2,7 @@
  "note": "NOT RUN. Smoke for repairlostsim ON (Rodney 2026-12-23): merge to master only after j-on passes. FAIL = find the cause and fix it, do not switch off.",
  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
  "gateBranch": "bugfix/repairlostsim-on-1223",
+ "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",
  "edition": "steam",
  "rewind": "off",
  "regexCases": {
@@ -52,7 +53,8 @@
    "note": "[est 20 min] repair runs, save succeeds, Sim there after reload",
    "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
    "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.repairlost-1223-steam167",
+   "pinReason": "lane build with the RepairLostSimTest hook; asi, ini, agent: the registered second fold set",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -78,7 +80,8 @@
    "note": "[est 15 min] control, switch off: same fault, no repair, save refused; expected FAIL",
    "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
    "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.repairlost-1223-steam167",
+   "pinReason": "lane build with the RepairLostSimTest hook; asi, ini, agent: the registered second fold set",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

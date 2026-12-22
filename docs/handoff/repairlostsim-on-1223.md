@@ -11,3 +11,6 @@ Checks: clearnpc selftest, fix-repro-check, hh-lint pass. NOT compiled, not run 
 3. Start needs a gate stamp of this branch; test-audit may ask for a saveMatrix job (save-path diff). No waiver set.
 
 Start (after 1-3): `node tools/harness/queue.ts tools/harness/queues/repairlostsim-smoke-1223.json`
+
+## Update 2026-12-23 (smoke armed)
+Left 1 and 2 done: `ts3fixes.package.repairlost-1223-steam167` built, registered, pinned; pins.ts crash (ledger row without scope) fixed. Gate waived for this smoke only (Rodney 2026-12-23); gate, static review, mutants and selftest-all still required before merge. Armed as chain `repairlost-smoke-1223` after `pet-recreate-r2-1223`.
