@@ -75,7 +75,7 @@ namespace Ts3Fixes
         static void DsWait() { try { if (CanYield()) Simulator.Sleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
         static bool DsRelink(SimDescription d, Sim s)
         {
-            if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
+            if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || s.SimDescription != d || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
             d.CreatedSim = s;
             ShortcutLog("desimsave: linked again after a late cleanup sim=" + DsName(d));
             return true;
@@ -155,7 +155,18 @@ namespace Ts3Fixes
         {
             if (sDsWatch.Count == 0) return;
             foreach (KeyValuePair<SimDescription, DsWatched> e in new List<KeyValuePair<SimDescription, DsWatched>>(sDsWatch))
-                try { DsRelink(e.Key, e.Value.S); if (count && --e.Value.Left <= 0) sDsWatch.Remove(e.Key); }
+                try
+                {
+                    Sim s = e.Value.S, now = e.Key.CreatedSim;
+                    if (now != null && now != s && !s.HasBeenDestroyed && Sims3.SimIFace.Objects.IsValid(s.ObjectId))
+                    {
+                        sDsWatch.Remove(e.Key);
+                        ShortcutLog("desimsave: second body sim=" + DsName(e.Key));
+                        continue;
+                    }
+                    DsRelink(e.Key, s);
+                    if (count && --e.Value.Left <= 0) sDsWatch.Remove(e.Key);
+                }
                 catch (Exception x) { sDsWatch.Remove(e.Key); ShortcutLog("desimsave: watch threw " + x.GetType().Name); }
         }
 
@@ -293,6 +304,7 @@ namespace Ts3Fixes
         static string sHhbNames = "";   // household members the last DsBeforeSave could not put back
         static bool sHhbCopy;           // every one of them waits only for the copy of the old save
         static bool sHhbGame;           // this save is the player's own, so a copy of the old save counts
+        static bool sRpOldTold;   // once a process
         static readonly List<ulong> sRpWait = new List<ulong>();   // repairlostsim: Sims whose repair waits for that copy
         static string sRpNames = "";
 
@@ -433,9 +445,11 @@ namespace Ts3Fixes
                 && !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))
             {
                 // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
-                bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
+                bool cannot = sHhbGame && sCn.CannotConfirm(sCnName, CloudedIc.Carry);
+                if (cannot && !sRpOldTold) { sRpOldTold = true; SgNotice("A broken Sim is not repaired: the mod's native part is too old to confirm the safety copy."); }
+                bool wait = sHhbGame && !cannot && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
                 if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref sRpNames, d); }
-                ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
+                ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (cannot ? "the native cannot confirm the copy" : wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
                 return false;
             }
             string what = "";
@@ -640,7 +654,9 @@ namespace Ts3Fixes
         // once a frame (UdTick), after a game save: the NPCs made for it go far again if unseen; the home stays out
         static void DsResumeTick()
         {
-            DsWatchTick(!sSaveBarrier && !SaveInProgress() && GameStates.IsLiveState);   // before the queue below compares the links
+            bool running = GameStates.IsLiveState && Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause;
+            if (running) DsWatchTick(!sSaveBarrier && !SaveInProgress());   // before the queue below compares the links
+            else if (sDsWatch.Count > 0) return;   // paused: no relink, so the queue waits
             if (sDsResume.Count == 0 || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState) return;
             List<KeyValuePair<ulong, DsRec>> l = new List<KeyValuePair<ulong, DsRec>>(sDsResume);
             sDsResume.Clear();

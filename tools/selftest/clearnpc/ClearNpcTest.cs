@@ -245,6 +245,8 @@ static class ClearNpcTest
         c = new C(); c.Copied("A", true, 1, 11);
         Is("copy there", c.CopyThere("A", copyOk), true); Is("copy of another save", c.CopyThere("B", copyOk), false); Is("no save name", c.CopyThere(null, copyOk), false);
         Is("copy gone", c.CopyThere("A", (op, lo, hi) => 2), false); Is("native cannot say", c.CopyThere("A", (op, lo, hi) => 0), false);
+        Is("cannot confirm", c.CannotConfirm("A", (op, lo, hi) => 0), true); Is("copy there, confirmable", c.CannotConfirm("A", copyOk), false);
+        Is("copy gone, confirmable", c.CannotConfirm("A", (op, lo, hi) => 2), false); Is("no copy to confirm", c.CannotConfirm("B", (op, lo, hi) => 0), false);
         Is("carry throws", c.CopyThere("A", (op, lo, hi) => { throw new NullReferenceException(); }), false);
         c.Written(); Is("written since", c.CopyThere("A", copyOk), false);
         c = new C(); c.Copied("A", true, 2, 11); Is("no old save", c.CopyThere("A", copyOk), false);

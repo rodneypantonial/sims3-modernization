@@ -128,6 +128,15 @@ namespace Ts3Fixes
         // mutant: ["the copy of another save counts","return CopyIs(save) && HasCopy && Ask(","return HasCopy && Ask("]
         // mutant: ["a deleted copy counts","&& Ask(carry, kKeptOp, 0) == 1; }","; }"]
         public bool CopyThere(string save, Carry carry) { return CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1; }
+        // a copy was made, but this native cannot say whether it is still there (no op 17): no repair on it, and waiting does not help
+        // mutant: ["an older native waits for a copy","return r != 1 && r != 2;","return false;"]
+        // mutant: ["a deleted copy counts as unconfirmable","return r != 1 && r != 2;","return r != 1;"]
+        public bool CannotConfirm(string save, Carry carry)
+        {
+            if (!CopyIs(save) || !HasCopy) return false;
+            int r = Ask(carry, kKeptOp, 0);
+            return r != 1 && r != 2;
+        }
         // Sims whose repair waits for the copy. only = nobody else is lost at this save, so saving again may work
         // mutant: ["a promise although others are lost","head + (only ? ","head + (copied ? "]
         // mutant: ["a promise without a copy","if (!copied) return head","if (!copied && !only) return head"]
