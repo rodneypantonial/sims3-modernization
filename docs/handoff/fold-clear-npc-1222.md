@@ -1,6 +1,6 @@
 # fold-clear-npc-1222: clear a lost NPC from the save
 
-Status: **decision logic and its selftest only. Not wired: no behaviour changed, no switch, no EA call, no native change.** Stopped at the context limit.
+Status: **decision logic with its selftest, and the native copy-only request (step 1 below). Not wired: nothing asks for the copy yet, no switch, no EA call.** Next: step 2, managed.
 Branch `feature/fold-clear-npc-1222` from 59e4d53e15, with 78c0ea59ac merged in. Rule: "Rodney's decision on a Sim that stays unreadable" in clouding-fold-1221.md. EA's side: `.claude/ea-bodiless-removal-1222.md` in the main checkout (uncommitted).
 
 Done: `mods/ts3fixes/src/ClearNpcCore.cs` and `tools/selftest/clearnpc` (passing error, permanent failure, household and selected as one scope answer, unknown scope, copy failed, pregnant, throw midway, early return). "Selected" is only a scope answer there: the game-side scope test still has to be written and pinned.
@@ -11,7 +11,7 @@ Refuse the save, make the copy, clear at the next attempt.
 - Not both in one attempt [inferred]: the copy run should come after the settle (ClSavePre logs an error when it finds open work), and the clear belongs before the settle.
 
 ## To build, in this order
-1. Native, `SwKeep` / `SaveInfoHook`: op 12 with id 2 = copy only. After the copy, whatever its result, return `SW_KEEP_REFUSED`; clear the flag at the end of `SaveGameHook` as the others. **Answer 2 to the arm, not 1**: an older native takes id 2 as not strict and would write the save, so managed goes on only on answer 2. `ClIcCarry` (clouded-carry.inl:401) passes only `id == 1` today. Keep the lines that the `// mutant:` comments quote. Cases in clouded-test.h near line 975.
+1. Done: native copy only, see the next section.
 2. `DsDecide(d, out why)`: scope read throws = kScopeUnreadable; `DsFades` = kFadeStuck; any later throw = kReadThrew; `n.Lost` with kRsYes after `SaveMake` = kMakeFailed. Four callers: SaveMake, `DvBeforeSave`, `DvRecheck`, `DvTick`.
 3. `DsBeforeSave`, after `SaveMake`: `Note(attempt, lost)`, `Blocked` per id, `Plan`. The answer kClear: clear, leave the id out of `names`. kCopy: return null with a flag set; `HeldSaveEnd` must NOT run (nothing is written). kRefuse: as today. A household member in `hhLost` counts as blocked. Household half: at "household" in `Blocked`.
 4. The attempt number and the save name come from `CbSaveHook.SaveGameHook` (CloudedBorn.cs, `LoadSaveFileInfo info`; the name field was not read). `SbRunRedo` runs `DsBeforeSave` a second time inside one attempt.
@@ -23,6 +23,22 @@ Refuse the save, make the copy, clear at the next attempt.
 10. EA's early return for a known Sim: with an urn the damaged description stays in the save, so end the urn; its Dispose may run only in the next tick (as the drain loop in `DsBeforeSave`).
 11. Switch: own `[Tunable]` in Instantiator.cs, `ShortcutOn` case in Fixes.cs, list in FarTake.cs `sUhSw`. The feature (`kCloudedDesimStub`) is ON by default, so this one follows. Off = today's refusal.
 
+## Native copy only: the call
+The existing `Ts3Fixes.CloudedNative::Carry` (`CloudedIc.Carry(op, lo, hi)`); no new export, version or counter. The handshake is the answer to op 12.
+
+| Call | Answer |
+|---|---|
+| `Carry(12, 2, 0)`, right before `ea()` | **2** = armed as copy only. 1 = an older native took it as the plain arm and would WRITE. 0 = the save hooks are not in. Anything but 2: do not call `ea()`; after a 1, the plain arm stays for the next save (one extra copy) |
+| `ea()` | not 0. 11 (`SW_KEEP_REFUSED`) from native after the copy step, whatever the copy gave; another code when EA's info step failed itself |
+| `Carry(13, 0, 0)`, in a `finally` | 1 = copied. 2 = nothing to copy, no old save of that name. -1 = the copy failed. 0 = not reached, no copy. It also ends a copy-only request that no save has used |
+
+- Only 1 and 2 let the next attempt clear, and only with a write result that is not 0 (`ClearNpcCore.Copied` does this).
+- One request is for one save. It ends at the info step, at the end of `SaveGameHook`, at op 13, or when op 12 arms something else. It has no time limit: a request that ran out would let the save be written. So a managed path that arms, never saves and skips op 13 costs the next save one refusal; that is why op 13 belongs in a `finally`.
+- **Use it only for a save EA can refuse** (`!CloudedSaveGuardCore.Written(travel, kind)`). EA ignores the result of a trip and of the town move, and the info step of a trip names the working copy, not the old save (docs/51).
+- **Do not use it for Save As over an existing name or for the Passport save**: by the comment in `SgKeepWrite`, EA has deleted that old save before the info step. Op 13 then answers 2 and the refusal leaves no save of that name [the comment was read, EA's code not].
+- A failed copy also counts in op 14 and logs "REFUSED, the full copy failed", as the strict arm does.
+- Two cases of the shared copy no longer read as fine, for the strict arm too: Windows cannot look at the old save (was 2, now -1), and the listing of a folder breaks off (was a whole copy, now a failure; this one also covers the backup copy).
+
 ## Limits found
 - [inferred] A Sim whose scope or listed preconditions cannot be read stays refused. The clear helps mostly where the rebuild fails or a read outside that list throws.
 - A stuck fade is told apart but never cleared: EA's kill destroys the same body and would probably stop halfway [inferred].
@@ -31,8 +47,9 @@ Refuse the save, make the copy, clear at the next attempt.
 - `CbLotHook.MoveOutHook` (CloudedBorn.cs:3374) handles a move-out of a lot that is out; whether it covers the last member's death was not read.
 
 ## Checks
-Green: selftests clearnpc, saveguard, unloaddesim. Not run: directsave, savebarrier and deadrefs (their run.ts always runs its mutants, and mutation runs are waived; no file with existing code was changed by this commit), the ts3fixes package compile, native selftest, full selftest, gate, game. These also were not run on the merge of 78c0ea59ac. No build, counter or switch registered. Nothing is running.
+Green: selftests clearnpc, saveguard, unloaddesim. The native step: `build.cmd` with its selftest and `hook-sites --check` green (cases in clouded-test.h after the strict ones: copied, no old save, copy failed, next normal save, unused request). Not run: directsave, savebarrier and deadrefs (their run.ts always runs its mutants, and mutation runs are waived; no file with existing code was changed by that commit; the native step changed savewrite.cpp, its new `// mutant:` lines were not run), the ts3fixes package compile, full selftest, gate, game. These also were not run on the merge of 78c0ea59ac. No build, counter or switch registered. Nothing is running.
 
 ## Pre-mortem
+- savewrite.cpp is also edited on bugfix/fold-bindcheck-1222 (copy tracked per save name): merge `SwKeep`, `SwKeepCopy` and `SaveInfoHook` by hand, and keep the copy-only return after the strict one.
 - Another mod displaces our info hook: a copy-only save is then really written, without the Sim and without a copy. `Copied` answers false, but the file is written.
 - The kill is not atomic. A trip after a kill that stopped halfway still writes the working copy, because EA cannot be refused there.

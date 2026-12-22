@@ -979,6 +979,34 @@ static void TestClouded() {
                         SwKeep(true, true), save(0, 0), assert(SwKeep(false) == 1 && g_swKeepRefused == ref0 + 2 && copies() == 1 && oldIs("new save"));  // the copy works: written, not refused
                         assert(ClWriteAll(kn, "old save", 8));
                         SwKeep(true, true), infoR = 4, save(0, 0), infoR = 0, assert(g_swKeepRefused == ref0 + 2);  // an info step that failed itself is not our refusal
+                        // copy only (op 12 id 2): the same copy, then the save is refused whatever the copy gave; through the export's own switch
+                        FILETIME ft0, ft1;
+                        auto stamp = [&](FILETIME& f) { WIN32_FILE_ATTRIBUTE_DATA d; const bool ok = GetFileAttributesExW(kn, GetFileExInfoStandard, &d) != 0; f = d.ftLastWriteTime; return ok; };
+                        const int ref1 = g_swKeepRefused;
+                        ts3native_counters.saveReady = 0, assert(ClCarryImpl(12, 2) == 0 && !g_swKeepArm && !g_swKeepStrict), ts3native_counters.saveReady = 1;  // no save hooks: not armed
+                        assert(ClWriteAll(kn, "old save", 8) && stamp(ft0));
+                        assert(ClCarryImpl(12, 2) == 2), save(0, 0);
+                        assert(!g_swKeepArm && !g_swKeepStrict && ClCarryImpl(13, 0) == 1 && g_swKeepRefused == ref1 && copies() == 1);  // copied
+                        assert(oldIs("old save") && stamp(ft1) && !CompareFileTime(&ft0, &ft1));  // the old save was not written
+                        save(0, 0), assert(oldIs("new save") && copies() == 0);  // the next normal save writes, with no copy
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 0) == 0 && !g_swKeepArm && !g_swKeepStrict);  // no save came: op 13 ends the request
+                        save(0, 0), assert(oldIs("new save") && copies() == 0);
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(12, 1) == 1), save(0, 0), assert(oldIs("new save") && copies() == 1);  // a later arm replaces it
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 3) == 1 && !g_swKeepStrict), save(0, 0), assert(oldIs("new save") && copies() == 1);  // an unknown id is the plain arm
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2), infoR = 4, save(0, 0), infoR = 0;
+                        assert(!g_swKeepArm && !g_swKeepStrict && ClCarryImpl(13, 0) == 0 && copies() == 0);  // the info step failed itself: not copied
+                        assert(ClCarryImpl(12, 2) == 2), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && !g_swKeepStrict);  // no info step: the request ends with its save
+                        assert(ClWriteAll(kn, "old save", 8));
+                        lk2 = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL), assert(lk2 != INVALID_HANDLE_VALUE);
+                        assert(ClCarryImpl(12, 2) == 2), save(0, 0);
+                        assert(ClCarryImpl(13, 0) == -1 && g_swKeepRefused == ref1 + 1 && oldIs("old save") && copies() == 0), CloseHandle(lk2);  // failed: refused, counted
+                        save(0, 0), assert(oldIs("new save") && copies() == 0);
+                        RemoveTree(sv), assert(ClCarryImpl(12, 2) == 2), save(0, 0);
+                        assert(ClCarryImpl(13, 0) == 2 && GetFileAttributesW(sv) == INVALID_FILE_ATTRIBUTES && copies() == 0);  // no old save: nothing to copy, nothing written
+                        wchar_t bad[MAX_PATH];
+                        _snwprintf_s(bad, MAX_PATH, _TRUNCATE, L"%sno?name.sims3\\w.nhd", tmp);
+                        const SYSTEMTIME tb = {2026, 12, 2, 22, 1, 2, 3, 0};
+                        assert(SwKeepCopy(bad, tb) == -1);  // Windows could not look: failed, not "no old save"
                         RemoveTree(sv), put = NULL;
                     }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
