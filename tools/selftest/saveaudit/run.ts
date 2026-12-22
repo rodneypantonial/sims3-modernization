@@ -128,4 +128,13 @@ static class T {
 }`;
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); Simulator', 'Simulator')]]);
 
+// ---- G1: a check list that changes while a replay yields does not cut the flush short ----
+const g1main = 'CbCheck a = K(1); K(2); K(3); bool held = false; onReplay = delegate(ulong id) { if (id == 1) { held = a.Replaying; sCbChecks.RemoveAt(1); K(4); } }; CbSaveFlush(false, true); return held && !a.Replaying && replays == 2 && sCbChecks[1].Replayed ? 0 : 1;';
+behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
+  ['live-list', swap(flush, 'foreach (CbCheck k in new List<CbCheck>(sCbChecks))', 'foreach (CbCheck k in sCbChecks)')],
+  ['not-marked', swap(flush, 'k.Replayed = k.Replaying = true;', 'k.Replayed = true;')],
+]);
+wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
+  [['no-skip', swap(fix('CloudedBorn.cs'), 'k.Parked || k.Replaying', 'k.Parked')]]);
+
 process.exit(failures() === 0 ? 0 : 1);

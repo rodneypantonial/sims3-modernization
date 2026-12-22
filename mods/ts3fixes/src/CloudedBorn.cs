@@ -1636,7 +1636,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)
@@ -1877,17 +1877,22 @@ namespace Ts3Fixes
                 if (sCbChecks.Count > 0)
                 {
                     if (!GameStates.IsEditTownState) CbWbdNote(sCbWbdOurs, sCbWbdForeign);
-                    foreach (CbCheck k in sCbChecks)
+                    // audit G1: a replay can yield, and CbStep then changes the list: walk a copy, and CbRunChecks leaves the one in replay
+                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))
                     {
+                        if (!sCbChecks.Contains(k)) continue;
                         Lot lot = LotManager.GetLot(k.Id);
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
-                        k.Replayed = true; k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); forced++;
+                        k.Replayed = k.Replaying = true;
+                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }
+                        finally { k.Replaying = false; }
+                        forced++;
                     }
                     // §168: a replayed lot's leftover data object this page-in made goes before the write (BP 1208k: one waiting at
                     // the ceiling was saved); origin known only, and never before EA's world start on a pre-start lot (§146)
-                    foreach (CbCheck k in sCbChecks)
+                    foreach (CbCheck k in new List<CbCheck>(sCbChecks))
                     {
-                        if (!k.Replayed || k.WbdPre == null || (k.PreStart && !sCbWorldStarted)) continue;
+                        if (!sCbChecks.Contains(k) || !k.Replayed || k.WbdPre == null || (k.PreStart && !sCbWorldStarted)) continue;
                         Lot lot = LotManager.GetLot(k.Id);
                         if (lot != null) late += CbWbdLateKill(lot, k);
                     }
@@ -2007,7 +2012,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 if (SpiOn() && !sSaveBarrier && CbNowUs() - spiT0 > (long)(CloudedSlicedCore.kMaxMs * 1000)) break;   // docs/384 P1: the managed tail stops after kMaxMs a frame
                 CbCheck k = sCbChecks[i];
-                if (k.Parked) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause)
+                if (k.Parked || k.Replaying) continue;   // docs/384 §13.2: loaded while paused, finishes at unpause (SpiRevealAtUnpause); audit G1: the save flush is replaying it
                 pk = k; pt = CbNowUs();
                 // §146: after its twin drop, a pre-start check waits for EA's world start (passes not counted, so the ready test runs again after it)
                 if (k.Replayed && k.PreStart && !sCbWorldStarted && k.Held == 0) k.HeldT0 = CbNowUs();
