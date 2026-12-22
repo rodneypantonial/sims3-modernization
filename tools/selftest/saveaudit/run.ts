@@ -1,6 +1,6 @@
 // Offline self-check of the save fixes from the 12-22 design audit: each case cuts the shipped method, throws or races at
 // the point the audit row names, and its mutants (the old code) must fail.   node tools/selftest/saveaudit/run.ts
-import { behaviour, failures, fix, method, src, swap, wiring } from './lib.ts';
+import { behaviour, check, failures, fix, method, src, swap, wiring } from './lib.ts';
 
 // ---- A3: a throw during the re-cloud detach never leaves a container emptied, and the lot is booked as out ----
 const rc = fix('CloudedRecloud.cs');
@@ -337,5 +337,65 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
 // ---- the copy before the write covers the urns ----
 wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
   [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
+
+// ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
+// Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied
+// as tools/harness/run-mutants.ts does (marker lines masked, first match): every marker must still match the code and break a rule.
+{
+  const sw = src('native/ts3native/savewrite.cpp');
+  const norm = (t: string) => t.replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ');
+  const inOrder = (name: string, body: string, parts: string[]) => {
+    const b = norm(body), e: string[] = [];
+    let at = 0;
+    for (const p of parts) { const i = b.indexOf(norm(p), at); if (i < 0) { e.push(`${name}: missing or out of order: ${p}`); break; } at = i + norm(p).length; }
+    return e;
+  };
+  const rules = (s: string): string[] => [
+    // the mark: only a real travel save (bit 1) or no path leaves none; the traveling word (bit 2) never decides it
+    ...inOrder('SwMarkFile', method(s, 'static const wchar_t* SwMarkFile('), ['return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;']),
+    ...inOrder('SwNoteNhd', method(s, 'static void SwNoteNhd('), ['const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);',
+      'if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);']),
+    // each save starts with no path and no written file, marks only the path its own info step noted, and leaves no arm, name or path
+    ...inOrder('SaveGameHook', method(s, 'static DWORD __fastcall SaveGameHook('), ['g_swTravel = ((travelSave & 0xFF) ? 1 : 0) | ((traveling & 0xFF) ? 2 : 0);',
+      'g_swNhd[0] = 0;', 'g_swDone[0] = 0;', 'const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);',
+      'const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);', 'ClSavePost(r, done);', 'if (r == 0 && done) WCpy(g_swDone, done);',
+      'g_swKeepArm = 0, g_swKeepStrict = 0;', 'g_swKeepName[0] = 0;', 'g_swNhd[0] = 0;']),
+    // the info step: path of a step that worked; the armed copy once, only after a step that worked; strict refuses a failed copy (counted);
+    // copy only refuses after the copy; the manifest before the write, with the trip flag
+    ...inOrder('SaveInfoHook', method(s, 'static DWORD __fastcall SaveInfoHook('), ['const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);',
+      'if (r == 0) SwNoteNhd(info);', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
+      'if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);', 'if (g_swKeepStrict && g_swKeepRes == -1) {', 'g_swKeepRefused++;',
+      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
+      'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;']),
+    // op 12 / 13: no arm without the save hooks; strict as asked; copy only answers 2; a result read ends an unused copy-only request
+    ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
+      'if (!ts3native_counters.saveReady) return 0;', 'g_swKeepArm = 1, g_swKeepRes = 0;', 'g_swKeepStrict = strict;', 'return strict == 2 ? 2 : 1;']),
+    ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
+    // the .part rename is retried while a file is held, 20 times at most
+    ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',
+      'if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;', 'Sleep(100);']),
+    ...inOrder('SwTripSource', method(s, 'static bool SwTripSource('), [String.raw`if (wcslen(n) <= 6 || !EndsWithI(n, L".sims3") || wcspbrk(n, L"\\/:*?\"<>|")) return false;`]),
+    // the copy: a trip's save by its name, else the folder of the world file; unreadable = failed, missing = no old save; never over a copy
+    // of the same second; copied as .part and renamed when whole; a failed copy leaves no .part
+    ...inOrder('SwKeepCopy', method(s, 'static int SwKeepCopy('), ['if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;',
+      'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
+      'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
+      'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'WCpy(g_swKeepDst, dst);', 'if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;',
+      'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
+      'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
+      'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),
+  ];
+  const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
+  const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
+  const own: [string, string][] = [];
+  for (const l of marks) {
+    const [name, from, to] = JSON.parse(l.replace(MARK, '')) as string[];
+    const at = masked.indexOf(from);
+    check(at >= 0, `savewrite marker matches the code: ${name}`);
+    if (at >= 0) own.push([name, (masked.slice(0, at) + to + masked.slice(at + from.length)).replace(/\u0000M(\d+)\u0000/g, (_, i) => marks[+i])]);
+  }
+  check(own.length >= 36, `savewrite: ${own.length} markers read (36 expected at least)`);
+  wiring('savewrite', rules, sw, own);
+}
 
 process.exit(failures() === 0 ? 0 : 1);
