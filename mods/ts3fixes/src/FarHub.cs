@@ -26,7 +26,7 @@ namespace Ts3Fixes
 
         static readonly LotHubCore.WorldFn sFarWorldFn = delegate(bool load)
         {
-            if (!load) { sFarTaskGen++; sFarTaskOn = false; }  // the running task ends
+            if (!load) { sFarTaskGen++; sFarTaskOn = false; FhaQuitLine(); }  // the running task ends; docs/1056 step 1: the Hook A cost line
             sFarWorld = load;
             if (load) FarSeedLoad();  // RX-5: the world seed's inputs, read once at load
             FarHubCore.World(load);

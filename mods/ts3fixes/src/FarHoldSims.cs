@@ -70,7 +70,19 @@ namespace Ts3Fixes
         }
 
         // A Sim is far for the hold when its row is in the set or FS-7 has it parked and not yet woken.
-        static bool FhsAny() { return FarHoldCore.Sims != 0 || (sFpCore != null && sFpCore.Count != 0) || sFt4.Count != 0 || ClwAny(); }  // + FS-16 placeholders (FarSimT4.cs)
+        static bool FhsAny() { sFhaCalls++; return FarHoldCore.Sims != 0 || (sFpCore != null && sFpCore.Count != 0) || sFt4.Count != 0 || ClwAny(); }  // + FS-16 placeholders (FarSimT4.cs)
+
+        // docs/1056 step 1 (TK-T4, lane T3): Hook A cost counts, counting only. calls = FhsAny tests (every Hook A call that the frozen-lot
+        // and parked-lot skips let through; the three career level hooks ask it too, a few times a sim day); walked = alarm-heap walk
+        // passes of FhsDue (FhsLoad with no Target; a second or third pass follows only a wake). Names-only counters (CostLinesCore);
+        // printed at world quit (FhaQuitLine, FarHub.cs) and on the farhold read-back line. Hook A's own IL (SimHook) is unchanged:
+        // it can sleep on a saved lot-task stack.
+        static long sFhaCalls, sFhaWalks;
+        static void FhaQuitLine()
+        {
+            CostCounter(CostLinesCore.kSlotHookACalls, sFhaCalls, false); CostCounter(CostLinesCore.kSlotHookAWalks, sFhaWalks, false);
+            if (sFhaCalls != 0) DiagLine("farhold: " + CostLinesCore.HookAText(sFhaCalls, sFhaWalks) + " (session, at world quit)");
+        }
         static bool FhsAsleep(Sim s) { return s != null && (FarHoldCore.IsSimHeld(s.ObjectId.Value) || FpAsleep(s)); }
 
         static bool FhsHold(ulong simId, int owner)
@@ -129,6 +141,7 @@ namespace Ts3Fixes
 
         static void FhsLoad(FhsHeap h, object am)
         {
+            if (h.Target == null) sFhaWalks++;   // docs/1056 step 1: a Hook A walk pass (FhsDueFor sets its Target first)
             object q = sFhsQ.GetValue(am);
             h.Items = q == null ? null : sFhsItems.GetValue(q) as Array;
             h.N = h.Items == null ? 0 : (int)sFhsCount.GetValue(q);
@@ -142,8 +155,8 @@ namespace Ts3Fixes
             FhsHeap h = sFhsHeap;
             try
             {
+                h.Target = s;   // before FhsLoad (it reads no Target; docs/1056 step 1: so its walk is not counted as Hook A's)
                 FhsLoad(h, AlarmManager.Global);
-                h.Target = s;
                 return FarHoldSimCore.Due(h, SimClock.CurrentTicks, sFhsIds) != 0;
             }
             catch (Exception) { PatchCounters()[kFhs + 8]++; return true; }

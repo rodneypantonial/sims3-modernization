@@ -547,6 +547,7 @@ namespace Ts3Fixes
 
         static void CslStage()
         {
+            long stageT0 = CbNowUs();   // docs/1056 step 1 (SV-S8): ms= appended to the mark line
             CbClock();   // the list carries the game guid and the clock of this save
             Lot first = null;
             foreach (Lot l in LotManager.AllLots) if (l != null && !l.IsWorldLot) { first = l; break; }
@@ -612,7 +613,7 @@ namespace Ts3Fixes
             if (empty > 0) mix += (mix.Length > 0 ? ", " : "") + "no objects " + empty;
             if (reclouded > 0) mix += (mix.Length > 0 ? ", " : "") + "re-clouded " + reclouded;
             if (other > 0) mix += (mix.Length > 0 ? ", " : "") + "other " + other;
-            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none") + "; npc-homes=" + npcHomes + (npcOn && !gate ? " (far gate closed)" : "");   // docs/410 S6: appended, so the lots / vacant / refused regexes keep matching
+            string ln = "cloudedsaveload: mark source=save lots=" + added + " vacant=" + vacant + " refused " + (mix.Length > 0 ? mix : "none") + "; npc-homes=" + npcHomes + (npcOn && !gate ? " (far gate closed)" : "") + CostLinesCore.MsTail(CbNowUs() - stageT0);   // docs/1056 step 1: ms= last; docs/410 S6: appended, so the lots / vacant / refused regexes keep matching
             ShortcutLog(ln); DiagLine(ln);
             FpMarkSum();   // docs/370 §145: the identity capture price, stage included
         }

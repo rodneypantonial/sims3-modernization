@@ -113,6 +113,7 @@ tools/selftest/commodmapfast/run.ts
 tools/selftest/compaction/run.ts
 tools/selftest/compatresolve/run.ts
 tools/selftest/convturn/run.ts
+tools/selftest/costlines/run.ts
 tools/selftest/dancefloorlistdiag/run.ts
 tools/selftest/dishpilecap/run.ts
 tools/selftest/doormirror/run.ts

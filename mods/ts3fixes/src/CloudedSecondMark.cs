@@ -81,10 +81,11 @@ namespace Ts3Fixes
         static void CbSecondMark()
         {
             const int pass = 2;
+            long passT0 = CbNowUs();   // docs/1056 step 1 (PG-T10): ms= appended to the summary line
             Household hh = Household.ActiveHousehold;
             string world = GameUtils.GetCurrentWorld().ToString();
             int n = 0, skHh = 0, skHeld = 0, skChanged = 0, skOther = 0;
-            if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count)); return; }   // unknown counts as household
+            if (hh == null) { CbDiag(CloudedCore.SecondPassLine(world, 0, sCb2Defer.Count, 0, 0, 0, sCb2Defer.Count) + CostLinesCore.MsTail(CbNowUs() - passT0)); return; }   // unknown counts as household
             Lot active = LotManager.ActiveLot;
             Vector3 cam = CameraController.GetTarget();
             Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
@@ -159,7 +160,7 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { skOther++; ShortcutLog("cloudedborn: second mark lot 0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (stays loaded)"); }
             }
-            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0 fed=" + sCb2Feed.Count);
+            CbDiag(CloudedCore.SecondPassLine(world, n, skHh, skHeld, skChanged, skOther, sCb2Defer.Count) + " written=0 fed=" + sCb2Feed.Count + CostLinesCore.MsTail(CbNowUs() - passT0));
         }
 
         // harness "secondpass": the repro waits for done=True (pass ran, feed list empty, no feed op running)

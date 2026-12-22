@@ -675,13 +675,15 @@
         "clouded: saveload defer list x lots=3"
       ]
     },
-    "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused .*; npc-homes=[1-9]\\d*$": {
+    "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused .*; npc-homes=[1-9]\\d*( ms=[0-9.]+)?$": {
       "match": [
-        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused household home 1, sims on lot 6; npc-homes=4"
+        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused household home 1, sims on lot 6; npc-homes=4",
+        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused household home 1, sims on lot 6; npc-homes=4 ms=212.5"
       ],
       "noMatch": [
         "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused none; npc-homes=0",
-        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused none; npc-homes=0 (far gate closed)"
+        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused none; npc-homes=0 (far gate closed)",
+        "ts3fixes: cloudedsaveload: mark source=save lots=14 vacant=3 refused none; npc-homes=2 (far gate closed) ms=212.5"
       ]
     },
     "desim: reinstate count made=\\d+ failed=0 .* far-held=[1-9]\\d*": {
@@ -1270,7 +1272,7 @@
         "clouded: identity collisions=0 fails=0 ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
-        "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused .*; npc-homes=[1-9]\\d*$": 1,
+        "cloudedsaveload: mark source=save lots=[1-9]\\d* vacant=\\d+ refused .*; npc-homes=[1-9]\\d*( ms=[0-9.]+)?$": 1,
         "desim: reinstate count made=\\d+ failed=0 .* far-held=[1-9]\\d*": 1,
         "clouded-desim: far-held-load sim=.+ lot=0x[0-9A-F]{16}$": 1,
         "clouded-desim: far state on=True .* farfirst=True wake-cld=True/\\d+ at-home=True/\\d+ npc-homes=True listed=\\d+ load-held=\\d+": 1,

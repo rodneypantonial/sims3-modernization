@@ -606,9 +606,11 @@ namespace Ts3Fixes
             public readonly RcWalk W = new RcWalk();
             public long Us;   // sim-thread us spent, all steps
             int phase, ri; List<Sim> routers; RcReacher cur; Dictionary<object, bool> mine;
+            long stepT0, houseUs0;   // docs/1056 step 1: this step's start; Us + this step at the start of the household walk
+            long SoFar() { return Us + (CbNowUs() - stepT0); }   // us of every step so far, this one included
             public int Step(long untilUs)
             {
-                long t0 = CbNowUs();
+                long t0 = CbNowUs(); stepT0 = t0;
                 try { return Run(untilUs); }
                 catch (Exception) { return 2; }
                 finally { Us += CbNowUs() - t0; }
@@ -665,13 +667,16 @@ namespace Ts3Fixes
                     foreach (Sim sim in hh.AllActors) if (sim != null) roots.Add(sim);
                     foreach (SimDescription d in hh.AllSimDescriptions) if (d != null) roots.Add(d);
                     cur = new RcReacher(roots, 6, 60000, false, W.House, W.HouseVia);
+                    houseUs0 = SoFar();
                     phase = 3;
                 }
                 if (phase != 3) return 1;
                 int h = cur.Step(untilUs);
                 if (h < 0) return -1;
                 W.HouseComplete = h == 1;
-                RcCost("rcwalk-house", 0, cur.Count, 0, Us);   // docs/389 R2 (us of the earlier slices; the last slice is added after)
+                long all = SoFar();   // docs/1056 §4.9: the last slice too (Step adds it to Us only after this line)
+                RcCost("rcwalk-house", 0, cur.Count, 0, all);   // docs/389 R2 (us of every slice of this walk, refs and routes included)
+                RcWalkNote(true, all - houseUs0);
                 cur = null; phase = 4; return 1;
             }
         }
@@ -781,7 +786,23 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             complete = RcReach(roots, 6, 60000, false, lots, via);   // wishes walked with the household: a wish-reached lot always holds (12-10)
             RcCost("rcwalk-house", 0, sRcReachNodes, 0, CbNowUs() - t0);   // docs/389 R2
+            RcWalkNote(false, CbNowUs() - t0);   // docs/1056 step 1
             return lots;
+        }
+
+        // docs/1056 step 1 (TK-T1, lane T3): household reach walks counted, unsliced (one call) and sliced, with their us; the save-complete
+        // pass line prints the walks of its window (ScAfterSave .. its end line). Counting only.
+        static int sRcWalksUnsliced, sRcWalksSliced;
+        static long sRcWalkUs, sRcWalkMaxUs;
+        static void RcWalkNote(bool sliced, long us)
+        {
+            if (sliced) { sRcWalksSliced++; CostCounter(CostLinesCore.kSlotHouseWalksSliced, sRcWalksSliced, false); }
+            else
+            {
+                sRcWalksUnsliced++; CostCounter(CostLinesCore.kSlotHouseWalksUnsliced, sRcWalksUnsliced, false);
+                if (CostLinesCore.NewMax(sRcWalkMaxUs, us)) { sRcWalkMaxUs = us; CostCounter(CostLinesCore.kSlotHouseWalkMaxUs, us, true); }
+            }
+            sRcWalkUs += us;
         }
 
         static void RcAddRouter(Dictionary<Sim, RcRouter> by, Sim s, bool reach)
@@ -1526,6 +1547,7 @@ namespace Ts3Fixes
                 }
             }
             if (stepped) yield return true;
+            sRcStageCur = "capture";   // docs/1056 step 1: step label only (pose, refs, Global hold), no line
             List<string> pose = RcPose(id);
             Dictionary<string, string> fieldRefs = RcRefs(vector);
             if (stepped) { FpoGlobalHold(vector); yield return true; }   // F step 3: the census is known, the Global timers of its objects are held
@@ -1533,6 +1555,7 @@ namespace Ts3Fixes
             {
                 // F step 6 (docs/399 S3, between the census and the facts): transient objects are reset (users cancelled first, one yield per object)
                 string[] rw = new string[1]; int[] rn = new int[1];
+                sRcStageCur = "reset";   // docs/1056 step 1: step label only, no line
                 IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);
                 while (rs.MoveNext()) yield return true;
                 if (rn[0] > 0) { vector.Clear(); before = RcCensus(id, vector); RkTrim(id, vector); pose = RcPose(id); fieldRefs = RcRefs(vector); FpoGlobalHold(vector); }   // a reset may destroy: the census is read again, new timers held
@@ -1929,7 +1952,7 @@ namespace Ts3Fixes
             try { RcSliceTick(s, long.MaxValue); r = RcSliceEnd(s); }
             catch (Exception x) { sRcDamaged = true; RcDropThrew(s, x); FpoRelease(id); r = "recloud: FAIL slice flush threw " + x.GetType().Name; DiagLine(r); }
             if (sEvrRaceTest) DiagLine("recloud: slice-flush lot=0x" + id.ToString("X16") + " why=" + why + " job=" + (sRcJob ?? "none") + " ends-job=" + (sRcJob != null));
-            if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStage("done"); }
+            if (sRcJob != null) { RcAnswer(sRcJob, r); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStageDone(); }
             return true;
         }
 
@@ -2770,6 +2793,7 @@ namespace Ts3Fixes
         {
             sRcNpcT0 = CloudedLimits.HandT0(firstUs, CbNowUs()); sRcNpcPick = 0; sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             sRcJob = op; sRcJobAnswer = null; sRcAnswers.Begin(op);
+            RcStepReset();
         }
 
         // ---- begin + poll (docs/370 §29) ----
@@ -2792,7 +2816,40 @@ namespace Ts3Fixes
         static bool RcPaused() { return Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause; }
 
         // a stage line in ts3native.log before each stage of the op (the file, not only the ring: a stall shows its stage)
-        static void RcStage(string name) { DiagLine("recloud stage=" + name + " ms=" + ((CbNowUs() - sRcT0) / 1000.0).ToString("F1")); }
+        static void RcStage(string name) { sRcStageCur = name; DiagLine("recloud stage=" + name + " ms=" + ((CbNowUs() - sRcT0) / 1000.0).ToString("F1")); }
+
+        // docs/1056 §3 step 1 (PG-T5 / TK-T7, lane T3): the longest single step of the running re-cloud op, with the stage it began in and the
+        // last stage it reached (CostLinesCore.StepLabel), printed on the op's "recloud stage=done" line. Timing only: no wait, no decision.
+        // A step = one RcStep call that runs the op (RcRun, an F step, a drop slice) or a slice flush that ends it.
+        static string sRcStageCur = "";
+        static long sRcStepT0, sRcStepMaxUs, sRcStepMaxAll;
+        static string sRcStepFrom = "", sRcStepMaxAt = "-";
+        static int sRcSteps;
+        static void RcStepBegin() { sRcStepT0 = CbNowUs(); sRcStepFrom = sRcStageCur; }
+        static void RcStepEnd()
+        {
+            if (sRcStepT0 == 0) return;
+            long us = CbNowUs() - sRcStepT0;
+            sRcStepT0 = 0; sRcSteps++;
+            if (CostLinesCore.NewMax(sRcStepMaxUs, us)) { sRcStepMaxUs = us; sRcStepMaxAt = CostLinesCore.StepLabel(sRcStepFrom, sRcStageCur); }
+            if (CostLinesCore.NewMax(sRcStepMaxAll, us)) { sRcStepMaxAll = us; CostCounter(CostLinesCore.kSlotRcStepMaxUs, us, true); }
+        }
+        // the op's end line: the stage line with the step fields appended (existing "recloud stage=done ms=" regexes keep matching)
+        static void RcStageDone()
+        {
+            RcStepEnd();
+            DiagLine("recloud stage=done ms=" + ((CbNowUs() - sRcT0) / 1000.0).ToString("F1") + CostLinesCore.StepTail(sRcStepMaxUs, sRcStepMaxAt, sRcSteps));
+            RcStepReset();
+        }
+        static void RcStepReset() { sRcStepT0 = 0; sRcStepMaxUs = 0; sRcStepMaxAt = "-"; sRcSteps = 0; sRcStageCur = ""; }   // "" = before the op's first stage ("-" in a label)
+        // a names-only counter (CostLinesCore): written once the laptops give it a slot; max = keep the larger value
+        static void CostCounter(int slot, long v, bool max)
+        {
+            if (!CostLinesCore.SlotReal(slot)) return;
+            int[] c = PatchCounters();
+            int x = CostLinesCore.Sat(v);
+            if (!max) c[slot] = x; else if (x > c[slot]) c[slot] = x;
+        }
 
         static void RcStep()
         {
@@ -2806,14 +2863,15 @@ namespace Ts3Fixes
             if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
-            if (sRcSlice != null) { RcSliceStep(); return; }   // docs/370 §114: one slice of the drop per step
+            if (op != null) RcStepBegin();   // docs/1056 step 1: timing only
+            if (sRcSlice != null) { RcSliceStep(); RcStepEnd(); return; }   // docs/370 §114: one slice of the drop per step
             sRcOp = new RcWalk();
             bool inF = sFpoIt != null;   // docs/399 S2: the F steps of a frozen op go on here, 10 ms per sim step
             if (!inF) sRcT0 = CbNowUs();
             string r;
             try { r = inF ? FpoFDrive() : RcRun(op); if (r == null && (sRcSlice != null || sFpoIt != null)) { sRcOp = null; return; } }   // the row is written (slices follow) or F goes on
             catch (Exception x) { r = "recloud: FAIL threw " + x.GetType().Name + ": " + x.Message; DiagLine(r); }
-            finally { sRcOp = null; if (sRcSlice == null && sFpoIt == null) sRcJob = null; }
+            finally { sRcOp = null; if (sRcSlice == null && sFpoIt == null) sRcJob = null; RcStepEnd(); }
             // docs/370 §42 D10: an NPC home waits for its de-instantiated Sims (EA's fade destroys one sim-minute later): retry
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
@@ -2822,7 +2880,7 @@ namespace Ts3Fixes
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + (waited / 1000)); sRcRetries = 0; }
-            RcStage("done");
+            RcStageDone();
             RcAnswer(op, r);
         }
 
@@ -2851,7 +2909,7 @@ namespace Ts3Fixes
             string op = sRcJob;
             sRcJob = null; sRcRetryAt = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             if (sRcRetries > 0) { DiagLine("recloud retries=" + sRcRetries + " waited-ms=" + ((CbNowUs() - sRcNpcT0) / 1000)); sRcRetries = 0; }
-            RcStage("done");
+            RcStageDone();
             RcAnswer(op, r);
         }
 
@@ -3034,7 +3092,7 @@ namespace Ts3Fixes
         static long sRcNpcT0, sRcHeldSince;
         // rc1219: every job owner (harness, trigger, ep-venue, save-complete) starts its job here, so the 60 s "in flight" retry window
         // of RcStep counts from this job, not from an older one (a stale sRcNpcT0 refused the first retry: queued-take-out lot=0 ms=193000)
-        static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job; sRcJobAnswer = null; sRcAnswers.Begin(job); sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); }
+        static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job; sRcJobAnswer = null; sRcAnswers.Begin(job); sRcRetryAt = 0; sRcRetries = 0; sRcRouteCancel.Clear(); sRcRouteFaded.Clear(); RcStepReset(); }
         static ulong sRcNpcPick;   // recloud / recloud-npc / recloud-kind: this op's lot (set at the first pass or by the caller right after the begin)
         static ulong sRcNpcPrepared;   // harness farnpc (FarTake.cs UhPlaceNpc): the home it put an NPC on; 0 = none, or it went
         static ulong RcPickNpc()
