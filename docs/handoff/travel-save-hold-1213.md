@@ -74,3 +74,30 @@ About 1.5 h of game time in two queues. Writing them: about 30 min.
 - Between the gate and the travel save re-clouding stays frozen. If EA fails in between, it stays frozen until the next save.
 - The agent op `travel_vacation` uses the same interaction, so tests pass the gate.
 - EA's message for a cancelled trip does not name the lot; the log does.
+
+## 7. Trip save gaps (2026-12-22, `bugfix/save-trip-hold-1222`)
+**Built and selftested, nothing run in game.** Base `bugfix/save-audit-fixes-1222` dad363edfb. All inside `kCloudedTravelHold` / `kCloudedBornUrns` (tuning True), no new switch.
+
+- **Park kept:** `BuReattach` drops a parked urn only after the restore worked; a parked urn without a proxy is logged once (9631) and counts as not attached; restore failures 9632.
+- **Trip out:** any parked urn that does not attach cancels the trip by EA's own path, one notice (9630).
+- **Trip home, urn rule (Rodney 2026-12-22):** the household goes on the last round, the old save kept as a full copy (9634). The owner is judged first, then one `Fixup` and reattach (9636 repaired). Not repairable: left broken (9637). Deleted (9638) only if the urn points to no dead Sim's record that still exists, only the urn object, only after the full copy (`res == 1`). Owner unreadable, claimed grave, ghost, household or selected record, or no copy: left broken. **`Destroy()` on a paged-in ownerless urn is unverified in game** [inferred from the decompile].
+- **Visa days once:** EA's `VisaManager.UpdateDaysSpentInWorld` adds are recorded (hook), taken off while the trip home is held and put back when it goes (9633). A fifth hook: if it does not go in, no travel hook is used.
+- **Fare:** a watcher refunds the travel cost once if the waiting Sim stops ticking (100 yields) or unwinds, and takes it back if the Sim returns (9635).
+- **University:** `OnTermCompleted` runs once, a refused and repeated trip does not complete the term again [verified, decompile].
+- **Failed safety copy:** a trip whose full copy failed has its own notice (`kKeepFailedTrip`).
+- **Household:** the change to save data (urn delete) refuses household and selected records and unknown owners. Holds and cancels apply to all Sims (docs/1024).
+
+Tests: `saveaudit` (`bu-attach`, `bu-lasttry`, `keep-travel`, `th-board`, `visa-days`, `travel-fare`, with mutants), `travelhold`.
+
+### Static review
+The builder read the EA paths it relies on in the decompile (`Urnstone.Dispose`, `SimDescription.Dispose` / `Fixup`, both callers of `UpdateDaysSpentInWorld`). An independent code review of 1461829b39 runs separately; its result is not part of this entry. Open for it: `BuSaveRefuse` may list urns in `sSgKeepUrn` that the ClearNpc copy step never writes [inferred].
+
+### Pre-mortem
+1. A live urn loses its proxy check after `Simulator.DestroyObject`: every outbound trip and first save on a born-urn town is refused. Log: "parked urn without a proxy" [inferred].
+2. `Destroy()` on the paged-in urn throws or takes a Sim with it. Guarded by the claimed-grave and ghost checks, and the full copy exists first [inferred].
+3. Attach and detach without a write changes the urn, or `Fixup` is not safe to repeat [inferred].
+4. A cancelled trip leaves Sims' posture, car, camera or the time portal wrong [inferred].
+5. A stale visa entry from a dying Sim is dropped with a given-up trip; EA counts again on the next ask [inferred].
+6. A paused game gives a false refund, taken back when the Sim ticks again [inferred].
+7. Edit Town has no urn check.
+8. The safety copy at departure is not built (needs a native "copy now" call).
