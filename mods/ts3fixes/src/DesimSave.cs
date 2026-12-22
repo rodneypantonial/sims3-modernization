@@ -335,7 +335,15 @@ namespace Ts3Fixes
             bool stale = DsDoomed(d);
             bool ok = ClearNpcCore.Repair(delegate
             {
-                if (!haveAt) return false;
+                if (!haveAt)
+                {   // no spawn spot: by the lot corners of its home, else of the active home; never on a clouded lot
+                    Lot lot = DsHome(d);
+                    if (lot == null || CbOut(lot)) lot = Household.ActiveHousehold == null ? null : Household.ActiveHousehold.LotHome;
+                    if (lot == null || CbOut(lot)) return false;
+                    at = Service.GetPositionNearLotCorners(lot);
+                    if (CbOut(LotManager.GetLotAtPoint(at))) return false;
+                    what += " spot";
+                }
                 if (stale)
                 {   // its cleanup runs now, while the link is still its own (it unlinks whatever the description points at)
                     what += " link";

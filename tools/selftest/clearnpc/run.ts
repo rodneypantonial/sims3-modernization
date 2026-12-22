@@ -41,6 +41,7 @@ const shape: [string, boolean][] = [
   ['the copy is asked for before a clear, and before a household reset', cn.includes('sCn.Recheck(sCn.Plan(CnKill() != null, true,') && ds.includes('sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear;')],
   ['the repair only after the normal tries, behind its switch', ds.includes('if (attempt == 2 && DsRepair(d, at, haveAt)) return true;') && ds.includes('if (!Instantiator.kRepairLostSim) return false;') && src('Instantiator.cs').includes('public static bool kRepairLostSim = false;')],
   ['a destroyed body is cleaned up before the build and cut off after it', ds.indexOf('before.Dispose();') > 0 && ds.indexOf('before.Dispose();') < ds.indexOf('d.CreatedSim = null;\n') + ds.indexOf('d.CreatedSim = null;') && ds.includes('if (ok && stale) DsCutDescription(before);')],
+  ['a repair spot is never on a clouded lot', ds.includes('if (lot == null || CbOut(lot)) return false;') && ds.includes('if (CbOut(LotManager.GetLotAtPoint(at))) return false;')],
   ['on', src('Instantiator.cs').includes('public static bool kClearLostNpc = true;')],
 ];
 const bad = shape.filter(([, ok]) => !ok);
