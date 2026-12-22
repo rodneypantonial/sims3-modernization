@@ -8,11 +8,17 @@
 - `_kept-sums.mjs` on the OLD wide DLL: 14 of 14 `_v034` ok, 18 of 19 `_v035` ok; SaveHook_v035 is the only bad one.
 - v0.3.6 (origin/release/v0.3.6, dev/merge/v036-final-1220) and dev/master: SaveHook source equal to v0.3.5, callee still void, no kept body needed there: no such fault. The clouding fold has it (dev/merge/clouding-fold-1221, dev/merge/v036-into-fold-1222) and needs this branch.
 
-Next:
-1. Compile here: `TS3_REF_DIR=C:/Users/<user>/IdeaProjects/sims-3-modernization/game-copy/assemblies-ea169 TS3_BUILD_DIR=<worktree>/build-ea169 node tools/setup/build-fixes.ts` (this worktree has no game-copy link, so refs-resolve-check may skip or need `--game`). Then `node C:/ts3wt/_selftest-logs/_kept-sums.mjs C:/ts3wt/fhalarm-body-1223 <new dll> C:/ts3wt/fcbt-1222/build/v035-ea/Ts3Fixes.dll`: must exit 0. Do not commit build-ea169.
-2. Permanent check (small, not started): recorded checksums as numbers (tag, method id, sum), compared and tested for uniqueness by a check that build-fixes.ts calls right after refs-resolve-check on every build. Steam and EA v0.3.5 packages are both in game-copy (`ts3fixes.package.v035-final4-1215-{ea169,steam167}`): check first that both give the same sums.
-3. Merge into narrow and wide, build as `...-1222c-ea169`, builds.json rows, queue pins; copy the wide row to nraas and repin. Watch for a leftover `|||||||` marker in PLAN.md.
-4. Per lane: hookbodies, _kept-sums, queue dry runs, selftest-all `--list --changed --base`. Then the slots (below).
+Lanes merged, built and pushed 2026-12-23 (replaces the state table and the SHAs below):
+| Lane | HEAD | fixes package (EA 1.69) |
+|---|---|---|
+| narrow | a9de7c932 | `ts3fixes.package.far-take-child-beeper-1222c-ea169` 36a6f1f262cb |
+| wide | ed9df21e2 | `ts3fixes.package.far-take-child-beeper-wide-1222c-ea169` 16b4c5ae5e5b |
+| nraas | 13e99a490 | the wide package (builds.json row copied) |
+
+- Per lane, exit 0: hookbodies, `_kept-sums.mjs` (33 of 33), `queue.ts --dry-run` of every queue, savekept, savebarrier, `selftest-all.ts --list --changed --base <base>` with 0 UNLISTED. The recloud selftest ran on this branch only.
+- `CloudedRecloud.cs` has CRLF line ends in the three lanes and LF here: git reports a whole-file conflict. `C:/ts3wt/_selftest-logs/_kbmerge.mjs <worktree>` merges it as LF and writes the lane's line ends back. The fold will meet the same conflict.
+
+Open: (1) permanent checksum check: recorded sums (tag, method id, sum) compared and tested for uniqueness by a check that build-fixes.ts calls after refs-resolve-check; first check that the Steam and EA v0.3.5 packages (`ts3fixes.package.v035-final4-1215-{ea169,steam167}`) give the same sums. (2) The slots below, with the SHAs of this table.
 
 ---
 
