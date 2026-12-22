@@ -1,7 +1,7 @@
 {
  "note": "timing-wave2-ab-1203 (2026-12-03, written + dry-run, NOT RUN): in-load --ab A/B (arm off = baseline, ABBA slices, same world, same load) of the 10 wave-2 ON tunings (kCastFill #799, kBridgeGuard #828, kRoundUpGone #829, kFollowVeh + kFollowVehHh #826, kOwResetHidden #806, kRhExitShare #805, kDnpSubjZero #832, kRhImportCache #819, kLaneWaitSpot #793) plus burnttilefloor (#837): two bundle jobs (BP, IP) and per-fix jobs (IP, one BP). Metrics: hitch p99 / p99.9 / max (hitch-ab.ts) and ms/s per arm (arm-ms.ts). 8 timing jobs x 10 min = 80 timing minutes > 60: queue.ts runs its measurement smoke job first by itself (queue-smoke, per-arm split checked, heavy tools off, switch read-back); noise check (>=10% other CPU or clock drop) is on by default for these jobs and reruns a noisy job at the end. NEEDS QUIET MACHINE: start with TS3_NIGHT=1 in the chain's environment (closes Spotify at queue start) after night-run.ts --close. Diag off (MemDiag.Enabled 0, noSamplers, noProf). Run one game at a time.",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.cfold1222f-steam167",
+ "agentPackage": "game-copy/ts3agent.package.m1203n",
  "jobs": [
   {
    "id": "bp-w2-bundle-ab",
