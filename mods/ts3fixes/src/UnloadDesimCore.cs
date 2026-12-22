@@ -302,6 +302,31 @@ namespace Ts3Fixes
 
         // a resident skipped at load for a clouded home waits while that holds; away (boarding school, a passport trip) waits too
         public static bool LaterEnds(int r) { return r != kRsClouded && r != kRsAway; }
+        // R2: every undo step runs; one that throws is told to fail and does not stop the next
+        public delegate void UndoStep();
+        public delegate void UndoFail(string step, System.Exception x);
+        public static void UndoAll(string[] names, UndoStep[] steps, UndoFail fail)
+        {
+            for (int i = 0; i < steps.Length; i++)
+                try { steps[i](); } catch (System.Exception x) { fail(names[i], x); }
+        }
+        // the fades in flight, by the sim-minute they began. EA's alarm is one sim-minute, fires once and stands still in pause, buy mode and CAS
+        public const double kFadeCeilingMin = 10;   // [assumed value]
+        public const double kFadeRetryMs = 10000;   // [assumed value] a fade that failed holds the area this long, then the next scan tries again
+        public delegate bool FadeAlive<K>(K s);
+        public delegate void FadeUndo<K>(K s);
+        public static void FadePass<K>(Dictionary<K, double> fading, double nowMin, FadeAlive<K> alive, FadeUndo<K> undo)
+        {
+            foreach (KeyValuePair<K, double> e in new List<KeyValuePair<K, double>>(fading))
+            {
+                if (!alive(e.Key)) { fading.Remove(e.Key); continue; }
+                if (nowMin - e.Value < kFadeCeilingMin) continue;
+                fading.Remove(e.Key);
+                undo(e.Key);
+            }
+        }
+        public static bool FadeHolds(bool alive, bool fading, double elapsedMs) { return alive && (fading || elapsedMs < kFadeRetryMs); }
+
         // One pass over the later list, newest first. An entry leaves the list only after its own step says so (made or dropped), so a
         // throw loses nobody: fail answers whether it is tried again, and the other entries go on. The step may clear the list (world quit).
         public delegate int LaterStep<K, V>(K d, V home);
