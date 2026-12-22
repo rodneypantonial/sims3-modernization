@@ -435,7 +435,8 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
 // mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
-// mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(dst);", "if (false) RemoveTree(dst);"]
+// mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(part);", "if (false) RemoveTree(part);"]
+// mutant: ["a copy cut off by a crash has the final name", "if (!PathFmt(part, L\"%s.part\", dst)) return -1;", "WCpy(part, dst);"]
 // mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
 // mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
 // Strict (docs/370 sec. 57.10, docs/51): ts3fixes arms with strict = 1 for every save EA can refuse. A copy that FAILS (-1) then fails the info
@@ -471,9 +472,13 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t) {
     WCpy(g_swKeepDst, dst);
     if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;  // a copy of this second: never written over, never removed
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
-    const bool ok = dir ? CopyTree(src, dst) : CopyFileW(src, dst, TRUE) && FlushPath(dst);
-    if (!ok && dir) RemoveTree(dst);  // a half copy is no copy
-    else if (!ok) DeleteFileW(dst);
+    // copied under another name and renamed when whole: a crash mid-copy leaves no folder that looks like a copy
+    wchar_t part[MAX_PATH];
+    if (!PathFmt(part, L"%s.part", dst)) return -1;
+    if (dir) RemoveTree(part); else DeleteFileW(part);
+    const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH);
+    if (!ok && dir) RemoveTree(part);  // a half copy is no copy
+    else if (!ok) DeleteFileW(part);
     Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), ok ? 0 : GetLastError());
     return ok ? 1 : -1;
 }
