@@ -379681,6 +379681,632 @@
     ]
   },
   {
+    "id": "far-cb-take-sv",
+    "bug": "docs/1041 §3-§4 far take of child NPCs and Medical / LawEnforcement NPCs (take build 12-22): children are refused by the age rule and beeper careers by the career rule, so their homes stay loaded",
+    "fix": "ts3fixes FarChildBeeper.cs / FarChildBeeperCore.cs, switches farsimchild, farsimbeeper, farwakenosim (default OFF until this repro passes), ops cloudedborn farcbtake / farcbtake-arm:<child|page>, slots 9617-9634 + 9831-9832; docs/1041 §18",
+    "expect": "OFF arm: no home with a child is takeable; ON: one child home taken, one paged doctor or cop home taken with the page closed, School alarms of a held child left to EA (soft), the paged home rebuilt after a camera jump with no page flag left; must0 0, errors 0, reflect failed 0, farcensus twice=0, script errors 0, no save written",
+    "regexCases": {
+      "^farcbtake: on child=0 beeper=0 nosim=0 ": {
+        "match": [
+          "farcbtake: on child=0 beeper=0 nosim=0 hookA=1 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      "^farcbtake: arm child none ": {
+        "match": [
+          "farcbtake: arm child none (no NPC home past R_far with a child and only takeable Sims)"
+        ],
+        "noMatch": [
+          "farcbtake: arm child lot=0x00000000000000AB key=Jamie Doe taken=4 refused=0"
+        ]
+      },
+      "^farcbtake: on child=1 beeper=1 nosim=1 hookA=1 ": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=0 beeper=0 nosim=0 hookA=1 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0",
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=0 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      "^farcbtake: arm child lot=0x[0-9A-F]{16} key=.* taken=[1-9][0-9]* ": {
+        "match": [
+          "farcbtake: arm child lot=0x00000000000000AB key=Jamie Doe taken=4 refused=0"
+        ],
+        "noMatch": [
+          "farcbtake: arm child lot=0x00000000000000AB key=Jamie Doe taken=0 refused=4",
+          "farcbtake: arm child none (no NPC home past R_far with a child and only takeable Sims)"
+        ]
+      },
+      " \\| child takes=[1-9][0-9]* ": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=4 held=4 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=0 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=0 held=0 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      "^farcbtake: arm page lot=0x[0-9A-F]{16} key=.* taken=[1-9][0-9]* ": {
+        "match": [
+          "farcbtake: arm page lot=0x00000000000000AC key=Pat Doe taken=3 refused=0"
+        ],
+        "noMatch": [
+          "farcbtake: arm page none (no NPC home past R_far with a doctor or cop and only takeable Sims)",
+          "farcbtake: arm page lot=0x00000000000000AC key=Pat Doe taken=0 refused=3"
+        ]
+      },
+      " pagesClosed=[1-9][0-9]* ": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=0 | armed=7 held=7 rebuilt=0 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=0 law=0 pagesClosed=0 pageRefused=0 lost=0 listener=0 handle=0 | leftToEa=0 | armed=4 held=4 rebuilt=0 paged=0 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      " \\| leftToEa=[1-9][0-9]* \\| ": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=7 rebuilt=0 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=0 | armed=7 held=7 rebuilt=0 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      " rebuilt=[1-9][0-9]* ": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=4 rebuilt=3 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=7 rebuilt=0 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ]
+      },
+      " pageSetNow=0 \\| must0=0 errors=0 reflectFailed=0$": {
+        "match": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=4 rebuilt=3 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=0"
+        ],
+        "noMatch": [
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=4 rebuilt=3 paged=1 pageSetNow=1 | must0=0 errors=0 reflectFailed=0",
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=4 rebuilt=3 paged=1 pageSetNow=0 | must0=1 errors=0 reflectFailed=0",
+          "farcbtake: on child=1 beeper=1 nosim=1 hookA=1 | child takes=2 returns=0 curfewHome=0 heldNow=0 refused classmate=0 daycare=0 service=0 schoolModded=0 noHook=0 | beeper takes medical=1 law=0 pagesClosed=1 pageRefused=0 lost=0 listener=1 handle=0 | leftToEa=3 | armed=7 held=4 rebuilt=3 paged=1 pageSetNow=0 | must0=0 errors=0 reflectFailed=2"
+        ]
+      },
+      "^clouded-desim: farview lot=0x[0-9A-F]{16}$": {
+        "match": [
+          "clouded-desim: farview lot=0x00000000000000AC"
+        ],
+        "noMatch": [
+          "clouded-desim: farview none (farnpc-visit first)"
+        ]
+      },
+      "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ": {
+        "match": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=0 household=2"
+        ],
+        "noMatch": [
+          "clouded-desim: far census npc=120 held=3 far=40 nobody=2 twice=1 household=2"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass feed=39 answered=39 running=0 done=True"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass feed=39 answered=18 running=1 done=False"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=closed"
+        ]
+      },
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 made=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=0 keep=0 made=0"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow refused (no world)"
+        ]
+      },
+      "^farcbtake: arm page none ": {
+        "match": [
+          "farcbtake: arm page none (no NPC home past R_far with a doctor or cop and only takeable Sims)"
+        ],
+        "noMatch": [
+          "farcbtake: arm page lot=0x00000000000000AC key=Pat Doe taken=3 refused=0"
+        ]
+      }
+    },
+    "save": "menu",
+    "note": "NOT RUN (2026-12-22). Needs a ts3fixes package rebuilt from this branch (the ops and switches do not exist in the census build). Prefix of far-cb-census-sv (new game Sunset Valley, first family, far stack, Monday 06:00), then the OFF arm, the switches on, a child home and a paged beeper home far-taken through the test op (no natural event waited for).",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "npc_ledger",
+        "args": {
+          "action": "clear",
+          "name": "far-cb-take"
+        },
+        "max": 3000
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "unloaddesimfarwake": true,
+          "farcareer": true
+        },
+        "waitS": 1,
+        "note": "far stack on as in far-eventcrowd-sv (far-cb-census-sv prefix); the take switches stay off until the OFF arm is read"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley (first visit, household unknown): the mark defers the vehicle-pinned NPC homes (§217.5 (a) pass 1)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1800,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot. maxS 1800 (was 600): far-cb-census-sv 12-22 timed out with the feed still moving (39 fed, 18 answered, the 19th running, about 33 s a lot; since docs/405 §26 each feed attempt runs a sliced walk of 9 to 15 s); sameMaxS 150 still fails a feed that stops"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "fixed weekday and hour: residents are at home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbtake: on child=0 beeper=0 nosim=0 ",
+        "note": "NEGATIVE switch read-back: farsimchild, farsimbeeper, farwakenosim are OFF by default"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake-arm:child"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbtake: arm child none ",
+        "note": "OFF arm: with farsimchild off no child is takeable, so no home with a child qualifies (today's rule)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farsimchild": true,
+          "farsimbeeper": true,
+          "farwakenosim": true
+        },
+        "waitS": 1,
+        "note": "the three take switches on (default OFF until this repro passes)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^farcbtake: on child=1 beeper=1 nosim=1 hookA=1 ",
+        "note": "switch read-back; hookA=1: Hook A is patched (a child or beeper take needs it)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake-arm:child"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farcbtake: arm child lot=0x[0-9A-F]{16} key=.* taken=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "naOn": {
+            "matches": "^farcbtake: arm child none ",
+            "why": "no NPC home past R_far with a child and only takeable Sims"
+          }
+        },
+        "note": "ON arm: far-take every Sim of one NPC home with a live child (EA reset + fade, then held far at home); N/A if this world has none"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "the fades finish (one sim minute) and the takes land"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " \\| child takes=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 90,
+          "hollow": "the armed child was never taken"
+        },
+        "note": "child take counted (9617)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake-arm:page"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^farcbtake: arm page lot=0x[0-9A-F]{16} key=.* taken=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "naOn": {
+            "matches": "^farcbtake: arm page none ",
+            "why": "no NPC home past R_far with a doctor or cop and only takeable Sims"
+          }
+        },
+        "note": "B1 arm: EA's page flag set on a live NPC doctor or cop of one NPC home (as BeeperEventHandler does), then every Sim of that home far-taken"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " pagesClosed=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 90,
+          "hollow": "the paged doctor or cop was never taken"
+        },
+        "note": "the take closed the page (B1, 9627)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 7
+        },
+        "waitS": 75,
+        "note": "school start (08:00) passes at normal speed while the armed child is held: its School alarms are due"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "soft": true,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " \\| leftToEa=[1-9][0-9]* \\| "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "sameMaxS": 90,
+          "hollow": "no School alarm of a held child came due (child without a school?)"
+        },
+        "note": "B4 / C1: the School work-day alarms of a held child left to EA, no wake (9634); soft: a child without a school has none"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farview"
+          ]
+        },
+        "waitS": 30,
+        "mustMatch": "^clouded-desim: farview lot=0x[0-9A-F]{16}$",
+        "note": "camera to the paged home (approach wake, unloaddesimfarwake)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "farcbtake"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": " rebuilt=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "sameMaxS": 150,
+          "hollow": "no armed Sim was rebuilt after the camera jump"
+        },
+        "note": "the paged home's Sims rebuilt"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcbtake"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": " pageSetNow=0 \\| must0=0 errors=0 reflectFailed=0$",
+        "note": "the rebuilt doctor or cop has no page flag left; must-be-0 (9632), errors (9633) and reflect failed (9624) all 0"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farcensus"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^clouded-desim: far census npc=[1-9][0-9]* held=[0-9]+ far=[0-9]+ nobody=[0-9]+ twice=0 ",
+        "note": "no Sim twice"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -301,6 +301,7 @@ namespace Ts3Fixes
                 Sim s = (Sim)(object)this;
                 RhHhUnlend(RhGate(s.SimDescription, CloudedRhGateCore.kEnCreation, false));
                 FcOnCreation(s.SimDescription);   // far career hand-back (catches its own errors)
+                FcbOnCreation(s.SimDescription);   // FarChildBeeper.cs: child / beeper returns, beeper object lost while far (docs/1041 B5)
             }
             public void CreateOrig() { }
         }

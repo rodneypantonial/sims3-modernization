@@ -614,3 +614,69 @@ Results:
   does not restore the pool. Either rebuild it on the household child's current lot or keep `classmateFriend`.
 - **Daycare pick (§16.1 C8):** still not located; a name search of `Daycare*` call targets with Child / Kid /
   Customer found none. C8 stays refused; no safe wake hook named.
+
+## 18. Take build, sections 3 and 4 (2026-12-22, branch `redemptor/far-take-child-beeper-build-1222`)
+
+Built off `redemptor/far-child-beeper-census-fix-1222` @ `5fa195a4f`, only the parts of §3 and §4 that need no census
+number. **Not compiled here** (no EA reference assemblies on the build agent's machine; the pure core is compiled and
+tested): the ts3fixes package must be rebuilt (and compiled) before the game test. Three switches, all **default OFF** until
+`far-cb-take-sv` passes (`Fixes.cs` `SwDefault`, as `savestackmap`): `farsimchild`, `farsimbeeper`, `farwakenosim`. No hh
+variants: household, selected and unknown-scope Sims are never taken (every caller asks the scope first) and the two B1 / B6
+writes ask it again (must-be-0 slot 9632, nothing written).
+
+| Design point | Where | Note |
+|---|---|---|
+| §2 child term | `FarSimT4.cs:62` `Ft4AgeOk = (Ft4HumanAgeOk \|\| FchAgeOk) && FwOccultOk`; `FarChildBeeper.cs` `FchAgeOk` | rule `FarChildBeeperCore.ChildBase` + `ChildTies`; Hook A required and ghosts refused (§15 R4); facts cached per Sim per sim minute (asked every frame for held records) |
+| §2 beeper term | `FarSimT4.cs:66` `Ft4CareerOk = FbpCareerOk(d, false)`; take sites ask `FbpCareerOk(d, true)` (`FarSimT4.cs:312`, `FarTake.cs:125`) | rule `BeeperTake`: switch, every B1 / B6 member resolved, Hook A; a running page passes only at a take site |
+| B1 + B6 | `FarSimT4.cs:356`, `FarTake.cs:145` (`FbpAtTake`, next to `UdKeepState`) | rule `AtTake`; flags cleared as EA's end handler (no re-roll, no exit reason); Medical: `RemoveLotListeners()`, emergency handle invalid when valid |
+| B4 / C1 list | `FarSimT4.cs:200` `Ft4DueNote` + `FwnLeave` | `FarCbCensusCore.NoSim` (exact names, School owner); counted once per timer and due hour (9634) |
+| B5 | `CloudedRhGate.cs:304` `FcbOnCreation` (Sim.OnCreation post-hook, every path incl. NRaas, §15 R2) | **diagnostic only**: a beeper object destroyed while far is counted (9629) and logged, not remade (SetLevel's way of making it not read) |
+| C4, C8, C9, home school | `FchAgeOk` refusals, counted once per Sim (9621-9623, 9831) | see conservative readings below |
+| C10 curfew spot | `FarSimT4.cs:99` `FchCurfewSpot` (rebuild of a record with no placeholder) | rule `InCurfew` + `CurfewHome`; `Sim.ChildStartCurfewHour` / `ChildEndCurfewHour`; a placeholder already stands on the home lot (P3) |
+| Census reasons | `FarSimWho.cs:31`, `FarTake.cs:487` | a passing child is not counted as `age` |
+| Ops (harness) | `CloudedBorn.cs` `farcbtake`, `farcbtake-arm:child\|page` | test only, no switch, no game path; household / selected / unknown scope refused (`FcbTakeable`) |
+| Agent names | `PatchHandlers.cs` names list | read-back only; the pinned agent package passes unlisted names on, so no agent rebuild is needed for the test |
+
+Counters: 9617-9634 of the reserved block (docs/registry.md row), 9831-9832 reserved with `tools/registry.ts` (`fixes-9831`:
+child refused schoolModded; child or beeper refused for no Hook A, child also ghost). 9624 is shared with the census
+(`FcbField` / `FcbFail`).
+
+Conservative readings (open for Rodney):
+
+1. **C4 classmate friend: refused** (`classmateFriend`, 9621). §16 Q2 says take with a wake on demand, but §17 found that
+   `FriendsAfterSchool` takes a classmate only on the household child's own lot, so a wake at home does not restore the
+   pool; the wake-and-place answer (an NPC placed on the school lot) is a new detour and placement, not built.
+2. **Home-schooled child (NRaas `School` subclass): refused** (`schoolModded`, 9831). §16.1 says take, but whether a daily
+   Hook A rebuild costs more than it saves is a census number.
+3. **Hook A required** for a child (age-up alarm, as the elder rule of docs/1040) and for a beeper career (LawEnforcement's
+   work-day-end handler has no null test when `farcareer` is off, C-a).
+4. **A running page outside a take is refused** (`beeperPage`, 9628): hold at load and hold at save have no B1 site
+   (`DirectSave.cs` is not this lane's), so a description saved mid-page is not held.
+5. **B5 not remade**, only counted.
+6. The child term is OR-ed into `Ft4AgeOk` (one line) instead of code 4 of the teen-elder lane's `AgeTake` (§15 R4), since
+   that lane is not in this base. Merging it gives one two-line conflict at `FarSimT4.cs:62-63`: keep this lane's line 62 and
+   that lane's line 63 (`Ft4HumanAgeOk` moved to `FarTakeAge.cs`); the result is the same rule. Moving the term into
+   `AgeTake` after both fold is optional.
+
+Left out (needs census numbers or is outside §3-§4): §5 `farlazy` (settle on lookup, school grade `perDay`), §6 wake heap and
+lot buckets, `farcost` (census build), C4 wake-and-place pre-hook, dropping C8 (daycare pick not read), pre-mortem 4 (push
+EA's school work at a rebuild during school hours), pre-mortem 2 start-up log line, `householdexempt/sites.json` rows
+(`FarChildBeeper.cs` is outside the sweep's file set; the scope test is in `AtTake`, mutant-tested), repros
+`farchild-ageup-held`, `farchild-playdate-inst`, `farchild-curfew-spot`, `farchild-classmate-tie`, `farbeeper-le-dayend`,
+`farbeeper-reports-nosim`, a save / reload repro and a Bridgeport twin.
+
+Tests: `tools/selftest/farchildbeeper` (42 checks, PURE), 21 mutants killed by hand on temp copies. Repro `far-cb-take-sv`
+(OFF arm, then a child home and a paged doctor / cop home far-taken by the test op, School alarms left to EA (soft), a camera
+jump rebuild with no page flag left, must0 / errors / reflect failed 0, farcensus twice=0), queue
+`far-take-child-beeper-1222` (pins copied from `far-child-beeper-census-rerun1-1222`; its `fixesPackage` must be replaced
+by the rebuilt package).
+
+Pre-mortem additions: (13) a held child can be picked by the liveness pickers through `LgT4` (`Liveness.cs`, no age filter
+of its own), so it may be rebuilt unseen for the floor or a visit, as a held teen or elder can; (14) `FchAgeOk` caches per
+sim minute, so a service Sim arriving on a held child's home lot rebuilds it up to one sim minute late; (15) the arm op sets
+EA's page flag on a live NPC as a test and clears it again if that Sim is not taken.
+
+Static review against §3.3 / §12: the four §3.3 edit sites are the two take sites, `Ft4CareerOk` and `Ft4DueNote`; B5 moved
+to the creation hook per §15 R2; B1 / B6 test `IsPlayerDesc` and the scope first; the list matches exact names; with all
+three switches off every changed line answers as before (`FbpCareerOk` off = the old career rule, `FchAgeOk` off = false,
+`FwnLeave` off = false, `FchCurfewSpot` off = the stored spot).

@@ -28,7 +28,7 @@ namespace Ts3Fixes
             try
             {
                 int x = LgTakeExcl(s, d);
-                bool age = Ft4HumanAgeOk(d), occult = FwOccultOk(d), career = d != null && Ft4CareerOk(d);
+                bool age = Ft4HumanAgeOk(d) || FchAgeOk(d), occult = FwOccultOk(d), career = d != null && Ft4CareerOk(d);
                 int[] k = PatchCounters();
                 k[kFwho + FW.Reason(x, age, occult, career)]++;
                 if (x == FW.kBuff) FbCount(s);   // FarBuff.cs

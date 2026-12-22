@@ -59,11 +59,11 @@ namespace Ts3Fixes
 
         static bool Ft4On() { return ShortcutOn("farsimt4") && FsoLive() && ShortcutOn("farhold"); }
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
-        static bool Ft4AgeOk(SimDescription d) { return Ft4HumanAgeOk(d) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs)
+        static bool Ft4AgeOk(SimDescription d) { return (Ft4HumanAgeOk(d) || FchAgeOk(d)) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs); child term FarChildBeeper.cs (farsimchild, docs/1041 §4)
         static bool Ft4HumanAgeOk(SimDescription d) { return d != null && d.IsHuman && !d.IsEP11Bot && (d.Age == CASAgeGenderFlags.YoungAdult || d.Age == CASAgeGenderFlags.Adult); }
         // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
         // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
-        static bool Ft4CareerOk(SimDescription d) { return !(d.Occupation is Medical) && !(d.Occupation is LawEnforcement); }
+        static bool Ft4CareerOk(SimDescription d) { return FbpCareerOk(d, false); }   // FarChildBeeper.cs: farsimbeeper off = refused as above; on = taken, a page closed at a take site (docs/1041 B1)
         // which spot farrebuildunseen asks first for a far record: its own, or the home footpath (UnloadDesimCore.TakeOwnFirst)
         static bool Ft4OwnFirst(bool placeholder, ulong id, Vector3 at) { return UnloadDesimCore.TakeOwnFirst(placeholder, sFt4Pos.ContainsKey(id), sFt4Pos.ContainsKey(id) && CbOut(LotManager.GetLotAtPoint(at))); }
         static FieldInfo Ft4DescField() { return sFt4DescF ?? (sFt4DescF = typeof(Sim.Placeholder).GetField("mSimDescription", BindingFlags.Instance | BindingFlags.NonPublic)); }
@@ -96,6 +96,7 @@ namespace Ts3Fixes
                     // shortcut: our placeholder object was destroyed by someone else (lot reset?); same EA entry at the last spot
                     Vector3 at;
                     sFt4Pos.TryGetValue(id, out at);
+                    at = FchCurfewSpot(d, at);   // farsimchild C10: a child is rebuilt at home during curfew (docs/1041 §4)
                     if (!sUhNoPh.ContainsKey(id)) sFt4Fallback++;   // docs/385: an unload take has no placeholder by design
                     Vector3 spot;
                     // own spot first when it is known and not on a lot that is out (far-review M2): a venue visitor comes back at the
@@ -196,7 +197,7 @@ namespace Ts3Fixes
         {
             SimDescription d = owner as SimDescription;
             if (d == null) { Occupation o = owner as Occupation; d = o != null ? o.OwnerDescription : null; }
-            if (d != null && d.CreatedSim == null && (sFt4.Has(d.SimDescriptionId) || (owner == d && ClwHas(d))) && !sFt4Due.Contains(d)) { sFt4Due.Add(d); sFt4DueCb[d.SimDescriptionId] = FhsCbName(timer); }
+            if (d != null && d.CreatedSim == null && (sFt4.Has(d.SimDescriptionId) || (owner == d && ClwHas(d))) && !sFt4Due.Contains(d) && !FwnLeave(timer)) { sFt4Due.Add(d); sFt4DueCb[d.SimDescriptionId] = FhsCbName(timer); }   // FwnLeave: farwakenosim (docs/1041 B4 / C1)
         }
 
         static void Ft4DueWake()
@@ -308,7 +309,7 @@ namespace Ts3Fixes
             f.AtHome = r != null && r.State == FM.FarHome;
             f.OnHomeLot = d != null && d.LotHome != null && s.LotCurrent == d.LotHome;
             f.AgeOk = Ft4AgeOk(d);
-            f.CareerOk = d != null && Ft4CareerOk(d);
+            f.CareerOk = d != null && FbpCareerOk(d, true);   // a take site: Ft4Demote closes a running page (docs/1041 B1)
             f.OnScreen = World.IsObjectOnScreen(s.ObjectId);
             f.DistCm = FsDistCm(s.Position); f.FarCm = sFs.C.FarRadiusCm; f.GapCm = kFt4GapCm;
             long since = r == null ? now : r.ParkedSince >= 0 ? r.ParkedSince : r.EnteredAt;
@@ -352,6 +353,7 @@ namespace Ts3Fixes
                 // rebuild read that); a record the pass makes again in this frame is Live and goes at the pass end or the next poll.
                 DhScrub(s);   // desimrefs: as the stub's fade (refuses a household, selected or unknown-scope Sim itself)
                 UdKeepState(s);   // items and bed, as the far take (FarTake.cs): PosHook gives them back to the rebuilt Sim
+                FchAtTake(d); FbpAtTake(d);   // FarChildBeeper.cs: child count; beeper page closed, Medical lot listener dropped (docs/1041 B1, B6)
                 s.Destroy(); sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id);
                 if (sFt4Force > 0) sFt4Force--;
                 if (sFt4Lines++ < kFt4LogCap) ShortcutLog("farsimt4: " + d.FullName + " is a placeholder on the home lot (T4)");
