@@ -5,7 +5,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 ## Unreleased
 
 - **A Sim a save cannot rebuild is repaired, not removed (`kRepairLostSim`, on).** The game repairs what stops the rebuild; for a household or played Sim only after a full copy of the save was made. While this is on, no NPC is removed from the save (`kClearLostNpc` removes nobody); if the repair fails, the save is refused once with a warning, then saves go on behind one safety copy of the old save per lost Sim (household Sims too; no copy, no save; nobody is removed). Tested in game 2026-12-23 only with an injected fault on one never-played NPC (the game's own build call skipped), switch on and off. Not tested: natural causes, household, selected or played Sims and the copy made first for them, travel saves, and outfit, home, career and relationships after reload.
-- **A neighborhood Sim that cannot be repaired no longer blocks saving for good.** The first save is refused with a warning and a safety copy of your previous save is made; save again and it goes through, nobody removed. Each later save makes another copy while the Sim stays broken; copies are never deleted by the mod.
+- **A neighborhood Sim that cannot be repaired no longer blocks saving for good.** The first save is refused with a warning and a safety copy of your previous save is made; save again and it goes through, nobody removed. One safety copy per lost Sim is made; copies are never deleted by the mod.
 
 ## v4.0.0 (2026-12-19, clouding release)
 
