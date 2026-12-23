@@ -732,6 +732,7 @@ namespace Ts3Fixes
             ApplyVnInst();             // docs/1016 (CloudedVenues.cs): venue page-in at interaction start, swaps PushRunningInteraction and get_StandardEntryCalled only with kCloudedVenues on
             ApplyCloudedCreate();      // docs/370 §49 (CloudedCreate.cs): cloudedcreatedetect, off; swaps Simulator.CreateObject (3-arg) and Objects.Clone
             ApplyBasementSweep();      // docs/728 (BasementSweep.cs): randposbasement / sprinklersnowshelter, off by default (counts either way); swaps Lot.GetRandomPosition and Sprinkler.TurnOnUpgradedSprinkler
+            ApplyRakeSkip();           // docs/895 §7 (RakeSkip.cs): rakeskip / rakeskiphh, off by default; installed only when rakeskip is on at load; swaps LeafPile.Rake.Run, LeafPile.AutonomousRake.Run
             ApplyWildLotSkip();        // docs/656 §8.3 (WildLotSkip.cs; FindGoodLot rides wildhorselot's BEp4WhHook), off by default
             ApplyBeeperEnd();        // docs/978 (Career2.cs): beeperend / beeperendhh, off by default; here (not in Apply) so the package tuning is read; swaps Medical / LawEnforcement.EndOfBeeperEventHandler
             ApplySkipWorkStale();    // docs/978 section 4 (Career2.cs): skipworkstale, off by default; here (not in Apply) so the package tuning is read; swaps Career.SkippingWorkCallback
@@ -2052,6 +2053,11 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
+        // [8630-8637] tendclip(hh) (TendSkip.cs, docs/895 §5; 8638-8639 spare): failed plant routes taken / walked after the grace /
+        //   failed fridges remembered / errors. [8646-8651] rakeskip(hh) (RakeSkip.cs, docs/895 §7): other leaf tile taken / no other
+        //   tile / would / exempt / failed tiles remembered / errors. 8652-8659 spare.
+        // [8660-8672] choreclip(hh) (ChoreClip.cs, docs/895 §9; 8673-8679 spare): cases / grace walks / clip walks / kept /
+        //   would (off) / exempt / clip walk stopped / errors / cooling / clip walks per kind (floor, small, rake, fire pit).
         const int kCounterSlots = 9552;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
@@ -3340,6 +3346,10 @@ namespace Ts3Fixes
                 case "reachmemofirehh": return Instantiator.kReachMemoFireHh;    // off (ReachMemo.cs, docs/721): the same for household and selected Sims
                 case "windowreachmemo": return Instantiator.kWindowReachMemo;    // off (WindowReachMemo.cs, docs/714): window extinguish spots with no destination are not re-planned (spread probe, NPCs)
                 case "windowreachmemohh": return Instantiator.kWindowReachMemoHh;  // off (WindowReachMemo.cs, docs/714): the same for household firefighters
+                case "choreclip": return Instantiator.kChoreClip;            // off (ChoreClip.cs, docs/895 §9): a mop, pick-up, rake or fire pit chore closed off by objects is reached after the grace through only its blockers
+                case "chorecliphh": return Instantiator.kChoreClipHh;  // off (ChoreClip.cs, docs/895 §9): the same for household and selected Sims, only with choreclip on
+                case "rakeskip": return Instantiator.kRakeSkip;              // off (RakeSkip.cs, docs/895 §7): autonomous raking skips a leaf tile it failed this hour
+                case "rakeskiphh": return Instantiator.kRakeSkipHh;  // off (RakeSkip.cs, docs/895 §7): the same for household and selected Sims, only with rakeskip on
                 case "wildlotskip": return Instantiator.kWildLotSkip;        // off (WildLotSkip.cs, docs/656 §8.3)
                 case "petstartleskip": return Instantiator.kPetStartleSkip;  // off (PetStartleSkip.cs, docs/656 §8.1)
                 case "hudselectkeep": return Instantiator.kHudSelectKeep;  // off (HudSelectKeep.cs; hook installed only when on at load)

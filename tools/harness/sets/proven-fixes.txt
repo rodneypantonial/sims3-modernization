@@ -367,3 +367,7 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# rakeskip (docs/895 §7), built from code 2026-12-09, not yet run in game, default off until proven:
+#   rakeskip rakeskiphh
+# choreclip (docs/895 §9), built from code 2026-12-09, not yet run in game, default off until proven:
+#   choreclip chorecliphh

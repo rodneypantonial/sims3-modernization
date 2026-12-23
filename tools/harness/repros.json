@@ -7172,12 +7172,12 @@
           "tiles": true,
           "points": [
             [
-              1,
-              2
+              1.5,
+              2.5
             ],
             [
-              3,
-              4
+              3.5,
+              4.5
             ]
           ]
         },
@@ -7240,12 +7240,12 @@
           "tiles": true,
           "points": [
             [
-              1,
-              2
+              1.5,
+              2.5
             ],
             [
-              2,
-              3
+              2.5,
+              3.5
             ]
           ]
         },
@@ -7269,8 +7269,8 @@
           "tiles": true,
           "points": [
             [
-              3,
-              2
+              3.5,
+              2.5
             ]
           ]
         },
@@ -270677,6 +270677,1015 @@
         }
       }
     ]
+  },
+  {
+    "id": "choreclip-trash-check",
+    "bug": "A trash pile in a room whose only way in is closed by an object (a lamp on the door tile) cannot be cleaned up: the pick-up ring plan fails, blockeduse only takes routing slots and reachuse only walks a normal plan, so the chore ends with the route-fail walk (docs/895 §9)",
+    "fix": "ts3fixes ChoreClip.cs: choreclip (Sims the player does not control), chorecliphh (household and selected Sims, only with choreclip), default off, docs/895 §9",
+    "save": "any world with a vacant lot (an empty lot is bought by make_household)",
+    "note": "UNVERIFIED (2026-12-09, built from code, never run). Install: package built by build-fixes.ts --on kChoreClip,kChoreClipHh (the step is a no-op unless kChoreClip is on at load; patches flips the runtime switches per arm). Case check (docs/895 §9): TrashPile.DisposeTrash -> CarrySystem.PickUp -> RoutingComponent.RouteToObjectRadius(pile, CarryRouteToObjectRadius): one plan, a ring from the pile's radius with no outer bound, the pile's room only, line-of-sight option on, no fallback; DoRoute's failed plan ends the chore (route-fail walk). The ring has no outer bound, so the only failing layout is a room the Sim cannot enter: the closet (1x2, walls and a door) has one way in, the door, and the lamp is set on the door's inside front tile (put_in_front: the Buy tool refuses a door's front tile, s2699); every ring place lies inside the closet. blockeduse never sees it (no slot), reachuse is off. choreclip ignores the planner's named blocker, else the object within 2.5 m of the pile nearest the Sim-pile line (the lamp is ~2 m off). If the lamp's footprint leaves a gap a Sim passes, the off arm shows no failure (would 0): that run is VOID and the lamp needs a fuller object (an end table). Gates: build_layout passed; off arm would >= 1. Layout fixed 2026-12-10: s2699 built the room and door but the Buy tool refused the lamp on the door's front tile; now the lamp is bought on the far tile and moved one tile onto the door's front tile. s2796: the Buy tool placed nothing inside the walled closet (tile 0,0 too), so the closet is built empty and the lamp is bought outside facing the door, then moved onto the door's outer front tile; targets are placed relative to the lamp. s2803: the lamp's Buy-tool step failed on three lots ('no floor tile': floor picks find nothing on bare ground); the lamp is now made by buy_object and set 1.5 m outside the door facing it (put_in_front outside/face), the same spot and facing. 2026-12-10 (s2848/s2849 hollow: the plan into the closet succeeded on 18 Maywood Lane and 2450 Pinochle Point): the closer stood 1 m out (put_in_front measured 0.5 m from the door's Position, which lies ~0.5 m out from the wall line), so it is now set 0.4 m from the wall line itself (from_wall), back to the door, re-added, as s2842's fridge that gave FailedBecauseDestinationPortalLocked; targets are placed from the wall line too. plant0 at tile 6,6 was already the tile centre (room 1: in s2848 the door's wall line was z 1194.0 and the back wall 1196.0, the plant at 1195.5; the door's Position 1193.5 misled the reading). Lead: a PortalLocked gate (18) is not one of ChoreClip's plan kinds (ReachUseCore.PlanKind 10, 14-17), so the choreclip off arm may read would 0 (VOID); tendclip takes any failed plan. 2026-12-10 (clipr1210c, a1e1f4710): both on arms kept with 1 ignored and 1 probe plan: the probe worked (the goal step's 18 / 10 became a search's 16), but the search found no way in and stopped at the closet's side wall abreast of the target (Wall at 1194.3,49.1,1195.6 / 1466.3,85.9,1228.2). Both Sims started behind the closet (go_here Mailbox); tendclip's only clip started in front of its door. A front arm now follows with the second Sim (own cooling key) set 2 m out in front of the door, gated on a plan to 1.3 m out succeeding; the kept and clip lines now name the ignored objects and the last blocker. Proof upgrade 2026-12-21 (built from code, not yet run in game): every arm now gates itself. Case trace: the chore's one ring plan (CarrySystem.PickUp / Terrain.Mopping.RouteToPuddle -> RouteToObjectRadius, no outer bound, no fallback) fails only because the fridge closes the closet's one door (setup gate: sim_route_to fails); blockeduse sees no slot, reachuse is off, so BlockedUse's DoRoute chain reaches choreclip, which counts would (8664) with the switch off and clips (8662) with it on. Off arm: patches read-back, ChoreClipCheck result must log would >= 1, the target stays (ReachUseCheck lot targets >= 1). On arm: read-back, result must log fixed (clip) >= 1 and errors 0, the target is gone (targets 0). The front arm (Bo) is optional: after a passing on arm its target is gone.",
+    "expect": "off: 'choreclip result (switch off): would 8664=' >= 1, the target stays ('targets' >= 1). on: 'choreclip result (switch on): fixed 8662=' >= 1 (clip walk), errors 8667=0, the target gone ('targets 0'). Counters dump: choreclip_would / _fixed / _errors. off arm: ChoreClipCheck result 'would=' >= 1, 'clip=0', ReachUseCheck lot 'targets 1'; on arm: 'clip=' >= 1 with 'small=' >= 1 (or 'grace=' >= 1), 'errors=0', a new trash pile made after the off arm is gone ('targets 0'). Front arm (Bo): 'clip=' >= 1 and 'targets 0'; its hollow gate fails when more than the fridge closes the door's front.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Chore",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Cleo",
+              "last": "Chore",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "Chore",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Neat"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot (make_household needs 2..8 humans; only the selected Sim is ordered, autonomy off for both)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Chore"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "no free will: only the orders move the Sim"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs: new Sims start in a low mood and EA refuses Tend Garden (s2698: Mood is too low!)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E",
+            "E",
+            "E"
+          ],
+          "house": true,
+          "margin": 0,
+          "origin": [
+            6,
+            6
+          ],
+          "roof": false,
+          "lights": 0,
+          "legend": {},
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a 1x3 closet (room tool, Deck floor, walls, the door on its +z wall at lot 6,9) at lot tiles 6,6..6,8; no object inside (s2796: the Buy tool placed nothing inside the closet). 1x3, not 1x2 (clipr1210a/b): EA's ring for this chore starts 1 m from the target in the target's room, so with the target on the far tile of a 1x2 closet the only ring goals lie on the door's own strip (0-0.5 m in from the wall line): trash 10 (every goal rejected), mop 16 (blocker Wall) even with the closer ignored. On the far tile of a 1x3 closet (2.5 m in) the ring reaches the middle tile."
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Fridge",
+          "near": "@label:layout-door",
+          "free": true,
+          "must_place": true,
+          "label": "closer"
+        },
+        "waitS": 2,
+        "max": 600,
+        "note": "the closer: a fridge (a full-tile footprint; s2841/s2843's floor lamp was the Sim's nearest lamp, a candle or bollard, and @type:Door the Sim's nearest door), made beside the layout's own door"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "put_in_front",
+        "setup": true,
+        "args": {
+          "target": "@label:closer",
+          "of": "@label:layout-door",
+          "from_wall": true,
+          "forward": 0.4,
+          "outside": true,
+          "back": true,
+          "readd": true
+        },
+        "waitS": 2,
+        "max": 400,
+        "mustMatch": "\"room\":0,.*\"on_floor\":true",
+        "hollow": "the closer is not flush outside the closet door at floor height",
+        "note": "the fridge's centre 0.4 m out from the door's wall line, its back to the door (footprint flush at the back), re-added so the planner sees it: s2842's placement, which made the plan into the closet fail FailedBecauseDestinationPortalLocked (the door's outer endpoint cell is blocked, docs/895 §9a). s2848/s2849: 0.5 m from the door's Position (itself ~0.5 m out from the wall line) stood 1 m out and closed nothing"
+      },
+      {
+        "cmd": "add_trash",
+        "setup": true,
+        "args": {
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5
+        },
+        "max": 400,
+        "waitS": 2,
+        "note": "the trash 2.5 m in from the door's wall line: the closet's far tile centre; room checked",
+        "mustMatch": "\"room\":[1-9]",
+        "hollow": "the trash is not inside the closet room (the door faces in on this lot?)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "setup": true,
+        "args": {
+          "sim": "Cleo Chore",
+          "target": "@type:TrashPile",
+          "radius": 0.45
+        },
+        "waitS": 1,
+        "mustMatch": "\"plan\":\"Fail",
+        "hollow": "the closet is not closed: a plan into it succeeds",
+        "note": "setup gate: a plan to the target's tile must fail, else the lamp left the doorway open and the job ends FAIL before any arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse": false,
+          "reachusehh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "reachuse off in both arms (only choreclip differs); route-fail lines on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "rules with controls: 'controls ok=True'"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": false,
+          "chorecliphh": false
+        },
+        "waitS": 1,
+        "note": "off arm (compare mode: counts would)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "choreclip-off"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "start: the Sim at the mailbox, outside the closet",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:TrashPile",
+          "interaction": "def:DisposeTrash"
+        },
+        "note": "off order: Clean Up",
+        "max": 400,
+        "waitS": 45
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "off: would >= 1 (the case exists), clip 0; would 0 = VOID run",
+        "mustMatch": "choreclip result \\(switch off\\): would \\d+=[1-9]",
+        "hollow": "the case never happened with choreclip off (would 0): VOID"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "off: 'targets 1' (the chore stayed)",
+        "mustMatch": "targets [1-9]",
+        "hollow": "the target is gone with choreclip off: the closet is not closed"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 3,
+        "note": "end the arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": true,
+          "chorecliphh": true
+        },
+        "waitS": 1,
+        "note": "on arm"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "choreclip-on"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "start: the Sim at the mailbox, outside the closet",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "target": "@type:TrashPile",
+          "interaction": "def:DisposeTrash"
+        },
+        "note": "on order: the same Clean Up; after the grace the Sim walks through the lamp",
+        "max": 400,
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "on: clip >= 1 and the kind counter >= 1 (or grace >= 1), errors 0",
+        "mustMatch": "choreclip result \\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "hollow": "no clip walk with choreclip on (or an error)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "on: 'targets 0' (done)",
+        "mustMatch": "targets 0,",
+        "hollow": "the chore target is still on the lot with choreclip on"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 3,
+        "note": "end the arm"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo Chore",
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": 2.0,
+          "right": 1.2
+        },
+        "note": "front arm (clipr1210c: every kept case so far started behind the closet, the one clip (tendclip) in front of its door): the second Sim (his own 30-minute cooling key) 2 m out in front of the door, beside the fridge",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "sim_route_to",
+        "setup": true,
+        "args": {
+          "sim": "Bo Chore",
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": 1.3
+        },
+        "note": "the door's front just past the fridge must be reachable, or the closet's way in is shut by more than the fridge (hollow)",
+        "waitS": 1,
+        "mustMatch": "\"plan\":\"Succeeded",
+        "hollow": "the door's front (1.3 m out) cannot be reached: more than the fridge closes the way in"
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "Bo Chore",
+          "target": "@type:TrashPile",
+          "interaction": "def:DisposeTrash"
+        },
+        "note": "front arm: the same Clean Up from in front of the door (optional: after a passing on arm the target is gone)",
+        "max": 400,
+        "waitS": 60,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "front: clip >= 1 (the line names what was ignored and the last blocker)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "front: 'targets 0' (done)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Bo Chore"
+        },
+        "waitS": 3,
+        "note": "end the front arm"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 1,
+        "note": "stop"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": false,
+          "chorecliphh": false
+        },
+        "waitS": 1,
+        "note": "default off again"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "free will back"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 2,
+        "note": "the lamp and the pile"
+      }
+    ],
+    "regexCases": {
+      "choreclip result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "choreclip result (switch off): would 8664=1, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none"
+        ],
+        "noMatch": [
+          "choreclip result (switch off): would 8664=0, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none"
+        ]
+      },
+      "choreclip result \\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=2, errors 8667=0, grace 8661=1, kept 8663=0, cases 8660=2, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=2, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none"
+        ],
+        "noMatch": [
+          "choreclip result (switch on): would 8664=1, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=1, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch off): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none"
+        ]
+      },
+      "targets [1-9]": {
+        "match": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 1, looked at 1, closed to the game's plan 1, of them with a place in reach 0"
+        ],
+        "noMatch": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 0, looked at 0, closed to the game's plan 0, of them with a place in reach 0",
+          "reachuse lot: no selected Sim on a lot"
+        ]
+      },
+      "targets 0,": {
+        "match": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 0, looked at 0, closed to the game's plan 0, of them with a place in reach 0"
+        ],
+        "noMatch": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 1, looked at 1, closed to the game's plan 1, of them with a place in reach 0",
+          "reachuse lot: no selected Sim on a lot"
+        ]
+      }
+    }
+  },
+  {
+    "id": "choreclip-puddle-check",
+    "bug": "A puddle in a room whose only way in is closed by an object (a lamp on the door tile) cannot be mopped: both of Terrain.Mopping.RouteToPuddle's ring plans fail and the mop ends with the route-fail walk (docs/895 §9)",
+    "fix": "ts3fixes ChoreClip.cs: choreclip (Sims the player does not control), chorecliphh (household and selected Sims, only with choreclip), default off, docs/895 §9",
+    "save": "any world with a vacant lot (an empty lot is bought by make_household)",
+    "note": "UNVERIFIED (2026-12-09, built from code, never run). Install as choreclip-trash-check. Case check (docs/895 §9): Terrain.Mopping.RouteToPuddle: a ring from 1 m round the puddle (no outer bound), the puddle's room only, one level; on a failed plan the same again with CheckForFootprintsNearGoals off; then DoRoute. Both plans need a place inside the closet, whose only way in (the door tile) the lamp closes, so both fail with the lamp. The clip plan ignores the lamp and ends at 1.0 m from the puddle (the middle tile), within choreclip's 1.6 m. reachuse (2.5 m) and mopunreachable off. If the lamp leaves a gap, the off arm shows would 0: VOID. Gates: build_layout passed; off arm would >= 1. Layout fixed 2026-12-10: s2699 built the room and door but the Buy tool refused the lamp on the door's front tile; now the lamp is bought on the far tile and moved one tile onto the door's front tile. s2796: the Buy tool placed nothing inside the walled closet (tile 0,0 too), so the closet is built empty and the lamp is bought outside facing the door, then moved onto the door's outer front tile; targets are placed relative to the lamp. s2803: the lamp's Buy-tool step failed on three lots ('no floor tile': floor picks find nothing on bare ground); the lamp is now made by buy_object and set 1.5 m outside the door facing it (put_in_front outside/face), the same spot and facing. 2026-12-10 (s2848/s2849 hollow: the plan into the closet succeeded on 18 Maywood Lane and 2450 Pinochle Point): the closer stood 1 m out (put_in_front measured 0.5 m from the door's Position, which lies ~0.5 m out from the wall line), so it is now set 0.4 m from the wall line itself (from_wall), back to the door, re-added, as s2842's fridge that gave FailedBecauseDestinationPortalLocked; targets are placed from the wall line too. plant0 at tile 6,6 was already the tile centre (room 1: in s2848 the door's wall line was z 1194.0 and the back wall 1196.0, the plant at 1195.5; the door's Position 1193.5 misled the reading). Lead: a PortalLocked gate (18) is not one of ChoreClip's plan kinds (ReachUseCore.PlanKind 10, 14-17), so the choreclip off arm may read would 0 (VOID); tendclip takes any failed plan. 2026-12-10 (clipr1210c, a1e1f4710): both on arms kept with 1 ignored and 1 probe plan: the probe worked (the goal step's 18 / 10 became a search's 16), but the search found no way in and stopped at the closet's side wall abreast of the target (Wall at 1194.3,49.1,1195.6 / 1466.3,85.9,1228.2). Both Sims started behind the closet (go_here Mailbox); tendclip's only clip started in front of its door. A front arm now follows with the second Sim (own cooling key) set 2 m out in front of the door, gated on a plan to 1.3 m out succeeding; the kept and clip lines now name the ignored objects and the last blocker. Proof upgrade 2026-12-21 (built from code, not yet run in game): every arm now gates itself. Case trace: the chore's one ring plan (CarrySystem.PickUp / Terrain.Mopping.RouteToPuddle -> RouteToObjectRadius, no outer bound, no fallback) fails only because the fridge closes the closet's one door (setup gate: sim_route_to fails); blockeduse sees no slot, reachuse is off, so BlockedUse's DoRoute chain reaches choreclip, which counts would (8664) with the switch off and clips (8662) with it on. Off arm: patches read-back, ChoreClipCheck result must log would >= 1, the target stays (ReachUseCheck lot targets >= 1). On arm: read-back, result must log fixed (clip) >= 1 and errors 0, the target is gone (targets 0). The front arm (Bo) is optional: after a passing on arm its target is gone.",
+    "expect": "off: 'choreclip result (switch off): would 8664=' >= 1, the target stays ('targets' >= 1). on: 'choreclip result (switch on): fixed 8662=' >= 1 (clip walk), errors 8667=0, the target gone ('targets 0'). Counters dump: choreclip_would / _fixed / _errors. off arm: ChoreClipCheck 'would=' >= 1, 'clip=0', the puddle stays ('targets 1'); on arm: 'clip=' >= 1 with 'floor=' >= 1 (or 'grace=' >= 1), 'errors=0', the puddle mopped ('targets 0'). Front arm (Bo): 'clip=' >= 1 and 'targets 0'; its hollow gate fails when more than the fridge closes the door's front.",
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Mop",
+          "empty_lot": true,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Mona",
+              "last": "Mop",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Neat"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Bo",
+              "last": "Mop",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Neat"
+              ]
+            }
+          ]
+        },
+        "waitS": 5,
+        "note": "Edit Town: two-Sim household on a vacant empty lot (make_household needs 2..8 humans; only the selected Sim is ordered, autonomy off for both)"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "Mop"
+        },
+        "waitS": 30,
+        "note": "Edit Town: Change Active Household"
+      },
+      {
+        "cmd": "clock_hour",
+        "setup": true,
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daylight"
+      },
+      {
+        "cmd": "autonomy",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "no free will: only the orders move the Sim"
+      },
+      {
+        "cmd": "set_motive",
+        "setup": true,
+        "args": {
+          "sim": "household",
+          "motive": "all",
+          "value": 100
+        },
+        "waitS": 1,
+        "note": "full needs: new Sims start in a low mood and EA refuses Tend Garden (s2698: Mood is too low!)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 before the build"
+      },
+      {
+        "cmd": "build_layout",
+        "args": {
+          "map": [
+            "E",
+            "E",
+            "E"
+          ],
+          "house": true,
+          "margin": 0,
+          "origin": [
+            6,
+            6
+          ],
+          "roof": false,
+          "lights": 0,
+          "legend": {},
+          "sim_timeout_s": 120
+        },
+        "waitS": 3,
+        "until": {
+          "cmd": "build_layout",
+          "args": {
+            "result": true
+          },
+          "all": [
+            {
+              "path": "passed",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 3,
+          "maxS": 300
+        },
+        "note": "a 1x3 closet (room tool, Deck floor, walls, the door on its +z wall at lot 6,9) at lot tiles 6,6..6,8; no object inside (s2796: the Buy tool placed nothing inside the closet). 1x3, not 1x2 (clipr1210a/b): EA's ring for this chore starts 1 m from the target in the target's room, so with the target on the far tile of a 1x2 closet the only ring goals lie on the door's own strip (0-0.5 m in from the wall line): trash 10 (every goal rejected), mop 16 (blocker Wall) even with the closer ignored. On the far tile of a 1x3 closet (2.5 m in) the ring reaches the middle tile."
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Fridge",
+          "near": "@label:layout-door",
+          "free": true,
+          "must_place": true,
+          "label": "closer"
+        },
+        "waitS": 2,
+        "max": 600,
+        "note": "the closer: a fridge (a full-tile footprint; s2841/s2843's floor lamp was the Sim's nearest lamp, a candle or bollard, and @type:Door the Sim's nearest door), made beside the layout's own door"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "put_in_front",
+        "setup": true,
+        "args": {
+          "target": "@label:closer",
+          "of": "@label:layout-door",
+          "from_wall": true,
+          "forward": 0.4,
+          "outside": true,
+          "back": true,
+          "readd": true
+        },
+        "waitS": 2,
+        "max": 400,
+        "mustMatch": "\"room\":0,.*\"on_floor\":true",
+        "hollow": "the closer is not flush outside the closet door at floor height",
+        "note": "the fridge's centre 0.4 m out from the door's wall line, its back to the door (footprint flush at the back), re-added so the planner sees it: s2842's placement, which made the plan into the closet fail FailedBecauseDestinationPortalLocked (the door's outer endpoint cell is blocked, docs/895 §9a). s2848/s2849: 0.5 m from the door's Position (itself ~0.5 m out from the wall line) stood 1 m out and closed nothing"
+      },
+      {
+        "cmd": "add_puddle",
+        "setup": true,
+        "args": {
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5
+        },
+        "max": 400,
+        "waitS": 2,
+        "mustMatch": "\"added\":true",
+        "hollow": "no puddle on the closet's far tile",
+        "note": "the puddle 2.5 m in from the door's wall line: the closet's far tile centre (a LotFloor tile, Deck floor)"
+      },
+      {
+        "cmd": "sim_route_to",
+        "setup": true,
+        "args": {
+          "sim": "Mona Mop",
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5
+        },
+        "waitS": 1,
+        "mustMatch": "\"plan\":\"Fail",
+        "hollow": "the closet is not closed: a plan into it succeeds",
+        "note": "setup gate: a plan to the puddle's tile must fail, else the closer left the doorway open and the job ends FAIL before any arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "reachuse": false,
+          "reachusehh": false,
+          "routefaillog": true
+        },
+        "waitS": 1,
+        "note": "reachuse off in both arms (only choreclip differs); route-fail lines on"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mopunreachable": false,
+          "puddlereach": false
+        },
+        "waitS": 1,
+        "note": "the other puddle rules off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "rules with controls"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": false,
+          "chorecliphh": false
+        },
+        "waitS": 1,
+        "note": "off arm (compare mode: counts would)"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "choreclip-off"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "start: the Sim at the mailbox, outside the closet",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "add_puddle",
+        "args": {
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5,
+          "no_add": true,
+          "order": "def:moppuddle"
+        },
+        "note": "mop order at the puddle on the closet's far tile; add_puddle orders at the centre of the nearest puddle the lot reads back, by EA's class (s2838)",
+        "max": 400,
+        "waitS": 45
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "off: would >= 1 (the case exists), clip 0; would 0 = VOID run",
+        "mustMatch": "choreclip result \\(switch off\\): would \\d+=[1-9]",
+        "hollow": "the case never happened with choreclip off (would 0): VOID"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "off: 'targets 1' (the chore stayed)",
+        "mustMatch": "targets [1-9]",
+        "hollow": "the target is gone with choreclip off: the closet is not closed"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 3,
+        "note": "end the arm"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": true,
+          "chorecliphh": true
+        },
+        "waitS": 1,
+        "note": "on arm"
+      },
+      {
+        "cmd": "mem_mark",
+        "args": {
+          "tag": "choreclip-on"
+        },
+        "note": "log marker"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "target": "@type:Mailbox"
+        },
+        "note": "start: the Sim at the mailbox, outside the closet",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "add_puddle",
+        "args": {
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5,
+          "no_add": true,
+          "order": "def:moppuddle"
+        },
+        "note": "mop order at the puddle on the closet's far tile; add_puddle orders at the centre of the nearest puddle the lot reads back, by EA's class (s2838)",
+        "max": 400,
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "on: clip >= 1 and the kind counter >= 1 (or grace >= 1), errors 0",
+        "mustMatch": "choreclip result \\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "hollow": "no clip walk with choreclip on (or an error)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "on: 'targets 0' (done)",
+        "mustMatch": "targets 0,",
+        "hollow": "the chore target is still on the lot with choreclip on"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 3,
+        "note": "end the arm"
+      },
+      {
+        "cmd": "go_here",
+        "args": {
+          "sim": "Bo Mop",
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": 2.0,
+          "right": 1.2
+        },
+        "note": "front arm (clipr1210c: every kept case so far started behind the closet, the one clip (tendclip) in front of its door): the second Sim (his own 30-minute cooling key) 2 m out in front of the door, beside the fridge",
+        "max": 200,
+        "waitS": 14,
+        "optional": true
+      },
+      {
+        "cmd": "sim_route_to",
+        "setup": true,
+        "args": {
+          "sim": "Bo Mop",
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": 1.3
+        },
+        "note": "the door's front just past the fridge must be reachable, or the closet's way in is shut by more than the fridge (hollow)",
+        "waitS": 1,
+        "mustMatch": "\"plan\":\"Succeeded",
+        "hollow": "the door's front (1.3 m out) cannot be reached: more than the fridge closes the way in"
+      },
+      {
+        "cmd": "add_puddle",
+        "args": {
+          "near": "@label:layout-door",
+          "from_wall": true,
+          "forward": -2.5,
+          "no_add": true,
+          "order": "def:moppuddle",
+          "sim": "Bo Mop"
+        },
+        "note": "front arm: the same Mop from in front of the door (optional: after a passing on arm the target is gone)",
+        "max": 400,
+        "waitS": 60,
+        "optional": true
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ChoreClipCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "max": 1500,
+        "waitS": 1,
+        "note": "front: clip >= 1 (the line names what was ignored and the last blocker)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ReachUseCheck",
+          "args": [
+            "lot"
+          ]
+        },
+        "max": 900,
+        "waitS": 2,
+        "note": "front: 'targets 0' (done)"
+      },
+      {
+        "cmd": "cancel_interactions",
+        "args": {
+          "sim": "Bo Mop"
+        },
+        "waitS": 3,
+        "note": "end the front arm"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "cancel_interactions",
+        "args": {},
+        "waitS": 1,
+        "note": "stop"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "choreclip": false,
+          "chorecliphh": false
+        },
+        "waitS": 1,
+        "note": "default off again"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": true
+        },
+        "waitS": 1,
+        "note": "free will back"
+      },
+      {
+        "cmd": "remove_objects",
+        "args": {},
+        "waitS": 2,
+        "note": "the lamp"
+      }
+    ],
+    "regexCases": {
+      "choreclip result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "choreclip result (switch off): would 8664=1, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none"
+        ],
+        "noMatch": [
+          "choreclip result (switch off): would 8664=0, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none"
+        ]
+      },
+      "choreclip result \\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=2, errors 8667=0, grace 8661=1, kept 8663=0, cases 8660=2, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=2, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none"
+        ],
+        "noMatch": [
+          "choreclip result (switch on): would 8664=1, fixed 8662=0, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=0, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=0, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch on): would 8664=1, fixed 8662=1, errors 8667=1, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=on; last: none",
+          "choreclip result (switch off): would 8664=1, fixed 8662=1, errors 8667=0, grace 8661=0, kept 8663=0, cases 8660=1, exempt 8665=0, stopped 8666=0, cooling 8668=0, floor 8669=0, small 8670=1, rake 8671=0, firepit 8672=0; installed=True hh=off; last: none"
+        ]
+      },
+      "targets [1-9]": {
+        "match": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 1, looked at 1, closed to the game's plan 1, of them with a place in reach 0"
+        ],
+        "noMatch": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 0, looked at 0, closed to the game's plan 0, of them with a place in reach 0",
+          "reachuse lot: no selected Sim on a lot"
+        ]
+      },
+      "targets 0,": {
+        "match": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 0, looked at 0, closed to the game's plan 0, of them with a place in reach 0"
+        ],
+        "noMatch": [
+          "reachuse lot: TrashPile at (1194.3,49.1,1195.6) closed; targets 1, looked at 1, closed to the game's plan 1, of them with a place in reach 0",
+          "reachuse lot: no selected Sim on a lot"
+        ]
+      }
+    }
   },
   {
     "id": "sweep-ep1",

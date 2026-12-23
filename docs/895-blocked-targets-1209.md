@@ -198,3 +198,166 @@ of an order: the order's target is the plate; the fridge is EA's own "closest" p
 - Siblings: `TeppanyakiGrill` / `WoodFireOven.FindAndGetIngredients` call `RouteToOpen` once on the closest fridge, no
   retry: not this shape.
 
+
+## 10. Lead 1: sarcophagus on a raised Platform: evidence for `blockedusehh`, no EA bug found
+
+[verified, log + decompiled] `Sarcophagus.Sleep` routes with `RouteToSlotAndCheckInUse` (slot `RoutingSlot_0`, `DoRoute`):
+the `blockeduse` path. The NPC Morgana got there through `blockeduse` (`clip 2.2 m to slot ..., walked up first`); the
+household Sims failed because `blockedusehh` is off in that session. The second goal of each attempt (the Platform's
+origin) is not a retry: it is EA's route-fail walk (`SimRoutingComponent.GetRouteFailPath` re-plans the same `Route` to
+1-3 m of the blocker, then to the blocker's location). The strand line shows the slot on level -1 room 13, which the
+Sim's room graph does not reach (`rooms connected to 0: 0 8 9`); the Platform is an `IPortalConnectionObject` whose
+lanes are registered natively (`Route.AddPlatformPortals`, `LaneInfoFlags.NoLanesAvailableFailsRoute`): no script-side
+fault to fix; a native portal check would need a game run. So this is field evidence for `blockedusehh` (clip after the
+walk-up, not at a portal).
+
+## 11. Lead 3: the Dance order was not lost; our gohere log blamed later walks on it (fixed)
+
+[verified, log 1209c lines 5311-5878] cmd 125 (Dance on DanceFloor3x3): plan 1 succeeded (32.8 m), one replan during the
+walk failed (`blocker None`), the next replan succeeded, and the last route ended `0.0 m from goal`. The Sim reached the
+dance spot. The "ends 376 m away, 400 s later" lines are later routes (going home) that our gohere tracker reported as
+cmd 125's end: `RflCmdEnd` listens to every route end of the Sim and only checked that a command record existed.
+`COVERS GOAL` names the dance floor whose own spot the goal is: expected.
+
+Fix (`RouteFailLog.cs`, diagnostics only): a route end while the Sim runs another interaction than the command's drops
+the command record and prints nothing.
+
+## 12. Lead 5: socials toward a Sim in a tub: one failed plan, then EA's route-fail walk; evidence for `socialreachhh`
+
+[verified, log lines 4700-4722 + decompiled] The four "attempts" of cmd 112 are one route object: attempt 1 is the
+social's plan (`SocialInteraction.SocialRouteA`: two radial rings round the target's position, valid room = the target's
+room); attempts 2-4 are `GetRouteFailPath` re-planning the same route near each blocker (CornerBathtub, then BubbleBath,
+then the hot tub, which succeeds) for the balloon walk, so the plan counts in our gohere lines include EA's balloon walk.
+The plan near the corner tub itself found 0 candidate spots (`candidates 0/0/0`, 14 objects within 2 m): there is no free
+standing spot beside the tub in that room, so a "plan to a spot beside the tub" has nothing to plan to. EA allows talking
+to a bathing Sim (`Bathtub.TakeBath` is `IGroupTalk`); privacy is not the cause (no `privacyroom` line during the plan,
+and the strand says the portals into the room were open). No EA bug; `socialreach` / `socialreachhh` (docs/686 §17: talk
+from within 3 m, else walk to the nearest place within 2 m) is the existing answer for household Sims.
+
+Lead (diagnostics): mark gohere plans made by EA's route-fail walk (`DoRouteFail` cleared on the same route) so they are
+not counted as the order's attempts.
+
+## 7. Autonomous raking goes back to the same unreachable leaf tile (`rakeskip`, `rakeskiphh`)
+
+**Root (EA)** [verified, decompiled]: `LeafPile.AutonomousRake.Run` pushes a `Rake` on `Rake.GetClosestLeafPuddle` from the
+Sim's tile (nearest leaf tile in its room and level). `Rake.Run` places its jig there and routes; a failed placement or
+route ends the rake, as does a failed step to the next tile. The next autonomous pick starts from the same spot and takes
+the same tile again. Leaf tiles are not objects, so `objfailmemo` does not see them.
+
+**Fix** (`RakeSkip.cs`, memo `TendSkipCore` with scope = the sim hour, key = lot + tile + level): `Rake.Run` swapped to
+remember the tile it last aimed at when it ends on a failed placement or route (`RouteFailed` or no exit reason; a cancel
+is not remembered; no tile left = a normal end). `AutonomousRake.Run` swapped: when EA's nearest tile is remembered, the
+nearest tile that is not (same room and level) is pushed instead, or the run ends as EA's does with no tile. A rake the
+player clicks keeps its tile.
+- Scope: `rakeskip` = NPCs, `rakeskiphh` = household and selected Sims, only with `rakeskip`. Off = "would". Installed
+  only when `kRakeSkip` is on at load. Counters 8646-8651. Check `RakeSkipCheck run|result`.
+- No forced repro (fix-repro-check EXEMPT): it needs Seasons autumn leaf tiles; no agent step makes them yet.
+- Counters in normal play (2026-12-21): the counter dump names `rakeskip_would` / `_fixed` / `_errors`, and
+  `RakeSkipCheck result` logs `rakeskip result (switch on|off): would 8648=n, fixed 8646=n, errors 8651=n, ...`.
+
+## 8. Other multi-step loops reviewed for "same failed target again" (no new fix)
+
+[verified, decompiled] None re-routes to a target that already failed within one run:
+- `BarAdvanced` practice bartending (`PracticeAsBartender` loop, `while (!Actor.HasExitReason())`): a failed
+  `RouteToSlot` or `RouteToBarAsBartender` adds `RouteFailed`, which ends the loop.
+- `BoxStall`: the slot loop removes the failed slot and returns (BoxStall.cs:767); the wander step (:2098) tries up to 3
+  random points but routes only once and returns its result.
+- Casino tables (`PokerTable`, `BlackjackTable`, `RouletteTable`): one `RouteToObjectRadius` per watch/join, route-fail
+  balloon and return on failure.
+- `SaunaClassic`: one `RouteToSlotList` / `RouteToUnusedPart` per run, failure returns.
+
+Posture-cast leads from `post/npcloopexit-1209` (`TV.WatchTV.SetupStateMachine` TV.cs:487, `PlayVideoGameSystemOnTV.Run`
+TV.cs:1625, `MovieScreen` :767, `WatchAndReactFromSeat.Run` :36), checked for a reachable non-`SittingPosture` seat:
+`WatchAndReactFromSeat` is pushed only for Sims already in a `SittingPosture` (`WeddingCeremony`) or onto a `ChairDining`
+(`WeddingArch.PushAudienceToSitInFacingSeats`), so its cast holds. For the three TV / movie screen sites the sitting branch
+runs from the Sim's current posture with no route; `PoolBarPosture` and `InBalloonPosture` answer 1 for `Sitting` and are
+not a `SittingPosture`, so the cast would be null if those interactions can start from such a posture. That depends on the
+interactions' ITUN posture preconditions, which are not in the decompiled C# and not extracted here: not confirmed, left as
+leads (no change to `posturecastguard`).
+
+## 9. More chores a short clip fixes (`choreclip`, `chorecliphh`)
+
+**Wish**: more chores like the boxed-in plant (§2) and raking that a short clip after the grace would fix.
+
+**Sweep** [verified, decompiled; route kind = what the chore's route asks the planner for]. Rules from §2 apply to every
+"clip" row: the shared grace first, at most 3 ignored objects, never Sims, walls, doors / stairs / portals, cribs or a
+locked door; the walk must end where the chore is done; the player's target never changes.
+
+| Chore | Route (EA) | Kind | Covered by | Why |
+|---|---|---|---|---|
+| Tend / water / weed / harvest a plant | `Plant.DoPlantRoute`, ring from 0.7 m | ring | `tendclip` (§2) | already built |
+| Rake leaves (player or autonomous) | `LeafPile.Rake.Run`: jig placed on the tile (`FindGoodLocationNearby`, Routable), `RouteToSlot` of the jig | slot of its own jig | `blockeduse` when on; else **`choreclip` (rake)**, then `rakeskip` | clip first, the tile is remembered only when the clip fails too |
+| Mop a puddle / burnt tile | `Terrain.Mopping.RouteToPuddle`: ring from 1 m, room, one level; again without the footprint test | ring | `reachuse` (walk up, no clip); **`choreclip` (floor)** | room closed by an object, or a replan on the way |
+| Clean up trash / ash pile, newspaper, dishes on the floor, homework | `CarrySystem.PickUp` / `RouteToObjectRadius(CarryRouteToObjectRadius)` | ring | `reachuse` (walk up); **`choreclip` (small)** | as mop |
+| Put a toy away (`ToyBoxToy.PutAway`) | `CarrySystem.PickUp` | ring | **`choreclip` (small)** | not one of reachuse's kinds |
+| Fire pit chores (light, roast, warm, put out, add wood) | `FirePit.RouteToFireplace`: ring at exactly 1.1 m, footprint test off | bounded ring | **`choreclip` (firepit)** | a pit ringed by seats / decor at 1.1 m has no free place |
+| Empty trash can (indoor / outside), mailbox (get mail, bills), toy box, telescope, litter box, pet bowl and feeding station, grill, easel (`RouteToEasel`), chess table, snowman, jump in leaf pile | `RouteToSlot*` | routing slot | `blockeduse` / `blockedusehh` | slot route |
+| Clean tub / shower / toilet / sink, unclog, repair (21 classes `RouteToSlotAndCheckInUse`, the rest own `RouteToX` slot helpers) | routing slot | slot | `blockeduse`, `reachuse` chore kind | slot route |
+| Repair by alien / servo bot | `RouteToObjectRadialRangeAndCheckInUse` 1-3 m | ring | none | not fit: not a human Sim (servo bot) or a rare NPC visit; 1-3 m ring rarely all blocked |
+| Put out a fire | `Fire.PlanRouteToExtinguish`, 0.5-2.5 m then 0-2.5 m | ring | `reachuse` (from 4 m) | not fit: reach from 4 m already; no clip toward a fire |
+| Collect rocks / gems / metals, catch bugs, seeds, fish | `RouteToObjectRadialRange` / `RouteToObjectRadius` / `PlanToPointRadialRange` | ring | none | not fit: spawned mostly on the world lot (choreclip and tendclip never act there) and placed by `FindGoodLocation` in the open |
+| Watch / view (chess, easel, telescope crowd) | `RouteToObjectRadius` | ring | `viewlenient` | look from where the Sim stands |
+| Shovel snow, wash windows, wash a car | none | - | - | no such interaction in the game |
+| Knock on the front door | the door's slot | portal | none | never: doors are never ignored or bypassed |
+| Outdoor chess / play sets | seats, `RouteToSlot*` | slot | `blockeduse` | slot route |
+
+**Why rings fail at all** [verified, ru-r2, docs/686 §12.7]: EA's chore rings have no outer bound in the target's room, so a
+target ringed by furniture in an open room is done from any free place of the room. They fail when no place of the room
+can be reached: a closet or bathroom whose way in is closed by an object, a passage closed on the way (the storm logs'
+replans: MopPuddle 1,091 of 1,525 near failures), and bounded routes (the fire pit's 1.1 m, the rake's jig).
+
+**Fix** (`ChoreClip.cs`, default off): a step of the DoRoute chain (BlockedUse.cs) after reachuse. A failed plan (first plan
+or a replan that ended the walk with no exit reason) of a human Sim whose running interaction is one of the kinds above and
+whose route goes to that interaction's target (the rake: to its own jig's slot) gets §2's engine, now shared
+(`CcPlan`: `tendclip` uses the same code): the grace, the same plan again, then the plan with only the blocking objects
+ignored (the planner's named blocker, else the object within 2.5 m of the place nearest the Sim-place line). The walk is
+taken only when it ends within 1.6 m of the target (rake: 0.5 m of its jig's slot), on its level, on no Sim, in no crib.
+Otherwise the chain goes on unchanged (viewlenient, socialreach, unstuck, the game's route-fail walk), and the same Sim and
+place are not tried again for 30 sim minutes (no grace on every replan). Plants stay tendclip's, fires reachuse's, routing
+slots blockeduse's. With `rakeskip` on, a rake clips first and remembers its tile only when the clip did not reach it.
+Scope: `choreclip` = Sims the player does not control; `chorecliphh` = household and selected Sims, only with `choreclip`.
+Humans only, never on the world lot. The step does nothing unless `kChoreClip` is on at load; off at runtime = compare
+mode (counts "would"). Counters 8660-8672 (`kCounterSlots` 8680), `Fixes.ChoreClipCheck`.
+
+**Repros** (`tools/harness/repros.json`, UNVERIFIED): `choreclip-trash-check` and `choreclip-puddle-check`: a closet
+1 x 3 (build_layout), a floor lamp on the tile inside its door, a trash pile / puddle on the far tile; off arm `would >= 1`
+and the chore stays, on arm `clip >= 1` (small / floor) and the target gone. A lamp that leaves a gap makes the off arm VOID.
+No agent step makes leaf tiles or a fire pit ring yet: the rake and fire pit kinds rest on the selftest
+(`tools/selftest/tendskip`) and `ChoreClipCheck run`.
+
+**Proof (2026-12-21):** queue `tools/harness/queues/force-pr1030-1221.json` runs both repros with the
+`--on kChoreClip,kChoreClipHh` package. Each arm now gates itself: the switch read-back, `ChoreClipCheck result` (it logs
+`choreclip result (switch on|off): would 8664=n, fixed 8662=n, errors 8667=n, ...`) and the target count. Off needs
+would >= 1 and the target kept; on needs fixed (clip walks) >= 1, errors 0 and the target gone. Counter dump:
+`choreclip_would` / `_fixed` / `_errors`. Built from code, not yet run in game.
+
+Built from code, not yet run in game.
+
+### 9a. Rerun in the 1 x 3 closet: the probe works, the search still finds no way in (2026-12-10, clipr1210c)
+
+**Evidence (a1e1f4710):** tendclip (clipr1210a, 1 x 2 closet): `clip=1`, the plant tended. choreclip (1 x 3 closet), both on
+arms `kept, no plan with the blockers ignored (FailedBecauseNoPathToDestination, 1 ignored, 1 probe plan(s))`. In the native
+log the probe plan succeeded and the replan of EA's route with the fridge ignored then passed the goal step (trash 18 -> 16,
+mop 10 -> 16, 4 door asks, none locked) and failed in the search with `blocker Wall` at 1194.3,49.1,1195.6 (trash) and
+1466.3,85.9,1228.2 (mop): just outside the closet's side wall, abreast of the target. The search's nearest approach to the
+goal was along the outside of the closet; it never got through the door.
+
+**Checked, not the cause** [verified, decompiled]: the ignore list is on the route EA plans: `Terrain.Mopping.RouteToPuddle`
+and `RoutingComponent.RouteToObjectRadialRange` (through `SimRoutingComponent.RouteToObjectRadiusAndCheckInUse`, the trash
+pickup's 1 m ring) build one `Route` and pass that same object to `DoRoute`, which is the chain's `r`; neither builds a second
+route. Each restricts goals to the target's room (`SetValidRooms` / the room argument), as `Plant.DoPlantRoute` does for the
+working tendclip, so the room rule is the same. The ignored object is never the door (portals are excluded) nor a slot (the
+object id); the line did not name it, so it is inferred to be the fridge (the only ignorable object within 1.5 m of the door
+and the one whose removal turned the goal step's answer into a search).
+
+**Open** [inferred]: in all three kept cases (also clipr1210a's 1 x 2 trash) the Sim started behind the closet (go_here to the
+mailbox), while tendclip's clip started in front of the door. Either the way round the 1 x 3 closet to its door is shut by
+something other than the fridge, or the search does not pass the ignored footprint on that approach. Not fixed blind:
+
+- the kept and clip lines now name each ignored object (class, id, position) and the last plan's blocker kind and position;
+- both repros get a front arm: the second Sim (own cooling key) is walked to 2 m in front of the door beside the fridge,
+  gated by a plan to 1.3 m out that must succeed (hollow otherwise), then the same chore. Agent: `go_here` takes `near`
+  points (`PlaceNear`), `add_puddle`'s order takes `sim`.
+
+If the front arm clips and the back arm does not, the approach is the cause; if both keep with the fridge named, EA's
+search does not honour the ignore list past the door on that path and choreclip cannot be fixed narrowly.

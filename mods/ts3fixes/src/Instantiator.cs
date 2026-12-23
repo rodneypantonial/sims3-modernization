@@ -861,6 +861,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kWindowReachMemo = true;  // ON in the v0.3.5 import (#1019, in-game proof by the contributor);         // windowreachmemo (docs/714): a window whose extinguish spot has no destination is not re-planned for kWindowReachMemoMinutes (window-fire spread probe, NPC firefighters)
         [Tunable] public static bool kWindowReachMemoHh = false;       // windowreachmemohh (docs/714): the same for the household firefighter's own extinguish runs
         [Tunable] public static float kWindowReachMemoMinutes = 30f;   // windowreachmemo: sim-minutes an answer is kept
+        [Tunable] public static bool kRakeSkip = false;               // rakeskip (docs/895 §7): an autonomous rake does not go back within the sim hour to a leaf tile the Sim failed to reach; the nearest other tile instead
+        [Tunable] public static bool kRakeSkipHh = false;             // rakeskiphh (docs/895 §7): the same for household and selected Sims, only with kRakeSkip
+        [Tunable] public static bool kChoreClip = false;              // choreclip (docs/895 §9): a failed mop, pick-up, rake or fire pit route waits the shared grace, then walks through only the objects that close it (never Sims, walls, doors, cribs), ending where the chore is done
+        [Tunable] public static bool kChoreClipHh = false;            // chorecliphh (docs/895 §9): the same for household and selected Sims, only with kChoreClip
         [Tunable] public static bool kWildLotSkip = false;             // wildlotskip (docs/656 §8.3): wild horses and NPC animals (raccoon, deer) skip a lot their GoToLot could not reach lately (EA's weights over the rest), and a GoToLot walk past kWildLotSkipWalkHours is cancelled
         [Tunable] public static float kWildLotSkipHours = 6f;          // wildlotskip: sim-hours an (animal, lot) pair stays remembered
         [Tunable] public static float kWildLotSkipWalkHours = 8f;      // wildlotskip: sim-hours one GoToLot may run before the guard cancels it

@@ -504,6 +504,22 @@ namespace Ts3Fixes
                 int s = RouteJig(sim, r, afterWalk);
                 if (s == kStNext) s = RouteUse(sim, r, afterWalk);
                 if (s == kStNext) s = RouteReach(sim, r, afterWalk);
+                if (s == kStNext) s = RouteChore(sim, r, afterWalk);
+                if (s == kStNext) s = RouteReach2(sim, r, afterWalk);
+                if (s == kStNext) s = RouteView(sim, r, afterWalk);
+                if (s == kStNext) s = RouteSocial(sim, r, afterWalk);
+                if (s == kStStuck) s = RouteStuck(r);  // a failed plan the rules above leave to the game: unstuck's look first (Unstuck.cs)
+                if (s == kStEa) s = afterWalk ? kStNo : kStOrig;
+                return s;
+            }
+
+            // RouteBlocked as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            int RouteBlocked_v036(Route r, bool afterWalk)
+            {
+                Sim sim = OwnerSim;
+                int s = RouteJig(sim, r, afterWalk);
+                if (s == kStNext) s = RouteUse(sim, r, afterWalk);
+                if (s == kStNext) s = RouteReach(sim, r, afterWalk);
                 if (s == kStNext) s = RouteReach2(sim, r, afterWalk);
                 if (s == kStNext) s = RouteView(sim, r, afterWalk);
                 if (s == kStNext) s = RouteSocial(sim, r, afterWalk);
@@ -968,6 +984,28 @@ namespace Ts3Fixes
                     return st == 1 ? kStYes : walked ? kStStuck : kStNo;
                 }
                 finally { SaveHold.Drop(h); }
+            }
+
+            // choreclip (ChoreClip.cs, docs/895 §9): a failed ring or jig plan of a chore that blockeduse and reachuse left
+            // alone. After the grace the same plan, else the plan with only its blocking objects ignored; walked when it ends
+            // where the chore is done. A kept case goes on down the chain as before.
+            int RouteChore(Sim sim, Route r, bool afterWalk)
+            {
+                CcCase q = null;
+                try { q = CcBegin(sim, r, afterWalk); }
+                catch (ResetException) { throw; }
+                catch (Exception) { CcError(r, null); }
+                if (q == null) return kStNext;
+                int step = TendClipCore.kKeep;
+                try { step = CcStep(sim, r, q); }
+                catch (ResetException) { throw; }
+                catch (Exception) { CcError(r, q); step = TendClipCore.kKeep; }
+                if (step == TendClipCore.kKeep) return kStNext;
+                bool walked;
+                try { walked = RouteOrig(r); }
+                finally { CcUnignore(r, q.Ignored); }
+                if (!walked) PatchCounters()[kCcStopped]++;
+                return walked ? kStYes : kStNo;
             }
 
             // viewlenient (ViewLenient.cs, docs/686 §16): a failed plan that blockeduse and reachuse left alone. A Sim that
