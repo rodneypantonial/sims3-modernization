@@ -318,6 +318,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHorseJumpLoopHh value="True" />
     <kRhImportCache value="True" />
     <kDnpSubjZero value="True" />
+    <kDrinkFxKeep value="True" />
     <kOwResetHidden value="True" />
     <kSeatClash value="True" />
     <kSeatClashHh value="True" />
