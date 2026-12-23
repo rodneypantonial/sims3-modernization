@@ -109,6 +109,7 @@ export const EXEMPT: Record<string, string> = {
   linestalelog: 'log only (one linestale: line per stale head, docs/686 §29); on in the linestale storm replays',
   watchdogfailcap: 'PR #584: third route-failing reset refused, pure rule H4Core.WdFailCapRefuses with h4core selftest rows; no forced repro yet',
   watchdogocean: 'PR #584: idle-watchdog ocean-loop skip, judged by Isla Paradiso job counts of [46] resets (13/12/18 before, 0-2 after, local build); no forced repro yet',
+  autprof: DIAG + ' (docs/938: autonomy ms per search, pairs, cost per definition type and pick histogram; read with AutProfReport in the s1630 A/B)',
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   alarmquitremove: 'contributor: default off (docs/909 §7): our global alarms removed at world quit, so a starter does not remove a handle of the manager before; checked on a model of the alarm managers (tools/selftest/alarmquit); forced repro pending (two world loads in one process with one more alarm added before the starters)',

@@ -33,6 +33,7 @@ namespace Ts3Fixes
                 case "attractionalarm": return EpLive(typeof(RagHook), 0, "sRagParent", sRagParent, null);
                 case "attractioncallgate": return EpLive(typeof(DfCallHook), 1, "sDfCallChance", sDfCallChance, typeof(float), "sDfCallChance", sDfCallChance, "static", "sDfCallChance", sDfCallChance, null);
                 case "autlastsearch": return EpLive(typeof(AutPushHook), 0);
+                case "autmgrguard": return EpJoin(EpLive(typeof(AgFindHook), 0), EpLive(typeof(AgRemoveHook), 1));
                 case "autographfan": return EpJoin(EpLive(typeof(CfAskLoopHook), 1), EpLive(typeof(CfAskTestHook), 1));
                 case "autographfanhh": return EpJoin(EpLive(typeof(CfAskLoopHook), 1), EpLive(typeof(CfAskTestHook), 1));
                 case "automoveinventory": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
@@ -44,6 +45,9 @@ namespace Ts3Fixes
                 case "autonomyfailcooldownhh": return EpLive(typeof(AutonomyFailCooldownHook), 1);
                 case "autonomyfailcooldownimm": return EpLive(typeof(AutonomyFailCooldownHook), 1);
                 case "autonomyinuseblock": return EpLive(typeof(AibHook), 1, "sAibHeadActive", sAibHeadActive, typeof(bool));
+                case "autpairguard": return EpJoin(EpLive(typeof(AgFindHook), 0), EpLive(typeof(AgRemoveHook), 1));
+                case "autpairguardhh": return EpJoin(EpLive(typeof(AgFindHook), 0), EpLive(typeof(AgRemoveHook), 1));
+                case "autprof": return EpJoin(EpLive(typeof(AgFindHook), 0), EpLive(typeof(AgRemoveHook), 1));
                 case "autqueuehh": return EpLive(typeof(AqMgrHook), 0);
                 case "autroommemo": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));
                 case "autslicetime": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));

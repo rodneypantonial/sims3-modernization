@@ -1073,6 +1073,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedBeaches = false;  // cloudedborn (docs/370 §70): beach lots may be born with their special holders served; needs kCloudedBorn and kCloudedVenues
         [Tunable] public static bool kCloudedCensus = false;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars
+        [Tunable] public static bool kAutMgrGuard = false;    // autmgrguard (docs/938): a non-reset exception in an autonomy search no longer ends the AutonomyManager task (EA catches only ResetException, outside its loop)
+        [Tunable] public static bool kAutPairGuard = false;   // autpairguard (docs/938): a pair whose test throws is caught and skipped instead of ending an NPC's whole search
+        [Tunable] public static bool kAutPairGuardHh = false; // autpairguardhh: the same for household and selected Sims
+        [Tunable] public static bool kAutProf = false;
+        [Tunable] public static bool kTaskLoopGuard = false;  // taskloopguard (docs/938 §6): service task loops run again after a non-reset exception instead of ending for the session
+        [Tunable] public static bool kTaskLoopSim = false;    // taskloopsim: the same for each Sim's SimUpdate loop        // autprof (docs/938): autonomy ms per search, pairs, cost per definition type, pick histogram; log only
         [Tunable] public static bool kCarTripLog = false;  // cartriplog: track and measure NPC drives and count what cartrip would cut, behaviour unchanged
         [Tunable] public static bool kNpcStallEndLog = false;  // npcstallendlog (docs/719 §9, NpcStallEndLog.cs): log only, one line per npcstallend cancel with the instance / queue state before and after, EA's cancel path, posture, exit reason and the next 10 sim-minutes
         [Tunable] public static bool kNpcLoopExit = true;  // ON in the v0.3.5 import (#1028, in-game proof by the contributor);  // npcloopexit (docs/719, NpcLoopExit.cs): EA's 3 sim-hour exit for NPC fun/stress loops reads the local-autonomy state now instead of the flag left from when the loop was chosen (hook swapped only when on)
