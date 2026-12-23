@@ -125,6 +125,8 @@ namespace Ts3Fixes
                 case "buyiconleak": return EpLive(typeof(BilHook), 1);
                 case "cachedreflection": return EpJoin(EpJoin(EpLive(typeof(ClassDBHook), 0), EpLive(typeof(PersistedClassHook), 0)), EpLive(typeof(TypeCodeHook), 0));
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
+                case "cancelkeepseat": return EpLive(typeof(CksQueueHook), 0);
+                case "cancelkeepseathh": return EpLive(typeof(CksQueueHook), 0);
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "careerclonefresh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
@@ -740,6 +742,8 @@ namespace Ts3Fixes
                 case "rhentryrelaxnear": return EpLive(typeof(RheEnterHook), 1);
                 case "rhexitunseen": return EpLive(typeof(RhxSkipHook), 1);
                 case "rinkexit": return EpLive(typeof(RinkExitHook), 2, "sRxQueue", sRxQueue, null);
+                case "rockkeep": return EpLive(typeof(CksQueueHook), 0);
+                case "rockkeephh": return EpLive(typeof(CksQueueHook), 0);
                 case "rolenullguard": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BRnDrinkHook), 1), EpLive(typeof(BRnSnackHook), 1)), EpLive(typeof(BRnSocialHook), 1)), EpLive(typeof(BRnWaiterHook), 2));
                 case "rolenullpurge": return EpLive(typeof(RoleNullPurgeHook), 1);
                 case "roleunprotect": return EpLive(typeof(B12RuHook), 1, "sRuSim", sRuSim, null, "sRuFlag", sRuFlag, typeof(bool), "sRuFlag", sRuFlag, null);
@@ -879,6 +883,8 @@ namespace Ts3Fixes
                 case "sprinklersnowshelter": return EpJoin(EpLive(typeof(RandPosBasementHook), 1), EpLive(typeof(SprinklerSnowHook), 1));
                 case "sproommatejob": return EpLive(typeof(BSpRoommateHook), 1, "sRjSd", sRjSd, null);
                 case "stairwaitend": return EpLive(typeof(SwePortalHook), 1);
+                case "standdedupe": return EpLive(typeof(CksQueueHook), 0);
+                case "standdedupehh": return EpLive(typeof(CksQueueHook), 0);
                 case "starlightreset": return EpJoin(EpLive(typeof(BSlHook), 1), EpLive(typeof(BSlUseHook), 1));
                 case "stations": return EpLive(typeof(StationsHook), 1);
                 case "statueline": return EpLive(typeof(SlHook), 0);
