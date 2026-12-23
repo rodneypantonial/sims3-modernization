@@ -30,6 +30,7 @@ namespace Ts3Fixes
 
         public class AgeUpAbortHook
         {
+            // live-handle: sCancelAging
             public void PreHook(ref ResourceKey outfitKey)
             {
                 CASAgeGenderFlags lsfAge = LsfAgeBefore((AgingState)(object)this);  // npcageoccult (LifeStageFix.cs, docs/2037): None unless it may act
