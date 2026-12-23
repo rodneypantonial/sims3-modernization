@@ -9,18 +9,18 @@ using Sims3.SimIFace;
 #endif
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveBarrier.cs --check "node tools/selftest/savebarrier/run.ts"
-// mutant: ["freeze outside the try","try\n            {\n                freeze();","freeze();\n            try\n            {"]
+// mutant: ["freeze outside the try", "uint r = 1;", "uint r = 1; freeze(); freeze = delegate { };"]
 // mutant: ["gate never busy", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return false;"]
 // mutant: ["a destroyed save blocks for good", "return sOwner != 0 && unchecked(now - sAt) <= kStaleMs;", "return sOwner != 0;"]
 // mutant: ["a free gate is busy", "return sOwner != 0 && unchecked(", "return unchecked("]
 // mutant: ["no refresh", "if (sOwner != 0) sAt = now;", ""]
-// mutant: ["any save frees the gate", "if (sOwner == token) sOwner = 0;", "sOwner = 0;"]
-// mutant: ["gate never left", "if (sOwner == token) sOwner = 0;", ""]
+// mutant: ["any save frees the gate", "{ if (sOwner == token) { sOwner = sUnder; sUnder = 0; } else if (sUnder == token) sUnder = 0; }", "{ sOwner = sUnder = 0; }"]
+// mutant: ["gate never left", "if (sOwner == token) { sOwner = sUnder; sUnder = 0; } else if (sUnder == token) sUnder = 0;", ""]
 // mutant: ["reset keeps the gate", "public static void Reset() { sOwner = sUnder = 0; }", "public static void Reset() { }"]
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "ShortcutLog(l); DiagLine(l); return 11;", "ShortcutLog(l); DiagLine(l);"]
-// mutant: ["gate left only without a throw", "finally { SaveGate.Leave(token); }", "finally { }"]
+// mutant: ["gate left only without a throw", "SaveGate.Leave(token);", "if (done) SaveGate.Leave(token);"]
 // mutant: ["settle pass does not refresh", "sSbPassN++; SbAlive();", "sSbPassN++;"]
 // mutant: ["page-in does not refresh", "SbAlive(); if (!sSbPagedIn", "if (!sSbPagedIn"]
 // mutant: ["world quit keeps the gate", "sSbWhy = null; SaveGate.Reset(); ThReset(); }", "sSbWhy = null; }"]

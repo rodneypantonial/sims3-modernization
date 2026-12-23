@@ -438,7 +438,7 @@ static void SwNoteNhd(const u8* info) {
 // Saves\<that name> in the first folder above the working file that has it. No name, a bad one or no such save: -1, never "copied".
 // mutant: ["the armed copy is not made", "if (g_swKeepArm) {", "if (false) {"]
 // mutant: ["a failed info step copies", "g_swKeepRes = r == 0 ?", "g_swKeepRes = true ?"]
-// mutant: ["the arm stays for the next save", "g_swKeepArm = 0;  // this save only", "// this save only"]
+// mutant: ["the arm stays for the next save", "g_swKeepArm = 0, g_swKeepStrict = 0;  // this save only", "g_swKeepStrict = 0;  // this save only"]
 // mutant: ["a copy over an earlier one", "if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;", ""]
 // mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
 // mutant: ["a travel name may leave Saves", "|| wcspbrk(n, L\"\\\\/:*?\\\"<>|\"))", ")"]
