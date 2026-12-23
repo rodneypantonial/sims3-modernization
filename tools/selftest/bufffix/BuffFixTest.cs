@@ -65,6 +65,13 @@ static class BuffFixTest
         Check(!BuffFixCore.MentalPick(false, false, true), "positive: never");
         Check(!BuffFixCore.MentalPick(false, true, false), "not listed: never");
 
+        // 4. cozyfirerestore
+        Check(BuffFixCore.CozyMode(false, 1, false, 1) == BuffFixCore.kCozyEa, "switch off: EA's method");
+        Check(BuffFixCore.CozyMode(true, 0, false, 0) == BuffFixCore.kCozyEa, "no source left: EA's method (it does nothing)");
+        Check(BuffFixCore.CozyMode(true, 1, false, 1) == BuffFixCore.kCozyReAdd, "a fireplace source: EA's re-add from the list");
+        Check(BuffFixCore.CozyMode(true, 2, false, 0) == BuffFixCore.kCozyReAddPaused, "paused sources only: EA's paused re-add");
+        Check(BuffFixCore.CozyMode(true, 1, true, 1) == BuffFixCore.kCozyDrop, "stored for travel: the entry is dropped, no re-add");
+
         // 5. singedreact
         Check(EaSinged(false, true, true, true) && !EaSinged(false, true, true, false), "mutant (EA): only service Sims react");
         Check(BuffFixCore.SingedWitness(false, true, true, true, false), "fix: a non-service human in the room reacts");

@@ -367,3 +367,4 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# buff fixes (docs/2041, built from code; forced repros in force-pr1116-1221 not yet run in game): meditatementalcat default off (the Mental list is our choice); singedreacthh default off (household witnesses would get routed reactions, A/B first):

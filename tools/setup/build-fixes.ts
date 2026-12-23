@@ -708,6 +708,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPutAwayDestroy value="False" />
     <kPutAwayDestroyHh value="False" />
     <kFavFoodRange value="True" />
+    <kCozyFireRestore value="True" />
+    <kCozyFireRestoreHh value="True" />
     <kVoodooBindWait value="True" />
     <kSaunaWooHooPreg value="True" />
     <kVampCureTrait value="False" />
