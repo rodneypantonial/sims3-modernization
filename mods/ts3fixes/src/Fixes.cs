@@ -713,6 +713,7 @@ namespace Ts3Fixes
             ApplySmcSetActor();        // SmcSetActor.cs: StateMachineClient.SetActor for servingshare (docs/686 §14), a one-int test while nothing is armed
             ApplyElevSkip();           // docs/686 §33 (ElevSkip.cs): elevskip / elevskiphh / elevskiphhunseen, elevtriplog; elevskip ON by default since the 2026-11-27 import, the rest off (counts either way); swaps ElevatorDoorsPortalComponent.TryTeleportSkip and ElevatorPortalComponent.OnPortalStart, the line step is in CrowdPort.cs CpLineHook
             ApplyElevParked();         // docs/686 §34 (ElevParked.cs): elevparked / elevparkedhh; elevparked ON by default since the 2026-11-27 import, elevparkedhh off (counts either way); swaps ElevatorDoorsPortalComponent.OnApproachingPortalObject
+            ApplyStairEnd();           // docs/999 (StairEnd.cs): stairend / stairendhh, off (stairendhh on, acts only with stairend); swaps the straight and spiral stairs GetStartSlotsForApproachingSim
             ApplyCrowdPort();          // docs/686 §19 (CrowdPort.cs): crowdport / crowdporthh, off by default; its line and enter-slot steps are in ApplyShareLanes's and ApplyObjShare's hooks
             ApplyRhExitShare();        // docs/686 §50 (RhExitShare.cs): rhexitshare / rhexitsharehh, off by default (counts either way): Sims leaving a rabbit hole share a held exit slot
             ApplyHudSelectKeep();      // HudSelectKeep.cs: hudselectkeep, off by default; swaps HudModel.OnSelectedSimChanged only when the switch is on at load
@@ -1980,6 +1981,7 @@ namespace Ts3Fixes
         // household exempt / repeat kept / no exit spot / errors / car launches / riders at launch / one-rider launches.
         // [4721] elevskiphhunseen (ElevSkip.cs, docs/686 §33): set through, household, unseen.
         // [4711-4715] elevparked (ElevParked.cs, docs/686 §34): doors opened at once / would, off / household exempt / car stops seen / errors.
+        // [7720-7724] stairend (StairEnd.cs, docs/999): other-level end used / would, off / household exempt / asks / errors.
         // [4716-4720] poolshare (PoolShare.cs + ShareLanes.cs, docs/686 §35): pool ladder refusals / held from the other end / shared /
         // would, off / household exempt.
         // [4880-4899] camsafe / camsafelog (CamSafe.cs, docs/690): TownieUnseen asks / old unseen / camsafe unseen / old unseen
@@ -2841,6 +2843,8 @@ namespace Ts3Fixes
                 case "elevholdhh": return Instantiator.kElevHoldHousehold;  // ElevHold.cs (docs/952): household and selected riders too, off
                 case "bathtwin": return Instantiator.kBathTwin;  // ON in the v0.3.4 RC BathTwin.cs (docs/953): an NPC that standwaitlocked turns away from a private bathroom walks on to a free toilet / sink / shower / bath of the same kind
                 case "bathtwinhh": return Instantiator.kBathTwinHousehold;  // BathTwin.cs (docs/953): household and selected Sims too (never a player's order), off
+                case "stairend": return Instantiator.kStairEnd;  // StairEnd.cs (docs/999): stairs and spiral stairs start at the end on the Sim's own level, off
+                case "stairendhh": return Instantiator.kStairEndHousehold;  // StairEnd.cs (docs/999): household and selected Sims too, on (acts only with stairend)
                 case "poolshare": return Instantiator.kPoolShare;  // PoolShare.cs (docs/686 §35): a pool ladder lane held from the other end is shared (sharelanes' search), NPCs, off
                 case "poolsharehh": return Instantiator.kPoolShareHousehold;  // PoolShare.cs (docs/686 §35): household and selected Sims too, off
                 case "crowdport": return Instantiator.kCrowdPort;  // CrowdPort.cs (docs/686 §19): an NPC at a crowded elevator, rabbit hole door or station skips the queue by the game's own teleport paths; NPC exits leave together, off

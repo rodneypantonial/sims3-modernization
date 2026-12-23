@@ -1103,6 +1103,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kElevHoldHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); elevholdhh: elevhold for cars with household or selected riders too
         [Tunable] public static bool kBathTwin = true;  // ON in the v0.3.4 RC (fixed-by-us contributor fix, Rodney 2026-12-10); bathtwin (docs/953): an NPC whose walk to a toilet / sink / shower / bath ended at a privacy-locked room (standwaitlocked) walks on to a free twin of the same kind (same action, its test and a plan must pass)
         [Tunable] public static bool kBathTwinHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); bathtwinhh: bathtwin for household and selected Sims too (never a player's order)
+        [Tunable] public static bool kStairEnd = false;  // stairend (docs/999): a Sim starts straight or spiral stairs at the end on its own level, not the 3D-nearest end on the other level
+        [Tunable] public static bool kStairEndHousehold = true;  // stairendhh: stairend for household and selected Sims too (acts only with stairend on)
         [Tunable] public static bool kPoolShare = false;  // poolshare (docs/686 §35): a pool ladder lane held from the other end is given to the swimmer too (sharelanes' search); the two climb at once
         [Tunable] public static bool kPoolShareHousehold = false;  // poolsharehh: poolshare for household and selected Sims too
         [Tunable] public static bool kCrowdPortHousehold = false;  // crowdporthh: crowdport for household and selected Sims too
