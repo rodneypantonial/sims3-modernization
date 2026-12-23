@@ -785,6 +785,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGeniusIqBoostHh value="False" />
     <kLunacyChance value="True" />
     <kLunacyChanceHh value="True" />
+    <kDescWealthNotice value="True" />
+    <kDescWealthNoticeHh value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
     <kVehSeatDestroy value="False" />

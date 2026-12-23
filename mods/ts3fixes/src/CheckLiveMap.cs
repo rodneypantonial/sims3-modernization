@@ -214,6 +214,8 @@ namespace Ts3Fixes
                 case "decaymemo": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decaymemoverify": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "designerfunds": return EpLive(typeof(MnyRenoHook), 3, "sMnyOver", sMnyOver, typeof(bool), "sMnyOver", sMnyOver, "static", "sMnyBalance", sMnyBalance, typeof(int), "sMnyDebit", sMnyDebit, typeof(int));
+                case "descwealthnotice": return EpLive(typeof(DescWealthNoticeHook), 1, "sDwnData", sDwnData, null, "sDwnData", sDwnData, "static", "sDwnUseLot", sDwnUseLot, typeof(bool), "sDwnUseLot", sDwnUseLot, "static", "sDwnTns", sDwnTns, 2);
+                case "descwealthnoticehh": return EpLive(typeof(DescWealthNoticeHook), 1, "sDwnData", sDwnData, null, "sDwnData", sDwnData, "static", "sDwnUseLot", sDwnUseLot, typeof(bool), "sDwnUseLot", sDwnUseLot, "static", "sDwnTns", sDwnTns, 2);
                 case "detailprio": return EpLive(typeof(DetailPriorityHook), 0);
                 case "detailprioexact": return EpLive(typeof(DetailPriorityHook), 0);
                 case "digsiteemptypick": return EpLive(typeof(BDsHook), 1, "sDsLeft", sDsLeft, null, "sDsLeft", sDsLeft, typeof(int));
