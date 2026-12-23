@@ -381,6 +381,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTendClip value="True" />
     <kTendClipHh value="True" />
     <kWildLotSkip value="False" />
+    <kPetFloor value="False" />
+    <kPetFloorHh value="False" />
+    <kPetFloorLog value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
     <kPortalAsk value="True" />

@@ -630,6 +630,9 @@ namespace Ts3Fixes
                 case "petbonushumanhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "petdreamtimer": return EpLive(typeof(B12PdHook), 1, "sPdTimer", sPdTimer, typeof(float), "sPdTimer", sPdTimer, null, "sPdFreq", sPdFreq, typeof(float), "sPdFreq", sPdFreq, "static");
                 case "petfireplan": return EpLive(typeof(PetFirePlanHook), 1);
+                case "petfloor": return EpJoin(EpLive(typeof(PfPutDownHook), 1), EpLive(typeof(PfSafeHook), 2));
+                case "petfloorhh": return EpJoin(EpLive(typeof(PfPutDownHook), 1), EpLive(typeof(PfSafeHook), 2));
+                case "petfloorlog": return EpJoin(EpJoin(EpJoin(EpLive(typeof(PfAddHook), 1), EpLive(typeof(PfLevelHook), 1)), EpLive(typeof(PfPutDownHook), 1)), EpLive(typeof(PfSafeHook), 2));
                 case "petharvestvfx": return EpLive(typeof(B13PvHook), 2);
                 case "petidletrace": return EpLive(typeof(PtHook), 0);
                 case "petpoolghost": return EpLive(typeof(BPgHook), 1, "sPpgIds", sPpgIds, null);
