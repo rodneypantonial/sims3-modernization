@@ -1174,6 +1174,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOwElevIdle value="True" />
     <kOwIdleHome value="True" />
     <kSocialUnlinkEnd value="True" />
+    <kSickDayNoLocHh value="True" />
     <kPerfJobMissedListener value="True" />
     <kPicnicExit value="True" />
     <kPoolFailMemo value="True" />
