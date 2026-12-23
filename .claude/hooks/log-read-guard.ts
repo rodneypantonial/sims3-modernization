@@ -94,6 +94,23 @@ const BODY = String.raw`<<'(\w+)'\n(?:(?!\2\r?(?:\n|$))[^\n]*\n)*\2`;
 const MSG = new RegExp(COMMIT + String.raw`\s(?:-[a-z]*m|--message)[ =])(?:'[^'\u2018-\u201f]+'|"[^"\\$\x60\u2018-\u201f]+"|"\$\(cat ${BODY}\n\)")(?=[\s;&]|$)`);
 const MSG_DOC = new RegExp(COMMIT + String.raw`\s)${BODY}(?=\n|$)`);
 export function noMessage(cmd: string): string { let c = cmd.replace(MSG_DOC, '$1'); while (MSG.test(c)) c = c.replace(MSG, '$1""'); return c; }
+// Heredoc bodies: text fed to cat/tee/git/gh is data, not commands (dropped, the opener line stays). Anything unsure stays scanned:
+// opener inside quotes or after a comment, a pipe after it, another receiver, or an unquoted body that expands. run = bodies fed to an interpreter.
+const DOC = /<<-?[ \t]*(["']?)(\w+)\1([^\n]*)\n((?:(?![ \t]*\2\r?(?:\n|$))[^\n]*\n)*)[ \t]*\2\r?(?=\n|$)/g;
+const SINK = /(?:^|[\n;]|&&)[ \t]*(?:cat|tee|git|gh)(?![\w-])[^\n"'\x60$|;&()<#]*$/;
+export function heredocs(cmd: string): { cmd: string; run: string[] } {
+  const run: string[] = []; let out = '', last = 0;
+  for (const m of cmd.matchAll(DOC)) {
+    const [all, q, word, rest, body] = m; out += cmd.slice(last, m.index); last = m.index + all.length;
+    const open = out.slice(out.lastIndexOf('\n') + 1) + rest;
+    if (/(^|[\s|;&\/])(node|python3?|py|deno|bun|tsx|ruby|perl|pwsh|powershell)(\.exe)?(\s|$)/.test(open)) run.push(body);
+    const data = SINK.test(out.replace(/"[^"\n]*"|'[^'\n]*'/g, 'Q')) && !/[|(]/.test(rest) && (q !== '' || !/\$\(|\x60/.test(body)) && !/\\["']|(^|\s)#/.test(out) && !/["']/.test(out.replace(/"[^"]*"|'[^']*'/g, ''));
+    out += data ? '<<' + word + rest : all;
+  }
+  return { cmd: out + cmd.slice(last), run };
+}
+// An output redirect target is written, not read.
+const noOutput = (seg: string) => seg.replace(/"[^"]*"|'[^']*'|(?:\d|&)?>>?[ \t]*("[^"]*"|'[^']*'|[^\s"'<>|;&()]+)/g, (m, target) => target === undefined ? m : ' ');
 const tokens = (t: string) => norm(t).split(/[\s"'`=,;()|<>&{}]+/).filter(Boolean);
 
 export function decide(input: Input, ctx: Ctx): Verdict {
@@ -150,8 +167,19 @@ export function decide(input: Input, ctx: Ctx): Verdict {
     if (!mut?.has('approve') && /log-request(\.ts)?["']?\s+(approve|deny)\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (input.agent_id && /log-request(\.ts)?["']?\s+usage\b/i.test(cmd)) return deny(APPROVE_REASON);
     if (/log-requests/i.test(cmd) && !/^\s*(timeout\s+\d+\s+)?node\s+\S*tools\/harness\/log-request\.ts\s+(ask|wait|list)\b/.test(norm(cmd))) return deny(STORE_REASON);
-    if (!mut?.has('loop') && LOOP_READ.test(noMessage(cmd)) && tokens(cmd).some(t => isLog(t) || isDir(t))) return deny();
-    const items = pipeSegs(noMessage(cmd),mut?.has('quote'));
+    const doc = heredocs(noMessage(cmd)), code = mut?.has('heredoc') ? noMessage(cmd) : doc.cmd;
+    if (!mut?.has('run') && doc.run.some(b => CODE_READ.test(b) && tokens(b).some(t => isLog(t) || isDir(t)))) return deny();
+    // the loop rule looks for a reader of files: a pipe stage without a file operand (| head -5) and a commit message are not one
+    const loopText = pipeSegs(code).flatMap(({ s, pipe }) => {
+      const w = words(s), { i, verb } = lead(w);
+      if (verb === 'git' && w.includes('commit')) return [s.replace(/(\s(?:-[a-z]*m|--message)[ =])(?:"[^"\\$\x60]*"|'[^']*')/g, '$1""')];
+      if (mut?.has('filter') || !pipe || !READERS.has(verb)) return [s];
+      const args = words(noOutput(/^(grep|egrep|fgrep|rg)$/.test(verb) ? noPattern(w, i, verb) : s));
+      const operands = args.slice(lead(args).i + 1).filter(x => !/^-|^\d+$/.test(x)).slice(/^(sed|awk|gawk|jq)$/.test(verb) ? 1 : 0);
+      return verb === 'tr' || !operands.length ? [] : [s];
+    }).join('\n');
+    if (!mut?.has('loop') && LOOP_READ.test(loopText) && tokens(code).some(t => isLog(t) || isDir(t))) return deny();
+    const items = pipeSegs(code, mut?.has('quote'));
     for (let idx = 0; idx < items.length; idx++) {
       const seg = items[idx].s;
       const w = words(seg), { i, verb } = lead(w);
@@ -161,7 +189,10 @@ export function decide(input: Input, ctx: Ctx): Verdict {
         const sender = RUNNERS.has(verb) && !!script && scrR.some(r => r.test(norm(rv(script)))) && !/\s-(e|c|p|command)\b|--eval|--print/i.test(' ' + w.slice(i + 1, i + 3).join(' '));
         if (!sender && !LISTERS.has(verb)) return deny(DROP_REASON);
       }
-      const logToks = text.filter(isLog), dirToks = text.filter(isDir);
+      const read = mut?.has('output') ? text : tokens(noOutput(/^(grep|egrep|fgrep|rg)$/.test(verb) ? noPattern(w, i, verb) : seg));
+      const inner = /^(sh|bash|zsh)$/.test(verb) ? w.findIndex((x, k) => k > i && /^-[a-z]*c$/.test(x)) : -1;
+      if (inner > 0) { const v = bash(w[inner + 1] ?? ''); if (!v.allow) return v; }
+      const logToks = read.filter(isLog), dirToks = read.filter(isDir);
       if (!logToks.length && !dirToks.length) continue;
       // git commit -F <log> copies the log into the message
       if (verb === 'git' && w.includes('commit') && w.some((x, k) => tokens(/^(-[a-z]*F|--file)$/.test(x) ? w[k + 1] ?? '' : /^(?:-[a-z]*F|--file=)(.+)/.exec(x)?.[1] ?? '').some(isLog))) return deny();
@@ -179,7 +210,7 @@ export function decide(input: Input, ctx: Ctx): Verdict {
       const n = Number((seg.match(/\s-n\s*(\d+)/) ?? seg.match(/\s-(\d+)\b/) ?? [])[1]);
       if ((verb === 'head' || verb === 'tail') && files.length === 1 && n > 0 && !/-f\b/.test(seg)) { const g = grant(files[0]); if (g && n <= g.lines) continue; }
       // short piece: exactly one named guarded file (no glob, no directory), and the segment or a later one of its pipeline proves <= 50 lines (jsonl: also a width or byte cut)
-      const named = text.filter(t => isLog(t) || isDir(t));
+      const named = read.filter(t => isLog(t) || isDir(t));
       if (!mut?.has('piece') && !/\$\(|`|<\(|xargs|-exec|ForEach|%\s*\{|ReadAll|ReadLines/.test(seg) && logToks.length === 1 && named.length === 1 && !/[*?[]/.test(logToks[0])) {
         const agg: Bnd = { lines: Infinity, width: false, bytes: false };
         for (let j = idx; j < items.length && (j === idx || items[j].pipe); j++) {
@@ -352,6 +383,23 @@ function selfCheck() {
     B('grep -e brace list', `grep -e {x,${L}}`, false), B('grep second -e is a label', `grep -e x --label -e ${L}`, false), B('rg -r takes -e', `rg -e x -r -e ${L}`, false),
     B('heredoc then cat', `git commit -F - <<'EOF'\nx\nEOF\ncat probe-out/queue/a.log`, false), B('commit then loop', `git commit -m "x"; for f in probe-out/queue/*.log; do cat "$f"; done`, false),
     B('grep -e on log', `grep -e "probe-out/queue" ${L}`, false), B('grep -- on log', `grep -- -e ${L}`, false), B('grep -e runs cat', `grep -e "$(cat ${L})" tools/a.ts`, false), B('grep -e stdin log', `grep -e x<${L}`, false),
+    // heredoc bodies and write targets are not reads (Rodney 2026-12-23)
+    B('heredoc writes a script', `cat > gen.ts <<'E'\nfor (const f of x) do cat probe-out/queue/a.log\ncat ${L}\nE\nbash render.sh`, true),
+    B('cd then heredoc file', `mkdir -p d && cd d\ncat > r.sh <<'EOF'\ngrep x probe-out/queue/a.log\nEOF`, true),
+    B('git -F heredoc with path', `git -C "$W" commit -F - <<'EOF'\nx\n\ncat probe-out/queue/a.log\nEOF`, true),
+    B('git -C commit -m loop words', `git -C "$W" commit -m "wait for it, do not cat probe-out/queue/a.log"`, true),
+    B('loop list, head on pipe', `for d in game probe-out/bin-backup; do find "$d" -name '*.ico' | head -60; done`, true),
+    B('loop ls log, tail on pipe', `for f in a b; do ls -l probe-out/queue/$f.log | tail -n 3; done`, true),
+    B('runner writes into probe-out', `timeout 280 node render.ts > probe-out/hhb/b1.txt 2>&1`, true),
+    B('sort into probe-out', `sort -u names > probe-out/q/res.txt`, true),
+    // ... and the reads that stay refused
+    B('unbounded grep', `grep ERR ${L}`, false), B('cat into tool', `cat ${L} | node tools/x.ts`, false), B('cat redirected', `cat ${L} > x.txt`, false),
+    B('bash heredoc', `bash <<'EOF'\ncat ${L}\nEOF`, false), B('node heredoc', `node - <<'EOF'\nrequire('fs').readFileSync('${L}')\nEOF`, false),
+    B('cat heredoc into node', `cat <<'EOF' | node\nrequire('fs').readFileSync('${L}')\nEOF`, false), B('cat heredoc into bash', `cat <<'EOF' | bash\ncat ${L}\nEOF`, false),
+    B('sh -c', `sh -c "cat ${L}"`, false), B('bash -c', `bash -c 'cat ${L}'`, false),
+    B('quoted heredoc opener is text', `echo "\ncat <<'X'\n"; cat ${L}\nX`, false), B('unquoted heredoc expands', `cat > x <<EOF\n$(cat ${L})\nEOF`, false),
+    B('after heredoc', `cat > x <<'EOF'\ny\nEOF\ncat ${L}`, false),
+    B('loop cat in pipe', `for f in probe-out/queue/*.log; do cat "$f" | head -5; done`, false), B('loop grep on file in pipe', `for f in probe-out/queue/*.log; do true | grep x "$f"; done`, false),
     B('grep -f log', `grep -f ${L} tools/a.ts`, false), B('grep --include on dir', `grep -rn --include "*.log" x probe-out/queue`, false), B('rg -g on dir', `rg -n -g "*.log" x probe-out/queue`, false), B('rg -tlog on log', `rg -tlog ERR ${L}`, false),
   ];
   const run = (mut?: string) => table.filter(([name, tool, ti, allow, agent]) => {
@@ -367,7 +415,7 @@ function selfCheck() {
   for (const c of [`Get-Content -Path ${L} -TotalCount 60`, `Get-Content -LiteralPath '${L}'`, `gc ${L} | Select-Object -First 60`, `type ${L}`, `cat ${L}`, `[IO.File]::ReadAllLines('${L}')`, `Select-String -Path ${L} -Pattern x`, `sls x ${L}`, `Get-Content probe-out\\queue\\a.log`, `Get-Content probe-out/sm/job.log`, `Get-Content C:/ts3-exchange/${'to-' + 'lenovo'}/x/a.md`, `Get-ChildItem probe-out/queue | ForEach-Object { Get-Content $_.FullName }`, `foreach ($f in Get-ChildItem probe-out/queue) { cat $f }`])
     assert.equal(PS(c), false, 'PowerShell allowed: ' + c);
   for (const c of ['Get-Content probe-out/specs/q1.json', 'Get-Content probe-out/sm/run-1.sh', 'Get-ChildItem probe-out/queue']) assert.equal(PS(c), true, 'PowerShell refused: ' + c);
-  for (const m of ['approve', 'reader', 'grant', 'script', 'grepmode', 'quote', 'drop', 'dropfirst', 'loop', 'piece']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
+  for (const m of ['approve', 'reader', 'grant', 'script', 'grepmode', 'quote', 'drop', 'dropfirst', 'loop', 'piece', 'heredoc', 'run', 'filter', 'output']) assert.ok(run(m).length > 0, `mutant ${m} survived`);
   // weekly cap and the 6-pieces ceiling (their own cases: they need ctx state)
   const mem = new Map<string, number>(), key = (a: string, f: string) => a + '|' + f;
   const pieces: Pieces = { count: (a, f) => mem.get(key(a, f)) ?? 0, note: (a, f) => mem.set(key(a, f), (mem.get(key(a, f)) ?? 0) + 1) };
@@ -394,7 +442,7 @@ function selfCheck() {
   const r = decide({ tool_name: 'Read', tool_input: { file_path: L } }, { cfg, grants: [], now }); assert.ok(!r.allow && r.reason.includes('log-request.ts ask'));
   // no per-machine off switch (Rodney 2026-12-21): neither the env nor the file may gate the hook again
   assert.ok(!/process\.env\.LOG_GUARD_OFF|existsSync\([^)]*log-guard-off/.test(readFileSync(import.meta.filename, "utf8")), "log guard must have no off path");
-  console.log(`log-read-guard self-check ok (${table.length} cases, 11 table mutants + cap/max killed)`);
+  console.log(`log-read-guard self-check ok (${table.length} cases, 14 table mutants + cap/max killed)`);
 }
 
 if (process.argv.includes('--self-check')) selfCheck();
