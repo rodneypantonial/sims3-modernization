@@ -59,3 +59,12 @@ Findings 1-7 applied (commits after `68364d8928`), with text pins in `tools/self
 - NOT done: mutant run. `.claude/hooks/selftest-scope-guard.ts` denies it to the lane-builder agent. Merger: `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/<f>.cs` for FarScene, FarGroup, FarSceneYard, FarSimLive, FarSimShadow.
 - pr-preflight: the hook gives it 20 s (`tools/githooks/hook.ts:125`). Run by itself with the hook flags (`--no-prs --no-checks`, base origin/main) it ends in 16 s with `spawnSync git ENOBUFS` (`pr-preflight.ts:166`: the `git diff -U0` output is over the buffer). So on this branch it never gives a result: close to the time limit, else crash. Not fixed; no preflight findings exist for this branch.
 - Unproven: nothing run in game. If the `SaveGame` patch itself failed (`sCbSaveHooked` false, not checked by the scene take) no claim is rebuilt. A save calling `LoadSaveManager.SaveGame` directly (not through `OptionsModel.SaveGame`) skips the scene flush (read from the code, not tested).
+
+## Save hook guard and direct saves (2026-12-23, after 8fc660b489)
+- `ScnTake` (group take away too) refuses when `sCbSaveHooked` is false; the callers show the Sim and it stays live. `UhGate` has input 13 "save hook": closes unload takes and load holds.
+- `SbRunOnce` calls `ScnSaveFlush` and `FsbSaveFlush` before `DsBeforeSave` (every save path; empty lists do nothing).
+- Group counters 9900+ are mirrored only while `FsgOn()`.
+- Open: with the far gate closed the clouding stub (`UdFade`, `UnloadDesim.cs`) still removes NPCs, and it needs the same save hook. Not changed.
+- Open: whether any Sim can board our school bus (`FsbDropObjects` destroys the car with no passenger check), and whether EA or a mod calls `LoadSaveManager.SaveGame` directly. Neither was read in the script DLLs.
+- Busker: `FsaMatch` side reads `IsPlayerSim(performer)` after the cast only (`FarSceneAct.cs:279`); the pick of the performer was not traced.
+- Not done: mutant run, selftest-all, game run.

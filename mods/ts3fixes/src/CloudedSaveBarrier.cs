@@ -266,6 +266,11 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
+            // a direct LoadSaveManager.SaveGame skips OptionsModel's flush; before DsBeforeSave, which makes the taken Sims again. Empty lists: nothing
+            // mutant: ["no scene flush in the barrier", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
+            // mutant: ["no bus flush in the barrier", "try { FsbSaveFlush(); } catch (Exception) { }", ""]
+            try { ScnSaveFlush(); } catch (Exception) { }
+            try { FsbSaveFlush(); } catch (Exception) { }
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
             bool copy = noSim != null && sCnCopy, go = noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }

@@ -342,6 +342,9 @@ namespace Ts3Fixes
         {
             Sim s = r.S;
             SimDescription d = r.D;
+            // no save hook = nothing makes the Sim again for a save (DsBeforeSave): refused, the caller shows it
+            // mutant: ["a take without the save hook", "if (!sCbSaveHooked) return false;", ""]
+            if (!sCbSaveHooked) return false;
             if (s == null || d == null || s.HasBeenDestroyed || d.CreatedSim != s || IsPlayerSim(s) || IsPlayerDesc(d)) return false;
             if (!Ft4AgeOk(d)) return FsgTakeAway(s, d);   // farscenegroup (F5, FarGroup.cs): FS-16 holds young adults and adults only; F2's own picks are those
             ulong id = d.SimDescriptionId;

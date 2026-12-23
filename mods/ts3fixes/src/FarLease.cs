@@ -57,7 +57,7 @@ namespace Ts3Fixes
             try { FsgFrame(us); }
             catch (ResetException) { throw; }
             catch (Exception) { sFsg.K[FarGroupCore.Errors]++; }
-            if (kFsgSlots >= 0) KMirror(sFsg.K, kFsgSlots, FarGroupCore.kK);
+            if (kFsgSlots >= 0 && FsgOn()) KMirror(sFsg.K, kFsgSlots, FarGroupCore.kK);
             if (!FlsOn()) { if (sFlsL.Count > 0 || sFlsBack.Count > 0) { sFlsL.Clear(); sFlsBack.Clear(); } sFlsClick.Clear(); return; }   // off: the Sims stay EA's
             if (!sFls.Due(us)) return;
             try { if (!DrHeld()) FlsCheck(us); }

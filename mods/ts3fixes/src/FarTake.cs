@@ -86,13 +86,14 @@ namespace Ts3Fixes
         // one read-back line per change, 20 a world.
         const int kUhGate = 6247, kUhSaveKept = 6248;
         static readonly string[] sUhGateName = { "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",
-            "farsimt4", "farhold", "farsimoneinst", "farsimnraas", "[Far] Surface", "far driver", "stood down" };
+            "farsimt4", "farhold", "farsimoneinst", "farsimnraas", "[Far] Surface", "far driver", "stood down", "save hook" };
         static int sUhGateLast = -1, sUhGateLines;
+        // mutant: ["far takes without the save hook", " : !sCbSaveHooked ? 13 : 0;", " : 0;"]
         static int UhGate()
         {
             int g = !ShortcutOn("unloaddesimfar") ? 1 : !ShortcutOn("unloaddesim") ? 2 : !ShortcutOn("cloudedborn") ? 3 : !ShortcutOn("farsimt3") ? 4
                 : ShortcutOn("farsimshadow") ? 5 : !ShortcutOn("farsimt4") ? 6 : !ShortcutOn("farhold") ? 7 : !ShortcutOn("farsimoneinst") ? 8
-                : !(ShortcutOn("farsimnraas") || FsnSp() < 0) ? 9 : !FxSurface(OnSimThread()) ? 10 : sFs == null ? 11 : sFs.StoodDown ? 12 : 0;
+                : !(ShortcutOn("farsimnraas") || FsnSp() < 0) ? 9 : !FxSurface(OnSimThread()) ? 10 : sFs == null ? 11 : sFs.StoodDown ? 12 : !sCbSaveHooked ? 13 : 0;
             if (g != sUhGateLast)
             {
                 sUhGateLast = g;
