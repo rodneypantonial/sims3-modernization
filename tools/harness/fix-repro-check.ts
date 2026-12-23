@@ -255,8 +255,6 @@ export const EXEMPT: Record<string, string> = {
   etderefdiag: 'log only, changes nothing (docs/552 §11): names who holds each destroyed object NRaas ErrorTrap cleans up at load; its etderef: lines are the result of any Bridgeport new-game load',
   alarmkilllog: 'log only, changes nothing (docs/546 §7): names a repeating alarm EA removed after its callback threw; nothing to repro but a throwing alarm, and its line is the result',
   petstartleskip: 'no repro yet (docs/656 §4.4, §8.1): needs an NPC pet startled next to a door locked for NPC pets; the case is natural (Bridgeport / Isla Paradiso / Twinbrook sweeps) but no agent step builds it; its petstartleskip: lines and slots 4620-4621 are the measure',
-  windowreachmemohh: 'household gate of windowreachmemo (docs/714): same WrmHook path, only the switch read differs (IsPlayerSim); rule in tools/selftest/reachmemo',
-  windowreachmemohh: 'household gate of windowreachmemo (docs/714): same WrmHook path, only the switch read differs (IsPlayerSim); rule in tools/selftest/reachmemo',
   portalask: 'no repro yet (docs/987 §2): needs a lot with spiral stairs and an NPC toddler upstairs, or a secret bookcase and a visitor; EA bug fix from the decompiled code, judged by slots 6660-6665',
   portalaskhh: 'no repro yet (docs/987 §2): household variant of portalask (a household toddler upstairs with spiral stairs only); judged by slots 6660-6665',
   portalasklog: DIAG,
