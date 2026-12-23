@@ -43,3 +43,61 @@ Also inside far take's range and moved the same way (both branches unmerged, not
 Merged in leg 3: 5 savematrix-slot4-r12 (d627e006a4; its docs/405 section is now sec. 35; queue match lines someone to user), 6 log guard (e9cd6245c0), 7 edittown-save-prompt / paint harness (d324af41ae).
 Four far-take-teen-elder queues (someone to user): only the two `match` lines changed, rule and `noMatch` unchanged, no regexCases error in `queue.ts --dry-run`. The dry-runs still FAIL preflight because the pinned packages are not reachable from this worktree (game-copy); rerun3 has 6 fails against 4, the extra two not looked at.
 Left: bugfix/dalexlol-proven-1222 @ 00ba27ac4b only (fresh agent). `git merge-tree` against d324af41ae shows 10 conflicted files: docs/1024, docs/51, docs/ai-usage.md, docs/data/registry-reservations.json, docs/index.md, docs/registry.md, ts3agent PatchHandlers.cs, ts3native.cpp, tools/harness/repros.json (keyed merge driver refuses: "ours" not in writer's format, 397574 lines vs 398599 expected; reformat before merging or check the text merge by key), hookbodies/allow.txt. Also review switch defaults that merge without conflict (KEEP OR RETURN in repo-root STATUS.md).
+
+## Leg 4 (2026-12-23): merges finished
+- "Third fold 8" d5b5ff4e16: bugfix/dalexlol-proven-1222 (with merge/v036-into-fold-1222), pushed. "Third fold 9" 06c537e6d9: duet/second-fold-mutants-1223 @ 69954a52d. merge/second-fold-1223 still 466ddb78bd: nothing to merge. No lane left to merge.
+- Switch defaults that only the v0.3.6 side changed (no text conflict), v0.3.6 value taken. Fold value, then chosen: kSeasonsDeadSim true/false; kBasementGreetHh true/false; kBlockedUseHousehold true/false; kReachUseHousehold true/false; kReachUse2Household true/false; kSinkFreeHh true/false; kRhExitShareHh true/false; kShowStageReleaseHh true/false; kShowerPeeHousehold false/true; kShowerPeePlan false/true; kShowerPeePlanHh false/true. No switch was changed by both sides. The ten proven contributor switches are ON; all other rows of docs/handoff/v036-off-and-returned-1221.md are OFF; horsesleepspot, ltwretest, ltwcareerhighest (and hh) OFF; repairlostsim OFF.
+- Conflicts: repros.json 3-way by id (1880 rows, 0 field conflicts, no duplicate ids); registry-reservations by row (0 conflicts); registry check 0 problems; docs/51 v0.3.6 entry 873 renumbered 1041.
+- Checks run: recloud-free self-check OK, ts3a-raw-addr ok, saveaudit selftest rc 0, JSON parses, brace counts of merged code files, node --check of merged ts. NOT run: any build, selftest-all, gate-check, mutants, game.
+- Mutation records from 69954a52d are under probe-out/mutation in this worktree, untracked. Which are stale at this head: NOT determined (log-guard wrongly refused the git ls-tree comparison). Records are named by source blob hash: stale = name matches no blob at HEAD.
+
+## Clouding / far-sim switches still OFF at this head (input for the all-ON build; none changed)
+Managed (mods/ts3agent/src/loader/) and ini [Clouded]/[Far] (native/ts3native/ts3native.ini). Selected by name; reason = the comment at the line, cut at 160 chars.
+
+| Switch | file:line | documented reason |
+|---|---|---|
+| kFarHold | mods/ts3fixes/src/Instantiator.cs:323 | off (docs/346, docs/358): a lot parked in FarHold does not simulate its alarm manager; nothing parks a lot yet (test entry FarHoldDiag only) |
+| kFarHoldShadow | mods/ts3fixes/src/Instantiator.cs:324 | diagnostic, off (docs/358): the farhold decision is only counted (1842), the manager is simulated |
+| kFarObj | mods/ts3fixes/src/Instantiator.cs:325 | off (docs/350, docs/358): far-object master switch; alone it changes nothing |
+| kFarObjLight | mods/ts3fixes/src/Instantiator.cs:326 | off (docs/350 FarLight, needs kFarObj): a lot past 200 m for 30 sim minutes with no Sim on or near it and no household row skips its reaction pulses, zombie cou |
+| kFarObjShadow | mods/ts3fixes/src/Instantiator.cs:327 | diagnostic, off (needs kFarObj): the FarLight pass runs and pulses are counted as would-skip (1871-1873), nothing is skipped |
+| kFarObjLot | mods/ts3fixes/src/Instantiator.cs:328 | off (docs/350 FarParked, docs/358 §9; needs kFarObj, kFarObjLight, kFarHold): a FarLight lot with no timer due for 30 sim minutes parks with far-object state; i |
+| kFarObjLotShadow | mods/ts3fixes/src/Instantiator.cs:329 | diagnostic, off (docs/358 §10; needs kFarObj, kFarObjLight): lots that would park get a record and a timer snapshot, nothing is parked; wins over kFarObjLot |
+| kFarObjApply | mods/ts3fixes/src/Instantiator.cs:330 | off (docs/358 §12, FO-7; needs kFarObjLot): a parked lot skips the due timers of food spoilage, dish dirt and trash age, and applies their FO-6 model at promote |
+| kFarFo6Oracle | mods/ts3fixes/src/Instantiator.cs:331 | fo6oracle, diagnostics only, off (on per test job): at a clouded page-in, FO-6 predicts food / dish / trash state and `fo6-oracle:` logs where our catch-up diff |
+| kFarObjFire | mods/ts3fixes/src/Instantiator.cs:332 | off (docs/358 §18, FO-11; needs kFarObjApply): a parked lot skips a lit fireplace's catch-fire check when EA's AddFire gate is false there and no household Sim  |
+| kFarObjPulseProbe | mods/ts3fixes/src/Instantiator.cs:333 | diagnostic, off (needs kFarObj): every 16th lot pulse is timed by docs/322 distance band (1885-1895) |
+| kCloudedHomesKeepOccupied | mods/ts3fixes/src/Instantiator.cs:1057 | clouddesimkeep (DesimReturn.cs): second mark pass, save-complete, docked houseboats and the in-play trigger leave a home loaded while a resident is on it or wai |
+| kUnloadDesimHomeWake | mods/ts3fixes/src/Instantiator.cs:1062 | unloaddesimhomewake (FarSimT4.cs Ft4Frame, gap2-rerun4, docs/405 §23): a clouding far take (no placeholder) held while its home is in (not clouded) wakes as an  |
+| kUnloadDesimFarBlock | mods/ts3fixes/src/Instantiator.cs:1063 | unloaddesimfarblock (FarTake.cs UhTick, docs/410 S4): a taken visitor is held at its home (next far block), not at its spot on the clouded lot; OFF until it pas |
+| kFarSimOccult | mods/ts3fixes/src/Instantiator.cs:1066 | farsimoccult (FarSimWho.cs): ON lets occults and aliens go far; OFF until a round-trip repro passes |
+| kFarSimRing | mods/ts3fixes/src/Instantiator.cs:1069 | farsimring (FarSimRing.cs, FS-11 of docs/340): near scan, ring go-lives and the per-frame go-live / go-far budget of the live far driver; the T3 picks of farsim |
+| kRepairLostSim | mods/ts3fixes/src/Instantiator.cs:1073 | repairlostsim (DesimSave.cs DsRepair, docs/handoff/lostsim-repair-1222.md): a Sim the save cannot rebuild is repaired, not removed |
+| kDirectSimItems | mods/ts3fixes/src/Instantiator.cs:1075 | directsimitems (DirectSave.cs, docs/1004 §8): with kDirectSimSave, an NPC with items in the family inventory needs no Sim in the save either |
+| kDirectSimSave | mods/ts3fixes/src/Instantiator.cs:1076 | directsimsave (DirectSave.cs, docs/1004): a game save keeps far-held NPCs as one EA alarm each (EA makes the Sim after the load) instead of making their Sims fi |
+| kCloudedRecordSkip | mods/ts3fixes/src/Instantiator.cs:1093 | recskip (CloudedRecSkip.cs, docs/370 §57): harness half of the native per-record skip ([Clouded] RecordSkip); needs kCloudedBorn |
+| kCloudedSaveRefuseShort | mods/ts3fixes/src/Instantiator.cs:1098 | cloudedborn, test builds (CloudedSaveGuard.cs): true = every normal save is refused while a paged-in lot misses objects; false = only the first, later saves wri |
+| kCloudedGenericProducers | mods/ts3fixes/src/Instantiator.cs:1130 | cloudedcatchup (docs/403 §4.8 G1, ledger 846): a non-household junk pile, PvZ sunflower or small tiberium gets min(cap, missed periods) calls of EA's own produc |
+| kCloudedGenericDecay | mods/ts3fixes/src/Instantiator.cs:1131 | cloudedcatchup (docs/403 §4.8 G2, ledger 846): a non-household terrarium gets damped dirt steps (cap 4), a chocolate fountain / ice cream maker / vomit pile / c |
+| kCloudedGenericProcesses | mods/ts3fixes/src/Instantiator.cs:1132 | cloudedcatchup (docs/403 §4.8 G3, ledger 846): on a non-household lot a clothesline, dishwasher, dirty clothes pile age step or coop chicks' leave whose one-sho |
+| kCloudedPinUnderRe | mods/ts3fixes/src/Instantiator.cs:1145 | cloudedborn (docs/370 sec. 103): test-only exact per-lot pin, four ids in CloudedCensus.CldPinned (two Bridgeport tree lots, two Oasis Landing lots under RE); a |
+| kCloudedSaveMergeMeasure | mods/ts3fixes/src/Instantiator.cs:1146 | cloudedborn (docs/1005 §6 stage 0b, CloudedSaveMergeMeasure.cs): test queues only, report-only "savemerge" lines at page-outs and saves |
+| kCloudedPageInCost | mods/ts3fixes/src/Instantiator.cs:1147 | cloudedborn (docs/384 sec. 7 M0, CloudedPageInCost.cs): diagnostics only, one "pagein-cost" line per page-in (native timers from [Clouded] PageInCost=1, init fr |
+| kCloudedHomesAtLoad | mods/ts3fixes/src/Instantiator.cs:1152 | cloudedborn (docs/370 sec. 216): an empty home-capable lot (no household lives there) may be born at the mark while the household is unknown, travel worlds and  |
+| kCloudedVenueRunGate | mods/ts3fixes/src/Instantiator.cs:1174 | cloudedborn (R12, docs/370 sec. 237 PROPOSED, CloudedVenueGate.cs): fallback, default off: the base's venue run gate VnRunGate on InteractionInstance.RunInterac |
+| kCloudedRecloudHomes | mods/ts3fixes/src/Instantiator.cs:1192 | cloudedrecloudhomes (docs/416 sec. 6): the trigger may take an NPC home with no Sim on it and none heading there; nobody is de-simmed; needs kCloudedRecloudAuto |
+| kCloudedTokenPrune | mods/ts3fixes/src/Instantiator.cs:1195 | cloudedtokenprune (docs/370 §242, docs/1056 H15, TokenPrune.cs): drop re-cloud tokens of destroyed outside objects no out page can name (a pass a minute, capped |
+| [Far] Sidecar | native/ts3native/ts3native.ini:3193 | docs/343 §9 (FO-5) far sidecar file (farsidecar.cpp, ts3fixes FarSidecar.cs). 1 = ts3native keeps the far state that ts3fixes sends after each save in Documents |
+| [Clouded] Verbose | native/ts3native/ts3native.ini:3234 | no reason written there |
+| [Clouded] RecordSkip | native/ts3native/ts3native.ini:3241 | RecordSkip=1 (docs/370 sec. 57, needs Born=1, test only): per-object load / unload. The first new game from a .world file measures every lot object record (lw/c |
+| [Clouded] RabbitHoleCloud | native/ts3native/ts3native.ini:3261 | RabbitHoleCloud=1 (docs/1003, needs KeepObjects=1 and the ts3fixes re-cloud): a re-cloud of a rabbit-hole lot keeps the rabbit holes and their door jigs live an |
+| [Clouded] CarrySaveArmed | native/ts3native/ts3native.ini:3275 | CarrySaveArmed=1 (docs/1001 §6): installs the 0xAB4A06 carry thunk and lets the ready check answer 1. Test queues only, until the post-pick abort is verified an |
+| [Clouded] TreeDropDiag | native/ts3native/ts3native.ini:3286 | TreeDropDiag=1 (docs/370 §107/§108, Steam 1.67 and EA 1.69): logs which EA path drops a world-file tree twin across save and reload: writer fails at 0xC6F9B4 (r |
+| [Clouded] PageInCost | native/ts3native/ts3native.ini:3290 | PageInCost=1 (docs/384 §7 M0, needs Born=1, diagnostics only): per page-in the native timers (page check + open, the lot vtable +0x24 call 0xC70320, script begi |
+| [Clouded] QtDiag | native/ts3native/ts3native.ini:3299 | QtDiag=1 (diagnostic, docs/67 §49, default 0): counts quadtree inserts per page-in and names a stall there, log only |
+| [Clouded] SlicedGcStress | native/ts3native/ts3native.ini:3302 | SlicedGcStress=1 (diagnostic, needs SlicedPageIn=1): a full GC after each create of a sliced page-in and once per slice with the sim thread on the fiber. Slow;  |
+| [Clouded] PreloadCap | native/ts3native/ts3native.ini:3307 | no reason written there |
+| [Clouded] OffloadVerify | native/ts3native/ts3native.ini:3335 | no reason written there |
+| [Clouded] OffloadReadPool | native/ts3native/ts3native.ini:3339 | OffloadReadPool=N (docs/395 s8, needs Offload=1, 1-4) with OffloadReadPage=1: the page check reads run on N threads at background I/O priority (queue depth > 1; |
+| [Clouded] OffloadReadPage | native/ts3native/ts3native.ini:3340 | no reason written there |
+| [Clouded] PageInRequests | native/ts3native/ts3native.ini:3344 | PageInRequests=1 (docs/1008, needs Born=1): another module (Apex Radiance lot streaming) may ask for a clouded lot's page-in through ts3native_lot_pagein_reques |
