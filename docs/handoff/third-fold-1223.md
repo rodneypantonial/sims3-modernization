@@ -101,3 +101,13 @@ Managed (mods/ts3agent/src/loader/) and ini [Clouded]/[Far] (native/ts3native/ts
 | [Clouded] OffloadReadPool | native/ts3native/ts3native.ini:3339 | OffloadReadPool=N (docs/395 s8, needs Offload=1, 1-4) with OffloadReadPage=1: the page check reads run on N threads at background I/O priority (queue depth > 1; |
 | [Clouded] OffloadReadPage | native/ts3native/ts3native.ini:3340 | no reason written there |
 | [Clouded] PageInRequests | native/ts3native/ts3native.ini:3344 | PageInRequests=1 (docs/1008, needs Born=1): another module (Apex Radiance lot streaming) may ask for a clouded lot's page-in through ts3native_lot_pagein_reques |
+
+## Leg 5 (2026-12-23): first compile, stopped at the token limit
+- Fixed: claims-tied merge had dropped the body of RtFeedScan (ts3fixes did not compile); retail asi failed C4505 on SaveNotReplaced (now inline, already so in the base 466ddb78bd); recloud and saveaudit wiring checks updated.
+- Built (not registered, not installed): Steam ts3fixes and ts3agent in build/thirdfold, ts3native in native/ts3native/out-thirdfold (selftest ok), retail asi in out-thirdfold-retail.
+- EA 1.69 packages NOT built: no `game-copy/assemblies-ea169` on this machine and no EA script packages found to extract it from. The asi takes EA addresses at run time (ts3addr-ea169.h).
+- Selftests PASS: recloud (205/205 mutations), recloudtrigger, householdexempt, saveaudit, cloudinggates, cloudedidentity, cloudedcarry, recloud-free --self-check.
+- NOT run: selftest-all (next: `node tools/selftest-all.ts --defer-timing`), gate-check, mutants, game.
+- merge/second-fold-1223 @ 2a2fe006e4 is already in HEAD.
+- Switches: 10 ON = 5 fixes with Hh twins (lazyracing, zombieflagswap, werewolfvoice, resurrectmarryable, lifefruitextend; docs/handoff/dalexlol-proven-1222.md). All other 128 rows of v036-off-and-returned-1221.md are OFF. `tools/pr-evidence.ts 1110` says MISSING for zombieflagswap (format: would/result slot not in both Off and On line); kept ON on Rodney's 12-22 decision, needs his confirm.
+- Open: which mutation records under probe-out/mutation are stale at this head (not determined).
