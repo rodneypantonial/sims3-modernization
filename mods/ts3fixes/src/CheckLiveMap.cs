@@ -450,6 +450,7 @@ namespace Ts3Fixes
                 case "kegbreakage": return EpLive(typeof(B12KbHook), 1, "sKbChance", sKbChance, 0, "sKbDorm", sKbDorm, typeof(float), "sKbDorm", sKbDorm, "static");
                 case "kickoutofflot": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "kickoutofflothh": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
+                case "killroommatebot": return EpLive(typeof(EmRoommateHook), 0);
                 case "kissboothpay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BPhHook), 2), EpLive(typeof(SfxBallHook), 1)), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "kissboothpayhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BPhHook), 2), EpLive(typeof(SfxBallHook), 1)), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "kissmakeupliking": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
@@ -888,6 +889,7 @@ namespace Ts3Fixes
                 case "stcsocialscheck": return EpLive(typeof(SocialStcHook), 1);
                 case "steadygigmiss": return EpLive(typeof(SteadyGigHook), 1, "sFtcSpec", sFtcSpec, null);
                 case "stereoupgrade": return EpJoin(EpJoin(EpLive(typeof(BSuDanceHook), 1), EpLive(typeof(BSuSpeakerHook), 1)), EpLive(typeof(BSuUpHook), 1));
+                case "stipendfuturehh": return EpLive(typeof(EmStipendHook), 0);
                 case "straycap": return EpLive(typeof(ScGateHook), 4);
                 case "strayleave": return EpLive(typeof(StrayLeaveHook), 1);
                 case "streetparkinglisten": return EpLive(typeof(SplDelHook), 1);
@@ -1036,6 +1038,7 @@ namespace Ts3Fixes
                 case "wakepark": return EpLive(typeof(WpLotHook), 0);
                 case "wakepoll": return EpLive(typeof(WpLotHook), 0);
                 case "wakeprobe": return EpLive(typeof(WpLotHook), 0);
+                case "wardrobewoohooshow": return EpLive(typeof(EmWardrobeHook), 0, "sEmInWardrobe", sEmInWardrobe, typeof(bool));
                 case "watchfirefail": return EpJoin(EpJoin(EpLive(typeof(WfRunHook), 0, "sWfList", sWfList, null), EpLive(typeof(WjDrinkHook), 0)), EpLive(typeof(WjMountedHook), 0));
                 case "waterjumpgone": return EpJoin(EpLive(typeof(WjDrinkHook), 0), EpLive(typeof(WjMountedHook), 0));
                 case "weathermanagerthrow": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);

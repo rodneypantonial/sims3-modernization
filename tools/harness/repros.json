@@ -270679,6 +270679,159 @@
     ]
   },
   {
+    "id": "killroommatebot-forced",
+    "bug": "Story progression's KillRoommate.SelectTarget draws any Sim of an apartment or dorm household; EA's rule for it (KillRoommate.CanKillSim) is never called, so a Plumbot, a pregnant Sim, a ghost, the boss or a coworker can be killed (docs/2368)",
+    "fix": "ts3fixes EaMisc1221.cs: killroommatebot (default on, EA intent), docs/2368",
+    "save": "Baseline-BP (needs an NPC household in an apartment lot)",
+    "note": "Needs EA's own script core: beside the gameplay core mod the hook stands down (applied log) and the step reads NOCASE. Case trace: KillRoommate's constructor calls SelectTarget: a random non-special, non-active household whose home is an apartment (or a dorm in a university world), then a random Sim of it, no test. The step gives every Sim of these households the Plumbot occult flag, builds EA's KillRoommate 30 times through its constructor (nobody dies: Execute is not called) and takes the flags off again, all in one call. OFF: every draw is a Plumbot (16353 up); ON: nobody is drawn (12812 up).",
+    "expect": "OFF arm: 'verdict: BROKEN', killroommatebot_would up; ON arm: 'verdict: FIXED', killroommatebot_refused up; killroommatebot_errors 0.",
+    "fixesRequire": "killroommatebot_would>=1,killroommatebot_refused>=1,killroommatebot_errors<1",
+    "regexCases": {
+      "\"killroommatebot\":false": {
+        "match": [
+          "{\"applied\":\"x\",\"killroommatebot\":false,\"killroommatebot_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"killroommatebot\":true,\"killroommatebot_errors\":0}"
+        ]
+      },
+      "\"killroommatebot\":true": {
+        "match": [
+          "{\"applied\":\"x\",\"killroommatebot\":true,\"killroommatebot_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"killroommatebot\":false,\"killroommatebot_errors\":0}"
+        ]
+      },
+      "\"killroommatebot_would\":[1-9]": {
+        "match": [
+          "{\"applied\":\"\",\"killroommatebot_would\":1,\"killroommatebot_errors\":0}",
+          "{\"killroommatebot_would\":12}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"\",\"killroommatebot_would\":0,\"killroommatebot_errors\":0}"
+        ]
+      },
+      "\"killroommatebot_refused\":[1-9]": {
+        "match": [
+          "{\"applied\":\"\",\"killroommatebot_refused\":1,\"killroommatebot_errors\":0}",
+          "{\"killroommatebot_refused\":12}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"\",\"killroommatebot_refused\":0,\"killroommatebot_errors\":0}"
+        ]
+      },
+      "\"killroommatebot_errors\":0[,}]": {
+        "match": [
+          "{\"killroommatebot_refused\":1,\"killroommatebot_errors\":0,\"x\":1}",
+          "{\"killroommatebot_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"killroommatebot_refused\":1,\"killroommatebot_errors\":3}",
+          "{\"killroommatebot_errors\":10}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "killroommate force (switch off): x; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "killroommate force (switch on): x; verdict: BROKEN",
+          "killroommate force (switch off): x; verdict: NOCASE"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "killroommate force (switch on): x; verdict: FIXED"
+        ],
+        "noMatch": [
+          "killroommate force (switch off): x; verdict: FIXED",
+          "killroommate force (switch on): x; verdict: NOCASE"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "killroommatebot": false
+        },
+        "note": "OFF arm: switch read-back",
+        "mustMatch": "\"killroommatebot\":false",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "killroommate_force",
+        "args": {
+          "n": 30
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "waitS": 1,
+        "max": 300,
+        "note": "OFF arm: EA's KillRoommate built 30 times over apartment households of Plumbots"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "OFF: would-fix counted, EA's behaviour kept",
+        "mustMatch": "\"killroommatebot_would\":[1-9]",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "killroommatebot": true
+        },
+        "note": "ON arm: switch read-back",
+        "mustMatch": "\"killroommatebot\":true",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "killroommate_force",
+        "args": {
+          "n": 30
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "waitS": 1,
+        "max": 300,
+        "note": "ON arm: EA's KillRoommate built 30 times over apartment households of Plumbots"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "ON: fixed counted",
+        "mustMatch": "\"killroommatebot_refused\":[1-9]",
+        "waitS": 1,
+        "max": 300
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "ON: errors 0",
+        "mustMatch": "\"killroommatebot_errors\":0[,}]",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "killroommatebot": true
+        },
+        "note": "back to the branch defaults (Instantiator.cs)",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "switches": [
+      "killroommatebot"
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -15,6 +15,7 @@ tools/apex-testkit/kit.ts
 tools/autonomy-allow-local.ts
 tools/autonomy-cold-paths.ts
 tools/autshadow-il-hashes.ts
+tools/body-owner.ts
 tools/binder-bodies.ts
 tools/claude-tools.ts
 tools/cc-count-report.ts
@@ -628,6 +629,7 @@ tools/harness/walk-target.ts PURE
 tools/selftest/savedlanding/run.ts PURE
 tools/selftest/ssremap/run.ts PURE
 tools/selftest/plantalarms/run.ts PURE
+tools/selftest/eamisc1221/run.ts PURE
 tools/selftest/socialworker/run.ts PURE
 tools/selftest/servicefix/run.ts PURE
 tools/selftest/bufffix/run.ts PURE
