@@ -115,6 +115,21 @@ namespace Ts3Fixes
             return sMt.Count != 0 && t != null && sMt.TryGetValue(t, out r) ? r : null;
         }
 
+        // hook frames can sleep: they take these values, never our record (waitinglocals)
+        static ulong MtLotOf(MapTag t) { MtRec r = MtOf(t); return r == null ? 0uL : r.Lot; }
+        static ulong MtObjOf(MapTag t) { MtRec r = MtOf(t); return r == null ? 0uL : r.Obj; }
+        static bool MtIs(MapTag t, Type face) { MtRec r = MtOf(t); return r != null && face.IsAssignableFrom(r.Type); }
+        static RabbitHole MtProtoOf(MapTag t) { MtRec r = MtOf(t); return r == null ? null : MtProto(r.Type); }
+        static bool MtHasProto(MapTag t) { return MtProtoOf(t) != null; }
+        static ResourceKey MtIconOf(MapTag t) { RabbitHole p = MtProtoOf(t); return p == null ? ResourceKey.kInvalidResourceKey : p.RabbitHoleMapTagIconKey; }
+        static ResourceKey[] MtIconsOf(MapTag t) { RabbitHole p = MtProtoOf(t); return p == null ? null : p.AdditionalRabbitHoleMapTagIconKeys; }
+        static Dictionary<ulong, bool> MtLotsOf(List<RhqRec> shells)
+        {
+            Dictionary<ulong, bool> lots = new Dictionary<ulong, bool>();
+            if (shells != null) foreach (RhqRec e in shells) lots[e.Lot] = true;
+            return lots;
+        }
+
         // the prototype of an out rabbit hole's type: null = the type's tag cannot be served (Reset pages its rows in)
         static RabbitHole MtProto(Type t)
         {
@@ -317,33 +332,33 @@ namespace Ts3Fixes
         // thrown away and the sim thread runs the same scoring, where this read pages in (never a null the game keeps).
         // Page-in failed every try: the lot is pinned in for the session (no re-cloud) and reattaches when it comes in by any
         // path; if its object is in the world anyway the caller gets it, else the caller sees EA's answer for a gone target.
-        static void MtNeed(MapTag t, MtRec r, string what)
+        static void MtNeed(MapTag t, ulong lot, string what)
         {
             if (OnWorker()) { sMtWorker++; AutShadowNative.Abort(kReasonOther); return; }
             string site = MtCaller();
             string kind = CloudedMapTagCore.SiteKind(site);
             bool ok = false;
             int tries = 0;
-            while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(r.Lot, "maptag " + what); }
+            while (!ok && CloudedMapTagCore.RetryPageIn(tries)) { tries++; ok = CbPageIn(lot, "maptag " + what); }
             if (ok) { PatchCounters()[6007]++; sRhAnyOut = CbRhOut(); }
             sMtPageIns++;
             if (tries > 1) sMtRetries += tries - 1;
             if (CloudedMapTagCore.FirstSite(sMtSites, site))
             {
-                string l = (kind == "unknown" ? "maptag: unknown caller " : "maptag: needs object ") + "asm=" + MtAsm + " site=" + site + " pagein lot=" + r.Lot.ToString("X") + (ok ? "" : " (page-in failed)");
+                string l = (kind == "unknown" ? "maptag: unknown caller " : "maptag: needs object ") + "asm=" + MtAsm + " site=" + site + " pagein lot=" + lot.ToString("X") + (ok ? "" : " (page-in failed)");
                 ShortcutLog(l); DiagLine(l);
             }
-            if (CloudedMapTagCore.PinAfter(tries, ok) && !sMtPinned.ContainsKey(r.Lot))
+            if (CloudedMapTagCore.PinAfter(tries, ok) && !sMtPinned.ContainsKey(lot))
             {
-                sMtPinned[r.Lot] = true;
-                string l = "maptag: lot=" + r.Lot.ToString("X") + " pinned in for the session (page-in tries=" + tries + " ok=" + ok + ")";
+                sMtPinned[lot] = true;
+                string l = "maptag: lot=" + lot.ToString("X") + " pinned in for the session (page-in tries=" + tries + " ok=" + ok + ")";
                 ShortcutLog(l); DiagLine(l);
             }
-            MtReattachLot(r.Lot, ok);
+            MtReattachLot(lot, ok);
             if (!ok && MtOf(t) != null)
             {
                 sMtFailed++;
-                string l = "maptag: no object for lot=" + r.Lot.ToString("X") + " obj=" + r.Obj.ToString("X") + " after " + tries + " page-in tries: EA's answer for a gone target";
+                string l = "maptag: no object for lot=" + lot.ToString("X") + " obj=" + MtObjOf(t).ToString("X") + " after " + tries + " page-in tries: EA's answer for a gone target";
                 ShortcutLog(l); DiagLine(l);
             }
         }
@@ -654,8 +669,7 @@ namespace Ts3Fixes
                 MtDropOwner(m.Actor);
                 sMtReset = m; sMtAfterRh = false; sMtPend = null; sMtReplace = null; sMtAfterShell = false;
                 sMtShellPend = MtShellsOut();
-                sMtShellLots = new Dictionary<ulong, bool>();
-                if (sMtShellPend != null) foreach (RhqRec e in sMtShellPend) sMtShellLots[e.Lot] = true;
+                sMtShellLots = MtLotsOf(sMtShellPend);
                 try { ResetOrig(); }
                 finally { sMtReset = null; sMtAfterRh = false; sMtReplace = null; sMtAfterShell = false; sMtShellLots = null; }
                 MtAddPending(m);
@@ -675,8 +689,8 @@ namespace Ts3Fixes
             public GameObject TargetHook()
             {
                 MapTag t = (MapTag)(object)this;
-                MtRec r = MtOf(t);
-                if (r != null) MtNeed(t, r, "target");
+                ulong lot = MtLotOf(t);
+                if (lot != 0) MtNeed(t, lot, "target");
                 return TargetOrig();
             }
             public GameObject TargetOrig() { return null; }
@@ -713,12 +727,11 @@ namespace Ts3Fixes
             public bool AlwaysHook()
             {
                 RabbitHoleMapTag t = (RabbitHoleMapTag)(object)this;
-                MtRec r = MtOf(t);
-                if (r == null) return AlwaysOrig();
+                if (MtLotOf(t) == 0) return AlwaysOrig();
                 sMtServed++;
                 Sim o = t.Owner;
-                if (o != null && typeof(IHospital).IsAssignableFrom(r.Type) && o.BuffManager != null && o.BuffManager.HasElement(BuffNames.BabyIsComing)) return true;
-                if (o != null && typeof(IScienceLab).IsAssignableFrom(r.Type) && o.Inventory != null && (o.Inventory.Find<IVoucherCloneMe>() != null || o.Inventory.Find<IPetVoucherCloneMe>() != null) && o.OccultManager != null && !o.OccultManager.HasAnyOccultType()) return true;
+                if (o != null && MtIs(t, typeof(IHospital)) && o.BuffManager != null && o.BuffManager.HasElement(BuffNames.BabyIsComing)) return true;
+                if (o != null && MtIs(t, typeof(IScienceLab)) && o.Inventory != null && (o.Inventory.Find<IVoucherCloneMe>() != null || o.Inventory.Find<IPetVoucherCloneMe>() != null) && o.OccultManager != null && !o.OccultManager.HasAnyOccultType()) return true;
                 return t.AlwaysShowTime > 0f;   // MapTag.AlwaysShow
             }
             public bool AlwaysOrig() { return false; }
@@ -731,28 +744,24 @@ namespace Ts3Fixes
             public List<ObjectGuid> InsideOrig() { return null; }
             public string AddrHook()
             {
-                MtRec r = MtOf((RabbitHoleMapTag)(object)this);
-                if (r == null) return AddrOrig();
-                Lot lot = LotManager.GetLot(r.Lot);
+                ulong id = MtLotOf((RabbitHoleMapTag)(object)this);
+                if (id == 0) return AddrOrig();
+                Lot lot = LotManager.GetLot(id);
                 return lot != null ? lot.Address : string.Empty;
             }
             public string AddrOrig() { return null; }
 
             public ResourceKey IconHook(IMapTag tag)
             {
-                MtRec r = MtOf(tag as MapTag);
-                RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconOrig(tag);
+                if (!MtHasProto(tag as MapTag) || tag.TagType != MapTagType.RabbitHole) return IconOrig(tag);
                 sMtServed++;
-                return p.RabbitHoleMapTagIconKey;
+                return MtIconOf(tag as MapTag);
             }
             public ResourceKey IconOrig(IMapTag tag) { return ResourceKey.kInvalidResourceKey; }
             public ResourceKey[] IconsHook(IMapTag tag)
             {
-                MtRec r = MtOf(tag as MapTag);
-                RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null || tag.TagType != MapTagType.RabbitHole) return IconsOrig(tag);
-                return p.AdditionalRabbitHoleMapTagIconKeys;
+                if (!MtHasProto(tag as MapTag) || tag.TagType != MapTagType.RabbitHole) return IconsOrig(tag);
+                return MtIconsOf(tag as MapTag);
             }
             public ResourceKey[] IconsOrig(IMapTag tag) { return null; }
 
