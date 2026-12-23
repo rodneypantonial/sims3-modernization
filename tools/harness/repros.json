@@ -235876,7 +235876,7 @@
         "cmd": "add_platter",
         "args": {
           "near": "self",
-          "forward": 1,
+          "forward": 1.0,
           "right": 0,
           "recipe": "MacAndCheese"
         },
@@ -244260,7 +244260,7 @@
             },
             {
               "path": "forward",
-              "atMost": -3
+              "atMost": -3.0
             }
           ],
           "failOn": "error",
@@ -270675,6 +270675,64 @@
           "fireclip": true,
           "firecliphh": true
         }
+      }
+    ]
+  },
+  {
+    "id": "fvgardenerlevel-check",
+    "bug": "FVShoppingRegister.SellConsignedItems: EA clamps the Gardener level to 9 but indexes kSelfEmployedGardnerPurchaseBonus (10 entries) with the unclamped level, so a level-10 Gardener's consigned sale throws IndexOutOfRangeException: no money, sold items lost (docs/2187)",
+    "fix": "ts3fixes FvGardenerLevel.cs: fvgardenerlevel (default off), docs/2187",
+    "save": "any world; package built with build-fixes.ts --on for the on arm's hook check",
+    "note": "FvGardenerLevelCheck 'run' reports what a level-10 Gardener's sale reads from the bonus array with the switch off and on.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fvgardenerlevel": false
+        }
+      }
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "fvgardenerlevel": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FvGardenerLevelCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "off: FvGardenerLevelCheck run",
+        "max": 4000,
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "fvgardenerlevel": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FvGardenerLevelCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "note": "on: FvGardenerLevelCheck run",
+        "max": 4000,
+        "waitS": 2
       }
     ]
   },
