@@ -344,7 +344,7 @@ reachmemofirehh
 # butlerfridge (+hh, PR #1120, docs/2044 section 10): the service household holds the employer's fridge during EA's call; risk if the call yields or a save lands inside; no in-game proof recorded; OFF in the final decisions:
 #   butlerfridge butlerfridgehh
 # PR #1110 (all off): vampcuretrait + hh never ran (permanent occult state); curebite + hh author ships OFF, EA intent unclear; brainfreezechance author ships OFF, a balance call (EA reads 0.5% / 0.1% as 50% / 10%):
-#   vampcuretrait vampcuretraithh curebite curebitehh brainfreezechance
+#   curebite curebitehh brainfreezechance
 # PR #1117 / #1123 moves: automovelotpickhh and kickoutofflot (+hh) off on purpose (kickoutofflot: whether EA's MoveActiveSimsToNPCLot places Sims without a walk was not read, teleport open); movefinishhh: with the base switch it teleports household movers more than 15 m from the new lot to its mailbox; moveflagkeep: a stuck second group would keep the global move flag set, never run in game, no in-game proof:
 #   automovelotpickhh kickoutofflot kickoutofflothh movefinishhh moveflagkeep
 # v0.3.6 candidate: switches returned to their contributor, default OFF (docs/data/v036-keep-return-1220.json)
@@ -361,9 +361,10 @@ reachmemofirehh
 #   shoostrayroutehh littledoggreet littledoggreethh littledoggrowl littledoggrowlhh litterboxnausea litterboxnauseahh feedtreatskittish
 #   feedtreatskittishhh lazyracing lazyracinghh insideoutsidespam insideoutsidespamhh traitinheritweight traitinheritweighthh traitrandomweight
 #   traitrollconflicts traitrollconflictshh hydrophobicpetpuddle hydrophobicpetpuddlehh vegretchtest vegretchtesthh putawaydestroy putawaydestroyhh
-#   zombieflagswap zombieflagswaphh werewolfvoice werewolfvoicehh mermaidtimer mermaidtimerhh zombiegohomehh inlawmarriedonly
+#   zombieflagswap zombieflagswaphh zombiegohomehh inlawmarriedonly
 #   inlawmarriedonlyhh newbornparentltr newbornparentltrhh paparazzizeroweight paparazzizeroweighthh boardingmovein boardingmoveinhh automovelotpick
 #   movefinish socialruleties socialruletieshh socialdesiretarget socialdesiretargethh traitlearnempty traitlearnemptyhh mausoleumghostguard
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# occult fixes (docs/2036), default off, built from code, not yet run in game: curebite (design call: The Cure also takes a bite) and brainfreezechance (tuning reading, intent inferred):
