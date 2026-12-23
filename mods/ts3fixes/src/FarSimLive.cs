@@ -100,6 +100,9 @@ namespace Ts3Fixes
         // Travel: every parked Sim unparked and woken before EA's travel save (docs/355 §3.4), as the save flush.
         static void FslTravel()
         {
+            // our hidden scene Sims and school bus first, as FpSaveFlush: empty with their switches off
+            try { ScnSaveFlush(); } catch (Exception) { }
+            try { FsbSaveFlush(); } catch (Exception) { }
             if (sFpCore == null || Fp.Count == 0) return;
             int n = Fp.Count;
             FpUnparkAll(true);

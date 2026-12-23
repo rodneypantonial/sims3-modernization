@@ -364,6 +364,7 @@ namespace Ts3Fixes
         {
             YrdFlushHanded("save");   // farsceneyard (FarSceneYard.cs): its hidden Sims left to a clouding take are not in sScnL
             if (sScnL.Count == 0) return;
+            ResetException reset = null;   // thrown after every record is done (no try inside a catch on old Mono)
             foreach (ScnRec r in sScnL.ToArray())
                 try
                 {
@@ -373,10 +374,11 @@ namespace Ts3Fixes
                     r.S.SetOpacity(1f, 0f);   // refused: never an invisible Sim in the file
                     sScn.K[FarSceneCore.TakeNo]++;
                 }
-                catch (ResetException) { throw; }
+                catch (ResetException e) { reset = e; }
                 catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
             sScnL.Clear();
             ScnLog(sScn.Line("flush", 0));
+            if (reset != null) throw reset;
         }
 
         // harness (reflect_call Ts3Fixes.Fixes.FarSceneCheck "<what>", tour farsim-live-view-scene-1218): "expect broken" = farscene
