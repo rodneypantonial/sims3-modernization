@@ -1360,6 +1360,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAptLeave value="True" />
     <kPartyOutcome value="False" />
     <kPartyMotive value="True" />
+    <kHostLeftScore value="True" />
     <kFilterGridLeak value="True" />
     <kCompositorGhost value="True" />
     <kCasPuckEvents value="True" />
