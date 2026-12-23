@@ -111,3 +111,20 @@ Next, in order:
 5. Gate without TIMING, store fetched with the token helper (GIT_CONFIG_* as in Leg 4); report every non-PASS row.
 
 Not this fold's job: TIMING, landing, master, bridge. Minor: `recloud-free.ts` has one invalid marker (PR #3 7988681281 gives the replacement).
+
+## Leg 6 (stopped at ~120k context; a fresh merger finishes)
+
+Done:
+
+- Set `thirdfold1223r-steam167` / `-ea169` built from 761b32a050, registered `--no-repin` (`53f24e3dbb`). NOT final: the rule review of 761b32a050 is FAIL and its fixes change code and the version. Build script `build/thirdfold1223r/build.cmd` (untracked; run with `ALLOW` / `ALLOW_ON` from build.yml `native-ea169`, `TS3_BUILD_DIR`, then build-fixes and build-agent with `TS3_REF_DIR=<wt>/game-copy/assemblies`). EA ini = `ts3native-ea169-rc.ini`; EA ts3fixes and ts3agent = the Steam bytes.
+- `lot-check.ts` mutants: 8 killed, 0 survived, published (stale after any later `tools/` or `native/` change).
+- Full selftest started on `53f24e3dbb` with `--defer-timing`, stopped at once: no result. Gate not run.
+- Review item 1 (PLAN.md clouding-off rows) and item 5 (build log deleted): done. Owner and date are "unknown".
+
+Open review items:
+
+2. `CloudedRecloud.cs` `RcRouteClear`, `if (DhKeeps(x.S))` line: not changed. Seen so far: claims-tied `58837ae7e3` (12-21, docs/405 §27) removed the retry for non-household Sims (`RcRouteCancelEarly` cancels before ClearArea) and `e1cac88129` has no such line; `RcRouteCancelEarly` is in this head. Candidate later second-fold commits: `7ab0c67b06`, `ef7922e466` (12-22/23). Read their bodies before deciding (keep and correct docs/405 §27, or restore for non-household only with selftest and mutant marker); tell the coordinator.
+3. Version bump: `native/ts3native/ts3native.cpp:21` still `0.36.375-secfold1223c`. The other hits are old queues pinned to old builds (leave them unless repinned).
+4. 66 new `docs/**/*.md` without a `docs/index.md` line (check `docs/README.md` and the second fold's practice first).
+
+Then: rebuild Steam and EA (new set name), `builds.ts add` + `check` + `register --no-repin`, mutants of changed files (`lot-check.ts` last), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full --defer-timing`, `gate-check.ts --branch merge/third-fold-1223 --full-timing --no-stamp`. Owed: EA 1.69 refs check and run (Lenovo).
