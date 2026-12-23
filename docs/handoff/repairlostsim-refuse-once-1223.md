@@ -86,3 +86,15 @@ Only the position hook (`UnloadDesim.cs:700`) calls `DsBuilt` (Lot / OffScreen o
 - Affected, test ops only: `UnloadDesim.cs:410`, `FarTake.cs:294`, `CloudedRhGate.cs:794`, `FarInst.cs:148`, `AgeUpDupInst.cs:97/105`, `FarCareer.cs:462`, `VhomeFadeWalk.cs:526`, `PostureCastGuardForce.cs:137`, `ReachMemo.cs:267`, `NpcSpawnProbeForce.cs:72`.
 - Not affected (Sim never claimed): `BakeSale.cs:104`, `FollowVeh.cs:112`, `DeadRefs.cs:1534`, `EaVacation.cs:353/552` (household Sims; inferred).
 - Covered by `DsKeep` / `DsBuild`: `DesimSave.cs:208/265/357/461/466`, `DesimReturn.cs:166`, `EventCrowd.cs:335`, `FarSimRebuild.cs:238`, `FarSimSearch.cs:166`.
+
+## Audit sites fixed (2026-12-23, bugfix/instantiate-claim-sites-1223; not run in game)
+All `Instantiate` overloads end in the 4-arg `Vector3` one (read in decompiled `SimDescription`), so `PosHook` now keeps the claim itself (`DsRecOf` before, `DsKeep` in a `finally`). Covers every audit site above, the test ops and EA's own callers (not in the audit). The per-site `DsKeep` calls stay.
+| Site | Real | Default of the switch that leads there |
+|---|---|---|
+| `DesimSave.cs` switched-to make | yes | claims: `unloaddesim`, `farfirst`/`farsimt4` ON |
+| `UdRsInstantiate` via LaterTick, retry, `CloudedPlayPick` | yes | `unloaddesim`, `cloudedborn` ON |
+| `NpcPop` sendhomenull | yes, when the Sim is claimed (EA's own branch too) | `sendhomenull`, `sendhomenullhh` ON |
+| `FarSimT4` rebuild | yes, separate: no claim yet, a destroyed Sim counted as rebuilt and the record went. `FarSimT4Core.Wake` now sends it to `Lost` | `farfirst` ON |
+Household and selected Sims: keeping a claim destroys nothing and teleports nothing, no new exemption site.
+Static review: the diff is the hook, one core condition, one log word; no new list or state (nothing to leak). Pre-mortem: (1) a switched-to household member with a bad outfit is now made again each second (made, destroyed, claimed) until the outfit is valid, where it was silently left without a body; (2) a destroy on a later tick is still taken as EA's removal; (3) not fixed: `PosHook` still hands the stashed inventory and car to a Sim that EA destroyed (`UdRestore`, `UdCarBack`; read, effect not checked).
+Self-tests ok: clearnpc (63/63, 36/36), farsimt4, unloaddesim, farsimsearch; full package compiles (refs-resolve-check skipped: no game-copy in the worktree). No selftest-all, gate or game run. No background runs alive.

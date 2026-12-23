@@ -172,7 +172,7 @@ namespace Ts3Fixes
                 try { s = hit.D.Instantiate(DsHome(hit.D).EntryPoint()); if (s != null) s.SetObjectToReset(); }
                 catch (Exception x) { ShortcutLog("desimsave: switched-to make threw " + x.GetType().Name + " sim=" + DsName(hit.D)); }
                 finally { sNoYield--; }
-                l = "desimsave: switched-to sim=" + DsName(hit.D) + (s != null ? " made at home" : " make FAILED, again in 1 s");
+                l = "desimsave: switched-to sim=" + DsName(hit.D) + (s != null && !DsDoomed(hit.D) ? " made at home" : " make FAILED, again in 1 s");
             }
             if (sDsHhLines++ < 60) { ShortcutLog(l); DiagLine(l); }
         }

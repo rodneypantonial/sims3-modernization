@@ -696,8 +696,11 @@ namespace Ts3Fixes
             {
                 try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 bool had = ((SimDescription)(object)this).CreatedSim != null;
-                Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
-                if (s != null) DsBuilt((SimDescription)(object)this);
+                // every overload ends here, EA's callers too: a new Sim that EA destroys inside its own creation stays our claim
+                DsRec claim = DsRecOf(((SimDescription)(object)this).SimDescriptionId);
+                Sim s;
+                try { s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate); if (s != null) DsBuilt((SimDescription)(object)this); }
+                finally { DsKeep((SimDescription)(object)this, claim); }
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
