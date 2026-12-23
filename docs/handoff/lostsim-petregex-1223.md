@@ -40,3 +40,29 @@ Next:
    - `pet_break`'s far record has no sFt4 record, so `sFt4.Drop` leaves it in `sFt4Desc`; check what save 4 (`SaveMake`, `DsDecide`) does with it.
    - `pet_state` after reload uses the agent's static `sAdoptedId`.
 3. `attention.ts ack` of rerun4 and repairlostsim-once-1223; `selftest-all.ts` not run.
+
+## Review of the four open points (2026-12-23, stopped at the context limit; no code changed)
+
+1. `DsPetClean` rejects every breed: fails (cannot happen with EA parts). Counted from the install's packages: every CASP
+   with a pet species flag is in group high byte 72 (EP5; 480 CASPs in EP5, 2 in GameData), which is the byte
+   `PetStock.cs:267` accepts (`ResourceUtils.cs:114`, `(id-1)<<27`). It still rejects silently: add a log line.
+2. `DsMissing` (`DesimSave.cs:132-158`) drops a good pet body: holds as safe (no pet-specific null part). `Sim.OnCreation`
+   creates the managers, queue, social and look-at for every species (decompiled `Sim.cs:51924-51990`), routing and
+   inventory at 52167 / 52944-52946 (enclosing conditions not read), `AllSimDescriptions` includes pets. Not seen live;
+   a miss logs `body incomplete part=`.
+3. Injected far record stays in `sFt4Desc`: true. `DsHandBack` (`DesimSave.cs:598-603`) only calls `sFt4.Drop`, which has
+   nothing to drop without a record. Save 4: `DsDecide` (`DesimSave.cs:413-430`) answers "has a Sim", so it is not remade
+   (read in code, `SaveDecide` = `Reinstate(hasSim,...)`, `Reinstate` body not read). The leftover is still wrong: it holds a
+   live Sim as far-held until the next world reset. Fix: after `sFt4.Drop` in `DsHandBack`, and at `DesimSave.cs:377`,
+   `if (sFt4Desc.ContainsKey(id)) sFt4Ops.Forget(id);` as `ClearNpc.cs:202-203` does (check `FarSimParkCore.Clear` first).
+4. `pet_state` after reload: holds [inferred]. It looks the pet up by `SimDescriptionId` from the agent's static
+   `sAdoptedId` (`PetHandlers.cs:243-253, 293`); `load_save` stays in one process and the plugin assembly is only replaced
+   by a mailbox reload. A lost static would FAIL, not pass hollow.
+
+Still to do (task items 2-5):
+- `DsPetTick` (`PetStock.cs:28-48`): one line per leave with its reason (gone, has a body, copy not confirmed
+  [`DsNoCopy`, `DesimSave.cs:683`], exception, preset rejected [`DsPetClean`], make failed); keep the pet queued up to 3
+  tries with a frame gap for the repeatable ones; clear the try count in `DsReset` (`DesimSave.cs:71`) and log a non-empty
+  queue there. Put the keep/leave rule in `PetStockCore` with a case in `tools/selftest/petstock`.
+- Counters: NOT done. `DesimSave.cs:694-695` still uses 9622-9629; reserve 9680-9687 via `tools/registry.ts`, move `kDsRe`.
+- Build, register, repin `pet-recreate-rerun6-1223` (dog-on), selftests, test-audit, dry run, start.
