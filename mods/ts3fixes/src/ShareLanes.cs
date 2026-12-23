@@ -198,6 +198,78 @@ namespace Ts3Fixes
             {
                 if (FreeLaneOrig(s, preferredPos, checkForSims, routeOptions, out laneInfo, out preferredLaneSelected)) return true;
                 int[] c = PatchCounters();
+                int kind = ShareLanesCore.kOther;
+                try { kind = s == null || sShlLocked == null ? ShareLanesCore.kOther : ShlKind(this); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { ShlError(0, e); }
+                if (kind == ShareLanesCore.kOther) return false;
+                // lanegone (LaneGone.cs, docs/989): rows of destroyed Sims are freed, then the game searches once more
+                if (LgnFree(this, s) && FreeLaneOrig(s, preferredPos, checkForSims, routeOptions, out laneInfo, out preferredLaneSelected))
+                { c[kLgnRetryOk]++; return true; }
+                try
+                {
+                    bool spiral = kind == ShareLanesCore.kSpiral, pool = kind == ShareLanesCore.kPoolLadder;  // own switch pairs and counters, same search
+                    int iFails = pool ? kPlsFails : spiral ? kSpiFails : kShlFails, iSharable = pool ? kPlsSharable : spiral ? kSpiSharable : kShlSharable,
+                        iShared = pool ? kPlsShared : spiral ? kSpiShared : kShlShared, iWould = pool ? kPlsWould : spiral ? kSpiWould : kShlWould,
+                        iExempt = pool ? kPlsExempt : spiral ? kSpiExempt : kShlExempt;
+                    c[iFails]++;
+                    bool on = ShortcutOn(pool ? "poolshare" : spiral ? "spiralshare" : "sharelanes"), hhOn = ShortcutOn(pool ? "poolsharehh" : spiral ? "spiralsharehh" : "sharelaneshh");
+                    int n; string names;
+                    ShareLanesCore.Holder[] h = ShlHolders(this, hhOn || !on, out n, out names);  // off: count what both switches would do
+                    bool pref = true;
+                    List<Slot> starts = GetStartSlotsForApproachingSim(s, preferredPos, ref pref);
+                    bool sharable = false;
+                    if (starts != null && n > 0)
+                        foreach (Slot st in starts)
+                            if (st != Slot.None && ShareLanesCore.Lane(h, n, GetLaneIndexFromSlot(st), (uint)st) == ShareLanesCore.kLaneOpposite) { sharable = true; break; }
+                    int d = ShareLanesCore.Decide(on, ShlScope(s, hhOn), true, sharable);
+                    if (d == ShareLanesCore.kNone) return false;  // refused for another reason (the portal's extra checks, an elevator lane)
+                    c[iSharable]++;
+                    if (d == ShareLanesCore.kWould) { c[iWould]++; return false; }
+                    if (d == ShareLanesCore.kExempt) { c[iExempt]++; return false; }
+
+                    List<Slot> list = new List<Slot>(starts.Count);
+                    foreach (Slot st in starts) if (st != Slot.None) list.Add(st);
+                    bool haveFallback = false;
+                    LaneInfo fallback = laneInfo;
+                    while (list.Count > 0)
+                    {
+                        Slot near = Owner.GetNearestSlot(s, false, preferredPos, list.ToArray());
+                        if (!list.Remove(near)) break;  // a slot that is not in the list: nothing more to ask
+                        uint lane = GetLaneIndexFromSlot(near);
+                        h = ShlHolders(this, hhOn, out n, out names);  // read again: a check below may have slept
+                        if (lane == uint.MaxValue || (n > 0 && ShareLanesCore.Lane(h, n, lane, (uint)near) == ShareLanesCore.kLaneClosed)) { pref = false; continue; }
+                        Slot[] slots = new Slot[] { near, GetPairedSlot(near) };
+                        LaneInfo li = new LaneInfo(lane, slots, GetLaneFlagsForLaneIndex(lane));
+                        bool extraOk = DoAdditionalLaneChecks(pref, s, li);
+                        bool free = extraOk && IsLaneUnobstructed(slots, s, true, Route.RouteOption.None);
+                        bool isFallback;
+                        if (ShareLanesCore.Take(extraOk, free, li.NoLanesAvailableSkipsAdditionalLaneChecks, ref haveFallback, out isFallback))
+                        {
+                            laneInfo = li; preferredLaneSelected = pref;
+                            c[iShared]++;
+                            return true;
+                        }
+                        if (isFallback) fallback = li;
+                        pref = false;
+                    }
+                    if (haveFallback)
+                    {
+                        laneInfo = fallback; preferredLaneSelected = false;
+                        c[iShared]++;
+                        return true;
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { ShlError(0, e); }
+                return false;
+            }
+
+            // FreeLaneHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool FreeLaneHook_v036(Sim s, Vector3 preferredPos, bool checkForSims, Route.RouteOption routeOptions, out LaneInfo laneInfo, out bool preferredLaneSelected)
+            {
+                if (FreeLaneOrig(s, preferredPos, checkForSims, routeOptions, out laneInfo, out preferredLaneSelected)) return true;
+                int[] c = PatchCounters();
                 try
                 {
                     int kind = s == null || sShlLocked == null ? ShareLanesCore.kOther : ShlKind(this);
@@ -752,7 +824,8 @@ namespace Ts3Fixes
                 + ", waits begun away from a portal and left to the grace " + sSpsDeferred + "), would " + c[kSpsWould] + ", exempt " + c[kSpsExempt] + ", kept (object or Sim at the route's end) " + c[kSpsKept]
                 + "; angleentry: stairs " + c[kAneStairs] + ", ladder " + c[kAneLadder] + ", would " + c[kAneWould] + ", kept " + c[kAneKept]
                 + "; errors " + c[kShlErrors] + ShlErrorSites() + ", open waits " + sShlWaitOf.Count + "; " + GlMembers(sShlMissing) + (sShlLast.Length > 0 ? "; last: " + sShlLast : "")
-                + "; " + LwsCheck();  // docs/686 §49
+                + "; " + LwsCheck()  // docs/686 §49
+                + "; " + LgnCheck();  // docs/989
         }
 
         // ShareLanesCheck run: the rules with controls (read-only). Bug case: a Sim wants lane 0 of a one-lane door from the
