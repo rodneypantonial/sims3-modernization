@@ -2753,6 +2753,7 @@ namespace Ts3Fixes
                 case "nearestlotlazy": return Instantiator.kNearestLotLazy;  // NearestLot.cs (docs/677): GetNearestLot tests the nearest lots first, on
                 case "stucktaskflag": return Instantiator.kStuckTaskFlag;  // docs/662 §2: the stuck check's flag per task (FewerPlans.cs), on
                 case "watchdogbusydefer": return Instantiator.kWatchdogBusyDefer;  // docs/662 §3: a refused A1 watchdog START answers no verdict now (StutterSweep.cs), off
+                case "safespotdefer": return Instantiator.kSafeSpotDefer;  // Fixes.cs SafeSpotDefer (docs/657 §2): the first search waits up to 8 ticks while the route worker holds +0x918, off
                 case "safespotnospot": return Instantiator.kSafeSpotNoSpot;  // Fixes.cs SafeSpotBody (the s152-s189 runs): one failed fresh search ends the call, remembered 30 sim-min, off
                 case "fglnonescan": return Instantiator.kFglnOneScan;  // RouteRelax.cs (docs/675): one scan for FindGoodLocationNearby's lot-wide stages, ON (2026-11-28 import)
                 case "fglnnearspot": return Instantiator.kFglnNearSpot;  // RouteRelax.cs (docs/675): nearest valid spot instead of any indoor spot first (NPC Sims), relaxed rule, off
@@ -4344,7 +4345,7 @@ namespace Ts3Fixes
             uint nsKind = noSpot ? NoSpotKind(sim) : 0u;
             Sims3.SimIFace.Vector3 lastFresh = Sims3.SimIFace.Vector3.Invalid;
             int freshTries = 0;
-            bool lastFound = false;
+            bool lastFound = false, searched = false;
             for (int i = 0; i < 2 + 3; i++)
             {
                 if (!SsAlive(h)) break;  // a load cleared the record: the game's own trip
@@ -4373,6 +4374,11 @@ namespace Ts3Fixes
                 }
                 long nowNs = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
                 if (noSpot && fresh && SsNoSpotHit(h, nsKind, nowNs, near)) { c[1950]++; break; }
+                if (!searched)
+                {
+                    searched = true;
+                    if (!SafeSpotDefer(sim, near)) break;
+                }
                 c[91]++;
                 bool radius = SafeSpotRadiusOn(sim);
                 bool found = GlobalFunctions.FindGoodLocation(sim, SafeSpotParams(start, radius), out pos, out fwd);
@@ -4462,6 +4468,60 @@ namespace Ts3Fixes
         // only in the Sim's own task (both hook callers, RabbitHoleHook.EnterPre (via RheEnterHook) and GoHomeHook.Run, and the lot trips run
         // in its interaction) and where a Sleep is safe (MayYield, RouteBackoff.cs). The Sim has not moved yet, so the yield
         // changes no outcome; after it the Sim must still be there and unseen, else false = the caller runs the game's trip.
+        // safespotdefer (docs/657 §2, default off): SafeSpot's first FindGoodLocation of a call takes the routing lock world+0x918
+        // (LotRouting_FootprintsNearPoint). While ts3native's route worker holds that lock for a job, the sim thread waits for the
+        // rest of the job (12-07 Isla Paradiso stall watch: 11 of 24 SafeSpot stalls, 2.8 s, were such waits). With the switch
+        // on, the Sim's own task sleeps one tick at a time while ROUTEBUSY (ts3native jobyield.cpp RouteLockBusy) says the worker
+        // holds the lock, at most kSafeSpotDeferTicks ticks, then searches anyway. The Sim has not moved: no position change.
+        // Only where safespotyield could yield (own task, MayYield), only while the caller's gate holds (Sim unseen, `near`
+        // away from viewers) and never for household, selected or unknown-scope Sims. After a sleep the gate must still hold,
+        // else false and the caller runs the game's trip (as safespotyield). No ts3native or an older one: never busy, so the
+        // search runs at once, as before. Counters: [8790] first searches deferred / [8791] ticks slept / [8792] given up after
+        // a sleep (Sim gone or seen) / [8793] searched at the tick cap, worker still busy / [8794] first searches asked /
+        // [8795] would: first searches that passed the same gate with the switch off (ROUTEBUSY is NOT asked then: when busy
+        // it serves a pending managed call of the job, a side effect the off path must not have; so 8795 counts the cases the
+        // fix would have asked about, not the busy ones) / [8796] errors (the defer threw; the search then runs at once).
+        const int kSafeSpotDeferTicks = 8;
+        static readonly Sims3.SimIFace.Route.RouteOption2 kRouteBusy = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8500000000000005UL);
+        static bool SafeSpotDefer(Sims3.Gameplay.Actors.Sim sim, Sims3.SimIFace.Vector3 near)
+        {
+            int[] c = PatchCounters();
+            try
+            {
+                if (HouseholdExempt(sim) || Simulator.CurrentTask != sim.ObjectId || !MayYield()) return true;
+                if (!TownieUnseen(sim, null) || !FarFromViewers(near)) return true;  // not the shortcut's gate: no yield, as before
+                if (!ShortcutOn("safespotdefer")) { c[8795]++; return true; }  // off: the game's search at once
+                c[8794]++;
+                if (!sYieldProbe.GetOption2(kRouteBusy)) return true;
+                c[8790]++;
+                for (int t = 1; ; t++)
+                {
+                    c[8791]++;
+                    Simulator.Sleep(0);
+                    if (sim.HasBeenDestroyed || !TownieUnseen(sim, null) || !FarFromViewers(near)) { c[8792]++; return false; }
+                    if (!sYieldProbe.GetOption2(kRouteBusy)) return true;
+                    if (t >= kSafeSpotDeferTicks) { c[8793]++; return true; }
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { c[8796]++; return true; }
+        }
+
+        // safespotdefer counters for the agent (reflect_call Ts3Fixes.Fixes.SafeSpotDeferCheck ["result"]); "result" also
+        // writes the line to ts3native.log ("ts3fixes: safespotdefer result ..."). The fix acts only when ts3native's
+        // ROUTEBUSY (op 3, CI-built) answers busy; an older ts3native always answers not busy, so fixed stays 0 there.
+        public static object SafeSpotDeferCheck(string what)
+        {
+            if (what != "result") return "safespotdefer <result>";
+            int[] c = PatchCounters();
+            if (c.Length <= 8796) return "safespotdefer result: counters missing";
+            string line = "safespotdefer result (switch " + (ShortcutOn("safespotdefer") ? "on" : "off") + "): would 8795=" + c[8795]
+                + ", fixed 8790=" + c[8790] + ", errors 8796=" + c[8796] + ", asked 8794=" + c[8794] + ", ticks 8791=" + c[8791]
+                + ", gaveup 8792=" + c[8792] + ", capped 8793=" + c[8793];
+            DiagLine(line);
+            return line;
+        }
+
         // counters: yields / given up after the yield / not yielded (-1 = not counted): 276-278 safespotyield, 4088-4089 safespotplanyield
         static bool SafeSpotYield(Sims3.Gameplay.Actors.Sim sim, Sims3.SimIFace.Vector3 near) { return SafeSpotYield(sim, near, 276, 277, 278); }
         static bool SafeSpotYield(Sims3.Gameplay.Actors.Sim sim, Sims3.SimIFace.Vector3 near, int yields, int givenUp, int notYielded)
