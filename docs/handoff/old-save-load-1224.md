@@ -52,3 +52,37 @@ for (const r of ['v035s', 'v036s']) console.log(r, d(r).filter(m => !head.has(m.
    run on, `sims_activity`, save again), reload job. Template: `queues/save-stackmap-1214-ea.json`, `scriptErrorsMax: 0`.
 2. A small verdict (or `logRequire` on the result line) for the checksum intersection.
 3. `test-audit.ts`, queue dry run. Estimate [inferred from the template's limits]: about 15 min per release, 30 min total.
+
+## Update (second agent, stopped at the context limit): verdict tool done, queue NOT written
+
+Done: `tools/harness/oldsave-verdict.ts` (self-check OK, never run on real logs). It builds the gone list from the packages the
+queue's make and load jobs pin, so a repin needs nothing regenerated. `--gone <old.package> <new.package>` prints the list.
+`sim-gone-diff.ts` no longer runs its main on import.
+
+### Changes the plan above [verified by `--gone` against thirdfold1223s-steam167, older than f9f715be]
+- Gone hook lines: 93 (v0.3.5), 69 (v0.3.6).
+- `BuRouteHook`, `LoopIdleHook`, `SfHook`, `SrSetupHook` are NOT gone. The walk / social / garden situation of
+  `save-stackmap-make-off` drops nothing of ours: that queue would be HOLLOW.
+- Gone for both releases and likely to hold a sleeping Sim [inferred, check in source before writing steps]:
+  `RabbitHoleHook.EnterPre` (also `RhDirect`, `RhOutside`). So make the save with household Sims entering or inside a
+  rabbit hole (work hours or a rabbit hole interaction). Check it is installed with released defaults and sleeps.
+  v0.3.5 only: `PrHook.RouteHook`, `PaPlanHook.PlanHook`, `WrmHook.PlanHook`, `ScChairHook.RouteHook`.
+- Career hooks (`CloudedRabbitHoleHousehold.cs:970`) install only with `kCloudedRabbitHoleHousehold` / `..Hold`
+  (line 336), clouding switches. Add logForbid `^ts3fixes: settings on: .*kClouded` to the make jobs to prove they are off
+  [off in released defaults: inferred from the v0.3.6 smoke's same rule].
+
+### Queue to write: `tools/harness/queues/oldsave-third-1224.json` (the verdict reads this name)
+- Jobs `oldsave-{make,load,reload}-{035,036}`, edition steam, `independentJobs` off, `scriptErrorsMax: 0`, est 6+5+4 min each
+  release (30 min total).
+- make: released asi / iniBase / package, `releaseDefaults`, save `Baseline-BP`, new repros `oldsave-make-{035,036}`:
+  setup of `save-stackmap-make-off` without its `patches` steps (that switch is not in the releases), then `sims_activity`,
+  `list_sims {scope: world}` at pause, `save_game oldsave-035` / `-036`.
+  035: `game-copy/v035-public-release-1219/unz/ts3native.asi|ini`, `game-copy/v035-public-release-1219/ts3fixes.package`,
+  version `0.36.350-v035rc1`. 036: `game-copy/ts3native.{asi,ini}.v036final3-1221-steam167`,
+  `game-copy/ts3fixes.package.v036final3-1221-steam167`, version `0.36.372-v036rc4`.
+- load: new build placeholder `game-copy/ts3native.asi.REPIN-third-fold-steam167` (same suffix ini, package, agent),
+  `agentArm: sim_gone_load`, repro: autopilot, pause, `sims_activity`, `list_sims`, `autonomy household enabled true`
+  (the make setup turns it off and it is in the save), `set_speed normal` waitS 60, `sim_gone_load {}` max 400000,
+  `sims_activity`, `list_sims`, `save_game oldsave-035-2`.
+- reload: same new build, save `oldsave-035-2`, pause, `sims_activity`, `list_sims`, run 60 s.
+- Then `test-audit.ts`, queue dry run (stand-in `thirdfold1223s-steam167`), index line in docs/index.md.
