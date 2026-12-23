@@ -681,8 +681,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMenuMavenBuffHh value="True" />
     <kNaturalCookLearn value="True" />
     <kNaturalCookLearnHh value="True" />
-    <kVegRetchTest value="False" />
-    <kVegRetchTestHh value="False" />
+    <kVegRetchTest value="True" />
+    <kVegRetchTestHh value="True" />
     <kFoodStandVeg value="True" />
     <kFoodStandVegHh value="True" />
     <kCulinaryDiscount value="True" />
