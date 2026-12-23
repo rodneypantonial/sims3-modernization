@@ -42,8 +42,8 @@
   {
    "id": "oldsave-make-035",
    "note": "[est 6 min] save made with released v0.3.5",
-   "asi": "game-copy/v035-public-release-1219/ts3native.asi",
-   "iniBase": "game-copy/v035-public-release-1219/ts3native.ini",
+   "asi": "game-copy/v035-public-release-1219/unz/ts3native.asi",
+   "iniBase": "game-copy/v035-public-release-1219/unz/ts3native.ini",
    "fixesPackage": "game-copy/v035-public-release-1219/ts3fixes.package",
    "pinReason": "released v0.3.5 is the save under test",
    "releaseDefaults": true,

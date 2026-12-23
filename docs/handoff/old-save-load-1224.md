@@ -86,3 +86,18 @@ queue's make and load jobs pin, so a repin needs nothing regenerated. `--gone <o
   `sims_activity`, `list_sims`, `save_game oldsave-035-2`.
 - reload: same new build, save `oldsave-035-2`, pause, `sims_activity`, `list_sims`, run 60 s.
 - Then `test-audit.ts`, queue dry run (stand-in `thirdfold1223s-steam167`), index line in docs/index.md.
+
+## Queue written (third agent)
+
+`tools/harness/queues/oldsave-third-1224.json`: oldsave-{make,load,reload}-{035,036}, est 6+5+4 min per release (30 min). Never run.
+Dry run with a `thirdfold1223s-steam167` copy: preflight ok; only pin-age WARNs (expected, gone after repin).
+`test-audit.ts --at gate` on the copy: one V `save-matrix` line, about the branch diff's save-path files, not this queue: needs a saveMatrix job elsewhere or a waiver.
+
+- v0.3.5: the household Sim walks to a bought dining chair; `ScChairHook.RouteHook` (seatclash + seatclashhh default ON, gone in new build). Installed: verified in source. Walk sleeping under it: inferred. Chair placement by `buy_object` and the "sit" interaction name: never run.
+- v0.3.6: the only gone hook that sleeps is `RabbitHoleHook.RhDirect` (rabbitholedirect ON), which returns before any sleep for household Sims [verified in source at 09baaeb69c; scan of gone methods for sleep/route calls]. `EnterPre` returns before EA's entry for them. The verdict tool requires a refused household stack, so **v0.3.6 will read HOLLOW**. The jobs still check load, counts, errors and dropped townie frames. Decide: accept townie-only evidence for v0.3.6 or drop those three jobs.
+
+Start (from a checkout holding this branch's queue, repros and game-copy; after repin):
+`node tools/harness/queue.ts tools/harness/queues/oldsave-third-1224.json`
+Verdict: `node tools/harness/oldsave-verdict.ts`
+Repin (replace `REPIN-third-fold-steam167`): `game-copy/ts3native.asi.*`, `game-copy/ts3native.ini.*`, `game-copy/ts3fixes.package.*` (load and reload jobs), `game-copy/ts3agent.package.*` (queue `agentPackage`).
+Not done: docs/index.md line.
