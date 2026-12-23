@@ -697,11 +697,11 @@ namespace Ts3Fixes
                 try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 bool had = ((SimDescription)(object)this).CreatedSim != null;
                 // every overload ends here, EA's callers too: a new Sim that EA destroys inside its own creation stays our claim
-                DsRec claim = DsRecOf(((SimDescription)(object)this).SimDescriptionId);
+                int claim = DsHold(((SimDescription)(object)this).SimDescriptionId);
                 Sim s;
                 sDsMaking++;
                 try { s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate); if (s != null) DsBuilt((SimDescription)(object)this); }
-                finally { sDsMaking--; DsKeep((SimDescription)(object)this, claim); }
+                finally { sDsMaking--; DsRelease((SimDescription)(object)this, claim); }
                 // a Sim EA destroyed inside its creation gets nothing: stash and car stay for the next body, the clearnpc fail count stays
                 if (s != null && !DsHasSim((SimDescription)(object)this)) had = true;
                 else if (s != null && !DsFades((SimDescription)(object)this)) sCn.Good(((SimDescription)(object)this).SimDescriptionId);
