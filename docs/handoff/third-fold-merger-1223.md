@@ -101,7 +101,7 @@ Before the child/beeper switches go on in an all-ON build (read from source, not
 
 Done: `duet/third-fold-markers-1223` merged (`15a68e580d`, 407 `// mutant:` lines only). Three tool files run and published: `build-fixes.ts` 5/0, `repro.ts` 27/1, `profile-world.ts` 4/1. All 17 survivors (Duet's 15, these 2) closed test-only (`b8f1cc0f52`, `2a54e6ae07`); three equivalent markers removed, reasons in the `b8f1cc0f52` body. No code fault.
 
-Running at handoff: mutant rerun of the 11 changed files, log `probe-out/third-fold-leg5-mutants2.log` in the main checkout. While it runs, commit by path only, never `commit -a` (it caught a live mutant once; amended out). After it: `git status` clean, no survivor.
+Mutant rerun of the 11 changed files: all killed, 0 survived, published. Worktree clean, nothing of this leg still running.
 
 Next, in order:
 1. Push `merge/third-fold-1223` to dev.
