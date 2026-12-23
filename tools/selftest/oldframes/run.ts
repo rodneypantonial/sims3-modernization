@@ -1,0 +1,61 @@
+// A frame saved by a released Ts3Fixes must not resume in a wrong or incompatible body of the working tree (tools/old-frames.ts,
+// docs/handoff/hookframes-review-1224.md). Builds each released base and the tree. A FAIL row passes only with its own allow.txt
+// line, which pins the exact difference; an unused line FAILs. Without the game assemblies and call graph (TS3_REF_DIR, else
+// game-copy/assemblies) or, in CI, without the release tags: SKIP after the self-check.
+//   node tools/selftest/oldframes/run.ts [--self-check] [--print]   (--print: each unallowed row as an allow.txt line to fill in)
+import { strict as assert } from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, type Frames, type M } from '../../old-frames.ts';
+import type { Index } from '../../managed-callgraph.ts';
+
+const BASES = ['v0.3.5', 'v0.3.6'];  // the releases players have saves from
+
+// allow.txt: `Class.Method@<base>` TAB difference TAB reason
+export function check(rows: Frames['fail'], base: string, allow: string): { bad: Frames['fail']; unused: string[] } {
+  const lines = allow.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#')).map(l => {
+    const f = l.split('\t');
+    if (f.length !== 3 || !f.every(x => x.trim()) || !BASES.includes(f[0].split('@')[1])) throw new Error(`allow.txt: need "Class.Method@<base>\\tdifference\\treason": ${l}`);
+    return f;
+  }).filter(f => f[0].endsWith('@' + base));
+  const used = new Set<string[]>();
+  const bad = rows.filter(r => { const hit = lines.find(f => f[0] === `${r.key}@${base}` && f[1] === r.diff); if (hit) used.add(hit); return !hit; });
+  return { bad, unused: lines.filter(f => !used.has(f)).map(f => `${f[0]}\t${f[1]}`) };
+}
+
+function selfCheck(): void {
+  // the pair that was real: v0.3.6 LsfGhostHook.GhostHook had the checksum of BfxSingedHook.AddHook
+  const m = (type: string, name: string, sig: string, locals: string): M =>
+    ({ id: `${type}::${name}`, key: `${type}.${name}`, type, name, sig, sum: 7, sleep: 'yes', locals, stack: '', callees: 'Orig:void' });
+  const rows = compareFrames([m('LsfGhostHook', 'GhostHook', 'static (Urnstone) bool', 'bool')], [m('BfxSingedHook', 'AddHook', 'static (Sim) void', 'int')]).fail;
+  assert.equal(rows.length, 1, 'same checksum, other method and types: caught');
+  assert.equal(rows[0].diff, 'resumes BfxSingedHook::AddHook; locals bool>int x1');
+  const line = `LsfGhostHook.GhostHook@v0.3.6\t${rows[0].diff}\twhy`;
+  assert.deepEqual(check(rows, 'v0.3.6', line), { bad: [], unused: [] }, 'its line allows it');
+  assert.equal(check(rows, 'v0.3.5', line).bad.length, 1, 'a line of another base does not');
+  const other = check([{ ...rows[0], diff: rows[0].diff + '; stack int>long x1' }], 'v0.3.6', line);
+  assert.deepEqual([other.bad.length, other.unused.length], [1, 1], 'a new difference on an allowed method FAILs');
+  assert.equal(check([], 'v0.3.6', line).unused.length, 1, 'an unused line FAILs');
+}
+
+selfCheck();
+if (!process.argv.includes('--self-check')) {
+  const skip = (why: string) => { console.log(`oldframes: SKIP, ${why}; no released frame was compared`); process.exit(0); };
+  if (!existsSync(join(REF_DIR, 'ScriptCore.dll')) || !existsSync(INDEX)) skip('no game assemblies and call graph index (set TS3_REF_DIR)');
+  for (const b of BASES) {
+    try { execFileSync('git', ['rev-parse', '--verify', '-q', b + '^{commit}'], { cwd: import.meta.dirname, stdio: 'ignore', windowsHide: true }); }
+    catch { if (process.env.CI) skip(`no tag ${b} in this clone (CI)`); console.log(`oldframes: FAIL, tag ${b} not found (git fetch --tags)`); process.exit(1); }
+  }
+  const ix = JSON.parse(readFileSync(INDEX, 'utf8')) as Index, head = methodsOf(buildRef(null), ix);
+  const allow = readFileSync(join(import.meta.dirname, 'allow.txt'), 'utf8');
+  let fail = 0;
+  for (const b of BASES) {
+    const r = compareFrames(methodsOf(buildRef(b), ix), head), c = check(r.fail, b, allow);
+    for (const f of c.bad) console.log(process.argv.includes('--print') ? `${f.key}@${b}\t${f.diff}\t` : `oldframes: FAIL ${f.key}@${b}: ${f.diff} ${f.why.slice(0, 40)}`);
+    for (const u of c.unused) console.log(`oldframes: FAIL unused allow line: ${u}`);
+    fail += c.bad.length + c.unused.length;
+    console.log(`oldframes: ${b}: ${r.same} same, ${r.fail.length} differ (${r.fail.length - c.bad.length} allowed), ${c.bad.length} FAIL, ${c.unused.length} unused lines, ${r.dropped.length} dropped`);
+  }
+  if (fail) process.exit(1);
+}

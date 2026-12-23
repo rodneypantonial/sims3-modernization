@@ -18,7 +18,8 @@ export const INDEX = join(REF_DIR, '..', 'analysis', 'callgraph', 'index.json');
 
 // id: full signature; key: Class.Method (the allow.txt name); frame: what a saved frame holds, by slot
 export type M = { id: string; key: string; type: string; name: string; sig: string; sum: number; sleep: Cls; locals: string; stack: string; callees: string };
-export type Frames = { fail: { key: string; why: string; id: string }[]; dropped: M[]; same: number };
+// diff: only what differs, the part an allow line of tools/selftest/oldframes pins
+export type Frames = { fail: { key: string; why: string; id: string; diff: string }[]; dropped: M[]; same: number };
 
 // The method a saved frame of `b` goes on in: its own name, else the only method of ours with the checksum; null = the frame drops.
 export function landing(b: M, head: M[]): M | null {
@@ -26,6 +27,15 @@ export function landing(b: M, head: M[]): M | null {
   if (own) return own;
   const twins = head.filter(h => h.sum === b.sum);
   return twins.length === 1 ? twins[0] : null;
+}
+
+// The changed elements of two lists, each with its count; lists of another length in full.
+function delta(a: string, b: string): string {
+  const x = a.split(','), y = b.split(',');
+  if (x.length !== y.length) return `[${a}]>[${b}]`;
+  const n = new Map<string, number>();
+  x.forEach((v, i) => { if (v !== y[i]) { const k = `${v}>${y[i]}`; n.set(k, (n.get(k) ?? 0) + 1); } });
+  return [...n].map(([k, c]) => `${k} x${c}`).join(' ');
 }
 
 export function compareFrames(base: M[], head: M[]): Frames {
@@ -42,7 +52,8 @@ export function compareFrames(base: M[], head: M[]): Frames {
     if (h.locals !== b.locals) why.push(`locals [${b.locals}] -> [${h.locals}]`);
     if (h.stack !== b.stack) why.push(`stack under a call [${b.stack}] -> [${h.stack}]`);
     if (h.callees !== b.callees) why.push(`callees [${b.callees}] -> [${h.callees}]`);
-    if (why.length) out.fail.push({ key: b.key, id: b.id, why: `(can sleep: ${b.sleep}) ` + why.join('; ') }); else out.same++;
+    const diff = [meant ? '' : `resumes ${h.id}`, ...(['locals', 'stack', 'callees'] as const).map(k => h[k] === b[k] ? '' : `${k} ${delta(b[k], h[k])}`)].filter(Boolean).join('; ');
+    if (why.length) out.fail.push({ key: b.key, id: b.id, diff, why: `(can sleep: ${b.sleep}) ` + why.join('; ') }); else out.same++;
   }
   return out;
 }

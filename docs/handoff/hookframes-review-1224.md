@@ -77,3 +77,19 @@ hookbodies needs one new allow line, BfxSingedHook.AddHook.
 | SwFinish | 3.5 | lands in SyncWaitHook.SwFinish, the frozen copy: same signature, locals and callees | SwWho > ... > Simulator::Sleep |
 
 CloudedAdvKeysDrop: local types differ, but the call graph says nothing under it sleeps (class `no`), so it is never on a stack.
+
+## Old-frame selftest (2026-12-24)
+
+- Merged `bugfix/third-fold-selftests-1224` @ 72f85ae826 (no conflicts).
+- New `tools/selftest/oldframes/run.ts` + `allow.txt`: v0.3.5 17 differ / 17 allowed, v0.3.6 6 / 6, 0 FAIL, 0 unused lines.
+  An allow line pins the changed elements with their count. Without assemblies or call graph it prints SKIP; selftest-all lists it
+  as local-only when `game-copy/assemblies` is absent (also when only `TS3_REF_DIR` is set, as for waitinglocals).
+- `hookbodies/allow.txt`: every v0.3.5 "does not yield" claim that the call graph does not support is reworded. All those frames are
+  dropped on load, except FtaHook BringHook and CarpoolHook (pinned in oldframes). Call-graph `yes` is over-approximate.
+- Open, not checked: several dropped v0.3.5 bodies are lend hooks (RhHhCareerHook.LeaveHook, RhHhManagerHook Job/School,
+  RhHhSchoolHook.AssignHook, RhHhCostHook, RhHhOfficeHook, RhHhCarMenuHook). A dropped frame never runs its unlend. Whether a
+  v0.3.5 save can hold lent household state, and whether load cleanup removes it, needs a read.
+- `tools/pr-preflight.ts` dies with `spawnSync git ENOBUFS` on `git diff -U0 <base> HEAD` (line 181), so the pre-push hook's
+  "pr-preflight warns" text is empty and no preflight check ran. Fix: larger `maxBuffer`.
+- Not run on the final head: compile, waitinglocals, householdexempt, rhhousehold, saveaudit, savehold, playwait, maptag,
+  clearnpc. Run: hookbodies PASS, oldframes PASS (both bases).

@@ -11,14 +11,14 @@ SwPetAdoptHook.InitHook@v0.3.4  as SwAbuseHook.InitHook
 SwPutUpHook.InitHook@v0.3.4  as SwAbuseHook.InitHook
 SlResetHook.ResetHook#locals@v0.3.4  its old frames are lost anyway (see SlResetHook.ResetHook): no frame of v0.3.4 resumes in the new body
 VnInst.RunOrig@v0.3.4  v0.3.4's RunOrig was the stub of InteractionInstance.RunInteractionWithoutCleanup: its own body never ran, its saved frame carries the game's IL checksum, which the same-named method here does not have, so savedstacks resumes it in the game's method (ApplyCloudedVenues adds that to sStubs, switch or not; docs/1016; the hook frame lands in VnInst.RunInteractionWithoutCleanup, tools/selftest/savedlanding); reviewed 2026-12-15
-VnRun.RunningHook  R12 (docs/370 sec. 237 PROPOSED): VnDest became VgRun (the page-in plus the frozen / sliced flush); InteractionQueue.PushRunningInteraction has no path to a yield (docs/data/swap-stack-audit.csv row VnRun.RunningHook), so no saved Sim stack holds this frame and no old frame needs the released body [inferred from the call graph row]; added 2026-12-15 on redemptor/venue-gate-1216, for maintainer review
-VnImmediate.EnteredHook  as VnRun.RunningHook (get_StandardEntryCalled, audit row VnImmediate.EnteredHook: no path to a yield)
+VnRun.RunningHook  R12 (docs/370 sec. 237 PROPOSED): VnDest became VgRun. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RunningHook > VnDest > CbFirst > CbPageIn > .. > StateMachineClient::RequestState
+VnImmediate.EnteredHook  as VnRun.RunningHook (get_StandardEntryCalled). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): EnteredHook > VnDest > CbFirst > CbPageIn > .. > StateMachineClient::RequestState
 # v0.3.5 -> clouding-1216-main (reviewed 2026-12-16, docs/1021-old-hook-bodies.md §5; the yielding ones keep their released body as <Method>_v035):
-MtHooks.ResetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.ResetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): ResetHook > MapTagManager::Reset > SeasonsManager::get_Enabled > ..7 > .. > SACS::SACS_AcquireDriverImpl
 MtHooks.ResetOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.AddSupHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AddSupHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (unresolved call below Sims3.Gameplay.MapTags.MapTagManager::AddTag)
 MtHooks.AddSupOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.TargetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.TargetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): TargetHook > MtNeed > CbPageIn > CbClearEnsure > .. > StateMachineClient::RequestState
 MtHooks.TargetOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.GuidHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtHooks.GuidOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
@@ -30,7 +30,7 @@ MtHooks.PosHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, Ma
 MtHooks.PosOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.AlwaysHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AlwaysHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (unresolved call below Sims3.Gameplay.MapTags.RabbitHoleMapTag::get_AlwaysShow)
 MtHooks.AlwaysOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
@@ -38,25 +38,25 @@ MtHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset,
 MtHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddrHook > RabbitHoleMapTag::get_LotAddress > Lot::get_Address > ..8 > .. > Simulator::Sleep
 MtHooks.AddrOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.IconHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.IconHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): IconHook > OpportunityMapTag::get_TagType > Opportunity::get_ShouldShowMaptagDisabled > ..10 > .. > Simulator::Sleep
 MtHooks.IconOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.IconsHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.IconsHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): IconsHook > OpportunityMapTag::get_TagType > Opportunity::get_ShouldShowMaptagDisabled > ..10 > .. > Simulator::Sleep
 MtHooks.IconsOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.WinHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.WinHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): WinHook > MapTagWin::Update > HudModel::GetThumbnailForGameObject > ..6 > .. > Simulator::Sleep
 MtHooks.WinOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.LotIdHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtShellHooks.LotIdOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtShellHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.NameHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.NameHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): NameHook > Lot::get_Name > Lot::get_RawName > ..8 > .. > Simulator::Sleep
 MtShellHooks.NameOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddrHook > Lot::get_Address > Localization::LocalizeString > ..7 > .. > Simulator::Sleep
 MtShellHooks.AddrOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.HoursHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.HoursHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): HoursHook > ShellMapTag::get_Hours > Localization::LocalizeString > ..7 > .. > Simulator::Sleep
 MtShellHooks.HoursOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.GlowHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.GlowHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (not in callgraph: Sims3.Gameplay.Utilities.PairedListDictionary`2<Sims3.Gameplay.Interfaces.IMetaObject,Sims3.Gameplay.Autonomy.HotSpotNotification>::TryGetValue(!0,!1&))
 MtShellHooks.GlowOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtShellHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
@@ -64,62 +64,62 @@ MtShellHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.R
 MtShellHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
 MtShellHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-BDlHook.RemoveHook@v0.3.5  Household.Remove is synchronous bookkeeping; the v0.3.5 body calls nothing that yields
-BSpAcquireHook.AcquireHook@v0.3.5  CareerManager.AcquireOccupation is synchronous; nothing in the v0.3.5 body yields
-BDvHook.DisposeHook@v0.3.5  Household.Dispose is synchronous; nothing in the v0.3.5 body yields
-CbLotHook.MoveInHook@v0.3.5  Lot.MoveIn and CbFirst (native page-in) never yield; v0.3.5 clouded code sleeps only in CbSaveFlush, RcSavePageInOne, RhHhWaitBound, CbTask
+BDlHook.RemoveHook@v0.3.5  BDlHook.RemoveHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RemoveHook > Household::Remove > Household::Remove > ..3 > .. > StateMachineClient::RequestState
+BSpAcquireHook.AcquireHook@v0.3.5  BSpAcquireHook.AcquireHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AcquireHook > SpPensionText > SimDescription::get_IsFemale > Localization::LocalizeString > .. > Simulator::Sleep
+BDvHook.DisposeHook@v0.3.5  BDvHook.DisposeHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): DisposeHook > Lot::VirtualMoveOut > Household::SetVirtualLot > ..5 > .. > StateMachineClient::RequestState
+CbLotHook.MoveInHook@v0.3.5  CbLotHook.MoveInHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): MoveInHook > CbFirst > CbPageIn > CbClearEnsure > .. > StateMachineClient::RequestState
 CbLotHook.MoveOutHook@v0.3.5  as CbLotHook.MoveInHook (Lot.MoveOut)
-CbHooks.WbCompleteHook@v0.3.5  WorldBuilderData.StartupComplete runs at world load, before any Sim task; does not yield
-CbEpVenueHook.RequiredHook@v0.3.5  InWorldSubState.PlaceRequiredEPVenues: world load state code, no Sim task, does not yield
-CdHooks.CreateHook@v0.3.5  Simulator.CreateObject is a native call; managed code under it has no yielding context
-CdHooks.CloneHook@v0.3.5  Objects.Clone is a native call; managed code under it has no yielding context
-RhHook.FixHook@v0.3.5  CareerManager.OnLoadFixup runs at world load; does not yield
-RhHhSchoolHook.AssignHook@v0.3.5  SimDescription.AssignSchool is synchronous; v0.3.5 lend (RhHhParkedOcc) does not yield
-RhHhCarpoolHook.EndHook@v0.3.5  property getter (Career.CarpoolLotEndLocation): does not yield
-RhHhCareerHook.LeaveHook@v0.3.5  Career.LeaveJobNow is synchronous; v0.3.5 RhHhLend/Unlend do not yield (RhHhWaitBound only from interaction Runs)
+CbHooks.WbCompleteHook@v0.3.5  CbHooks.WbCompleteHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): WbCompleteHook > WorldBuilderData::StartupComplete > WorldBuilderData::PreWorldBuilderSaveWorld > Simulator::Sleep; runs under world load, where it may not be able to sleep [inferred, not checked]
+CbEpVenueHook.RequiredHook@v0.3.5  CbEpVenueHook.RequiredHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RequiredHook > CbEpVenues > CbPageAll > CbPageIn > .. > StateMachineClient::RequestState; runs under world load, where it may not be able to sleep [inferred, not checked]
+CdHooks.CreateHook@v0.3.5  CdHooks.CreateHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (no body Ts3Fixes.CloudedNative::Version()); runs under native Simulator.CreateObject, where it may not be able to sleep [inferred, not checked]
+CdHooks.CloneHook@v0.3.5  CdHooks.CloneHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (no body Ts3Fixes.CloudedNative::Version()); runs under native Objects.Clone, where it may not be able to sleep [inferred, not checked]
+RhHook.FixHook@v0.3.5  RhHook.FixHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): FixHook > RhHhMaskAll > SimDescriptionCore::get_FullName > SimDescriptionCore::get_FirstName > .. > Simulator::Sleep; runs under world load, where it may not be able to sleep [inferred, not checked]
+RhHhSchoolHook.AssignHook@v0.3.5  RhHhSchoolHook.AssignHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AssignHook > SimDescription::AssignSchool > SimDescription::AssignSchool > ..4 > .. > Simulator::Sleep
+RhHhCarpoolHook.EndHook@v0.3.5  RhHhCarpoolHook.EndHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (no body Ts3Fixes.CloudedNative::Version())
+RhHhCareerHook.LeaveHook@v0.3.5  RhHhCareerHook.LeaveHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): LeaveHook > RhHhLend > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
 RhHhSchoolLeaveHook.LeaveHook@v0.3.5  as RhHhCareerHook.LeaveHook (School.LeaveJobNow)
-RhHhManagerHook.JobHook@v0.3.5  CareerManager.AssignJob is synchronous; RhHhLendFor does not yield
-RhHhManagerHook.SchoolHook@v0.3.5  CareerManager.AssignSchool is synchronous; RhHhLendFor does not yield
-RhLiveQueryHook.GetObjectsHook@v0.3.5  Queries.GetObjects is a native query; does not yield
-RhLiveLocHook.LocHook@v0.3.5  property getter (Career.Locations): does not yield
-RhqHelperHook.OfTypeHook@v0.3.5  RabbitHole.GetRabbitHolesOfType is a synchronous query; does not yield
-VnQueue.InsertHook@v0.3.5  InteractionQueue.InsertInteraction is synchronous; v0.3.5 VnDest does not yield
-VnService.CreateHook@v0.3.5  Service.CreateSituation is synchronous; v0.3.5 VnDest does not yield
-VnSim.SetLotHook@v0.3.5  runs inside EA's native lot-membership event (docs/370 §203): no yielding context
-CbStoneHook.SpawnHook@v0.3.5  WeatherStone.TrySpawnWeatherStone and CbStoneSpawn are synchronous; nothing yields
-CwtHook.PassHook@v0.3.5  CauseEffectService.PostFutureWorldLoadProcess runs at world load; does not yield
-DrPlDestroyHook.DestroyHook@v0.3.5  GameObject.Destroy is synchronous; does not yield
-DoorGenHouseholdHook.AddHook@v0.3.5  Household.Add is synchronous; does not yield
-LeaveJobDisposeHook.LeaveHook@v0.3.5  Career.LeaveJob is synchronous; does not yield
-EtdHook.PerformHook@v0.3.5  ErrorTrap dereference Perform is a synchronous scan; does not yield
-FoLotHook.ReactHook@v0.3.5  Lot.UpdateReactions is a synchronous per-lot update; does not yield
-FoLotHook.DoorHook@v0.3.5  Lot.UpdateDoorPrivacy is synchronous; does not yield
+RhHhManagerHook.JobHook@v0.3.5  RhHhManagerHook.JobHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): JobHook > RhHhLendFor > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
+RhHhManagerHook.SchoolHook@v0.3.5  RhHhManagerHook.SchoolHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): SchoolHook > RhHhLendFor > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
+RhLiveQueryHook.GetObjectsHook@v0.3.5  RhLiveQueryHook.GetObjectsHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): GetObjectsHook > RhqStations > RhqPageOne > CbPageIn > .. > StateMachineClient::RequestState
+RhLiveLocHook.LocHook@v0.3.5  RhLiveLocHook.LocHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): LocHook > RhPageRows > CbPageIn > CbClearEnsure > .. > StateMachineClient::RequestState
+RhqHelperHook.OfTypeHook@v0.3.5  RhqHelperHook.OfTypeHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): OfTypeHook > RhqPadH3 > RhqPadWinner > RhqLiveOf > .. > StateMachineClient::RequestState
+VnQueue.InsertHook@v0.3.5  VnQueue.InsertHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): InsertHook > VnDest > CbFirst > CbPageIn > .. > StateMachineClient::RequestState
+VnService.CreateHook@v0.3.5  VnService.CreateHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): CreateHook > VnDest > CbFirst > CbPageIn > .. > StateMachineClient::RequestState
+VnSim.SetLotHook@v0.3.5  VnSim.SetLotHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): SetLotHook > Sim::get_FullName > SimDescriptionCore::get_FullName > ..9 > .. > Simulator::Sleep; runs under native lot-membership event, where it may not be able to sleep [inferred, not checked]
+CbStoneHook.SpawnHook@v0.3.5  CbStoneHook.SpawnHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): SpawnHook > CbStoneSpawn > WeatherStone::get_ShouldSpawn > SeasonsManager::get_Enabled > .. > SACS::SACS_AcquireDriverImpl
+CwtHook.PassHook@v0.3.5  CwtHook.PassHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): PassHook > CbPageIn > CbClearEnsure > GameObject::Destroy > .. > StateMachineClient::RequestState; runs under world load, where it may not be able to sleep [inferred, not checked]
+DrPlDestroyHook.DestroyHook@v0.3.5  DrPlDestroyHook.DestroyHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): DestroyHook > GameObject::Destroy > Kraken::Destroy > Boat::RemoveFromWorld > .. > StateMachineClient::RequestState
+DoorGenHouseholdHook.AddHook@v0.3.5  DoorGenHouseholdHook.AddHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddHook > Household::Add > Situation::Exit > PromSituation::CleanUp > .. > StateMachineClient::RequestState
+LeaveJobDisposeHook.LeaveHook@v0.3.5  LeaveJobDisposeHook.LeaveHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): LeaveHook > Career::LeaveJob > ActiveFireFighter::LeaveJobNow > ..2 > .. > StateMachineClient::RequestState
+EtdHook.PerformHook@v0.3.5  EtdHook.PerformHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): PerformHook > EtdLog > Lot::get_Name > Lot::get_RawName > .. > Simulator::Sleep
+FoLotHook.ReactHook@v0.3.5  FoLotHook.ReactHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): ReactHook > FoRefresh > FarHubWant > FarHubEnsure > .. > SACS::SACS_AcquireDriverImpl
+FoLotHook.DoorHook@v0.3.5  FoLotHook.DoorHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): DoorHook > FoRefresh > FarHubWant > FarHubEnsure > .. > SACS::SACS_AcquireDriverImpl
 FtaHook.AdultTestHook@v0.3.5  FieldTripSituation.FindRandomAdultTest is a predicate; does not yield
-FtaHook.BringHook@v0.3.5  FieldTripSituation.BringAdultToSchool only pushes interactions; does not yield
-FtaHook.CarpoolHook@v0.3.5  FieldTripSituation.TriggerCarpoolHome is synchronous; does not yield
-SpawnFixHook.TrySpawnHook@v0.3.5  ObjectSpawner.TrySpawnObject (alarm-driven) is synchronous; does not yield
+FtaHook.BringHook@v0.3.5  FtaNoChaperone moved to FieldTripAdultCore with the same body; a v0.3.5 frame resumes here with only that callee renamed (pinned in oldframes/allow.txt). Call graph: a sleep under it is not ruled out
+FtaHook.CarpoolHook@v0.3.5  FtaCarpool moved to FieldTripAdultCore with the same body; a v0.3.5 frame resumes here with only that callee renamed (pinned in oldframes/allow.txt). Call graph: a sleep under it is not ruled out
+SpawnFixHook.TrySpawnHook@v0.3.5  SpawnFixHook.TrySpawnHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): TrySpawnHook > ObjectSpawner::TrySpawnObject > MinorPetSpawner::SpawnObject > MinorPet::Make > .. > StateMachineClient::RequestState
 IpCowHook.CowHook@v0.3.5  object creation is a native call; managed code under it has no yielding context
-IpSimHook.CreHook@v0.3.5  Sim.OnCreation runs under native object creation: no yielding context
-IpSimHook.StartHook@v0.3.5  Sim.OnStartup runs under native object creation: no yielding context
+IpSimHook.CreHook@v0.3.5  IpSimHook.CreHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): CreHook > Sim::OnCreation > Sim::SacsInit > Sim::set_Posture > .. > StateMachineClient::RequestState; runs under native object creation, where it may not be able to sleep [inferred, not checked]
+IpSimHook.StartHook@v0.3.5  IpSimHook.StartHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): StartHook > Sim::OnStartup > OverlayData::GetGenericStateMachine > StateMachineClient::Acquire > .. > SACS::SACS_AcquireDriverImpl; runs under native object creation, where it may not be able to sleep [inferred, not checked]
 MopFloorHook.MoppableHook@v0.3.5  Sim.MopFloor.IsLocationMoppableBySim is a predicate; does not yield
 PlayHooks.PlayExistingHook@v0.3.5  PlayFlowModel.PlayExisting: UI play flow before live mode, no Sim task, no save possible
 PlayHooks.PlayBinHook@v0.3.5  as PlayHooks.PlayExistingHook (PlayBinHousehold)
-QwAddHook.AddedHook@v0.3.5  InteractionInstance.OnAddedToQueue is synchronous; does not yield
+QwAddHook.AddedHook@v0.3.5  QwAddHook.AddedHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddedHook > InteractionInstance::OnAddedToQueue > BBallHoop+BBallHoopBall::get_InUse > ..2 > .. > StateMachineClient::RequestState
 WildflowerTaskHook.GrowHook@v0.3.5  Wildflower.OnGrowWildflowersOnLot is an alarm callback; the sliced placement runs in its own LoopTask closure, not this frame
-SeasonImposterHook.RegenHook@v0.3.5  World.RegenImposter is native; does not yield
-UdDescHook.PosHook@v0.3.5  SimDescription.Instantiate runs under native object creation; BeforeEnter does not yield
-UdHooks.GoHomeHook@v0.3.5  Sim.MakeSimGoHome only pushes the go-home interaction; does not yield
+SeasonImposterHook.RegenHook@v0.3.5  SeasonImposterHook.RegenHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RegenHook > SeasonImposterDefer > Simulator::AddObject > Simulator::AddObject > .. > SACS::SACS_AcquireDriverImpl
+UdDescHook.PosHook@v0.3.5  UdDescHook.PosHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): PosHook > CbProxyHome > CbFirst > CbPageIn > .. > StateMachineClient::RequestState; runs under native object creation, where it may not be able to sleep [inferred, not checked]
+UdHooks.GoHomeHook@v0.3.5  UdHooks.GoHomeHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): GoHomeHook > Sim::get_FullName > SimDescriptionCore::get_FullName > ..9 > .. > Simulator::Sleep
 RouteBackoffHook.BtWho@v0.3.5  pure check (boat scope), calls nothing that yields
-RouteBackoffHook.BtStart@v0.3.5  PlanOrig/PlanFromPointOrig (native plan) and PlaceSim do not yield
-RouteBackoffHook.AsyncEligible@v0.3.5  pure check; does not yield
+RouteBackoffHook.BtStart@v0.3.5  RouteBackoffHook.BtStart. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): BtStart > UfWhy > UfWhyBody > UfHbvSeen > .. > Simulator::Sleep
+RouteBackoffHook.AsyncEligible@v0.3.5  RouteBackoffHook.AsyncEligible. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (delegate invoke System.Predicate`1<object>::Invoke(!0))
 SteadyGigHook.MissedHook#locals@v0.3.5  false match: local j is EA's Sims3.Gameplay.Careers.Job, not the new FarCareerCore.Job struct; body unchanged, frames land as before
-CbHooks.WbCompleteHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-CbEpVenueHook.RequiredHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.ResetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.AddSupHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.TargetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+CbHooks.WbCompleteHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+CbEpVenueHook.RequiredHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+MtHooks.ResetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+MtHooks.AddSupHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+MtHooks.TargetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 MtHooks.FilterHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.AlwaysHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.AlwaysHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 MtHooks.AddrHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
 MtHooks.IconHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
 MtHooks.IconsHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
@@ -127,23 +127,23 @@ MtHooks.GuidHook#locals@v0.3.5  v0.3.5 body is static with the target as a param
 MtHooks.CustomHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
 MtHooks.PosHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
 MtShellHooks.LotIdHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
-RhHook.FixHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-RhHhSchoolHook.AssignHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-RhHhCareerHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-RhHhSchoolLeaveHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-RhHhManagerHook.JobHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-RhHhManagerHook.SchoolHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-VnQueue.InsertHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-VnSim.SetLotHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-CbStoneHook.SpawnHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-CwtHook.PassHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-DrPlDestroyHook.DestroyHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-EtdHook.PerformHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-FoLotHook.DoorHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+RhHook.FixHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+RhHhSchoolHook.AssignHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+RhHhCareerHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+RhHhSchoolLeaveHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+RhHhManagerHook.JobHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+RhHhManagerHook.SchoolHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+VnQueue.InsertHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+VnSim.SetLotHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+CbStoneHook.SpawnHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+CwtHook.PassHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+DrPlDestroyHook.DestroyHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+EtdHook.PerformHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+FoLotHook.DoorHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 IpCowHook.CowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-WildflowerTaskHook.GrowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-UdDescHook.PosHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-UdHooks.GoHomeHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+WildflowerTaskHook.GrowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+UdDescHook.PosHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
+UdHooks.GoHomeHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 # Household exemption audit (docs/1024, reviewed 2026-12-17): each body below only dropped or narrowed a household / selected / unknown-scope exemption (the lane's own diff); a Sim asleep in it restarts once on first load after the update, same as any changed hook body [inferred]
 CfmHook.CarpetHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 PrHook.RouteHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
@@ -175,8 +175,8 @@ WrmHook.PlanHook#locals  as WrmHook.PlanHook: household-exemption audit docs/102
 RouteBackoffHook.UfPlanBody#locals  as RouteBackoffHook.UfPlanBody: household-exemption audit docs/1024 changed a local type; the body restarts once on load
 RouteBackoffHook.UbwPreSim#locals@v0.3.5  false match: its Member is UnseenBoatWideCore.Member, not the new ClearNpcCore.Member struct; body unchanged, frames land as before
 # Dalexlol import (redemptor/dalexlol-rework-1216), proposed 2026-12-16, not yet reviewed by the maintainer:
-RhHhCostHook.CostHook  PR #1120 culinarydiscount (docs/2044) keeps CostOrig inside the lend/unlend as before and adds a fix-up of its result after it; Restaurant.GetCostForSim computes a price and is not expected to sleep [verified 2026-12-19: managed call graph, Restaurant::GetCostForSim(Sim,int) has no path to Simulator.Sleep, StateMachineClient.RequestState or a wait, 1 overload]; a Sim asleep in the old body would restart once on load
-RhHhCostHook.CostHook#locals  the added int local holds CostOrig's result for the fix-up (see RhHhCostHook.CostHook); no frame of the old body is expected (GetCostForSim does not sleep [verified, call graph, see RhHhCostHook.CostHook])
+RhHhCostHook.CostHook  PR #1120 culinarydiscount (docs/2044): a fix-up of CostOrig's result inside the lend/unlend. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): CostHook > RhHhLend > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
+RhHhCostHook.CostHook#locals  the added int local holds CostOrig's result for the fix-up (see RhHhCostHook.CostHook); the old frame is dropped, so no old frame keeps it
 RideRunHook.MountHook@v0.3.5  the v0.3.5 body (RideNoteRun(this); return MountOrig();) has the same IL checksum as DismountHook, BeingDismountedHook and 10+ other tiny hooks, so a kept MountHook_v035 is refused by SsRemap (docs/1032, `ssremap --dll --old --tag v035`); a Sim asleep in Sim.Mount.Run resets once on load. The horsemountltr swap (PfMountBefore/After) needs the try/finally in this body [verified]; accepted by Rodney 2026-12-19 (docs/1032)
 RideRunHook.MountHook@06fe70f0b4  same as RideRunHook.MountHook@v0.3.5 (06fe70f0b4 is the commit of release/v035-final-6, the published v0.3.5 build): docs/1032
 # Unsavable frames (docs/handoff/unsavable-frames-rc4-1220.md, reviewed 2026-12-20): the old body held a class of ours in a local across the wait, so a Sim saved asleep in it failed the whole save; the save never exists with that frame, and a frame with a null local resets once on load
@@ -212,11 +212,11 @@ RhHhOppMgrHook.TargetHook@v0.3.5  the long local was a list in the release: RhHh
 RhHhOppMgrHook.TargetHook#locals@v0.3.5  see RhHhOppMgrHook.TargetHook
 RhHhOppMgrHook.DoneHook@v0.3.5  the long local was a list in the release: RhHhUnlend takes an unused slot so the opcodes differ and the old frame is dropped; that Sim restarts once on load (docs/1016 sec. 20) [verified: IL compare]
 RhHhOppMgrHook.DoneHook#locals@v0.3.5  see RhHhOppMgrHook.DoneHook
-RhHhOfficeHook.OfficeHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; no sleep below it (sleep triage), no old frame exists
+RhHhOfficeHook.OfficeHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): OfficeHook > RhHhLend > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
 RhHhOfficeHook.OfficeHook#locals@v0.3.5  see RhHhOfficeHook.OfficeHook
 RhHhCareerHook.HolidayHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; a Sim asleep in an old frame resets once on load
 RhHhCareerHook.HolidayHook#locals@v0.3.5  see RhHhCareerHook.HolidayHook
-RhHhCarMenuHook.AddHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L; a Sim asleep in an old frame (menu building, not expected to sleep [inferred]) resets once on load
+RhHhCarMenuHook.AddHook@v0.3.5  the lent careers became a SaveHold number (docs/1016 sec. 20), null became 0L. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddHook > RhHhLend > RhHhLendCore > RhHhDemand > .. > StateMachineClient::RequestState
 RhHhCarMenuHook.AddHook#locals@v0.3.5  see RhHhCarMenuHook.AddHook
 HbwHook.WaitHook  its v0.3.5 kept body is removed: it had the checksum of v0.3.5 CrSwe0.StartHook (other locals), so that frame resumed in it; a Sim asleep in either restarts once on load [verified: IL compare; game load not run]
 HbwHook.WaitHook#locals  see HbwHook.WaitHook: the old frame is dropped, nothing resumes in the new body
