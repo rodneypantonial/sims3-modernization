@@ -24,3 +24,16 @@ NPC that cannot be repaired: refuse the save once with a warning; the next save 
 
 ## Unverified
 Whether two arms of op 12 in one save are safe; native `SwKeepCopy` answers when `EnableModalDialogs` is false. Nothing built or run.
+
+## State after the implementation pass (2026-12-23, e99d016e01)
+Done: steps 1-7 of the design, plus test ops `arm-norepair` / `arm-nocopy` (`RepairLostSimTest`, `DesimSave.cs`). `arm-nocopy` also fails the repair and answers op 12 with 0, so the copy is never armed. `tools/selftest/clearnpc/run.ts`: ok, shapes 59/59, wiring mutants 27/27; the 7 new core mutants were run by hand, 7/7 killed.
+
+Two arms of op 12 in one save are safe (read in `savewrite.cpp` SwKeep / SaveInfoHook): the arm is a flag, the last arm sets the same strict value 1, one copy is made in the info step, and op 13 does not reset its result. So `GoRun` arms inside `ea` and `SgKeepWrite` may arm over it.
+
+While an NPC stays lost, every later save copies the old save again (about one full save per save). Ask Rodney whether to copy only once per lost id.
+
+Open:
+- `node tools/selftest-all.ts` not run. Nothing built or registered.
+- Repros `repairlostsim-once-bp` (arm-norepair: desim_save saved=false, desim_save again saved=true, copy present, reload, status `picked=1 exists=1`; body=0 is expected) and `repairlostsim-nocopy-bp` (arm-nocopy: saved=false twice). Copy from `repairlostsim-off-bp` in `tools/harness/repros.json`; queue from `repairlostsim-smoke-1223.json` with `gateBranch` `bugfix/repairlostsim-refuse-once-1223` and `gateWaived`. First read `mods/ts3agent/src/plugin/Handlers/DesimSaveHandlers.cs` for what `saved` means on a refused and on a written save (a second desim_save on the same name), and whether a dialog blocks the next step while paused. Status `body` after reload for a lost NPC is unread: do not require it. Log lines to match: `desimsave: save REFUSED, no Sim for `, `desimsave: save goes on without a Sim for .* copy=1 r=0`, `repairtest: repair failed on purpose`, `clearnpc: copy ok`.
+- Records: CHANGELOG, docs/1024 (rows ~136-139), `docs/handoff/lostsim-repair-1222.md`, PLAN.md, docs/index.md, AGENTS.md line (design step 8).
+- No background runs of this lane are alive.
