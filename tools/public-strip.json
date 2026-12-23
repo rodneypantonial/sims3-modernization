@@ -15,6 +15,7 @@
   "removeMatch": [
     "^(native/ts3native/out-[^/]+|out-master)/",
     "^tools/ci/",
+    "^docs/data/release-evidence/",
     "^\\.claude/mods/",
     "^\\.claude/claude-autoclear\\.json$"
   ],

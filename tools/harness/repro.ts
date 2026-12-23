@@ -23,7 +23,7 @@ import { recloudFree } from './recloud-free.ts';
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { logMatchAnswer, mustMatchFail, mustMatchOnPoll, mustMatchRetry, valueWindowStep, verdictFail } from './fixes-require.ts';
-import { armWait, classifyRefusal, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
+import { armWait, classifyRefusal, hollowTag, ignoredKeys, showKeys as show, MENU_LOCKED, MODAL_MAX_S, menuDrop, modalStuck, progressBad, progressSignal, progressStuck, sameStuck, softGate, loadNotSent, softVerdict, untilAll, untilMenuSettled, untilUnlocked } from './repro-loop.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { deleteScratch, keepSave, stageSave } from './scratch-files.ts';
 import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
@@ -89,6 +89,7 @@ if (cmd === 'run-many') {
     expect: 'every repro passes' };
 } else r = LIB.find(x => x.id === id);
 if ((cmd !== 'run' && cmd !== 'run-many') || !r) { console.error('usage: repro.ts list | run <id> | run-many <id,id,...> [--no-load] [--set ...]'); process.exit(2); }
+// check for the mutants (no self-check of its own; the wiring checks live there): --check "node tools/harness/repro-loop.ts && node tools/selftest/reprostep/run.ts"
 // mutant: ["an ignored step key runs", "if (ignored.length)", "if (false)"]
 const ignored = ignoredKeys(r, 'repro'); // a key this runner passes over makes a hollow PASS
 if (ignored.length) { console.error(`FAIL: repro ${r.id}: keys repro.ts ignores: ${ignored.join('; ')}`); process.exit(2); }
@@ -134,7 +135,7 @@ function sweepDeps(a: any): Partial<SweepDeps> {
         for (;;) {
           const x = await ag(u.cmd, u.args ?? {}, u.timeoutS);
           if (x?.ok && untilAll(u.all, base, p => get(x.result, p))) break;
-          if (Date.now() - t0 > (u.maxS ?? 300) * 1000) return `${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until not met in ${u.maxS ?? 300} s`;
+          if (Date.now() - t0 > (u.maxS ?? 300) * 1000) return `${hollowTag(u)}${s.cmd} until not met in ${u.maxS ?? 300} s`;
           await sleep((u.everyS ?? 5) * 1000);
         }
       }
@@ -335,7 +336,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
 // mutant: ["the signal not polled", "await signal!(), Date.now(), pr)", "{ ok: true, value: 0 }, Date.now(), pr)"]
 // mutant: ["a silent game counts as answering", "progressStuck(seenPr, { ok: last?.ok,", "progressStuck(seenPr, { ok: true,"]
 // mutant: ["a soft stuck wait reads as met", "${still}`)) { met = false;", "${still}`)) { met = true;"]
-// mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ?", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${false ?"]
+// mutant: ["hollow text dropped from a stuck wait", "if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "if (still && await bad(s, stepNo, `${stamp()} FAIL: "]
 // mutant: ["sameMaxS runs on through silence", "if (!last?.ok) seenSame.since = undefined;", ""]
 // mutant: ["native_log signal reads another file", "{ ag, log: join(BIN, 'ts3native.log')", "{ ag, log: join(BIN, 'other.log')"]
 // mutant: ["missing save is loaded","if (gone) await fail(","if (false) await fail("]
@@ -384,12 +385,13 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
       // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
       const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
-      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
       if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's, as for progress
-      // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS
+      // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS; a hollow until says so here too (hollowTag)
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
       // mutant: ["sameMaxS ignored", "if (same && await bad(", "if (false && await bad("]
-      if (same && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
+      // mutant: ["sameMaxS stop drops the hollow text", "if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "if (same && await bad(s, stepNo, `${stamp()} FAIL: "]
+      if (same && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${same}`)) { met = false; break; }
       // "retryOn": {"path","matches","maxS"}: a failOn answer whose text at path matches is a transient refusal (P1 page-out of a lot a Sim is routing near): re-send the step every everyS until maxS, then FAIL as before; without failOn the text match alone retries (recloud: a final refusal "in use" re-begins the re-cloud)
       const ro = u.retryOn, rt = ro && (!u.failOn || get(last?.result, u.failOn)) ? String(get(last.result, ro.path) ?? '') : '';
       if (ro && rt && new RegExp(ro.matches).test(rt) && Date.now() - t0 <= (ro.maxS ?? 60) * 1000) {
@@ -400,7 +402,8 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
         continue;
       }
       if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${u.hollow ? `hollow repro: ${u.hollow}; ` : ''}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      // mutant: ["maxS stop drops the hollow text", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: "]
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);

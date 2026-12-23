@@ -926,7 +926,7 @@ namespace Ts3Fixes
             sHkTarget = Patch(typeof(Sims3.Gameplay.Opportunities.OpportunityManager), "GetTargetForEvent", sRhTargetForEventArgs, typeof(RhHhOppMgrHook), "TargetHook", "TargetOrig");
             sHkCompletion = Patch(typeof(Sims3.Gameplay.Opportunities.OpportunityManager), "GetCompletionEventTarget", null, typeof(RhHhOppMgrHook), "DoneHook", "DoneOrig");
             Type t = RhHhType("Sims3.Gameplay.Objects.RabbitHoles.Restaurant, Sims3GameplayObjects");
-            sHkCost = t != null && Patch(t, "GetCostForSim", new Type[] { typeof(Sim), typeof(int) }, typeof(RhHhCostHook), "CostHook", "CostOrig");
+            sHkCost = sFodCostOwn || t != null && Patch(t, "GetCostForSim", new Type[] { typeof(Sim), typeof(int) }, typeof(RhHhCostHook), "CostHook", "CostOrig");  // ApplyFood (Apply, earlier) may hold the swap: a second one would call itself
             sHkHoliday = Patch(typeof(Career), "CheckForHolidayBonus", Type.EmptyTypes, typeof(RhHhCareerHook), "HolidayHook", "HolidayOrig");
             sHkLeave = Patch(typeof(Career), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, typeof(RhHhCareerHook), "LeaveHook", "LeaveOrig");
             sHkLeaveSchool = Patch(typeof(School), "LeaveJobNow", new Type[] { typeof(Career.LeaveJobReason) }, typeof(RhHhSchoolLeaveHook), "LeaveHook", "LeaveOrig");
@@ -1028,7 +1028,9 @@ namespace Ts3Fixes
             public int CostHook(Sim sim, int normalCost)
             {
                 List<RhHhLent> l = RhHhLend(RhHhDesc(sim), "restaurant cost");
-                try { return CostOrig(sim, normalCost); } finally { RhHhUnlend(l); }
+                int ea = 0;
+                try { ea = CostOrig(sim, normalCost); } finally { RhHhUnlend(l); }
+                try { return FodCulinaryCost(sim, normalCost, ea); } catch (Exception) { sFodErrors++; return ea; }  // docs/2044 culinarydiscount (FoodFix.cs swaps this hook when this file does not)
             }
             public int CostOrig(Sim sim, int normalCost) { return 0; }
         }

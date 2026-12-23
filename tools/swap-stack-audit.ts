@@ -297,6 +297,16 @@ export function oneSwap(patches: Patch[], methods: string[] = kOneSwap): string[
   });
 }
 
+// Restaurant.GetCostForSim is swapped by whichever of ApplyFood / ApplyCloudedRabbitHoleHousehold runs first. Both use RhHhCostHook, so each
+// Patch call must be skipped when the other holds the swap (dupPatches cannot see the pair: one target is a local variable). Without the
+// guard the second swap is refused at run time and sHkCost turns false while the hook is in.
+export function costGuard(files: Record<string, string>): string[] {
+  const calls = Object.entries(files).flatMap(([f, raw]) => raw.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, '')).filter((l) => /Patch\(.*"GetCostForSim"/.test(l)).map((l) => [f, l]));
+  const want: [string, RegExp][] = [['CloudedRabbitHoleHousehold.cs', /sHkCost = sFodCostOwn \|\|/], ['FoodFix.cs', /if \(!sHkCost\) sFodCostOwn = Patch\(/]];
+  return [...calls.filter(([f, l]) => !want.some(([w, re]) => w === f && re.test(l))).map(([f]) => `${f}: GetCostForSim is swapped without the sHkCost / sFodCostOwn guard (a second swap of RhHhCostHook)`),
+    ...want.filter(([w]) => calls.filter(([f]) => f === w).length !== 1).map(([w]) => `${w}: expected exactly one GetCostForSim Patch call`)];
+}
+
 // An Apply method called from more than one place must return early on a second call (`if (sX...) return;` near its top) or
 // carry `// reapply-safe: <why>`: a second run swaps its hooks again (2026-11-18 load stall). Calls through `Fixes.` count.
 export function reapplyUnguarded(files: Record<string, string>): string[] {
@@ -336,7 +346,7 @@ function csFiles(dir: string): string[] {
 
 function runGate(): number {
   const fixes = Object.fromEntries(readdirSync(SRC).filter((f) => f.endsWith('.cs')).map((f) => [f, readFileSync(join(SRC, f), 'utf8')]));
-  const bad = [...gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8'))), ...dupApplies(fixes['Fixes.cs']), ...dupPatches(sourcePatches(SRC)), ...oneSwap(sourcePatches(SRC)), ...reapplyUnguarded(fixes),
+  const bad = [...gate(sourcePatches(SRC), parseCsv(readFileSync(CSV, 'utf8'))), ...dupApplies(fixes['Fixes.cs']), ...dupPatches(sourcePatches(SRC)), ...oneSwap(sourcePatches(SRC)), ...costGuard(fixes), ...reapplyUnguarded(fixes),
     ...Object.entries(fixes).filter(([f]) => f !== 'DelegateBind.cs').flatMap(([f, t]) => rawDelegates(t, f, false)),
     ...csFiles(AGENT_SRC).flatMap((f) => rawDelegates(readFileSync(f, 'utf8'), f.slice(AGENT_SRC.length + 1), true))];
   for (const b of bad) console.log(`FAIL ${b}`);
@@ -369,6 +379,12 @@ function selfCheck(): void {
   assert.deepEqual(dupPatches(aba.slice(0, 2)), []);                     // A,B stacked is fine
   const gw = parsePatches('Patch(typeof(Sims3.Gameplay.Objects.Island.Houseboat), "SetPortGangway", typeof(A), "H", "O");\nPatch(typeof(Houseboat), "SetPortGangway", typeof(B), "H", "O");', 'X.cs');
   assert.deepEqual(oneSwap(gw.slice(0, 1)), []);                         // one swap, full type name
+  const rh = 'sHkCost = sFodCostOwn || t != null && Patch(t, "GetCostForSim", a, typeof(RhHhCostHook), "CostHook", "CostOrig");', fo = 'if (!sHkCost) sFodCostOwn = Patch(typeof(Restaurant), "GetCostForSim", a, typeof(RhHhCostHook), "CostHook", "CostOrig");';
+  const cost = (r: string, d: string) => costGuard({ 'CloudedRabbitHoleHousehold.cs': r, 'FoodFix.cs': d });
+  assert.deepEqual(cost(rh, fo), []);
+  assert.equal(cost(rh.replace('sFodCostOwn || ', ''), fo).length, 1, 'rabbit-hole side without its guard');
+  assert.equal(cost(rh, fo.replace('if (!sHkCost) ', '')).length, 1, 'food side without its guard');
+  assert.equal(cost('', fo).length, 1, 'a moved call is reported, not passed');
   assert.match(oneSwap(gw)[0], /^Houseboat\.SetPortGangway has 2 swaps/);  // the 1208z double hook
   assert.match(oneSwap([])[0], /has 0 swaps/);                           // dropped by a merge
   const callers = { 'A.cs': 'static void ApplyX() {\n  Patch(x);\n}\nvoid R() { ApplyX(); }', 'B.cs': 'void Q() { Fixes.ApplyX(); }' };
@@ -417,6 +433,7 @@ else if (process.argv.includes('--recompute')) process.exit(await recompute(proc
 else process.exit(runGate());
 // mutant: ["Apply called twice passes",".filter(([, c]) => c > 1).map(([k, c]) => `${k} is called",".filter(([, c]) => c > 2).map(([k, c]) => `${k} is called"]
 // mutant: ["same swap twice passes",".filter(([, f]) => f.length > 1).map(([k, f]) => `${k} is patched",".filter(([, f]) => f.length > 2).map(([k, f]) => `${k} is patched"]
+// mutant: ["unguarded cost swap passes","w === f && re.test(l)","w === f"]
 // mutant: ["second call without a guard passes","f.length > 1 && body.has(k) &&","f.length > 2 && body.has(k) &&"]
 // mutant: ["swap without a stub passes","if (!p.stub && !kNoStub.has(p.hook)) bad.push(","if (false) bad.push("]
 // mutant: ["stale row passes","for (const r of rows) if (!now.has(key(r))) bad.push(","for (const r of rows) if (false) bad.push("]

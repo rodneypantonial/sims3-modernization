@@ -90,6 +90,23 @@ static class NpcStallEndTest
         Check(D(true, 5, catchDef, false, false, true) == Wait, "household between 3 and 12 h: nothing counted");
         Check(D(true, 20, catchDef, false, false, true) == NpcStallEndCore.kTried, "household second time: no retry");
         Check(D(true, 20, kept[0][0], false, false, false) == NpcStallEndCore.kSkipKind, "household allowed kind: skipped");
+        // linked partner (EA copies the exit reason to it): an NPC stalled 20 h with an ordered household partner is kept, with an NPC partner cut, with an unreadable link kept
+        {
+            Func<bool, bool, int, bool, int> L = (selfHh, selfOrd, link, linkOrd) =>
+            {
+                bool hh = selfHh, o = selfOrd;
+                NpcStallEndCore.WithLink(link, linkOrd, ref hh, ref o);
+                return NpcStallEndCore.Decide(hh, o, 20, 3, null, false, false, false);
+            };
+            Check(L(false, false, NpcStallEndCore.kLinkPlayer, true) == NpcStallEndCore.kExempt, "NPC with ordered household partner: kept");
+            Check(L(false, true, NpcStallEndCore.kLinkPlayer, false) == End, "NPC with autonomous household partner: ends (NPC's own order is not the player's)");
+            Check(L(false, false, NpcStallEndCore.kLinkNpc, true) == End, "NPC with NPC partner: still cut");
+            Check(L(false, true, NpcStallEndCore.kLinkNone, false) == End, "NPC without link: still cut");
+            Check(L(false, false, NpcStallEndCore.kLinkUnreadable, false) == NpcStallEndCore.kExempt, "NPC with unreadable link: kept");
+            Check(L(true, true, NpcStallEndCore.kLinkPlayer, false) == NpcStallEndCore.kExempt, "household own order with household partner: kept");
+            Check(L(true, false, NpcStallEndCore.kLinkPlayer, true) == NpcStallEndCore.kExempt, "household partner's order keeps a household Sim's autonomous half");
+            Check(L(false, false, NpcStallEndCore.kLinkPlayer, true) != End && NpcStallEndCore.Decide(true, false, 5, 3, null, false, false, false) == Wait, "household partner: 12 h limit, not 3 h");
+        }
         // busy (routing, rabbit hole, parented, role, baby or toddler) and outfit waits are left alone
         Check(D(false, 20, catchDef, true, false, false) == NpcStallEndCore.kSkipKind, "mid-route or busy: skipped");
         Check(D(false, 20, catchDef, false, true, false) == NpcStallEndCore.kSkipOutfit, "outfit wait: left to outfitwaitend");

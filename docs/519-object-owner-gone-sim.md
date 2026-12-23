@@ -74,7 +74,7 @@ Pre-mortem: the save scan walks every object once (its time is in the `heldrefs:
 
 Static review: the delta-verify counts (`OwnerGone`, `DdGoneRefs`) leave held Sims out, `HeldDads` notes the index after a write.
 
-## 6. `seasonsdeadsim` is on (2026-12-13)
+## 6. `seasonsdeadsim` (on 2026-12-13, off again 2026-12-22: no game run proves it)
 
 Read in code: EA makes a new `Motives` for each body, and that registers its own listener, so a listener of a removed body is never needed. One fault fixed: a Sim that still has its object but is not its description's Sim at that moment lost its live listener; household, selected and unknown-scope Sims now keep it.
 

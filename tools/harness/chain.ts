@@ -175,7 +175,7 @@ function realDeps(name: string): Deps {
     attend: (chain, queue, kind, why) => { try { addAttention(chain, queue, kind, why); } catch { /* attention is a hint, never stops a chain */ } },
     triage: q => triageHook(q),
     repinNext: q => pendingNext(QUEUE_DIR, q.cwd, q.queue),
-    preflight: q => { try { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); return failed(rows) ? preflightReport(rows).filter(l => /^s+FAIL/.test(l)).map(l => l.trim()).join(' | ') : ''; } catch (e) { return `preflight error: ${e}`; } },
+    preflight: q => { try { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); return preflightFails(rows); } catch (e) { return `preflight error: ${e}`; } },
     // player baseline (docs/handoff/player-baseline-1205.md): this checkout's guard around every queue, whatever the worktree's queue.ts;
     // the queue's own guard is off (TS3_PLAYER_GUARD=0). A refused start (a killed run's record not restorable) = exit 4, queue not run
     runQueue: (q, onPid) => new Promise(res => {
@@ -220,6 +220,9 @@ export function triageHook(q: Q, run = (args: string[]) => spawnSync(process.exe
   finally { if (keep === undefined) delete process.env.TS3_REPO; else process.env.TS3_REPO = keep; }
 }
 
+// the FAIL rows of a preflight report as one line ('' = no FAIL): the lines are indented, `  FAIL <what>`
+export const preflightFails = (rows: Parameters<typeof preflightReport>[0]): string => (failed(rows) ? preflightReport(rows).filter(l => /^\s+FAIL/.test(l)).map(l => l.trim()).join(' | ') : '');
+
 // No console windows: the windowsHide lint and the preload that hides every child of a detached tree live in hide-spawns.ts.
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -231,6 +234,8 @@ if (cmd === '--self-test') {
   assert.deepEqual(parseSpec('C:\\r\\q\\a.json', 'C:\\r'), { cwd: 'C:\\r', queue: 'C:\\r\\q\\a.json' });
   assert.deepEqual(parseSpec('.claude/worktrees/w:q/a.json', '/r'), { cwd: resolve('/r', '.claude/worktrees/w'), queue: 'q/a.json' });
   assert.throws(() => parseSpec('/x/wt:q/a.txt', '/r'), /\.json/); assert.throws(() => parseSpec('nope', '/r'), /expected/);
+  { const row = (level: 'OK' | 'FAIL', what: string) => ({ job: 'j', level, what }) as any; // a lost backslash in the filter (/^\s+FAIL/) made a preflight FAIL read as clean
+    assert.equal(preflightFails([row('OK', 'a'), row('FAIL', 'stale regex')]), 'FAIL stale regex'); assert.equal(preflightFails([row('OK', 'a')]), ''); }
   assert.deepEqual(splitFlags('a/b.json'), { base: 'a/b.json', flags: [] });
   assert.deepEqual(splitFlags('/wt:q/a.json?--only=a,b&--from=x&--no-smoke'), { base: '/wt:q/a.json', flags: ['--only', 'a,b', '--from', 'x', '--no-smoke'] });
   assert.throws(() => splitFlags('q.json?--dry-run'), /not allowed/); assert.throws(() => splitFlags('q.json?--only='), /empty/);

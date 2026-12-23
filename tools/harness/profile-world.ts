@@ -82,6 +82,7 @@ import { loadWorldLive } from './live-wait.ts';
 import { checkRequire, checkRequireDelta, missingAtStart, mustMatchFail, mustMatchRetry, verdictFail, nativeWindowStep, numericFields, parseRequire, stepTally, valueWindowStep } from './fixes-require.ts';
 import { checkHitchTasks, parseHitchTasks } from './hitch-tasks.ts';
 import { checkTag, parseRule } from './frame-lead.ts';
+import { fillStep, keepVars } from './walk-target.ts';
 import { HOLLOW, ignoredKeys, stepFailText, isSetup, showKeys, runLoop, runSteps, stopLine, untilUnlocked, withRule } from './repro-loop.ts';
 import { loadStory } from './story-fuzzer.ts';
 import { parseRows, summarize as fixedWorkSummary } from './fixedwork-report.ts';
@@ -90,6 +91,7 @@ import { addArmColumns } from './arm-ms.ts';
 import { leadInCut, sliceFrames } from './session-reuse.ts';
 import { reproSave } from './repro-save.ts';
 import { missingSave, startSave } from './save-written.ts';
+import { fireWatch } from './fire-watch.ts';
 import { focusGame, giveFocusBack } from './focus-game.ts';
 import { mayBeStuck } from './stuck-rule.ts';
 import { captureHang, clockStep, devicePauseStep, hangDir, stuckRunning, watchGame } from './game-alive.ts';
@@ -543,11 +545,13 @@ const reproFail = async (why: string) => {
 // mutant: ["value steps use the native marks", "ag }, valueMarks)", "ag }, nativeMarks)"]
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const nativeMarks = new Map<string, any>(); // native_mark / native_check windows (fixes-require.ts nativeWindowStep)
+const keptVars: Record<string, string> = {}; // step "keep" {name: path} -> a later step's {{name}} (walk-target.ts, as repro.ts)
 // Repro GIF windows (docs: ts3-repro-gif skill; Rodney 2026-11-07: record only the action, a frame a second, a plain label):
 //   gif_begin {name, label, everySec? = 1}   starts frames through the probe's screenshot command (no window focus)
 //   gif_label {name, label}                  changes the label of the following frames
 //   gif_end {name, status?: <agent cmd answering {text}>, tailS? = 5}   the status sentence joins the label for tailS more seconds, then the GIF is stitched
 // the GIF lands at <profile tag>-<name>.gif (probe-out/profile/); fail-soft like recordGif
+// public strip (tools/public-strip.json) removes this block up to its `};` only when reproSeq/reproStep follows it directly: declare nothing in between
 const gifWins = new Map<string, { rec: ReturnType<typeof startRecorder>; label: string }>();
 const gifCount = new Map<string, number>();  // one file per window: <tag>-<name>-<n>.gif
 // '{arm}' in a label: the loop arm of the step note ("... on #3": the player's switches, off: vanilla-like)
@@ -590,6 +594,7 @@ const reproStep = async (s: any) => {
   const call = () => s.cmd === 'native_set' ? nativeSet(s.args)
     : s.cmd === 'native_mark' || s.cmd === 'native_check' ? nativeWindowStep(s, () => get('native'), nativeMarks)
     : s.cmd === 'value_mark' || s.cmd === 'value_check' ? valueWindowStep(s, { log: () => readFileSync(NLOG, 'latin1'), ag }, valueMarks)
+    : s.cmd === 'fire_watch' ? fireWatch(s.args, { ag, sleep, now: Date.now }) // docs/1055: one round's per-Sim watch (fire-watch.ts)
     : s.cmd === 'gif_begin' || s.cmd === 'gif_label' || s.cmd === 'gif_end' ? gifStep(s)
     // spawn_sims builds N Sims in one sim-thread call: 3-6 s at count 10, 8.1 s under load (bp-hhtoo-off 2026-11-16), past the 8 s default
     : ag(s.cmd, s.args, s.timeoutS ? s.timeoutS * 1000 : s.cmd === 'spawn_sims' ? 30000 : undefined);
@@ -616,6 +621,7 @@ const reproStep = async (s: any) => {
   // fail fast, as repro.ts: a failed setup step means the rest of the run measures nothing (2026-10-19 bp-ab-wildflowertask
   // ended PASS after wildflower_drain failed); "optional": true steps may fail. The queue closes the game after the job.
   if (!r.ok && !s.optional) await reproFail(stepFailText(s.cmd, r.error));
+  if (s.keep && r.ok) try { console.log(`${stamp()}   kept ${keepVars(s.keep, r.result, keptVars)}`); } catch (e: any) { await reproFail(`hollow repro: ${e.message} (step ${s.cmd}: the value to compare against was not there)`); }
   const mm = mmr.fail; // "mustMatch": the answer must show the case happened (an "N/A" answer is not a PASS)
   if (mm) await reproFail(mm);
   // mutant: ["expected verdict not tested", "if (vf) await reproFail(vf);", ""]
@@ -628,7 +634,7 @@ const reproStep = async (s: any) => {
 const reproRun = (async () => {
   // fixed waitS or adaptive waitUntil, then until; every wait ends at the window end, then the steps stop at the first until /
   // waitUntil (repro-loop.ts runSteps)
-  const ran = await runSteps(reproSteps, { ag, step: reproStep, sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
+  const ran = await runSteps(reproSteps, { ag, step: reproStep, fill: s0 => fillStep(s0, keptVars), sleep, now: Date.now, halted: () => stopped || Date.now() >= at(secs), log: l => console.log(`${stamp()} ${l}`) })
     .catch(async (e: Error) => { await reproFail(HOLLOW.test(e.message) ? e.message : `repro ${e.message}`); return -1; });
   pauseBySpeed = false; // a pause the steps left behind is no longer declared: the rest of the window must play
   if (story) await story.run({ ag, sleep, halted: () => stopped || Date.now() >= at(secs), pre }).catch(e => reproFail(e.message)); // household creation failed: stop the job

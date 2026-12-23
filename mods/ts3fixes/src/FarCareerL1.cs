@@ -41,6 +41,7 @@ namespace Ts3Fixes
         static FieldInfo sL1DemH, sL1DemI, sL1Pool, sL1AmTimers, sL1TimerCb;
         static FieldInfo[] sL1Gd;
         static MethodInfo sL1AddDem, sL1TwoHour, sL1GoToWorkH;
+        delegate void L1HandlerFn();
         static MethodInfo[] sL1GdM;
         static FieldInfo sL1GStart, sL1GLen, sL1GDays;
         static int sL1Ref;   // 0 not tried, 1 ok, -1 failed
@@ -151,7 +152,8 @@ namespace Ts3Fixes
                 if (L1On() && !GameUtils.IsOnVacation() && L1.GoToWorkDue(FcNowH(), c.StartTime, (int)c.DaysOfWeekToWork & 0x7F, sim, c.IsAtWork))
                 {
                     L1RemoveByCallback(c, sL1GoToWorkH.Name);
-                    sL1TwoHour.Invoke(c, null);   // EA's virtual handler: holiday day off, ProSports game day, carpool, else CreateGoToWorkHandle
+                    // a delegate on the job's own override, not MethodInfo.Invoke: seasonfix1214 swaps School's (EaFixes.cs PrefRemoveFn)
+                    ((L1HandlerFn)Bind(typeof(L1HandlerFn), c, BodyOn(c.GetType(), sL1TwoHour)))();   // EA's virtual handler: holiday day off, ProSports game day, carpool, else CreateGoToWorkHandle
                     L1Count(L1GoToWork, 1); done += " gotowork";
                 }
                 string line = "l1 rearm sim=" + d.FullName + " kinds=" + L1.MaskName(m) + " did=" + (done.Length == 0 ? "none" : done.Substring(1).Replace(' ', '+'));

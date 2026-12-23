@@ -82,7 +82,7 @@ function shape(): [string, boolean][] {
     ['carpool through EA public RemoveCarpool / ScheduleCarpool', /c\.RemoveCarpool\(\);/.test(g) && /c\.ScheduleCarpool\(false\);/.test(g)],
     ['demotion: remove old handle, then EA AddDemotionAlarm', /RemoveAlarm\(\(AlarmHandle\)sL1DemH\.GetValue\(c\)\);\s*sL1AddDem\.Invoke\(c, null\)/.test(g)],
     ['game days: old handles removed first, AlwaysPersisted like EA', /static void L1ArmGameDays[^]{0,200}g\.RemoveAlarm\(/.test(g) && /AlarmType\.AlwaysPersisted, ps\.OwnerDescription/.test(g)],
-    ['go-to-work: old one-shot removed, then EA two-hours-before handler', /L1RemoveByCallback\(c, sL1GoToWorkH\.Name\);\s*sL1TwoHour\.Invoke\(c, null\);/.test(g)],
+    ['go-to-work: old one-shot removed, then EA two-hours-before handler', /L1RemoveByCallback\(c, sL1GoToWorkH\.Name\);\s*(?:\/\/[^\n]*\s*)?\(\(L1HandlerFn\)Bind\(typeof\(L1HandlerFn\), c, BodyOn\(c\.GetType\(\), sL1TwoHour\)\)\)\(\);/.test(g)],
     ['five game-day handles and handlers', /"mGameDayEarlyWarningBeforeStartHandle", "mGameDayHourBeforeStartHandle", "mGameDayEndHandle", "mGameDayStartHandle", "mGameDayHourAfterStartHandle"/.test(g)
       && /sL1Gd\[2\]/.test(g)],
     ['demotion: saved left at detach, re-armed cut to what is left', /sFcL1Dem\[id\] = new double\[\] \{ AlarmManager\.Global\.GetTimeLeft\(/.test(g) && /sL1AddDem\.Invoke\(c, null\);[^]{0,300}SetNewAlarmTime\([^]{0,80}L1\.DemotionLeftH\(dem0\[0\], dem0\[1\], FcNowH\(\)\)/.test(g) && /FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);|static void FcL1Reset\(\) \{ sFcL1\.Clear\(\); sFcL1Dem\.Clear\(\);/.test(g)],

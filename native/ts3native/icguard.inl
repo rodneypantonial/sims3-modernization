@@ -1,5 +1,5 @@
 // docs/67 §51 (EIP 0, rc1219m sv-mbx-guid): Mono stores an icall it cannot resolve as address 0 and the first call jumps there
-// (no MissingMethodException on the interpreter path, docs/51 I-1040-2). ts3native registered the 39 Ts3Fixes.AutShadowNative
+// (no MissingMethodException on the interpreter path, docs/51 I-1040-5). ts3native registered the 39 Ts3Fixes.AutShadowNative
 // icalls only from AsSimEnter, which exists only with [AutShadow] Enabled=1 and [MonoThread]'s Simulate slot stub, so with
 // Enabled=0 any unguarded ts3fixes call of one jumped to 0. IcGuardRegister() registers an inert stub (returns 0 / false / null)
 // for every AutShadowNative name whenever the real registration will not happen. Same pattern as clouded-stubs.inl.
