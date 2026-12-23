@@ -1310,6 +1310,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kRepoArriveSettleHh = true;   // repoarrivesettlehh (default ON; the in-game check did not record whether the household was the played one): repoarrivesettle for the active household too (with repoarrivesettle)
         [Tunable] public static bool kCarpoolReset = false;  // carpoolreset (docs/2040, default OFF: no in-game run yet): a maid whose finish alarm runs keeps it when a second maid arrives (EA arms a new one and leaves the old one live)
         [Tunable] public static bool kMaidBonehildaQuit = false;  // maidbonehildaquit (docs/2040, default OFF: no in-game run yet): a maid who quits over Bonehilda gets EA's FireSim hand-off (preferred maid entry, FakeMetaAutonomy ownership)
+        [Tunable] public static bool kChessStage = false;      // off by default (2026-12-03): an autonomous chess game starts its 3-hour timed stage, which EA sets up and never starts, so EA's own StageComplete end comes (ChessStage.cs)
         [Tunable] public static bool kPetHarvestVfx = true;    // petharvestvfx (B13 §17, docs/593 H1): a pet eating from a harvest plant stops its eating effect
         [Tunable] public static bool kSuatGradeBonus = true;    // suatgradebonus (docs/587 EP1 §2): SUAT grade bonus indexed best-first on both paths (GPA order inverted, school A skipped)
         [Tunable] public static bool kCatToyPickerRel = true;    // cattoypickerrel (docs/587 EP1 §17): cat wall dancer Play With lists Sims with no relationship at the shipped -10 threshold
