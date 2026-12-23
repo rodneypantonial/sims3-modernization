@@ -16,7 +16,8 @@ namespace Ts3Fixes
     // then ends as it does for a Sim with no deferred age-up: the outfit key is unchanged, the age is unchanged, and
     // Instantiate goes on with the current outfit. The deferred flag is cleared (docs/205 §1.5): the aging day tick starts the
     // regular age-up, and a flag left on would age the Sim a second time. All scopes (docs/1024 §4).
-    // Other exceptions pass. [2037] seen (also with the switch off), [2038] caught.
+    // Other exceptions pass. [2037] seen (also with the switch off), [2038] caught. [9845] deferred age-up reached
+    // PreInstantiateSim, [9846]/[9847] flag cleared, household/selected/unknown scope or NPC.
     public static partial class Fixes
     {
         static readonly FieldInfo sAuTask = typeof(AgingState).GetField("SimBuilderTask", kInstAll);
@@ -29,40 +30,13 @@ namespace Ts3Fixes
         {
             public void PreHook(ref ResourceKey outfitKey)
             {
-                CASAgeGenderFlags lsfAge = LsfAgeBefore((AgingState)(object)this);  // npcageoccult (LifeStageFix.cs, docs/2037): None unless it may act
+                AgingState st = (AgingState)(object)this;
+                if (sAuDeferred != null && (bool)sAuDeferred.GetValue(st)) PatchCounters()[AgeUpAbortCore.kAbortSlots]++;
+                SimDescription before = sAuDesc != null ? sAuDesc.GetValue(st) as SimDescription : null;
+                string age = before != null ? before.Age.ToString() : "?";
                 try { PreOrig(ref outfitKey); }
                 catch (Exception e)
                 {
-                    AgingState st = (AgingState)(object)this;
-                    if (sAuTask == null || sAuDeferred == null) throw; // field not found: EA's exception goes on unchanged
-                    bool taskNull = sAuTask.GetValue(st) == null, deferred = (bool)sAuDeferred.GetValue(st), on = ShortcutOn("ageupabort");
-                    int d = AgeUpAbortCore.Decide(e, taskNull, deferred, on);
-                    SimDescription sd = sAuDesc != null ? sAuDesc.GetValue(st) as SimDescription : null;
-                    if (d != AgeUpAbortCore.kPass) PatchCounters()[2037]++;
-                    if (d != AgeUpAbortCore.kCaught)
-                    {
-                        // Diagnostic (bug-diag lifecycle, docs/512 §5): deferred already cleared with the task null = a second
-                        // instantiation of the same Sim waited on the same build and finished the age-up first; rethrown on purpose.
-                        if (sAuPassLines++ < 5) ShortcutLog("ageupabort rethrow: " + (sd != null ? sd.FullName : "a Sim") + ", " + e.GetType().Name
-                            + ", task null " + taskNull + ", deferred " + deferred + ", switch " + on + ", decision " + d + ", created " + (sd != null && sd.CreatedSim != null)
-                            + ", scope " + (sd == null ? "unknown" : sd.Household == null ? "no household" : sd.Household == Household.ActiveHousehold ? "household" : "townie"));
-                        // the #553 case (another instantiation finished this age-up): AgeUpDupInst.cs answers it in Instantiate
-                        if (e is NullReferenceException && taskNull && !deferred) sAuDupDesc = sd;
-                        throw;
-                    }
-                    PatchCounters()[2038]++;
-                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, age-up still deferred");
-                }
-                if (lsfAge != CASAgeGenderFlags.None) LsfAgeAfter((AgingState)(object)this, lsfAge, ref outfitKey);  // EA's AgeUp occult block, only when the age moved
-            }
-
-            // PreHook as released in v0.3.5, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md, docs/1032). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
-            public void PreHook_v035(ref ResourceKey outfitKey)
-            {
-                try { PreOrig(ref outfitKey); }
-                catch (Exception e)
-                {
-                    AgingState st = (AgingState)(object)this;
                     if (sAuTask == null || sAuDeferred == null) throw; // field not found: EA's exception goes on unchanged
                     bool taskNull = sAuTask.GetValue(st) == null, deferred = (bool)sAuDeferred.GetValue(st), on = ShortcutOn("ageupabort");
                     int d = AgeUpAbortCore.Decide(e, taskNull, deferred, on);
@@ -83,7 +57,10 @@ namespace Ts3Fixes
                     // saved age data, household/selected/unknown scope included: Rodney approved 2026-12-23 (docs/1024 §4)
                     bool cleared = AgeUpAbortCore.ClearDeferred(d);
                     if (cleared) sAuDeferred.SetValue(st, false);
-                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, " + (cleared ? "the regular age-up follows" : "age-up still deferred"));
+                    bool player = IsPlayerDesc(sd);
+                    if (cleared) PatchCounters()[AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kAbortSlots, player)]++;
+                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, " + (cleared ? "the regular age-up follows" : "age-up still deferred")
+                        + "; fault second age-up, age " + age + " -> " + (sd != null ? sd.Age.ToString() : "?") + ", " + (player ? "household" : "NPC"));
                 }
             }
             public void PreOrig(ref ResourceKey outfitKey) { } // receives AgingState.PreInstantiateSim's original header

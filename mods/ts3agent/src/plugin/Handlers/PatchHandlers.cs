@@ -387,6 +387,7 @@ namespace Ts3Agent
             if (c.Length > 2044) { r["bookcarry_dropped"] = c[2043]; r["bookcarry_ended"] = c[2044]; } // BookCarry.cs, docs/515
             if (c.Length > 877) { r["bookhand_seen"] = c[876]; r["bookhand_fixed"] = c[877]; } // BookHand.cs, docs/251
             if (c.Length > 2038) { r["ageupabort_seen"] = c[2037]; r["ageupabort_caught"] = c[2038]; } // AgeUpAbort.cs, docs/512
+            if (c.Length > 9850) { r["ageupabort_ran"] = c[9845]; r["ageupabort_cleared_hh"] = c[9846]; r["ageupabort_cleared_npc"] = c[9847]; r["ageupkeepoutfits_ran"] = c[9848]; r["ageupkeepoutfits_dropped_hh"] = c[9849]; r["ageupkeepoutfits_dropped_npc"] = c[9850]; } // AgeUpAbortCore.cs, docs/205 1.5
             if (c.Length > 2045) r["deadrefsweep_dartboards"] = c[2045]; // DeadRefs.cs phase 9, docs/516
             if (c.Length > 2046) r["deadrefsweep_uselists"] = c[2046]; // DeadRefs.cs phase 10, docs/517
             if (c.Length > 2047) r["deadrefsweep_objectowners"] = c[2047]; // DeadRefs.cs phase 11, docs/519

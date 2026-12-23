@@ -17503,6 +17503,16 @@
       "what": "fishfeeder (fix/fishfeeder, docs/2129): picked by hand 2026-12-22 (no free contributor block); entry added at the v0.3.7 fold",
       "at": "2026-12-24T00:00:00.000Z",
       "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-9845",
+      "kind": "fixes",
+      "from": 9845,
+      "to": 9850,
+      "by": "ageuphh-1223",
+      "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
+      "at": "2026-12-23T11:07:44.627Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     }
   ]
 }

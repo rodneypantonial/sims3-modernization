@@ -148,6 +148,8 @@ namespace Ts3Fixes
 
         // ---- ageupkeepoutfits (#100) ----
 
+        static int sAkDropLines;
+
         public class AgeUpOutfitHook
         {
             public void SwapHook()
@@ -155,6 +157,7 @@ namespace Ts3Fixes
                 object task = this; // `this` is really a SimBuilderTask
                 if (ShortcutOn("ageupkeepoutfits") && sSbtFailed != null && sSbtNew != null)
                 {
+                    PatchCounters()[AgeUpAbortCore.kDropSlots]++;
                     bool failed = (bool)sSbtFailed.GetValue(task);
                     int made = 0;
                     System.Collections.IDictionary outfits = sSbtNew.GetValue(task) as System.Collections.IDictionary;
@@ -171,7 +174,10 @@ namespace Ts3Fixes
                         if (made > 0 && d != null && AgeUpAbortCore.DropPartial(failed, d.CreatedSim != null))
                         {
                             outfits.Clear();
-                            ShortcutLog("ageupkeepoutfits: " + d.FullName + ": " + made + " partial next-age outfit(s) dropped, age kept");
+                            bool player = IsPlayerDesc(d);
+                            PatchCounters()[AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kDropSlots, player)]++;
+                            if (sAkDropLines++ < 5) ShortcutLog("ageupkeepoutfits: " + d.FullName + ": " + made + " partial next-age outfit(s) dropped; fault next age with old outfits, age "
+                                + d.Age + " -> " + d.Age + ", " + (player ? "household" : "NPC"));
                         }
                         return;
                     }
