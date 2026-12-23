@@ -612,6 +612,7 @@ tools/selftest/travelfix1214/run.ts
 tools/selftest/buffgridtick/run.ts
 tools/selftest/bunkmakebed/run.ts PURE
 tools/selftest/frontroomonce/run.ts PURE
+tools/selftest/xpskillcap/run.ts PURE
 tools/selftest/invbuffsweep/run.ts PURE
 tools/selftest/socialjigclip/run.ts PURE
 tools/selftest/wishcontent/run.ts PURE
