@@ -367,3 +367,7 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# post/repick-1204 repick memo (docs/994): built, default off, not yet run in game:
+#   repickmemo repickmemohh rolerepush
+# post/repick-1204 firereplanmemo (docs/995): built, default off, not yet run in game:
+#   firereplanmemo firereplanmemohh

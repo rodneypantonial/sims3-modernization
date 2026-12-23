@@ -214,7 +214,10 @@ namespace Ts3Fixes
         }
         public class CcQueue : InteractionQueue
         {
-            public bool InsertHook(InteractionInstance entry, int index) { if (!CcOn()) return InsertOrig(entry, index); CcCount(14); uint t = CcT0(); try { return InsertOrig(entry, index); } finally { CcTime(14, t); } }
+            public bool InsertHook(InteractionInstance entry, int index) { if (RpmInsert(entry)) return false; /* repickmemo / rolerepush (RepickMemo.cs, docs/994) */ if (!CcOn()) return InsertOrig(entry, index); CcCount(14); uint t = CcT0(); try { return InsertOrig(entry, index); } finally { CcTime(14, t); } }
+
+            // InsertHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool InsertHook_v036(InteractionInstance entry, int index) { if (!CcOn()) return InsertOrig(entry, index); CcCount(14); uint t = CcT0(); try { return InsertOrig(entry, index); } finally { CcTime(14, t); } }
             public bool InsertOrig(InteractionInstance entry, int index) { return false; } // receives InteractionQueue.InsertInteraction's original header
         }
         public abstract class CcTv : TV
