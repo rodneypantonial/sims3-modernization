@@ -42,3 +42,38 @@ Results (build and script, no game load):
 3. Case 4: allow.txt reasons (Mt*Hooks "nothing under it yields"), checked against the call graph.
 4. Dropped frames are listed as a count only (`r.dropped`); v0.3.5 and v0.3.6 are treated the same. No decision taken.
 5. Run compile, hookbodies (both bases), waitinglocals, householdexempt, rhhousehold: none run on this branch yet.
+
+## Triage of the old-frame FAILs (2026-12-24; replaces "Next" items 1 and the two open cases above)
+
+Run: `node tools/old-frames.ts <base> --asm <assemblies>`. Before the fixes: v0.3.5 22 FAIL, v0.3.6 9. After: 17 and 6, all in the
+harmless rows below. "Sleep" is the call-graph witness for the released body (build and script only, no game load).
+
+### Dangerous, fixed (frame now dropped)
+| method | releases | difference | sleep witness |
+| --- | --- | --- | --- |
+| LsfGhostHook.GhostHook | 3.6 | resumed in BfxSingedHook.AddHook (other signature and body) | by call graph (see step 1) |
+| CcPlan | 3.5 | parameter Predicate<GameObject> is now GameObject, same checksum | CcGrace > Simulator::Sleep |
+| CcNextBlocker | 3.5 | same parameter change | unknown: delegate invoke |
+| CcNearDoors | 3.5 | same parameter change | unknown: delegate invoke |
+
+### Unclear, fixed (restart accepted)
+| method | releases | difference | sleep witness |
+| --- | --- | --- | --- |
+| CbAdvKeysLoad | 3.5, 3.6 | local #8 SpKeyRec is now CloudedSpecialCore.Rec<ObjectGuid> | unknown only: native call without a body |
+| MtHooks.WinHook | 3.5, 3.6 | released static WinHook(MapTagWin), head instance WinHook(); same opcodes. A resumed `finally` would also take sMtWin below 0 | MapTagWin::Update > ... > OutfitUtils::SetOutfit > Simulator::Sleep (conservative) |
+
+GhostHook: BfxSingedHook.AddHook passes an unused slot to BfxSingedWitnesses (4eb042bb to fdde26ef), so its own released frames
+drop too. The other five call the empty `Reframe(0)`. Built IL: no released or head method shares any of the six new checksums.
+hookbodies needs one new allow line, BfxSingedHook.AddHook.
+
+### Harmless (locals and stack under calls identical; only the named difference)
+| method | releases | difference and why it is safe | sleep witness |
+| --- | --- | --- | --- |
+| AgeUpSwapCheck, FarHubEnsure, LhEnsureTask, OutfitWaitCheck | 3.5, 3.6 | callee Simulator.GetProxy (IScriptProxy) is now GetTask (ITask): the result is only compared with null, neither call sleeps, no local or stack slot holds it | TimeTravelerSim chain or AddObject > AcquireDriver > Simulator::Sleep |
+| LiveMeta, DirectB14, DefCmpObj, FlipCheck, PickDueSims, EnvScopeOf | 3.5 | callee SafeUfWhy is now SafeUfWhyCut: same `int (Sim)`; the resumed body runs head's intended rule (docs/1024) | UfWhy > ... > Simulator::Sleep |
+| UfStuckDefer, UfSiteWhy, WpWhy, RouteBackoffHook.AsyncKindStart | 3.5 | callee UfWhy is now UfWhyCut: same `int (Sim)`, same reason | same chain |
+| FtaHook.BringHook | 3.5, 3.6 | FtaNoChaperone is now FieldTripAdultCore.NoChaperone, same body | Situation::Exit > ... > RequestState |
+| FtaHook.CarpoolHook | 3.5, 3.6 | FtaCarpool is now FieldTripAdultCore.Carpool, same body | unknown: stub without a Patch site |
+| SwFinish | 3.5 | lands in SyncWaitHook.SwFinish, the frozen copy: same signature, locals and callees | SwWho > ... > Simulator::Sleep |
+
+CloudedAdvKeysDrop: local types differ, but the call graph says nothing under it sleeps (class `no`), so it is never on a stack.
