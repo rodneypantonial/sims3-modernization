@@ -58,3 +58,6 @@ Release facts:
 
 Baselines at 5cfa4b7031 (before any edit), in %TEMP%: `wl-before.txt` (waitinglocals FAIL, expected), `hb036-before.txt` (hookbodies --base=v0.3.6: FAIL, 113 changed, many pre-existing). Default base: PASS, 3270 compared, 0 changed, 65 kept, 187 allowed.
 Run with `TS3_REF_DIR=<main>/game-copy/assemblies`; waitinglocals builds `build/selftest-waitinglocals/real/Ts3Fixes.dll`.
+
+### Extra item from the coordinator (not done, only after the fixes above)
+Leg 3 of `%TEMP%/waitinglocals-triage-1224.md` says 16 save/re-cloud findings and 3 Uf*_v035 are SAFE. Add allow lines to `tools/selftest/waitinglocals/waiting-hooks.txt` for exactly those 19, one separate commit. Reason for the 16: "save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)". For the 3: "resumed v0.3.5 frames only, line is null there". Commit body states the limit: the proof for the 16 assumes no other mod calls SaveGame from inside a Sim interaction or a Gameplay.OneShotFunction. A name that does not match leg 3 exactly: leave it out and report it.
