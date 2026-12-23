@@ -102,6 +102,7 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sFsg.K[FarGroupCore.Errors]++; return; }
             if (IsPlayerSim(s)) { sFsg.K[FarGroupCore.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
+            // mutant: ["a throw at a member leaves it hidden", "finally { if (!kept) ScnShow(s); }", "finally { }"]
             bool kept = false;
             try
             {
@@ -142,6 +143,8 @@ namespace Ts3Fixes
         }
 
         // the states and the roles or services no scene cast takes (ScnPick, FsgMay, YrdResident)
+        // mutant: ["a ghost cast", "d.IsDead || d.IsGhost ||", "d.IsDead ||"]
+        // mutant: ["an active role cast", "d.HasActiveRole || ", ""]
         static bool FsgOdd(SimDescription d) { return !d.IsValidDescription || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend; }
         static bool FsgRole(SimDescription d) { return d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null; }
 
@@ -209,6 +212,8 @@ namespace Ts3Fixes
         // ScnTake for a member F2 itself never casts: a child, teen or elder goes back as a removed resident, by the de-sim stub's own
         // steps (DsNote claim, DhScrub, UdKeepState, UdCarOff, EA's reset and fade-and-destroy, as UnloadDesim.cs UdFade without
         // its clouding counters); the desim return makes it at home out of view later. False: household, selected or unknown scope.
+        // mutant: ["a throw keeps the items", "UdUndo(s, \"farscenegroup take threw ", "DiagLine(\"farscenegroup take threw "]
+        // mutant: ["a teen an unload take holds", "|| UdPlayer(s) || !ScnMayTake(s, d)) return false;", "|| UdPlayer(s)) return false;"]
         static bool FsgTakeAway(Sim s, SimDescription d)
         {
             if (s == null || d == null || s.HasBeenDestroyed || IsPlayerSim(s) || IsPlayerDesc(d) || UdPlayer(s) || !ScnMayTake(s, d)) return false;

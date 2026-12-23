@@ -43,3 +43,10 @@ Head at analysis: `cd7496c020`. The agent hit its context limit before editing; 
 8. Open. `DsClaim` puts the Sim in `sDs`, which `DsBeforeSave` rebuilds (`UD.SaveMake` over `sDs.Keys`, `DsDecide`). Its only caller is `CloudedSaveBarrier.cs:269`: still to check that this hook is installed when the clouding switches are off. If not, a two-throw Sim is not rebuilt.
 
 Also to do: offline test rows with `// mutant:` markers (one per guard in 2, throw paths in 3 and 4), compile ts3fixes and ts3agent, targeted selftests (farview, farlease, farsceneyard, farschoolbus, farsimlive), check-log-paths.
+
+## Rule-review fixes: applied (2026-12-23)
+Findings 1-7 applied (commits after `68364d8928`), with text pins in `tools/selftest/farview/run.ts` and `// mutant:` markers. The text above ("analysed, NOT applied") is the plan they followed.
+- Extra to the plan: `FsgTakeAway` rethrows `ResetException` and calls `UdUndo` on any other throw.
+- Checks: ts3fixes package and ts3agent compile against the main checkout's `game-copy/assemblies` (refs-resolve-check skipped); every `tools/selftest/far*/run.ts` passed (farsceneyard after its pick pin update); `check-log-paths` ok. No full selftest-all, no mutant run, no game run, no build registered.
+- 8 still open. Lead: `DsBeforeSave` runs in `SbRunOnce` (`CloudedSaveBarrier.cs`), reached through `SbRun`, called at `CloudedBorn.cs:1925` and `:1964`. Check whether the hook holding those calls is installed with every clouding switch off; if not, a two-throw Sim claimed by `DsClaim` is not rebuilt at save.
+- Not covered: `FlsBack` (leased Sim coming back) returns from `ScnPick` before the odd-role checks; a `ResetException` from `YrdFlushHanded` still skips the scene records.

@@ -101,6 +101,8 @@ namespace Ts3Fixes
         static void FslTravel()
         {
             // our hidden scene Sims and school bus first, as FpSaveFlush: empty with their switches off
+            // mutant: ["no scene flush before travel", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
+            // mutant: ["no bus flush before travel", "try { FsbSaveFlush(); } catch (Exception) { }", ""]
             try { ScnSaveFlush(); } catch (Exception) { }
             try { FsbSaveFlush(); } catch (Exception) { }
             if (sFpCore == null || Fp.Count == 0) return;

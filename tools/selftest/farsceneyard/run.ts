@@ -27,7 +27,7 @@ assert.ok(y.includes('if (l == null || !l.IsResidentialLot || l.IsWorldLot || Cb
 assert.ok(y.includes('act != null && (l == act.LotHome || h == act)'), 'never the active household\'s home');
 assert.ok(!/\bCbPageIn\(|\bSpiWantLot\(|\bUdReinstateLater\(|\bDrOne\(|\bFt4Wake\(/.test(y), 'no page-in, the return list and FS-16 are read only');
 assert.ok(y.includes('if (d == null || DsHome(d) != lot) continue;') && y.includes('|| d == null || DsHome(d) != lot) continue;'), 'residents only (both lists)');
-assert.ok(y.includes('YC.Resident(DsHome(d) == lot, d.CreatedSim != null, IsPlayerDesc(d), Ft4AgeOk(d), d.AssignedRole != null || d.CreatedByService != null, taken)'), 'pick: scope, age, no role or service');
+assert.ok(y.includes('YC.Resident(DsHome(d) == lot, d.CreatedSim != null, IsPlayerDesc(d), Ft4AgeOk(d), FsgOdd(d) || FsgRole(d), taken)'), 'pick: scope, age, no role or service');
 // one make site, hidden in the same step, scope after the make, F2's budget, F2's path afterwards
 assert.equal(y.split('EcMake(').length - 1, 1, 'one make site');
 assert.ok(y.indexOf('s.SetOpacity(0f, 0f); // the same step as the build') > y.indexOf('Sim s = EcMake(d, true, spot);'), 'hidden in the same step as the build');

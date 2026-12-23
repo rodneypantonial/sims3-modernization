@@ -35,7 +35,7 @@ assert.ok(fx.includes('case "farscene": return Instantiator.kFarScene;') && /pub
 assert.equal(sc.split('EcMake(').length - 1, 1, 'one make site');
 assert.ok(sc.includes('Sim s = EcMake(d, true, spot);') && sc.indexOf('s.SetOpacity(0f, 0f); // the same step as the build') > sc.indexOf('Sim s = EcMake(d, true, spot);'), 'hidden in the same step as the build');
 assert.ok(sc.includes('if (!EcSpot(sScnAt, out spot) || !UfPosUnseen(spot, kUfSimRadiusM))'), 'built at a hidden spot');
-assert.ok(sc.includes('!IsPlayerDesc(d) && Ft4AgeOk(d) && d.AssignedRole == null && d.CreatedByService == null'), 'pick: scope, age, no role or service');
+assert.ok(sc.includes('!IsPlayerDesc(d) && Ft4AgeOk(d) && !FsgOdd(d) && !FsgRole(d)'), 'pick: scope, age, no odd state, role or service');
 assert.ok(sc.includes('if (IsPlayerSim(s)) { sScnL.RemoveAt(i); s.SetOpacity(1f, 0f);'), 'a Sim that turns household scope is shown at once');
 assert.ok(sc.includes('|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;'), 'the take refuses household scope');
 assert.ok(sc.includes('ScnHhCm(pos)') && sc.includes('if (!FarSceneCore.Rule2(inView, true)) continue;'), 'the move asks the 3 m household rule and go-live rule 2');
@@ -61,7 +61,7 @@ assert.ok(!/ScnHeld\(/.test(sc.slice(sc.indexOf('static void ScnSaveFlush()'))),
 const tk = sc.slice(sc.indexOf('static bool ScnTake(ScnRec r)'), sc.indexOf('static void ScnSaveFlush()'));
 const tkScope = tk.indexOf('d.CreatedSim != s || IsPlayerSim(s) || IsPlayerDesc(d)) return false;');
 assert.ok(tkScope >= 0 && tkScope < tk.indexOf('sScn.Take('), 'take: household, selected and unknown scope refused before any step');
-assert.ok(/int k = sScn\.Take\( delegate \{ Sims3\.Gameplay\.Objects\.Vehicles\.Vehicle car = s\.GetReservedVehicle\(\);.*UdKeepState\(s\); \}, delegate \{ s\.Destroy\(\); \}, delegate \{ sFt4Desc\[id\] = d; sFt4Pos\[id\] = r\.Spot; sUhNoPh\[id\] = true; sFt4\.Held\(id, SimClock\.CurrentTicks\); \}, delegate \{ sFsSims\.Remove\(id\); FsOffHhLot\(id\); sFs\.Gone\(id\); Ft4Counters\(\); \}, delegate \{ return s\.HasBeenDestroyed \|\| d\.CreatedSim != s \|\| DsDoomed\(d\); \}, delegate \{ ScnUndo\(s, d, id\); \}, delegate \{ DsClaim\(d, null\); \}, delegate\(Exception e\) \{ return e is ResetException; \}\);/.test(tk), 'take: give, destroy, record, model; gone, undo, claim, reset rethrown');
+assert.ok(/int k = sScn\.Take\( delegate \{ Sims3\.Gameplay\.Objects\.Vehicles\.Vehicle car = s\.GetReservedVehicle\(\);.*UdKeepState\(s\); if \(sFpCore != null && Fp\.Parked\(id\)\) \{ Fp\.Drop\(id, FpOpsFor\(s\)\); sFpSims\.Remove\(id\); \}[^}]*FchAtTake\(d\); FbpAtTake\(d\);[^}]*\}, delegate \{ s\.Destroy\(\); \}, delegate \{ sFt4Desc\[id\] = d; sFt4Pos\[id\] = r\.Spot; sUhNoPh\[id\] = true; sFt4\.Held\(id, SimClock\.CurrentTicks\); \}, delegate \{ sFsSims\.Remove\(id\); FsOffHhLot\(id\); sFs\.Gone\(id\); Ft4Counters\(\); \}, delegate \{ return s\.HasBeenDestroyed \|\| d\.CreatedSim != s \|\| DsDoomed\(d\); \}, delegate \{ ScnUndo\(s, d, id\); \}, delegate \{ DsClaim\(d, null\); \}, delegate\(Exception e\) \{ return e is ResetException; \}\);/.test(tk), 'take: give, destroy, record, model; gone, undo, claim, reset rethrown');
 assert.ok(tk.includes('return k != FarSceneCore.TkUndone;'), 'take: only an undone take counts as refused (a gone Sim is never shown or kept)');
 assert.ok(!/s\.Destroy\(\)/.test(tk.replace('delegate { s.Destroy(); }', '')), 'take: one destroy, inside the core');
 assert.ok(sc.includes('KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);'), 'mirror: the 22 reserved slots only (9860+ is farwalk\'s)');
@@ -69,4 +69,22 @@ const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src(
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');
 assert.ok(ds.indexOf('FpSaveFlush();') > 0 && ds.indexOf('FpSaveFlush();') < ds.indexOf('try { saved = SaveOrig('), 'FpSaveFlush runs before EA writes');
+// rule-review fixes 2026-12-23 (docs/handoff/farsimlive duet): text pins, game side
+const code = (n: string) => readFileSync(src(n), 'utf8').replace(/^\s*\/\/ mutant: .*$/gm, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, ' ');
+const sim = code('FarScene.cs'), gr = code('FarGroup.cs'), yd = code('FarSceneYard.cs'), lv = code('FarSimLive.cs'), sw = code('FarSimShadow.cs');
+assert.ok(lv.includes('static void FslTravel() { try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } if (sFpCore == null || Fp.Count == 0) return;'), 'travel: scene and bus flush before the early return');
+assert.ok(sim.includes('static bool ScnMayTake(Sim s, SimDescription d) { if (UhTaken(s)) return false; foreach (UdWalk w in sUdWalks) if (w.S == s) return false; return LgTakeExcl(s, d) == FM.XNone && !DhKeeps(s); }'), 'take rules: unload take, walk, exclusion, situation');
+assert.ok(sim.includes('if (sFt4.Has(id)) return false; if (!Ft4On() || !ScnMayTake(s, d) || !FbpCareerOk(d, true)) return false;'), 'take: farsimt4, take rules, career before any step');
+assert.ok(sim.includes('sFchTaken.Remove(id); sFbpTaken.Remove(id);'), 'undo: the take marks go');
+assert.ok(gr.includes('|| UdPlayer(s) || !ScnMayTake(s, d)) return false;'), 'group take away: the same rules');
+assert.ok(gr.includes('catch (ResetException) { throw; } catch (Exception x) { UdUndo(s, "farscenegroup take threw '), 'group take away: a throw is undone');
+assert.ok(sim.includes('static void ScnShow(Sim s) { try { if (s != null && !s.HasBeenDestroyed) s.SetOpacity(1f, 0f); } catch (Exception) { } }'), 'show: never throws, skips a destroyed Sim');
+for (const [n, c] of [['cast', sim], ['member', gr], ['yard', yd]] as const)
+  assert.ok(/bool kept = false; (ScnRec r; )?try \{ s\.SetOpacity\(0f, 0f\);.*?ScnGiveUp\([^;]*\); kept = true; return; \} sScnL\.Add\([rm]\); kept = true; \} finally \{ if \(!kept\) ScnShow\(s\); \}/.test(c), n + ': a throw from the hide to the list shows the Sim');
+assert.ok(sim.includes('done = true; ScnLog("kept why=" + why, r); } finally { if (!done) ScnShow(r.S); }') && sim.includes('if (ScnTake(r)) { done = true;'), 'give up: a throw shows the Sim, a taken one is left fading');
+assert.ok(sim.includes('catch (ResetException e) { reset = e; ScnShow(r.S); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; ScnShow(r.S); }'), 'save flush: a throw shows the Sim');
+assert.ok(sim.indexOf('if (reset != null) throw reset;') > sim.indexOf('sScnL.Clear(); ScnLog(sScn.Line("flush", 0));'), 'save flush: a reset is thrown after every record');
+assert.ok(gr.includes('return !d.IsValidDescription || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend; }') && gr.includes('return d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null; }'), 'odd states and roles');
+assert.ok(gr.includes('bool odd = FsgOdd(d);') && gr.includes('d.IsEP11Bot, FsgRole(d),') && yd.includes('Ft4AgeOk(d), FsgOdd(d) || FsgRole(d), taken);'), 'group and yard ask them');
+assert.ok(sw.includes('if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { } if (sFs != null) { sFs.Reset();'), 'switch off: scene flush while sFs is set, not on a quit');
 console.log('farview: source pins ok');

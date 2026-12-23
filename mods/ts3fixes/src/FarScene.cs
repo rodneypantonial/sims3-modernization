@@ -197,6 +197,7 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sScn.K[FarSceneCore.Errors]++; return; }
             if (IsPlayerSim(s)) { sScn.K[FarSceneCore.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
+            // mutant: ["a throw at the cast leaves it hidden", "finally { if (!kept) ScnShow(s); }", "finally { }"]
             bool kept = false;   // until the Sim is listed or given up, a throw shows it
             ScnRec r;
             try
@@ -293,6 +294,7 @@ namespace Ts3Fixes
             return true;
         }
 
+        // mutant: ["a throw in the give-up leaves it hidden", "finally { if (!done) ScnShow(r.S); }", "finally { }"]
         // design F2 step 7: back to far, never shown; a refused take leaves EA's Sim, shown now (early when on screen, must be 0)
         static void ScnGiveUp(ScnRec r, string why)
         {
@@ -396,6 +398,8 @@ namespace Ts3Fixes
         }
 
         // DisposeSaveHook before EA writes, switch off: mid-fade = fully visible, still invisible = taken far; the list empties
+        // mutant: ["a throw in the save flush leaves it hidden", "Errors]++; ScnShow(r.S); }", "Errors]++; }"]
+        // mutant: ["a reset lost in the save flush", "if (reset != null) throw reset;", ""]
         static void ScnSaveFlush()
         {
             YrdFlushHanded("save");   // farsceneyard (FarSceneYard.cs): its hidden Sims left to a clouding take are not in sScnL

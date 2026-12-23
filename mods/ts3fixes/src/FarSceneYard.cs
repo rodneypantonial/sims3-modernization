@@ -178,6 +178,7 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sYrd.K[YC.Errors]++; return; }
             if (IsPlayerSim(s)) { sYrd.K[YC.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
+            // mutant: ["a throw in the yard cast leaves it hidden", "finally { if (!kept) ScnShow(s); }", "finally { }"]
             bool kept = false;
             ScnRec r;
             try
