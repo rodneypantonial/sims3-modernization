@@ -88,4 +88,11 @@ Next, in this order:
 4. `ts3-rule-reviewer` on the head, then `lot-check.ts` mutants, then the gate again.
 5. Report "only TIMING and the gate left"; the coordinator confirms a quiet PC first.
 
+Small leg after this list (18:10 PHT):
+
+- Step 1 done: `RecloudCore.cs` 22 killed, 0 survived, in the store. `run-mutants.ts` takes the repo root from the current folder: start it inside the worktree.
+- Step 2 waits: no `duet/third-fold-markers-1223` on dev and no PR #3 comment after 7987680132.
+- `npc-ledger.ts` record is local only (the gate on this PC reads it): the publish script was refused by the live log guard. Duet's list has the file.
+- `mutant-left`: journal gone. `log-read-guard.ts` mutants 12 killed, 0 survived, with a `..` path fix, `600a083086` on `bugfix/log-guard-game-logs-1223` (dev), not in this fold.
+
 Before the child/beeper switches go on in an all-ON build (read from source, not run): `CloudedTeleportGate.cs:363` calls `FbpCareerOk(d, false)`, the takes at `FarTake.cs:174` and `FarSimT4.cs:350` call `FbpCareerOk(d, true)`. They differ only while a beeper page is running: the gate then refuses, while the take closes the page and goes on. Decide which one is right.
