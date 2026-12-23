@@ -173,6 +173,8 @@ namespace Ts3Fixes
         {
             sFsGen++;
             sFsTaskUp = false;
+            // switch off with hidden scene Sims: they are flushed while sFs is still set (skipped on a quit, as Ft4Flush)
+            if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { }
             if (sFs != null) { sFs.Reset(); FsCounters(); }
             sFs = null;
             FpUnparkAll(false);  // FS-7: every parked Sim unparked and woken first (FarSimPark.cs)
