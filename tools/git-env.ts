@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+// mutant: ["repo vars kept", "for (const k of GIT_REPO_VARS) delete env[k];", "for (const k of []) delete env[k];"]
+// mutant: ["GIT_DIR not cleaned", "['GIT_DIR', 'GIT_WORK_TREE',", "['GIT_WORK_TREE',"]
 export function cleanGitEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   for (const k of GIT_REPO_VARS) delete env[k];
   return env;
