@@ -635,6 +635,7 @@ function decideMain(input: Input, ctx: Ctx, tool: string): Verdict {
   switch (tool) {
     case 'Bash': case 'PowerShell': {
       const c = String(ti.command ?? '');
+      if (tool === "Bash" && ti.run_in_background === true && c.trim() === "node C:/ccbridge/wait.ts to-a") return ALLOW;
       if (!chainOk(c)) return deny();
       const g = splitPipeline(stripPrefix(c) ?? '')?.[0] ?? '';
       return ghOk(g) === 'public' || ghCommentOk(g) ? { allow: true, note: 'public post: only with the exact text Rodney approved (AGENTS.md)' } : ALLOW;
@@ -1164,7 +1165,11 @@ function selfCheck(): number {
   t('agent C10: timing job refuses build agent', !ag('ts3-lane-builder', { timingJob: () => true }).allow); t('agent C10: timing job lets a reviewer run', ag('ts3-rule-reviewer', { timingJob: () => true }).allow); t('agent C10: no timing job allowed', ag('ts3-lane-builder', { timingJob: () => false }).allow);
   t('agent: off allows', decide({ session_id: 's', tool_name: 'Agent', tool_input: { subagent_type: 'ts3-lean', model: 'opus' } }, mk({ off: true, st: { agentModel: () => 'sonnet' } })).allow);
   t('agent: frontmatter models real (test-auditor has one)', (() => { const m = realSt(resolve(import.meta.dirname, '..', '..')).agentModel!('ts3-test-auditor'); return m === 'sonnet'; })());
-  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 31} cases)`);
+  // bridge listener (Rodney 2026-12-23): only the exact command, only in the background
+  const bw = 'node C:/ccbridge/wait.ts to-a', bg = (command: string, run_in_background?: boolean) => decide(main('Bash', { command, run_in_background }), mk()).allow;
+  t('bridge wait: exact background command allowed', bg(bw, true));
+  t('bridge wait: foreground or appended refused', !bg(bw) && !bg(bw, false) && !bg(bw + ' && msbuild x.sln', true) && !bg(bw + '; rm x', true) && !bg(bw + ' extra', true));
+  console.log(fail ? `orchestrator-guard self-check: ${fail} FAIL` : `orchestrator-guard self-check: ok (${sh.length + wr.length + st.length + capSh.length + hy.length + ch.length + ed.length + dl.length * 2 + 75 + sr.length + 33} cases)`);
   return fail ? 1 : 0;
 }
 
