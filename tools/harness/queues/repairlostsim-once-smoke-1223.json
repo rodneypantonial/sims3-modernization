@@ -1,5 +1,5 @@
 {
- "note": "Smoke for repairlostsim refuse-once (Rodney 2026-12-23): arm A first save refused with the warning, second written behind a copy, reload works; arm B copy fails, stays refused.",
+ "note": "Smoke for repairlostsim refuse-once (Rodney 2026-12-23): arm A first save refused with the warning, second and third written with that one copy, reload works; arm B copy fails, stays refused.",
  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
  "gateBranch": "bugfix/repairlostsim-refuse-once-1223",
  "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",

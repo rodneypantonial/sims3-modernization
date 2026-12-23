@@ -256,26 +256,38 @@ namespace Ts3Fixes
         // mutant: ["written without a copy","if (Ask(carry, 12, 1) != 1) return kRefused;",""]
         // mutant: ["the copy on the write is not strict","if (Ask(carry, 12, 1) != 1)","if (Ask(carry, 12, 0) != 1)"]
         // mutant: ["a deleted copy is trusted","&& Ask(carry, kKeptOp, 0) == 1) { res = 1;",") { res = 1;"]
-        // Rodney 2026-12-23 (repairlostsim): an NPC that cannot be repaired refuses the save once; after the player was told, the next save goes on
-        // with a safety copy. Warned ids last until quit, load or travel, or until the Sim has a body again
-        readonly Dictionary<ulong, bool> mWarned = new Dictionary<ulong, bool>();
-        public void Warn(ICollection<ulong> ids) { foreach (ulong id in ids) mWarned[id] = true; }
+        // Rodney 2026-12-23 (repairlostsim): a Sim that cannot be repaired refuses the save once; after the player was told, later saves go on.
+        // One safety copy per lost Sim. Warned ids last until quit, load or travel, or until the Sim has a body again
+        readonly Dictionary<ulong, bool> mWarned = new Dictionary<ulong, bool>();   // true = covered: a save went on behind its copy
+        public void Warn(ICollection<ulong> ids) { foreach (ulong id in ids) if (!mWarned.ContainsKey(id)) mWarned[id] = false; }
+        public bool Covered(ulong id) { bool b; return mWarned.TryGetValue(id, out b) && b; }
+        public bool AllCovered(ICollection<ulong> lost)
+        {
+            foreach (ulong id in lost) if (!Covered(id)) return false;
+            return lost.Count > 0;
+        }
         public void Keep(ICollection<ulong> lost) { foreach (ulong id in new List<ulong>(mWarned.Keys)) if (!lost.Contains(id)) mWarned.Remove(id); }
         public bool AllWarned(ICollection<ulong> lost)
         {
             foreach (ulong id in lost) if (!mWarned.ContainsKey(id)) return false;
             return lost.Count > 0;
         }
-        // the write of a save that goes on: the copy of the refused save if still there, else a strict one armed on this very write (a failed
-        // copy writes nothing). Not armed: EA is not called. res: -1 no copy, 1 copied, 2 no old save
-        public uint GoRun(string save, Carry carry, Write ea, out int res)
+        // the write of a save that goes on. All lost already covered: written, no new copy (res 3). Else the copy of the refused save if still there,
+        // or a strict one armed on this very write (a failed copy writes nothing). Not armed: EA is not called. res: -1 no copy, 1 copied, 2 no old save
+        public uint GoRun(ICollection<ulong> lost, string save, Carry carry, Write ea, out int res)
         {
             res = -1;
-            if (CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1) { res = 1; return ea(); }
-            if (Ask(carry, 12, 1) != 1) return kRefused;
-            uint w = ea();
-            int got = Ask(carry, 13, 0);
-            res = got == 1 || got == 2 ? got : w == 0 ? 0 : -1;
+            if (AllCovered(lost)) { res = 3; return ea(); }
+            uint w;
+            if (CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1) { res = 1; w = ea(); }
+            else
+            {
+                if (Ask(carry, 12, 1) != 1) return kRefused;
+                w = ea();
+                int got = Ask(carry, 13, 0);
+                res = got == 1 || got == 2 ? got : w == 0 ? 0 : -1;
+            }
+            if (w == 0) foreach (ulong id in lost) mWarned[id] = true;
             return w;
         }
         // the player's texts for it. made = the safety copy stands (or there is provably nothing to copy); intact = the old file is there
@@ -284,7 +296,7 @@ namespace Ts3Fixes
             string who = Who(names), head = who + " could not be put back in the world, so the game was not saved. ";
             if (!made) return head + "No safety copy could be made, so nothing was changed. " + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
             return head + (copied ? "A safety copy of your previous save was made next to it, in your Saves folder (its name ends in .keep- and the date). " : "There is no older save under this name, so there was nothing to copy. ")
-                + "Save again and the game will save without fixing " + who + "; nobody is removed.";
+                + "Save again and the game will save even if " + who + " still cannot be put back; nobody is removed.";
         }
         public static string GoText(string names, bool copied)
         {

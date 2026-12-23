@@ -242,10 +242,10 @@ namespace Ts3Fixes
         {
             List<ulong> lost = new List<ulong>();
             List<int> all = new List<int>();
-            UD.SaveAsk copied = delegate { return sHhbGame && CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear; };
             foreach (ulong one in recs.Keys)
             {
                 ulong id = one;
+                UD.SaveAsk copied = delegate { return sHhbGame && (sCn.Covered(id) || CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear); };
                 DsRec r = recs[id];
                 SimDescription d = r.D;
                 Lot home = null;
@@ -410,7 +410,7 @@ namespace Ts3Fixes
             if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { ShortcutLog("repairtest: repair failed on purpose sim=" + DsName(d)); return false; }
             ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
-                && !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))
+                && !(sHhbGame && (sCn.Covered(d.SimDescriptionId) || CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry))))
             {
                 // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
                 bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
@@ -528,8 +528,9 @@ namespace Ts3Fixes
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
+            bool hhThrew = false;   // then who is lost is not known: never goes on
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
-            catch (Exception x) { names = "?"; ShortcutLog("desimsave: switched-to save pass threw " + x.GetType().Name); }
+            catch (Exception x) { names = "?"; hhThrew = true; ShortcutLog("desimsave: switched-to save pass threw " + x.GetType().Name); }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
             catch (Exception x) { if (!DsStepGoesOn("HeldSaveScan", x)) throw; }
@@ -561,14 +562,16 @@ namespace Ts3Fixes
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
             if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;   // repairlostsim: the next save repairs
-            // repairlostsim, Rodney 2026-12-23: only never-played NPCs lost: refused once with a copy of the old save, the next save goes on
+            // repairlostsim, Rodney 2026-12-23: any lost Sim, household too: refused once with a copy of the old save, later saves go on. One copy per lost Sim
             if (!travel && kind == CloudedSaveGuardCore.kGame && ShortcutOn("repairlostsim"))
             {
-                sCn.Keep(n.Lost);
-                if (!hh && sRpWait.Count == 0 && sCn.Broken == null && n.Lost.Count > 0 && n.Lost.TrueForAll(delegate(ulong id) { return CnMayGoOn(desc[id]); }) && CnSureNow())
+                List<ulong> lost = new List<ulong>(n.Lost);
+                foreach (ulong id in hhLost) if (!lost.Contains(id)) lost.Add(id);
+                sCn.Keep(lost);
+                if (!hhThrew && sCn.Broken == null && lost.Count > 0 && (sCn.AllCovered(lost) || CnSureNow()))
                 {
-                    if (sCn.AllWarned(n.Lost)) sCnGo = true;
-                    else if (sHhbGame) { sCnWarn = new List<ulong>(n.Lost); sCnCopy = true; }
+                    if (sCn.AllWarned(lost)) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }
+                    else if (sHhbGame) { sCnWarn = lost; sCnCopy = true; }
                 }
             }
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
@@ -595,11 +598,7 @@ namespace Ts3Fixes
         static bool sCnGo;           // this save is written although an NPC is lost (warned before)
         static int sCnGoRes;         // GoRun's answer; 0 = it did not run
         static List<ulong> sCnWarn;  // refused once now: warned after the player was told
-        // who the refuse-once rule covers: the one place to widen it (household, selected, played and unknown scope are refused every time)
-        static bool CnMayGoOn(SimDescription d)
-        {
-            return !ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); });
-        }
+        static List<ulong> sCnLostNow;   // who the go-on save is written without
 
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)

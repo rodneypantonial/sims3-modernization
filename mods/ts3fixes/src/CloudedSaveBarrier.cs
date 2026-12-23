@@ -282,7 +282,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };
             // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
             SaveBarrierCore.Write linked = ea;
-            if (go) ea = delegate { return sCn.GoRun(sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
+            if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
             // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
             write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
