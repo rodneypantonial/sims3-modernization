@@ -354,9 +354,9 @@ reachmemofirehh
 #   ufogemweights ufogemweightshh horsethoughtballoon horsethoughtballoonhh evilfirelaugh evilfirelaughhh dancetargetexit dancetargetexithh
 #   interviewanims interviewanimshh mournguard mournguardhh heartbrokentravel heartbrokentravelhh saaallgroups saaallgroupshh
 #   akttfix akttfixhh juicedromance juicedromancehh frankentopicbot frankentopicbothh ltwcashcount bsltwguard
-#   bsltwguardhh ltwretest ltwretesthh ltwrecurse ltwcountnull ltwcareerhighest ltwcareerhighesthh resurrectmarryable
-#   resurrectmarryablehh twingenderdraw twingenderdrawhh lifefruitextend lifefruitextendhh supervampelder supervampelderhh petaginground
-#   petagingroundhh lifespantext reportsalarmkeep reportsalarmkeephh xplossbuffs xplossbuffshh overmaxgoal overmaxgoalhh
+#   bsltwguardhh ltwretest ltwretesthh ltwrecurse ltwcountnull ltwcareerhighest ltwcareerhighesthh
+#   supervampelder supervampelderhh
+#   reportsalarmkeep reportsalarmkeephh xplossbuffs xplossbuffshh overmaxgoal overmaxgoalhh
 #   embezzleclamp embezzleclamphh horsethrowrider horsemountltr horsemountltrhh horsesleepspot horsesleepspothh shoostrayroute
 #   shoostrayroutehh littledoggreet littledoggreethh littledoggrowl littledoggrowlhh litterboxnausea litterboxnauseahh feedtreatskittish
 #   feedtreatskittishhh lazyracing lazyracinghh insideoutsidespam insideoutsidespamhh traitinheritweight traitinheritweighthh traitrandomweight
