@@ -216,16 +216,18 @@ namespace Ts3Fixes
             public void NpcOrig(Sims3.UI.UIMouseEventArgs e) { }  // receives NPCSimMapTag.ClickedOn (does not call the base)
         }
 
+        static void FslSeenKeys(Dictionary<IMiniSimDescription, IRelationship> d)   // not in the hook: no enumerator in its frame
+        {
+            try { foreach (IMiniSimDescription m in d.Keys) if (m != null) FslSeenId(m.SimDescriptionId); }
+            catch (Exception) { PatchCounters()[kFsl + 8]++; }
+        }
+
         public class FslHudHook
         {
             public Dictionary<IMiniSimDescription, IRelationship> RelHook()
             {
                 Dictionary<IMiniSimDescription, IRelationship> d = RelOrig();
-                if (sFs != null && d != null)
-                {
-                    try { foreach (IMiniSimDescription m in d.Keys) if (m != null) FslSeenId(m.SimDescriptionId); }
-                    catch (Exception) { PatchCounters()[kFsl + 8]++; }
-                }
+                if (sFs != null && d != null) FslSeenKeys(d);
                 return d;
             }
             public Dictionary<IMiniSimDescription, IRelationship> RelOrig() { return null; }  // receives HudModel.get_CurrentRelationships

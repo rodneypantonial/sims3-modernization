@@ -312,28 +312,36 @@ namespace Ts3Fixes
             return "eggs=" + l.Count + ",remapped:" + moved + ",lost:" + lost;
         }
 
+        // hook frames can sleep: they take the value, never our snapshot (waitinglocals)
+        static bool FlName(Lot lot, out string name)
+        {
+            FlSnap s = FlOut(lot);
+            name = null;
+            if (s == null) return false;
+            PatchCounters()[kFlReads]++; name = s.Name; return true;
+        }
+        static bool FlVenue(Lot lot, out MetaAutonomyVenueType venue)
+        {
+            FlSnap s = FlOut(lot);
+            venue = default(MetaAutonomyVenueType);
+            if (s == null) return false;
+            PatchCounters()[kFlReads]++; venue = s.Venue; return true;
+        }
+
         // sim thread only (EA's script readers of Lot.Name / venue type run there; the snapshot is written there too)
         public class FlLotHook
         {
             public string NameHook()
             {
-                if (sFlSnap.Count != 0)
-                {
-                    FlSnap s = FlOut((Lot)(object)this);
-                    if (s != null) { PatchCounters()[kFlReads]++; return s.Name; }
-                }
-                return NameOrig();
+                string n;
+                return FlName((Lot)(object)this, out n) ? n : NameOrig();
             }
             public string NameOrig() { return null; } // receives Lot.get_Name's original body
 
             public MetaAutonomyVenueType VenueHook()
             {
-                if (sFlSnap.Count != 0)
-                {
-                    FlSnap s = FlOut((Lot)(object)this);
-                    if (s != null) { PatchCounters()[kFlReads]++; return s.Venue; }
-                }
-                return VenueOrig();
+                MetaAutonomyVenueType v;
+                return FlVenue((Lot)(object)this, out v) ? v : VenueOrig();
             }
             public MetaAutonomyVenueType VenueOrig() { return default(MetaAutonomyVenueType); } // receives Lot.GetMetaAutonomyVenueType's original body
         }

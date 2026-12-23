@@ -433,25 +433,29 @@ namespace Ts3Fixes
         // createsplit: the two managed parts of a create window (only while the record's own create runs)
         public class IpCsHook
         {
-            static IpEv Open() { IpEv e = sIpOpenN > 0 ? IpTop() : null; return e != null && e.CsWin != 0 && e.Part == kIpPartCreate ? e : null; }
+            // bools only: the hook frames can sleep and must not hold our record (waitinglocals)
+            static bool Open(int part)
+            {
+                IpEv e = sIpOpenN > 0 ? IpTop() : null;
+                if (e == null || e.CsWin == 0 || e.Part != kIpPartCreate) return false;
+                CspPart(e, part, true);
+                return true;
+            }
+            static void Close(int part) { DiagSend(kCspOp, (uint)part, 4); }
 
             public static ObjectGuid EngHook(ResourceKey key, Hashtable data, Simulator.ObjectInitParameters initData)
             {
-                IpEv e = Open();
-                if (e == null) return EngOrig(key, data, initData);
-                CspPart(e, kCspHost, true);
+                if (!Open(kCspHost)) return EngOrig(key, data, initData);
                 try { return EngOrig(key, data, initData); }
-                finally { CspPart(e, kCspHost, false); }
+                finally { Close(kCspHost); }
             }
             public static ObjectGuid EngOrig(ResourceKey key, Hashtable data, Simulator.ObjectInitParameters initData) { return ObjectGuid.InvalidObjectGuid; } // receives Simulator.CreateObject(ResourceKey, Hashtable, ObjectInitParameters)
 
             public static IGameObject PlaceHook(ObjectGuid handle, Simulator.ObjectInitParameters initData, ResourceKey key)
             {
-                IpEv e = Open();
-                if (e == null) return PlaceOrig(handle, initData, key);
-                CspPart(e, kCspPlace, true);
+                if (!Open(kCspPlace)) return PlaceOrig(handle, initData, key);
                 try { return PlaceOrig(handle, initData, key); }
-                finally { CspPart(e, kCspPlace, false); }
+                finally { Close(kCspPlace); }
             }
             public static IGameObject PlaceOrig(ObjectGuid handle, Simulator.ObjectInitParameters initData, ResourceKey key) { return null; } // receives GlobalFunctions.GetInitializedScriptObject
         }

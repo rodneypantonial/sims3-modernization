@@ -121,6 +121,15 @@ namespace Ts3Fixes
         static bool MtIs(MapTag t, Type face) { MtRec r = MtOf(t); return r != null && face.IsAssignableFrom(r.Type); }
         static RabbitHole MtProtoOf(MapTag t) { MtRec r = MtOf(t); return r == null ? null : MtProto(r.Type); }
         static bool MtHasProto(MapTag t) { return MtProtoOf(t) != null; }
+        static bool MtShellOf(MapTag t) { MtRec r = MtOf(t); return r != null && r.Shell; }
+        static Vector3 MtPosOf(MapTag t) { MtRec r = MtOf(t); return r == null || r.Shell ? Vector3.Invalid : r.Tag != Vector3.Invalid ? r.Tag : r.Pos; }
+        static MapTagFilterType MtFilterOf(RabbitHoleMapTag t)   // only after MtHasProto
+        {
+            RabbitHole p = MtProtoOf(t);
+            MapTagFilterType f = p.RabbitHoleTuning.MapTagFilterType;   // nobody inside an out lot: no household / plumbob bits
+            if (t.Owner != null && GameUtils.GetCurrentWorld() == t.Owner.SimDescription.HomeWorld && p.RabbitHoleTuning.kCanInvestHere) f |= MapTagFilterType.RealEstate;
+            return f;
+        }
         static ResourceKey MtIconOf(MapTag t) { RabbitHole p = MtProtoOf(t); return p == null ? ResourceKey.kInvalidResourceKey : p.RabbitHoleMapTagIconKey; }
         static ResourceKey[] MtIconsOf(MapTag t) { RabbitHole p = MtProtoOf(t); return p == null ? null : p.AdditionalRabbitHoleMapTagIconKeys; }
         static Dictionary<ulong, bool> MtLotsOf(List<RhqRec> shells)
@@ -617,7 +626,7 @@ namespace Ts3Fixes
         public class MtShellHooks
         {
             static Lot LotOf(ShellMapTag t) { MtRec r = MtOf(t); return r == null ? null : LotManager.GetLot(r.Lot); }
-            public ulong LotIdHook() { MtRec r = MtOf((ShellMapTag)(object)this); if (r == null) return LotIdOrig(); sMtServed++; return r.Lot; }
+            public ulong LotIdHook() { if (MtOf((ShellMapTag)(object)this) == null) return LotIdOrig(); sMtServed++; return MtLotOf((ShellMapTag)(object)this); }
             public ulong LotIdOrig() { return 0; }
             public MapTagFilterType FilterHook()
             {
@@ -697,30 +706,25 @@ namespace Ts3Fixes
 
             public ObjectGuid GuidHook()
             {
-                MtRec r = MtOf((MapTag)(object)this);
-                if (r == null) return GuidOrig();
+                if (MtOf((MapTag)(object)this) == null) return GuidOrig();
                 sMtServed++;
-                return CloudedMapTagCore.GuidHidden(true, sMtWin > 0) ? ObjectGuid.InvalidObjectGuid : new ObjectGuid(r.Obj);
+                return CloudedMapTagCore.GuidHidden(true, sMtWin > 0) ? ObjectGuid.InvalidObjectGuid : new ObjectGuid(MtObjOf((MapTag)(object)this));
             }
             public ObjectGuid GuidOrig() { return ObjectGuid.InvalidObjectGuid; }
 
             public ulong LotIdHook() { return MtOf((MapTag)(object)this) != null ? 0uL : LotIdOrig(); }   // EA: 0 unless the target is a Lot
             public ulong LotIdOrig() { return 0; }
-            public bool CustomHook() { MtRec r = MtOf((MapTag)(object)this); return r == null ? CustomOrig() : !r.Shell; }   // a shell: EA's false (not an observatory)
+            public bool CustomHook() { return MtOf((MapTag)(object)this) == null ? CustomOrig() : !MtShellOf((MapTag)(object)this); }   // a shell: EA's false (not an observatory)
             public bool CustomOrig() { return false; }
-            public Vector3 PosHook() { MtRec r = MtOf((MapTag)(object)this); return r == null ? PosOrig() : r.Shell ? Vector3.Invalid : r.Tag != Vector3.Invalid ? r.Tag : r.Pos; }
+            public Vector3 PosHook() { return MtOf((MapTag)(object)this) == null ? PosOrig() : MtPosOf((MapTag)(object)this); }
             public Vector3 PosOrig() { return Vector3.Invalid; }
 
             public MapTagFilterType FilterHook()
             {
                 RabbitHoleMapTag t = (RabbitHoleMapTag)(object)this;
-                MtRec r = MtOf(t);
-                RabbitHole p = r == null ? null : MtProto(r.Type);
-                if (p == null) return FilterOrig();
+                if (!MtHasProto(t)) return FilterOrig();
                 sMtServed++;
-                MapTagFilterType f = p.RabbitHoleTuning.MapTagFilterType;   // nobody inside an out lot: no household / plumbob bits
-                if (t.Owner != null && GameUtils.GetCurrentWorld() == t.Owner.SimDescription.HomeWorld && p.RabbitHoleTuning.kCanInvestHere) f |= MapTagFilterType.RealEstate;
-                return f;
+                return MtFilterOf(t);
             }
             public MapTagFilterType FilterOrig() { return MapTagFilterType.Work; }
 

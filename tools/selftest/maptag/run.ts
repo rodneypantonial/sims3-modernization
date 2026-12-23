@@ -56,7 +56,7 @@ must(/new ShellMapTag\(null, m\.Actor\)/.test(m) && (m.match(/Patch\(typeof\(She
 must(/sMtShellRecs = shellsMarked \? shells : null;/.test(rhq) && /if \(RhqRecs\(\) == null \|\| sMtShellRecs == null\) return null;/.test(m), 'shells without the marker: fail closed (no tag)');
 must(/if \(sMtReset != null && type == typeof\(Shell\)\) sMtAfterShell = true;/.test(live) && /SuppressLotTag\(true, sMtAfterShell, true, sMtShellLots\.ContainsKey\(lot\.LotId\)\)/.test(m), 'shell lot tag suppressed only after the shell query');
 must(/if \(t == RabbitHoleType\.CityHall && MtCityHallServed\(\)\)/.test(rhq) && /if \(sMtRecloud\.ContainsKey\(e\.Lot\)\) return false;/.test(m), 'City Hall served, re-clouded halls page in');
-must(/r\.Shell \? Vector3\.Invalid/.test(m) && /return r == null \? CustomOrig\(\) : !r\.Shell;/.test(m), 'shell position / custom = EA (lot box draw)');
+must(/r == null \|\| r\.Shell \? Vector3\.Invalid/.test(m) && /== null \? CustomOrig\(\) : !MtShellOf\(/.test(m) && /return r != null && r\.Shell;/.test(m), 'shell position / custom = EA (lot box draw)');
 must(/if \(p == null\) return false;/.test(m), 'a type that cannot be served: Reset pages in as before');
 // reattach list
 must(/sMtTargetField\.SetValue\(t, o\);/.test(m) && /AddEventHandler\(o, MtHandler\(t\)\)/.test(m), 'page-in: target back + destroy re-subscribed');

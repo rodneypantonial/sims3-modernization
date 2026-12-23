@@ -138,6 +138,12 @@ namespace Ts3Fixes
             return true;
         }
 
+        static void EtcKeepAll(List<GameObject> list, string why)   // not in the hook: its frame can sleep, no enumerator there
+        {
+            foreach (GameObject o in list) if (o != null) EtcKept(o, why);
+            list.Clear();
+        }
+
         public class EtcDeleteHook
         {
             public static void ProcessHook(List<GameObject> list, bool log)
@@ -145,11 +151,7 @@ namespace Ts3Fixes
                 if (sEtcWindow.GetValue(null) != null) sEtcScanDone = true;   // null = the world was quit during the scan
                 string why = EtcVeto();
                 if (why == null) ProcessOrig(list, log);
-                else
-                {
-                    foreach (GameObject o in list) if (o != null) EtcKept(o, why);
-                    list.Clear();
-                }
+                else EtcKeepAll(list, why);
                 if (!log) EtcSummary(why);   // ErrorTrap empties its silent list last
             }
             public static void ProcessOrig(List<GameObject> list, bool log) { }   // receives ErrorTrap.ProcessToBeDeleted's body

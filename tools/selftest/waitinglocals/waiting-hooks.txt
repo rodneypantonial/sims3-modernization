@@ -40,16 +40,6 @@ allow Ts3Fixes.Fixes+TypeCodeHook::CodeHook(System.Type,Sims3.SimIFace.Reflectio
 allow Ts3Fixes.Fixes+CesHook::PuckLoadHook() System.Collections.IEnumerator # no-sleep c63db40f45: 4 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+CiFindHook::HomelessHook() System.Collections.Generic.Dictionary`2+ValueCollection+Enumerator<ulong,Sims3.Gameplay.CAS.SimDescription> # no-sleep 8565ea4952: 5 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+CiFindHook::PurgeHook(System.Collections.Generic.List`1<Sims3.Gameplay.Utilities.Pair`2<Sims3.Gameplay.Socializing.Genealogy,int>>) System.Collections.Generic.Dictionary`2+ValueCollection+Enumerator<ulong,Sims3.Gameplay.CAS.SimDescription> # no-sleep af41c9ef96: 6 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+MtShellHooks::LotIdHook(Sims3.Gameplay.MapTags.ShellMapTag) Ts3Fixes.Fixes+MtRec # no-sleep 0dc4ec2a9e: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+MtHooks::ResetHook(Sims3.Gameplay.MapTags.MapTagManager) Ts3Fixes.Fixes+RhqRec # no-sleep 372e1102aa: no call in the live range
-allow Ts3Fixes.Fixes+MtHooks::ResetHook(Sims3.Gameplay.MapTags.MapTagManager) System.Collections.Generic.List`1+Enumerator<Ts3Fixes.Fixes+RhqRec> # no-sleep 372e1102aa: 3 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+MtHooks::TargetHook(Sims3.Gameplay.MapTags.MapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
-allow Ts3Fixes.Fixes+MtHooks::GuidHook(Sims3.Gameplay.MapTags.MapTag) Ts3Fixes.Fixes+MtRec # no-sleep 8c4163b989: 2 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+MtHooks::CustomHook(Sims3.Gameplay.MapTags.MapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
-allow Ts3Fixes.Fixes+MtHooks::PosHook(Sims3.Gameplay.MapTags.MapTag) Ts3Fixes.Fixes+MtRec # no-sleep 0297f894f1: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+MtHooks::FilterHook(Sims3.Gameplay.MapTags.RabbitHoleMapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
-allow Ts3Fixes.Fixes+MtHooks::IconHook(Sims3.Gameplay.MapTags.MapTagsModel,Sims3.UI.IMapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
-allow Ts3Fixes.Fixes+MtHooks::IconsHook(Sims3.Gameplay.MapTags.MapTagsModel,Sims3.UI.IMapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
 allow Ts3Fixes.Fixes+RhHhFixUpHook::FixUpHook() System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator<Sims3.Gameplay.CAS.SimDescription,bool> # no-sleep 0629d7a5a2: 7 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhHhFixUpHook::FixUpHook() System.Collections.Generic.List`1+Enumerator<Sims3.Gameplay.Careers.Career> # no-sleep 0629d7a5a2: no call in the live range
 allow Ts3Fixes.Fixes+RhLiveLocHook::LocHook() Ts3Fixes.Fixes+RhLiveLocHook+<>c__DisplayClass3a0 # no-sleep 8483fe4385: 1 call(s) closed and sleep-free
@@ -75,7 +65,7 @@ allow Ts3Fixes.Fixes+FtcJobHook::PosHook() System.Collections.Generic.Dictionary
 allow Ts3Fixes.Fixes+FtcJobHook::PosHook() System.Collections.Generic.List`1+Enumerator<Sims3.SimIFace.Vector3> # no-sleep 06db65b23b: 3 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+BirthdayCleanHook::CleanHook() System.Collections.Generic.List`1+Enumerator<Sims3.Gameplay.EventSystem.EventListener> # no-sleep 200515b041: 4 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+HcInstHook::CowHook(string,Sims3.SimIFace.ProductVersion,Sims3.SimIFace.Vector3,int,Sims3.SimIFace.Vector3,System.Collections.Hashtable,Sims3.SimIFace.Simulator+ObjectInitParameters) Ts3Fixes.Fixes+HcRst # no-sleep 522cf9af1e: 3 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+IpCowHook::CowHook(string,Sims3.SimIFace.ProductVersion,Sims3.SimIFace.Vector3,int,Sims3.SimIFace.Vector3,System.Collections.Hashtable,Sims3.SimIFace.Simulator+ObjectInitParameters) Ts3Fixes.Fixes+IpEv # no-sleep b6363cbc8f: 3 call(s) closed and sleep-free
+allow Ts3Fixes.Fixes+IpCowHook::CowHook(string,Sims3.SimIFace.ProductVersion,Sims3.SimIFace.Vector3,int,Sims3.SimIFace.Vector3,System.Collections.Hashtable,Sims3.SimIFace.Simulator+ObjectInitParameters) Ts3Fixes.Fixes+IpEv # no-sleep 4d1a0686f4: 6 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+LswExitHook::ExitHook(Sims3.Gameplay.Actors.Sim,float,Sims3.Gameplay.Actors.ExitReason) Ts3Fixes.Fixes+LswWait # no-sleep 19116c24ae: 2 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+LtwCareersHook::CareersHook(Sims3.Gameplay.DreamsAndPromises.ActiveDreamNode) System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator<Sims3.Gameplay.Careers.OccupationNames,Sims3.Gameplay.Careers.Occupation> # no-sleep ce6278a2ac: 6 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+MopFloorHook::MoppableHook(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Core.Lot,Sims3.SimIFace.LotLocation) Ts3Fixes.Fixes+MuMemo # no-sleep 53918772dd: 15 call(s) closed and sleep-free
