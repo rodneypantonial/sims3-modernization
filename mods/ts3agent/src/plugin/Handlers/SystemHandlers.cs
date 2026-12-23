@@ -25,6 +25,7 @@ namespace Ts3Agent
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
             RegisterAlarmAudit(); // AlarmAuditHandlers.cs, docs/546 row 5
             RegisterDoors(); // DoorHandlers.cs, docs/546 §8
+            RegisterForceBoatRouteNull(); // ForceBoatRouteNullHandlers.cs, repro boatroutenull-force
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
@@ -33,6 +34,7 @@ namespace Ts3Agent
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
+            RegisterBoatTaxiGetOut(); // BoatTaxiGetOutHandlers.cs, boatgetout-force forced repro (TEST-ONLY)
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6

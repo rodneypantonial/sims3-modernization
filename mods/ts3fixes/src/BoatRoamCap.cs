@@ -182,6 +182,24 @@ namespace Ts3Fixes
                     catch (Exception ex) { PatchCounters()[1396]++; BrcLog("error " + ex.GetType().Name); }
                     if (capped) return true;  // no roam; the pushed ReturnToShore runs next
                 }
+                // boatroutenull (BoatRouteNull.cs): a disposed boat gets EA's failed-plan answer instead of the null route's NRE
+                Boat.BoatAround ba = (object)this as Boat.BoatAround;
+                if (ba == null) return RunOrig();
+                if (BrnAroundEntry(ba.Target, ba.Actor)) return false;
+                try { return RunOrig(); }
+                catch (NullReferenceException) { if (BrnAroundThrew(ba.Target, ba.Actor)) return false; throw; }
+            }
+
+            // RunHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool RunHook_v036()
+            {
+                if (ShortcutOn("boatroamcap"))
+                {
+                    bool capped = false;
+                    try { capped = BrcBefore((object)this as Boat.BoatAround); }
+                    catch (Exception ex) { PatchCounters()[1396]++; BrcLog("error " + ex.GetType().Name); }
+                    if (capped) return true;  // no roam; the pushed ReturnToShore runs next
+                }
                 return RunOrig();
             }
             public bool RunOrig() { return false; } // receives Boat+BoatAround.Run's original body
