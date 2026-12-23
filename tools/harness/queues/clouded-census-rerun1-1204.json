@@ -1,7 +1,7 @@
 {
   "note": "clouded-census-rerun1-1204 (rerun: summary line now via DiagLine into ts3native.log, bugfix/clouded-born-mark-1204; NOT RUN): docs/370 package P1. Sizes the clouded progressive load gain on ordinary worlds (Sunset Valley, Bridgeport) before P2+. Bin state apex. Est ~30 min with loads. Correctness for P1 too (read-only switch).",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.m1203n",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": {
       "match": [
@@ -26,22 +26,6 @@
       ],
       "noMatch": [
         "cloudedcensus summary: world SunsetValley"
-      ]
-    },
-    "cloudedcensus summary: world .*; api 2; ": {
-      "match": [
-        "[t] cloudedcensus summary: world SunsetValley, lots 92, cloudable 7; api 2; x"
-      ],
-      "noMatch": [
-        "[t] cloudedcensus summary: world SunsetValley, lots 92, cloudable 7; api 3; x"
-      ]
-    },
-    "[/]Users[/][^<]": {
-      "match": [
-        "log C:\/Users\/user\/ts3native.log"
-      ],
-      "noMatch": [
-        "log C:\/Users\/<user>\/ts3native.log"
       ]
     }
   },

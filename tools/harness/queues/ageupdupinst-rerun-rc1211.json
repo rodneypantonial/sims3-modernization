@@ -1,7 +1,7 @@
 {
  "note": "ageupdupinst-rerun-rc1211 (2026-12-11): ageupdupinst-check rerun (open FAIL) on the RC Steam set. [previous] next-release-on-1203 (2026-12-03, written not run): correctness suite on master set m1203m (0.36.311-m1203m, pinned to set m1203n) for the next release. (a) the 10 wave-2 tunings that ship ON untested on the merged set (kCastFill #799, kBridgeGuard #828, kRoundUpGone #829, kFollowVeh and kFollowVehH",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+ "agentPackage": "game-copy/ts3agent.package.rc-v034-1211",
  "jobs": [
   {
    "id": "bp-ageupdupinst-rerun-rc1211",

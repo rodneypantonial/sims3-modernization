@@ -1,7 +1,7 @@
 {
   "note": "release-verify-v034-rerun1-1211 (2026-12-11): rerun of bp-s3ss-release-travel-rc1119 from release-verify-v034-rc1211. FAIL cause: player S3SS.toml has patches.LotStreamingOptimizations enabled=false (baseline 12-05), so S3SS never wrote the stale camera threshold (0 stale lines; v0.3.3 ran 12-03 with it on); the job now forces it on via s3ssToml. Also forbid [Users] ignores the DirWatchGuard (PR #833) line that names the Downloads dir. Same pin rc-v034-1211.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.rc-v034-1211",
   "jobs": [
     {
       "id": "bp-s3ss-release-travel-rc1119",

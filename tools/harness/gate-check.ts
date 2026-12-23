@@ -301,7 +301,7 @@ export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c),
 
 // One-off waiver (Rodney 2026-12-22): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
 // ({"check":"mutation","branch","sha","who","date","reason"}). A note sits outside the tree, so recording it does not move the head.
-const WAIVER_BRANCH = 'merge/clouding-fold-1221';
+const WAIVER_BRANCH = 'merge/second-fold-1223';
 export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
   const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
   return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason} (${r.detail.length} finding(s) not run)`] } : r);
@@ -623,7 +623,7 @@ async function selfCheck() {
   ok(runChecks(mk()).some(r => r.check === 'review') && runChecks(mk()).some(r => r.check === 'household'), 'review and household rows run (L7/L8 mutation kill, test-only)');
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
   // one-off mutation waiver
-  { const h = 'a'.repeat(40), b = 'merge/clouding-fold-1221', w = { check: 'mutation', branch: b, sha: h, who: 'x', date: 'd', reason: 'r' };
+  { const h = 'a'.repeat(40), b = WAIVER_BRANCH, w = { check: 'mutation', branch: b, sha: h, who: 'x', date: 'd', reason: 'r' };
     const st = (n: any, br = b, head = h) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: ['m'] }, { check: 'review', status: 'FAIL', detail: ['v'] }], n, br, head).map(r => r.status).join();
     ok(st(w) === 'WAIVED,FAIL', 'waived head accepted, the other failing row still FAILs');
     ok(st(w, b, 'c'.repeat(40)) === 'FAIL,FAIL', 'other sha refused');

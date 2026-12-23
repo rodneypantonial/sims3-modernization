@@ -111,3 +111,11 @@ Managed (mods/ts3agent/src/loader/) and ini [Clouded]/[Far] (native/ts3native/ts
 - merge/second-fold-1223 @ 2a2fe006e4 is already in HEAD.
 - Switches: 10 ON = 5 fixes with Hh twins (lazyracing, zombieflagswap, werewolfvoice, resurrectmarryable, lifefruitextend; docs/handoff/dalexlol-proven-1222.md). All other 128 rows of v036-off-and-returned-1221.md are OFF. `tools/pr-evidence.ts 1110` says MISSING for zombieflagswap (format: would/result slot not in both Off and On line); kept ON on Rodney's 12-22 decision, needs his confirm.
 - Open: which mutation records under probe-out/mutation are stale at this head (not determined).
+
+## Owed: mutation runs (second fold, waived)
+
+Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no current mutation record [verified: gate-check on ab80bc2c47]. Run them, record them, then merge.
+
+- `mods/ts3fixes/src/`: `ClearNpcCore.cs`, `CloudedCarryCore.cs`, `CloudedCore.cs`, `CloudedSaveGuardCore.cs` (stale record), `CostLinesCore.cs`, `TokenPruneCore.cs`, `UnloadDesimCore.cs`
+- `tools/`: `counter-slots.ts`, `default-branch.ts`, `export-plugins.ts`, `git-env.ts`, `hh-lint.ts`, `pr-evidence.ts`, `pr-preflight.ts`, `publish-public.ts`, `save-merge-real.ts` (no selftest touches it), `selftest-all.ts`, `selftest-cache.ts`, `selftest-lock.ts`, `selftest-trace.ts`, `switch-evidence.ts`, `turbo-compat.ts`, `worktree-clean.ts`
+- other: `tools/claude-clear-probe/driver/drive.ts`, `tools/harness/fix-repro-check.ts`, `tools/harness/gate-check.ts`, `tools/harness/skip-fixed.ts`, `tools/release/pre-gate.ts`, `tools/setup/build-fixes.ts`

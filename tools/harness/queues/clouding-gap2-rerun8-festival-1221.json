@@ -1,6 +1,6 @@
 {
   "note": "Rerun 8 of gap2-festival only (clouding-gap2-rerun7-1220 job gap2-festival HOLLOW: EA 3:00 kick re-armed FestivalTNS, recloud refused festival notice pending). Repro clouded-festival-sv jumps to the festival close +5 min (venue_hours jump close) before each re-cloud. Same pins as rerun7 (repro-only change). Other rerun7 non-PASS jobs (claims-tied, far-away) triaged separately. Was: Rerun 7 of gap2 (clouding-gap2-rerun6-1220), lane bugfix/gap2-rerun7-1220, docs/405 §26: destroy-gate forced repro (harness op destroygate-probe, test switch dgprobetest set only by the repro patches step, read back by a bad-lot probe step that must answer REFUSED bad lot, not REFUSED test switch of",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
   "gateBranch": "bugfix/gap2-rerun7-1220",
   "edition": "ea",
   "rewind": "off",
@@ -1034,9 +1034,9 @@
     {
       "id": "gap2-festival",
       "note": "Rerun 8: Rerun 7. [forced repro] kCloudedFestivalLots: first game run of repro clouded-festival-sv. Own log lines required as in clouded-festival-followups-1209. HOLLOW if they never appear.",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

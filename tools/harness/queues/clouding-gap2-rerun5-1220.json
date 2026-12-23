@@ -1,6 +1,6 @@
 {
   "note": "Rerun 5 of gap2 (clouding-gap2-rerun4-1220), lane bugfix/gap2-rerun5-1220, docs/405 §24. homewake only after the home was out (wasOut, 9587); destroy-gate keeps the chosen Sim by id; festival season=[1-5]; claims-tied control Saturday 06:00 + household_where + maxS 180; far-away 9 NPC homes; golive kind=3 wakes>=6 held=0min forbidden on all jobs. Previous: Rerun 4 of gap2 (clouding-gap2-rerun3-1219 + clouding-gap2-faraway-rerun2-1219), lane bugfix/gap2-rerun4-1220, docs/405 §23. destroy-gate: hollow (agent took a household-mate of a tied pregnant Sim); agent now asks ts3fixes recloud-would per home and skips refusals, pick_sims 16. festival: hollow (re-armed festival notice); second 0:00 jump + bounded wait before cases 2 and 3. claims-tied: our bug, a held clouding take never woke when its home paged in; fix switch unloaddesimhomewake (default OFF, counter 9584), ON for this job by the repro patch, read back as wake-home=True. far-away: hollow, gate read at once and homes re-asked before the brings. ts3fixes + agent gap2-rerun4-1220-ea169, asi and ini stay rc1219d-fold-1219-ea169. Correctness only. Was: Rerun 3 of the gap2 FAILs/HOLLOWs (clouding-gap2-rerun2-1219), lane bugfix/gap2-rerun3-1219. destroy-gate: hollow, npc_home_recloud picked a pregnant Sim (tied, recloud refused); agent now skips pregnant picks (ts3agent gap2-rerun3-1219-ea169). festival: hollow, the preload ring held the festival lot (household 302 m away); repro turns the ring off (harness-only CloudedPreloadCheck off) for its three re-clouds, on at the end; ring code unchanged. claims-tied: hollow control half, recloud_free clearKept ends the kept host visit. ts3fixes gapa2-protest-lights3-1219-ea169 (no mod fix change), asi",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
   "gateBranch": "bugfix/gap2-rerun5-1220",
   "edition": "ea",
   "rewind": "off",
@@ -1015,9 +1015,9 @@
     {
       "id": "gap2-destroy-gate",
       "note": "[forced repro] kCloudedDestroyGate, kCloudedNativeEventDefer: first game run of repro clouded-destroy-gate-run-sv. Own log lines required as in clouded-destroy-gate-1211. HOLLOW if they never appear.",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1081,9 +1081,9 @@
     {
       "id": "gap2-festival",
       "note": "[forced repro] kCloudedFestivalLots: first game run of repro clouded-festival-sv. Own log lines required as in clouded-festival-followups-1209. HOLLOW if they never appear.",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1143,9 +1143,9 @@
     {
       "id": "gap2-claims-tied",
       "note": "[forced repro] kCloudedDesimTied, kCloudedDesimWake, kFarRebuildUnseen: first game run of repro far-claims-tied-sv. Own log lines required as in night-savemark-1214-ea. HOLLOW if they never appear. gap2-rerun4: unloaddesimhomewake=1 via repro patch (step 3), read-back wake-home=True (step 11 + logRequire), counter 9584 > 0 shown by far-wake-home (docs/51 I-871-1).",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [
@@ -1231,9 +1231,9 @@
     {
       "id": "gap2-far-away",
       "note": "[forced repro] kFarSimAway: six NPC home re-clouds, then a gate of 3 or more NPCs away. Fewer = HOLLOW, not PASS. Rerun 2: recloud_free retries transient refusals and rotates past homes that page back in.",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

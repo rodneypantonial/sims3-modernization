@@ -59,7 +59,7 @@ static class T {
   ${body}
   static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
   // native says the break was EA's own (0) or does not know (-1): one write, the refusal is booked; our break (1) books none
-  static int Main() { return Run(3, 1) == 2 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 && refused == 0 && NotOurs(0) == 1 && refused == 1 && NotOurs(-1) == 1 && refused == 2 ? 0 : 1; }
+  static int Main() { return Run(3, 1) == 2 && refused == 0 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 && refused == 0 && NotOurs(0) == 1 && refused == 1 && NotOurs(-1) == 1 && refused == 2 ? 0 : 1; }
   static int NotOurs(int b) { Broke = b; return Run(3, 1); }
 }`, two, [['retry-always', swap(two, 'bool untouched = false;', 'bool untouched = true;')], ['throw-retries', swap(two, 'catch (Exception) { }', 'catch (Exception) { untouched = true; }')],
   ['refusal-unbooked', swap(two, '{ CarryRedoRefuse(r, carried, broke); return r; }', '{ return r; }')], ['refusal-skipped', swap(two, 'if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) {', 'if (false) {')]]);
