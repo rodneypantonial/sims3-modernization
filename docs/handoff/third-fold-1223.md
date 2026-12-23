@@ -164,3 +164,4 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - atlas-hs1-terrain-1126 and atlas-tile-pager-1126 STILL FAIL a dry run on their current pinned build (no "edittown" log format). They are not fixed, only no longer selected by this fold, and are owed when Atlas work resumes. The Atlas paint pager proof is owed too.
 - No Atlas waiver is needed now (Leg 8 options are moot for these two rows). The mutation debt is unchanged.
 - No other Atlas or CAW queue is changed against master, so the gate's selection asks for no Atlas or CAW game run.
+- Dry run after the revert: 8 v0.3.6 candidate queues (srm3-rc5c/d, v036final 1-3, v036rc3 rerun4-6) failed fix-missing: master moved to 20b72d2f94 and now holds the lostsim repair their pinned builds predate. Each job got a `pinReason` (superseded record; repin before a rerun).
