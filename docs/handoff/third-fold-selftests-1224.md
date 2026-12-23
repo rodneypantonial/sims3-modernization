@@ -66,3 +66,8 @@ Leg 3 of `%TEMP%/waitinglocals-triage-1224.md` says 16 save/re-cloud findings an
 Frame fixes for CloudedMapTag, UnloadDesim, CloudedHomesAtLoad, PlayWait; 19 allow lines. ts3fixes compiles, householdexempt PASS, hookbodies (v0.3.5) PASS after three `#locals` lines (Addr/Icon/IconsHook).
 waitinglocals still FAILs on 11: FlLotHook Name/Venue, MtShellHooks.LotIdHook, MtHooks Guid/Custom/Pos/FilterHook, EtcDeleteHook.ProcessHook, FslHudHook.RelHook, IpCsHook Eng/PlaceHook; plus 10 stale allow lines (old static map tag signatures).
 Open: `tools/waiting-hook-sleep.ts` filter (design item 5 of the third agent).
+
+## Fifth agent (2026-12-24): the last 11 fixed in code
+All 11 `waitinglocals` findings fixed by helpers that return bools / numbers / EA values; 10 stale allow lines removed; IpCowHook::CowHook no-sleep line regenerated (6 calls, all sleep-free). `waiting-hook-locals.ts` crashed V8 once no finding stopped the test earlier (merged stack types doubled round a loop): fixed by a union. `waitinglocals` PASS (known-offenders backlog still open).
+`hookbodies` `#locals` lines: the reason is now "v0.3.5 body is static, other signature" (checked at the tag for Addr/Icon/Icons/LotId/Guid/Custom/Pos). Unproven: what the game does when a v0.3.5 save holds one of those static frames; older `#locals` lines still say "nothing under it yields", which `waiting-hook-sleep.ts` does not confirm.
+Not run: game, selftest-all, gate.

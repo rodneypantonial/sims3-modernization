@@ -120,9 +120,13 @@ MtHooks.AddSupHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed abov
 MtHooks.TargetHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
 MtHooks.FilterHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
 MtHooks.AlwaysHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.AddrHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.IconHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
-MtHooks.IconsHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
+MtHooks.AddrHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtHooks.IconHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtHooks.IconsHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtHooks.GuidHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtHooks.CustomHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtHooks.PosHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
+MtShellHooks.LotIdHook#locals@v0.3.5  v0.3.5 body is static with the target as a parameter (other signature): no v0.3.5 frame matches this instance method by name and types, so its locals are never read back
 RhHook.FixHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
 RhHhSchoolHook.AssignHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
 RhHhCareerHook.LeaveHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (allowed above: nothing under it yields)
