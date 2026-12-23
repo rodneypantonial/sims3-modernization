@@ -1170,6 +1170,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNpcLoopExit value="True" />
     <kPostureCastGuard value="False" />
     <kPostureCastGuardHousehold value="False" />
+    <kNpcStallFinished value="False" />
     <kStreetParkingListen value="True" />
     <kOwElevIdle value="True" />
     <kOwIdleHome value="True" />
