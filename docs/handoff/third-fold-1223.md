@@ -30,3 +30,9 @@ Then recloud, recloudtrigger, householdexempt selftests, ts3fixes build.
 
 ## Also open
 List of clouding/far-sim switches still OFF at the final head (for the all-ON build): not started.
+
+## Leg 2 (2026-12-23), stopped at the token limit
+Done: recloud-free self-check OK (the two red asserts expected the pre-merge order; the code was right); 8 queues' noMatch lines restored to `<user>/Documents` (queue.ts refused them); 9590 rows deduped. Merged and pushed: 2 fte-routewait, 3 far-take child/beeper, 4 farcost-names (commit "Third fold 4").
+Judgement: route wait keeps RtCrossesOp; repros.json keeps the fold's newer festival/statue steps; docs/405 census section is now sec. 34.
+Left, same rules: 5 savematrix-slot4-r12 @ 8d6ff5f946, log guard @ 35c68cc28b, paint harness fix @ 69be029a46; then dalexlol-proven (own agent).
+Open: `registry.ts check` fails: 9618 (recloud-scripttask, not merged) overlaps far take 9617-9656; the scripttask lane needs new slots (decision: move its reservation). docs/51 duplicate numbers predate this leg. Lane worktrees not removed (`agent-merge.cjs finish` not run).
