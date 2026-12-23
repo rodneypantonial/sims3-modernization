@@ -161,3 +161,16 @@ Open, none changes code:
 - `pr-preflight` (run against `dev/master`): docs number 1040 is used twice (`far-take-teen-elder`, `moodlet-grid-stale-rebuild`); not renumbered, both are cited from code comments and master already has doubled numbers. The two counter-slot lines are moved or widened registry rows (`registry.ts check` 0 problems in Leg 7). The `check:` lines are queue regexCases with no log rule in queues of finished lanes. The pre-push hook's own run compares to `origin/main`, which this clone does not have.
 - Delta review of 5868bf3a3e (PASS), minor, not fixed: `savewrite.cpp:520,602` op 17 reports the last copy-only file, not the copy that covered this Sim (an older copy still exists, no loss path found); `ClearNpcCore.cs:306` does not tell the player that the earlier safety copy is gone; the `CloudedRecloud.cs:893` fall-through is proven only by source-shape checks, no behaviour test or game run.
 - Owed: EA 1.69 refs check and run (Lenovo).
+
+## Leg 9 (TIMING, gate, landing, 2026-12-23)
+
+Order: this text, one `ts3-rule-reviewer` pass for 5868bf3a3e..head, the deferred TIMING checks, the full gate, fast-forward of master. No code, tool or build change.
+
+Household WARN at `Fixes.cs:282`: false positive. It is the `ApplyTeleportCommunityLot` call; the hook only turns `TeleportToCommunityLot.Definition.Test` false when there is no valid community lot (`Batch582cLogic.cs`, menu only). Nothing is teleported.
+
+### Known open (none blocks landing; follow-up fold)
+
+- Placeholder take not released after a refused re-cloud. Lenovo fix: `bugfix/recloud-refused-hold-1223`. Save and reload is safe by code reading.
+- Wake at a forced page-in: not proven in game (rerun21).
+- A second age alarm during the alarm wake may delay a held age-up, because EA's `PreInstantiateSim` can sleep (inferred; Lenovo fixes it).
+- Docs number 1040 is used twice (`far-take-teen-elder`, `moodlet-grid-stale-rebuild`); renumber in the follow-up fold.
