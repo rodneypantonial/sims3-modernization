@@ -953,6 +953,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLifeguardSurvey value="True" />
     <kMoonRiseListener value="True" />
     <kHolidayLights value="True" />
+    <kHolidayDayCount value="True" />
     <kDoorLockOwner value="True" />
     <kElevatorKitten value="True" />
     <kElevatorResetRiders value="True" />
