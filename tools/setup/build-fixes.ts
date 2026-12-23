@@ -770,8 +770,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSocialRuleTiesHh value="False" />
     <kSocialDesireTarget value="False" />
     <kSocialDesireTargetHh value="False" />
-    <kTraitLearnEmpty value="False" />
-    <kTraitLearnEmptyHh value="False" />
+    <kTraitLearnEmpty value="True" />
+    <kTraitLearnEmptyHh value="True" />
     <kNpcAnimalBigPark value="True" />
     <kOccultPopDenom value="True" />
     <kMausoleumGhostGuard value="False" />
