@@ -130,9 +130,33 @@ namespace Ts3Fixes
             return true;
         }
 
+        // True = EA's empty pick, nobody is home and the switch is on. A method of its own: a try inside the hook's catch would make its `throw;` raise ExecutionEngineException (docs/8100).
+        static bool PdSwallow(object prank, ArgumentException e)
+        {
+            try
+            {
+                if (e.Message != "The list is empty." || !PdNobodyHome(sPdDoor.GetValue(prank) as Door)) return false;
+                bool act = PdAbsorb(ShortcutOn("prankditchempty"), true, true);
+                PatchCounters()[act ? 2811 : 2812]++;
+                return act;
+            }
+            catch (Exception) { PatchCounters()[2813]++; return false; }
+        }
+
         public class BPdHook
         {
             public bool RunHook()
+            {
+                try { return RunOrig(); }
+                catch (ArgumentException e)
+                {
+                    if (!PdSwallow(this, e)) throw;
+                    new InteractionInstanceShim(this).Exit();
+                    return true;
+                }
+            }
+            // RunHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public bool RunHook_v036()
             {
                 try { return RunOrig(); }
                 catch (ArgumentException e)

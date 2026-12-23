@@ -72,9 +72,26 @@ namespace Ts3Fixes
             return false;
         }
 
+        // A method of its own: a try inside the hook's catch would make its `throw;` raise ExecutionEngineException (docs/8100).
+        static bool NpDescNull(object job)
+        {
+            try { return sRjSd != null && sRjSd.GetValue(job) == null; }
+            catch (Exception) { PatchCounters()[6884]++; return false; }
+        }
+
         public class NpcPopRoommateHook
         {
             public void ExecHook()
+            {
+                int seq = sNpInstNullSeq;
+                try { ExecOrig(); }
+                catch (NullReferenceException)
+                {
+                    if (!NpInstNullCaught(seq, NpDescNull(this), 6880)) throw;
+                }
+            }
+            // ExecHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public void ExecHook_v036()
             {
                 int seq = sNpInstNullSeq;
                 try { ExecOrig(); }
