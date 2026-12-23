@@ -14161,6 +14161,36 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "doc-2547",
+      "kind": "doc",
+      "from": 2547,
+      "to": 2547,
+      "by": "birthdays-1221",
+      "what": "cakeageup: a birthday cake whose age-up is refused or aborts is freed again (mBirthdaySim cleared as Cake.DoReset does)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13470",
+      "kind": "fixes",
+      "from": 13470,
+      "to": 13472,
+      "by": "birthdays-1221",
+      "what": "cakeageup 13470-13472 (13470 cake freed after a refused or dropped age-up, 13471 cake freed after an aborted age-up, 13472 errors)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14220",
+      "kind": "fixes",
+      "from": 14220,
+      "to": 14229,
+      "by": "svc-build-1221",
+      "what": "cakeageup 14220-14229 (14220 would: switch off at runtime, cake left reserved by EA; 14221-14229 spare)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
