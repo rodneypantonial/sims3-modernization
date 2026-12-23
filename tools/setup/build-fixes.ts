@@ -219,6 +219,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLineStaleLog value="False" />
     <kLineStaleMinutes value="5" />
     <kAlibiWalkLog value="False" />
+    <kCarpoolMissHh value="True" />
+    <kSureShotKeep value="True" />
     <kAlibiWalkMinM value="60" />
     <kAlibiWalkTailM value="10" />
     <kTermLenGuard value="True" />
