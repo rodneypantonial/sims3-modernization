@@ -343,3 +343,5 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+rain_puddle,PuddleMemoHandlers,Live,"none: reads the lot's rain puddles; rain: forces heavy rain (the weather cheat's call), the only maker of rain puddles (reachmemo-puddle-force set-up)",cheat,,handler,live
+splash_puddle,PuddleMemoHandlers,Live,"none: EA's autonomous Splash in Puddle asked and queued the way autonomy does (reachmemo-puddle-force)",harness,,handler,live

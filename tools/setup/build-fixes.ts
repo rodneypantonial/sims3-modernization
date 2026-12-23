@@ -380,6 +380,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTendSkipHh value="False" />
     <kTendClip value="True" />
     <kTendClipHh value="True" />
+    <kReachMemoPuddle value="False" />
+    <kReachMemoPuddleHh value="False" />
     <kWildLotSkip value="False" />
     <kWildLotSkipHours value="6" />
     <kWildLotSkipWalkHours value="8" />
