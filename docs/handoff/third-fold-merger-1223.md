@@ -24,3 +24,9 @@ Branch `merge/third-fold-1223`, worktree `.claude/worktrees/merge-third-fold-122
 ## log-guard
 
 Refused three commands that read no game log (compound git/node commands, one naming a `.jsonl` pid file). Reported; not worked around.
+
+## Decided
+
+- DECIDED BY RODNEY 2026-12-23: the child/beeper code stays in the third fold. Issues found later are fixed in later folds.
+- Rodney 2026-12-23: non-game tests go to Duet or Redemptor where the gate accepts their records. Duet has the 17 `*Core.cs` files (PR #3 7985897378); 17 `.ts` mutation files from the end of the list and 21 slow selftests were asked in 7986611693. Do not repeat a file whose record is in the store.
+- No TIMING on this PC until the coordinator says so (claims-tied rerun19 runs here).

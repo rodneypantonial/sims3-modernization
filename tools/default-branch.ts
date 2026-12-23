@@ -11,7 +11,7 @@ import { cleanGitEnv } from './git-env.ts';
 // mutant: ["main before master", "for (const b of ['master', 'main'])", "for (const b of ['main', 'master'])"]
 // mutant: ["failed verify counts as there", "return true; } catch { return false; }", "return true; } catch { return true; }"]
 // mutant: ["origin/HEAD ignored", "if (h && has(h)) return h;", "if (false) return h;"]
-// mutant: ["old default changed", "  return 'master';\n}", "  return 'main';\n}"]
+// mutant: ["old default changed", "  return 'master';", "  return 'main';"]
 export function defaultBranch(cwd: string, git: (...a: string[]) => string = (...a) => execFileSync('git', a, { windowsHide: true, cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()): string {
   const has = (r: string) => { try { git('rev-parse', '-q', '--verify', `${r}^{commit}`); return true; } catch { return false; } };
   for (const b of ['master', 'main']) if (has(b)) return b;
