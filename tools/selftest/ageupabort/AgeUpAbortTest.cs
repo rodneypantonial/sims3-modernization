@@ -43,6 +43,22 @@ static class AgeUpAbortTest
         Check(!AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kPass) && !AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kSeen), "flag untouched when not caught");
         foreach (bool failed in tf) foreach (bool sim in tf)
             Check(AgeUpAbortCore.DropPartial(failed, sim) == (failed && !sim), "DropPartial " + failed + sim);
+        // docs/1024 §4: both faults are fixed in every scope; the scope only picks the counter. PlayerDesc args: descNull,
+        // householdNull, activeNull, sameHousehold, selectedOrSelectable.
+        string[] names = { "household", "selected", "unknown scope", "NPC" };
+        bool[] scopes = { PlayerScopeCore.PlayerDesc(false, false, false, true, false), PlayerScopeCore.PlayerDesc(false, false, false, false, true),
+            PlayerScopeCore.PlayerDesc(false, true, false, false, false), PlayerScopeCore.PlayerDesc(false, false, false, false, false) };
+        for (int i = 0; i < 4; i++)
+        {
+            bool player = scopes[i];
+            Check(player == (i < 3), names[i] + " scope");
+            Check(AgeAfterAbort(true) == 1, names[i] + ": second age-up fixed");
+            Check(AgeUpAbortCore.DropPartial(true, false), names[i] + ": late failed build, partial outfits dropped");
+            Check(!AgeUpAbortCore.DropPartial(false, false) && !AgeUpAbortCore.DropPartial(false, true), names[i] + ": healthy age-up untouched");
+            Check(!AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kPass), names[i] + ": no abort, flag untouched");
+            Check(AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kAbortSlots, player) == (i < 3 ? 9846 : 9847), names[i] + ": abort counter");
+            Check(AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kDropSlots, player) == (i < 3 ? 9849 : 9850), names[i] + ": drop counter");
+        }
         Console.WriteLine(sFails == 0 ? "ageupabort selftest: ok" : "ageupabort selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }
