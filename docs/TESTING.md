@@ -306,3 +306,16 @@ Detached background node scripts (chain, queue, watch, track, gate and selftest 
 `tools/harness/save-matrix.ts` reload check: right after a load it reads `save_census` (resets: info, unarmed counter FAIL) and compares household Sims, lot ids (`list_lots`) and stable object ids (`list_objects` on the selected Sim's lot, moving types left out) with the census taken at save. Lost household Sim, lost lot, missing object FAIL; other Sims lost and resets are info (known limit). Details: docs/handoff/v036rc4-savematrix-1220.md.
 - Pre-mortem: object ids may change across a load (false FAIL), the selected Sim may stand on another lot, the moving-type regex may miss a type. Read the first result before trusting a FAIL.
 - Static review: pure functions with self-check cases (good, lost lot, missing object, lost household Sim, unarmed, no answer); only read-only agent ops added, no agent change.
+
+### Second fold mutation lane A: two self-check fixtures and one stale marker (2026-12-23, duet/sfm-a-1223, harness only)
+Mutants of 8 tools files run on `merge/second-fold-1223` 0bd50cc98; all killed (164). Three harness edits were needed first, none in game code:
+- `tools/release/pre-gate.ts` self-check: its temp release tree now copies `tools/git-env.ts`, which `publish-public.ts` and `default-branch.ts` import since dae6c023f (the check FAILed with ERR_MODULE_NOT_FOUND at the base).
+- `tools/selftest-all.ts` LOCAL_ONLY: `tools/selftest/costlines/run.ts` (compiles with csc-shim) is listed, as its own self-check demands (FAILed at the base: "csc selftest not in LOCAL_ONLY").
+- `tools/selftest-all.ts` marker "unclean rerun supersedes": it quoted a negated form that `supersede()` never had (NOT FOUND, counted a survivor); it now mutates the real guard.
+- `tools/setup/build-fixes.ts` must run with the `--check` in its header (tendskip, bunkmakebed, tuning-defaults); the default check is its NO_SELF_CHECK entry and passes every mutant.
+
+**Pre-mortem:**
+- CI now skips costlines as local-only: right, CI has no .NET Framework csc; a machine with csc still runs it.
+- git-env.ts gains an import later: pre-gate's self-check FAILs the same way and names the missing module.
+
+**Static review:** diff read against 0bd50cc98 (pre-gate.ts +1 path in a fixture list, selftest-all.ts +1 LOCAL_ONLY line and one marker line); no game, ini, package or save path touched; both self-checks pass.
