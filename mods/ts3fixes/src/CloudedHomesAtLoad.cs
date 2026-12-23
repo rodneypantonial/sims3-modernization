@@ -76,14 +76,20 @@ namespace Ts3Fixes
             return l;
         }
 
-        // page the candidates in before orig; log the ones still born (queues forbid the household-scope line)
-        static void HlBefore(string why, List<ulong> cands, bool required, CloudedHomesCore.Run orig)
+        // page the candidates in before EA's body; returns how many were born. The hook calls EA between this and HlAfter: its
+        // frame can sleep, so no delegate of ours may sit in it (waitinglocals)
+        static int HlPageAll(string why, List<ulong> cands, List<ulong> left)
         {
-            List<ulong> left = new List<ulong>();
             int born = 0;
             foreach (ulong id in cands) if (HlBorn(id)) born++;
-            CloudedHomesCore.PageBefore(true, cands, HlBorn, delegate (ulong id) { return HlPage(id, why); }, kHlTries, orig, left);
-            CbDiag(CloudedHomesCore.ArrivalLine(why, cands.Count, born, left.Count));
+            CloudedHomesCore.PageBefore(true, cands, HlBorn, delegate (ulong id) { return HlPage(id, why); }, kHlTries, delegate { }, left);
+            return born;
+        }
+
+        // log the ones still born (queues forbid the household-scope line)
+        static void HlAfter(string why, int cands, int born, List<ulong> left, bool required)
+        {
+            CbDiag(CloudedHomesCore.ArrivalLine(why, cands, born, left.Count));
             foreach (ulong id in left) CbDiag(CloudedHomesCore.UnfinishedLine(id, why, required));
         }
 
@@ -102,7 +108,9 @@ namespace Ts3Fixes
         {
             if (!HlOn() || !GameStates.IsTravelling) return;
             Household hh = GameStates.TravelHousehold;
-            HlBefore("arrival world-start", HlArrivalCandidates(hh), HlRequired(hh), delegate { });
+            List<ulong> c = HlArrivalCandidates(hh), left = new List<ulong>();
+            bool required = HlRequired(hh);
+            HlAfter("arrival world-start", c.Count, HlPageAll("arrival world-start", c, left), left, required);
         }
 
         public class CbHomesHooks
@@ -113,7 +121,11 @@ namespace Ts3Fixes
                 if (!HlOn()) { DeedsOrig(household); return; }
                 List<ulong> c;
                 try { c = HlArrivalCandidates(household); } catch (Exception x) { ShortcutLog("cloudedborn: homes-at-load deeds threw " + x.GetType().Name); c = new List<ulong>(); }
-                HlBefore("arrival home pick", c, HlRequired(household), delegate { DeedsOrig(household); });
+                List<ulong> left = new List<ulong>();
+                bool required = HlRequired(household);
+                int born = HlPageAll("arrival home pick", c, left);
+                DeedsOrig(household);
+                HlAfter("arrival home pick", c.Count, born, left, required);
             }
             public static void DeedsOrig(Household household) { } // receives TravelUtil.ProcessDeedsAndMoveInHousehold's original body
 
@@ -123,7 +135,11 @@ namespace Ts3Fixes
                 if (!HlOn()) { UniOrig(household); return; }
                 List<ulong> c;
                 try { c = HlArrivalCandidates(household); } catch (Exception x) { ShortcutLog("cloudedborn: homes-at-load university threw " + x.GetType().Name); c = new List<ulong>(); }
-                HlBefore("arrival university pick", c, HlRequired(household), delegate { UniOrig(household); });
+                List<ulong> left = new List<ulong>();
+                bool required = HlRequired(household);
+                int born = HlPageAll("arrival university pick", c, left);
+                UniOrig(household);
+                HlAfter("arrival university pick", c.Count, born, left, required);
             }
             public static void UniOrig(Household household) { } // receives TravelUtil.MoveIntoUniversityHousehold's original body
         }
