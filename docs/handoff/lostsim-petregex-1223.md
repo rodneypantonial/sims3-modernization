@@ -66,3 +66,10 @@ Still to do (task items 2-5):
   queue there. Put the keep/leave rule in `PetStockCore` with a case in `tools/selftest/petstock`.
 - Counters: NOT done. `DesimSave.cs:694-695` still uses 9622-9629; reserve 9680-9687 via `tools/registry.ts`, move `kDsRe`.
 - Build, register, repin `pet-recreate-rerun6-1223` (dog-on), selftests, test-audit, dry run, start.
+
+## rerun6 started (2026-12-23)
+
+The list above is done. Code f1ac3791fc, queue commit 813b7c43e4, build ts3fixes.package.lostsim-petregex-1223d, not pushed.
+Counters 9680-9687 (`fixes-9680`; `fixes-9622` released). Chain pet-recreate-rerun6-1223 running (TS3_PROPAGATE=0).
+Next: `verdict.ts pet-recreate-rerun6-1223`; on FAIL look for the `desimsave: pet` lines of that job (`log-lines.ts`).
+Open: docs/registry.md row (third fold moves it), attention.ts ack of rerun4/5 and repairlostsim-once-1223.
