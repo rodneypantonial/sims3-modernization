@@ -145,3 +145,19 @@ Open points (text only, no change):
 - `repairlostsim` is ON by Rodney's decision; only its never-played NPC path has run in game.
 - The known "Save As limit" of ClearNpcCore.cs `GoRun` stays.
 - Owed: EA 1.69 refs check and run (Lenovo).
+
+## Leg 8 (final builds and gate, 2026-12-23)
+
+Done:
+
+- Sets `thirdfold1223s-steam167` (lineage `integration`) and `-ea169` (`integration-ea`), version `0.36.376-thirdfold1223s`, built from 5868bf3a3e, registered `--no-repin`. No compile error. `builds.ts check` 8/8, refs-resolve 0 unresolved (Steam 1.67 `Ts3Fixes.dll`). Build script `build/thirdfold1223s/all.sh` (untracked).
+- Mutants, 0 survivors, published: `ClearNpcCore.cs` 33, `CloudedRecloud.cs` 3, `RecloudCore.cs` 22, `recloud-free.ts` 17 (1 invalid marker, not counted), `lot-check.ts` 8. `run-mutants` publishes only with `--publish`.
+- `selftest-all --full --defer-timing` at 47b4b3c47a: 697 PASS, 0 FAIL.
+- Gate without TIMING at 47b4b3c47a (`--full-timing --no-stamp`): docs, build+queues (33 dry-runs), test-audit, tip, mutant-left PASS. FAIL selftest (TIMING deferred, 102 checks), mutation (the `RecloudCore.cs` and `recloud-free.ts` records were stale; rerun after this gate run, the gate itself NOT rerun), review (no stamp), pushed (not yet pushed then). WARN household (`Fixes.cs:282`), also-changed, side (074941cfff `export-plugins.ts`: harmless, `windowsHide: true` is at HEAD), lenovo (16 queues).
+
+Open, none changes code:
+
+- TIMING, then the gate again; `ts3-rule-reviewer` stamp for the final head.
+- `pr-preflight` (run against `dev/master`): docs number 1040 is used twice (`far-take-teen-elder`, `moodlet-grid-stale-rebuild`); not renumbered, both are cited from code comments and master already has doubled numbers. The two counter-slot lines are moved or widened registry rows (`registry.ts check` 0 problems in Leg 7). The `check:` lines are queue regexCases with no log rule in queues of finished lanes. The pre-push hook's own run compares to `origin/main`, which this clone does not have.
+- Delta review of 5868bf3a3e (PASS), minor, not fixed: `savewrite.cpp:520,602` op 17 reports the last copy-only file, not the copy that covered this Sim (an older copy still exists, no loss path found); `ClearNpcCore.cs:306` does not tell the player that the earlier safety copy is gone; the `CloudedRecloud.cs:893` fall-through is proven only by source-shape checks, no behaviour test or game run.
+- Owed: EA 1.69 refs check and run (Lenovo).
