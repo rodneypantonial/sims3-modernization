@@ -171,6 +171,77 @@ namespace Ts3Fixes
                 // PlanAsync (docs/18, see below), inlined
                 RoutePlanResult r;
                 bool pre = false;
+                bool ownStart = AsyncEligible(sim, "asyncroute");
+                if (ownStart) DueStepAside(sim, 22049);  // jobyieldstart: START's own drain would wait for a running job
+                bool started = ownStart ? PreCb(0, ref pre) && GetOption(kAsyncStart)
+                    : OwnerTaskStart(ref pre) ? true
+                    : ForeignEligible() && PreCb(0, ref pre) && GetOption2((Sims3.SimIFace.Route.RouteOption2)kArStart);
+                if (!started)
+                {
+                    if (ReferenceEquals(sUfMarked, this) && UfNoSync(sim, out r)) return r;  // unseenfbnosync (docs/202 §3.10): a marked unseen plan about to run on the sim thread
+                    int ts = UfSyncStart();
+                    StepAside("Plan");
+                    if (!GvuDefer(0, out r)) r = PlanOrig();
+                    UfSyncEnd(ts);
+                }
+                else
+                {
+                    try
+                    {
+                        AsyncWait();
+                        List<Door> doors = pre ? PrePlanCbCore.Snapshot(LockedDoors()) : null;
+                        r = PlanOrig();
+                        RestoreDoors(doors);
+                        if (ownStart) DueStepAside(sim, 22050);  // jobyieldstart: the CANCEL below drains too; never in the finally (a reset passes through it)
+                    }
+                    finally
+                    {
+                        GetOption2(kAsyncCancel); // disarm, also when the Sim is reset while sleeping
+                    }
+                }
+                if (record && (r.mType == RoutePlanResultType.FailedBecauseNoPathToDestination) // not plain Failed: ts3native's route cache returns that on a hit (docs/15)
+                    && r.mBlockerType != RouteBlockerType.Sim && r.mBlockerType != RouteBlockerType.Vehicle && BackoffEligible(sim))
+                {
+                    if (sBackoff.Count >= kMaxBackoffEntries) PruneBackoff(now);
+                    e.From = now;
+                    e.Until = now + kBackoffTicks;
+                    e.Type = r.mType;
+                    sBackoff[key] = e;
+                    CapHw(kCBackoffHw, sBackoff.Count);  // docs/321 lane 0
+                    c[25]++;
+                }
+                return r;
+            }
+
+            // PlanBackoffBody as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult PlanBackoffBody_v036(Sims3.Gameplay.Actors.Sim sim)
+            {
+                int[] c = PatchCounters();
+                IScriptProxy proxy = Follower;
+                BackoffKey key = default(BackoffKey);
+                BackoffEntry e = default(BackoffEntry);
+                long now = 0;
+                bool record = false;
+                if (ShortcutOn("backoff"))
+                {
+                    Vector3 dest = GetApproximateOriginalDestination();
+                    // non-Sim routers, no destination yet, or a short hop (turn in place, fail-path near the Sim): untouched
+                    if (sim != null && dest != Vector3.Origin && dest != Vector3.Invalid && (sim.Position - dest).Length() >= kBackoffMinDistance)
+                    {
+                        key = new BackoffKey(proxy.ObjectId.Value, dest);
+                        now = Sims3.Gameplay.Utilities.SimClock.CurrentTicks;
+                        // From <= now guards against a clock that went back (another save loaded)
+                        if (sBackoff.TryGetValue(key, out e) && e.From <= now && now < e.Until && BackoffEligible(sim))
+                        {
+                            c[26]++;
+                            return FailFast(e.Type);
+                        }
+                        record = true;
+                    }
+                }
+                // PlanAsync (docs/18, see below), inlined
+                RoutePlanResult r;
+                bool pre = false;
                 bool started = AsyncEligible(sim, "asyncroute") ? PreCb(0, ref pre) && GetOption(kAsyncStart)
                     : OwnerTaskStart(ref pre) ? true
                     : ForeignEligible() && PreCb(0, ref pre) && GetOption2((Sims3.SimIFace.Route.RouteOption2)kArStart);
@@ -603,6 +674,35 @@ namespace Ts3Fixes
             }
             public RoutePlanResult ReplanFromPointOrig(Vector3 fromPt) { return default(RoutePlanResult); }
 
+            // obstacleasync / interruptasync (ObstacleAsync.cs, default off): a townie's own Replan inside EA's obstacle wait, or
+            // inside one of the three other route interrupt actions, is tagged (probe channel bits 10 + 11, a label only); ts3native
+            // [RouteAsync] ObstacleKind1 starts it without Kinds bit 1 when the route's scope answer (UfPlanBody, sent before this)
+            // is non-household. Counters [22053-22055] obstacle, [22056-22058] interrupt: sent / started / refused.
+            // Switch off: the same read-only route test counts would [97953] / [97954] (StepAsideBCheck); errors [97955].
+            // Own methods and a static: AsyncKindStart sleeps, so its locals stay those of the released body (saved stacks). Nothing
+            // sleeps between the two calls. sSbTag: 0 no tag, 1 obstacle, 2 interrupt.
+            static int sSbTag;
+            void SbTag(IScriptProxy proxy)
+            {
+                sSbTag = 0;
+                if (proxy == null) return;
+                try
+                {
+                    if (OerTownieRoute(proxy)) { if (ShortcutOn("obstacleasync")) sSbTag = 1; else PatchCounters()[kSbOerWould]++; }
+                    else if (IraTownieRoute(proxy)) { if (ShortcutOn("interruptasync")) sSbTag = 2; else PatchCounters()[kSbIraWould]++; }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { PatchCounters()[kSbErr]++; }
+                if (sSbTag == 0) return;
+                PatchCounters()[sSbTag == 1 ? 22053 : 22056]++;
+                GetOption2(kProbe | (Sims3.SimIFace.Route.RouteOption2)0x10C00UL);
+            }
+            static void SbTagged(bool started)
+            {
+                if (sSbTag != 0) PatchCounters()[(sSbTag == 1 ? 22054 : 22057) + (started ? 0 : 1)]++;
+                sSbTag = 0;
+            }
+
             bool AsyncKindStart(int kind, Vector3 p, ref bool pre)
             {
                 IScriptProxy proxy = Follower;
@@ -635,7 +735,9 @@ namespace Ts3Fixes
                 PreCb(kind, ref pre, rtGate);
                 if (kind >= 2) { AsyncPoint(0, p.x); AsyncPoint(1, p.y); AsyncPoint(2, p.z); }
                 if (wd) { if (a1) PatchCounters()[872]++; GetOption2(kProbe | (Sims3.SimIFace.Route.RouteOption2)0x10400UL); }
+                SbTag(kind == 1 && own && !wd ? proxy : null);  // obstacleasync / interruptasync, before the START
                 bool started = GetOption2((Sims3.SimIFace.Route.RouteOption2)((own ? kArStart : kArStart | kArForeign) | (ulong)kind << 56));
+                SbTagged(started);
                 if (wd && spot) { SpotAsyncStarted(started); if (!started) SpotStartRefused(); }
                 else if (wd) { if (started) PatchCounters()[873]++; else WdStartRefused(proxy); }  // docs/662 §3 watchdogbusydefer
                 else if (!own)
@@ -655,6 +757,29 @@ namespace Ts3Fixes
             // with no job left to wait for. Off: one switch read. Without ts3native's [RouteAsync] JobYield the game answers
             // false (bit 63 has no name) and nothing changes. Switch "jobyield" (default ON). Counters: [248] step-asides,
             // [249] ticks slept, [250] gave up at the cap (the plan then waits natively, as before).
+            // jobyieldstart (default off; needs jobyield and ts3native DISCDUE; townies only): the own START and the CANCEL after the
+            // collect run GetOptionHook's DiscPoll, which forces a DiscDrain when the oldest deferred footprint is >= 250 ms old, and
+            // that drain waits for the running job with the sim thread stopped (Bridgeport game ji1: 49 "disc" wait samples, 1212 ms
+            // at the own START and 13, 472 ms at the CANCEL). jobyieldready only skips READY polls. Here the Sim's own task first asks
+            // DISCDUE (GetOption2 optHi 0x8A000000, optLo 0: true = this poll would force a drain while a job runs; bits 63 + 59 + 57
+            // have no RouteOption2 name, so the game and a ts3native without it answer false and nothing changes) and, if so, sleeps
+            // while JOBBUSY (StepAside: MayYield guard, 10 s cap); START / CANCEL then drain with no job to wait for. The CANCEL ask is
+            // made at the end of the try, never in the finally. Counters [22049] START asks answered due, [22050] CANCEL asks answered
+            // due, [22051] slept, [22052] ms slept.
+            static readonly Sims3.SimIFace.Route.RouteOption2 kDiscDue = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8A00000000000000UL);
+            static void DueStepAside(Sims3.Gameplay.Actors.Sim sim, int slot)
+            {
+                if (!ShortcutOn("jobyield") || !StepTownie(sim) || !sYieldProbe.GetOption2(kDiscDue)) return;
+                int[] c = PatchCounters();
+                if (!ShortcutOn("jobyieldstart")) { c[kSbStartWould]++; return; }  // would (switch off): DISCDUE is read-only
+                c[slot]++;
+                int n0 = c[248], t0 = System.Environment.TickCount;
+                StepAside();  // may sleep: outside every catch
+                if (c[248] == n0) return;
+                c[22051]++;
+                c[22052] += unchecked(System.Environment.TickCount - t0);
+            }
+
             // docs/183 §7 (2026-11-21): the poll goes to the plan's own route, so ts3native can (1) hold that route's records
             // (refusal reason, scope answer, stuck-check and UnseenFallback marks) while this task sleeps and put them back
             // for the plan, and (2) answer "not busy" for a route that is being followed. The sleep ends with exactly one

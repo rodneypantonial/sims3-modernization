@@ -14161,6 +14161,26 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "fixes-97950",
+      "kind": "fixes",
+      "from": 97950,
+      "to": 97955,
+      "by": "repro-1221",
+      "what": "(moved from 21930-21935) step-asides B would / errors (PR #493, docs/803)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-22040",
+      "kind": "fixes",
+      "from": 22040,
+      "to": 22058,
+      "by": "merge-1223",
+      "what": "step-asides B counters, moved from 3427-3445 (PR #493, docs/803)",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<merge>"
     }
   ]
 }

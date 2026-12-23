@@ -123,6 +123,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kLadderFootShooHousehold = true;  // ON since 2026-12-15 (household twins, docs/handoff/household-on-1215.md); ladderfootshoohh: ladderfootshoo for household and selected Sims too, as the planning Sim and as the Sim asked to step away
         [Tunable] public static float kLadderFootWaitMinutes = 5f;  // sim-minutes the planning Sim waits for the asked Sims before it gives up (never above the game's own wait for pushed Sims; 0 = ask, do not wait)
         [Tunable] public static float kLadderFootCooldownMinutes = 2f;  // sim-minutes between two looks at the level links for the same Sim
+        [Tunable] public static bool kJobYieldFpEnd = false;  // opt-in: townies' route-end footprint switch-on steps aside from a running route job (JobYieldPark.cs), docs/803
+        [Tunable] public static bool kJobYieldPark = false;  // opt-in: a townie's car parking on arrival home steps aside from a running route job (JobYieldPark.cs), docs/803
+        [Tunable] public static bool kJobYieldStart = false;  // opt-in: START / CANCEL step aside before a forced drain; needs ts3native DISCDUE (RouteBackoff.cs DueStepAside), docs/803
+        [Tunable] public static bool kObstacleAsync = false;  // opt-in: a townie's obstacle-wait replan runs as an async job; needs ts3native [RouteAsync] ObstacleKind1 (ObstacleAsync.cs), docs/803
+        [Tunable] public static bool kInterruptAsync = false;  // opt-in: a townie's other route-interrupt replans run as async jobs; needs ObstacleKind1 (ObstacleAsync.cs), docs/803
         [Tunable] public static bool kDriverTaskAsync = false;     // opt-in until measured: a traffic car's plan in its LiteDriver task and a ridden vehicle's plan in its rider's task go async as own-task plans (RouteBackoff.cs OwnerTaskStart, docs/163 §7)
         [Tunable] public static bool kOverwatchStuckSlice = true;  // on, same as the shipped tuning (2026-11-14); was: opt-in until measured: NRaas Overwatch's Stuck Check takes a sim tick inside its walk over every Sim once 8 ms have passed since its last tick (OverwatchStuck.cs, docs/145 §12)
         // docs/250 §7.1 A1: StuckWatchdog.CheckIdle's route check as an own-task route job, verdict re-validated before acting.
