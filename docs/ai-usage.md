@@ -2999,3 +2999,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-22 | 08:13 | 5h -, 7d 78% | G | hs-hh-sweep-rc1219d2 | |
 | 2026-12-22 | 10:51 | 5h -, 7d 80% | G | hs-hh-sweep-rc1219d2 | |
 | 2026-12-23 | 03:32 | 5h 25%, 7d 10% | G | fte-sv | |
+| 2026-12-23 | 00:16 | 5h -, 7d 95% | G | atlas-tp6-paint-off-strip-8192 | |
+| 2026-12-23 | 01:37 | 5h -, 7d 95% | G | atlas-tp6-paint-off-strip-8192 | |
