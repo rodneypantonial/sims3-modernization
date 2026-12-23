@@ -4736,6 +4736,7 @@ namespace Ts3Fixes
             List<object> log = RecentLog();
             if (log.Count >= 40) log.RemoveAt(0);
             log.Add(line);
+            if (sDsTrace) DiagLine(line);
         }
 
         // Every Sim a shortcut moved this session (name -> last move and where it was placed), so a stuck Sim found

@@ -17,7 +17,7 @@ namespace Ts3Fixes
     {
         // pets a save found broken: built in a frame, not in the save. Holds broken pets only, emptied by the tick
         static readonly List<SimDescription> sDsPetWait = new List<SimDescription>();
-        static bool sDsInSave;
+        static bool sDsInSave, sDsTrace;   // trace: ShortcutLog lines also go to ts3native.log
 
         delegate void DsSetFn();
         sealed class DsLook { public List<KeyValuePair<OutfitCategories, ResourceKey>> Made; public Dictionary<ResourceKey, bool> Source; }
@@ -31,9 +31,20 @@ namespace Ts3Fixes
             SimDescription d = sDsPetWait[0];
             sDsPetWait.RemoveAt(0);
             // a far record is no reason to skip: the save that would hand it back is refused until this pet is built
-            if (DsShortGone(d) || DsHasSim(d) || !DsRepair(d, Vector3.Zero, false) || !sFt4Desc.ContainsKey(d.SimDescriptionId)) return;
-            DsRec r = new DsRec(); r.D = d; r.Far = true; r.HasAt = sFt4Pos.TryGetValue(d.SimDescriptionId, out r.At);
-            DsHandBack(r);
+            sDsTrace = true;   // every silent way out of the rebuild shows in the log
+            try
+            {
+                bool gone = DsShortGone(d), has = !gone && DsHasSim(d);
+                ShortcutLog("desimsave: pet tick sim=" + DsName(d) + " gone=" + gone + " body=" + has);
+                if (gone || has) return;
+                bool ok = DsRepair(d, Vector3.Zero, false), far = sFt4Desc.ContainsKey(d.SimDescriptionId);
+                ShortcutLog("desimsave: pet tick repaired=" + ok + " far=" + far);
+                if (!ok || !far) return;
+                DsRec r = new DsRec(); r.D = d; r.Far = true; r.HasAt = sFt4Pos.TryGetValue(d.SimDescriptionId, out r.At);
+                DsHandBack(r);
+            }
+            catch (Exception x) { ShortcutLog("desimsave: pet tick threw " + x.GetType().Name + " " + x.Message); }
+            finally { sDsTrace = false; }
         }
 
         static List<KeyValuePair<OutfitCategories, ResourceKey>> DsPetStock(SimDescription d, out string from)
