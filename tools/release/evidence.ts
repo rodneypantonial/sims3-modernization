@@ -505,6 +505,9 @@ function selfTest() {
     assert.throws(() => loadContributor('t', 't-contributor-raw.json'), /not evidence/, 'raw file refused');
     writeFileSync(join(d, 't-contributor.json'), '[]');
     assert.deepEqual(loadContributor('t'), []);
+    writeFileSync(join(d, 't-ours.json'), '{"rows":[]}');
+    writeFileSync(join(d, 't-open-proofs.json'), '[{"id":"p","title":"t","state":"open"}]');
+    assert.throws(() => execFileSync(process.execPath, [import.meta.filename, '--check', 't', 'HEAD', 'HEAD'], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe', timeout: 120000, windowsHide: true }), (e: any) => e.status === 1 && /open proof: p/.test(e.stdout), '--check exits 1 with problems');
   } finally { if (old === undefined) delete process.env.EVIDENCE_DIR; else process.env.EVIDENCE_DIR = old; rmSync(d, { recursive: true, force: true }); }
   assert.match(notes(evaluate({ ...base(), contributor: [c('decision-step')] }), [], []), /only the fix's decision step was forced/);
   assert.match(report(evaluate(base()), false), /MISSING/);

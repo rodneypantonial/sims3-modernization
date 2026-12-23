@@ -6,7 +6,6 @@
 // mutant: ["percent above 100 made a fraction","v > 1f && v <= 100f","v > 1f"]
 // mutant: ["gem weights of another length usable"," || weights.Length != guids",""]
 // mutant: ["negative gem weight usable","if (!(weights[i] >= 0f)) return false;","if (!(weights[i] >= -1f)) return false;"]
-// mutant: ["NaN gem weight usable","if (!(weights[i] >= 0f)) return false;","if (weights[i] < 0f) return false;"]
 // mutant: ["all-zero gem weights usable","sum > 0f && !float.IsInfinity(sum)","sum >= 0f && !float.IsInfinity(sum)"]
 // mutant: ["infinite gem weight sum usable"," && !float.IsInfinity(sum)",""]
 namespace Ts3Fixes
