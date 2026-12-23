@@ -13,8 +13,9 @@ namespace Ts3Fixes
     // can stop the builder and null the task field. The next Done read throws NullReferenceException; EA's catch only cleans
     // up and rethrows, and Instantiate never creates the Sim (seen: a taxi driver for an NPC, Taxi.CreateDriver).
     // Fix, switch on: that exception is caught when the task field is null and the age-up is still deferred. The method
-    // then ends as it does for a Sim with no deferred age-up: the outfit key is unchanged, the age is unchanged, and the
-    // age-up stays deferred for a later instantiation or the regular age-up. Instantiate goes on with the current outfit.
+    // then ends as it does for a Sim with no deferred age-up: the outfit key is unchanged, the age is unchanged, and
+    // Instantiate goes on with the current outfit. The deferred flag is cleared (docs/205 §1.5): the aging day tick starts the
+    // regular age-up, and a flag left on would age the Sim a second time. Household, selected and unknown scope keep the flag.
     // Other exceptions pass. [2037] seen (also with the switch off), [2038] caught.
     public static partial class Fixes
     {
@@ -79,7 +80,9 @@ namespace Ts3Fixes
                         throw;
                     }
                     PatchCounters()[2038]++;
-                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, age-up still deferred");
+                    bool cleared = AgeUpAbortCore.ClearDeferred(d, IsPlayerDesc(sd));
+                    if (cleared) sAuDeferred.SetValue(st, false);
+                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, " + (cleared ? "the regular age-up follows" : "age-up still deferred (household or unknown scope)"));
                 }
             }
             public void PreOrig(ref ResourceKey outfitKey) { } // receives AgingState.PreInstantiateSim's original header
@@ -92,10 +95,10 @@ namespace Ts3Fixes
         //           AbortSimBuilderTask, then calls PreInstantiateSim, which starts the build and sleeps; the abort runs in
         //           that sleep. Records the outcome and puts the deferred flag back. Throws when there is no such townie.
         //   "expect thrown" (switch off): throws unless EA's NullReferenceException came out, seen +1, caught +0, age same.
-        //   "expect caught" (switch on): throws unless nothing came out, seen +1, caught +1, age and outfit key unchanged.
+        //   "expect caught" (switch on): throws unless nothing came out, seen +1, caught +1, age and outfit key unchanged, deferred flag cleared.
         static string sAuSim, sAuOutcome;
         static Exception sAuGot;
-        static bool sAuDone, sAuAgeSame, sAuKeySame;
+        static bool sAuDone, sAuAgeSame, sAuKeySame, sAuFlagOff;
         static int sAuSeen0, sAuCaught0;
 
         public static string AgeUpAbortCheck(string what)
@@ -123,6 +126,7 @@ namespace Ts3Fixes
                     catch (Exception e) { sAuGot = e; sAuOutcome = "threw " + e.GetType().Name; }
                     finally
                     {
+                        sAuFlagOff = !(bool)sAuDeferred.GetValue(st);
                         sAuDeferred.SetValue(st, was);
                         sAuAgeSame = sd.Age == age; sAuKeySame = key == key0;
                         sAuDone = true;
@@ -136,8 +140,8 @@ namespace Ts3Fixes
             int seen = PatchCounters()[2037] - sAuSeen0, caught = PatchCounters()[2038] - sAuCaught0;
             bool on = ShortcutOn("ageupabort");
             bool ok = what == "expect thrown" ? !on && sAuGot is NullReferenceException && seen == 1 && caught == 0 && sAuAgeSame
-                : on && sAuGot == null && seen == 1 && caught == 1 && sAuAgeSame && sAuKeySame;
-            string r = sAuSim + ": " + sAuOutcome + ", seen +" + seen + ", caught +" + caught + ", age same " + sAuAgeSame + ", outfit key same " + sAuKeySame;
+                : on && sAuGot == null && seen == 1 && caught == 1 && sAuAgeSame && sAuKeySame && sAuFlagOff;
+            string r = sAuSim + ": " + sAuOutcome + ", seen +" + seen + ", caught +" + caught + ", age same " + sAuAgeSame + ", outfit key same " + sAuKeySame + ", deferred cleared " + sAuFlagOff;
             if (!ok) throw new InvalidOperationException("ageupabort " + what + ": wrong outcome (switch " + on + "); " + r);
             return "as expected; " + r;
         }

@@ -166,6 +166,12 @@ namespace Ts3Fixes
                         Exception e = sSbtFailure != null ? sSbtFailure.GetValue(task) as Exception : null;
                         ShortcutLog("ageupkeepoutfits: " + (d != null ? d.FullName + " (" + d.Age + ")" : "?") + " kept its outfits; builder "
                             + (failed ? "failed: " + (e != null ? e.GetType().Name + " " + e.Message : "no exception") : "made no outfit"));
+                        // docs/205 §1.5: else PreInstantiateSim gives the Sim the next age with these old outfits
+                        if (made > 0 && AgeUpAbortCore.DropPartial(failed, d != null && d.CreatedSim != null, IsPlayerDesc(d)))
+                        {
+                            outfits.Clear();
+                            ShortcutLog("ageupkeepoutfits: " + d.FullName + ": " + made + " partial next-age outfit(s) dropped, age kept");
+                        }
                         return;
                     }
                 }

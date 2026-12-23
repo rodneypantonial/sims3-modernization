@@ -3,7 +3,7 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/ageupabort/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -13,3 +13,7 @@ const exe = join(out, 'ageupabort-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'AgeUpAbortTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'AgeUpAbortCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
+// the hooks use the decisions the test covers
+const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+if (!/ClearDeferred\(d, IsPlayerDesc\(sd\)\);\s+if \(cleared\) sAuDeferred\.SetValue\(st, false\)/.test(src('AgeUpAbort.cs'))) throw new Error('AgeUpAbort.cs: deferred flag not cleared on a catch');
+if (!/DropPartial\(failed, [^\n]+IsPlayerDesc\(d\)\)\)\s+\{\s+outfits\.Clear\(\)/.test(src('EaFixes.cs'))) throw new Error('EaFixes.cs: partial outfits not dropped');
