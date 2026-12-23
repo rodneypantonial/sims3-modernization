@@ -423,7 +423,7 @@ namespace Ts3Fixes
             ApplyFirefighterCount();   // docs/593 V8 B13 §13
             ApplyRepairmanSkill();   // docs/593 V9 B13 §14
             ApplyRoundUpReturn();   // docs/593 V3 B13 §15
-            ApplyServiceFix();   // docs/2040: policeprank, burglarcriminal, maidactiveonly, repoarrivesettle (+ hh), carpoolreset, maidbonehildaquit, EA service NPC bugs
+            ApplyServiceFix();   // docs/2040: policeprank, policeprankcurfew, burglarcriminal, maidactiveonly, repoarrivesettle (+ hh), butlerweeklyactive, carpoolreset, maidbonehildaquit, firefightercharge1, EA service NPC bugs
             ApplyButlerPayAlarm();   // docs/593 V1 B13 §16
             ApplyPetHarvestVfx();   // docs/593 H1 B13 §17
             ApplySuatGradeBonus();   // docs/587 EP1 §2 (was inside the line above's comment, never called; docs/604 §5)
@@ -2052,7 +2052,10 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
-        const int kCounterSlots = 9552;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        // [23000-23031] ServiceFix.cs (docs/2040; block 23000-23039, 23032-23039 spare): policeprank / policeprankcurfew / burglarcriminal /
+        //   maidactiveonly / repoarrivesettle 4 slots each (would / fixed / fixed hh / errors) from 23000; butlerweeklyactive / carpoolreset /
+        //   maidbonehildaquit / firefightercharge1 3 slots each (would / fixed / errors) from 23020.
+        const int kCounterSlots = 23040;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
         // [8710-8719] vhomefadewalk outer fade + servicefadewalk (VhomeFadeWalk.cs, docs/783 §3; slots picked 2026-12-09 above every origin post/* branch):
@@ -3279,6 +3282,10 @@ namespace Ts3Fixes
                 case "repoarrivesettlehh": return Instantiator.kRepoArriveSettleHh;  // the same for household and selected Sims, ON
                 case "carpoolreset": return Instantiator.kCarpoolReset;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
                 case "maidbonehildaquit": return Instantiator.kMaidBonehildaQuit;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
+                case "policeprankcurfew": return Instantiator.kPolicePrankCurfew;  // EA bug fix, ON, never household Sims (ServiceFix.cs, docs/2040)
+                case "policeprankcurfewhh": return Instantiator.kPolicePrankCurfewHh;  // the same for household and selected Sims, on (EA bug, EA's own path)
+                case "butlerweeklyactive": return Instantiator.kButlerWeeklyActive;  // EA bug fix, ON, households not played only (ServiceFix.cs, docs/2040)
+                case "firefightercharge1": return Instantiator.kFirefighterCharge1;  // EA bug fix, ON, service NPCs only (ServiceFix.cs, docs/2040)
                 case "petharvestvfx": return Instantiator.kPetHarvestVfx;
                 case "displaycasereset": return Instantiator.kDisplayCaseReset;
                 case "suatgradebonus": return Instantiator.kSuatGradeBonus;

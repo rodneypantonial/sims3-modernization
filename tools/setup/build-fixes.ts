@@ -1102,6 +1102,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRepoArriveSettleHh value="True" />
     <kCarpoolReset value="False" />
     <kMaidBonehildaQuit value="False" />
+    <kPolicePrankCurfew value="True" />
+    <kPolicePrankCurfewHh value="True" />
+    <kButlerWeeklyActive value="True" />
+    <kFirefighterCharge1 value="True" />
     <kPetHarvestVfx value="True" />
     <kSuatGradeBonus value="True" />
     <kCatToyPickerRel value="True" />

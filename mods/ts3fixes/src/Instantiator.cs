@@ -1310,6 +1310,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kRepoArriveSettleHh = true;   // repoarrivesettlehh (default ON; the in-game check did not record whether the household was the played one): repoarrivesettle for the active household too (with repoarrivesettle)
         [Tunable] public static bool kCarpoolReset = false;  // carpoolreset (docs/2040, default OFF: no in-game run yet): a maid whose finish alarm runs keeps it when a second maid arrives (EA arms a new one and leaves the old one live)
         [Tunable] public static bool kMaidBonehildaQuit = false;  // maidbonehildaquit (docs/2040, default OFF: no in-game run yet): a maid who quits over Bonehilda gets EA's FireSim hand-off (preferred maid entry, FakeMetaAutonomy ownership)
+        [Tunable] public static bool kPolicePrankCurfew = true;  // policeprankcurfew (docs/2040): at curfew hours the police pick up the prankster they were called for (EA's day branch) when the curfew round-up would not take them; never household, selected or unknown-scope Sims
+        [Tunable] public static bool kPolicePrankCurfewHh = true;   // policeprankcurfewhh: policeprankcurfew for household and selected Sims too (with policeprankcurfew)
+        [Tunable] public static bool kButlerWeeklyActive = true;  // butlerweeklyactive (docs/2040): the butler's weekly payment notice for the player's household only (the charge stays EA's)
+        [Tunable] public static bool kFirefighterCharge1 = true;  // firefightercharge1 (docs/2040): a false alarm's charge runs the firefighter's callback once, not twice
         [Tunable] public static bool kPetHarvestVfx = true;    // petharvestvfx (B13 §17, docs/593 H1): a pet eating from a harvest plant stops its eating effect
         [Tunable] public static bool kSuatGradeBonus = true;    // suatgradebonus (docs/587 EP1 §2): SUAT grade bonus indexed best-first on both paths (GPA order inverted, school A skipped)
         [Tunable] public static bool kCatToyPickerRel = true;    // cattoypickerrel (docs/587 EP1 §17): cat wall dancer Play With lists Sims with no relationship at the shipped -10 threshold

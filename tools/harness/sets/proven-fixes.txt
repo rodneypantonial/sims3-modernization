@@ -51,6 +51,8 @@ reachmemofirehh
 #   petreactionclips
 # measurement / diagnostics (docs/891 section 7, log only, off):
 #   petidletrace
+# maidactiveonly (docs/2040, design call for rotation play): default off; repro maidactiveonly-force
+#   maidactiveonly maidactiveonlyhh
 # rinkexit (EA skater exit-queue ghost) is ON by default since the 2026-11-28 Dalexlol #765 import, so no longer listed
 # surfline (EA surf-line ghost id) is ON by default since the 2026-11-28 Dalexlol #766 import, so no longer listed
 # skateoccult (EA autonomous occult skater time-out) is ON by default since the 2026-11-28 Dalexlol #769 import (natural off/on runs, two seeds), so no longer listed
@@ -251,7 +253,7 @@ reachmemofirehh
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
 # service fixes (docs/2040, #1115), default off: maidactiveonly by design (the hh variant has no effect on the maid), carpoolreset and maidbonehildaquit without an in-game result:
-#   maidactiveonly maidactiveonlyhh carpoolreset maidbonehildaquit
+#   carpoolreset maidbonehildaquit
 # singedreacthh (docs/2041, #1116), default off: household witnesses' routed reactions are not checked in game:
 #   singedreacthh
 # reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not proven yet (no gain shown), off:
