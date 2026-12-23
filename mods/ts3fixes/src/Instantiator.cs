@@ -573,6 +573,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kGeniusIqBoostHh = false;  // geniusiqboosthh: geniusiqboost for household and selected Sims too (with geniusiqboost)
         [Tunable] public static bool kLunacyChance = true;  // lunacychance (docs/2024): BuffLunacy.AddRandomSocial rolls kChanceFreakOutSocial, not the literal 0.33; never household, selected or unknown-scope Sims
         [Tunable] public static bool kLunacyChanceHh = true;  // lunacychancehh: lunacychance for household and selected Sims too (with lunacychance)
+        [Tunable] public static bool kBotMoveChip = true;  // botmovechip (docs/2058): a bot move no longer leaves a ghost Ability To Learn chip eating a slot
+        [Tunable] public static bool kBotMoveChipHh = true;  // botmovechiphh (docs/2058): the same for household Sims
+        [Tunable] public static bool kBrokeEmotionMode = true;  // brokeemotionmode (docs/2058): Broke Emotion keeps the Bot mode traits with the mode buffs
+        [Tunable] public static bool kBrokeEmotionModeHh = true;  // brokeemotionmodehh (docs/2058): the same for household Sims
         [Tunable] public static bool kVehParkReserve = false;     // opt-in until measured: parking-space / mooring-post reservations to a destroyed vehicle or an NPC car now in an inventory cleared at EA's pick and hourly (VehicleLeaks.cs, docs/544 S1)
         [Tunable] public static bool kVehGetInLeak = false;       // opt-in until measured: a get-in that throws or ends early no longer leaves its taxi or NPC car in the street (VehicleLeaks.cs, docs/544 S2)
         [Tunable] public static bool kVehSeatDestroy = false;     // opt-in until measured: a taxi whose seated Sim was destroyed is released, dead seat references cleared (VehicleLeaks.cs, docs/544 S3)

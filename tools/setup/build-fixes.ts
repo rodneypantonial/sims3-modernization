@@ -785,6 +785,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGeniusIqBoostHh value="False" />
     <kLunacyChance value="True" />
     <kLunacyChanceHh value="True" />
+    <kBotMoveChip value="True" />
+    <kBotMoveChipHh value="True" />
+    <kBrokeEmotionMode value="True" />
+    <kBrokeEmotionModeHh value="True" />
     <kVehParkReserve value="False" />
     <kVehGetInLeak value="False" />
     <kVehSeatDestroy value="False" />
