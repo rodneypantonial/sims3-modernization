@@ -906,3 +906,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/save-merge-core-1222.md](handoff/save-merge-core-1222.md): save merge core, Rivervue memory fix (streamed record offset table), Linux build `native/savemerge/build.sh`, mutants.
 - [handoff/save-merge-tokens-1222.md](handoff/save-merge-tokens-1222.md): token table read after EA's `End` (`SaveMergeGrab` / `SaveMergeTable`), job format 2 (docs/1005 §10), offline only.
 - [handoff/second-fold-1223-leg7.md](handoff/second-fold-1223-leg7.md): second fold leg 7 state and the landing steps (waiver branch, TIMING selftest, gate, master and dev push).
+- `docs/handoff/third-fold-1223.md` (2026-12-23): carried over from the second clouding fold: farcost census commits not merged, 29 files owing mutation runs.
