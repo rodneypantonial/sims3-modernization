@@ -21,7 +21,17 @@ namespace Ts3Fixes
     // simler90's core has the same code [verified, decompiled]. A fix that changes what happens to household Sims is a base
     // switch (never a household, selected or unknown-scope Sim) plus an `...hh` switch that widens it, both default on (EA
     // bugs, EA's own path); a gate on an NPC call or a menu test is one switch, default on. Rules: DatingFixCore.cs,
-    // tools/selftest/datingfix. No counters, nothing saved; the numbers are statics read by DatingFixCheck.
+    // tools/selftest/datingfix. Nothing saved. Counters (PatchCounters, block 23440-23479): each "would" is the same read-only
+    // test as the on path, counted when the runtime switch (or its hh twin for a household Sim) is off and EA's result stands:
+    //   [23440] datenpcask would  [23441] led by the selectable Sim npc  [23442] hh  [23443] errors
+    //   [23444] jiltbreakup would [23445] bits reset npc  [23446] hh  [23447] errors
+    //   [23448] dateresult would  [23449] result shown npc  [23450] hh  [23451] errors
+    //   [23452] groupmotiveraise would (Fun / Social lowered) [23453] kept npc [23454] hh [23455] errors
+    //   [23456] ceremonylisten would (listener missing) [23457] re-added npc [23458] hh [23459] errors
+    //   [23460] attractioncallgate would (call not skipped) [23461] skipped [23462] errors
+    //   [23463] nemesispartner would (test passed on a partner) [23464] hidden [23465] errors
+    //   [23466] phonedatecooldown would (EA's test kept) [23467] changed [23468] errors; 23469-23479 spare.
+    // DatingFixCheck("status") and ("result": one ts3native.log line per switch) read them.
     //
     // 1. datenpcask: a date an NPC asked for (AttractionDateCall -> InviteToLotSituation, or the NPC's accepted Ask on Date)
     //    is led by the NPC, and ScoreDateParticipant returns at once for a leader that is not selectable: no date result,
@@ -45,6 +55,12 @@ namespace Ts3Fixes
     //    the missing ones as the constructor does.
     public static partial class Fixes
     {
+        static int sDfCall;  // of v0.3.6, used only by the kept released bodies
+        static int sDfErrors;  // of v0.3.6, used only by the kept released bodies
+        static int sDfLead;  // of v0.3.6, used only by the kept released bodies
+        static int sDfNemesis;  // of v0.3.6, used only by the kept released bodies
+        static int sDfPhone;  // of v0.3.6, used only by the kept released bodies
+        static int sDfResult;  // of v0.3.6, used only by the kept released bodies
         static readonly MethodInfo sDfScoreReason = typeof(GroupingSituation).GetMethod("CheckForScoreReason", kInstAll, null, new Type[] { typeof(GroupingSituation.LeavingReasons), typeof(Sim) }, null);
         static readonly MethodInfo sDfHappiness = typeof(GroupingSituation).GetMethod("GetLeavingHappiness", kInstAll, null, new Type[] { typeof(Sim), typeof(bool) }, null);
         static readonly MethodInfo sDfShowResult = typeof(GroupingSituation).GetMethod("ShowDateGroupResult", kInstAll, null, new Type[] { typeof(IEnumerable<Sim>), typeof(GroupingSituation.HappinessLevel), typeof(bool) }, null);
@@ -60,7 +76,24 @@ namespace Ts3Fixes
         static readonly MethodInfo sDfOnArch = typeof(WeddingCeremony).GetMethod("OnArchDisposed", kInstAll, null, new Type[] { typeof(Event) }, null);
         static readonly MethodInfo sDfOnDied = typeof(WeddingCeremony).GetMethod("OnSimDied", kInstAll, null, new Type[] { typeof(Event) }, null);
         static int sDfLogFrom = -1, sDfLogTo = -1;  // ApplyDating's Patch lines in the applied log (Patch adds one per call)
-        static int sDfLead, sDfJilt, sDfResult, sDfMotive, sDfCall, sDfNemesis, sDfPhone, sDfListen, sDfErrors;
+        const int kDfLeadWould = 23440, kDfLeadNpc = 23441, kDfLeadHh = 23442, kDfLeadErr = 23443;
+        const int kDfJiltWould = 23444, kDfJiltNpc = 23445, kDfJiltHh = 23446, kDfJiltErr = 23447;
+        const int kDfResultWould = 23448, kDfResultNpc = 23449, kDfResultHh = 23450, kDfResultErr = 23451;
+        const int kDfMotiveWould = 23452, kDfMotiveNpc = 23453, kDfMotiveHh = 23454, kDfMotiveErr = 23455;
+        const int kDfListenWould = 23456, kDfListenNpc = 23457, kDfListenHh = 23458, kDfListenErr = 23459;
+        const int kDfCallWould = 23460, kDfCallFixed = 23461, kDfCallErr = 23462;
+        const int kDfNemesisWould = 23463, kDfNemesisFixed = 23464, kDfNemesisErr = 23465;
+        const int kDfPhoneWould = 23466, kDfPhoneFixed = 23467, kDfPhoneErr = 23468;
+
+        // A case seen: the fixed slot (npc or hh) when the fix applies, else would; true = act.
+        static bool DfCount(bool on, bool hhOn, bool player, int would, int npc, int hh)
+        {
+            int[] c = PatchCounters();
+            if (!DatingFixCore.Applies(on, hhOn, player)) { c[would]++; return false; }
+            c[player ? hh : npc]++;
+            return true;
+        }
+        static void DfErr(int slot) { PatchCounters()[slot]++; }
 
         static Type DfNested(Type t, string outer, string inner)
         {
@@ -90,16 +123,27 @@ namespace Ts3Fixes
         // ---- 1. datenpcask -----------------------------------------------------------------------------------------
         static bool DfLeadSwap(Sim initiator, Sim receiver, bool askedForADate)
         {
-            if (!askedForADate || initiator == null || receiver == null || !ShortcutOn("datenpcask")) return false;
+            if (!askedForADate || initiator == null || receiver == null) return false;
             if (!DatingFixCore.LeadSwap(true, initiator.IsSelectable, receiver.IsSelectable, initiator.GetSituationOfType<GroupingSituation>() != null,
                 receiver.GetSituationOfType<GroupingSituation>() != null, GroupingSituation.DoesGroupingSituationExistForFamily(receiver),
                 GroupingSituation.CanStartGroupingSituation(receiver, initiator))) return false;
-            return DatingFixCore.Applies(true, ShortcutOn("datenpcaskhh"), IsPlayerSim(initiator) || IsPlayerSim(receiver));
+            return DfCount(ShortcutOn("datenpcask"), ShortcutOn("datenpcaskhh"), IsPlayerSim(initiator) || IsPlayerSim(receiver), kDfLeadWould, kDfLeadNpc, kDfLeadHh);
         }
 
         public class DfStartHook
         {
             public static GroupingSituation StartHook(Sim initiator, Sim receiver, bool askedForADate)
+            {
+                bool swap = false;
+                try { swap = Fixes.DfLeadSwap(initiator, receiver, askedForADate); }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfLeadErr); swap = false; }
+                if (!swap) return StartOrig(initiator, receiver, askedForADate);
+                return StartOrig(receiver, initiator, askedForADate);
+            }
+
+            // StartHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public static GroupingSituation StartHook_v036(Sim initiator, Sim receiver, bool askedForADate)
             {
                 bool swap = false;
                 try { swap = Fixes.DfLeadSwap(initiator, receiver, askedForADate); } catch (Exception) { sDfErrors++; swap = false; }
@@ -115,7 +159,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (!ShortcutOn("jiltbreakup") || parent == null || sWcJilter == null) return;
+                if (parent == null || sWcJilter == null) return;
                 Sim jilter = sWcJilter.GetValue(state) as Sim;
                 if (jilter == null) return;
                 Sim jilted = jilter != parent.RingGiver ? parent.RingGiver : parent.RingReceiver;
@@ -124,11 +168,11 @@ namespace Ts3Fixes
                 LongTermRelationship ltr = r.LTR;
                 if (!DatingFixCore.JiltReset(true, ltr.HasInteractionBit(LongTermRelationship.InteractionBits.Propose),
                     ltr.HasInteractionBit(LongTermRelationship.InteractionBits.MakeCommitment), ltr.HasInteractionBit(LongTermRelationship.InteractionBits.Marry))) return;
-                if (!DatingFixCore.Applies(true, ShortcutOn("jiltbreakuphh"), IsPlayerSim(jilter) || IsPlayerSim(jilted))) return;
+                if (!DfCount(ShortcutOn("jiltbreakup"), ShortcutOn("jiltbreakuphh"), IsPlayerSim(jilter) || IsPlayerSim(jilted), kDfJiltWould, kDfJiltNpc, kDfJiltHh)) return;
                 r.SetInteractionBitsAfterBreakup();
-                sDfJilt++;
             }
-            catch (Exception) { sDfErrors++; }
+            catch (ResetException) { throw; }
+            catch (Exception) { DfErr(kDfJiltErr); }
         }
 
         // ---- 3. dateresult -----------------------------------------------------------------------------------------
@@ -137,13 +181,14 @@ namespace Ts3Fixes
         {
             tns = false;
             if (participant == null || !gs.RomanticGrouping || sDfShowResult == null || sDfHappiness == null || sDfScoreReason == null || sDfDateStart == null
-                || !ShortcutOn("dateresult")) return DatingFixCore.kNoResult;
+                ) return DatingFixCore.kNoResult;
             Sim leader = gs.Leader, other;
             bool inDate = gs.IsSimInDate(participant, out other);
             // EA returns before any scoring for an unselectable leader
             if (leader == null || !leader.IsSelectable || !DatingFixCore.FixResult(true, participant.IsSelectable, inDate, other != null && other.IsSelectable, show)) return DatingFixCore.kNoResult;
             if (!(bool)sDfScoreReason.Invoke(gs, new object[] { reason, participant })) return DatingFixCore.kNoResult;
-            if (!DatingFixCore.Applies(true, ShortcutOn("dateresulthh"), IsPlayerSim(participant) || IsPlayerSim(other))) return DatingFixCore.kNoResult;
+            // counted here (before EA's method): a result the fix would add; the level reads are skipped when off
+            if (!DfCount(ShortcutOn("dateresult"), ShortcutOn("dateresulthh"), IsPlayerSim(participant) || IsPlayerSim(other), kDfResultWould, kDfResultNpc, kDfResultHh)) return DatingFixCore.kNoResult;
             int level = (int)(GroupingSituation.HappinessLevel)sDfHappiness.Invoke(gs, new object[] { participant, true });
             bool early = SimClock.ElapsedTime(TimeUnit.Hours, (DateAndTime)sDfDateStart.GetValue(gs)) < GroupingSituation.kMinimumTimeForSuccessfulDate;
             tns = DatingFixCore.DateTns((int)reason, early);
@@ -153,6 +198,28 @@ namespace Ts3Fixes
         public class DfScoreHook
         {
             public void ScoreHook(Sim participant, GroupingSituation.LeavingReasons reason, bool showGroupResult)
+            {
+                GroupingSituation gs = (GroupingSituation)(object)this;
+                int level = DatingFixCore.kNoResult;
+                bool tns = false;
+                try { level = Fixes.DfDateLevel(gs, participant, reason, showGroupResult, out tns); }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfResultErr); level = DatingFixCore.kNoResult; }
+                ScoreOrig(participant, reason, showGroupResult);
+                if (level == DatingFixCore.kNoResult) return;
+                try
+                {
+                    IEnumerable<Sim> members = gs.Participants;
+                    if (members == null) return;
+                    // EA's call below its selectable return: notice to the leader, Great / Bad Date to every selectable member
+                    sDfShowResult.Invoke(gs, new object[] { new List<Sim>(members), (GroupingSituation.HappinessLevel)level, tns });
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfResultErr); }
+            }
+
+            // ScoreHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void ScoreHook_v036(Sim participant, GroupingSituation.LeavingReasons reason, bool showGroupResult)
             {
                 GroupingSituation gs = (GroupingSituation)(object)this;
                 int level = DatingFixCore.kNoResult;
@@ -174,10 +241,10 @@ namespace Ts3Fixes
         }
 
         // ---- 4. groupmotiveraise -----------------------------------------------------------------------------------
+        // Fun and Social before the join, read whatever the switch (two reads); the switch is decided after EA's method
         static Motive[] DfJoinMotives(Sim participant)
         {
-            if (participant == null || !ShortcutOn("groupmotiveraise")) return null;
-            if (!DatingFixCore.Applies(true, ShortcutOn("groupmotiveraisehh"), IsPlayerSim(participant))) return null;
+            if (participant == null) return null;
             Motives ms = participant.Motives;
             return ms == null ? null : new Motive[] { ms.GetMotive(CommodityKind.Fun), ms.GetMotive(CommodityKind.Social) };
         }
@@ -186,6 +253,7 @@ namespace Ts3Fixes
         static void DfRaise(Sim participant, Motive m, float value, float delta, Motives.MotiveChangeArrows arrow, Motives.MotiveChangeArrows target)
         {
             if (m == null || DatingFixCore.RaiseOnly(value, m.Value) == m.Value) return;
+            if (!DfCount(ShortcutOn("groupmotiveraise"), ShortcutOn("groupmotiveraisehh"), IsPlayerSim(participant), kDfMotiveWould, kDfMotiveNpc, kDfMotiveHh)) return;  // EA's lowered value stays
             bool decay = m.HasDecay;
             m.SetDecay(true);
             m.SetValue(participant, value, 1f);
@@ -193,12 +261,42 @@ namespace Ts3Fixes
             m.Delta = delta;
             m.UIArrow = arrow;
             m.TargetUIArrow = target;
-            sDfMotive++;
         }
 
         public class DfAddHook
         {
             public void AddHook(Sim participant)
+            {
+                Motive[] ms = null;
+                float[] v = null;
+                Motives.MotiveChangeArrows[] a = null;
+                try
+                {
+                    ms = Fixes.DfJoinMotives(participant);
+                    if (ms != null)
+                    {
+                        v = new float[4];
+                        a = new Motives.MotiveChangeArrows[4];
+                        for (int i = 0; i < 2; i++)
+                        {
+                            if (ms[i] == null) continue;
+                            v[2 * i] = ms[i].Value; v[2 * i + 1] = ms[i].Delta;
+                            a[2 * i] = ms[i].UIArrow; a[2 * i + 1] = ms[i].TargetUIArrow;
+                        }
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfMotiveErr); ms = null; }
+                AddOrig(participant);
+                if (ms == null) return;
+                // shortcut: any Fun / Social drop during the join counts as EA's (its own code lowers nothing else; a listener of its events could, none known; docs/2050)
+                try { for (int i = 0; i < 2; i++) Fixes.DfRaise(participant, ms[i], v[2 * i], v[2 * i + 1], a[2 * i], a[2 * i + 1]); }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfMotiveErr); }
+            }
+
+            // AddHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void AddHook_v036(Sim participant)
             {
                 Motive[] ms = null;
                 float[] v = null;
@@ -231,7 +329,7 @@ namespace Ts3Fixes
         // ---- 5. attractioncallgate ---------------------------------------------------------------------------------
         static bool DfCallBlocked(AttractionNPCBehaviorController c)
         {
-            if (sDfAttrRel == null || sDfCallChance == null || !ShortcutOn("attractioncallgate")) return false;
+            if (sDfAttrRel == null || sDfCallChance == null) return false;  // the switch is read by the caller (once a day per controller)
             Relationship r = sDfAttrRel.GetValue(c) as Relationship;
             if (r == null || r.LTR == null || r.SimDescriptionA == null || r.SimDescriptionB == null) return false;
             Sim sel = r.GetASelectableSimIfAny();
@@ -251,6 +349,26 @@ namespace Ts3Fixes
             public void AlarmHook()
             {
                 bool block = false;
+                try
+                {
+                    block = Fixes.DfCallBlocked((AttractionNPCBehaviorController)(object)this);
+                    if (block && !ShortcutOn("attractioncallgate")) { PatchCounters()[kDfCallWould]++; block = false; }  // EA's roll for the call stays
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfCallErr); block = false; }
+                if (!block) { AlarmOrig(); return; }
+                // EA's no-call path (validity check, next day's alarm) with a 0% chance; the alarm runs on the sim thread
+                float chance = (float)sDfCallChance.GetValue(null);
+                sDfCallChance.SetValue(null, 0f);
+                try { AlarmOrig(); }
+                finally { sDfCallChance.SetValue(null, chance); }
+                PatchCounters()[kDfCallFixed]++;
+            }
+
+            // AlarmHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void AlarmHook_v036()
+            {
+                bool block = false;
                 try { block = Fixes.DfCallBlocked((AttractionNPCBehaviorController)(object)this); } catch (Exception) { sDfErrors++; block = false; }
                 if (!block) { AlarmOrig(); return; }
                 // EA's no-call path (validity check, next day's alarm) with a 0% chance; the alarm runs on the sim thread
@@ -266,7 +384,7 @@ namespace Ts3Fixes
         // ---- 6. nemesispartner -------------------------------------------------------------------------------------
         static bool DfNemesisHidden(Sim actor, Sim target)
         {
-            if (actor == null || target == null || !ShortcutOn("nemesispartner")) return false;
+            if (actor == null || target == null) return false;
             Relationship r = Relationship.Get(actor, target, false);
             return r != null && DatingFixCore.NemesisHidden((int)r.CurrentLTR);
         }
@@ -274,6 +392,25 @@ namespace Ts3Fixes
         public class DfNemesisHook
         {
             public static bool TestHook(Sim actor, Sim target, ActiveTopic topic, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+            {
+                bool ok = TestOrig(actor, target, topic, isAutonomous, ref greyedOutTooltipCallback);
+                if (!ok || OnWorker()) return ok;
+                try
+                {
+                    if (Fixes.DfNemesisHidden(actor, target))
+                    {
+                        if (!ShortcutOn("nemesispartner")) { PatchCounters()[kDfNemesisWould]++; return ok; }  // EA offers it
+                        PatchCounters()[kDfNemesisFixed]++;
+                        return false;
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfNemesisErr); }
+                return ok;
+            }
+
+            // TestHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public static bool TestHook_v036(Sim actor, Sim target, ActiveTopic topic, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
             {
                 bool ok = TestOrig(actor, target, topic, isAutonomous, ref greyedOutTooltipCallback);
                 if (!ok || OnWorker()) return ok;
@@ -288,7 +425,7 @@ namespace Ts3Fixes
         static int DfPhoneWhat(object def, Sim a, out Relationship r)
         {
             r = null;
-            if (a == null || sDfPhoneReceiver == null || sDfPhoneIsDate == null || !ShortcutOn("phonedatecooldown")) return DatingFixCore.kPhoneEa;
+            if (a == null || sDfPhoneReceiver == null || sDfPhoneIsDate == null) return DatingFixCore.kPhoneEa;  // the switch is read by the caller
             SimDescription rec = sDfPhoneReceiver.GetValue(def) as SimDescription;
             if (rec == null || !(bool)sDfPhoneIsDate.GetValue(def)) return DatingFixCore.kPhoneEa;
             r = Relationship.Get(a.SimDescription, rec, false);
@@ -302,6 +439,36 @@ namespace Ts3Fixes
         public class DfPhoneHook
         {
             public bool TestHook(Sim a, Phone target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+            {
+                int what = DatingFixCore.kPhoneEa;
+                Relationship r = null;
+                // the worker (AutShadow) takes EA's test: the lift below writes the pair for the length of the call
+                bool on = false;
+                if (!OnWorker())
+                {
+                    try { what = Fixes.DfPhoneWhat(this, a, out r); on = ShortcutOn("phonedatecooldown"); }
+                    catch (ResetException) { throw; }
+                    catch (Exception) { DfErr(kDfPhoneErr); what = DatingFixCore.kPhoneEa; }
+                }
+                if (what == DatingFixCore.kPhoneLift && !on) { PatchCounters()[kDfPhoneWould]++; what = DatingFixCore.kPhoneEa; }  // EA blocks the exempt caller
+                if (what == DatingFixCore.kPhoneLift)
+                {
+                    DateAndTime bad = r.WhenLastHadBadDate;
+                    r.WhenLastHadBadDate = new DateAndTime(0L);  // EA's cooldown check passes: the caller is exempt, as in person
+                    PatchCounters()[kDfPhoneFixed]++;
+                    try { return TestOrig(a, target, isAutonomous, ref greyedOutTooltipCallback); }
+                    finally { r.WhenLastHadBadDate = bad; }
+                }
+                bool ok = TestOrig(a, target, isAutonomous, ref greyedOutTooltipCallback);
+                if (!ok || what != DatingFixCore.kPhoneBlock) return ok;
+                if (!on) { PatchCounters()[kDfPhoneWould]++; return ok; }  // EA lets the caller through on the receiver's trait
+                greyedOutTooltipCallback = InteractionInstance.CreateTooltipCallback(GroupingSituation.LocalizeString("BadDateCooldownTooltip"));
+                PatchCounters()[kDfPhoneFixed]++;
+                return false;
+            }
+
+            // TestHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool TestHook_v036(Sim a, Phone target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
             {
                 int what = DatingFixCore.kPhoneEa;
                 Relationship r = null;
@@ -327,24 +494,31 @@ namespace Ts3Fixes
         // ---- 8. ceremonylisten -------------------------------------------------------------------------------------
         static void DfListen(WeddingCeremony w)
         {
-            if (sDfArchListener == null || sDfDiedListener == null || sDfOnArch == null || sDfOnDied == null || !ShortcutOn("ceremonylisten")) return;
-            if (!DatingFixCore.Applies(true, ShortcutOn("ceremonylistenhh"), IsPlayerSim(w.RingGiver) || IsPlayerSim(w.RingReceiver))) return;
-            if (DatingFixCore.ReArm(sDfDiedListener.GetValue(w) != null, true))
+            if (sDfArchListener == null || sDfDiedListener == null || sDfOnArch == null || sDfOnDied == null) return;
+            bool player = IsPlayerSim(w.RingGiver) || IsPlayerSim(w.RingReceiver);
+            if (DatingFixCore.ReArm(sDfDiedListener.GetValue(w) != null, true) && DfCount(ShortcutOn("ceremonylisten"), ShortcutOn("ceremonylistenhh"), player, kDfListenWould, kDfListenNpc, kDfListenHh))
             {
                 sDfDiedListener.SetValue(w, EventTracker.AddListener(EventTypeId.kSelectableSimDied, (ProcessEventDelegate)Bind(typeof(ProcessEventDelegate), w, sDfOnDied)));
-                sDfListen++;
             }
             GameObject arch = w.WeddingArch as GameObject;
-            if (DatingFixCore.ReArm(sDfArchListener.GetValue(w) != null, arch != null))
+            if (DatingFixCore.ReArm(sDfArchListener.GetValue(w) != null, arch != null) && DfCount(ShortcutOn("ceremonylisten"), ShortcutOn("ceremonylistenhh"), player, kDfListenWould, kDfListenNpc, kDfListenHh))
             {
                 sDfArchListener.SetValue(w, EventTracker.AddListener(EventTypeId.kEventObjectDisposed, (ProcessEventDelegate)Bind(typeof(ProcessEventDelegate), w, sDfOnArch), null, arch));
-                sDfListen++;
             }
         }
 
         public class DfCeremonyHook
         {
             public void PostLoadHook()
+            {
+                PostLoadOrig();
+                try { Fixes.DfListen((WeddingCeremony)(object)this); }
+                catch (ResetException) { throw; }
+                catch (Exception) { DfErr(kDfListenErr); }
+            }
+
+            // PostLoadHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void PostLoadHook_v036()
             {
                 PostLoadOrig();
                 try { Fixes.DfListen((WeddingCeremony)(object)this); } catch (Exception) { sDfErrors++; }
@@ -367,15 +541,37 @@ namespace Ts3Fixes
             return m.Count == 0 ? "none" : string.Join("; ", m.ToArray());
         }
 
+        // one ts3native.log line per switch: "<sw> result (switch on|off): would N=n, fixed N=n[, fixed hh N=n], errors N=n"
+        static string DfResult(int[] c, string sw, int would, int npc, int hh, int err)
+        {
+            string line = sw + " result (switch " + (ShortcutOn(sw) ? "on" : "off") + "): would " + would + "=" + c[would] + ", fixed " + npc + "=" + c[npc]
+                + (hh > 0 ? ", fixed hh " + hh + "=" + c[hh] : "") + ", errors " + err + "=" + c[err];
+            DiagLine(line);
+            return line;
+        }
+
+        static int DfSum(int[] c, int npc, int hh) { return c[npc] + (hh > 0 ? c[hh] : 0); }
+
         static string DfSw(string name) { return (ShortcutOn(name) ? "1" : "0") + (ShortcutOn(name + "hh") ? "1" : "0"); }
 
         // 'status': hooks in place (7 on a full install: the 7 Patch calls of ApplyDating), the swaps refused (missed=, with
         // Patch's reason), wc-hook (WcHook on WeddingCanceled.Init, which carries jiltbreakup) and, per fix, how often it acted
         // this session: dates led by the selectable Sim, jilts reset, date results shown, Fun / Social values kept, NPC
-        // date calls skipped, Declare Nemesis tests hidden, phone tests changed, listeners re-added.
+        // date calls skipped, Declare Nemesis tests hidden, phone tests changed, listeners re-added (fixed npc + hh counters).
+        // 'result': one DfResult line per switch (also to ts3native.log), joined with " | ".
         public static string DatingFixCheck(string op)
         {
-            if (op != "status") return "datingfix <status>";
+            int[] c = PatchCounters();
+            if (op == "result")
+                return DfResult(c, "datenpcask", kDfLeadWould, kDfLeadNpc, kDfLeadHh, kDfLeadErr) + " | "
+                    + DfResult(c, "jiltbreakup", kDfJiltWould, kDfJiltNpc, kDfJiltHh, kDfJiltErr) + " | "
+                    + DfResult(c, "dateresult", kDfResultWould, kDfResultNpc, kDfResultHh, kDfResultErr) + " | "
+                    + DfResult(c, "groupmotiveraise", kDfMotiveWould, kDfMotiveNpc, kDfMotiveHh, kDfMotiveErr) + " | "
+                    + DfResult(c, "ceremonylisten", kDfListenWould, kDfListenNpc, kDfListenHh, kDfListenErr) + " | "
+                    + DfResult(c, "attractioncallgate", kDfCallWould, kDfCallFixed, 0, kDfCallErr) + " | "
+                    + DfResult(c, "nemesispartner", kDfNemesisWould, kDfNemesisFixed, 0, kDfNemesisErr) + " | "
+                    + DfResult(c, "phonedatecooldown", kDfPhoneWould, kDfPhoneFixed, 0, kDfPhoneErr);
+            if (op != "status") return "datingfix <status|result>";
             int hooks = EpSwapCount(typeof(DfStartHook)) + EpSwapCount(typeof(DfScoreHook)) + EpSwapCount(typeof(DfAddHook)) + EpSwapCount(typeof(DfCallHook))
                 + EpSwapCount(typeof(DfNemesisHook)) + EpSwapCount(typeof(DfPhoneHook)) + EpSwapCount(typeof(DfCeremonyHook));
             string missing = (sDfScoreReason == null || sDfHappiness == null || sDfShowResult == null || sDfDateStart == null ? " GroupingSituation-members" : "")
@@ -384,9 +580,10 @@ namespace Ts3Fixes
                 + (sDfArchListener == null || sDfDiedListener == null || sDfOnArch == null || sDfOnDied == null ? " WeddingCeremony-listeners" : "")
                 + (sWcJilter == null ? " WeddingCanceled.mJilter" : "");
             return "datingfix: status hooks=" + hooks + "/7 missed=" + DfMissed() + " wc-hook=" + EpSwapCount(typeof(WcHook))
-                + " datenpcask=" + sDfLead + " jiltbreakup=" + sDfJilt + " dateresult=" + sDfResult + " groupmotiveraise=" + sDfMotive
-                + " attractioncallgate=" + sDfCall + " nemesispartner=" + sDfNemesis + " phonedatecooldown=" + sDfPhone + " ceremonylisten=" + sDfListen
-                + " errors=" + sDfErrors + " not-found=" + (missing.Length == 0 ? "none" : missing.Trim())
+                + " datenpcask=" + DfSum(c, kDfLeadNpc, kDfLeadHh) + " jiltbreakup=" + DfSum(c, kDfJiltNpc, kDfJiltHh) + " dateresult=" + DfSum(c, kDfResultNpc, kDfResultHh)
+                + " groupmotiveraise=" + DfSum(c, kDfMotiveNpc, kDfMotiveHh) + " attractioncallgate=" + c[kDfCallFixed] + " nemesispartner=" + c[kDfNemesisFixed]
+                + " phonedatecooldown=" + c[kDfPhoneFixed] + " ceremonylisten=" + DfSum(c, kDfListenNpc, kDfListenHh)
+                + " errors=" + (c[kDfLeadErr] + c[kDfJiltErr] + c[kDfResultErr] + c[kDfMotiveErr] + c[kDfListenErr] + c[kDfCallErr] + c[kDfNemesisErr] + c[kDfPhoneErr]) + " not-found=" + (missing.Length == 0 ? "none" : missing.Trim())
                 + " switches=" + DfSw("datenpcask") + DfSw("jiltbreakup") + DfSw("dateresult") + DfSw("groupmotiveraise") + DfSw("ceremonylisten")
                 + (ShortcutOn("attractioncallgate") ? "1" : "0") + (ShortcutOn("nemesispartner") ? "1" : "0") + (ShortcutOn("phonedatecooldown") ? "1" : "0");
         }
