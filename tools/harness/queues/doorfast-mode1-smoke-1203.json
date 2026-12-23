@@ -1,7 +1,7 @@
 {
   "note": "doorfast-mode1-smoke-1203 (2026-12-03): NOT STARTED, run after release-verify-v033-m1203 ends. Release ini change smoke: [DoorFast] Mode=2 -> 1 (Rodney 2026-12-03, Dalexlol saw the first Mode=2 mismatch), ini-only. asi, ts3fixes, agent stay m1203; ini = ts3native.ini.m1203dm1 (sha 4ad6cfd2). One BP job, one save-reload cycle, DoorFast Mode=1 read back in the log, 0 script errors.",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
   "jobs": [
     {
       "id": "bp-doorfast-mode1-smoke-1203",

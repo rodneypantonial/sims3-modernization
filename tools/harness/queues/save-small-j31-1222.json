@@ -1,6 +1,6 @@
 {
  "note": "NOT RUN. Correctness queue of bugfix/save-audit-small-1222 (clouded-lottype-nextsave-sv). Do not arm before the fold decision.",
- "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+ "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
  "gateBranch": "bugfix/save-audit-small-1222",
  "edition": "steam",
  "rewind": "off",
@@ -82,9 +82,9 @@
   {
    "id": "j31",
    "note": "[est 20 min] repro clouded-lottype-nextsave-sv",
-   "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-   "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+   "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

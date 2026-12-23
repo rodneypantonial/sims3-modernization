@@ -1,6 +1,6 @@
 {
   "note": "recskip reconcile (1220): the records the picker drops with a skipped parent are reconciled (orphans paged in), one refusal for all short lots at the save, 2048 lot cap. Design docs/handoff/clouding-save-root-cause-1220.md 6.1, handoff docs/handoff/recskip-reconcile-1220.md. Steam 1.67, Apex pair. Arms: smoke, pickold (old picker must show orphans and still save whole), fixed (no orphan, no short), playdel (a play delete stays deleted). Never chain.ts stop.",
-  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
   "gateBranch": "feature/recskip-reconcile-1220",
   "edition": "steam",
   "rewind": "off",
@@ -1676,9 +1676,9 @@
     {
       "id": "recskip-rec-smoke",
       "note": "[repro] smoke: repro clouded-recskip-sv-smoke",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1767,9 +1767,9 @@
     {
       "id": "recskip-rec-pickold",
       "note": "[repro] pickold: repro clouded-recskip-sv-pickold",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1862,9 +1862,9 @@
     {
       "id": "recskip-rec-fixed",
       "note": "[repro] fixed: repro clouded-recskip-sv-fixed",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -1957,9 +1957,9 @@
     {
       "id": "recskip-rec-playdel",
       "note": "[repro] playdel: repro clouded-recskip-sv-playdel",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -2049,9 +2049,9 @@
     {
       "id": "sv-savematrix-recskip-rec",
       "note": "[est 45 to 60 min] Full save matrix, release mode (RecordSkip stays OFF, the shipped default): the save path files changed (RsSaveCheck in the write delegate); proves a default-off build saves as before. Pass: every case, 0 crashes, 0 script errors.",
-      "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-      "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.secfold1223e-steam167",
+      "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
+      "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.second-fold-1223-steam167",
       "gameArgs": [
         "-disablestoryprogression"
       ],

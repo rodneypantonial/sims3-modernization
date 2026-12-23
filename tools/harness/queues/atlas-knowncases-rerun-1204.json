@@ -1,6 +1,6 @@
 {
  "note": "atlas-knowncases-rerun-1204: correctness rerun of the Boundless Atlas \"slide known cases\" fixes (boundless-atlas main dec7ebe (PR #25, feature/slide-known-cases-1204), docs/022 §8.8.27..§8.8.37): one job per case, each driving it live on AtlasPondSet (Baseline-SV for the forced HoldFallback). Every job: [Rebase] SplitRender=1 HoldMain=0 Offload=4 HoldFallback=1, scriptErrorsMax 0, household-untouched check (slide-check household scope 0, no smaller-step / wait / park-throw line, rebase hhwatch 600 clean), the RESULT REFUSED reasons the fixes replace forbidden where the job drives that case. Asi game-copy/atlas-knowncases3-1204/atlas.asi (sha256 60b07a7c, RB_VERSION 14) and mod set atlas-knowncases-1204 (atlas.package a1fcbfc0, pkg=a72cb03f), boundless-atlas main dec7ebe (PR #25). Correctness only, not a timing queue. Do not arm while another game job runs.",
- "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+ "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
  "stopQueueOnFail": false,
  "regexCases": {
   "^ts3native 0\\.36\\.311-m1203m ": {
