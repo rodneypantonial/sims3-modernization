@@ -14161,6 +14161,36 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "doc-2491",
+      "kind": "doc",
+      "from": 2491,
+      "to": 2491,
+      "what": "sitterwrap: sitter leave timer after midnight",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13130",
+      "kind": "fixes",
+      "from": 13130,
+      "to": 13132,
+      "what": "sitterwrap 13130-13132",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14060",
+      "kind": "fixes",
+      "from": 14060,
+      "to": 14069,
+      "by": "svc-build-1221",
+      "what": "sitterwrap would (runtime switch off: EA's 20-23 h alarm kept where the rule gives MinBabysittingTime); 14061-14069 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
