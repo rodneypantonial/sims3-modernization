@@ -764,6 +764,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDecayFreezeRestore value="True" />
     <kDecayFreezeRestoreHh value="True" />
     <kDesignerFunds value="True" />
+    <kDisarmSkill value="True" />
+    <kDisarmSkillHh value="True" />
+    <kCanopicJars value="True" />
+    <kCanopicJarsHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="False" />
