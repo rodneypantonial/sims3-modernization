@@ -25,6 +25,7 @@ namespace Ts3Agent
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
             RegisterAlarmAudit(); // AlarmAuditHandlers.cs, docs/546 row 5
             RegisterDoors(); // DoorHandlers.cs, docs/546 §8
+            RegisterForceRoleDup(); // ForceRoleDupHandlers.cs, repro roledupslot-force (docs/2241)
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
