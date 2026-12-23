@@ -367,3 +367,5 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# boattripskip (docs/2238): unseen boat-trip start takes the skip-walk instead of extra sim-thread plans, default off until an in-game A/B shows it:
+#   boattripskip
