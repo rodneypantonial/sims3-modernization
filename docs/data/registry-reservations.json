@@ -14161,6 +14161,24 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "fixes-11600",
+      "kind": "fixes",
+      "from": 11600,
+      "to": 11604,
+      "by": "fix/ageuprecheck",
+      "what": "ageuprecheck / ageuprecheckhh (AgeUpRecheck.cs, docs/2190), reserved by hand: assigned block 11600-11649",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2190",
+      "kind": "doc",
+      "from": 2190,
+      "to": 2190,
+      "by": "fix/ageuprecheck",
+      "what": "docs/2190 age-up recheck (assigned docs 2190-2192)",
+      "at": "2026-12-19T12:00:00.000Z"
     }
   ]
 }
