@@ -1,7 +1,7 @@
 {
   "note": "v033-gate-rerun1-1203 (2026-12-03): rerun of the two FAILs of release-verify-v033-m1203 (Steam). bp-rel-matrix-rc1119 per-fix FAIL = harness: an EA image 00b2d882:1:0007000000000000 first written ~2.5 min into live mode appeared in every later save (all-off reload-off-1 too), so the single opening off save differed; per-fix now brackets with a closing off save. bp-wdasync-stuck-repro-rc1119 1 new script error = ours: interpreter 63-frame overflow (64 frames, 8 ts3fixes hook frames; BuRouteHook.AlwRoute from the alibiwalk import added one on every walk), folded. Run from the bugfix/v033-gate-fails-1203 worktree (save-matrix.ts change) after release-verify-v033-m1203 ends; never while queue.ts PID 40580 runs.",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
+  "agentPackage": "game-copy/ts3agent.package.m1203",
   "jobs": [
     {
       "id": "bp-rel-matrix-rc1119",
