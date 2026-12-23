@@ -1003,6 +1003,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetPoolGhost value="True" />
     <kEatPostOnce value="True" />
     <kMotiveMultOnce value="True" />
+    <kWolfBladder value="True" />
+    <kWolfBladderHh value="True" />
     <kFightBroadcastEnd value="True" />
     <kReactionCopy value="True" />
     <kCarpoolSchoolSkip value="True" />

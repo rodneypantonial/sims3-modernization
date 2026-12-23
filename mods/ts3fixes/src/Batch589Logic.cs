@@ -171,6 +171,16 @@ namespace Ts3Fixes
                     try { return DecayOrig(hoursPassed, currentHours24, sim); }
                     finally { TlEnd(); }
                 }
+                bool wbPlayer;
+                if (WbWants(c, sim, out wbPlayer))  // wolfbladder (WolfBladder.cs, docs/2178): no delta for c, so motivemultonce would run EA's body too
+                {
+                    float wbBefore = m.Value, wbSeed = m.Decay;
+                    m.Decay = float.NaN;
+                    float wbAfter;
+                    try { wbAfter = DecayOrig(hoursPassed, currentHours24, sim); }
+                    catch (Exception) { if (float.IsNaN(m.Decay)) m.Decay = wbSeed; throw; }
+                    return WbEnd(m, c, wbBefore, wbAfter, wbSeed, wbPlayer);
+                }
                 if ((c != CommodityKind.Fun && c != CommodityKind.BatteryPower) || sim == null || sim.IsHorse) return DecayOrig(hoursPassed, currentHours24, sim);
                 bool fun = c == CommodityKind.Fun;
                 bool carefree = false, lemon = false, chip = false;
@@ -192,6 +202,37 @@ namespace Ts3Fixes
                 catch (Exception) { PatchCounters()[2991]++; return DecayOrig(hoursPassed, currentHours24, sim); }
             }
 
+            // v0.3.6 body of DecayHook (before wolfbladder), kept so a saved frame in it resumes here (hookbodies, docs/1021)
+            public float DecayHook_v036(float hoursPassed, float currentHours24, Sim sim)
+            {
+                Motive m = (Motive)(object)this;
+                CommodityKind c = m.Commodity;
+                if (c == CommodityKind.AcademicPerformance)  // termlenguard (TermLenGuard.cs): shared hook, one patch per method
+                {
+                    if (!TlBegin(sim, 4904)) return DecayOrig(hoursPassed, currentHours24, sim);
+                    try { return DecayOrig(hoursPassed, currentHours24, sim); }
+                    finally { TlEnd(); }
+                }
+                if ((c != CommodityKind.Fun && c != CommodityKind.BatteryPower) || sim == null || sim.IsHorse) return DecayOrig(hoursPassed, currentHours24, sim);
+                bool fun = c == CommodityKind.Fun;
+                bool carefree = false, lemon = false, chip = false;
+                if (fun) { carefree = sim.HasTrait(TraitNames.Carefree); lemon = sim.BuffManager.HasElement(BuffNames.LaidbackLemon); }
+                else chip = sim.HasTrait(TraitNames.EfficientChip);
+                if (!carefree && !lemon && !chip) return DecayOrig(hoursPassed, currentHours24, sim);
+                InteractionInstance cur = sim.CurrentInteraction;
+                List<MotiveDelta> deltas = cur != null ? cur.MotiveDeltas : null;
+                bool matched = false;
+                if (deltas != null) foreach (MotiveDelta d in deltas) if (d.Motive == c) { matched = true; break; }
+                if (!matched) return DecayOrig(hoursPassed, currentHours24, sim);
+                if (!ShortcutOn("motivemultonce")) { PatchCounters()[2990]++; return DecayOrig(hoursPassed, currentHours24, sim); }
+                try
+                {
+                    float v = MmOnce(m, c, hoursPassed, sim, deltas, carefree, lemon, chip);
+                    PatchCounters()[2989]++;
+                    return v;
+                }
+                catch (Exception) { PatchCounters()[2991]++; return DecayOrig(hoursPassed, currentHours24, sim); }
+            }
             public float DecayOrig(float hoursPassed, float currentHours24, Sim sim) { return 0f; }
 
             // EA's UpdateMotiveWithDecay for Fun / BatteryPower with a matching delta (no FrostyFace, no temperature caps:
