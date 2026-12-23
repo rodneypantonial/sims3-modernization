@@ -441,7 +441,7 @@ namespace Ts3Fixes
                 CspPart(e, part, true);
                 return true;
             }
-            static void Close(int part) { DiagSend(kCspOp, (uint)part, 4); }
+            static void Close(int part) { CspPart(sIpOpenN > 0 ? IpTop() : null, part, false); }  // no record with a window now (resumed after a load): no pop
 
             public static ObjectGuid EngHook(ResourceKey key, Hashtable data, Simulator.ObjectInitParameters initData)
             {

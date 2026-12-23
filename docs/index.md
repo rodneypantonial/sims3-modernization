@@ -1009,3 +1009,6 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/v036rc5c-1220.md](handoff/v036rc5c-1220.md): v036rc5c build, merger hand-off (2026-12-20, out of context)
 - [handoff/v036rc5d-1220.md](handoff/v036rc5d-1220.md): v036rc5d merger hand-off (2026-12-20, out of context)
 - [release-notes/v0.3.6.md](release-notes/v0.3.6.md): v0.3.6 release notes (contributor release, date set at publish)
+- [handoff/fold-waitinglocals-1222.md](handoff/fold-waitinglocals-1222.md): save-unsafe hook frames in the clouding fold (2026-12-22), SaveHold, career hooks, invalid workplace id in the save
+- [handoff/third-fold-selftests-1224.md](handoff/third-fold-selftests-1224.md): three third-fold selftest failures (2026-12-24), waitinglocals cause
+- [handoff/hookframes-review-1224.md](handoff/hookframes-review-1224.md): third-fold hook frame review fixes (2026-12-24), v0.3.5/v0.3.6 saved frames dropped on load
