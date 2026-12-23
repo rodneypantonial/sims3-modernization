@@ -367,3 +367,4 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# funexittest (docs/2034, PR 1122), default off after the 12-14 rewind A/B (symptom never seen, the fix acts tens of thousands of times): forced repro funexittest-force, built from code, not yet run in game:
