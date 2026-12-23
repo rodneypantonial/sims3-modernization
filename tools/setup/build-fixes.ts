@@ -275,6 +275,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFridgeFfLog value="False" />
     <kReadWalk value="True" />
     <kReadWalkLog value="False" />
+    <kReadLane value="False" />
+    <kReadLaneHousehold value="False" />
     <kSafeSpotYield value="False" />
     <kSafeSpotPlanYield value="True" />
     <kDisposeSpread value="False" />
@@ -1457,6 +1459,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitLogLines value="300" />
     <kStandWaitLocked value="True" />
     <kStandWaitLockedHousehold value="True" />
+    <kStandWaitLockWay value="False" />
+    <kStandWaitLockWayHousehold value="False" />
+    <kStandWaitDead value="False" />
+    <kStandWaitDeadHousehold value="False" />
+    <kStandWaitDeadCycles value="2" />
     <kStandWaitLockedCycles value="2" />
     <kHouseboatWait value="False" />
     <kHouseboatWaitLog value="False" />
