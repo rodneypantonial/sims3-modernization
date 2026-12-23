@@ -635,3 +635,10 @@ Design (switches `unloaddesimhomewake`, `recloudrefusalrelease`; no new switch o
 - Many load holds wake at once: the shared near gate starts at most 1 Sim per real second.
 - A maker of held Sims missed by the audit stays held: the ledger diff line now names why, age and home-out.
 - Load holds are not forced by the save matrix; in game unproven.
+## 34. Far child/beeper census 1221 FAIL: census line cut at the log cap, second-pass wait too short (2026-12-22, `bugfix/far-child-beeper-census-rerun1-1222`, queue `far-child-beeper-census-rerun1-1222`, NOT RUN)
+
+Both jobs failed. (a) bp: our mod, the one census line passed the 470 characters `DiagLine` keeps, so it was cut inside the alarm names. `FarCbCensusCore.LogLines` writes the names on separate `farcbcensus: top` lines; the step's answer is unchanged. (b) sv: the second-pass feed was still answering when the 600 s wait ran out; `maxS` 1800, `sameMaxS` 150 kept. Fix by Redemptor (5fa195a4f7). Read-only census, no new switch, nothing saved. Static review of the diff: log output only.
+
+Not fixed: the two never-allowed `lot-limit` lines of the sv job; the lot-limit rule is unchanged.
+
+Package `ts3fixes.package.far-child-beeper-census-rerun1-1222-ea169` (0 unresolved on assemblies-ea169). Not run in game.
