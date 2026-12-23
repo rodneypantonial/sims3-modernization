@@ -25,16 +25,24 @@ namespace Ts3Fixes
             return B582Line("consignmentlastday", on, "day 5 in range, day 6 returned", fixedNow, "days 1-5 roll, days 1-4 prices, empty table as EA=" + controls, controls, miss, counters);
         }
 
-        // BartendingHourlyPayCheck run: a 30 wage is paid. Control: no wage pays nothing.
+        // BartendingHourlyPayCheck run: a 30 wage is paid. Controls: no wage pays nothing; nothing when NRaas Overwatch pays it.
         public static object BartendingHourlyPayCheck(string what)
         {
             string miss = EpLive(typeof(BEp2BhHook), 1);
             string counters = B582Counters("bartendinghourlypay", 3902, new[] { "wages paid", "unpaid with switch off", "errors" }, miss);
-            if (what == "result") return counters;
+            if (what == "result")
+            {
+                int[] c = PatchCounters();
+                string line = "bartendinghourlypay result (switch " + (ShortcutOn("bartendinghourlypay") ? "on" : "off") + "): would 3903=" + c[3903]
+                    + ", fixed 3902=" + c[3902] + ", errors 3904=" + c[3904] + ", Overwatch pays=" + BhOverwatchPays();
+                DiagLine(line);
+                return line + "; " + counters;
+            }
             if (what != "run") return "bartendinghourlypay <run|result>";
             bool on = ShortcutOn("bartendinghourlypay");
-            bool fixedNow = BhPaid(on, 30) == 30, controls = BhPaid(on, 0) == 0;
-            return B582Line("bartendinghourlypay", on, "30 wage paid", fixedNow, "no wage pays nothing=" + controls, controls, miss, counters);
+            bool fixedNow = BhPaid(on, false, 30) == 30, controls = BhPaid(on, false, 0) == 0 && BhPaid(on, true, 30) == 0;
+            return B582Line("bartendinghourlypay", on, "30 wage paid", fixedNow, "no wage, or Overwatch paying it, pays nothing=" + controls
+                + " (NRaas Overwatch pays here: " + BhOverwatchPays() + ")", controls, miss, counters);
         }
 
         // InfluenceFollowerBonusCheck run: 250 of 500 followers gives 0.5. Controls: 0, 500, 1000 and 5000 as EA.
