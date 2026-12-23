@@ -1421,6 +1421,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBeehiveAlarm value="False" />
     <kNearestLotLazyShadow value="False" />
     <kStuckTaskFlag value="True" />
+    <kJobYieldGate value="False" />
+    <kJobYieldGateHh value="False" />
     <kWatchdogBusyDefer value="False" />
     <kSafeSpotNoSpot value="False" />
     <kFglInBoundHousehold value="False" />
