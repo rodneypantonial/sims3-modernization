@@ -93,7 +93,16 @@ const shape: [string, boolean][] = [
   ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
-  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*(?:\/\/[^\n]*\n\s*)*if \(!sCbSaveHooked\) return true;\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  // the save makes a removed Sim again only through its hook: with no hook the area keeps everyone (above), and no removal runs
+  ['save hook missing: stub start, fade, urn ghost and T4 demote refuse first', (() => {
+    const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
+    const at = (s: string, head: string, guard: string, first: string) => { const b = s.slice(s.indexOf(head)); const g = b.indexOf(guard); return s.includes(head) && g > 0 && g < b.indexOf(first); };
+    return at(ud, 'static bool UdStart(Sim s, Lot lot)', '\n            if (!sCbSaveHooked) return false;\n', 'if (CiGhostTake(s))')
+      && at(ud, 'static void UdFade(Sim s)', '\n            if (!sCbSaveHooked) { UdLog(', 'DsNote(s);')
+      && src('CloudedIdentityUrn.cs').includes('\n            bool player = alive && (!sCbSaveHooked || UdPlayer(w.G));\n')
+      && src('FarSimT4.cs').includes('\n            f.On = Ft4On() && sCbSaveHooked;');
+  })()],
   // the refusal is asked again ("(retry)"), so the Sim's cancel must outlive the op: refused before any cancel, never cancelled per rerun
   ['no return: the route fade and the object-user fade refuse at the fade and keep the cancel',
     /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) \{ RcKeepCancel\(x\.S, t\); return RcNoReturnRoute\(x\); \}[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
