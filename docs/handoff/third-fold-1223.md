@@ -147,3 +147,12 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Atlas waiver: NOT recorded, gate has no supported way. `applyWaiver` (tools/harness/gate-check.ts) turns only the `mutation` row, only for branch merge/second-fold-1223; a `build+queues` FAIL cannot be waived. A note on refs/notes/waivers would be ignored. Gate code and atlas queues not changed.
 - Options, Rodney picks: (a) he OKs a gate change: waiver for `build+queues` limited to these two queue paths, this branch and the exact final head, then rule review, then `git notes --ref=waivers add` on that head; (b) build and register a set that logs those marks and repin the two queues (no waiver needed); (c) he lands with that one row FAIL by hand (no gate pass note).
 - Same limit hits the mutation debt: the mutation waiver is hard-coded to the second fold, so this fold must run the mutants (or (a) covers that too).
+
+## Leg 9 (2026-12-23): refuse-once and claim-keeping hook in
+- "Third fold 10" 87982f7f0e: bugfix/instantiate-claim-sites-1223 @ 3e8af4e8bb (beb70d4e18 plus the review text fixes and the 2/2 smoke result; contains bugfix/repairlostsim-refuse-once-1223). Conflicts: PLAN.md, docs/ai-usage.md, both sides kept.
+- `kRepairLostSim` is now True (was False here, line in Leg 4): the lane set it after the revert 9c938f710d, on Rodney's "Turn it on". Smoke PASS 2/2 on build a922215269, never-played NPC only; the claim-keeping hook has not run in game.
+- 58ce4a6ea5: unloaddesim shape check was already red at e0812ddb75 (far child/beeper made the take call `FbpCareerOk`); regex updated, rerun passes.
+- Open, not changed (inferred from code): the teleport gate's `TgFarRule` (CloudedTeleportGate.cs:359) still calls `Ft4CareerOk`, the take calls `FbpCareerOk`. With the child/beeper switch on, a queued trip of a Medical or LawEnforcement Sim would not wait for the far take. Check before the all-ON build.
+- Ran: ts3fixes build (tools/setup/build-fixes.ts, rc 0), selftests clearnpc, unloaddesim, directsave, deadrefs, farcareer, farsimt4, farsimsearch, builds.ts --self-check, check-docs-code, registry check: all pass.
+- Owed after the fold lands: the follow-up's fix-ledger row (text in docs/handoff/repairlostsim-refuse-once-1223.md). propagate.ts not run.
+- Still owed: full selftest, gate, final build, atlas waiver (Rodney), pet recreate (triage). WT/repairlostsim-refuse-once-1223 still has its uncommitted result docs (committed on the follow-up branch).
