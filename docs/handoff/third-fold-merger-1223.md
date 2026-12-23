@@ -96,3 +96,18 @@ Small leg after this list (18:10 PHT):
 - `mutant-left`: journal gone. `log-read-guard.ts` mutants 12 killed, 0 survived, with a `..` path fix, `600a083086` on `bugfix/log-guard-game-logs-1223` (dev), not in this fold.
 
 Before the child/beeper switches go on in an all-ON build (read from source, not run): `CloudedTeleportGate.cs:363` calls `FbpCareerOk(d, false)`, the takes at `FarTake.cs:174` and `FarSimT4.cs:350` call `FbpCareerOk(d, true)`. They differ only while a beeper page is running: the gate then refuses, while the take closes the page and goes on. Decide which one is right.
+
+## Leg 5 (replaces Leg 4 "Next")
+
+Done: `duet/third-fold-markers-1223` merged (`15a68e580d`, 407 `// mutant:` lines only). Three tool files run and published: `build-fixes.ts` 5/0, `repro.ts` 27/1, `profile-world.ts` 4/1. All 17 survivors (Duet's 15, these 2) closed test-only (`b8f1cc0f52`, `2a54e6ae07`); three equivalent markers removed, reasons in the `b8f1cc0f52` body. No code fault.
+
+Running at handoff: mutant rerun of the 11 changed files, log `probe-out/third-fold-leg5-mutants2.log` in the main checkout. While it runs, commit by path only, never `commit -a` (it caught a live mutant once; amended out). After it: `git status` clean, no survivor.
+
+Next, in order:
+1. Push `merge/third-fold-1223` to dev.
+2. Final builds (Steam, EA 1.69) from the head, `builds.ts register` + `check`; give sha, packages, sha256 (EA package goes to Lenovo for reference check and EA run).
+3. One `ts3-rule-reviewer` on the head; blockers only get a fix and re-review.
+4. `lot-check.ts` mutants, after the last tools or native change.
+5. Gate without TIMING, store fetched with the token helper (GIT_CONFIG_* as in Leg 4); report every non-PASS row.
+
+Not this fold's job: TIMING, landing, master, bridge. Minor: `recloud-free.ts` has one invalid marker (PR #3 7988681281 gives the replacement).
