@@ -247,7 +247,6 @@ reachmemofirehh
 #   tendskiphh
 # tendclip (docs/895 §2) proven in game 2026-12-10 by forced repro tendclip-check (run clipr1210a: off would=1 clip=0, plant kept its weeds; on clip=1 kept=0 errors=0, plant tended), moved to default ON in v0.3.5; tendcliphh (selected Sim and household) was not run, off:
 # docs/711 (#1037): houseboathelmend proven (Isla Paradiso A/B s2846/s2847, s2852/s2853), moved to default ON in v0.3.5; houseboatwait not proven (the stall is not in that wait); houseboatwaitlog is log only:
-#   houseboatwait houseboatwaitlog
 # built 2026-12-10 from code (player log 1210c, docs/699), default off, NOT RUN in game; needs ts3native [LevelPin] Enabled=1 (native built by CI):
 #   levelpin levelpinhh
 # service fixes (docs/2040, #1115), default off: maidactiveonly by design (the hh variant has no effect on the maid), carpoolreset and maidbonehildaquit without an in-game result:
@@ -367,3 +366,5 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# docs/711 (2026-12-10, post/houseboat-1210), default off, built from code, not yet run in game: an NPC houseboat driver's wait for safe to route is bounded (the loop's own exit); houseboatwaitlog names the boat state:
+#   houseboatwait houseboatwaitlog
