@@ -726,10 +726,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMarryMoveFundsHh value="True" />
     <kMoveShareGiver value="True" />
     <kMoveShareGiverHh value="True" />
-    <kInLawMarriedOnly value="False" />
-    <kInLawMarriedOnlyHh value="False" />
-    <kNewbornParentLtr value="False" />
-    <kNewbornParentLtrHh value="False" />
+    <kInLawMarriedOnly value="True" />
+    <kInLawMarriedOnlyHh value="True" />
+    <kNewbornParentLtr value="True" />
+    <kNewbornParentLtrHh value="True" />
     <kPaparazziZeroWeight value="False" />
     <kPaparazziZeroWeightHh value="False" />
     <kMarryMoveHomeValue value="True" />

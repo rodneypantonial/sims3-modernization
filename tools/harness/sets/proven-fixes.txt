@@ -361,8 +361,8 @@ reachmemofirehh
 #   shoostrayroutehh littledoggreet littledoggreethh littledoggrowl littledoggrowlhh litterboxnausea litterboxnauseahh feedtreatskittish
 #   feedtreatskittishhh lazyracing lazyracinghh insideoutsidespam insideoutsidespamhh traitinheritweight traitinheritweighthh traitrandomweight
 #   traitrollconflicts traitrollconflictshh hydrophobicpetpuddle hydrophobicpetpuddlehh vegretchtest vegretchtesthh putawaydestroy putawaydestroyhh
-#   zombieflagswap zombieflagswaphh werewolfvoice werewolfvoicehh mermaidtimer mermaidtimerhh zombiegohomehh inlawmarriedonly
-#   inlawmarriedonlyhh newbornparentltr newbornparentltrhh paparazzizeroweight paparazzizeroweighthh boardingmovein boardingmoveinhh automovelotpick
+#   zombieflagswap zombieflagswaphh werewolfvoice werewolfvoicehh mermaidtimer mermaidtimerhh zombiegohomehh
+#   paparazzizeroweight paparazzizeroweighthh boardingmovein boardingmoveinhh automovelotpick
 #   movefinish socialruleties socialruletieshh socialdesiretarget socialdesiretargethh traitlearnempty traitlearnemptyhh mausoleumghostguard
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
