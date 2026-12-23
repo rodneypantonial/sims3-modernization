@@ -98,3 +98,16 @@ All `Instantiate` overloads end in the 4-arg `Vector3` one (read in decompiled `
 Household and selected Sims: keeping a claim destroys nothing and teleports nothing, no new exemption site.
 Static review: the diff is the hook, one core condition, one log word; no new list or state (nothing to leak). Pre-mortem: (1) a switched-to household member with a bad outfit is now made again each second (made, destroyed, claimed) until the outfit is valid, where it was silently left without a body; (2) a destroy on a later tick is still taken as EA's removal; (3) not fixed: `PosHook` still hands the stashed inventory and car to a Sim that EA destroyed (`UdRestore`, `UdCarBack`; read, effect not checked).
 Self-tests ok: clearnpc (63/63, 36/36), farsimt4, unloaddesim, farsimsearch; full package compiles (refs-resolve-check skipped: no game-copy in the worktree). No selftest-all, gate or game run. No background runs alive.
+
+### Review follow-up (2026-12-23; not run in game)
+- Switched-to make that leaves no Sim: that claim waits 1, 2, 4 .. 60 s and goes behind other claims (`UD.HhRetryUs`, `UD.HhNext`). The claim is never dropped; the save pass reads neither field. A failed claim can still be made while paused, at most once per 60 s after the sixth try.
+- Pre-mortem (3) fixed: a Sim destroyed inside its creation gets no `DvGrant`, `UdRestore` or `UdCarBack`; stash and reserved car stay for the next body. A Sim destroyed on a later tick is not covered.
+- clearnpc fail counts: confirmed by reading. `OnCreation` reached `sCn.Good` before `OnStartup` destroyed the Sim, so `Note` restarted the count every save. Now `PosHook` tells `Good`, after the Sim stayed.
+- Pins in the clearnpc, directsave, deadrefs, farcareer and unloaddesim self-tests did not match the hook of 9ebef4482 or this change; updated.
+- Self-tests ok: unloaddesim, clearnpc, directsave, deadrefs, farcareer, farsimt4, farsimsearch; package compiles (refs-resolve-check skipped). Mutants not run (merger). No selftest-all, gate, build registration or game run.
+
+### Held fix-ledger row
+Removed from the main checkout `docs/data/fix-ledger.jsonl` (uncommitted there) so `propagate.ts` cannot carry this unmerged save code into queues. Add back after the base lane `bugfix/repairlostsim-refuse-once-1223` merges:
+```json
+{"at":"2026-12-23T05:22:42","branch":"bugfix/instantiate-claim-sites-1223","commit":"9ebef44828a9669c00894082b75d698d8fef6f18","kind":"game","scope":"all","base":"310d11fb84ace72980a14bf0181ce5d903cc5fa1","note":"stacked on unmerged bugfix/repairlostsim-refuse-once-1223; not built or run"}
+```

@@ -699,8 +699,12 @@ namespace Ts3Fixes
                 // every overload ends here, EA's callers too: a new Sim that EA destroys inside its own creation stays our claim
                 DsRec claim = DsRecOf(((SimDescription)(object)this).SimDescriptionId);
                 Sim s;
+                sDsMaking++;
                 try { s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate); if (s != null) DsBuilt((SimDescription)(object)this); }
-                finally { DsKeep((SimDescription)(object)this, claim); }
+                finally { sDsMaking--; DsKeep((SimDescription)(object)this, claim); }
+                // a Sim EA destroyed inside its creation gets nothing: stash and car stay for the next body, the clearnpc fail count stays
+                if (s != null && !DsHasSim((SimDescription)(object)this)) had = true;
+                else if (s != null && !DsFades((SimDescription)(object)this)) sCn.Good(((SimDescription)(object)this).SimDescriptionId);
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
