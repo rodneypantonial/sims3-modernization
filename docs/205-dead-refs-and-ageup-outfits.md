@@ -80,8 +80,8 @@ outfit change **[inferred]**. Without our fix it would keep only the new outfits
 Fix: for a failed build of a Sim that is not made, the partial outfits are dropped. `PreInstantiateSim` then throws before
 the age is set, as after an early failure (§1.2): that one creation fails, and the next one makes the Sim at its old age.
 
-Both fixes change saved age data, so household, selected and unknown-scope Sims are exempt and **both faults stay for
-them**. Open decision for Rodney. A Sim that already carries the flag from an older version is not repaired: a stale flag
+Both fixes change saved age data. Rodney approved them for household, selected and unknown-scope Sims too on
+2026-12-23 ("Household age-up fix: ok", counters, no separate game test; docs/1024 §4). A Sim that already carries the flag from an older version is not repaired: a stale flag
 looks the same as a real deferred age-up.
 
 Self-check: `tools/selftest/ageupabort`. Repro for the first: `age-up-abort-check` (now also checks the flag).

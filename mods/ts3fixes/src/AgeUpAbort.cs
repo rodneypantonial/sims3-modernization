@@ -15,7 +15,7 @@ namespace Ts3Fixes
     // Fix, switch on: that exception is caught when the task field is null and the age-up is still deferred. The method
     // then ends as it does for a Sim with no deferred age-up: the outfit key is unchanged, the age is unchanged, and
     // Instantiate goes on with the current outfit. The deferred flag is cleared (docs/205 §1.5): the aging day tick starts the
-    // regular age-up, and a flag left on would age the Sim a second time. Household, selected and unknown scope keep the flag.
+    // regular age-up, and a flag left on would age the Sim a second time. All scopes (docs/1024 §4).
     // Other exceptions pass. [2037] seen (also with the switch off), [2038] caught.
     public static partial class Fixes
     {
@@ -80,9 +80,10 @@ namespace Ts3Fixes
                         throw;
                     }
                     PatchCounters()[2038]++;
-                    bool cleared = AgeUpAbortCore.ClearDeferred(d, IsPlayerDesc(sd));
+                    // saved age data, household/selected/unknown scope included: Rodney approved 2026-12-23 (docs/1024 §4)
+                    bool cleared = AgeUpAbortCore.ClearDeferred(d);
                     if (cleared) sAuDeferred.SetValue(st, false);
-                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, " + (cleared ? "the regular age-up follows" : "age-up still deferred (household or unknown scope)"));
+                    if (sAuLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": the deferred age-up's outfit build was aborted while it was instantiated; created with its current outfit, " + (cleared ? "the regular age-up follows" : "age-up still deferred"));
                 }
             }
             public void PreOrig(ref ResourceKey outfitKey) { } // receives AgingState.PreInstantiateSim's original header

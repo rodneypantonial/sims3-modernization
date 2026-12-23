@@ -17,12 +17,11 @@ namespace Ts3Fixes
         }
 
         // A caught Sim is made at its old age. EA clears the deferred flag only in PreInstantiateSim and has no age check there,
-        // so a flag left on ages the Sim again at its next creation, after the regular age-up. player = household, selected or
-        // unknown scope: saved age data stays as it is.
-        public static bool ClearDeferred(int decision, bool player) { return decision == kCaught && !player; }
+        // so a flag left on ages the Sim again at its next creation, after the regular age-up.
+        public static bool ClearDeferred(int decision) { return decision == kCaught; }
 
         // ageupkeepoutfits kept the old outfits of a failed build. PreInstantiateSim does not read Failed: with a new Everyday
         // outfit in NewOutfits it sets the next age. Dropping the partial outfits makes it throw before that, as after an early failure.
-        public static bool DropPartial(bool failed, bool hasSim, bool player) { return failed && !hasSim && !player; }
+        public static bool DropPartial(bool failed, bool hasSim) { return failed && !hasSim; }
     }
 }

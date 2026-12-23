@@ -8,11 +8,11 @@ static class AgeUpAbortTest
     static void Check(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
 
     // Model of EA's PreInstantiateSim [EA 1.69 IL]: a deferred flag ages the Sim with no age check; the regular age-up leaves the flag.
-    static int AgeAfterAbort(bool player)
+    static int AgeAfterAbort(bool on)
     {
         int age = 0; bool deferred = true;
-        int d = AgeUpAbortCore.Decide(new NullReferenceException(), true, deferred, true);
-        if (AgeUpAbortCore.ClearDeferred(d, player)) deferred = false;
+        int d = AgeUpAbortCore.Decide(new NullReferenceException(), true, deferred, on);
+        if (AgeUpAbortCore.ClearDeferred(d)) deferred = false;
         age++;                  // regular age-up of the made Sim
         if (deferred) age++;    // next creation
         return age;
@@ -38,14 +38,11 @@ static class AgeUpAbortTest
         // task field null. Decide takes no scope, so an off-screen role NPC decides like any Sim.
         Check(AgeUpAbortCore.Decide(new NullReferenceException(), true, true, true) == AgeUpAbortCore.kCaught, "11-12 paparazzo: aborted during the wait, still deferred, switch on: caught");
         Check(AgeUpAbortCore.Decide(new NullReferenceException(), true, false, true) == AgeUpAbortCore.kPass, "11-12 paparazzo: a second instantiation finished the age-up (deferred cleared): rethrown, else Instantiate makes a duplicate Sim");
-        Check(AgeAfterAbort(false) == 1, "a caught NPC ages once");
-        Check(AgeAfterAbort(true) == 2, "household or unknown scope: flag untouched (known open case, docs/205 1.5)");
-        foreach (bool p in tf)
-        {
-            Check(!AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kPass, p) && !AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kSeen, p), "flag untouched when not caught");
-            foreach (bool failed in tf) foreach (bool sim in tf)
-                Check(AgeUpAbortCore.DropPartial(failed, sim, p) == (failed && !sim && !p), "DropPartial " + failed + sim + p);
-        }
+        Check(AgeAfterAbort(true) == 1, "a caught Sim ages once");
+        Check(AgeAfterAbort(false) == 2, "switch off: the flag stays (EA throws there in game)");
+        Check(!AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kPass) && !AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kSeen), "flag untouched when not caught");
+        foreach (bool failed in tf) foreach (bool sim in tf)
+            Check(AgeUpAbortCore.DropPartial(failed, sim) == (failed && !sim), "DropPartial " + failed + sim);
         Console.WriteLine(sFails == 0 ? "ageupabort selftest: ok" : "ageupabort selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

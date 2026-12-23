@@ -15,5 +15,5 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
 execFileSync(exe, [], { stdio: 'inherit' });
 // the hooks use the decisions the test covers
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
-if (!/ClearDeferred\(d, IsPlayerDesc\(sd\)\);\s+if \(cleared\) sAuDeferred\.SetValue\(st, false\)/.test(src('AgeUpAbort.cs'))) throw new Error('AgeUpAbort.cs: deferred flag not cleared on a catch');
-if (!/DropPartial\(failed, [^\n]+IsPlayerDesc\(d\)\)\)\s+\{\s+outfits\.Clear\(\)/.test(src('EaFixes.cs'))) throw new Error('EaFixes.cs: partial outfits not dropped');
+if (!/ClearDeferred\(d\);\s+if \(cleared\) sAuDeferred\.SetValue\(st, false\)/.test(src('AgeUpAbort.cs'))) throw new Error('AgeUpAbort.cs: deferred flag not cleared on a catch');
+if (!/d != null && AgeUpAbortCore\.DropPartial\(failed, d\.CreatedSim != null\)\)\s+\{\s+outfits\.Clear\(\)/.test(src('EaFixes.cs'))) throw new Error('EaFixes.cs: partial outfits not dropped');
