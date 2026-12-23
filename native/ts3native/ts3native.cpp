@@ -3701,6 +3701,7 @@ static void PtLogCounters();   // placero.cpp (docs/670)
 static void FglLogCounters();   // fglprof.cpp (docs/671)
 static void SwgLogCounters();   // swarmguard.cpp (docs/678)
 static void DwgLogCounters();   // dirwatch.cpp (docs/890)
+static void CfbLogCounters();   // casbudget.cpp (docs/12291)
 static void EpLogCounters();   // epro.cpp (docs/670 §8)
 static void SrLogCounters();   // steerro.cpp (docs/670 §7)
 static void CnLogCounters();   // connro.cpp (docs/670 §15)
@@ -3804,6 +3805,7 @@ static void MaybeLogCounters(ULONGLONG now) {
     FglLogCounters();   // docs/671 (nothing until [FglProf] is installed)
     SwgLogCounters();   // docs/678 (nothing until [SwarmGuard] is installed)
     DwgLogCounters();   // docs/890 (nothing until [DirWatchGuard] is installed)
+    CfbLogCounters();   // docs/12291 (nothing until [CasFrameBudget] is installed)
     EpLogCounters();   // docs/670 §8 (nothing until [EditPathRO] is installed)
     SrLogCounters();   // docs/670 §7 (nothing until [SteerRO] is installed)
     CnLogCounters();   // docs/670 §15 (nothing until [ConnRoomsRO] is installed)
@@ -7062,6 +7064,7 @@ static bool CostStubsWanted(bool routeBudget, int asyncMode) {
 #include "hostmapiter.cpp"  // docs/67 §43: [HostMapIterFix] EA bug, ProcessTaskState host id map iterator stale after a rehash in 0xD80460 (off)
 #include "exithooks.cpp"   // docs/67 §47: [Fixes] ExitStaleHooks / ExitHookDiag, EA bug, TriggerService teardown calls into a freed window (exit crash)
 #include "bindertd.cpp"    // docs/537 §20.3 E1: [Binder] TypeHandleDirect, GetTypeFromHandle's EA body reads the handle (no n2m call)
+#include "casbudget.cpp"  // docs/12291: [CasFrameBudget] SimService_Update budget in live mode
 #include "s3sscompat.cpp"  // docs/539 §22: [S3SSCompat] StaleWriteGuard, S3SS 1.6.3 stale camera-threshold write (after crashreport.cpp: CrFileSha; release ini on)
 #include "eafix.cpp"       // docs/67 §26.4 / §27.5 / §28: [EaCrashFixes] ConformActor, ThumbPose, GeomBoneIndex (needs footprint.cpp's FpCallOk / FpRedirect)
 #include "pkglock.cpp"     // docs/539 §13.9: [PkgLock] EA package-lock ABBA (after routegate.cpp: LockReleaseFn), off by default
@@ -7331,6 +7334,7 @@ static void Run(HMODULE self) {
         InstallWorkerHold(ini);  // docs/673: after InstallPlanCand (g_pccSplit) and [RouteAsync] (g_lockOrig)
         InstallWorldPre(ini);    // docs/676: after ApplyWaterJps (the jump hook), InstallPlanCand and InstallTailUnlock (it chains its sites)
         keepLog = ApplyHostCalls(ini) || keepLog;       // docs/159: after [RouteJobPhases] (rjpReady) and P4 / [ProbeValues] (door chain)
+        keepLog = ApplyCasFrameBudget(ini) || keepLog;  // docs/12291: SimService_Update entry (no other owner), before [Verify]
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
         keepLog = ApplyIlPatch(ini) || keepLog;    // docs/506 §2: the transform-entry detour, before Satb (its cold site 0 then registers as a client)
