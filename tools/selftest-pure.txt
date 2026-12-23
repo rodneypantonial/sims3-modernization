@@ -15,6 +15,7 @@ tools/apex-testkit/kit.ts
 tools/autonomy-allow-local.ts
 tools/autonomy-cold-paths.ts
 tools/autshadow-il-hashes.ts
+tools/body-owner.ts
 tools/binder-bodies.ts
 tools/claude-tools.ts
 tools/cc-count-report.ts
@@ -172,6 +173,7 @@ tools/selftest/petarrivepoint/run.ts
 tools/selftest/petlonghome/run.ts
 tools/selftest/petrelax/run.ts
 tools/selftest/petstartleskip/run.ts
+tools/selftest/adoptexit/run.ts
 tools/selftest/photosession/run.ts
 tools/selftest/picnicexit/run.ts
 tools/selftest/poolfailmemo/run.ts
