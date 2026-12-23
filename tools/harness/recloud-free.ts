@@ -187,7 +187,7 @@ async function selfCheck() {
   const near = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Xander Clavell route=near (retry)`;
   const kept = (t: string) => `ts3fixes: desimrefs: kept sim=Xander Clavell situation=${t} lot=${H} home=1\n`;
   const ok = { found: 1, exited: 1, still_listed: 0, refused: 0, refused_why: [], errors: 0, errors_what: [], listed: 1, listed_types: ['VisitSituation'], guests_on_lot: 1 };
-  const run = async (answers: string[], o: { clear?: object; log?: string | (() => string); settleS?: number; held?: boolean; quit?: string[]; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean; held?: boolean; quit?: string[] } = {}) => {
+  const run = async (answers: string[], o: { clear?: object; log?: string | (() => string); settleS?: number; held?: boolean; quit?: string[]; accept?: string; members?: object[]; begins?: string[]; op?: string; clearKept?: boolean } = {}) => {
     let t = 0, i = -1; const calls: any[] = [], asked: number[] = [], ops: string[] = [];
     const r = await recloudFree({ path: 'P', op: o.op ?? 'op', accept: o.accept ?? '^recloud: recloud out ', maxS: 30, clearKept: o.clearKept, settleS: o.settleS, held: o.held }, { now: () => t, out: () => {}, log: () => typeof o.log === 'function' ? o.log() : o.log ?? '', sleep: async ms => { t += ms; },
       ag: async (cmd, args: any) => {
@@ -267,12 +267,12 @@ async function selfCheck() {
   assert.match(x.r.error!, /^hollow: every home blocked: 0x6C11001CBF267060 situation_clear refused: \["lot: unknown scope \(no household\)"\]/); assert.equal(x.ops.length, 4, 'two cancels, then each home once'); assert.equal(cancelled(x.calls).length, 2);
   x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm }); assert.match(x.r.error!, /^hollow: still blocked.*route blocker refused/, 'one lot: asked again until maxS'); assert.equal(cancelled(x.calls).length, 2);
   x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: comm, members: [{ name: 'Miraj Alvi' }] }); assert.match(x.r.error!, /not cancelled: a household Sim/); assert.equal(cancelled(x.calls).length, 0, 'a household Sim is never cancelled');
-  x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: { ...comm, refused_why: ['lot: active household'] } }); assert.match(x.r.error!, /^hollow: situation_clear refused: \["lot: active household"\]/); assert.equal(cancelled(x.calls).length, 0, 'only a lot without household');
-  // real lines, save-matrix-recloud-slot-rerun3 2026-12-19: Agnes Crumplebottom's route=near ends, the drop begins (single lot, held)
+  x = await run([goHere], { op: `recloud:${L}`, log: keptG, clear: { ...comm, refused_why: ['lot: active household'] } }); assert.match(x.r.error!, /^hollow: still blocked.*situation_clear refused: \["lot: active household"\]/); assert.equal(cancelled(x.calls).length, 0, 'only a lot without household');
+  // real lines, save-matrix-recloud-slot-rerun3 2026-12-19: Agnes Crumplebottom's route=near is cancelled, the drop begins (single lot, held)
   const goA = `recloud: recloud refused lot=${L}: a Sim a running situation names routes to the lot: sim=Agnes Crumplebottom route=near (retry)`;
   const keptA = 'ts3fixes: desimrefs: kept sim=Agnes Crumplebottom situation=GoHereWithSituation lot=0xFFFFFFFFFFFFFFFF home=0\n', qA = `recloud: quitstate lot=${L} at=4 hold=1`;
   x = await run([goA, goA, run1], { op: `recloud:${L}`, log: keptA, clear: comm, held: true, clearKept: true, quit: [qA], accept: acceptQ });
-  assert.equal(x.r.result, qA, 'the route ended: the held drop begins'); assert.ok(x.calls.every(c => c.poll), 'unknown scope: nothing ended');
+  assert.equal(x.r.result, qA, 'the route ended: the held drop begins'); assert.ok(x.calls.every(c => c.poll || !('lot' in c)), 'unknown scope: no situation ended'); assert.deepEqual(cancelled(x.calls), [{ sim: 'Agnes Crumplebottom' }, { sim: 'Agnes Crumplebottom' }], 'not household: her queue is cancelled first');
   const hh = `recloud: recloud refused lot=${L}: a role, situation or service refers to the lot`;
   x = await run([hh], { op: `recloud:${L}`, clear: { refused: 1, refused_why: ['household'] } }); assert.match(x.r.error!, /^hollow: situation_clear refused/, 'not a route blocker: hollow at once');
   // real lines, gap2-far-away 2026-12-19 (job log 37, ts3native.log 3404): transient, asked again; other "in flight" refusals are not

@@ -43,7 +43,7 @@
    ],
    "noMatch": [
     "no path here",
-    "path C:/Users/user/Documents"
+    "path <user>/Documents"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kReinstOuter(, |$)": {

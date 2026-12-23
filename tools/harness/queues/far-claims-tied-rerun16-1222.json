@@ -81,7 +81,7 @@
       ],
       "noMatch": [
         "no path here",
-        "path C:/Users/user/Documents"
+        "path <user>/Documents"
       ]
     },
     "cloudedborn: roundtrip .* differs [1-9]": {
