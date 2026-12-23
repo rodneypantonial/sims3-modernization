@@ -14161,6 +14161,36 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "doc-2510",
+      "kind": "doc",
+      "from": 2510,
+      "to": 2510,
+      "by": "svc-build-1221",
+      "what": "maidinappropriatereg: the inappropriate maid's nap, bubble bath and lick-dish actions get registered (EA's own static constructors)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13240",
+      "kind": "fixes",
+      "from": 13240,
+      "to": 13249,
+      "by": "svc-build-1221",
+      "what": "maidinappropriatereg 13240-13249 (registered / list dropped / errors; 13243-13249 spare)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14250",
+      "kind": "fixes",
+      "from": 14250,
+      "to": 14259,
+      "by": "svc-build-1221",
+      "what": "maidinappropriatereg 14250-14259 (would (switch off, EA keeps the alone list on alone -> not alone); 14251-14259 spare)",
+      "at": "2026-12-21T23:45:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
