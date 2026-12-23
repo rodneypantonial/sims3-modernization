@@ -19,6 +19,13 @@ const inOrder = (t: string, ...parts: string[]) => parts.every((p, i) => t.split
 const between = (t: string, a: string) => t.slice(t.indexOf(a));
 const link = ds.slice(ds.indexOf('static uint DsWriteLinked('), ds.indexOf('static Lot DsHome('));
 return [
+  ['refuse once: only NPC losses, repair on, a game save, the name proven; written behind GoRun', inOrder(between(ds, 'static string DsBeforeSave('), 'if (!travel && kind == CloudedSaveGuardCore.kGame && ShortcutOn("repairlostsim"))', 'sCn.Keep(n.Lost);', 'if (!hh && sRpWait.Count == 0 && sCn.Broken == null && n.Lost.Count > 0 && n.Lost.TrueForAll(delegate(ulong id) { return CnMayGoOn(desc[id]); }) && CnSureNow())', 'if (sCn.AllWarned(n.Lost)) sCnGo = true;', 'else if (sHhbGame) { sCnWarn = new List<ulong>(n.Lost); sCnCopy = true; }', 'if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();')],
+  ['the scope of refuse once is the never-played NPC', ds.includes('return !ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); });\n        }') || ds.includes('return !ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); });\r\n        }')],
+  ['every save starts without going on', ds.includes('sCnGo = false; sCnGoRes = 0; sCnWarn = null;') && sb.includes('noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null;')],
+  ['warned only after the player was told of a standing copy', ds.split('sCn.Warn(').length === 2 && inOrder(between(ds, 'static bool DsRefuse('), 'else SgNotice(DsRefuseText(names, false));', 'if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);')],
+  ['going on is not refused and runs through GoRun', sb.includes('if (noSim != null && !copy && !go && DsRefuse(') && sb.includes('if (go) ea = delegate { return sCn.GoRun(sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };')],
+  ['no copy on the go-on write: told, not written again', sb.includes('else if (sCnGoRes == -1) { carried = 0; DsRefuse(false, noSim); }')],
+  ['test faults inert until armed, ended by any other op', ds.includes('static bool sRpNoRepair, sRpNoCopy;') && ds.includes('if (!sRpNoCopy) return CloudedIc.Carry;') && ds.includes('sRpTest = sRpNoRepair = sRpNoCopy = false;')],
   ['every write, the copy too, puts a watched link back first, then logs a Sim left without one', sb.includes('SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };') && link.split('DsWatchTick(').length === 2 && inOrder(link, 'try { DsWatchTick(false); } catch', 'uint r = write();', 'try { foreach (SimDescription d in sDsWatch.Keys) if (d.CreatedSim == null)', 'return r;')],
   ['a waiting repair refuses; no wait on a travel save or with no old save', repair.includes('bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);') && /"no copy of the old save yet" : [^;]*\);\s*return false;/.test(repair)],
   ['every save starts with nobody waiting, and a waiting repair asks for the copy', inOrder(between(ds, 'static string DsBeforeSave('), 'sRpNames = ""; sRpWait.Clear();', 'CnOn()) sCnCopy = CnPlan(', 'if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;')],
@@ -31,7 +38,7 @@ return [
   ['the switch is in the take row', src('FarTake.cs').includes('repairlostsim')],
   ['only a save of the player, not its rewrite, and only with the switch', ds.includes('if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(')],
   ['every save starts without a copy', ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') > ds.indexOf('static string DsBeforeSave(') && ds.indexOf('sCnCopy = sCnAsk = sCnOver = false;') < ds.indexOf('CnPlan(')],
-  ['a check that threw copies nothing', sb.includes('noSim = "?"; sCnCopy = false;')],
+  ['a check that threw copies nothing', sb.includes('noSim = "?"; sCnCopy = sCnGo = false;')],
   ['copy step after the guards, never SgKeepWrite', /if \(copy\) write = delegate \{ asked = true; if \(!CbLive\(\)\) return 11; RsSaveCheck\(\); return CslSaveRefuse\([^)]*\) \| SgRefuse\([^)]*\) \| BuSaveRefuse\([^)]*\) \? 11 : CnCopy\(ea\); \};/.test(sb)],
   ['the refusal is not written again', /if \(copy\)\s*\{\s*carried = 0;/.test(sb) && sb.indexOf('carried = 0;   //') > sb.indexOf('carried = sCarry.Count;')],
   ['scope: household, selected, unknown', cn.includes('DsScope(d) || PlayerDescRead(d) || (sel != null && sel.SimDescription == d) ? CN.kPlayer : CN.kNpc')],
@@ -77,6 +84,14 @@ return [
 const mutants: [string, string, string, string][] = [
   ['barrier writes without the put-back', 'CloudedSaveBarrier.cs', 'return DsWriteLinked(raw);', 'return raw();'],
   ['put-back after the write', 'DesimSave.cs', 'uint r = write();', 'uint r = write(); DsWatchTick(false);'],
+  ['goes on although a household Sim is lost', 'DesimSave.cs', 'if (!hh && sRpWait.Count', 'if (sRpWait.Count'],
+  ['goes on for anyone', 'DesimSave.cs', 'n.Lost.TrueForAll(delegate(ulong id) { return CnMayGoOn(desc[id]); })', 'true'],
+  ['never refused first', 'DesimSave.cs', 'if (sCn.AllWarned(n.Lost)) sCnGo = true;', 'sCnGo = true;'],
+  ['warned without a copy', 'DesimSave.cs', 'if (sCnWarn != null && sCnAsk)', 'if (sCnWarn != null)'],
+  ['going on is refused', 'CloudedSaveBarrier.cs', '!copy && !go && DsRefuse(', '!copy && DsRefuse('],
+  ['written without GoRun', 'CloudedSaveBarrier.cs', 'if (go) ea = delegate', 'if (false) ea = delegate'],
+  ['failed copy silent', 'CloudedSaveBarrier.cs', 'else if (sCnGoRes == -1)', 'else if (false)'],
+  ['go-on kept over a thrown check', 'CloudedSaveBarrier.cs', 'sCnCopy = sCnGo = false;', 'sCnCopy = false;'],
   ['no put-back', 'DesimSave.cs', 'try { DsWatchTick(false); } catch', 'try { } catch'],
   ['lost link not logged', 'DesimSave.cs', 'sDsWatch.Keys) if (d.CreatedSim == null)', 'sDsWatch.Keys) if (false)'],
   ['repair without a copy', 'DesimSave.cs', '&& !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))', '&& false)'],

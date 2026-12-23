@@ -353,6 +353,12 @@ namespace Ts3Fixes
         static bool sRpTest;
         static ulong sRpTestId;
         static int sRpTestSkips;
+        static bool sRpNoRepair, sRpNoCopy;   // test faults: DsRepair fails for the picked NPC; the native copy is never armed
+        static ClearNpcCore.Carry CnCarry()
+        {
+            if (!sRpNoCopy) return CloudedIc.Carry;
+            return delegate(int op, uint lo, uint hi) { return op == 12 ? 0 : CloudedIc.Carry(op, lo, hi); };
+        }
         static bool DsTestFails(SimDescription d)
         {
             if (!sRpTest) return false;
@@ -365,13 +371,14 @@ namespace Ts3Fixes
 
         public static string RepairLostSimTest(string op)
         {
-            if (op == "arm" || op == "arm-off")
+            if (op == "arm" || op == "arm-off" || op == "arm-norepair" || op == "arm-nocopy")
             {
                 if (op == "arm-off") Instantiator.kRepairLostSim = false;   // control arm
                 sRpTest = true; sRpTestId = 0; sRpTestSkips = 0;
+                sRpNoRepair = op == "arm-norepair" || op == "arm-nocopy"; sRpNoCopy = op == "arm-nocopy";
                 return "repairtest: armed on=" + ShortcutOn("repairlostsim");
             }
-            sRpTest = false;   // any other op ends the fault: later saves and loads build normally
+            sRpTest = sRpNoRepair = sRpNoCopy = false;   // any other op ends the fault: later saves and loads build normally
             SimDescription d = sRpTestId == 0 ? null : SimDescription.Find(sRpTestId);
             string l = "repairtest: skipped=" + sRpTestSkips + " picked=" + (sRpTestId != 0 ? 1 : 0) + " exists=" + (d != null && d.IsValidDescription && !d.IsDead && d.Household != null ? 1 : 0)
                 + " body=" + (d != null && DsHasSim(d) ? 1 : 0) + " sim=" + (d == null ? "?" : DsName(d));
@@ -400,6 +407,7 @@ namespace Ts3Fixes
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!ShortcutOn("repairlostsim")) return false;
+            if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { ShortcutLog("repairtest: repair failed on purpose sim=" + DsName(d)); return false; }
             ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
                 && !(sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)))
@@ -490,6 +498,7 @@ namespace Ts3Fixes
             sCnCopy = sCnAsk = sCnOver = false;
             sHhbNames = ""; sHhbCopy = sCnSureAsked = false;
             sRpNames = ""; sRpWait.Clear();
+            sCnGo = false; sCnGoRes = 0; sCnWarn = null;
             sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
             sCn.Begin();
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
@@ -552,8 +561,18 @@ namespace Ts3Fixes
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
             if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;   // hhbodiless: the old save is copied now, the next save resets
             if (sRpWait.Count > 0 && CnSureNow()) sCnCopy = true;   // repairlostsim: the next save repairs
+            // repairlostsim, Rodney 2026-12-23: only never-played NPCs lost: refused once with a copy of the old save, the next save goes on
+            if (!travel && kind == CloudedSaveGuardCore.kGame && ShortcutOn("repairlostsim"))
+            {
+                sCn.Keep(n.Lost);
+                if (!hh && sRpWait.Count == 0 && sCn.Broken == null && n.Lost.Count > 0 && n.Lost.TrueForAll(delegate(ulong id) { return CnMayGoOn(desc[id]); }) && CnSureNow())
+                {
+                    if (sCn.AllWarned(n.Lost)) sCnGo = true;
+                    else if (sHhbGame) { sCnWarn = new List<ulong>(n.Lost); sCnCopy = true; }
+                }
+            }
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
-            if (names.Length == 0 || travel) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
+            if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
             try { noActive = Household.ActiveHousehold == null; } catch (Exception) { }
@@ -573,10 +592,20 @@ namespace Ts3Fixes
             return names.Length == 0 ? null : names;
         }
 
+        static bool sCnGo;           // this save is written although an NPC is lost (warned before)
+        static int sCnGoRes;         // GoRun's answer; 0 = it did not run
+        static List<ulong> sCnWarn;  // refused once now: warned after the player was told
+        // who the refuse-once rule covers: the one place to widen it (household, selected, played and unknown scope are refused every time)
+        static bool CnMayGoOn(SimDescription d)
+        {
+            return !ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); });
+        }
+
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)
         {
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
+            if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
@@ -606,6 +635,7 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
             if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
             else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
+            if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
             return true;
         }
 

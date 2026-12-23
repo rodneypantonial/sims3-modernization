@@ -255,6 +255,36 @@ static class ClearNpcTest
         Is("intact", none.Contains("is intact"), true);
         Is("not known intact", C.RepairText("Ann", false, true, false).Contains("is intact"), false);
 
+        // refuse once, then go on with a safety copy (Rodney 2026-12-23)
+        c = new C();
+        ulong[] w1 = { 7 }, w2 = { 7, 8 }, w0 = { };
+        Is("first: refused", c.AllWarned(w1), false); Is("nobody lost: nothing to go on with", c.AllWarned(w0), false);
+        c.Warn(w1); Is("second: goes on", c.AllWarned(w1), true); Is("a newly broken one warns again", c.AllWarned(w2), false);
+        c.Keep(w1); Is("still lost: stays warned", c.AllWarned(w1), true);
+        c.Keep(w0); Is("repaired: forgotten", c.AllWarned(w1), false);
+        c.Warn(w1); c.Reset(true); Is("travel forgets", c.AllWarned(w1), false);
+        c.Warn(w1); c.Reset(false); Is("quit or load forgets", c.AllWarned(w1), false);
+        List<string> calls = new List<string>(); int got;
+        C.Write put = () => { calls.Add("write"); return 0; };
+        Func<int, int, int, C.Carry> fake = (there, arm, k) => (op, lo, hi) => { calls.Add(op + ":" + lo); return op == 17 ? there : op == 12 ? arm : k; };
+        c = new C(); c.Copied("A", true, 1, 11);
+        Is("copy still there: written", c.GoRun("A", fake(1, 0, 0), put, out got), 0u); Is("its res", got, 1); Is("no second copy", string.Join(",", calls.ToArray()), "17:0,write");
+        calls.Clear(); c.Written();
+        Is("written since: copied on this write", c.GoRun("A", fake(1, 1, 1), put, out got), 0u); Is("res", got, 1); Is("strict arm", string.Join(",", calls.ToArray()), "12:1,write,13:0");
+        calls.Clear(); Is("not armed: EA not called", c.GoRun("A", fake(2, 0, 0), put, out got), C.kRefused); Is("got no copy", got, -1); Is("no write", calls.Contains("write"), false);
+        Is("copy failed natively", c.GoRun("A", fake(2, 1, -1), () => 5, out got), 5u); Is("got failed", got, -1);
+        c.GoRun("A", fake(2, 1, 2), put, out got); Is("no old save", got, 2);
+        c.GoRun("A", fake(2, 1, 0), () => 3, out got); Is("EA failed, copy failed or not reached", got, -1);
+        c.GoRun("A", fake(2, 1, 0), put, out got); Is("written, copy unknown", got, 0);
+        calls.Clear(); c = new C(); c.Copied("A", true, 1, 11); c.GoRun("A", fake(2, 1, 1), put, out got); Is("deleted copy: made again", calls.Contains("12:1"), true);
+        string once = C.OnceText("Ann", true, true, true), fail = C.OnceText("Ann", false, false, true);
+        Is("warning: says save again", once.Contains("Save again") && once.Contains("safety copy of your previous save was made"), true);
+        Is("no old save: no copy claimed", C.OnceText("Ann", true, false, false).Contains("was made"), false);
+        Is("failed copy: no promise", fail.Contains("Save again") || fail.Contains("was made"), false);
+        Is("failed copy, intact", fail.Contains("is intact"), true); Is("failed copy, not known intact", C.OnceText("Ann", false, false, false).Contains("is intact"), false);
+        Is("unreadable name", C.OnceText("?", true, true, true).StartsWith("A neighborhood Sim"), true);
+        Is("written notice", C.GoText("Ann", true).Contains("safety copy"), true); Is("written, no copy claimed", C.GoText("Ann", false).Contains("safety copy"), false);
+
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;
     }

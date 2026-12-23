@@ -271,7 +271,7 @@ namespace Ts3Fixes
         static uint CnCopy(SaveBarrierCore.Write ea)
         {
             bool done;
-            uint r = sCn.CopyRun(sCnName, CloudedIc.Carry, delegate { return ea(); }, out done);
+            uint r = sCn.CopyRun(sCnName, CnCarry(), delegate { return ea(); }, out done);
             sCnAsk = done;
             string l = "clearnpc: copy " + (done ? "ok" : "FAILED") + " r=" + r + (r == 0 ? " (the game WROTE the save without the Sim)" : "");
             ShortcutLog(l); DiagLine(l);

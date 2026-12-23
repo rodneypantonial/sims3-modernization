@@ -249,6 +249,48 @@ namespace Ts3Fixes
             if (there == 2) { mCopied = null; return kCopy; }
             return there == 1 || Ask(carry, 12, 1) == 1 ? kClear : kCopy;
         }
+        // mutant: ["every id counts as warned","if (!mWarned.ContainsKey(id)) return false;",""]
+        // mutant: ["an empty list goes on","return lost.Count > 0;","return true;"]
+        // mutant: ["a repaired Sim stays warned","if (!lost.Contains(id)) mWarned.Remove(id);",";"]
+        // mutant: ["the warning outlives a load"," mWarned.Clear();",""]
+        // mutant: ["written without a copy","if (Ask(carry, 12, 1) != 1) return kRefused;",""]
+        // mutant: ["the copy on the write is not strict","if (Ask(carry, 12, 1) != 1)","if (Ask(carry, 12, 0) != 1)"]
+        // mutant: ["a deleted copy is trusted","&& Ask(carry, kKeptOp, 0) == 1) { res = 1;",") { res = 1;"]
+        // Rodney 2026-12-23 (repairlostsim): an NPC that cannot be repaired refuses the save once; after the player was told, the next save goes on
+        // with a safety copy. Warned ids last until quit, load or travel, or until the Sim has a body again
+        readonly Dictionary<ulong, bool> mWarned = new Dictionary<ulong, bool>();
+        public void Warn(ICollection<ulong> ids) { foreach (ulong id in ids) mWarned[id] = true; }
+        public void Keep(ICollection<ulong> lost) { foreach (ulong id in new List<ulong>(mWarned.Keys)) if (!lost.Contains(id)) mWarned.Remove(id); }
+        public bool AllWarned(ICollection<ulong> lost)
+        {
+            foreach (ulong id in lost) if (!mWarned.ContainsKey(id)) return false;
+            return lost.Count > 0;
+        }
+        // the write of a save that goes on: the copy of the refused save if still there, else a strict one armed on this very write (a failed
+        // copy writes nothing). Not armed: EA is not called. res: -1 no copy, 1 copied, 2 no old save
+        public uint GoRun(string save, Carry carry, Write ea, out int res)
+        {
+            res = -1;
+            if (CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1) { res = 1; return ea(); }
+            if (Ask(carry, 12, 1) != 1) return kRefused;
+            uint w = ea();
+            int got = Ask(carry, 13, 0);
+            res = got == 1 || got == 2 ? got : w == 0 ? 0 : -1;
+            return w;
+        }
+        // the player's texts for it. made = the safety copy stands (or there is provably nothing to copy); intact = the old file is there
+        public static string OnceText(string names, bool made, bool copied, bool intact)
+        {
+            string who = Who(names), head = who + " could not be put back in the world, so the game was not saved. ";
+            if (!made) return head + "No safety copy could be made, so nothing was changed. " + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
+            return head + (copied ? "A safety copy of your previous save was made next to it, in your Saves folder (its name ends in .keep- and the date). " : "There is no older save under this name, so there was nothing to copy. ")
+                + "Save again and the game will save without fixing " + who + "; nobody is removed.";
+        }
+        public static string GoText(string names, bool copied)
+        {
+            return Who(names) + " is still not back in the world. The game was saved; nobody was removed." + (copied ? " A safety copy of your previous save is kept in your Saves folder." : "");
+        }
+        static string Who(string names) { return string.IsNullOrEmpty(names) || names.Contains("?") ? "A neighborhood Sim" : names; }
         public void Written() { mCopied = null; mNoFile = null; }   // the old save is a new one now: the copy is not of it
 
         // All or nothing again, right before the first kill: every id is checked, then each is cleared (Clear checks it once more). null = all cleared,
@@ -326,6 +368,6 @@ namespace Ts3Fixes
         }
 
         // travelling: a trip keeps the half-changed world, so its save stays refused; a load from file does not
-        public void Reset(bool travelling) { mFails.Clear(); mTries.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
+        public void Reset(bool travelling) { mFails.Clear(); mTries.Clear(); mWarned.Clear(); mCopied = null; mNoFile = null; if (!travelling) Broken = null; }
     }
 }
