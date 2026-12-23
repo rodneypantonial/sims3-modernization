@@ -28,11 +28,14 @@ namespace Ts3Agent
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
+            RegisterForceFood(); // ForceFoodHandlers.cs, repros <sw>-force of the food fixes (docs/2044)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterOutfitStress(); // OutfitStressHandlers.cs
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
+            RegisterFoodDataProbe(); // FoodDataProbeHandlers.cs, repro fooddata-force-{off,on} (docs/2049)
+            RegisterForceFoodData(); // ForceFoodDataHandlers.cs, repros <sw>-force of the food data fixes (docs/2049)
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6

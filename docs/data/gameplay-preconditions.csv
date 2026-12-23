@@ -343,3 +343,22 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+food_data_probe,FoodDataProbeHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+icecreamveg_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+barcrepes_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+tofuprep_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+venuecostfix_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+banananectar_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+neverspoil_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+barfoodflags_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+adultonlytypo_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+ingrpickfirst_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+registeradultonly_force,ForceFoodDataHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+foodenhancekeep_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+menumavenbuff_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+naturalcooklearn_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+vegretchtest_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+foodstandveg_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+culinarydiscount_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+nectarmealstack_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none
+favfoodrange_force,ForceFoodHandlers,Live,none: test step of the docs/2049 repro; it sets up the case and makes EA's own call,stress,,handler,none

@@ -270679,6 +270679,3622 @@
     ]
   },
   {
+    "id": "culinarydiscount-force",
+    "bug": "Restaurant.GetCostForSim gives the Culinary all-restaurants discount only at exactly the tuned level (==), so a level 10 chef loses it (docs/2044 #6)",
+    "fix": "ts3fixes FoodFix.cs: culinarydiscount (default on, EA bug; culinarydiscounthh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims, a Culinary workplace and a second restaurant)",
+    "note": "Case trace: GetCostForSim returns 0 for DiscountDiner or an owned restaurant, else for a Culinary career discounts when level == kLevelToGetDiscountAtAllRestaurants or (level >= kLevelToGetDiscountAtWork and the workplace is this restaurant); otherwise full price. Setup takes a jobless adult NPC without DiscountDiner, joins Culinary with EA's AcquireOccupation and promotes with PromoteSim above the tuned level (undo quits the job), and picks a restaurant that is not the workplace; the trigger calls EA's GetCostForSim(npc, 100). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23213 up; on fixed 23214 up; errors 23200 = 0.",
+    "switches": [
+      "culinarydiscount"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "culinarydiscount": false
+        },
+        "mustMatch": "\"culinarydiscount\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: a jobless adult NPC joined to Culinary and promoted above the all-restaurants level, a restaurant that is not the workplace"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's Restaurant.GetCostForSim(npc, 100)"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "culinarydiscount result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "culinarydiscount": true
+        },
+        "mustMatch": "\"culinarydiscount\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: a jobless adult NPC joined to Culinary and promoted above the all-restaurants level, a restaurant that is not the workplace"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's Restaurant.GetCostForSim(npc, 100)"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "culinarydiscount result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "culinarydiscount": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "culinarydiscount": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "culinarydiscount_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"culinarydiscount force (switch off): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 100 (chef discount price 50); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23213\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"culinarydiscount force (switch on): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 50 (chef discount price 50); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23213\": 0}",
+          "{\"line\": \"culinarydiscount force (switch off): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 100 (chef discount price 50); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23213\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"culinarydiscount force (switch on): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 50 (chef discount price 50); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23213\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"culinarydiscount force (switch off): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 100 (chef discount price 50); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23213\": 1}",
+          "{\"line\": \"culinarydiscount force (switch on): Ann Lee (Culinary level 10) Restaurant.GetCostForSim(100) = 50 (chef discount price 50); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23213\": 0}"
+        ]
+      },
+      "\"culinarydiscount\":false": {
+        "match": [
+          "{\"culinarydiscount\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"culinarydiscount\":true}"
+        ]
+      },
+      "\"culinarydiscount\":true": {
+        "match": [
+          "{\"culinarydiscount\":true}"
+        ],
+        "noMatch": [
+          "{\"culinarydiscount\":false}"
+        ]
+      },
+      "culinarydiscount result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | culinarydiscount result (switch off): would 23213=1, fixed 23214=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "culinarydiscount result (switch on): would 23213=1, fixed 23214=1, errors 23200=0",
+          "culinarydiscount result (switch off): would 23213=0, fixed 23214=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "culinarydiscount result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "culinarydiscount result (switch on): would 23213=1, fixed 23214=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "culinarydiscount result (switch on): would 23213=1, fixed 23214=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "culinarydiscount result (switch on): would 23213=1, fixed 23214=1, errors 23200=2",
+          "culinarydiscount result (switch off): would 23213=1, fixed 23214=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "favfoodrange-force",
+    "bug": "SimDescription.RandomizePreferences picks the favorite food from index 1 .. n-1 of the installed list; index 0 is a food (Bellagian Waffles), never picked (docs/2044 #9)",
+    "fix": "ts3fixes FoodFix.cs: favfoodrange (default on, EA bug; favfoodrangehh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: RandomizePreferences sets mFavouriteFoodType = list[RandomUtil.GetInt(1, Length - 1)] once; nothing else assigns a generated Sim's favorite food. The trigger calls EA's RandomizePreferences 300 times on one NPC's SimDescription and counts picks of list[0]; the zodiac, music, food and color fields are saved at setup and restored right after the loop. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23219 up; on fixed 23220 up; errors 23200 = 0.",
+    "switches": [
+      "favfoodrange"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "favfoodrange": false
+        },
+        "mustMatch": "\"favfoodrange\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC SimDescription (its preferences saved)"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's SimDescription.RandomizePreferences x300, preferences restored"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "favfoodrange result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "favfoodrange": true
+        },
+        "mustMatch": "\"favfoodrange\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC SimDescription (its preferences saved)"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's SimDescription.RandomizePreferences x300, preferences restored"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "favfoodrange result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "favfoodrange": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "favfoodrange": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "favfoodrange_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"favfoodrange force (switch off): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 0 times; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23219\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"favfoodrange force (switch on): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 14 times; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23219\": 0}",
+          "{\"line\": \"favfoodrange force (switch off): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 0 times; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23219\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"favfoodrange force (switch on): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 14 times; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23219\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"favfoodrange force (switch off): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 0 times; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23219\": 1}",
+          "{\"line\": \"favfoodrange force (switch on): Ann Lee RandomizePreferences x300 over 23 foods: first food BellagianWaffles picked 14 times; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23219\": 0}"
+        ]
+      },
+      "\"favfoodrange\":false": {
+        "match": [
+          "{\"favfoodrange\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"favfoodrange\":true}"
+        ]
+      },
+      "\"favfoodrange\":true": {
+        "match": [
+          "{\"favfoodrange\":true}"
+        ],
+        "noMatch": [
+          "{\"favfoodrange\":false}"
+        ]
+      },
+      "favfoodrange result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | favfoodrange result (switch off): would 23219=1, fixed 23220=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "favfoodrange result (switch on): would 23219=1, fixed 23220=1, errors 23200=0",
+          "favfoodrange result (switch off): would 23219=0, fixed 23220=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "favfoodrange result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "favfoodrange result (switch on): would 23219=1, fixed 23220=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "favfoodrange result (switch on): would 23219=1, fixed 23220=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "favfoodrange result (switch on): would 23219=1, fixed 23220=1, errors 23200=2",
+          "favfoodrange result (switch off): would 23219=1, fixed 23220=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "foodenhancekeep-force",
+    "bug": "EA's CookingProcess.UpdateQuality after the cook step (enhancements: Kick It Up A Notch, Super Spice, herbs, honey) recomputes Quality and BuffStrength from the food points only, so a Menu Maven's bumped tier is lost (docs/2044 #1)",
+    "fix": "ts3fixes FoodFix.cs: foodenhancekeep (default on, EA bug; foodenhancekeephh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: every enhancement path changes FoodPoints and then calls CookingProcess.UpdateQuality, whose body is Quality = GetQualityFromFoodPoints, BuffStrength = map[Quality]; nothing re-applies the preparer's Menu Maven / EfficientChip bump afterwards. Setup makes an NPC a Menu Maven (fresh Cooking skill, every meal recipe known) and runs EA's CompletedMakingARecipe on a level 0 recipe (bumped tier); the trigger calls UpdateQuality on that meal outside the cook step, as an enhancement does. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23201 up; on fixed 23202 up; errors 23200 = 0.",
+    "switches": [
+      "foodenhancekeep"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": false
+        },
+        "mustMatch": "\"foodenhancekeep\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC made Menu Maven cooks a level 0 recipe with EA's CompletedMakingARecipe (bumped tier)"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's CookingProcess.UpdateQuality on that meal"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "foodenhancekeep result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": true
+        },
+        "mustMatch": "\"foodenhancekeep\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC made Menu Maven cooks a level 0 recipe with EA's CompletedMakingARecipe (bumped tier)"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's CookingProcess.UpdateQuality on that meal"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "foodenhancekeep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "foodenhancekeep": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "foodenhancekeep_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"foodenhancekeep force (switch off): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Bad, buff strength 10 -> 0; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23201\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"foodenhancekeep force (switch on): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Neutral, buff strength 10 -> 10; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23201\": 0}",
+          "{\"line\": \"foodenhancekeep force (switch off): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Bad, buff strength 10 -> 0; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23201\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"foodenhancekeep force (switch on): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Neutral, buff strength 10 -> 10; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23201\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"foodenhancekeep force (switch off): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Bad, buff strength 10 -> 0; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23201\": 1}",
+          "{\"line\": \"foodenhancekeep force (switch on): Ann Lee (Menu Maven) BasicPancakes: UpdateQuality after the cook step, quality Neutral -> Neutral, buff strength 10 -> 10; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23201\": 0}"
+        ]
+      },
+      "\"foodenhancekeep\":false": {
+        "match": [
+          "{\"foodenhancekeep\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"foodenhancekeep\":true}"
+        ]
+      },
+      "\"foodenhancekeep\":true": {
+        "match": [
+          "{\"foodenhancekeep\":true}"
+        ],
+        "noMatch": [
+          "{\"foodenhancekeep\":false}"
+        ]
+      },
+      "foodenhancekeep result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | foodenhancekeep result (switch off): would 23201=1, fixed 23202=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "foodenhancekeep result (switch on): would 23201=1, fixed 23202=1, errors 23200=0",
+          "foodenhancekeep result (switch off): would 23201=0, fixed 23202=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "foodenhancekeep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "foodenhancekeep result (switch on): would 23201=1, fixed 23202=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "foodenhancekeep result (switch on): would 23201=1, fixed 23202=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "foodenhancekeep result (switch on): would 23201=1, fixed 23202=1, errors 23200=2",
+          "foodenhancekeep result (switch off): would 23201=1, fixed 23202=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "foodstandveg-force",
+    "bug": "ConcessionsStand.GetAvailibleFoodGuids gives an autonomous buyer every seasonal food item, meat for a vegetarian too (the buy dialog and the Food Truck skip meat) (docs/2044 #5)",
+    "fix": "ts3fixes FoodFix.cs: foodstandveg (default on, EA bug; foodstandveghh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims, Seasons for the stand)",
+    "note": "Case trace: the autonomous buy picks from GetAvailibleFoodGuids(foodType, sim), which lists every SeasonalFoodData of the season and never reads the Sim; no later step filters meat for a vegetarian. Setup gives an NPC Vegetarian (if none has it) and takes a ConcessionsStand in the world, else creates one out of world from the catalogue (destroyed by undo); the trigger calls EA's GetAvailibleFoodGuids(None, the vegetarian) and counts items whose recipe has meat. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23211 up; on fixed 23212 up; errors 23200 = 0.",
+    "switches": [
+      "foodstandveg"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodstandveg": false
+        },
+        "mustMatch": "\"foodstandveg\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: a vegetarian NPC and a ConcessionsStand (in world or created out of world)"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian)"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "foodstandveg result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodstandveg": true
+        },
+        "mustMatch": "\"foodstandveg\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: a vegetarian NPC and a ConcessionsStand (in world or created out of world)"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian)"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "foodstandveg result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "foodstandveg": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "foodstandveg": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "foodstandveg_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"foodstandveg force (switch off): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 6 items, 2 with meat; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23211\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"foodstandveg force (switch on): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 4 items, 0 with meat; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23211\": 0}",
+          "{\"line\": \"foodstandveg force (switch off): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 6 items, 2 with meat; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23211\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"foodstandveg force (switch on): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 4 items, 0 with meat; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23211\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"foodstandveg force (switch off): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 6 items, 2 with meat; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23211\": 1}",
+          "{\"line\": \"foodstandveg force (switch on): ConcessionsStand.GetAvailibleFoodGuids(None, vegetarian Ann Lee): 4 items, 0 with meat; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23211\": 0}"
+        ]
+      },
+      "\"foodstandveg\":false": {
+        "match": [
+          "{\"foodstandveg\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"foodstandveg\":true}"
+        ]
+      },
+      "\"foodstandveg\":true": {
+        "match": [
+          "{\"foodstandveg\":true}"
+        ],
+        "noMatch": [
+          "{\"foodstandveg\":false}"
+        ]
+      },
+      "foodstandveg result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | foodstandveg result (switch off): would 23211=1, fixed 23212=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "foodstandveg result (switch on): would 23211=1, fixed 23212=1, errors 23200=0",
+          "foodstandveg result (switch off): would 23211=0, fixed 23212=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "foodstandveg result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "foodstandveg result (switch on): would 23211=1, fixed 23212=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "foodstandveg result (switch on): would 23211=1, fixed 23212=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "foodstandveg result (switch on): would 23211=1, fixed 23212=1, errors 23200=2",
+          "foodstandveg result (switch off): would 23211=1, fixed 23212=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "menumavenbuff-force",
+    "bug": "EA's CookingProcess.SetQualityAndFoodPoints bumps a Menu Maven's meal one quality tier but keeps the buff strength of the tier before the bump (docs/2044 #2)",
+    "fix": "ts3fixes FoodFix.cs: menumavenbuff (default on, EA bug; menumavenbuffhh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: CompletedMakingARecipe calls SetQualityAndFoodPoints, which sets FoodPoints, calls UpdateQuality (Quality and BuffStrength from the points), then raises Quality by one for IsMenuMaven() (KnownRecipes >= the tuned count) and never sets BuffStrength again; there is no later fallback that recomputes it. The step gives an NPC with no Cooking skill a fresh one (not Star Chef) and every meal recipe as known (Menu Maven), and runs EA's CompletedMakingARecipe on a new CookingProcess of a level 0 recipe (no appliance), so the base tier is low and the bump changes the strength. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23203 up; on fixed 23204 up; errors 23200 = 0.",
+    "switches": [
+      "menumavenbuff"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "menumavenbuff": false
+        },
+        "mustMatch": "\"menumavenbuff\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC made Menu Maven (fresh Cooking skill, all recipes known), a level 0 recipe"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's CookingProcess.CompletedMakingARecipe by that NPC"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "menumavenbuff result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "menumavenbuff": true
+        },
+        "mustMatch": "\"menumavenbuff\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC made Menu Maven (fresh Cooking skill, all recipes known), a level 0 recipe"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's CookingProcess.CompletedMakingARecipe by that NPC"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "menumavenbuff result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "menumavenbuff": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "menumavenbuff": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "menumavenbuff_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"menumavenbuff force (switch off): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 0 (strength of Bad 0, of Neutral 10); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23203\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"menumavenbuff force (switch on): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 10 (strength of Bad 0, of Neutral 10); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23203\": 0}",
+          "{\"line\": \"menumavenbuff force (switch off): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 0 (strength of Bad 0, of Neutral 10); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23203\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"menumavenbuff force (switch on): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 10 (strength of Bad 0, of Neutral 10); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23203\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"menumavenbuff force (switch off): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 0 (strength of Bad 0, of Neutral 10); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23203\": 1}",
+          "{\"line\": \"menumavenbuff force (switch on): Ann Lee (Menu Maven) cooked BasicPancakes: food points 30, quality Bad -> Neutral (bump), buff strength 10 (strength of Bad 0, of Neutral 10); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23203\": 0}"
+        ]
+      },
+      "\"menumavenbuff\":false": {
+        "match": [
+          "{\"menumavenbuff\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"menumavenbuff\":true}"
+        ]
+      },
+      "\"menumavenbuff\":true": {
+        "match": [
+          "{\"menumavenbuff\":true}"
+        ],
+        "noMatch": [
+          "{\"menumavenbuff\":false}"
+        ]
+      },
+      "menumavenbuff result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "foodenhancekeep result (switch on): would 23201=0, fixed 23202=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=1, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "menumavenbuff result (switch on): would 23203=1, fixed 23204=1, errors 23200=0",
+          "menumavenbuff result (switch off): would 23203=0, fixed 23204=0, errors 23200=0 | foodenhancekeep result (switch off): would 23201=3, fixed 23202=0, errors 23200=0"
+        ]
+      },
+      "menumavenbuff result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=1, fixed 23204=1, errors 23200=0 | foodenhancekeep result (switch on): would 23201=0, fixed 23202=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "menumavenbuff result (switch on): would 23203=1, fixed 23204=0, errors 23200=0 | foodenhancekeep result (switch on): would 23201=0, fixed 23202=4, errors 23200=0",
+          "menumavenbuff result (switch on): would 23203=1, fixed 23204=1, errors 23200=2",
+          "menumavenbuff result (switch off): would 23203=1, fixed 23204=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "naturalcooklearn-force",
+    "bug": "Recipe.LearnFromEating's chance is 1 - kNaturalCookTraitChanceToLearnRecipe * level; the shipped rate 0.50 makes it 0 for every level 2+ recipe, so a Natural Cook never learns one by eating (docs/2044 #3)",
+    "fix": "ts3fixes FoodFix.cs: naturalcooklearn (default on, EA bug; naturalcooklearnhh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: LearnFromEating needs the NaturalCook trait and a Cooking skill, then rolls RandomChance01(1 - rate * CookingSkillLevelRequired) and calls Learn, which also needs SkillLevel >= the recipe level and Learnable; there is no other learn-by-eating path. Setup gives an NPC Natural Cook (EA's TraitManager.AddElement), a Cooking skill at level 2 (added if missing, removed by undo) and picks a learnable level 2 meal recipe it does not know; the trigger calls EA's LearnFromEating up to 20 times (stops once learned). With 0.50 the chance is 0; with the fixed 0.05 it is 0.9 per call. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23205 up; on fixed 23206 up; errors 23200 = 0.",
+    "switches": [
+      "naturalcooklearn"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "naturalcooklearn": false
+        },
+        "mustMatch": "\"naturalcooklearn\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC with Natural Cook and Cooking 2, an unknown learnable level 2 recipe"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's Recipe.LearnFromEating up to 20 times"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "naturalcooklearn result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "naturalcooklearn": true
+        },
+        "mustMatch": "\"naturalcooklearn\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC with Natural Cook and Cooking 2, an unknown learnable level 2 recipe"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's Recipe.LearnFromEating up to 20 times"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "naturalcooklearn result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "naturalcooklearn": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "naturalcooklearn": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "naturalcooklearn_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"naturalcooklearn force (switch off): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 20 times, shipped rate 0.5: learned False; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23205\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"naturalcooklearn force (switch on): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 1 times, shipped rate 0.5: learned True; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23205\": 0}",
+          "{\"line\": \"naturalcooklearn force (switch off): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 20 times, shipped rate 0.5: learned False; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23205\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"naturalcooklearn force (switch on): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 1 times, shipped rate 0.5: learned True; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23205\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"naturalcooklearn force (switch off): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 20 times, shipped rate 0.5: learned False; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23205\": 1}",
+          "{\"line\": \"naturalcooklearn force (switch on): Ann Lee (Natural Cook, Cooking 2) ate Lasagna (level 2) 1 times, shipped rate 0.5: learned True; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23205\": 0}"
+        ]
+      },
+      "\"naturalcooklearn\":false": {
+        "match": [
+          "{\"naturalcooklearn\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"naturalcooklearn\":true}"
+        ]
+      },
+      "\"naturalcooklearn\":true": {
+        "match": [
+          "{\"naturalcooklearn\":true}"
+        ],
+        "noMatch": [
+          "{\"naturalcooklearn\":false}"
+        ]
+      },
+      "naturalcooklearn result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | naturalcooklearn result (switch off): would 23205=1, fixed 23206=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "naturalcooklearn result (switch on): would 23205=1, fixed 23206=1, errors 23200=0",
+          "naturalcooklearn result (switch off): would 23205=0, fixed 23206=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "naturalcooklearn result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "naturalcooklearn result (switch on): would 23205=1, fixed 23206=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "naturalcooklearn result (switch on): would 23205=1, fixed 23206=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "naturalcooklearn result (switch on): would 23205=1, fixed 23206=1, errors 23200=2",
+          "naturalcooklearn result (switch off): would 23205=1, fixed 23206=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "nectarmealstack-force",
+    "bug": "BuffMeal.OnAddition adds the Good Nectar bonus to the new meal twice and never to the nectar (docs/2044 #7)",
+    "fix": "ts3fixes FoodFix.cs: nectarmealstack (default on, EA bug; nectarmealstackhh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: BuffMeal.OnAddition, with Good Nectar present, adds kFoodNectarBonus to the meal (meal HasStacked) and then, for a nectar not yet stacked, sets its HasStacked and adds the bonus to bi (the meal) again; the mirror BuffGoodNectar.OnAddition gives each one bonus. Setup gives an NPC without Meal / nectar buffs Good Nectar with EA's BuffManager.AddElement (undo removes both buffs); the trigger adds Meal (Good Meal threshold) with EA's AddElement and reads both effect values. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23215 up; on fixed 23216 up; errors 23200 = 0.",
+    "switches": [
+      "nectarmealstack"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "nectarmealstack": false
+        },
+        "mustMatch": "\"nectarmealstack\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: an NPC with Good Nectar (not stacked) and no Meal"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's BuffManager.AddElement(Meal) on top of Good Nectar"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "nectarmealstack result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "nectarmealstack": true
+        },
+        "mustMatch": "\"nectarmealstack\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: an NPC with Good Nectar (not stacked) and no Meal"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's BuffManager.AddElement(Meal) on top of Good Nectar"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "nectarmealstack result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "nectarmealstack": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "nectarmealstack": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "nectarmealstack_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"nectarmealstack force (switch off): Ann Lee Meal (10) added on Good Nectar: meal 20, nectar 15 -> 15 (bonus 5); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23215\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"nectarmealstack force (switch on): Ann Lee Meal (10) added on Good Nectar: meal 15, nectar 15 -> 20 (bonus 5); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23215\": 0}",
+          "{\"line\": \"nectarmealstack force (switch off): Ann Lee Meal (10) added on Good Nectar: meal 20, nectar 15 -> 15 (bonus 5); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23215\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"nectarmealstack force (switch on): Ann Lee Meal (10) added on Good Nectar: meal 15, nectar 15 -> 20 (bonus 5); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23215\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"nectarmealstack force (switch off): Ann Lee Meal (10) added on Good Nectar: meal 20, nectar 15 -> 15 (bonus 5); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23215\": 1}",
+          "{\"line\": \"nectarmealstack force (switch on): Ann Lee Meal (10) added on Good Nectar: meal 15, nectar 15 -> 20 (bonus 5); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23215\": 0}"
+        ]
+      },
+      "\"nectarmealstack\":false": {
+        "match": [
+          "{\"nectarmealstack\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"nectarmealstack\":true}"
+        ]
+      },
+      "\"nectarmealstack\":true": {
+        "match": [
+          "{\"nectarmealstack\":true}"
+        ],
+        "noMatch": [
+          "{\"nectarmealstack\":false}"
+        ]
+      },
+      "nectarmealstack result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | nectarmealstack result (switch off): would 23215=1, fixed 23216=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "nectarmealstack result (switch on): would 23215=1, fixed 23216=1, errors 23200=0",
+          "nectarmealstack result (switch off): would 23215=0, fixed 23216=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "nectarmealstack result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "nectarmealstack result (switch on): would 23215=1, fixed 23216=1, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "nectarmealstack result (switch on): would 23215=1, fixed 23216=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "nectarmealstack result (switch on): would 23215=1, fixed 23216=1, errors 23200=2",
+          "nectarmealstack result (switch off): would 23215=1, fixed 23216=1, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "vegretchtest-force",
+    "bug": "ServingContainerSingle.BeforeEatingCallback makes a vegetarian retch at a meat-free recipe because a non-vegetarian cooked it (EA tests !IsVegetarian || !StartedByVegetarian) (docs/2044 #4)",
+    "fix": "ts3fixes FoodFix.cs: vegretchtest (default on, EA bug; vegretchtesthh default on), docs/2044",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims)",
+    "note": "Case trace: BeforeEatingCallback's whole body is: if the eater has Vegetarian and (!Recipe.IsVegetarian || !StartedByVegetarian) PlayReaction(Retch); StartedByVegetarian comes from the cook's trait in the CookingProcess constructor, so a vegetarian recipe made by a non-vegetarian always retches. Setup gives an NPC Vegetarian (if none has it), makes a single serving of a vegetarian recipe with EA's Recipe.CreateFinishedFood(Single, Neutral, non-vegetarian NPC cook, false) (destroyed by undo); the trigger calls EA's BeforeEatingCallback for the vegetarian NPC. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23207 up; on fixed 23208 up; errors 23200 = 0.",
+    "switches": [
+      "vegretchtest"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vegretchtest": false
+        },
+        "mustMatch": "\"vegretchtest\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: a vegetarian NPC, a vegetarian recipe served single, cooked by a non-vegetarian NPC"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's ServingContainerSingle.BeforeEatingCallback for the vegetarian"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "vegretchtest result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vegretchtest": true
+        },
+        "mustMatch": "\"vegretchtest\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: a vegetarian NPC, a vegetarian recipe served single, cooked by a non-vegetarian NPC"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's ServingContainerSingle.BeforeEatingCallback for the vegetarian"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodFixCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "vegretchtest result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b",
+        "note": "on arm counters (one line per food fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vegretchtest": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vegretchtest": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "vegretchtest_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup added"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"vegretchtest force (switch off): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23207\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"vegretchtest force (switch on): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23207\": 0}",
+          "{\"line\": \"vegretchtest force (switch off): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23207\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"vegretchtest force (switch on): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23207\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"vegretchtest force (switch off): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23207\": 1}",
+          "{\"line\": \"vegretchtest force (switch on): vegetarian Ann Lee before eating Salad (IsVegetarian True, cooked by non-vegetarian Bo Lee, StartedByVegetarian False): EA's retch test true; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23207\": 0}"
+        ]
+      },
+      "\"vegretchtest\":false": {
+        "match": [
+          "{\"vegretchtest\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"vegretchtest\":true}"
+        ]
+      },
+      "\"vegretchtest\":true": {
+        "match": [
+          "{\"vegretchtest\":true}"
+        ],
+        "noMatch": [
+          "{\"vegretchtest\":false}"
+        ]
+      },
+      "vegretchtest result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0 | vegretchtest result (switch off): would 23207=1, fixed 23208=0, topic would 23209=0, topic fixed 23210=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "vegretchtest result (switch on): would 23207=1, fixed 23208=1, topic would 23209=0, topic fixed 23210=0, errors 23200=0",
+          "vegretchtest result (switch off): would 23207=0, fixed 23208=0, topic would 23209=0, topic fixed 23210=0, errors 23200=0 | menumavenbuff result (switch off): would 23203=3, fixed 23204=0, errors 23200=0"
+        ]
+      },
+      "vegretchtest result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "vegretchtest result (switch on): would 23207=1, fixed 23208=1, topic would 23209=0, topic fixed 23210=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=0, errors 23200=0"
+        ],
+        "noMatch": [
+          "vegretchtest result (switch on): would 23207=1, fixed 23208=0, topic would 23209=0, topic fixed 23210=0, errors 23200=0 | menumavenbuff result (switch on): would 23203=0, fixed 23204=4, errors 23200=0",
+          "vegretchtest result (switch on): would 23207=1, fixed 23208=1, topic would 23209=0, topic fixed 23210=0, errors 23200=2",
+          "vegretchtest result (switch off): would 23207=1, fixed 23208=1, topic would 23209=0, topic fixed 23210=0, errors 23200=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "fooddata-force-off",
+    "bug": "docs/2049: shipped food data typos: stand ice creams not vegetarian, bar menus list Crepes (key Crepe), TofuDog / TriTipTofuSteak load the meat recipes' prep files and VegetarianDimSum shows fish props, six recipes keep the placeholder VenueCost 8, Banana has no nectar value, four stand foods never spoil, three foods are adult-only by a column typo",
+    "fix": "ts3fixes FoodData.cs FoodDataWorldLoad: icecreamveg, barcrepes, tofuprep, venuecostfix, banananectar, neverspoil, adultonlytypo (world-load data items, no hh)",
+    "save": "any world: a new game; the data is global",
+    "switches": [
+      "icecreamveg",
+      "barcrepes",
+      "tofuprep",
+      "venuecostfix",
+      "banananectar",
+      "neverspoil",
+      "adultonlytypo"
+    ],
+    "note": "Forced, off arm (UNVERIFIED: built from code, not run). No scene: food_data_probe (TEST-ONLY agent) reads the loaded data through EA's accessors (Recipe.IsVegetarian / CanSpoil / AdultOnly / VenueValue / RecipeClassName / FoodTrayArrangement / CuttingBoardPrepSteps, IngredientData.NectarValue, Bartending.sData's bar menus) and changes nothing. The items are applied in FoodDataWorldLoad at world load when their switch is on, so the off arm needs a package with them False at load (not a runtime patches step). Counts are over installed recipes (n/m); an absent recipe reads '-'. Verdict line: food_data_probe's line. The cooking-code items (ingrpickfirst, registeradultonly, putawaydestroy) need a register or a cook and are not in this repro. Package: the off package: built with kIceCreamVeg=False,kBarCrepes=False,kTofuPrep=False,kVenueCostFix=False,kBananaNectar=False,kNeverSpoil=False,kAdultOnlyTypo=False (the items apply once at world load, a runtime switch cannot undo them).",
+    "expect": "off: EA's shipped values (ice cream 0 vegetarian, Crepes on bar menus, tofu recipes with the meat class, dim sum fish props, venue cost 8, banana nectar 0, spoil 0, adult-only all); on: the fixed values",
+    "regexCases": {
+      "icecream-veg 0[/][1-9];": {
+        "match": [
+          "food_data_probe: icecream-veg 0/4; bar-menus 12 Crepes=9 Crepe=0 crepes-key no; tofu-class TofuDog=HotDog TriTipTofuSteak=TriTipSteak dimsum-fish-props 3; venuecost 8,8,8,8,8,8; banana-nectar 0; can-spoil 0/4; adult-only 3/3"
+        ],
+        "noMatch": [
+          "food_data_probe: icecream-veg 4/4; bar-menus 12 Crepes=0 Crepe=9 crepes-key no; tofu-class TofuDog=TofuDog TriTipTofuSteak=TriTipTofuSteak dimsum-fish-props 0; venuecost 60,60,80,80,80,15; banana-nectar 7; can-spoil 4/4; adult-only 0/3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "food_data_probe",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "icecream-veg 0[/][1-9];",
+        "note": "verdict line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "per item fixed/skipped/errors and the switches read at load"
+      }
+    ]
+  },
+  {
+    "id": "fooddata-force-on",
+    "bug": "docs/2049: shipped food data typos: stand ice creams not vegetarian, bar menus list Crepes (key Crepe), TofuDog / TriTipTofuSteak load the meat recipes' prep files and VegetarianDimSum shows fish props, six recipes keep the placeholder VenueCost 8, Banana has no nectar value, four stand foods never spoil, three foods are adult-only by a column typo",
+    "fix": "ts3fixes FoodData.cs FoodDataWorldLoad: icecreamveg, barcrepes, tofuprep, venuecostfix, banananectar, neverspoil, adultonlytypo (world-load data items, no hh)",
+    "save": "any world: a new game; the data is global",
+    "switches": [
+      "icecreamveg",
+      "barcrepes",
+      "tofuprep",
+      "venuecostfix",
+      "banananectar",
+      "neverspoil",
+      "adultonlytypo"
+    ],
+    "note": "Forced, on arm (UNVERIFIED: built from code, not run). No scene: food_data_probe (TEST-ONLY agent) reads the loaded data through EA's accessors (Recipe.IsVegetarian / CanSpoil / AdultOnly / VenueValue / RecipeClassName / FoodTrayArrangement / CuttingBoardPrepSteps, IngredientData.NectarValue, Bartending.sData's bar menus) and changes nothing. The items are applied in FoodDataWorldLoad at world load when their switch is on, so the off arm needs a package with them False at load (not a runtime patches step). Counts are over installed recipes (n/m); an absent recipe reads '-'. Verdict line: food_data_probe's line. The cooking-code items (ingrpickfirst, registeradultonly, putawaydestroy) need a register or a cook and are not in this repro. Package: the default package (the seven items True at load).",
+    "expect": "off: EA's shipped values (ice cream 0 vegetarian, Crepes on bar menus, tofu recipes with the meat class, dim sum fish props, venue cost 8, banana nectar 0, spoil 0, adult-only all); on: the fixed values",
+    "regexCases": {
+      "icecream-veg ([1-9])[/]\\1;": {
+        "match": [
+          "food_data_probe: icecream-veg 4/4; bar-menus 12 Crepes=0 Crepe=9 crepes-key no; tofu-class TofuDog=TofuDog TriTipTofuSteak=TriTipTofuSteak dimsum-fish-props 0; venuecost 60,60,80,80,80,15; banana-nectar 7; can-spoil 4/4; adult-only 0/3"
+        ],
+        "noMatch": [
+          "food_data_probe: icecream-veg 0/4; bar-menus 12 Crepes=9 Crepe=0 crepes-key no; tofu-class TofuDog=HotDog TriTipTofuSteak=TriTipSteak dimsum-fish-props 3; venuecost 8,8,8,8,8,8; banana-nectar 0; can-spoil 0/4; adult-only 3/3"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "food_data_probe",
+        "args": {},
+        "waitS": 1,
+        "mustMatch": "icecream-veg ([1-9])[/]\\1;",
+        "note": "verdict line"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "per item fixed/skipped/errors and the switches read at load"
+      }
+    ]
+  },
+  {
+    "id": "adultonlytypo-force",
+    "bug": "MacAndCheese, AutumnSalad and BellagianWaffles ship AdultOnly 10 / 14 (their RegisterCost in the wrong column), so teens and children cannot eat them (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: adultonlytypo (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on the first installed of the three recipes' mAdultOnly with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23381 up; on fixed 23382 up; errors 23383 = 0.",
+    "switches": [
+      "adultonlytypo"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "adultonlytypo": false
+        },
+        "mustMatch": "\"adultonlytypo\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on the first installed of the three recipes' mAdultOnly"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "adultonlytypo result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "adultonlytypo": true
+        },
+        "mustMatch": "\"adultonlytypo\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on the first installed of the three recipes' mAdultOnly"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "adultonlytypo result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "adultonlytypo": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "adultonlytypo": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "adultonlytypo_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"adultonlytypo force (switch off): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass True (fixed value False); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23381\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"adultonlytypo force (switch on): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass False (fixed value False); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23381\": 0}",
+          "{\"line\": \"adultonlytypo force (switch off): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass True (fixed value False); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23381\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"adultonlytypo force (switch on): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass False (fixed value False); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23381\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"adultonlytypo force (switch off): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass True (fixed value False); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23381\": 1}",
+          "{\"line\": \"adultonlytypo force (switch on): MacAndCheese.mAdultOnly set to EA's shipped True, after the world-load pass False (fixed value False); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23381\": 0}"
+        ]
+      },
+      "\"adultonlytypo\":false": {
+        "match": [
+          "{\"adultonlytypo\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"adultonlytypo\":true}"
+        ]
+      },
+      "\"adultonlytypo\":true": {
+        "match": [
+          "{\"adultonlytypo\":true}"
+        ],
+        "noMatch": [
+          "{\"adultonlytypo\":false}"
+        ]
+      },
+      "adultonlytypo result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | adultonlytypo result (switch off): would 23381=1, fixed 23382=0, errors 23383=0"
+        ],
+        "noMatch": [
+          "adultonlytypo result (switch on): would 23381=1, fixed 23382=1, errors 23383=0",
+          "adultonlytypo result (switch off): would 23381=0, fixed 23382=0, errors 23383=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "adultonlytypo result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "adultonlytypo result (switch on): would 23381=1, fixed 23382=1, errors 23383=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "adultonlytypo result (switch on): would 23381=1, fixed 23382=0, errors 23383=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "adultonlytypo result (switch on): would 23381=1, fixed 23382=1, errors 23383=2",
+          "adultonlytypo result (switch off): would 23381=1, fixed 23382=1, errors 23383=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "banananectar-force",
+    "bug": "Banana ships with no Nectar_Value (0) though the nectar maker takes it (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: banananectar (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on Banana's IngredientData.NectarValue with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23372 up; on fixed 23373 up; errors 23374 = 0.",
+    "switches": [
+      "banananectar"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "banananectar": false
+        },
+        "mustMatch": "\"banananectar\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on Banana's IngredientData.NectarValue"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "banananectar result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "banananectar": true
+        },
+        "mustMatch": "\"banananectar\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on Banana's IngredientData.NectarValue"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "banananectar result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "banananectar": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "banananectar": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "banananectar_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"banananectar force (switch off): Banana.NectarValue set to EA's shipped 0, after the world-load pass 0 (fixed value 7); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23372\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"banananectar force (switch on): Banana.NectarValue set to EA's shipped 0, after the world-load pass 7 (fixed value 7); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23372\": 0}",
+          "{\"line\": \"banananectar force (switch off): Banana.NectarValue set to EA's shipped 0, after the world-load pass 0 (fixed value 7); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23372\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"banananectar force (switch on): Banana.NectarValue set to EA's shipped 0, after the world-load pass 7 (fixed value 7); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23372\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"banananectar force (switch off): Banana.NectarValue set to EA's shipped 0, after the world-load pass 0 (fixed value 7); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23372\": 1}",
+          "{\"line\": \"banananectar force (switch on): Banana.NectarValue set to EA's shipped 0, after the world-load pass 7 (fixed value 7); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23372\": 0}"
+        ]
+      },
+      "\"banananectar\":false": {
+        "match": [
+          "{\"banananectar\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"banananectar\":true}"
+        ]
+      },
+      "\"banananectar\":true": {
+        "match": [
+          "{\"banananectar\":true}"
+        ],
+        "noMatch": [
+          "{\"banananectar\":false}"
+        ]
+      },
+      "banananectar result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | banananectar result (switch off): would 23372=1, fixed 23373=0, errors 23374=0"
+        ],
+        "noMatch": [
+          "banananectar result (switch on): would 23372=1, fixed 23373=1, errors 23374=0",
+          "banananectar result (switch off): would 23372=0, fixed 23373=0, errors 23374=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "banananectar result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "banananectar result (switch on): would 23372=1, fixed 23373=1, errors 23374=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "banananectar result (switch on): would 23372=1, fixed 23373=0, errors 23374=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "banananectar result (switch on): would 23372=1, fixed 23373=1, errors 23374=2",
+          "banananectar result (switch off): would 23372=1, fixed 23373=1, errors 23374=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "barcrepes-force",
+    "bug": "Nine venue bar menus list Crepes; the recipe key is Crepe, so the entry is no food (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: barcrepes (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on one bar menu's Crepe entry (renamed to EA's Crepes, or Crepes added) with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23363 up; on fixed 23364 up; errors 23365 = 0.",
+    "switches": [
+      "barcrepes"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barcrepes": false
+        },
+        "mustMatch": "\"barcrepes\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on one bar menu's Crepe entry (renamed to EA's Crepes, or Crepes added)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "barcrepes result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barcrepes": true
+        },
+        "mustMatch": "\"barcrepes\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on one bar menu's Crepe entry (renamed to EA's Crepes, or Crepes added)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "barcrepes result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barcrepes": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "barcrepes": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "barcrepes_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"barcrepes force (switch off): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=1 Crepe=0; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23363\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"barcrepes force (switch on): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=0 Crepe=1; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23363\": 0}",
+          "{\"line\": \"barcrepes force (switch off): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=1 Crepe=0; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23363\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"barcrepes force (switch on): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=0 Crepe=1; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23363\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"barcrepes force (switch off): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=1 Crepe=0; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23363\": 1}",
+          "{\"line\": \"barcrepes force (switch on): Bar bar menu with EA's entry Crepes: after the world-load pass Crepes=0 Crepe=1; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23363\": 0}"
+        ]
+      },
+      "\"barcrepes\":false": {
+        "match": [
+          "{\"barcrepes\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"barcrepes\":true}"
+        ]
+      },
+      "\"barcrepes\":true": {
+        "match": [
+          "{\"barcrepes\":true}"
+        ],
+        "noMatch": [
+          "{\"barcrepes\":false}"
+        ]
+      },
+      "barcrepes result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | barcrepes result (switch off): would 23363=1, fixed 23364=0, errors 23365=0"
+        ],
+        "noMatch": [
+          "barcrepes result (switch on): would 23363=1, fixed 23364=1, errors 23365=0",
+          "barcrepes result (switch off): would 23363=0, fixed 23364=0, errors 23365=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "barcrepes result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "barcrepes result (switch on): would 23363=1, fixed 23364=1, errors 23365=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "barcrepes result (switch on): would 23363=1, fixed 23364=0, errors 23365=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "barcrepes result (switch on): would 23363=1, fixed 23364=1, errors 23365=2",
+          "barcrepes result (switch off): would 23363=1, fixed 23364=1, errors 23365=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "barfoodflags-force",
+    "bug": "Bar menus list foods with no serving flag: EA's menu never offers them, only the NPC order serves them (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: barfoodflags (default off), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on one bar menu (a recipe with no single or group serving added to it) with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23378 up; on fixed 23379 up; errors 23380 = 0.",
+    "switches": [
+      "barfoodflags"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barfoodflags": false
+        },
+        "mustMatch": "\"barfoodflags\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on one bar menu (a recipe with no single or group serving added to it)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "barfoodflags result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barfoodflags": true
+        },
+        "mustMatch": "\"barfoodflags\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on one bar menu (a recipe with no single or group serving added to it)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "barfoodflags result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "barfoodflags": false
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "barfoodflags": false
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "barfoodflags_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"barfoodflags force (switch off): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 1; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23378\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"barfoodflags force (switch on): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 0; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23378\": 0}",
+          "{\"line\": \"barfoodflags force (switch off): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 1; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23378\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"barfoodflags force (switch on): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 0; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23378\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"barfoodflags force (switch off): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 1; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23378\": 1}",
+          "{\"line\": \"barfoodflags force (switch on): Bar bar menu with Burrito (no single or group serving): after the world-load pass listed 0; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23378\": 0}"
+        ]
+      },
+      "\"barfoodflags\":false": {
+        "match": [
+          "{\"barfoodflags\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"barfoodflags\":true}"
+        ]
+      },
+      "\"barfoodflags\":true": {
+        "match": [
+          "{\"barfoodflags\":true}"
+        ],
+        "noMatch": [
+          "{\"barfoodflags\":false}"
+        ]
+      },
+      "barfoodflags result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | barfoodflags result (switch off): would 23378=1, fixed 23379=0, errors 23380=0"
+        ],
+        "noMatch": [
+          "barfoodflags result (switch on): would 23378=1, fixed 23379=1, errors 23380=0",
+          "barfoodflags result (switch off): would 23378=0, fixed 23379=0, errors 23380=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "barfoodflags result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "barfoodflags result (switch on): would 23378=1, fixed 23379=1, errors 23380=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "barfoodflags result (switch on): would 23378=1, fixed 23379=0, errors 23380=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "barfoodflags result (switch on): would 23378=1, fixed 23379=1, errors 23380=2",
+          "barfoodflags result (switch off): would 23378=1, fixed 23379=1, errors 23380=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "icecreamveg-force",
+    "bug": "IceCreamCone and the other stand ice creams ship without Is_Vegetarian, so vegetarians never get them (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: icecreamveg (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on the first installed stand ice cream's mIsVegetarian with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23360 up; on fixed 23361 up; errors 23362 = 0.",
+    "switches": [
+      "icecreamveg"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": false
+        },
+        "mustMatch": "\"icecreamveg\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on the first installed stand ice cream's mIsVegetarian"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "icecreamveg result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": true
+        },
+        "mustMatch": "\"icecreamveg\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on the first installed stand ice cream's mIsVegetarian"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "icecreamveg result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "icecreamveg": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "icecreamveg_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"icecreamveg force (switch off): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass False (fixed value True); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23360\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"icecreamveg force (switch on): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23360\": 0}",
+          "{\"line\": \"icecreamveg force (switch off): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass False (fixed value True); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23360\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"icecreamveg force (switch on): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23360\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"icecreamveg force (switch off): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass False (fixed value True); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23360\": 1}",
+          "{\"line\": \"icecreamveg force (switch on): IceCreamCone.mIsVegetarian set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23360\": 0}"
+        ]
+      },
+      "\"icecreamveg\":false": {
+        "match": [
+          "{\"icecreamveg\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"icecreamveg\":true}"
+        ]
+      },
+      "\"icecreamveg\":true": {
+        "match": [
+          "{\"icecreamveg\":true}"
+        ],
+        "noMatch": [
+          "{\"icecreamveg\":false}"
+        ]
+      },
+      "icecreamveg result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "barcrepes result (switch on): would 23363=0, fixed 23364=0, errors 23365=0 | icecreamveg result (switch off): would 23360=1, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "icecreamveg result (switch on): would 23360=1, fixed 23361=1, errors 23362=0",
+          "icecreamveg result (switch off): would 23360=0, fixed 23361=0, errors 23362=0 | barcrepes result (switch off): would 23363=3, fixed 23364=0, errors 23365=0"
+        ]
+      },
+      "icecreamveg result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=1, fixed 23361=1, errors 23362=0 | barcrepes result (switch on): would 23363=0, fixed 23364=0, errors 23365=0"
+        ],
+        "noMatch": [
+          "icecreamveg result (switch on): would 23360=1, fixed 23361=0, errors 23362=0 | barcrepes result (switch on): would 23363=0, fixed 23364=4, errors 23365=0",
+          "icecreamveg result (switch on): would 23360=1, fixed 23361=1, errors 23362=2",
+          "icecreamveg result (switch off): would 23360=1, fixed 23361=1, errors 23362=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ingrpickfirst-force",
+    "bug": "Recipe.UseUpIngredientsForOneServing takes the first match per slot in slot order, so a general slot eats a specific slot's item and the specific one is bought (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: ingrpickfirst (default on; ingrpickfirsthh default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims, an NPC household with a fridge)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on Case trace: UseUpIngredientsForOneServing (swapped by FoodFix.cs; ingrpickfirst rides it) builds the cook's and the fridge's cookable lists and calls CalculateCost -> BuildIngredientList, which walks the slots in order and takes the first matching item; a slot left empty is bought at the restocking markup, and nothing re-assigns items afterwards. Setup gives an NPC with a household fridge two items, S for a specific slot and G (the cheapest kind of an earlier general slot that S also matches, not matching S's slot), S first; EA puts S in the general slot and leaves G, the fixed pick puts S in its slot and G in the general one. Undo removes the items and restores funds. with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game. 12-21 load: off arm NOBUG because neither item was in the NPC's inventory: EA's Inventory.TryToAdd destroys anything added to an NPC's inventory (AddInternal testPurge) but answers true, so EA bought all three ingredients. The setup now adds them with TryToAddTemporary (no purge), checks they are there, and the trigger refuses if they left.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23384 up; on fixed 23385 up; errors 23386 = 0.",
+    "switches": [
+      "ingrpickfirst"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ingrpickfirst": false
+        },
+        "mustMatch": "\"ingrpickfirst\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on Case trace: UseUpIngredientsForOneServing (swapped by FoodFix.cs; ingrpickfirst rides it) builds the cook's and the fridge's cookable lists and calls CalculateCost -> BuildIngredientList, which walks the slots in order and takes the first matching item; a slot left empty is bought at the restocking markup, and nothing re-assigns items afterwards. Setup gives an NPC with a household fridge two items, S for a specific slot and G (the cheapest kind of an earlier general slot that S also matches, not matching S's slot), S first; EA puts S in the general slot and leaves G, the fixed pick puts S in its slot and G in the general one. Undo removes the items and restores funds."
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "ingrpickfirst result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ingrpickfirst": true
+        },
+        "mustMatch": "\"ingrpickfirst\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on Case trace: UseUpIngredientsForOneServing (swapped by FoodFix.cs; ingrpickfirst rides it) builds the cook's and the fridge's cookable lists and calls CalculateCost -> BuildIngredientList, which walks the slots in order and takes the first matching item; a slot left empty is bought at the restocking markup, and nothing re-assigns items afterwards. Setup gives an NPC with a household fridge two items, S for a specific slot and G (the cheapest kind of an earlier general slot that S also matches, not matching S's slot), S first; EA puts S in the general slot and leaves G, the fixed pick puts S in its slot and G in the general one. Undo removes the items and restores funds."
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "ingrpickfirst result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ingrpickfirst": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ingrpickfirst": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "ingrpickfirst_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"ingrpickfirst force (switch off): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used False (left in inventory True), 3 items, paid 12; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23384\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"ingrpickfirst force (switch on): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used True (left in inventory False), 3 items, paid 6; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23384\": 0}",
+          "{\"line\": \"ingrpickfirst force (switch off): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used False (left in inventory True), 3 items, paid 12; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23384\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"ingrpickfirst force (switch on): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used True (left in inventory False), 3 items, paid 6; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23384\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"ingrpickfirst force (switch off): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used False (left in inventory True), 3 items, paid 12; would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23384\": 1}",
+          "{\"line\": \"ingrpickfirst force (switch on): Ann Lee cooks TriTipSteak (EA's UseUpIngredientsForOneServing True): Potato used True, Carrot used True (left in inventory False), 3 items, paid 6; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23384\": 0}"
+        ]
+      },
+      "\"ingrpickfirst\":false": {
+        "match": [
+          "{\"ingrpickfirst\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"ingrpickfirst\":true}"
+        ]
+      },
+      "\"ingrpickfirst\":true": {
+        "match": [
+          "{\"ingrpickfirst\":true}"
+        ],
+        "noMatch": [
+          "{\"ingrpickfirst\":false}"
+        ]
+      },
+      "ingrpickfirst result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | ingrpickfirst result (switch off): would 23384=1, fixed 23385=0, errors 23386=0"
+        ],
+        "noMatch": [
+          "ingrpickfirst result (switch on): would 23384=1, fixed 23385=1, errors 23386=0",
+          "ingrpickfirst result (switch off): would 23384=0, fixed 23385=0, errors 23386=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "ingrpickfirst result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "ingrpickfirst result (switch on): would 23384=1, fixed 23385=1, errors 23386=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "ingrpickfirst result (switch on): would 23384=1, fixed 23385=0, errors 23386=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "ingrpickfirst result (switch on): would 23384=1, fixed 23385=1, errors 23386=2",
+          "ingrpickfirst result (switch off): would 23384=1, fixed 23385=1, errors 23386=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "neverspoil-force",
+    "bug": "Four EP9 / EP10 stand foods ship without Can_Spoil; their siblings spoil (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: neverspoil (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on the first installed of the four foods' mCanSpoil with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23375 up; on fixed 23376 up; errors 23377 = 0.",
+    "switches": [
+      "neverspoil"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "neverspoil": false
+        },
+        "mustMatch": "\"neverspoil\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on the first installed of the four foods' mCanSpoil"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "neverspoil result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "neverspoil": true
+        },
+        "mustMatch": "\"neverspoil\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on the first installed of the four foods' mCanSpoil"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "neverspoil result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "neverspoil": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "neverspoil": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "neverspoil_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"neverspoil force (switch off): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass False (fixed value True); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23375\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"neverspoil force (switch on): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23375\": 0}",
+          "{\"line\": \"neverspoil force (switch off): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass False (fixed value True); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23375\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"neverspoil force (switch on): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23375\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"neverspoil force (switch off): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass False (fixed value True); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23375\": 1}",
+          "{\"line\": \"neverspoil force (switch on): EP9Empanada.mCanSpoil set to EA's shipped False, after the world-load pass True (fixed value True); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23375\": 0}"
+        ]
+      },
+      "\"neverspoil\":false": {
+        "match": [
+          "{\"neverspoil\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"neverspoil\":true}"
+        ]
+      },
+      "\"neverspoil\":true": {
+        "match": [
+          "{\"neverspoil\":true}"
+        ],
+        "noMatch": [
+          "{\"neverspoil\":false}"
+        ]
+      },
+      "neverspoil result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | neverspoil result (switch off): would 23375=1, fixed 23376=0, errors 23377=0"
+        ],
+        "noMatch": [
+          "neverspoil result (switch on): would 23375=1, fixed 23376=1, errors 23377=0",
+          "neverspoil result (switch off): would 23375=0, fixed 23376=0, errors 23377=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "neverspoil result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "neverspoil result (switch on): would 23375=1, fixed 23376=1, errors 23377=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "neverspoil result (switch on): would 23375=1, fixed 23376=0, errors 23377=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "neverspoil result (switch on): would 23375=1, fixed 23376=1, errors 23377=2",
+          "neverspoil result (switch off): would 23375=1, fixed 23376=1, errors 23377=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "registeradultonly-force",
+    "bug": "Register food lists (FoodStoreRegister.ItemDictionary, ShoppingRegister.BuyAndEatFood) offer adult-only food to teens, children and pregnant Sims (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: registeradultonly (default on; registeradultonlyhh default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims, a teen or child NPC)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on Case trace: FoodStoreRegister.ItemDictionary adds every recipe available at the meal time with RegisterValue > 0 to prepared_food, testing only the vegetarian trait; no later step drops adult-only recipes for a young buyer (EA's fridge and snack list do). Setup checks an adult-only recipe sold at this meal time, picks a teen or child NPC and a FoodStoreRegister (in world, else created out of world from the catalogue, destroyed by undo); the trigger calls EA's ItemDictionary for the NPC and counts adult-only recipes in prepared_food. with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23387 up; on fixed 23388 up; errors 23389 = 0.",
+    "switches": [
+      "registeradultonly"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 18
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated (dinner: the register sells drinks)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "registeradultonly": false
+        },
+        "mustMatch": "\"registeradultonly\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on Case trace: FoodStoreRegister.ItemDictionary adds every recipe available at the meal time with RegisterValue > 0 to prepared_food, testing only the vegetarian trait; no later step drops adult-only recipes for a young buyer (EA's fridge and snack list do). Setup checks an adult-only recipe sold at this meal time, picks a teen or child NPC and a FoodStoreRegister (in world, else created out of world from the catalogue, destroyed by undo); the trigger calls EA's ItemDictionary for the NPC and counts adult-only recipes in prepared_food."
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "registeradultonly result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "registeradultonly": true
+        },
+        "mustMatch": "\"registeradultonly\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on Case trace: FoodStoreRegister.ItemDictionary adds every recipe available at the meal time with RegisterValue > 0 to prepared_food, testing only the vegetarian trait; no later step drops adult-only recipes for a young buyer (EA's fridge and snack list do). Setup checks an adult-only recipe sold at this meal time, picks a teen or child NPC and a FoodStoreRegister (in world, else created out of world from the catalogue, destroyed by undo); the trigger calls EA's ItemDictionary for the NPC and counts adult-only recipes in prepared_food."
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "registeradultonly result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "registeradultonly": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "registeradultonly": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "registeradultonly_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"registeradultonly force (switch off): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 40, adult-only 1 (ColdOne); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23387\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"registeradultonly force (switch on): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 39, adult-only 0; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23387\": 0}",
+          "{\"line\": \"registeradultonly force (switch off): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 40, adult-only 1 (ColdOne); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23387\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"registeradultonly force (switch on): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 39, adult-only 0; would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23387\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"registeradultonly force (switch off): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 40, adult-only 1 (ColdOne); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23387\": 1}",
+          "{\"line\": \"registeradultonly force (switch on): FoodStoreRegister.ItemDictionary(Ann Lee, Teen): prepared food 39, adult-only 0; would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23387\": 0}"
+        ]
+      },
+      "\"registeradultonly\":false": {
+        "match": [
+          "{\"registeradultonly\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"registeradultonly\":true}"
+        ]
+      },
+      "\"registeradultonly\":true": {
+        "match": [
+          "{\"registeradultonly\":true}"
+        ],
+        "noMatch": [
+          "{\"registeradultonly\":false}"
+        ]
+      },
+      "registeradultonly result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | registeradultonly result (switch off): would 23387=1, fixed 23388=0, errors 23389=0"
+        ],
+        "noMatch": [
+          "registeradultonly result (switch on): would 23387=1, fixed 23388=1, errors 23389=0",
+          "registeradultonly result (switch off): would 23387=0, fixed 23388=0, errors 23389=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "registeradultonly result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "registeradultonly result (switch on): would 23387=1, fixed 23388=1, errors 23389=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "registeradultonly result (switch on): would 23387=1, fixed 23388=0, errors 23389=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "registeradultonly result (switch on): would 23387=1, fixed 23388=1, errors 23389=2",
+          "registeradultonly result (switch off): would 23387=1, fixed 23388=1, errors 23389=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "tofuprep-force",
+    "bug": "TofuDog / TriTipTofuSteak load the meat recipes' prep files (hot dog / steak props) (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: tofuprep (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on TofuDog's recipe class and prep (set to HotDog's, as EA loads it) with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23366 up; on fixed 23367 up; errors 23368 = 0.",
+    "switches": [
+      "tofuprep"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tofuprep": false
+        },
+        "mustMatch": "\"tofuprep\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on TofuDog's recipe class and prep (set to HotDog's, as EA loads it)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "tofuprep result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tofuprep": true
+        },
+        "mustMatch": "\"tofuprep\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on TofuDog's recipe class and prep (set to HotDog's, as EA loads it)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "tofuprep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "tofuprep": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "tofuprep": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "tofuprep_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"tofuprep force (switch off): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass HotDog (fixed value TofuDog); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23366\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"tofuprep force (switch on): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass TofuDog (fixed value TofuDog); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23366\": 0}",
+          "{\"line\": \"tofuprep force (switch off): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass HotDog (fixed value TofuDog); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23366\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"tofuprep force (switch on): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass TofuDog (fixed value TofuDog); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23366\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"tofuprep force (switch off): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass HotDog (fixed value TofuDog); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23366\": 1}",
+          "{\"line\": \"tofuprep force (switch on): TofuDog.mRecipeClass set to EA's shipped HotDog, after the world-load pass TofuDog (fixed value TofuDog); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23366\": 0}"
+        ]
+      },
+      "\"tofuprep\":false": {
+        "match": [
+          "{\"tofuprep\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"tofuprep\":true}"
+        ]
+      },
+      "\"tofuprep\":true": {
+        "match": [
+          "{\"tofuprep\":true}"
+        ],
+        "noMatch": [
+          "{\"tofuprep\":false}"
+        ]
+      },
+      "tofuprep result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | tofuprep result (switch off): would 23366=1, fixed 23367=0, errors 23368=0"
+        ],
+        "noMatch": [
+          "tofuprep result (switch on): would 23366=1, fixed 23367=1, errors 23368=0",
+          "tofuprep result (switch off): would 23366=0, fixed 23367=0, errors 23368=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "tofuprep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "tofuprep result (switch on): would 23366=1, fixed 23367=1, errors 23368=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "tofuprep result (switch on): would 23366=1, fixed 23367=0, errors 23368=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "tofuprep result (switch on): would 23366=1, fixed 23367=1, errors 23368=2",
+          "tofuprep result (switch off): would 23366=1, fixed 23367=1, errors 23368=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "venuecostfix-force",
+    "bug": "Six recipes keep the placeholder VenueCost 8 (bar menus, food synthesizer) (docs/2049)",
+    "fix": "ts3fixes FoodData.cs: venuecostfix (default on), docs/2049",
+    "save": "Baseline-BP-Spring (any world with instantiated NPC Sims; the data is global)",
+    "note": "Case trace: the value is loaded once from EA's XML and nothing in EA's code changes it later; ts3fixes changes it at world load only while it is still EA's shipped value (FoodDataCore.Decide). The step puts EA's shipped value back on the first installed of the six recipes' mVenueCost with reflection (undo restores it) and the trigger re-runs ts3fixes' world-load pass for this item only (Fixes.FoodDataApply), so off keeps EA's value (would) and on writes the fixed one (fixed). Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 23369 up; on fixed 23370 up; errors 23371 = 0.",
+    "switches": [
+      "venuecostfix"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venuecostfix": false
+        },
+        "mustMatch": "\"venuecostfix\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: EA's shipped value back on the first installed of the six recipes' mVenueCost"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "venuecostfix result \\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venuecostfix": true
+        },
+        "mustMatch": "\"venuecostfix\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: EA's shipped value back on the first installed of the six recipes' mVenueCost"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: ts3fixes' world-load pass for this item (Fixes.FoodDataApply)"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FoodDataCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "venuecostfix result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (one line per food data fix, also written to ts3native.log)"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "venuecostfix": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "venuecostfix": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "venuecostfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "take back what setup changed"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"venuecostfix force (switch off): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 8 (fixed value 60); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23369\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"venuecostfix force (switch on): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 60 (fixed value 60); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23369\": 0}",
+          "{\"line\": \"venuecostfix force (switch off): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 8 (fixed value 60); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23369\": 0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"venuecostfix force (switch on): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 60 (fixed value 60); would 0, fixed 1, errors 0; verdict: FIXED\", \"would_23369\": 0}"
+        ],
+        "noMatch": [
+          "{\"line\": \"venuecostfix force (switch off): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 8 (fixed value 60); would 1, fixed 0, errors 0; verdict: BROKEN\", \"would_23369\": 1}",
+          "{\"line\": \"venuecostfix force (switch on): StuffedTurkey.mVenueCost set to EA's shipped 8, after the world-load pass 60 (fixed value 60); would 0, fixed 0, errors 0; verdict: NOBUG\", \"would_23369\": 0}"
+        ]
+      },
+      "\"venuecostfix\":false": {
+        "match": [
+          "{\"venuecostfix\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"venuecostfix\":true}"
+        ]
+      },
+      "\"venuecostfix\":true": {
+        "match": [
+          "{\"venuecostfix\":true}"
+        ],
+        "noMatch": [
+          "{\"venuecostfix\":false}"
+        ]
+      },
+      "venuecostfix result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0 | venuecostfix result (switch off): would 23369=1, fixed 23370=0, errors 23371=0"
+        ],
+        "noMatch": [
+          "venuecostfix result (switch on): would 23369=1, fixed 23370=1, errors 23371=0",
+          "venuecostfix result (switch off): would 23369=0, fixed 23370=0, errors 23371=0 | icecreamveg result (switch off): would 23360=3, fixed 23361=0, errors 23362=0"
+        ]
+      },
+      "venuecostfix result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b": {
+        "match": [
+          "venuecostfix result (switch on): would 23369=1, fixed 23370=1, errors 23371=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=0, errors 23362=0"
+        ],
+        "noMatch": [
+          "venuecostfix result (switch on): would 23369=1, fixed 23370=0, errors 23371=0 | icecreamveg result (switch on): would 23360=0, fixed 23361=4, errors 23362=0",
+          "venuecostfix result (switch on): would 23369=1, fixed 23370=1, errors 23371=2",
+          "venuecostfix result (switch off): would 23369=1, fixed 23370=1, errors 23371=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
