@@ -41,7 +41,7 @@ namespace Ts3Fixes
             if (!sPwHooked) DiagLine("play: wait hook refused: " + AppliedLog()[AppliedLog().Count - 1]);
         }
 
-        static void PwReset() { sPwIn = false; sPwDone = false; }
+        static void PwReset() { sPwIn = false; sPwDone = false; sPwAnswers.Clear(); }
 
         // before EA places or activates the family: a chosen lot that is still clouded is whole before the flow waits for it
         static void PwLotWhole(ulong lotId)
@@ -124,9 +124,12 @@ namespace Ts3Fixes
             public bool WaitForLotOrig(ulong lotID, bool waitForSims, bool waitForObjects) { return false; } // receives ScriptCore.World.WaitForLot
         }
 
-        sealed class PwAnswer { public bool Done, Failed, Result; }
+        sealed class PwAnswer { public bool Done, Failed, Result; public PlayWaitClock Clock; }
+        // by helper id: PwGuarded's frame sleeps, so it holds ids and ints only (waitinglocals); the helpers below hold our objects.
+        // No entry (a frame resumed after a load) = failed: EA's own wait runs.
+        static readonly System.Collections.Generic.Dictionary<ulong, PwAnswer> sPwAnswers = new System.Collections.Generic.Dictionary<ulong, PwAnswer>();
 
-        static bool PwGuarded(PlayWaitHooks world, ulong lot, bool sims, bool objects)
+        static ObjectGuid PwStart(PlayWaitHooks world, ulong lot, bool sims, bool objects)
         {
             PwAnswer a = new PwAnswer();
             ObjectGuid helper = Simulator.AddObject(new LoopTask(delegate
@@ -136,26 +139,58 @@ namespace Ts3Fixes
                 if (Instantiator.kPlayWaitTestStall && !a.Failed) Simulator.Sleep(uint.MaxValue);   // forced repro: the answer never arrives
                 a.Done = true;
             }));
-            int min = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardMinMs, PlayWaitCore.kMinMs, Instantiator.kPlayWaitTestStall);
-            int still = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardStillMs, PlayWaitCore.kStillMs, Instantiator.kPlayWaitTestStall);
-            int next = unchecked(System.Environment.TickCount + 1000);
-            PlayWaitClock clock = new PlayWaitClock(System.Environment.TickCount, PwFacts(null, lot));
-            while (!a.Done)
+            a.Clock = new PlayWaitClock(System.Environment.TickCount, PwFacts(null, lot));
+            sPwAnswers[helper.Value] = a;
+            return helper;
+        }
+
+        static bool PwDone(ObjectGuid helper) { PwAnswer a; return !sPwAnswers.TryGetValue(helper.Value, out a) || a.Done; }
+
+        static bool PwResult(ObjectGuid helper, out bool result)
+        {
+            PwAnswer a;
+            result = false;
+            if (!sPwAnswers.TryGetValue(helper.Value, out a) || a.Failed) return false;
+            result = a.Result;
+            return true;
+        }
+
+        // once a second while the helper waits. true = the guard ends the wait
+        static bool PwStep(ObjectGuid helper, ulong lot, int now, int min, int still)
+        {
+            PwAnswer a;
+            if (!sPwAnswers.TryGetValue(helper.Value, out a)) return false;
+            if (Simulator.GetTask(helper) == null) { a.Failed = a.Done = true; return false; }   // the helper is gone without an answer (GetTask: a LoopTask has no proxy, GetProxy is always null for it)
+            if (!a.Clock.Feed(now, PwFacts(null, lot), ShortcutOn("playwaitguard"), min, still)) return false;
+            PatchCounters()[9376]++;
+            DiagLine("play: wait ENDED by guard after " + a.Clock.WaitMs / 1000 + " s: lot 0x" + lot.ToString("X16") + ", still for " + a.Clock.StillMs / 1000
+                + " s, pending ?, first pending ?" + (Instantiator.kPlayWaitTestStall ? " (forced repro)" : ""));
+            return true;
+        }
+
+        static bool PwGuarded(PlayWaitHooks world, ulong lot, bool sims, bool objects)
+        {
+            ObjectGuid helper = PwStart(world, lot, sims, objects);
+            try
             {
-                Simulator.Sleep(0);
-                if (a.Done) break;
-                int now = System.Environment.TickCount;
-                if (unchecked(now - next) < 0) continue;
-                next = unchecked(now + 1000);
-                if (Simulator.GetTask(helper) == null) { a.Failed = true; break; }   // the helper is gone without an answer (GetTask: a LoopTask has no proxy, GetProxy is always null for it)
-                if (!clock.Feed(now, PwFacts(null, lot), ShortcutOn("playwaitguard"), min, still)) continue;
-                PatchCounters()[9376]++;
-                DiagLine("play: wait ENDED by guard after " + clock.WaitMs / 1000 + " s: lot 0x" + lot.ToString("X16") + ", still for " + clock.StillMs / 1000
-                    + " s, pending ?, first pending ?" + (Instantiator.kPlayWaitTestStall ? " (forced repro)" : ""));
-                PwDrop(helper);
-                return true;
+                int min = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardMinMs, PlayWaitCore.kMinMs, Instantiator.kPlayWaitTestStall);
+                int still = PlayWaitCore.Limit(Instantiator.kPlayWaitGuardStillMs, PlayWaitCore.kStillMs, Instantiator.kPlayWaitTestStall);
+                int next = unchecked(System.Environment.TickCount + 1000);
+                while (!PwDone(helper))
+                {
+                    Simulator.Sleep(0);
+                    if (PwDone(helper)) break;
+                    int now = System.Environment.TickCount;
+                    if (unchecked(now - next) < 0) continue;
+                    next = unchecked(now + 1000);
+                    if (!PwStep(helper, lot, now, min, still)) continue;
+                    PwDrop(helper);
+                    return true;
+                }
+                bool result;
+                if (PwResult(helper, out result)) return result;
             }
-            if (!a.Failed) return a.Result;
+            finally { sPwAnswers.Remove(helper.Value); }
             DiagLine("play: wait helper ended without an answer, EA's own wait runs");
             return world.WaitForLotOrig(lot, sims, objects);
         }
@@ -253,7 +288,7 @@ namespace Ts3Fixes
             catch (Exception) { b.Append(", camera ?"); }
             try { b.Append(", lot locked ").Append(LotManager.ActiveLotLocked).Append(", substate ").Append(GameStates.GetCurrentSubState()); } catch (Exception) { }
             try { b.Append(", speed ").Append(Sims3.Gameplay.Gameflow.CurrentGameSpeed).Append(", ui tasks ").Append(Sims3.UI.UIManager.TaskCount); } catch (Exception) { }
-            b.Append(", ours busy ").Append(f.OursBusy).Append(", ours left ").Append(PwNum(f.OursLeft));
+            b.Append(", ours busy ").Append(f.OursBusy).Append(", ours left ").Append(PwNum(f.OursLeft)).Append(", helpers ").Append(sPwAnswers.Count);
             return b.ToString();
         }
 
