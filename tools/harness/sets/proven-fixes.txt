@@ -349,8 +349,7 @@ reachmemofirehh
 #   automovelotpickhh kickoutofflot kickoutofflothh movefinishhh moveflagkeep
 # v0.3.6 candidate: switches returned to their contributor, default OFF (docs/data/v036-keep-return-1220.json)
 #   simbotwatergate simbotwatergatehh hydrophobicwaterplay hydrophobicwaterplayhh mermaidhydrophobic firecliphh dyingtripend portalboarding
-#   ltrgainloss ltrgainlosshh kissmakeupliking kissmakeuplikinghh petbffactor petbffactorhh stcdecayoffender stcdecayoffenderhh
-#   contextswitchfun contextswitchfunhh petbonushuman petbonushumanhh consignfeedbackscale consignfeedbackscalehh hecklefailscale hecklefailscalehh
+#   consignfeedbackscale consignfeedbackscalehh hecklefailscale hecklefailscalehh
 #   ufogemweights ufogemweightshh horsethoughtballoon horsethoughtballoonhh evilfirelaugh evilfirelaughhh dancetargetexit dancetargetexithh
 #   interviewanims interviewanimshh mournguard mournguardhh heartbrokentravel heartbrokentravelhh saaallgroups saaallgroupshh
 #   akttfix akttfixhh juicedromance juicedromancehh frankentopicbot frankentopicbothh ltwcashcount bsltwguard
@@ -367,3 +366,4 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# dislikeschildrenvisit (docs/2026, PR 1101), default off (EA intent unclear), built from code, not yet run in game: the Dislikes Children zero kept on visits and at parties:
