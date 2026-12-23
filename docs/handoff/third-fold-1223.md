@@ -36,3 +36,6 @@ Done: recloud-free self-check OK (the two red asserts expected the pre-merge ord
 Judgement: route wait keeps RtCrossesOp; repros.json keeps the fold's newer festival/statue steps; docs/405 census section is now sec. 34.
 Left, same rules: 5 savematrix-slot4-r12 @ 8d6ff5f946, log guard @ 35c68cc28b, paint harness fix @ 69be029a46; then dalexlol-proven (own agent).
 Open: `registry.ts check` fails: 9618 (recloud-scripttask, not merged) overlaps far take 9617-9656; the scripttask lane needs new slots (decision: move its reservation). docs/51 duplicate numbers predate this leg. Lane worktrees not removed (`agent-merge.cjs finish` not run).
+
+## Leg 3
+registry: recloud-scripttask moved off far take's range. Branch bugfix/recloud-scripttask-refuse-1222 (lane worktree recloud-scripttask-1222, unmerged, not edited) still uses the old numbers in mods/ts3fixes/src/CloudedRecloud.cs:89-90, its handoff and queues; renumber before its merge: 9618 to 9657 (kRcTask), 9619 to 9658 (kRcTaskWalks), 9620 to 9659 (kRcTaskUsMax), 9621 to 9660 (kRcTaskUs). Its registry rows then resolve to ours.
