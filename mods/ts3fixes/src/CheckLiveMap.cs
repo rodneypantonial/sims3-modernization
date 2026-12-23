@@ -274,6 +274,7 @@ namespace Ts3Fixes
                 case "failreplan": return EpLive(typeof(RouteOptionsHook), 2);
                 case "failreplanboat": return EpLive(typeof(RouteBackoffHook), 4);
                 case "fairyauratimer": return EpLive(typeof(FairyAuraHook), 1);
+                case "fairywingsnull": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "fakemetabackoff": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "fakemetaseen": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "famcursorleak": return EpLive(typeof(CplHook), 0, "sCplDashRemove", sCplDashRemove, 1, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get", "sBilDeregister", sBilDeregister, 1);
@@ -351,6 +352,7 @@ namespace Ts3Fixes
                 case "funexittesthh": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
+                case "ghostreturnalarm": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "ghostspawnargs": return EpLive(typeof(GsHook), 1);
                 case "giftodds": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "giftoddshh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
@@ -736,6 +738,7 @@ namespace Ts3Fixes
                 case "resurrectmarryablehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "retryscope": return EpLive(typeof(RouteBackoffHook), 4);
                 case "rewardgiver": return EpLive(typeof(RewardGiverHook), 1, "sObjComponents", sObjComponents, null);
+                case "rewardoccultswap": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "rhentryrelax": return EpLive(typeof(RheEnterHook), 1);
                 case "rhentryrelaxnear": return EpLive(typeof(RheEnterHook), 1);
                 case "rhexitunseen": return EpLive(typeof(RhxSkipHook), 1);
