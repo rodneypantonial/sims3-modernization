@@ -42,7 +42,7 @@ Seal (with native build and test), repairs a, b, c, d, their switch, selftests a
 
 ## Agent 3 (2026-12-22): steps 1-6 built
 - Save stamp: `played: seal|sealis <clock>`, last line of the sidecar; bad, cut or full set loses mark 1 (970d83c5a1). Travel saves are not stamped, so a travelled town counts as incomplete from then on (errs to never remove). [inferred] clock at load equals clock at save.
-- Switch `repairlostsim` (`kRepairLostSim`, OFF): `DesimSave.cs` `DsRepair`, only on attempt 2 after the normal try. Frame `ClearNpcCore.Repair`. Link, outfit, lot-corner spot, reset; one log line per Sim (84cacafce4 .. 57e4fbfffa).
+- Switch `repairlostsim` (`kRepairLostSim`, ON by default since 2026-12-23, Rodney; was OFF when built): Smoke PASS 2026-12-23 in both arms (one never-played NPC, injected fault only, EA Instantiate skipped). Not tested: natural causes; household, selected or played Sims and their copy-first path; travel saves; outfit, home, career and relationships after reload. `DesimSave.cs` `DsRepair`, only on attempt 2 after the normal try. Frame `ClearNpcCore.Repair`. Link, outfit, lot-corner spot, reset; one log line per Sim (84cacafce4 .. 57e4fbfffa).
 - Stale body: old Sim disposed before the build, then its private `mSimDescription` cleared by reflection [inferred safe: a second Dispose may throw after skipping the description block]. Needs a static check or game run.
 - Career/school repair: left out, unconfirmed.
 - Passed: ts3fixes build, clearnpc selftest, source shape 31/31, native selftest (step 1).
