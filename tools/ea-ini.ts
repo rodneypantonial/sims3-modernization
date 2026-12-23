@@ -59,6 +59,12 @@ export const KEY_ADDRS: Record<string, number[]> = {
     "EaCrashFixes.FglStaleObject": [0x00B11A95, 0x00B11A9C, 0x00B11ABF],
     // taskseam.cpp's 4 rows serve [Diag] TaskSeam only (NonSimSplit needs it and SKIPs by itself); modtime.cpp ([Diag] ModTime) is clean
     "Diag.TaskSeam": [0x00D748C2, 0x00D80D14, 0x00E6F720, 0x00EA1090],
+    // docs/670 §21 (gvro.cpp): RouteObstructionAtPoint has no EA 1.69 row
+    "ObstructAtRO.Enabled": [0x00655880],
+    // docs/670 §24 (rtoro.cpp): the IC call site, RoutingWorld_BlockerCheck2d and the debug-draw byte have no EA 1.69 rows
+    "Blocker2dRO.Enabled": [0x0074E261, 0x0082E340, 0x011D90B0],
+    // docs/670 §24 (landro.cpp): the closest-waypoint gather has no EA 1.69 row
+    "LandCheckRO.Enabled": [0x00654790],
 };
 // Keys whose code the EA asi compiles out or stands down (#ifdef TS3A_TABLE / ts3a_noaddr): the EA asi logs SKIP, so every EA
 // ini writes them 0, never on. Found by eaSkipKeys in the cpp SKIP lines that name "([Section] Key / Key2)" and say
@@ -156,8 +162,8 @@ export const unmapped = (sections: string[], map: Record<string, string[]>) => s
 const RG = ["RouteGate", "RouteAsync"];
 export const DEPENDS: Record<string, string[]> = {
     RouteGate: ["RouteAsync"], RouteAsync: ["RouteGate"], Discourage: RG, RouteSnap: RG, Watchpoint: ["RouteSnap"],
-    SteerRO: RG, FpRebuildLock: RG, LotFrontDoorRO: RG, ObstructedRO: RG, AvoidRO: RG, RouteToObjRO: [...RG, "SlotEnabledRO"], PlacementRO: RG, PlaceTestRO: RG, EditPathRO: RG, ConnRoomsRO: RG,
-    GoalValidRO: RG, IdleCheckRO: RG, SlotEnabledRO: RG, Gate0RO: RG, ProbeP1b: RG, LocoWindow: RG, ProbeP10: RG,
+    SteerRO: RG, FpRebuildLock: RG, LotFrontDoorRO: RG, ObstructedRO: RG, ObstructAtRO: RG, Blocker2dRO: RG, AvoidRO: RG, RouteToObjRO: [...RG, "SlotEnabledRO"], PlacementRO: RG, PlaceTestRO: RG, EditPathRO: RG, ConnRoomsRO: RG,
+    GoalValidRO: RG, IdleCheckRO: RG, SlotEnabledRO: RG, LandCheckRO: RG, Gate0RO: RG, ProbeP1b: RG, LocoWindow: RG, ProbeP10: RG,
     UnseenProbe: ["RouteAsync"], UnseenThrottle: ["RouteAsync"], UnseenFallback: ["RouteAsync"], HitchAttr: ["RouteAsync"],
     CellMemoProbe: ["RouteJobPhases"], SaveFlush: ["SaveWrite"], Compaction: ["UserDiag", "SaveWrite"], MemDiag: ["UserDiag"], AutShadow: ["MonoThread", "RouteSnap"],
     WorldPrecompute: ["WaterJps"],
