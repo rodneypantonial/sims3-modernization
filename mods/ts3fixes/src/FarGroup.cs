@@ -207,7 +207,7 @@ namespace Ts3Fixes
         // its clouding counters); the desim return makes it at home out of view later. False: household, selected or unknown scope.
         static bool FsgTakeAway(Sim s, SimDescription d)
         {
-            if (s == null || d == null || s.HasBeenDestroyed || IsPlayerSim(s) || IsPlayerDesc(d) || UdPlayer(s)) return false;
+            if (s == null || d == null || s.HasBeenDestroyed || IsPlayerSim(s) || IsPlayerDesc(d) || UdPlayer(s) || !ScnMayTake(s, d)) return false;
             try
             {
                 DsNote(s);

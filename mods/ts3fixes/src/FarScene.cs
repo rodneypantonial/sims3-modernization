@@ -313,6 +313,19 @@ namespace Ts3Fixes
             finally { if (!done) ScnShow(r.S); }
         }
 
+        // the third fold's take rules (FarTake.FxTakeForUnload) a scene take also asks: not held or fading by an unload take, no
+        // exclusion, no running situation naming it
+        // mutant: ["a Sim an unload take holds", "if (UhTaken(s)) return false;", ""]
+        // mutant: ["a Sim a desim walk holds", "if (w.S == s) return false;", ";"]
+        // mutant: ["the exclusions not asked", "LgTakeExcl(s, d) == FM.XNone && ", ""]
+        // mutant: ["a situation's Sim taken", "&& !DhKeeps(s);", ";"]
+        static bool ScnMayTake(Sim s, SimDescription d)
+        {
+            if (UhTaken(s)) return false;
+            foreach (UdWalk w in sUdWalks) if (w.S == s) return false;
+            return LgTakeExcl(s, d) == FM.XNone && !DhKeeps(s);
+        }
+
         // FS-16's take steps (Ft4Demote, FarTake.FxTakeForUnload) inline: the reservation leaves the Sim, moodlets and items are
         // kept, the queue is cancelled, the Sim destroyed; the description stays as a far record without placeholder at its
         // build spot (a footpath, unseen when built), rebuilt by FS-16 like any clouding take. False = refused (scope) or error
@@ -331,6 +344,10 @@ namespace Ts3Fixes
             if (!Ft4AgeOk(d)) return FsgTakeAway(s, d);   // farscenegroup (F5, FarGroup.cs): FS-16 holds young adults and adults only; F2's own picks are those
             ulong id = d.SimDescriptionId;
             if (sFt4.Has(id)) return false;
+            // mutant: ["farsimt4 off takes", "if (!Ft4On() || ", "if ("]
+            // mutant: ["the take rules not asked", "!ScnMayTake(s, d) || ", ""]
+            // mutant: ["a career the take refuses", " || !FbpCareerOk(d, true)) return false;", ") return false;"]
+            if (!Ft4On() || !ScnMayTake(s, d) || !FbpCareerOk(d, true)) return false;
             int k = sScn.Take(
                 delegate
                 {
@@ -341,6 +358,8 @@ namespace Ts3Fixes
                     try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                     DhScrub(s);
                     UdKeepState(s);
+                    if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left (as FarTake.cs)
+                    FchAtTake(d); FbpAtTake(d);   // FarChildBeeper.cs (docs/1041 B1, B6); FchAtTake is child only
                 },
                 delegate { s.Destroy(); },
                 delegate { sFt4Desc[id] = d; sFt4Pos[id] = r.Spot; sUhNoPh[id] = true; sFt4.Held(id, SimClock.CurrentTicks); },
@@ -371,6 +390,7 @@ namespace Ts3Fixes
             }
             catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
             sFbHeld.Remove(id);
+            sFchTaken.Remove(id); sFbpTaken.Remove(id);   // the closed beeper page is not given back
             try { sUdRestored += sUdStash.Back(id, s.Inventory, sUdStashOps, null); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; }   // no placing: a same-type copy here is the Sim's own
             try { sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); } catch (Exception) { }
         }
