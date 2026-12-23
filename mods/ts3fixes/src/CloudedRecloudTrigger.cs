@@ -527,6 +527,18 @@ namespace Ts3Fixes
 
         // the stand-in for the last check for every op but the trigger's (§187 feed, agent recloud:; they run no RtNpcHold): fresh positions and the lot box for RtCrosses; unreadable = null, every router holds
         static void RtFeedScan(Lot lot)
+        {
+            sRtFresh = null;
+            try
+            {
+                RtMovers m = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>());
+                float[] b = new float[4];
+                m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
+                m.LotId = lot.LotId; sRtFresh = m;
+            }
+            catch (Exception) { }
+        }
+
         // RcRouteClear for an op that is not the trigger's (born second pass, agent recloud:): its own scan of every Sim, bound to the
         // op's lot, once per call. Before, such an op cancelled every NPC routing within 250 m (gap2-far-away rerun13 12-21: 13 NPCs on
         // one Sunset Valley lot, 66 s, lot-limit queued-take-out) and a situation-kept one refused every home. Unreadable: holds.
