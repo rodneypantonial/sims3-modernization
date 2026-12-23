@@ -45,3 +45,47 @@ Next:
 3. Store count shortly before 17:20: 14 changed core files have a valid record, 75 do not. Some of those should have local records only (inferred from the run output, not counted), 17 `.cs` and 17 `.ts` files are with Duet (the `.ts` half not acknowledged at last check). 23 `*Core.cs` files and `tools/release/evidence.ts` have no `// mutant:` line, so `--run-mutants-missing` skips them; the gate row will report them unless a record exists. Ask the coordinator before adding markers or a waiver.
 4. log-guard refused a script that read the local records directly, so the local-only list was not made and nothing was published from it. `run-mutants.ts <file> --publish` writes both copies but reruns the mutants. No repo tool publishes an existing local record.
 5. All gate rows, final builds from the fold head, Lenovo reference check on the ts3fixes package. Then report "only TIMING and gate left".
+
+## Leg 4 (18:00 PHT, replaces every "Open" and "Next" item above that it contradicts)
+
+State: `bugfix/third-fold-mutants-1223` is fast-forwarded into `merge/third-fold-1223` (`39d7df20f1`, on dev). The local mutation run (pid 41068) was stopped by us on purpose between two files, after `npc-ledger.ts` (33 killed, 0 survived) and after Duet acknowledged the rest. The worktree was clean, no mutant left.
+
+Gate rows, run on `39d7df20f1` with `--full-timing --no-stamp` (snapshot, rows read before Duet published its 16 records):
+
+| Row | Result | What is owed |
+|---|---|---|
+| docs, build+queues (29), test-audit, tip, pushed | PASS | rerun at the final head |
+| mutation | FAIL, 57 of 89 core files | table below |
+| selftest | FAIL | full stamp with TIMING on the final head, quiet PC only |
+| review | FAIL | `ts3-rule-reviewer` on the final head |
+| mutant-left | FAIL | not this fold: an open journal of a killed run in worktree `log-guard-game-1223` (`.claude/hooks/log-read-guard.ts`). Its owner reruns `--run-mutants` there, which repairs it |
+| household (13), also-changed (11), side (12), lenovo (16 queues) | WARN | household: `Fixes.cs:282` is a teleport site without a visible exemption, for the reviewer. side: the `Side:` reasons are missing for `074941cfff` and `a9ee883983` |
+
+Mutation records (57 refused in the snapshot):
+
+| Files | Count | Who |
+|---|---|---|
+| `*Core.cs` of PR #3 7985897378 without `RecloudCore.cs` | 16 | Duet, done. In the store, 0 survivors, checked valid at this head with `recordStale` |
+| 23 `*Core.cs` and `tools/release/evidence.ts`, markers and runs | 24 | Duet (7987680132), branch `duet/third-fold-markers-1223` |
+| tool files: `swap-stack-audit`, `build-fixes`, `selftest-all`, `pre-gate`, `publish-public`, `managed-callgraph`, `verdict`, `save-matrix`, `repro-loop`, `repro`, `recloud-free`, `reach-check`, `queue`, `profile-world` | 14 | Duet (7986611693 B) |
+| `npc-ledger.ts` | 1 | done here, local record; Duet's list has it too |
+| `RecloudCore.cs` | 1 | this PC (Windows rounding), 22 mutants, after the game chain |
+| `lot-check.ts` | 1 | this PC, last: its record depends on the whole `tools` and `native` trees, so each commit that changes them makes it stale |
+
+Every file has an owner; no further PR comment is needed.
+
+The gate reads the main checkout's local record first, then the store. Verified in its output: 19 files that are not in the store were accepted. Local-only records need no publishing for a gate on this PC.
+
+The store needs the personal login. `fetchStore` in `tools/harness/mutation-store.ts` has no token helper (`publish` uses it only for the push), so a plain gate run or `--publish` on this PC can miss the store ("store unreachable"). Until that is fixed, set `GIT_CONFIG_COUNT=2`, `GIT_CONFIG_KEY_0=credential.helper` (empty value) and `GIT_CONFIG_KEY_1=credential.helper` with the token helper of the merger brief before `gate-check.ts`. Follow-up fix, outside this fold.
+
+`desimrefs` passed 35/35 alone in leg 3 on the same mod, tool and test content; no rerun needed for this head.
+
+Next, in this order:
+
+1. After the chain claims-tied-steam-1223 ends, in the fold worktree: `TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts mods/ts3fixes/src/RecloudCore.cs --check "node tools/selftest/recloud/run.ts" --publish`.
+2. Merge `duet/third-fold-markers-1223` when Duet reports it. First check that its diff against `39d7df20f1` only adds `// mutant:` lines.
+3. Final builds from that head, `builds.ts register`, `builds.ts check`; reference check with `--game` on the EA 1.69 assemblies (Lenovo).
+4. `ts3-rule-reviewer` on the head, then `lot-check.ts` mutants, then the gate again.
+5. Report "only TIMING and the gate left"; the coordinator confirms a quiet PC first.
+
+Before the child/beeper switches go on in an all-ON build (read from source, not run): `CloudedTeleportGate.cs:363` calls `FbpCareerOk(d, false)`, the takes at `FarTake.cs:174` and `FarSimT4.cs:350` call `FbpCareerOk(d, true)`. They differ only while a beeper page is running: the gate then refuses, while the take closes the page and goes on. Decide which one is right.
