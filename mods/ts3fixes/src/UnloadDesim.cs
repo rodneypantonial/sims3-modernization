@@ -480,6 +480,7 @@ namespace Ts3Fixes
         // one make; logs it; a failure goes to the retry list while AfterTry says so
         static Sim UdRsInstantiate(SimDescription d, Lot home)
         {
+            if (sRpNoRepair && d.SimDescriptionId == sRpTestId) return null;   // test only (RepairLostSimTest): stays lost
             try { Vector3 at; return d.VirtualLotHome != null ? d.Instantiate(home) : d.Instantiate(FrbAt(d, home.EntryPoint(), true, "return", out at) ? at : home.EntryPoint()); } catch (Exception) { return null; }
         }
         static bool UdRsMake(SimDescription d, Lot home, int tries)

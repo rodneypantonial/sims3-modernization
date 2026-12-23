@@ -160,10 +160,11 @@ namespace Ts3Fixes
             {
                 // synchronous and marked as the return's, as EcMake and ClwWake; the Instantiate hook ends the claim and gives the stash back
                 ulong was = sDrMaking;
+                DsRec had = DsRecOf(d.SimDescriptionId);
                 sNoYield++;
                 sDrMaking = d.SimDescriptionId;
                 try { Sim s = d.Instantiate(at); if (s != null) s.AttemptToPutInSafeLocation(false); }
-                finally { sDrMaking = was; sNoYield--; }
+                finally { sDrMaking = was; sNoYield--; DsKeep(d, had); }
             }
         }
 

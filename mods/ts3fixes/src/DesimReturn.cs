@@ -159,11 +159,13 @@ namespace Ts3Fixes
             else if (s == UD.kRetMake)
             {
                 made = true;
-                bool claim = sDs.ContainsKey(id);
+                DsRec had = DsRecOf(id);
+                bool claim = had != null;
                 sDrMaking = id;
                 Sim sim;
                 try { sim = UdRsInstantiate(d, home); } finally { sDrMaking = 0; }
-                if (sim == null) return DrFail(d, us, "no Sim");
+                DsKeep(d, had);
+                if (sim == null || DsDoomed(d)) return DrFail(d, us, "no Sim");
                 if (!claim) DrAdd(kDrLoadMade);
                 DrLog("made sim=" + d.FullName + " lot=0x" + hid.ToString("X16") + (claim ? "" : " why=load"));
             }

@@ -328,6 +328,7 @@ namespace Ts3Fixes
             }
             // synchronous and marked as ours, as DrOne and Ft4Ops.Rebuild: a yield here would let another task make the Sim too
             sNoYield++;
+            DsRec had = DsRecOf(id);
             sDrMaking = id;
             try
             {
@@ -335,7 +336,7 @@ namespace Ts3Fixes
                 if (s != null) s.AttemptToPutInSafeLocation(false);
                 return s;
             }
-            finally { sDrMaking = 0; sNoYield--; }
+            finally { sDrMaking = 0; sNoYield--; DsKeep(d, had); }
         }
 
         static void EcPush(Sim s, Lot l, EcEvent e)

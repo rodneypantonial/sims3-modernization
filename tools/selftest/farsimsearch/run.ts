@@ -44,7 +44,7 @@ has(q, 'if (d == null || DrFar(r) || !UD.ClaimWakes(d.CreatedSim != null, false,
 has(src('DesimReturn.cs'), 'return UD.RetDecide(hasSim, IsPlayerDesc(d), clouded,', 'returnable asks the shared scope predicate');
 has(q, 'return FS.Place(proxy, false, true, foot, foot && CaOut(LotManager.GetLotAtPoint(at)));',
   'claim place: footpath by the rule, never the clouded home, never a proxy home');
-has(q, 'sNoYield++; sDrMaking = d.SimDescriptionId; try { Sim s = d.Instantiate(at); if (s != null) s.AttemptToPutInSafeLocation(false); } finally { sDrMaking = was; sNoYield--; }',
+has(q, 'sNoYield++; sDrMaking = d.SimDescriptionId; try { Sim s = d.Instantiate(at); if (s != null) s.AttemptToPutInSafeLocation(false); } finally { sDrMaking = was; sNoYield--; DsKeep(d, had); }',
   'claim make: synchronous, marked as the return\'s');
 // docs/handoff/far-sim-1212e.md 5, cand-1212e-ea-1213: Place asks the arrival guard's test, so a Sim is never built on a lot the guard calls out
 const code = readFileSync(join(SRC, 'FarSimSearch.cs'), 'utf8').split(/\r?\n/).filter(l => !/^\s*\/\//.test(l)).join(' ').replace(/\s+/g, ' ');

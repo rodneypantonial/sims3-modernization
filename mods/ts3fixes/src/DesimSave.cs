@@ -60,6 +60,14 @@ namespace Ts3Fixes
             sHeldBack[d.SimDescriptionId] = d;   // relinked by HeldBackTick: OnCreation's hook comes here before the Sim is complete
             ClwElder(d);
         }
+        // EA's creation hooks end the claim before OnStartup can destroy the new Sim (bad outfit): still no Sim = still ours
+        static DsRec DsRecOf(ulong id) { DsRec r; return sDs.TryGetValue(id, out r) ? r : null; }
+        static void DsKeep(SimDescription d, DsRec had)
+        {
+            if (had == null || DsHasSim(d) || sDs.ContainsKey(d.SimDescriptionId)) return;
+            sDs[d.SimDescriptionId] = had;
+            if (DrReturnable(d)) DrAdd(kDrRemoved);   // DrBuilt counted it back
+        }
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
@@ -82,7 +90,8 @@ namespace Ts3Fixes
         static bool DsBuild(SimDescription d, string what, UD.SaveBuilds.Act build)
         {
             Sim made = null;
-            return sDsBuilds.Build(delegate
+            DsRec had = DsRecOf(d.SimDescriptionId);
+            bool ok = sDsBuilds.Build(delegate
             {
                 sNoYield++;
                 try { build(); }
@@ -92,6 +101,8 @@ namespace Ts3Fixes
                 made = d.CreatedSim;
                 return true;
             }, DsWait, delegate { return DsHasSim(d); }, delegate { return DsRelink(d, made); }, delegate { sDsWatch[d] = new DsWatched { S = made, Left = kDsWatch }; });
+            DsKeep(d, had);
+            return ok;
         }
         // once a frame, before DsResumeTick reads the links, and right before the write. The frames of a save do not count
         static void DsWatchTick(bool count)

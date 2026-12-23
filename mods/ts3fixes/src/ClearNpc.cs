@@ -263,7 +263,7 @@ namespace Ts3Fixes
             }
             // Rodney 2026-12-22: with repairlostsim a broken Sim is never removed; a failed repair keeps the save refused
             int plan = sCn.Recheck(sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true, sure ? sCnName : null, blocked), CloudedIc.Carry);
-            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
+            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0) + " save=" + (sCnName ?? "?")
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);
             if (plan == CN.kClear) CnClear(lost, desc);
