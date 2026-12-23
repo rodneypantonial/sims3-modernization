@@ -892,6 +892,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPicnicCamera value="True" />
     <kUpgradeFailAlarm value="True" />
     <kRepairTimeCache value="True" />
+    <kAlarmClockRm value="True" />
+    <kAlarmClockRmHousehold value="True" />
     <kBurglarIdle value="True" />
     <kWwagonExit value="False" />
     <kBurglarReact value="False" />
