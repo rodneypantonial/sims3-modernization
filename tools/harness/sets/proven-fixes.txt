@@ -367,3 +367,5 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# docs/2005 (2026-12-12, fix/unseenlotfail-1212), default off, built from code, not yet run in game: an unseen NPC's own plan to an object on its lot, cut by the unseen deadline, ends on a free spot next to the object (same room, own door rights, no privacy room) and is planned once more:
+#   unseenlotobj
