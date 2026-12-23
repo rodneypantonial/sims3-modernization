@@ -38,3 +38,23 @@ Branch `bugfix/third-fold-selftests-1224` from ac73f94668. Stopped on the contex
 - waitinglocals: 43 new and 10 stale left, no career hook among them. Parallel triage decides.
 - Invalid workplace id: the code path is in master 20b72d2f94 (CloudedRabbitHoleHousehold.cs:897, :909-913, switches ON) and v0.3.6 (:843, :855-859, switches OFF). Not seen in a game.
 - Open: repairlostsim ON commit 1ba0755203 says merge to master only after queue repairlostsim-smoke-1223 passes.
+
+## Third agent (2026-12-24): frame fixes designed, NO CODE CHANGED (stopped on the context limit)
+
+Task: fix hook frames that hold our class, closure or delegate values at a sleep (items below). Not in scope: save/re-cloud path and Uf*_v035. No allow lines added.
+
+Design per item (read, not built):
+1. `CloudedMapTag.cs` MtHooks (~650-766). `MtNeed(MapTag t, MtRec r, string)` (:320) must take `ulong lot` instead of `MtRec` (its own frame holds r across CbPageIn); the failure log's `r.Obj` needs a plain helper. TargetHook: `ulong lot = MtLotOf(t); if (lot != 0) MtNeed(t, lot, "target");`. AddrHook: same `MtLotOf`, then LotManager.GetLot. AlwaysHook: `if (!MtOut(t)) return AlwaysOrig();` plus `static bool MtIs(MapTag t, Type face)` (false when no record); no MtRec or Type local. IconHook/IconsHook: `MtHasProto(t) && tag.TagType == MapTagType.RabbitHole`, then `MtProtoOf(t).…Key`; no prototype local across `tag.TagType`. ResetHook: move the `foreach (RhqRec e in sMtShellPend)` that fills sMtShellLots into a helper.
+2. `PlayWait.cs:129` PwGuarded: one-call-at-a-time is not provable, so keep state in a static dictionary keyed by the helper ObjectGuid value (PwAnswer holds the PlayWaitClock). Helpers create the LoopTask and closure, read state, feed the clock; the hook frame keeps guid and ints only. Missing key (resumed after a load) = failed, EA's own wait runs. Remove the entry in finally, clear in PwReset, size-count it. Keep the pinned lines of `tools/selftest/playwait/run.ts`.
+3. `CloudedHomesAtLoad.cs:74-135`: split HlBefore into a page-in helper (calls CloudedHomesCore.PageBefore with `delegate { }`, returns born, fills `left`) and an after-log helper; DeedsHook/UniHook call DeedsOrig/UniOrig directly between them; HlArrivalWorldStart calls both. Update the pins in `tools/selftest/householdexempt/run.ts` (~109-111).
+4. `UnloadDesim.cs:700` PosHook: `DsRec claim` is a class of ours held across PosOrig. Token: `int k = DsClaim(id)` into `Dictionary<int, KeyValuePair<ulong, DsRec>>`, `finally DsUnclaim(sd, k)` checks the id then calls DsKeep; clear in DsReset (DesimSave.cs:75). Alternative is a proof that Instantiate cannot sleep (hookbodies allow.txt:110 claims it, the sleep tool says reachable): check with `waiting-hook-sleep.ts --report`.
+5. `tools/waiting-hook-sleep.ts` slotRange filter: apply only when the type is a BCL struct enumerator (`System.…+Enumerator`, no `Ts3Fixes` class as the local itself); class, closure, delegate locals use all call sites. Selftest case in `tools/selftest/waitinglocals/run.ts` (PlantedSleep block) for both.
+
+Release facts:
+- Map tag hooks: released v0.3.5/v0.3.6 bodies are static with one more parameter (`ResetHook(MapTagManager)`), the fold's are instance with none: other signature, no frame matches by name and types.
+- v0.3.6 has the same fault by source read: `CloudedMapTag.cs` at tag v0.3.6 :633-634 (RhqRec `e` across ResetOrig), :651-653 (MtRec across TargetOrig and MtNeed). AlwaysHook :687-692 holds r over Inventory.Find. AddrHook, IconHook, IconsHook not re-read at the tag. Whether a saved task really sleeps there is unproven.
+- UdDescHook.PosHook released body (v0.3.5 = v0.3.6) has no `claim` local; HEAD already differs from it (v0.3.6 run: FAIL; v0.3.5: allow.txt:110). A `PosHook_v036` copy is the project rule if the v0.3.6 keeps are done.
+- CloudedHomesAtLoad.cs and PlayWait.cs are not in v0.3.5 or v0.3.6.
+
+Baselines at 5cfa4b7031 (before any edit), in %TEMP%: `wl-before.txt` (waitinglocals FAIL, expected), `hb036-before.txt` (hookbodies --base=v0.3.6: FAIL, 113 changed, many pre-existing). Default base: PASS, 3270 compared, 0 changed, 65 kept, 187 allowed.
+Run with `TS3_REF_DIR=<main>/game-copy/assemblies`; waitinglocals builds `build/selftest-waitinglocals/real/Ts3Fixes.dll`.
