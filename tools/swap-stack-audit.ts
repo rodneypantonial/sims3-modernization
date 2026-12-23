@@ -395,9 +395,12 @@ function selfCheck(): void {
   console.log('swap-stack-audit self-check ok');
 }
 
-if (process.argv.includes('--self-check')) selfCheck();
-else if (process.argv.includes('--recompute')) process.exit(await recompute(process.argv.includes('--check'), process.argv.includes('--prune')));
-else process.exit(runGate());
+// importable (tools/static/sibling-scan.ts uses sourcePatches): the CLI runs only when this file is the entry point
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  if (process.argv.includes('--self-check')) selfCheck();
+  else if (process.argv.includes('--recompute')) process.exit(await recompute(process.argv.includes('--check'), process.argv.includes('--prune')));
+  else process.exit(runGate());
+}
 // mutant: ["Apply called twice passes",".filter(([, c]) => c > 1).map(([k, c]) => `${k} is called",".filter(([, c]) => c > 2).map(([k, c]) => `${k} is called"]
 // mutant: ["same swap twice passes",".filter(([, f]) => f.length > 1).map(([k, f]) => `${k} is patched",".filter(([, f]) => f.length > 2).map(([k, f]) => `${k} is patched"]
 // mutant: ["second call without a guard passes","f.length > 1 && body.has(k) &&","f.length > 2 && body.has(k) &&"]
