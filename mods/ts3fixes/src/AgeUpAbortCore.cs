@@ -20,6 +20,7 @@ namespace Ts3Fixes
         // so a flag left on ages the Sim again at its next creation, after the regular age-up.
         // Counters per fault: [first] path ran, [first+1] acted on a household, selected or unknown-scope Sim, [first+2] on an NPC.
         public const int kAbortSlots = 9845, kDropSlots = 9848;
+        public const int kCancelSlots = 9875;  // leftover aging alarm: cancelled, cancel failed
         public static int ActedSlot(int first, bool player) { return first + (player ? 1 : 2); }
 
         public static bool ClearDeferred(int decision) { return decision == kCaught; }
