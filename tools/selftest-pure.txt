@@ -594,6 +594,7 @@ tools/selftest/ltwfix/run.ts
 tools/selftest/mathscan/run.ts
 tools/selftest/movefix/run.ts
 tools/selftest/movehang/run.ts
+tools/selftest/footprintescape/run.ts
 tools/selftest/npcloopexit/run.ts
 tools/selftest/occultfix/run.ts
 tools/selftest/petfix/run.ts
