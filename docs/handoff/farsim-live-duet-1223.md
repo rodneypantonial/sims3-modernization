@@ -50,3 +50,12 @@ Findings 1-7 applied (commits after `68364d8928`), with text pins in `tools/self
 - Checks: ts3fixes package and ts3agent compile against the main checkout's `game-copy/assemblies` (refs-resolve-check skipped); every `tools/selftest/far*/run.ts` passed (farsceneyard after its pick pin update); `check-log-paths` ok. No full selftest-all, no mutant run, no game run, no build registered.
 - 8 still open. Lead: `DsBeforeSave` runs in `SbRunOnce` (`CloudedSaveBarrier.cs`), reached through `SbRun`, called at `CloudedBorn.cs:1925` and `:1964`. Check whether the hook holding those calls is installed with every clouding switch off; if not, a two-throw Sim claimed by `DsClaim` is not rebuilt at save.
 - Not covered: `FlsBack` (leased Sim coming back) returns from `ScnPick` before the odd-role checks; a `ResetException` from `YrdFlushHanded` still skips the scene records.
+
+## Leftovers (2026-12-23, after 27e30a16cb)
+- Finding 8 fixed. The save hook (`CbSaveHook`, `CloudedBorn.cs:410`) is installed with every clouding switch off (`ApplyCloudedBorn` has no switch gate), so `DsBeforeSave` runs after the scene flush. It never refuses a claim with no home: `DsDecide` calls it odd and writes the description with no Sim. `ScnClaim` now marks the claim `Lost` with the build spot, so the save rebuilds it there.
+- A reset from `YrdFlushHanded` no longer skips the other yard or scene records; rethrown last.
+- `FlsBack`: no code change. `EcMay` already refuses every `FsgOdd` / `FsgRole` state (the line above saying it skips them was wrong). A refused Sim is not picked as a scene cast and stays a far record, which FS-16 or the save rebuilds; nothing is left hidden. Pinned in `farview/run.ts`.
+- Checks: 34 `tools/selftest/far*/run.ts` pass, check-log-paths ok, ts3fixes and ts3agent compile (refs-resolve-check skipped), every marker's `from` text is in its file.
+- NOT done: mutant run. `.claude/hooks/selftest-scope-guard.ts` denies it to the lane-builder agent. Merger: `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/<f>.cs` for FarScene, FarGroup, FarSceneYard, FarSimLive, FarSimShadow.
+- pr-preflight skip: `tools/githooks/hook.ts` gives it 20 s; a run here took over 180 s (timeout).
+- Unproven: nothing run in game. If the `SaveGame` patch itself failed (`sCbSaveHooked` false, not checked by the scene take) no claim is rebuilt. A save calling `LoadSaveManager.SaveGame` directly (not through `OptionsModel.SaveGame`) skips the scene flush (read from the code, not tested).

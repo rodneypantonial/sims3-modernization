@@ -40,7 +40,8 @@ assert.ok(y.includes('if (!gone && IsPlayerSim(s)) { sYrdL.RemoveAt(i); s.SetOpa
 const fv = readFileSync(src('FarView.cs'), 'utf8').replace(/\s+/g, ' '), sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/\s+/g, ' ');
 assert.ok(fv.includes('ScnFrame(sampled); YrdFrame(sampled);') && fv.includes('ScnFrame(false); YrdFrame(false);'), 'farview runs the yard after farscene');
 assert.ok(sc.includes('List<LivenessCore.Cand> c = new List<LivenessCore.Cand>(); YrdVisitors(lot, c);'), 'visitors back to their lot first (F12 bullet 2)');
-assert.ok(/static void ScnSaveFlush\(\) \{ YrdFlushHanded\("save"\); \/\/[^\n]*?if \(sScnL\.Count == 0\) return;/.test(sc), 'handed Sims are flushed with the scene flush, before its early return');
+assert.ok(/static void ScnSaveFlush\(\) \{ ResetException reset = null;[^\n]*?try \{ YrdFlushHanded\("save"\); \} catch \(ResetException e\) \{ reset = e; \} if \(sScnL\.Count != 0\)/.test(sc), 'handed Sims are flushed with the scene flush; its reset waits for the scene records');
+assert.ok(/catch \(ResetException e\) \{ reset = e; ScnShow\(s\); \}[\s\S]{0,200}?if \(reset != null\) throw reset;/.test(readFileSync(new URL('../../../mods/ts3fixes/src/FarSceneYard.cs', import.meta.url), 'utf8')), 'yard flush: every handed Sim first, then the reset');
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8');
 assert.ok(!ds.includes('Yrd'), 'the save hook body stays as it is');
 console.log('farsceneyard: source pins ok');

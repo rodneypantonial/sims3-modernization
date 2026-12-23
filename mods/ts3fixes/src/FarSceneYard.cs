@@ -311,8 +311,11 @@ namespace Ts3Fixes
 
         // ScnSaveFlush (save, farscene off) and switch off: a hidden yard Sim left to a clouding take is not in farscene's list. An
         // unload take still holding it fades and destroys it (EA); any other is shown, so no Sim of ours is invisible in a file.
+        // mutant: ["a yard reset stops the flush", "catch (ResetException e) { reset = e; ScnShow(s); }", "catch (ResetException) { throw; }"]
+        // mutant: ["a yard reset lost", "if (reset != null) throw reset;", ""]
         static void YrdFlushHanded(string why)
         {
+            ResetException reset = null;   // thrown after every record is done
             for (int i = sYrdL.Count - 1; i >= 0; i--)
             {
                 YrdRec y = sYrdL[i];
@@ -322,11 +325,12 @@ namespace Ts3Fixes
                 {
                     if (s != null && !s.HasBeenDestroyed && y.R.D.CreatedSim == s && !UhTaken(s)) { s.SetOpacity(1f, 0f); sYrd.K[YC.Flushed]++; }
                 }
-                catch (ResetException) { throw; }
+                catch (ResetException e) { reset = e; ScnShow(s); }
                 catch (Exception) { sYrd.K[YC.Errors]++; }
                 y.State = YC.SAfter; y.Us = CbNowUs();
                 YrdLog("flush why=" + why, y.R);
             }
+            if (reset != null) throw reset;
         }
 
         // harness (reflect_call Ts3Fixes.Fixes.FarSceneYardCheck "<what>", tour farsim-live-yard-*): "expect broken" = farsceneyard

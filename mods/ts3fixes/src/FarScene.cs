@@ -336,7 +336,7 @@ namespace Ts3Fixes
         // items back (ScnUndo); a Sim gone ends held, else claimed for the save (DsClaim), never neither (takeLost, must be 0).
         // mutant: ["a gone Sim counts as refused", "return k != FarSceneCore.TkUndone;", "return k == FarSceneCore.TkTaken;"]
         // mutant: ["the take before the scope checks", "|| IsPlayerSim(s) || IsPlayerDesc(d)) return false;", ") return false;"]
-        // mutant: ["no claim when the record fails", "delegate { DsClaim(d, null); }", "delegate { }"]
+        // mutant: ["no claim when the record fails", "delegate { ScnClaim(d, r.Spot); }", "delegate { }"]
         // mutant: ["a reset swallowed", "return e is ResetException;", "return false;"]
         static bool ScnTake(ScnRec r)
         {
@@ -368,10 +368,21 @@ namespace Ts3Fixes
                 delegate { sFsSims.Remove(id); FsOffHhLot(id); sFs.Gone(id); Ft4Counters(); },
                 delegate { return s.HasBeenDestroyed || d.CreatedSim != s || DsDoomed(d); },
                 delegate { ScnUndo(s, d, id); },
-                delegate { DsClaim(d, null); },
+                delegate { ScnClaim(d, r.Spot); },
                 delegate(Exception e) { return e is ResetException; });
             if (k != FarSceneCore.TkTaken) ScnLog("take repaired " + (k == FarSceneCore.TkUndone ? "undone" : k == FarSceneCore.TkHeldLate ? "held-late" : k == FarSceneCore.TkClaimed ? "claimed" : "LOST"), r);
             return k != FarSceneCore.TkUndone;
+        }
+
+        // DsClaim for a Sim we destroyed and could not record. Lost, at its spot: with no home the save would else skip it as odd
+        // (DsDecide, OddAtSave) and write the description with no Sim.
+        // mutant: ["a claim with no home written without a Sim", "c.Lost = true; ", ""]
+        // mutant: ["a claim with no spot", "c.HasAt = true; ", ""]
+        static void ScnClaim(SimDescription d, Vector3 at)
+        {
+            DsClaim(d, null);
+            DsRec c = sDs[d.SimDescriptionId];
+            c.Lost = true; c.HasAt = true; c.At = at;
         }
 
         // the take threw and the Sim is still here: what its first step took goes back. A record of ours ends with FS-16's own Forget
@@ -402,22 +413,26 @@ namespace Ts3Fixes
         // mutant: ["a reset lost in the save flush", "if (reset != null) throw reset;", ""]
         static void ScnSaveFlush()
         {
-            YrdFlushHanded("save");   // farsceneyard (FarSceneYard.cs): its hidden Sims left to a clouding take are not in sScnL
-            if (sScnL.Count == 0) return;
             ResetException reset = null;   // thrown after every record is done (no try inside a catch on old Mono)
-            foreach (ScnRec r in sScnL.ToArray())
-                try
-                {
-                    if (r.S == null || r.S.HasBeenDestroyed || r.D.CreatedSim != r.S) continue;
-                    if (FarSceneCore.AtSave(r.Phase) == FarSceneCore.AtSaveShow) { r.S.SetOpacity(1f, 0f); sScn.K[FarSceneCore.SaveShown]++; continue; }
-                    if (ScnTake(r)) { sScn.K[FarSceneCore.SaveTaken]++; continue; }
-                    r.S.SetOpacity(1f, 0f);   // refused: never an invisible Sim in the file
-                    sScn.K[FarSceneCore.TakeNo]++;
-                }
-                catch (ResetException e) { reset = e; ScnShow(r.S); }
-                catch (Exception) { sScn.K[FarSceneCore.Errors]++; ScnShow(r.S); }
-            sScnL.Clear();
-            ScnLog(sScn.Line("flush", 0));
+            // farsceneyard (FarSceneYard.cs): its hidden Sims left to a clouding take are not in sScnL
+            // mutant: ["a yard reset skips the scene records", "try { YrdFlushHanded(\"save\"); } catch (ResetException e) { reset = e; }", "YrdFlushHanded(\"save\");"]
+            try { YrdFlushHanded("save"); } catch (ResetException e) { reset = e; }
+            if (sScnL.Count != 0)
+            {
+                foreach (ScnRec r in sScnL.ToArray())
+                    try
+                    {
+                        if (r.S == null || r.S.HasBeenDestroyed || r.D.CreatedSim != r.S) continue;
+                        if (FarSceneCore.AtSave(r.Phase) == FarSceneCore.AtSaveShow) { r.S.SetOpacity(1f, 0f); sScn.K[FarSceneCore.SaveShown]++; continue; }
+                        if (ScnTake(r)) { sScn.K[FarSceneCore.SaveTaken]++; continue; }
+                        r.S.SetOpacity(1f, 0f);   // refused: never an invisible Sim in the file
+                        sScn.K[FarSceneCore.TakeNo]++;
+                    }
+                    catch (ResetException e) { reset = e; ScnShow(r.S); }
+                    catch (Exception) { sScn.K[FarSceneCore.Errors]++; ScnShow(r.S); }
+                sScnL.Clear();
+                ScnLog(sScn.Line("flush", 0));
+            }
             if (reset != null) throw reset;
         }
 
