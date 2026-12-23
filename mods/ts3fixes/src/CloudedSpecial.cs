@@ -484,6 +484,7 @@ namespace Ts3Fixes
 
         static void CbAdvKeysLoad(int born)
         {
+            Reframe(0);  // a released frame holds another local type
             sSpRecs.Clear();
             if (born <= 0) return;
             int n = CloudedIc.AdvKeyCount(), skipped = 0;

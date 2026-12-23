@@ -22,8 +22,12 @@ const pins: [string, string[]][] = [
     'if (st == PlayInStep.Limit) LimitHit("play-load", id, ms, CloudedLimits.kLoadMs, "refused");', 'return st == PlayInStep.In;',
     'Simulator.Sleep(0);\n                if (GameStates.IsWorldShuttingDown) return false;\n                int now = System.Environment.TickCount;',  // selftest-pure-ok: source anchor text, not clock use
     'ms += PlayWaitCore.StepMs(unchecked(now - last)); last = now;', 'if (ms - asked >= 50) { asked = ms; PwAsk(id, "play wait"); }',
-    'return HpClouded(id) || sSgPartial.ContainsKey(id) || sSgNoScript.ContainsKey(id);']],
+    'return HpClouded(id) || sSgPartial.ContainsKey(id) || sSgNoScript.ContainsKey(id);',
+    // a live wait keeps its answer: only its own finally and world quit remove entries
+    'static void PwReset() { sPwIn = false; sPwDone = false; }', 'internal static void PwWorldQuit() { sPwAnswers.Clear(); }',
+    'finally { sPwAnswers.Remove(helper.Value); }']],
   // installed: at the first world load, before any Play
+  ['Instantiator.cs', ['try { Fixes.PwWorldQuit(); }']],
   ['PlayTrace.cs', ['sPlayHooksTried = true;\n            PwApply();', 'ApplyPlayHooks();']],
   ['Instantiator.cs', ['World.OnWorldLoadFinishedEventHandler += delegate {', 'try { Fixes.StartPlayTrace(); } catch (Exception) { }']],
   // the live retry the model's LiveStep stands for

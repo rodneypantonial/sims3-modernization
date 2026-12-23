@@ -1,0 +1,24 @@
+# Class.Method@<base>	difference	reason   (tab separated; docs/handoff/hookframes-review-1224.md, triage of 2026-12-24)
+Fixes.AgeUpSwapCheck@v0.3.5	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x2	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.LiveMeta@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x4	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.DirectB14@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.DefCmpObj@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.FlipCheck@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.PickDueSims@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.EnvScopeOf@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x2	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.FarHubEnsure@v0.3.5	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x1	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.LhEnsureTask@v0.3.5	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x1	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.OutfitWaitCheck@v0.3.5	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x2	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.SwFinish@v0.3.5	resumes Ts3Fixes.Fixes+SyncWaitHook::SwFinish(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Actors.Sim+SyncLevel,float,bool,Ts3Fixes.Fixes+SwStat)	lands in SyncWaitHook.SwFinish, the frozen copy: same signature, locals and callees
+Fixes.UfStuckDefer@v0.3.5	callees UfWhy:int>UfWhyCut:int x1	UfWhy became UfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.UfSiteWhy@v0.3.5	callees UfWhy:int>UfWhyCut:int x1	UfWhy became UfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+Fixes.WpWhy@v0.3.5	callees UfWhy:int>UfWhyCut:int x2	UfWhy became UfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+RouteBackoffHook.AsyncKindStart@v0.3.5	callees UfWhy:int>UfWhyCut:int x1	UfWhy became UfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
+FtaHook.BringHook@v0.3.5	callees FtaNoChaperone:bool>NoChaperone:bool x1	FtaNoChaperone is now FieldTripAdultCore.NoChaperone, same body
+FtaHook.CarpoolHook@v0.3.5	callees FtaCarpool:int>Carpool:int x1	FtaCarpool is now FieldTripAdultCore.Carpool, same body
+Fixes.AgeUpSwapCheck@v0.3.6	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x2	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.FarHubEnsure@v0.3.6	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x1	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.LhEnsureTask@v0.3.6	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x1	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+Fixes.OutfitWaitCheck@v0.3.6	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x2	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
+FtaHook.BringHook@v0.3.6	callees FtaNoChaperone:bool>NoChaperone:bool x1	FtaNoChaperone is now FieldTripAdultCore.NoChaperone, same body
+FtaHook.CarpoolHook@v0.3.6	callees FtaCarpool:int>Carpool:int x1	FtaCarpool is now FieldTripAdultCore.Carpool, same body

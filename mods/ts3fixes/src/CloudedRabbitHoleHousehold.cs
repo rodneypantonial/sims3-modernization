@@ -917,6 +917,9 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: rhhh lend threw " + x.GetType().Name + " why=" + why); }
             return lent;
         }
+        // slot is unused: it changes the IL of hooks whose long local was a List in v0.3.5/v0.3.6, so their saved frames drop
+        static void RhHhUnlend(long held, int slot) { RhHhUnlend(held); }
+
         static void RhHhUnlend(long held)
         {
             List<RhHhLent> lent = SaveHold.Get<List<RhHhLent>>(held);
@@ -1018,19 +1021,19 @@ namespace Ts3Fixes
             public Sims3.Gameplay.Interfaces.IMetaObject LocHook()
             {
                 long l = RhHhLend(RhHhDesc((Sim)(object)this), "career location");
-                try { return LocOrig(); } finally { RhHhUnlend(l); }
+                try { return LocOrig(); } finally { RhHhUnlend(l, 0); }
             }
             public Sims3.Gameplay.Interfaces.IMetaObject LocOrig() { return null; }
             public bool WorklotHook(Lot lotToValidate)
             {
                 long l = RhHhLend(RhHhDesc((Sim)(object)this), "worklot bonus");
-                try { return WorklotOrig(lotToValidate); } finally { RhHhUnlend(l); }
+                try { return WorklotOrig(lotToValidate); } finally { RhHhUnlend(l, 0); }
             }
             public bool WorklotOrig(Lot lotToValidate) { return false; }
             public void GradHook()
             {
                 long l = RhHhLend(RhHhDesc((Sim)(object)this), "graduation name");
-                try { GradOrig(); } finally { RhHhUnlend(l); }
+                try { GradOrig(); } finally { RhHhUnlend(l, 0); }
             }
             public void GradOrig() { }
         }
@@ -1039,7 +1042,7 @@ namespace Ts3Fixes
             public static bool GradHook(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting)
             {
                 long l = RhHhLend(simDesc, "graduation");
-                try { return GradOrig(simDesc, almaMater, doSting); } finally { RhHhUnlend(l); }
+                try { return GradOrig(simDesc, almaMater, doSting); } finally { RhHhUnlend(l, 0); }
             }
             public static bool GradOrig(SimDescription simDesc, Sims3.SimIFace.CAS.AlmaMater almaMater, bool doSting) { return false; }
         }
@@ -1048,7 +1051,7 @@ namespace Ts3Fixes
             public bool ReqHook(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data)
             {
                 long l = RhHhLend(RhHhDesc(s), "opportunity requirement");
-                try { return ReqOrig(requirement, s, data); } finally { RhHhUnlend(l); }
+                try { return ReqOrig(requirement, s, data); } finally { RhHhUnlend(l, 0); }
             }
             public bool ReqOrig(Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.RequirementInfo requirement, Sim s, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData data) { return false; }
         }
@@ -1057,19 +1060,19 @@ namespace Ts3Fixes
             public GameObject SetupHook(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject)
             {
                 long l = RhHhLend(RhHhDesc(Actor), "opportunity setup");
-                try { return SetupOrig(toAdd, Actor, setupType, setupData, ref setupCustomObject); } finally { RhHhUnlend(l); }
+                try { return SetupOrig(toAdd, Actor, setupType, setupData, ref setupCustomObject); } finally { RhHhUnlend(l, 0); }
             }
             public GameObject SetupOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd, Sim Actor, Sims3.Gameplay.Opportunities.OpportunityTargetTypes setupType, string setupData, ref object setupCustomObject) { return null; }
             public GameObject TargetHook(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo)
             {
                 long l = RhHhLend(op == null ? null : RhHhDesc(op.Actor), "opportunity target");
-                try { return TargetOrig(op, eventInfo); } finally { RhHhUnlend(l); }
+                try { return TargetOrig(op, eventInfo); } finally { RhHhUnlend(l, 0); }
             }
             public GameObject TargetOrig(Sims3.Gameplay.Opportunities.Opportunity op, Sims3.Gameplay.Opportunities.Opportunity.OpportunitySharedData.EventInfo eventInfo) { return null; }
             public GameObject DoneHook(Sims3.Gameplay.Opportunities.Opportunity toAdd)
             {
                 long l = RhHhLend(toAdd == null ? null : RhHhDesc(toAdd.Actor), "opportunity completion");
-                try { return DoneOrig(toAdd); } finally { RhHhUnlend(l); }
+                try { return DoneOrig(toAdd); } finally { RhHhUnlend(l, 0); }
             }
             public GameObject DoneOrig(Sims3.Gameplay.Opportunities.Opportunity toAdd) { return null; }
         }
@@ -1079,7 +1082,7 @@ namespace Ts3Fixes
             {
                 long l = RhHhLend(RhHhDesc(sim), "restaurant cost");
                 int ea = 0;
-                try { ea = CostOrig(sim, normalCost); } finally { RhHhUnlend(l); }
+                try { ea = CostOrig(sim, normalCost); } finally { RhHhUnlend(l, 0); }
                 try { return FodCulinaryCost(sim, normalCost, ea); } catch (Exception) { sFodErrors++; return ea; }  // docs/2044 culinarydiscount (FoodFix.cs swaps this hook when this file does not)
             }
             public int CostOrig(Sim sim, int normalCost) { return 0; }
