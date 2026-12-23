@@ -178,7 +178,9 @@ export function analyze(x: Input): Finding[] {
 }
 
 // --- git plumbing ---
-const run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
+// 512 MiB: a diff against a base with another history is ~360 MB (spawnSync ENOBUFS); V8 strings end just above this
+const MAX_OUT = 1 << 29;
+const run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: MAX_OUT, stdio: ['ignore', 'pipe', 'pipe'] });
 function tree(cwd: string, ref: string): Tree {
   const cache = new Map<string, string | null>();
   return {
@@ -201,7 +203,7 @@ export function gather(cwd: string, baseRef: string, headRef: string, claims: Ma
   const headAdded = status.filter(s => s[0] === 'A' || s[0].startsWith('R')).map(s => s[s.length - 1]);
   const headFiles = new Set(status.map(s => s[s.length - 1]));
   const baseFiles = run('git', ['diff', '--name-only', mbRef, baseRef], cwd).split('\n').filter(Boolean);
-  const mt = spawnSync('git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', baseRef, headRef], { windowsHide: true, cwd, encoding: 'utf8' });
+  const mt = spawnSync('git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', baseRef, headRef], { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: MAX_OUT });
   const conflicts = mt.status === 1 ? mt.stdout.split('\n').slice(1).filter(Boolean) : [];
   if (mt.status !== 0 && mt.status !== 1) throw new Error(`git merge-tree failed (needs git 2.38+): ${mt.stderr.trim()}`);
   return {
