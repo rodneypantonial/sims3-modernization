@@ -1668,6 +1668,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kWishNoListHh value="True" />
     <kWishGolfRange value="True" />
     <kWishLifetimeLoad value="False" />
+    <kMoveInRejectOnce value="True" />
+    <kMoveInRejectOnceHousehold value="True" />
     <kWishMealSubject value="True" />
     <kEnumCmpNoBox value="True" />
     <kAlarmCmpNoBox value="True" />
