@@ -24,8 +24,8 @@ reachmemofirehh
 # ---- excluded (default off, not in the set), by reason
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
-# repairlostsim (docs/handoff/lostsim-repair-1222.md), built, not yet run in game, off until a game run or Rodney's decision:
-#   repairlostsim
+# seasonsdeadsim (docs/519 sec. 6), off as in v0.3.6 (fold 9c463c8982): a code read only, no game run proves it:
+#   seasonsdeadsim
 # cloudedtokenprune (docs/370 §242), memory only, not yet run in game:
 #   cloudedtokenprune
 # docs/967 sibhits (post/sibhits-1204), default off, built from code, not yet run in game (exempt from forced repro, see fix-repro-check):
