@@ -764,6 +764,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDecayFreezeRestore value="True" />
     <kDecayFreezeRestoreHh value="True" />
     <kDesignerFunds value="True" />
+    <kNaniteTrashRare value="True" />
+    <kNaniteTrashRareHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="False" />
