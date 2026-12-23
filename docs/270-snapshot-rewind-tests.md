@@ -203,7 +203,8 @@ behind the call [verified on the toy, Windows 11 26300].
 - Rewind, per thread: same wait as at the snapshot (eip, esp, ebp, ebx, esi, edi and 11 stack words equal): left alone
   (`threadsLeft`). Running now: context written back; if it was waiting at the snapshot, eip is set to the start of the stub,
   so it calls the same wait again (`threadsRestarted`). In a Sleep of at most 1 s now: context written, it takes effect when
-  the Sleep returns (`threadsSetLate`). Toy: `waits` (all three; the restarted waiter is signalled afterwards and wakes).
+  the Sleep returns (`threadsSetLate`), only when the snapshot context was at a system call stub (§49.6, full-queue run 11).
+  Toy: `waits` (all three; the restarted waiter is signalled afterwards and wakes).
 - Refused: a thread now in any other call (toy: a second infinite wait, "at the snapshot it was"); a thread at another
   user-callback depth than at the snapshot, read from WOW64 TLS slot 5 of the 64-bit TEB (toy: window thread inside a
   SendNotifyMessage callback) [slot meaning inferred from WOW64, behaviour verified on the toy].
@@ -2172,6 +2173,535 @@ Root cause pass on the c13 `sv-smoke-c1205c` FAIL (§42, last bullet). Static an
   budget 0 a rewind after a new snapshot refuses on the carried growth alone. Full toy selftest PASS (0 FAIL, run alone; a run next to selftest-all failed one `files` check and `rewind-smoke.ts` both times they shared the machine, each passes alone); `node tools/selftest-all.ts` 447 PASS + `rewind-smoke.ts` PASS alone. Exe sha256 `50f1fdbfeda2e7f1d6074842005ba76c0879708426dd066fb57b8363f4e02907` (worktree build 14:31 PHT, git-ignored output).
 - **Next in game:** a rewind start after a played job again; expect `gdiOther` > 0, no `did not add up` refusal, and the
   growth notes. A `fewer than at the snapshot` refusal there is a real loss of a snapshot object.
+
+## 48. Snapshot refused: a whole allocation freed during the copy (2026-12-06, branch `bugfix/rewind-freed-region-1206`, not run in game)
+
+- **Seen:** chain clouded-integ-1205d2, job `spawner-ol-s5-s6-1206`, snapshot, 12:43 UTC (`probe-out/rewind-refusals.jsonl`,
+  kind `tool-access`): `cannot read region 000000007B530000 (+1fa5000, protection 4): page 000000007B530000 error 299;
+  mapped allocation 000000007B530000 (allocation protection 4), the page now state 10000 protection 1: the map changed
+  beyond the allocation`. A writable mapped view of about 32 MB, committed at the map; at the re-query its first page is
+  `MEM_FREE`: the view was unmapped between the map and its read (`ERROR_PARTIAL_COPY`).
+- **Cause: inferred.** The target's threads are frozen from before the map to after the copy, so the unmap came from outside
+  the process's user-mode threads (a driver or another process holding the target's handle); which one is not known. §46
+  re-split pieces that changed inside the same allocation; a freed allocation has no allocation base any more, so it fell
+  through to the refusal.
+- **Fix** (`snapshot` copy loop): when a read fails and every page of the failing region's whole allocation (all its regions in
+  the walk, also those copied already) is now `MEM_FREE`, the snapshot takes the allocation as free space, as the walk does
+  for space that was free at the map: its regions leave `s.regs`, its view leaves `s.views`, its write-watch entry goes;
+  stat `allocsFreedDuringCopy`, one note per allocation. The hash is chained over the remaining copied regions, as before.
+  Anything else stays refused: a piece still committed (the read error is real), or reserved or committed under another
+  allocation (the space was taken again).
+- **Restore (existing code, checked):** the rewind's plan compares the snapshot's map with the map now. A view present now
+  and absent from the snapshot is unmapped (`pl.unmap`), a private allocation absent from the snapshot is freed
+  (`pl.freeAllocs`), so nothing at the freed place is kept or mapped back. The reverse, present at the snapshot and freed
+  later, was already handled: views are mapped again from the pinned section (`pl.remap`, `--recreate-views`) or refused,
+  private allocations reserved again (`pl.reserve`) and their content restored.
+- **Toy** (case `freed`, `build.cmd freed`): a two-region private allocation and a writable view of a pagefile section; a
+  selftest hook (`testBeforeRead`, called before each region's read) releases the private allocation after its first region
+  was copied and unmaps the view before its read. The snapshot succeeds with `allocsFreedDuringCopy` 2; memory is then made at
+  both places with a marker; the rewind frees both (`allocsFreed`), the markers are gone, and a second rewind of the same
+  snapshot maps nothing back. Full toy selftest PASS (17 cases). Exe sha256
+  `2c2e4086f71a9e33abcac56c503204b834fc29fd1570d374228b0e4d6f63c149` (worktree build, git-ignored output).
+- **Next in game:** the same snapshot step again. A pass with `allocsFreedDuringCopy` 1 and the note naming the view confirms
+  it; who unmaps a view in a frozen target stays open (I-686-1).
+- **Review and follow-up (2026-12-06, branch `work/rewind-multi-1206`):** the fix is right for an unmap from outside the target
+  [verified: code read and toy run]. Three gaps it left:
+  - `freeze` suspends the threads it finds and lists them again until none is new. Nothing listed them after the copy, so a
+    thread made after the freeze could run during the copy without being seen: a pool worker the kernel's worker factory
+    starts, or a remote thread. Such a thread is the one target thread that can free memory in the middle of the copy, and
+    what it writes may be half in the copy. **Added:** after the copy, the target's threads are listed again. A live
+    thread missing from the frozen set refuses with
+    `thread <tid> (start <address> in <module>) started after the freeze and ran during the copy` and adds the stat
+    `threadsStartedDuringCopy`. If the 12-06 unmap comes back with this refusal, the unmapping thread is named (I-686-1).
+    If it comes back as `allocsFreedDuringCopy` with no such thread, the unmap came from outside the process.
+  - "Reserved or committed under another allocation stays refused" holds only when the read fails. An allocation released
+    and made again at the same base and of the same kind goes down the §46 re-split path and is taken in, with the earlier
+    pieces copied before the change [verified: a probe of the reviewer]. Memory that reads again after the swap, such as a
+    committed view where a private block was, is not seen by the copy at all, because only a failed read asks the map
+    again [verified: toy, the first form of the test below passed the read]. Both need an actor outside the frozen
+    threads, which the new check now refuses when it is a thread of the target. Nothing was changed for an outside process.
+  - `regionsUnreadable` still counts a region of an allocation taken as freed, and `mb` still holds its bytes. These are
+    stats only; no gate reads them.
+  - Toy (case `freed`, more checks): the rewind after the snapshot frees exactly one private allocation and unmaps one view.
+    A reserved view mapped where the private block was, during the copy, refuses with `the map changed beyond the
+    allocation`. A thread made suspended after the freeze refuses with `started after the freeze` and
+    `threadsStartedDuringCopy` 1, and once it is gone the next snapshot passes. Full toy selftest PASS: 18 cases, 284
+    checks, 0 FAIL, run next to a loading game.
+
+## 49. Several snapshots at once (2026-12-06, branch `work/rewind-multi-1206`, tool and bridge server built, offline tests pass, game run queued)
+
+Rodney 12-06 (handoff, PR #983): today `queue.ts` holds one snapshot per rewind group and drops it when the next group starts.
+Wanted: (1) one snapshot per world, so a job on any world starts from a rewind and queue order stops mattering (about 1 h per
+queue); (2) several points per world (after the load, after setup, before page-in), to rerun only a failing job's tail; (3)
+splitting a job to find where a problem starts.
+
+### 49.1 What holds a snapshot today [verified, source]
+
+Three places hold state, and each holds one snapshot:
+
+- **The tool** (`rewind-spike.cpp`): `Sess::s`, one `Snap`; `snapshot` frees the old one first (`freeSnap`).
+- **The bridge server** (Apex `native/remix-bridge/patches/0015-bridge-rewind-mode.patch`, `server/rewind_mode.h`): one global
+  `gSnapshot`. It holds copies of the nine id maps, the set of live objects, deferred destroys (tombstones), contents saved before
+  the first write after the snapshot, copies of every render target and depth surface, device state blocks, query results and the
+  data ring positions. Op 1 replaces it; op 4 drops it. The cooperation block (`util/util_rewind.h` `Coop`, version 1) has no
+  field to name a snapshot. Apex 4.3.9 has the same patch.
+- **`queue.ts`**: `sess.rw`, one `rewind-spike serve` per game; `rwDrop` quits it at a group change and `reloadGame`.
+
+So a rewind to an older snapshot needs all three changed. The tool alone cannot do it: the game's memory would go back while the
+server's D3D9 objects stay at the newer state.
+
+### 49.2 Tool: snapshots under ids (built)
+
+- `serve` commands take an optional id: `snapshot <id>`, `rewind <id>`, `plan <id>`, `ticks <n> <id>`, plus `drop <id>` and `list`.
+  No id = `0`, the single snapshot of before, so today's callers are unchanged.
+- `Sess::s` is the snapshot the last op used (`cur`); the others wait on `Sess::shelf`. A rewind compares memory, handles and
+  threads with the snapshot it goes to, so any held snapshot can come next. What one of them needs and is gone since (a thread, a
+  handle of a kind that cannot be reopened, a window) refuses as for a single snapshot.
+- **Bridge slots.** Bits 8-15 of the op carry a server slot (1-254; id `0` is slot 0). The tool sends slots only to a bridge
+  client whose block says version 2. With a version 1 client (Apex up to 4.3.9) the server keeps one state, so a new snapshot
+  drops every other held one first (`dropped` in the result). The tool reads the block itself for this, because `park` finds the
+  block only at the first op.
+- **Budget.** `--keep-mb <n>`: before a snapshot, the least recently used held ones are dropped while the held stores plus the new
+  one (estimated as the largest held) would pass n MB. `--min-avail-mb <n>` does the same while less than n MB of physical memory
+  is free. A snapshot store is a delete-on-close temp file mapped into the tool, so it costs disk and page cache, not commit.
+- **Pool minimums** (§25): a dropped snapshot's worker factory minimums stay held while another snapshot is held, because its
+  workers may be the ones a later rewind needs. They are put back, oldest record last, when the session ends.
+- **Kept threads.** A thread made after the snapshot a rewind goes to, and held by another snapshot, is not ended (the
+  `--reap-workers` way of §16.3). A thread cannot be made again (§32), so ending it refuses the other snapshot's rewind for good
+  (run 3, 49.6). An idle or waiting thread that owns no mutex stays suspended with one more suspension of the tool (`Sess::stash`).
+  The rewind does not free its stacks and does not decommit its TEB block: the 4 pages from its TEB, shared with the other TEBs in
+  one allocation, where the kernel refuses a decommit even of reserved pages (error 87, toy). `verify` compares the map with those
+  pages shown as reserved, as at the snapshot, and counts the kept threads apart. A rewind to a snapshot that has the thread takes
+  the suspension back with the suspend-count step and the thaw lets it run (`threadsBack`). A snapshot taken while a thread is kept
+  leaves it and its memory out (`threadsKeptOut`). When no held snapshot has it any more, the next rewind ends it as before, and the
+  session's end ends the ones still kept. Stats `threadsKept`, `threadsBack`, `threadsKeptOut`.
+  - **Its TLS vectors are cleared** (TEB32 +0x2C and TEB64 +0x58 set to 0) at every rewind that keeps it. They are heap blocks of
+    the state it leaves. When a DLL with static TLS loads, the kernel swaps every thread's vector (`ProcessTlsInformation`), and
+    ntdll frees the old ones (`LdrpHandleTlsData`), so a kept thread's vector would be freed in a heap that never had it (run 4,
+    49.6). A thread with no vector is skipped. The rewind to a snapshot that has the thread restores its TEB from that copy.
+    Other per-thread heap blocks (FLS data, the activation context stack) are reached only from the thread itself or from lists in
+    the restored memory, which do not name it [inferred].
+  - **Its wait handles.** A kept thread usually waits on a handle made after the snapshot the rewind goes to, and that rewind
+    closes it. The thread still waits on the object, because a kernel wait holds it. At the rewind that keeps it, the tool keeps a
+    duplicate of each object it waits on (`Sess::keptWaits`). The rewind that brings it back leaves it in its wait only when
+    that snapshot's handle is put back and is the same object (`keptWaitsBack`); otherwise it refuses as before.
+- **Kept views.** The same holds for a view mapped after the snapshot a rewind goes to and held by another snapshot (same base,
+  size, type and file). Unmapped, it often has no section handle left for the rewind to that snapshot (run 6). The rewind
+  leaves it mapped when the snapshot it goes to has nothing in that range (`viewsKept`). The restored memory does not know it,
+  so `verify` leaves it out of the map compare, as a kept thread's stack. A view no held snapshot has any more is unmapped at the
+  next rewind, as before. A snapshot taken meanwhile includes it.
+- **EA's working folder (`--game-folder`).** A world load empties `CurrentGame.sims3` and fills it with the loaded save's files
+  (two-world run 3). The game holds its world files open, and the tool keeps them by name (§43), so the rewind to the other world
+  found its `ExportDB.package` gone and refused. With the switch, each snapshot keeps the folder's files (the one a file
+  handle of the game is in; plain files only, 64 MB each at most, about 31 MB for BP). A file the game holds without read
+  sharing is read through a duplicate of the game's handle, and its position is put back. A rewind makes the folder equal to the
+  snapshot's copy: it deletes files the snapshot did not have and writes the ones that differ. This happens after the later
+  handles are closed and before the files kept by name are reopened. The plan accepts a world file gone from the folder when the
+  snapshot has a copy. It refuses when a later view maps a file there, because the folder is put back before views are
+  unmapped. Off by default; `rewind-multi.ts` passes it (`Io.flags`).
+  The plan decides which files differ and how each goes back, on the frozen target, so the apply cannot fail half way (two-world
+  run 6). A file the game still holds through a handle it had at the snapshot goes back through a duplicate of that handle
+  (`gameFilesWrittenVia`): that handle's share mode may refuse any new open. A read-only handle refuses unless a writer can open
+  the file by name now. A view of the snapshot that stays mapped on a changed file also refuses. Other files are written by
+  name once the later handles are closed, retried for a second against another process's short open. Reads and writes through
+  the game's handle run on a worker with a 2 s limit, cancelled after it (`CancelSynchronousIo`): a frozen game thread may sit
+  in a synchronous I/O on that file object and hold its lock. The snapshot reads such a file the same way.
+- **What stays must not sit where the snapshot goes back.** Kept thread memory, views left mapped and memory not freed stay
+  through the apply. The plan now refuses when one of them overlaps an allocation or view of the snapshot that goes back. It
+  names the occupant: a kept thread (drop the snapshot that holds it), a view or module with its file, or an allocation. Before,
+  the reserve failed after the first change and the target ended (two-world run 4). A kept thread's allocation at a base the
+  snapshot also has counts as an overlap even with the same extent: the thread was made after the snapshot, so it is another
+  allocation. A reaped thread's stack at such a base is freed with the thread (the kernel frees it before the thread ends), so
+  the snapshot's allocation is reserved again there. Before, the plan took it for the snapshot's own, and the commit failed
+  after the reap.
+- **Released stacks.** A kept thread's 64-bit or 32-bit stack in such a place is released instead of refused (`stacksReleased`;
+  two-world run 5: both stacks of 4 kept threads where BP's memory goes back). The snapshot that holds the thread has the
+  stacks' bytes and puts them back at the rewind to it, as for any kept thread. The thread stays suspended in its wait
+  meanwhile, so nothing runs on them. The plans in between must not read the thread from the target: its WOW64 context sits
+  on the 64-bit stack, and its wait inputs (handle array, timeout) on the 32-bit one. So the tool keeps the thread state and the
+  stacks' committed bytes from the release (`Sess::released`); `classify` returns that state, and `sameWait` / `shortSleep`
+  read the inputs from those bytes. The TEB's `DeallocationStack` of a released stack is zeroed, so a thread end cannot free
+  the range, which then holds the restored state's memory. The TEB comes back from the holding snapshot. A TEB in the way
+  still refuses.
+- Results carry `held`, `heldMB`, `slot`, `dropped` and `bridgeSlotsDropped`; `list` gives one note per snapshot (slot, MB, threads,
+  handles, last use).
+- **Toy proof** (`build.cmd multi`, PASS): snapshots a and b of one run, then rewinds to a, b and a again, each hash-equal and
+  each parked at its own tick + 1000; `list`; `drop a` then `rewind a` refused, `rewind b` fine. A version 1 bridge client: the
+  second snapshot drops the first. A version 2 client: slots 1 and 2 go out as ops `0x101` and `0x201`, the plan of a rewind to a
+  as `0x103`, `drop b` as `0x204`, and slot 2 is reused. Budget: three held, then a 1 MB limit drops all three in least recently
+  used order before the fourth. Kept threads: snapshot a, a new thread, snapshot b; the rewind to a keeps it (`threadsKept` 1, no
+  reap), snapshot c leaves it out, the rewinds to b (`threadsBack` 1), c (kept again) and b pass, each hash-equal and advancing;
+  after `drop b` the rewind to a ends it (`workersReaped` 1). The toy has static TLS (as the game): the kept thread's vector
+  reads 0 after the rewind to a and b's value after the rewind to b, and a DLL with static TLS (`rewind-tls.dll`, `C_LOAD_TLS`)
+  loads while it is kept. Without the clear the toy did not crash: the old vector's block is free in the toy's quiet heap and
+  the free went unnoticed. So the toy checks the clear, and the game dump (run 4) shows the crash. Kept waits: a thread made
+  between a and b waits on its own event (`C_THREAD_WAIT_NEW`); the rewind to a keeps it, and the rewind to b leaves it in its
+  wait (`keptWaitsBack` 1, `threadsBack` 1, hash-equal, advancing). Without the check the rewind to b refuses as in run 5.
+  Kept views: two views made between a and b (`C_MAPNEW`, one with no section handle). The rewind to a keeps both (`viewsKept` 2),
+  the rewind to b finds them, and after `drop b` the rewind to a unmaps them (`viewsKept` 0). Without the keep, the rewind to b
+  refuses as in run 6. EA's folder: a toy file in its own `CurrentGame.sims3`, held open sharing READ only (`C_GAME_OPEN`).
+  Snapshot a, then a "world load" (`C_GAME_SWAP`: closes it, deletes it, makes and holds `b.package`), then snapshot b. The
+  rewinds to a (from the shelf) and to b each delete the other file and write their own (`gameFilesDeleted` 1,
+  `gameFilesWritten` 1, `filesReopened` 1). Each is advancing, and the toy reads its state's word through the handle. Without
+  the switch, the rewind to a refuses with the game's error (status c0000034). Overlap: a 64 MB reservation in a, freed, then a
+  waiting thread whose stack takes its place (`C_HOLE`, `C_HOLE_THREAD`; 32 MB and 64 MB stacks), snapshot b. The rewind to a
+  refuses and names the thread. After `drop b` the rewind to a reaps the thread and reserves the 64 MB again. Without the check,
+  the toy fails as the game did: `cannot reserve ... again: error 487` (32 MB) and `commit ... error 487` (64 MB), toy ended.
+  With released stacks the thread waits on its own handle array with a timeout on its stack (`waitArr`). The rewinds to a, b
+  and a pass, each verified and advancing: a releases 1 stack (64 MB case: the 64-bit one) or 2 (32 MB case) with a's
+  reservation back, and b brings the thread back (`threadsBack` 1, `keptWaitsBack` 2). After `drop b` the rewind to a reaps
+  it, and a's reservation stays. Controls: plans reading the target instead of the saved state refuse the rewind to b
+  (`return address 7574117f->0 arg1 2->0 ...`), and so do plans reading the inputs from the target (`timeout value handle
+  array`). Without the `DeallocationStack` zero the toy still passes: a thread end did not free the old range here, so that
+  zero is a guard, not proven needed. Held file: `c.package` held read-write, shared READ only, across snapshot a, then
+  rewritten through that handle (`C_GAME_HOLDW`, `C_GAME_WRITEW`). The rewind to a writes it back through the toy's handle
+  (`gameFilesWrittenVia` 1), and the toy reads a's word; a second rewind writes nothing. Writing it by name instead ends the
+  toy as run 6 ended the game: `game folder: cannot write c.package (error 32)`.
+
+### 49.3 Bridge server: one state per slot (built: Apex patch 0017, offline tests pass)
+
+The server has to hold N states at once and keep each exact while the game writes objects that several states share. Plan for
+`rewind_mode.h`:
+
+- **Slots.** `gSnapshot` becomes `std::map<uint32_t, Snapshot>`. Op decoding: `op & 0xFF` is the Op, `op >> 8` the slot. The client
+  publishes `Coop::version = 2` only when its server has slots (one build, both sides), so the tool never sends slot bits to an
+  older server.
+- **Shared objects.** A destroy is deferred while any slot holds the object (the tombstone holds one reference). A slot drop or
+  give-up destroys the tombstones no other slot holds.
+- **Contents.** Each content write bumps a per-object version (`gVersion[obj] = ++gClock`); each slot records the versions at its
+  snapshot. Before a write, every slot whose recorded version equals the current one and which has no saved copy yet saves the
+  contents. A rewind to slot k puts back k's copy wherever the version differs, saving for the other slots first in the same way
+  (a write-back is a write), then sets the version to k's. Equal versions mean equal contents, so two slots can share an
+  unchanged object without copies.
+- **Render targets and depth surfaces** are copied per slot at its snapshot, as today. Video memory grows with each slot: one BP
+  snapshot kept about 448 MB of surfaces (§12.4, first in-game snapshot).
+- **Per slot:** id maps, the live set, device states, gamma, query results, data ring positions.
+- **For all slots at once:** the Discard depth watch (a draw that reads undefined depth gives every slot up: the rule is about the
+  game, not one state), the `UpdateTexture` sources (marked dirty after any rewind: a superset only costs copies), the cursor
+  count.
+- **Tests** (`test_rewind_server.cpp`): two slots over one buffer written between them, rewinds in both orders; a destroy between
+  the slots; a drop of the older slot with the newer one held; a write-back that has to save for another slot first.
+
+Built as Apex patch `native/remix-bridge/patches/0017-bridge-rewind-slots.patch` (local Apex branch
+`feature/bridge-rewind-slots`, on Apex 4.3.9; the bridge source is equal from 4.3.6 to 4.3.9 [verified: git diff]).
+How it differs from the plan above [verified, source]:
+
+- `gSnapshot` stays the state of the slot the last Op named (`gSlot`); the other held slots wait in `gShelf`
+  (`std::map<uint32_t, Snapshot>`). The hooks run once per held slot by swapping each one into `gSnapshot`, so the
+  per-slot code is the 0015 code unchanged (`keepBufferIn`, `keepSurfaceIn`, `keepSettingsIn`, `noteIssueIn`).
+- Tombstones moved out of `Snapshot` into `gTombstones`: a destroy is deferred while any held slot was alive with the
+  object, and `collect()` destroys the ones no slot holds after each drop, refusal or new snapshot. A rewind's
+  `dropNew` keeps (as a tombstone, with its versions) an object made after its slot's snapshot that another slot holds.
+- Versions: `gVersion` / `gSettingsVersion` per object, bumped after each kept write; each slot records them at its
+  snapshot. Before a rewind (`prepare()`, reads only) the shelved slots save the contents the write-backs will change;
+  `apply()` then writes back only where the version differs and sets it to the slot's. Render target and depth copies
+  (`Kind::Target`) are always put back, as in 0015.
+- A refusal while a snapshot is taken (`gTaking`: a multisampled target, a copy that failed, a state block) gives only
+  that slot up; the current slot becomes another held one. Every later refusal (a game write the slots cannot follow)
+  gives every slot up, as one 0015 snapshot was.
+- Memory guard (Rodney's "drop the oldest"): `rewindMaxKeptMB` counts all slots and the shared tombstones. Past it the
+  shelved slot an Op named longest ago (`Snapshot::lastUse`) is let go and the limit checked again; every slot is given
+  up only when the current one alone is past it. Inside a loop over the slots (a swapped slot in `gSnapshot`) no slot
+  may go, so the check waits for the loop's end (`gOverLimit`, `applyLimit`). This matters for one slot per world: a
+  world load destroys the old world's objects, and they stay alive as tombstones while a slot of that world is held
+  [inferred]. The tool learns of a slot the server let go at its next rewind to it: the plan (op 3) is refused before
+  anything changes (code 2), and the queue starts that job fresh.
+- Data queue positions per slot in `finishRewind` (`main.cpp`); the client compares `opOf(op)` and drops a refused
+  snapshot's own slot; `Coop::version = 2`.
+- Tests: `test_rewind_server` `testSlots` (25 checks: two slots over a buffer written between and after them, a
+  buffer destroyed and one made between them, rewinds a, b, a, b, a write-back that saves for the other slot first, a
+  buffer nobody wrote copied by no slot, a plan for a shelved slot, drops of the current and a shelved slot, a refused
+  snapshot that leaves the other slot held, a later refusal that gives every slot up, no device reference left);
+  `test_rewind_device` sends slot Ops through the built pair (0x101, 0x201, 0x103, 0x203, 0x204, then 0x203 refused).
+  `test-rewind.cmd`: 168 checks pass on the system d3d9.dll; `test_rewind_server` on the game's DXVK
+  (`BinRewind\.trex\d3d9vk_x64.dll`): 124 pass; `test-rewind.cmd` 174 with the memory guard tests [verified: run 12-06].
+  The stock 4.3.9 pair passed 133 before the patch.
+
+### 49.4 Queue (built 12-07 for goal 1; queue `rewind-queue-multi-1207` PASS)
+
+Queue key `rewindMulti: true` (default off; needs a slot bridge pair, Apex patch 0017):
+
+- **Runs instead of groups** (`queue-rewind.ts` `rewindRuns`): eligible jobs in a row whose game starts differ only by world
+  (`procKey` = the start key with save, launch and menu prefix taken out) form one run when some start key comes again in it.
+  One game process and one `rewind-spike serve` run it.
+- **One snapshot per start key** (`sess.held`, tool ids `s1`, `s2`, ...): taken after a key's first start when a later job of
+  the run has the same key. A job whose key is held rewinds to it; any other job loads its world in this process
+  (`cycle.ts --switch`: main menu, EA's settle, then `load_save`, or for a save "menu" job its clearUserDirs and menu prefix).
+  `row.start` = `world switch (N ms)`. A refused rewind switches as well; a failed one closes the game and loads fresh.
+- **Memory:** the tool runs with `--min-avail-mb 4096 --game-folder` (each snapshot keeps EA's CurrentGame.sims3, §49.2) and drops the least recently used snapshot first; a rewind to a dropped
+  id is refused and the job switches. The bridge's own limit (`rewindMaxKeptMB`) gives a slot up on its side; the tool then
+  refuses at the bridge op, before the game process changes (§49.6).
+- **Kept per snapshot:** switch values after its load (the post-rewind check), the ts3native.log offset (each job's log copy =
+  the process log up to that snapshot + its own lines), its load number, a clearUserDirs copy under `rewind-user/<id>`.
+- **Not the same as a fresh load:** a switched world is the second load of its process (heap, caches and script statics of
+  the world before). Compare switched or rewound-to-switched jobs with each other, not with fresh loads.
+- **Game run 12-07 09:49-10:10, `rewind-queue-multi-1207` (BinRewindSlots): 4 of 4 PASS.** bp-multi-1 fresh launch (346 s to live,
+  script cache rebuilt) + snapshot s1 (13.2 s); sv-multi-1 world switch (out of the world 5 s, Sunset Valley loaded 20 s, live 31 s
+  after the switch began) + snapshot s2 (22.5 s); bp-multi-2 rewind to s1 across the world (4.0 s, back in Baseline-BP-Spring,
+  household Angelista); sv-multi-2 rewind to s2 (4.6 s). Job times 9.5, 4.2, 3.2 and 3.6 min.
+- **ts3native.log copy after a world switch** (fixed 12-07): the copy was the whole process log up to the switch, so a switched
+  job's `logRequire` could match another job's lines (sv-multi-1's copy was 730 KB against 417 KB for bp-multi-1). It now
+  leaves out the earlier worlds' windows: start-up part + the switch's own load (and prefix) + the job's lines (`logCut`, kept
+  per snapshot). After a save start the first world's load stays in (the launch does not split start-up from load). The
+  four verdicts above stand: their required lines are start-up lines (log lines 1, 7, 8).
+- Each rewind logs the snapshot's age (`row.rwAgeMin`, the start line): the clock jump and the timers due at a rewind grow
+  with it (§33.3), and held snapshots get old in a long run.
+- Old design notes:
+- `--keep-mb` from free disk and RAM (Rodney: about 12-15 snapshots of 0.6-1.4 GB fit in 24 GB); the bridge's kept bytes are a
+  second limit (`rewindMaxKeptMB`, 4096 on the player baseline) that the server applies per run.
+- Grouping can then sort by world without making groups adjacent: `groupBySave` stops mattering for rewinds.
+- (2) and (3) need ids per point: `snapshot <key>#load`, `#setup`, `#pagein`. A failing job's rerun names the last point it passed.
+
+### 49.5 Open, in the order they can fail [inferred unless marked]
+
+1. **World switch in one process.** One snapshot per world means the tool's process went A → menu → B, and a rewind to A from B
+   undoes B's load. The tool compares threads and handles with A's snapshot. Threads made or ended by the load of B, and handles of
+   kinds the tool keeps only by pin, decide whether that refuses. §42-§43 already rewind across a world load (the c13 pair: load
+   after the snapshot, then rewind). A to B to A is not run.
+2. **Video memory.** A slot holds every object alive at its snapshot. With one slot per world, all worlds' textures stay alive at
+   once on the server. Whether DXVK-Remix keeps up with 12 worlds' textures is the first number to measure: `bridgeSavedKB` and
+   `bridgeKept` per slot, and the server's memory use after 2 and 3 world slots.
+3. **Apex.** The server change goes to our Apex fork and then upstream. Until Apex ships it, the player baseline's pair keeps one
+   state and the tool drops other snapshots at each new one, which is today's behaviour.
+4. **A ts3fixes build** invalidates every snapshot (Mono does not unload an assembly). That is unchanged: this speeds up a queue on
+   one build.
+5. **Kept threads (49.2).** A suspended thread leaves its kernel wait, so it takes no event, semaphore or completion packet
+   meant for the threads of the restored state. But kernel objects are not rewound: a thread-pool worker factory still counts a
+   kept worker, so with many kept workers a pool of the restored state may start fewer new ones. Not seen on the toy; the game
+   run shows whether Apex or the game pools stall.
+
+### 49.6 Game runs
+
+- `tools/harness/rewind-multi.ts` (run.script job): snapshot a after the load, 90 s of play, snapshot b, then rewinds to
+  a, b and a, 90 s of play before each, every op through `queue-rewind.ts rewindSession` (now with an id: `snapshot(id)`,
+  `rewind(id)`, `list()`). PASS: every rewind verified (memory hash equal), the sim clock after each rewind within 10 min
+  of the clock after its snapshot, the points at least 20 min apart, the game answers after. `--self-check` covers the
+  verdict (`judge`).
+- Queue `tools/harness/queues/rewind-multi-1206.json` on Bin copy `BinRewindSlots` = `BinRewind` (apex-rewind state)
+  with the 0017 pair (`d3d9.dll` 04179c8c3fcb, `.trex/NvRemixBridge.exe` 39cd0cebf9d7, memory guard included),
+  `rewindMaxKeptMB = 4096` in both `bridge.conf` (two BP slots copy about 2 x 448 MB of render targets, §12.4), and without
+  `RandomizedLoadingScreens.asi` (not a Bin-state module: the queue refuses to start with it); build of
+  farstack-pr-1206 (current main + far stack, has the [Rewind] Park / Offline / PoolPark code).
+- **Run 1 (13:42 UTC, FAIL, harness):** snapshots a and b both passed (bridge slots 1 and 2, 1.9 GB each in the tool,
+  `bridgeSavedKB` 734710 then 1470488: the second slot's copy). The queue hands the world over paused, so both fell on
+  sim minute 20873.4 and the judge failed b as too close. The paused game also gave `[RouteAsync]` 0 jobs. A WishVariety
+  status file (`===== WishVariety status =====`, a player mod's report written as `ScriptError_*.xml`) counted as a new
+  script error. Fixed: the script sets normal speed first, and `known-script-errors.ts` names such files
+  `wishvariety-report` (an exception or stack frame in the file is still judged as one).
+- **Run 2 (13:55 UTC, FAIL, tool):** snapshot a (14.1 s) and b (13.3 s, 72 sim minutes later) passed, with no
+  `threadsStartedDuringCopy`. The rewind to a refused before any change (code 2):
+  `a writable view shared with another process changed since the snapshot and is not put back: 4C920000 (+9000, ...;
+  held by TS3W.exe (the target) x1, audiodg.exe pid 3596 x1)`. The bridge plan had passed (`bridgeRevive` 460,
+  `bridgeRefused` 0). This is the audio engine's buffer, which §23 lets move under `--allow-audio`. But `sectionOwners`
+  classed a view as audio only when audiodg was a holder the tool **cannot open**. On this PC the tool opens audiodg,
+  so the buffer was a plain foreign view, and any sound after the snapshot refused the rewind. The toy hid it: its audio
+  check skipped with "holder not named" while its own note named `audiodg.exe pid 3596`. [verified: selftest log]
+  Fixed: a view is audio when every holder but the target is audiodg.exe, opened or only named, and no holder is unnamed.
+  The toy now fails when a note names audiodg and the view is not audio. Toy `refusals`: the audio path runs
+  (`viewsAudioMoved` 1). Full selftest PASS, 18 cases, 289 checks, no skip.
+- **Run 3 (14:07 UTC, FAIL, tool):** snapshot a (14.3 s, 141 threads) and b (13.7 s, 72 sim minutes later, 146 threads) passed.
+  The rewind to a passed in 4.3 s: code 0, the sim clock back to exactly a's (20874.3), bridge slot 1 brought back
+  (`bridgeRevive` 446) while slot 2 stayed held. This is the first rewind in the game with two snapshots held. It ended 5
+  ApexRadiance workers (start `apexradiance.asi+a81e0`) made between a and b. The rewind to b then refused before any change
+  (code 2): `thread 20356 (start apexradiance.asi+a81e0) exited after the snapshot`, 5 times. Snapshot b needs those threads,
+  and a thread cannot be made again (§32). Two worlds hit the same problem with every thread one load makes. Fixed: kept threads
+  (49.2).
+- **Two-world job, runs 1 (14:20 UTC) and 2 (15:35 UTC, after run 7's job 1), FAIL, harness:** snapshot a passed (23.4 s, 14.0
+  s). Then `main_menu`, and the script waited 300 s for the menu. Run 2 logged the last answer, `in_world` false, no modal, not
+  shutting down, `load_file` still `Baseline-BP-Spring.sims3`, and dumped the game: main thread in `Sleep(10)` from TS3W
+  (idle), no lock waits in 149 threads. The game was at the menu. The script used load-split's `atMenu`, which wants an empty
+  `load_file`. That holds only at a first launch: the agent keeps `load_file` after a world quit. The end check then said "game
+  does not answer" because it required `in_world`. Fixed: out of the world and not shutting down, then `untilMenuSettled`
+  (EA's `IsWorldShuttingDown` and `HasPendingState`, as `repro.ts` before a load). The end check now separates "answers" from
+  "in a world".
+- **Two-world job, run 3 (15:51 UTC, FAIL, refused, tool):** snapshot a in BP (14.3 s), the world switch to SV in the same
+  process (fixed menu wait), snapshot b (13.5 s). The rewind to a refused before any change (2.1 s): `handle 17f4 (File
+  ...\CurrentGame.sims3\Bridgeport_0x09ffe3d7ExportDB.package) was closed or replaced after the snapshot and would not come
+  back as the snapshot's object: cannot be reopened by name (status c0000034)`. EA's folder then held only SV's files. Fixed:
+  `--game-folder` (49.2). This was the only reason: the plan passed every thread (5 kept), view and handle check.
+- **Two-world job, run 4 (16:07 UTC, CRASH, tool):** snapshot a with the folder kept (`gameFiles` 5, 34 MB), the switch, snapshot
+  b. The rewind to a restored the folder (`gameFilesDeleted` 2, `gameFilesWritten` 5, `filesReopened` 5), then failed after
+  changes: `cannot reserve 68120000 (+aa000) again: error 487`, and the tool ended the game. Something kept through the apply sat
+  where BP's allocation goes back: 5 threads were kept and no view (`viewsKept` absent). The plan now refuses this case and names
+  the occupant (49.2).
+- **Two-world job, run 5 (16:29 UTC, FAIL, refused, tool):** the same steps; the rewind to a refused before any change, the game
+  answering. 7 reasons, all kept threads' stacks: both stacks of threads 17244, 4764, 1340 and 20768 (regions +35000 and
+  +3c000, 256 KB allocations) inside BP allocations that go back. No TEB. Fixed: released stacks (49.2).
+- **Two-world job, run 6 (16:47 UTC, CRASH, tool):** the same steps. The rewind to a released the stacks, deleted 2 files and
+  wrote 4 of EA's folder, then `game folder: cannot write TravelDB.package (error 32)`, and the tool ended the game. Something
+  still held TravelDB without write sharing after the later handles were closed: a game handle from before snapshot a, most
+  likely (no pins: all 212 disk files kept by name). Fixed: the folder plan (49.2). `stacksReleased` read 16 for 10 stacks: the
+  plan runs again under the bridge (reset now, as `keptWaitsBack`).
+- **Two-world job, run 7 (17:04 UTC, rewind across worlds PASS, then FAIL, harness):** snapshot a in BP (14.0 s), the switch,
+  snapshot b in SV (13.2 s), then the rewind to a passed in 4.2 s: SV 20892.6 -> BP 20873.7, memory hash equal, the probe back.
+  It released 6 stacks, kept 5 threads and 2 views (the first game run with kept views), reaped 1 worker, and put EA's folder
+  back by name (2 deleted, 5 written, 5 reopened). TravelDB was not held this time. So run 6's holder came and went: a game
+  handle, or another process (Windows Search ran during the job). The 1 s retry covers a short open. Then the queue's mode
+  watcher stopped the job: `unrequested mode exit: household Keaton -> Angelista`. A rewind is no ts3agent command, so the probe's
+  `state_cmd_ago_s` did not excuse it. Fixed: the probe takes `statenote?cmd=rewind`, and `rewindSession` sends it just before
+  each rewind, so the watcher counts the change as requested for its 180 s window.
+- **Two-world job, run 8 (21:36 UTC, PASS, 13.6 min):** BP and SV in one process, rewinds across worlds both ways.
+
+  | Step | Code | ms | Sim clock (snapshot) | Notes |
+  |---|---|---|---|---|
+  | snapshot a (BP) | 0 | 14019 | 20873.4 -> 20874.0 | 141 threads |
+  | snapshot b (SV) | 0 | 13366 | 20820.3 -> 20820.5 | after `main_menu` and the SV load; 146 threads |
+  | rewind a | 0 | 3880 | SV 20892.5 -> BP 20874.1 (20874.0) | 5 threads kept, their overlapping stacks released; EA's folder back (2 deleted, 5 written) |
+  | rewind b | 0 | 3641 | BP 20946.4 -> SV 20820.5 (20820.5) | 5 threads back with their waits, 7 workers reaped |
+  | rewind a | 0 | 3623 | SV 20892.5 -> BP 20874.0 (20874.0) | kept and released again, 1 worker reaped |
+
+  Every rewind was verified by the tool (memory hash equal), the probe re-attached after each, and the game answered at the
+  end. The bridge kept 2.1-2.3 GB for both slots. The plan counts in the rows are doubled (`stacksReleased` 12, `keptWaitsBack`
+  10 for 5 threads): both passes under the bridge counted (fixed, see run 7 of the one-world job). The toy's 32 MB case now runs
+  under a bridge client. Without the fix it reads `keptWaitsBack` 4 for 2 waited handles.
+- **Two-world job, run 9 (21:55 UTC, PASS, 13.5 min, the count fix in):** the same sequence, every rewind code 0 and on the
+  snapshot's clock (rewind a 4013 ms, b 3667 ms, a 3700 ms). Counts once now: `keptWaitsBack` 5 for 5 threads back. No kept
+  stack overlapped the snapshot's memory this time, so none was released; run 8 released 6 per rewind a. The layout decides.
+- **One-world job, run 8 (22:10 UTC, PASS, 13.1 min, the count fix in):** rewinds a, b, a code 0 in 3.8-3.9 s, `keptWaitsBack` 5
+  for 5 threads.
+- **Two-world job, run 10 (22:24 UTC, CRASH, tool):** the same queue's second job. Snapshots a and b fine, then rewind a ended the
+  game at the verify: `region map differs: snapshot 32610000 +40000 ... alloc 32610000/4, now ... alloc 32610000/40`. A 256 KB
+  private block was freed after the snapshot and made again at the same base and size, now with PAGE_EXECUTE_READWRITE (a JIT
+  block, likely). The plan knew allocations by base and extent only, so it took the new block for the snapshot's and copied into
+  it. The allocation protection cannot change without a free, so the verify failed after the changes. Fixed: the plan compares
+  the allocation protection too, and frees and reserves a block that differs. Toy proof: `C_HOLE_RWX` makes the toy's 64 MB block
+  again as PAGE_EXECUTE_READWRITE. Without the fix it fails with the game's message (`alloc .../4, now .../40`, target ended).
+- **Two-world job, run 11 (22:38 UTC, rewinds PASS, job FAIL on a script error):** the fix in. Rewinds a, b, a code 0 in 4.0-4.3 s,
+  `stacksReleased` 6 at each rewind to a, counted once. Snapshot a took 24.2 s, against 14 s before. The job failed on one EA
+  script error at the world switch's main_menu quit, after snapshot a and before any rewind: `NotSupportedException: Attempting
+  to yield in a non-yielding context!` in `Lot:Simulate` of the WorldLot (IsValid False), written twice by ErrorTrap. This is
+  the world-quit teardown race of the known `ea-worldquit-*` entries, now known as `ea-worldquit-lot-simulate-yield`.
+- **Two-world job, run 12 (22:53 UTC, PASS, 13.6 min):** every fix in, rewinds a, b, a code 0, no new script error.
+- **One-world job, run 9 (23:07 UTC, FAIL, refused):** rewind a fine, then rewind b refused (code 2, nothing changed): `write-watch
+  pages at 72C2C000 have protection 104: they cannot be marked dirty`. The write-watch probe walked b's write-watch ranges in the
+  live process and found a guard page there (PAGE_READWRITE | PAGE_GUARD, a thread stack's, likely one made in a's timeline).
+  That memory is another allocation, which the plan frees before b's block is reserved again with write watch. Fixed: the probe
+  skips allocations the plan frees or the reap takes. The toy then showed a second gap: a block made again at the same base,
+  extent and protection without write watch was taken for the snapshot's block, so write watch would be lost. The plan now also
+  requires that a block of the snapshot's write-watch set still has it. Toy proof: `C_HOLE_WW` (1 MB with write watch), then
+  `C_HOLE_GUARD` (same extent) or `C_HOLE_GUARD2` (512 KB), a guard page first. Without the skip both refuse with the game's
+  message; without the write-watch check the same-extent case frees nothing and refuses.
+- **Full queue, run 10 (23:23 UTC):** one-world job PASS (13.1 min, the write-watch fix in). Two-world job CRASH: rewinds a fine,
+  rewind b verified by the tool (memory hash equal, 5 threads back, 1 thread set late), then TS3W crashed seconds later:
+  access violation reading 10 at TS3W+0x4957, in a 32-byte copy loop (`mov ebx,[edx+10h]`), eax 0, edx 0, ecx in ntdll, on
+  TS3W's time-critical thread (priority 15, start TS3W+0xB00170, 24 KB stack, buffers of 0x400: likely the audio mixer). The
+  stores at +0x4943..+0x4954 just before would have faulted with eax 0, so the thread came to +0x4957 with that context
+  rather than running into it. The first guess was the late set (a Sleep's return dropping eax, ecx and edx), but the toy
+  disproved it: a thread spinning on a pointer in edx at the snapshot, late-set from a Sleep, came back with edx intact.
+  Not explained yet. The tool now notes each late-set thread (tid, start, eip, esp, eax, edx), and the job rows keep the
+  tool's notes, so the next case shows which path the crashing thread took.
+- **Full queue, run 11 (00:01 UTC 12-07):** the one-world job crashed the same way at rewind b. The new note named the late
+  thread: `thread 11856 (start msvcr80 _threadstartex) late: eip 00ED5067 esp 4B2EFE48 eax 284d355d edx b7e3 (running)`,
+  the crash thread. It ran from the snapshot eip (just after an `rdtsc`) to `00ED507A mov eax,[ecx+eax*4+4]` and faulted:
+  esi was 00242000, its own TEB, where the code had set esi to 0 a few instructions before the snapshot point. Run 10's crash
+  had esi = its TEB too. So a late set from a running context lost esi: the Sleep's return path kept the live register. The
+  toy does not reproduce it (a thread holding known values in eax..edi, late-set from a running context and from a stub,
+  checks them all: every register came back). Fixed by the evidence: only a snapshot context at a system call stub goes late.
+  A thread running at the snapshot is retried until it is caught running, then set, and the verify reads its registers back.
+  Toy `C_REGCHK`: running at the snapshot and sleeping at the rewind now refuses (retries 3), while the stub case stays late
+  with every register intact. Open: why the game's return path drops esi; whether the stub case can too (no crash seen).
+- **Full queue, run 12 (00:17 UTC 12-07, the fix in):** one-world rewind a code 0 after 4 freeze attempts (a running thread
+  retried until caught running), the one late thread at a stub. Rewind b refused (code 2, game untouched): `thread 20160
+  (start msvcr80.dll+29e1) exited after the snapshot, called from sims3settingssetter.asi+4c68c, ts3w.exe+e27a9`. A TS3W
+  thread, made through the Sims3SettingsSetter hook, held by b and ended in a's replay before the rewind to b. The first such
+  exit in these jobs. A thread that has ended cannot come back, so the refusal stands. Why it ended in the replay and not in
+  the first timeline is not known: it may wait on wall-clock time.
+- **Full queue, run 13 (00:30 UTC 12-07): both jobs PASS** (13.2 and 13.5 min). 2-3 freeze attempts per rewind, every late
+  set at a stub.
+- **Full queue, run 14 (00:57 UTC 12-07): both jobs PASS** (13.1 and 13.7 min).
+- **Full queue, run 15 (01:25 UTC 12-07):** one-world PASS (13.2 min). Two-world rewind b refused (code 2, game untouched,
+  41 freeze attempts in 9.5 s): `thread 19740 is in NtWaitForSingleObject; at the snapshot it was running`. Not from the
+  late rule: a running snapshot context and a thread now blocked in a wait has always been retried. The first time in these
+  jobs; a thread that ran at the SV snapshot and stays blocked in Bridgeport. The refusal now names start, return site and
+  snapshot eip for such a thread too, so the next one names its owner. The toy esi now counts each pass (mirrored in
+  memory, so a live esi kept over the snapshot's would fail the check): with the old late rule, a running context late-set
+  from a Sleep still comes back whole (negative control, late 1, regBad 0). The game's lost esi stays unexplained.
+- **Full queue, run 16 (01:55 UTC 12-07): both jobs PASS** (13.2 and 13.6 min). Since the late fix: 5 full queues, no
+  crash, 3 full passes, 2 refusals (code 2, game untouched).
+- **Full queue, run 17 (02:22 UTC 12-07):** one-world rewind b refused again as in run 12: `thread 10116 (start
+  msvcr80.dll+29e1) exited after the snapshot, called from sims3settingssetter.asi+4c68c, ts3w.exe+e27a9, ts3w.exe+b19588`.
+  The frames: S3SS's WaitForSingleObject hook, `Semaphore_Wait 0x4E2760`, and `0xF19588` among the VideoManager functions
+  next to `str_RwmoviePlaybackRequestObject 0xF19440` (ts3w-1.67 symbol CSV): TS3W's movie decode thread, which ends with its
+  movie. Every refused round of the job has 6 threads more at b than at a and only 5 kept by the rewind to a (the Apex
+  workers); in the rounds where the sixth lived until the rewind to a (kept 6), the rewind to b passed. So it ended in the
+  90 s of play between b and the rewind to a, with no rewind involved, and nothing can bring it back (§32): the refusal is
+  right. Fixed on the snapshot side: `steady` also waits while a thread with a known short-lived return address in the top
+  4 pages of its 32-bit stack is alive (list `shortLived`: `ts3w.exe+b19588`). At the limit (60 s) with only such threads left,
+  the snapshot goes ahead with a note (a rewind before the movie ends still works), stat `shortLived`. Toy: `C_NAPPER`, a
+  thread found by `nap()`'s return address: waited out in 3.6 s, and a longer one gets the note; with the address never
+  matched (negative control) steady returns after 1 s. Open: whether the movie runs on while the game is paused for the
+  snapshot; if not, steady waits the full 60 s and notes it.
+- **Full queue, run 18 (02:42 UTC 12-07, steady fix in): both jobs PASS** (13.1 and 13.6 min). Every steady 10.0-10.2 s:
+  no short-lived thread at any snapshot, so the new wait was not exercised.
+- **Full queue, run 19 (03:09 UTC 12-07):** answered the open question. Snapshot b: `steady after 60.0 s (146 threads);
+  steady: short-lived thread still alive after 60 s: 19340 (TS3W movie decode thread, ends with its movie)`. Paused, the movie
+  does not end. In the 90 s of play after b it did (the rewind to a kept 5), and the rewind to b was refused as in runs 12
+  and 17. So the wait moved before the pause: the tool's new `brief <s>` polls, with the game running, until no short-lived
+  thread is alive (at most s; never refuses, a note at the limit), and queue-rewind calls `brief 180` before `park` for a
+  snapshot when the game is not paused. `steady` only notes one still alive. Toy: `brief` waits the 2.5 s napper out, notes
+  a longer one at its limit, and `steady` notes it without waiting; the address never matched (negative control) fails all
+  three.
+- **Full queue, run 20 (03:24 UTC 12-07, brief in): both jobs PASS** (13.1 and 13.8 min). No movie thread before any
+  snapshot, so `brief` returned at once.
+- **Full queue, run 21 (03:52 UTC 12-07): both jobs PASS** (13.2 and 13.6 min); `brief` again not exercised.
+- **Full queue, run 22 (04:19 UTC 12-07): both jobs PASS** (13.2 and 13.5 min); four full passes in a row (18, 20-22).
+- **Full queue, run 23 (04:46 UTC 12-07):** one-world PASS. Two-world rewind b refused as in run 15, now with the owner
+  named: `thread 22624 is in NtWaitForMultipleObjects; at the snapshot it was running; start dsound.dll+5cc20, returns to
+  kernelbase.dll+16117f (snapshot dsound.dll+65c14)`. DirectSound's worker ran at the SV snapshot and stayed in its wait in
+  Bridgeport through 41 tries. A thread running at a snapshot must be caught running again by the rewind; a thread that runs
+  only now and then may never be. Fixed on the snapshot side (`freezeClean`): in the first half of the tries a thread is taken
+  running only after 3 tries in a row running and none in a wait, so a busy thread goes as before and one that also waits is
+  taken in its wait (stat `freezeSoftTries`). Toy `C_BLINK` (runs ~20 ms, sleeps ~20 ms): in its wait at 4 of 4 snapshots;
+  with the rule off (negative control) at 2 of 4.
+- **Full queue, run 24 (05:16 UTC 12-07, soft rule in): both jobs PASS** (13.2 and 13.6 min). One-world snapshots: 3 tries
+  (2 soft) and 21 tries (16 soft: the half-limit reached, one thread then taken running).
+- **Full queue, run 25 (05:44 UTC 12-07): both jobs PASS** (13.3 and 13.6 min). `brief` exercised in the game for the first
+  time: before the one-world snapshot b, `short-lived thread ended after 5.4 s`; b then had 144 threads (5 over a, the kept
+  Apex workers) and the rewind to b brought all 5 back.
+- **Full queue, run 26 (06:11 UTC 12-07): both jobs PASS** (13.2 and 13.7 min); three in a row with all fixes in (24-26).
+- **Full queue, run 27 (06:38 UTC 12-07): both jobs PASS** (13.2 and 13.6 min); four in a row (24-27).
+- **Full queue, run 28 (07:05 UTC 12-07): both jobs PASS** (13.2 and 13.5 min); five in a row (24-28).
+- **Full queue, run 29 (07:32 UTC 12-07): both jobs PASS** (13.3 and 13.5 min); six in a row (24-29). Snapshots in runs
+  24-28 took 3 or 21 freeze tries; a 21-try one costs ~0.5 s (14.5 against 13.9 s); one with a `brief` wait 24.5 s.
+- **Full queue, run 30 (08:00 UTC 12-07): both jobs PASS** (13.4 and 13.6 min); seven in a row (24-30).
+- **Full queue, run 31 (08:27 UTC 12-07): both jobs PASS** (13.3 and 13.5 min); eight in a row (24-31). `brief` waited
+  13.9 s for a movie decode thread before a one-world snapshot; every rewind after it passed.
+- **Full queue, run 32 (08:55 UTC 12-07): both jobs PASS** (13.2 and 13.6 min); nine in a row (24-32).
+- **Full queue, run 33: both jobs PASS** (13.2 and 13.6 min); ten in a row (24-33).
+- **Run 4 (14:35 UTC, CRASH, tool):** with kept threads, snapshots a and b passed (14.1 s, 13.3 s). The rewind to a applied, and the
+  probe's re-attach crashed the game: AV in `ntdll!RtlpFreeHeap` < `RtlFreeHeap` < `LdrpHandleTlsData` < `LdrpDoPostSnapWork` <
+  `LdrLoadDll`, on the thread that loads the probe agent (cdb, Apex crash dump). A DLL of that load (the agent or one it needs:
+  `LdrpMapAndSnapDependency` is on the stack) has static TLS. The load swapped
+  every thread's TLS vector, and ntdll freed the kept threads' old ones, which are heap blocks of b. Fixed: the vectors are
+  cleared while the thread is kept (49.2).
+- **Run 5 (14:52 UTC, FAIL, tool):** snapshots a and b passed (13.4 s, 13.9 s). The rewind to a passed in 3.9 s, with the sim
+  clock back to a's (20874.0 vs 20873.7), `threadsKept` 5, `workersReaped` 0. The probe re-attached, and the game answered through
+  90 s of play. The rewind to b then refused before any change (code 2): `thread 23696 waits in NtWaitForSingleObject on handle
+  c80, which is no longer the snapshot's object`, for each of the 5 kept Apex workers. The rewind to a had closed their events
+  (made after a). Fixed: kept waits (49.2).
+- **Run 6 (15:09 UTC, FAIL, tool):** snapshots a and b passed. The rewind to a passed in 4.0 s (clock exactly a's, 20874.3,
+  `threadsKept` 6). The rewind to b passed the thread checks (`keptWaitsBack` 5). It then refused before any change (code 2):
+  `view 0000000001420000 (+14000) was unmapped after the snapshot and no section handle is left to map it again`, plus 2 more
+  views (+9000, +e000) mapped between a and b and unmapped by the rewind to a. Fixed: kept views (49.2).
+- **Run 7 (15:22 UTC, PASS, 13.2 min):** first pass of the whole job: two snapshots of one world, then rewinds in both orders.
+
+  | step | code | ms | sim clock before -> after (snapshot) | kept / back | bridge revive |
+  |---|---|---|---|---|---|
+  | snapshot a | 0 | 13754 | 20873.4 -> 20874.0 | 141 threads | |
+  | snapshot b | 0 | 14068 | 20946.1 -> 20946.4 | 146 threads | |
+  | rewind a | 0 | 4267 | 21018.4 -> 20874.1 (20874.0) | `threadsKept` 5, `workersReaped` 0 | 455 |
+  | rewind b | 0 | 3826 | 20946.1 -> 20946.4 (20946.4) | `threadsBack` 5, `handlesReinserted` 15 | 541 |
+  | rewind a | 0 | 3924 | 21018.4 -> 20874.0 (20874.0) | `threadsKept` 5 | 452 |
+
+  Every rewind was verified by the tool (memory hash equal), and the probe re-attached after each. The game played 90 s after
+  the first two, and answered 20 s after the tool quit. No view was made between a and b in this run (`viewsKept` absent), so kept views are proven by
+  the toy only. The bridge kept 1.6-1.7 GB for both slots (`bridgeSavedKB`), under the 4096 MB cap. `keptWaitsBack` read 10 for
+  5 threads: every plan count was doubled, since under the bridge the plan runs twice (before and after the server went back).
+  First taken for the alert re-plan, which reset only some counts. Fixed after two-world run 8: pass 1 takes back what pass 0
+  counted.
+
+Before: the server slots (49.3) in the Apex fork with its offline tests, then a game run: one world, two points, rewinds in both
+orders; then two worlds.
 
 ## Spike on the toy process, first version (2026-11-15, history)
 

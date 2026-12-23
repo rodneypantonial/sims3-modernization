@@ -40,7 +40,7 @@ struct Toy {
     return false;
   }
   ~Toy() {
-    freeSnap(S.s);
+    freeAll(S);
     if (!pi.hProcess) return;
     TerminateProcess(pi.hProcess, 0); CloseHandle(pi.hThread);
     WaitForSingleObject(pi.hProcess, 3000);  // then its file B (rewind-toy.cpp) can go
@@ -200,23 +200,33 @@ static void caseWaits(const char* exe) {
   t.S.o.retries = 3;
   CHECK(refused(rewind(t.S, false), "at the snapshot it was") && t.advancing());
   CHECK(t.cmd(C_UNBLOCK2) && ok(rewind(t.S, false)) && t.audit());
-  // snapshot with the sleeper running; then it sleeps again. A loaded machine can leave the sleeper outside its short Sleep
-  // at the rewind (timing only): tried once more, with a note
-  bool late = false;
-  for (int tries = 0; tries < 2 && !late; ++tries) {
-    if (tries) printf("  note: sleeper not caught in its Sleep at the rewind (timing only), trying again\n");
-    CHECK(t.cmd(C_SLEEPER_SPIN) && ok(snapshot(t.S)));
-    wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, sleeperSpin), 0);
-    Sleep(150);
-    r = rewind(t.S, false);         // a thread in a short Sleep takes the snapshot context when the Sleep returns
-    uint32_t spins = t.state().spinCount;
-    bool spun = false;
-    for (int i = 0; i < 50 && !spun; ++i, Sleep(100)) spun = t.state().spinCount != spins;
-    late = ok(r) && r.stat("threadsSetLate") == 1 && t.state().sleeperSpin == 1 && spun;
-  }
-  CHECK(late && t.audit());
   wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, sleeperSpin), 0);
   Sleep(150);
+  {  // registers through a late context (queue runs 10-11, 12-06/07: TS3W's mixer thread, running at the snapshot and late-set
+    // from a Sleep, came back with esi = its TEB and crashed). Running at the snapshot: refused, it cannot go late
+    CHECK(t.cmd(C_REGCHK) && ok(snapshot(t.S)) && t.cmd(C_REGCHK_SLEEP));
+    Result g = rewind(t.S, false); g.print();
+    Sleep(300);
+    printf("  regchk running: late %.0f, regBad %u, esi %08x\n", g.stat("threadsSetLate"), t.state().regBad, t.state().badEsi);
+    CHECK(refused(g, "at the snapshot it was") && t.state().regBad == 0 && t.advancing());
+    wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, regFlag), 0);
+    // in its Sleep(50) at the snapshot, in a Sleep(60) at the rewind: late at the stub, which loads what it needs; the caller's
+    // ebx, esi and edi must come back through the two Sleeps
+    bool lateOk = false;
+    for (int tries = 0; tries < 2 && !lateOk; ++tries) {
+      Sleep(150);
+      CHECK(ok(snapshot(t.S)));
+      wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, sleepMs2), 60);
+      Sleep(150);
+      Result h = rewind(t.S, false); h.print();
+      uint32_t n0 = t.state().regRuns;
+      Sleep(300);
+      printf("  regchk stub: late %.0f, regBad %u, esi %08x, runs %u -> %u\n", h.stat("threadsSetLate"), t.state().regBad, t.state().badEsi, n0, t.state().regRuns);
+      lateOk = ok(h) && h.stat("threadsSetLate") >= 1 && t.state().regRuns != n0;
+      CHECK(t.state().regBad == 0);
+    }
+    CHECK(lateOk && t.audit());
+  }
   CHECK(ok(snapshot(t.S)));
   CHECK(t.cmd(C_CB_ON));          // the window thread is inside a callback from the kernel
   CHECK(refused(rewind(t.S, false), "user-callback depth") && t.advancing());
@@ -238,6 +248,18 @@ static void caseThreads(const char* exe) {
     CHECK(ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT));  // a game thread ends: refused, named by its start module
     Result r = rewind(t.S, false);
     CHECK(refused(r, "(start rewind-toy.exe+") && refused(r, "called from rewind-toy.exe+") && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a thread that runs half the time is taken in its wait (two-world run 23, 12-07)
+    CHECK(t.cmd(C_BLINK));
+    int inWait = 0;
+    double soft = 0;
+    for (int i = 0; i < 4; ++i) {
+      Result b = snapshot(t.S);
+      CHECK(ok(b));
+      soft += b.stat("freezeSoftTries");
+      for (auto& o : t.S.s.threads) if (o.tid == t.state().blinkTid) inWait += o.kernel;
+    }
+    printf("  blink: in its wait at %d of 4 snapshots, %.0f soft tries\n", inWait, soft);
+    CHECK(inWait == 4 && t.advancing()); }
   { Toy t; if (!t.start(exe, "")) return;  // snapshot precondition (docs/270 §40): a steady thread set
     Result r = steady(t.S, 10, 1);          // steady toy: holds still at once
     CHECK(r.code == 0 && r.stat("steadyMs") < 3000 && r.stat("threads") >= 2);
@@ -246,6 +268,22 @@ static void caseThreads(const char* exe) {
     r = steady(t.S, 3, 2);
     c.stop = 1; WaitForSingleObject(h, INFINITE); CloseHandle(h);
     CHECK(refused(r, "not steady") && refused(r, "(start rewind-toy.exe+") && refused(r, ") started;") && t.advancing());
+    // a short-lived thread (by a return address on its stack): brief waits it out, or notes it at its limit; steady notes it
+    wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, napMs), 2500);
+    CHECK(t.cmd(C_NAPPER));
+    View tv{}; for (auto& v : viewsOf(t.S.p, regions(t.S.p))) if (v.type == MEM_IMAGE && baseName(v.file) == "rewind-toy.exe") tv = v;
+    shortLived.push_back({"rewind-toy.exe", t.state().napRet - (DWORD)tv.base, "toy napper"});
+    r = brief(t.S, 10);
+    printf("  short-lived: waited %.0f ms, notes %zu\n", r.stat("briefMs"), r.notes.size());
+    CHECK(tv.base && r.code == 0 && r.stat("briefMs") >= 1500 && r.notes.empty());
+    wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, napMs), 6000);
+    CHECK(t.cmd(C_NAPPER));
+    r = brief(t.S, 2);
+    CHECK(r.code == 0 && r.stat("shortLived") == 1 && r.notes.size() == 1 && r.notes[0].find("toy napper") != std::string::npos);
+    r = steady(t.S, 10, 1);
+    CHECK(r.code == 0 && r.stat("steadyMs") < 3000 && r.stat("shortLived") == 1 && r.notes.size() == 1);
+    shortLived.pop_back();
+    Sleep(6500);
     r = steady(t.S, 10, 1);                 // the churn ended: steady again, then a steady thread that ends is still the backstop's
     CHECK(r.code == 0 && ok(snapshot(t.S)) && t.cmd(C_THREAD_EXIT) && refused(rewind(t.S, false), "exited after the snapshot") && t.advancing()); }
   { Toy t; if (!t.start(exe, "")) return;  // an idle pool worker ends although held (hold lifted here): refused before any change
@@ -362,6 +400,9 @@ static void caseRefusals(const char* exe) {  // states no snapshot is taken in
       t.S.o.allowAudio = true;  // the sound stack also shares memory with the audio service: found as a shared view, left alone
       Result a = snapshot(t.S); a.print();
       CHECK(ok(a) && a.stat("viewsForeign") >= 1 && !a.notes.empty() && t.advancing());
+      bool namedAudiodg = false;  // a holder named audiodg.exe (opened or from the handle table) must make it an audio view: no skip then
+      for (auto& n : a.notes) namedAudiodg |= n.find("audiodg.exe pid") != std::string::npos;
+      CHECK(!namedAudiodg || !t.S.s.audioViews.empty());
       // the holder the tool cannot open is named from the system handle table when it shows object addresses: audiodg.exe,
       // the audio engine. A change there (the engine moving its stream) does not stop the rewind under --allow-audio.
       if (!t.S.s.audioViews.empty()) {
@@ -679,6 +720,180 @@ static void caseGui(const char* exe) {  // window-system objects (docs/270 §45)
     CHECK(ok(snapshot(t.S)) && t.cmd(C_BRUSH_NEW));
     CHECK(refused(rewind(t.S, false), "is held by the kernel") && t.advancing()); }
 }
+static void caseMulti(const char* exe) {  // several snapshots in one session (docs/270 §49)
+  const uint32_t N = 1000;
+  DWORD gpid = 0;
+  { Toy t; if (!t.start(exe, "")) return;  // a world load after the snapshot empties EA's CurrentGame.sims3 (two-world run 3,
+    // 12-06): --game-folder keeps the folder with each snapshot and puts it back, so the world file it held reopens by name.
+    // The game's order: snapshot a, world switch, snapshot b, rewind to a from the shelf, rewind to b.
+    gpid = t.pi.dwProcessId;
+    t.S.o.gameFolder = true;
+    CHECK(t.cmd(C_GAME_OPEN));
+    CHECK(ok(snapshotAs(t.S, "a")) && t.S.s.gameFiles.size() == 1);
+    CHECK(t.cmd(C_GAME_SWAP) && t.audit());
+    CHECK(ok(snapshotAs(t.S, "b")) && t.S.s.gameFiles.size() == 1);
+    char d[MAX_PATH], p[MAX_PATH]; GetTempPathA(MAX_PATH, d);
+    auto has = [&](const char* n) { sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3\\%s", d, gpid, n); return GetFileAttributesA(p) != INVALID_FILE_ATTRIBUTES; };
+    for (const char* id : {"a", "b"}) {
+      Result r = rewindTo(t.S, id, false); r.print();
+      CHECK(ok(r) && r.stat("gameFilesDeleted") == 1 && r.stat("gameFilesWritten") == 1 && r.stat("filesReopened") >= 1 && t.advancing() && t.audit());
+      CHECK(has(*id == 'a' ? "a.package" : "b.package") && !has(*id == 'a' ? "b.package" : "a.package"));  // only that world's file
+    }
+    t.S.o.gameFolder = false;  // without it: refused before any change, as in the game
+    Result r = rewindTo(t.S, "a", false);
+    CHECK(r.code == 2 && !r.why.empty() && r.why[0].find("cannot be reopened by name (status c0000034)") != std::string::npos && t.advancing() && t.audit()); }
+  DWORD gpid2 = 0;
+  { Toy t; if (!t.start(exe, "")) return;  // a file held across the snapshot read-write, not shared for writing, written after it
+    // (two-world run 6, 12-06: TravelDB.package, `cannot write ... (error 32)` after the first changes, game ended): the plan
+    // finds it different and the rewind writes it back through the toy's own handle
+    gpid2 = t.pi.dwProcessId;
+    t.S.o.gameFolder = true;
+    CHECK(t.cmd(C_GAME_HOLDW) && ok(snapshotAs(t.S, "a")) && t.cmd(C_GAME_WRITEW) && t.audit());
+    Result r = rewindTo(t.S, "a", false); r.print();
+    CHECK(ok(r) && r.stat("gameFilesWrittenVia") == 1 && r.stat("gameFilesWritten") == 0 && t.advancing() && t.audit());
+    Result r2 = rewindTo(t.S, "a", false);  // the same bytes again: nothing written
+    CHECK(ok(r2) && r2.stat("gameFilesWrittenVia") == 0 && r2.stat("gameFilesWritten") == 0 && t.audit()); }
+  for (uint32_t mb : {32u, 64u}) { Toy t; if (!t.start(exe, "")) return;  // a kept thread's stack where the target's memory goes
+    // back (two-world run 4, 12-06: `cannot reserve ... again: error 487`, game ended): the stacks are released while the thread is
+    // kept (run 5 refused here), and the rewind to b puts them back. The thread waits on its own handle array with a timeout on its
+    // stack, so the plan of the rewind to b reads them from the saved bytes. After `drop b` the thread is reaped, and the kernel
+    // must not free its old stack range, which holds a's 64 MB then. 32 MB: the 64 MB reserved again; 64 MB: same base, another allocation
+    t.S.o.reapWorkers = true;
+    if (mb == 32) CHECK(t.cmd(C_BRIDGE_V2));  // a bridge client: the plan runs twice, its counts must not (run 8: 12 stacks for 5 threads;
+                                              // keptWaitsBack 4 below without it; stacksReleased is 1 or 2, by where the 64-bit stack lands)
+    CHECK(t.cmd(C_HOLE) && ok(snapshotAs(t.S, "a")));
+    wr<uint32_t>(t.S.p, t.st + offsetof(ToyState, holeStackMB), mb);
+    CHECK(t.cmd(C_HOLE_THREAD));
+    if (!t.state().holeTaken) printf("  note: the new thread's %u MB stack did not take the freed 64 MB; overlap case not run\n", mb);
+    else {
+      CHECK(ok(snapshotAs(t.S, "b")));
+      for (const char* id : {"a", "b", "a"}) {
+        Result r = rewindTo(t.S, id, false); r.print();
+        CHECK(ok(r) && t.advancing() && t.audit() && (*id == 'a' ? r.stat("stacksReleased") >= 1 && r.stat("stacksReleased") <= 2 && r.stat("threadsKept") == 1 && t.state().hole != 0
+                                                                 : r.stat("threadsBack") == 1 && r.stat("keptWaitsBack") == 2));
+      }
+      CHECK(ok(dropAs(t.S, "b")));
+      Result r2 = rewindTo(t.S, "a", false); r2.print();
+      CHECK(ok(r2) && r2.stat("workersReaped") == 1 && t.advancing() && t.audit() && t.state().hole != 0);
+    } }
+  { Toy t; if (!t.start(exe, "")) return;  // the same block made again with another allocation protection (two-world run 10,
+    // 12-06: a 256 KB block 4 -> 40 at one base; the plan took it for the snapshot's, the verify found the map changed, code 3)
+    CHECK(t.cmd(C_HOLE) && ok(snapshotAs(t.S, "a")) && t.cmd(C_HOLE_RWX) && t.state().hole != 0);
+    Result r = rewindTo(t.S, "a", false); r.print();
+    MEMORY_BASIC_INFORMATION m{};
+    CHECK(ok(r) && t.advancing() && t.audit() && VirtualQueryEx(t.S.p, (void*)(ULONG_PTR)t.state().hole, &m, sizeof m) && m.AllocationProtect == PAGE_READWRITE); }
+  for (ToyCmd gcmd : {C_HOLE_GUARD, C_HOLE_GUARD2}) { Toy t; if (!t.start(exe, "")) return;  // a write-watch block of the
+    // snapshot where a guard page is now (one-world run 9, 12-06: a stack's guard page in b's write-watch range, the probe
+    // refused): the block is made again with write watch. Same extent: the plan must not take the new block for the snapshot's
+    CHECK(t.cmd(C_HOLE_WW) && ok(snapshotAs(t.S, "a")) && t.cmd(gcmd) && t.state().hole != 0);
+    Result r = rewindTo(t.S, "a", false); r.print();
+    CHECK(ok(r) && t.advancing() && t.audit() && r.stat("allocsFreed") >= 1 && wwDirty(t.S.p, t.state().hole, 1 << 20) >= 1); }
+  {  // the toy's folder
+    char d[MAX_PATH], p[MAX_PATH]; GetTempPathA(MAX_PATH, d);
+    for (DWORD id : {gpid, gpid2}) {
+      for (const char* n : {"a.package", "b.package", "c.package"}) { sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3\\%s", d, id, n); DeleteFileA(p); }
+      sprintf_s(p, "%srewind-toy-%lu-g\\CurrentGame.sims3", d, id); RemoveDirectoryA(p);
+      sprintf_s(p, "%srewind-toy-%lu-g", d, id); RemoveDirectoryA(p);
+    } }
+  { Toy t; if (!t.start(exe, "")) return;  // a kept thread waits on a handle made after the first snapshot: the rewind to it closes
+    // the handle, the rewind to the second puts it back as the object the thread still waits on (game run 5, 12-06: 5 Apex workers)
+    t.S.o.reapWorkers = true;
+    CHECK(ok(snapshotAs(t.S, "a")) && t.cmd(C_THREAD_WAIT_NEW) && ok(snapshotAs(t.S, "b")));
+    Result ra = rewindTo(t.S, "a", false);
+    CHECK(ok(ra) && ra.stat("threadsKept") == 1 && t.S.keptWaits.size() == 1 && t.advancing() && t.audit());
+    Result rb = rewindTo(t.S, "b", false); rb.print();
+    CHECK(ok(rb) && rb.stat("keptWaitsBack") == 1 && rb.stat("threadsBack") == 1 && t.S.keptWaits.empty() && t.advancing() && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // views made between two snapshots (one without a section handle): the rewind to the
+    // first leaves them mapped, the rewind to the second finds them (game run 6, 12-06: 3 views refused the rewind to b)
+    CHECK(ok(snapshotAs(t.S, "a")) && t.cmd(C_MAPNEW) && ok(snapshotAs(t.S, "b")));
+    Result ra = rewindTo(t.S, "a", false); ra.print();
+    CHECK(ok(ra) && ra.stat("viewsKept") == 2 && t.advancing() && t.audit());
+    Result rb = rewindTo(t.S, "b", false); rb.print();
+    CHECK(ok(rb) && rb.stat("viewsKept") == 0 && t.advancing() && t.audit());
+    CHECK(ok(dropAs(t.S, "b")));
+    Result rx = rewindTo(t.S, "a", false);  // no held snapshot has them: unmapped, as with one snapshot
+    CHECK(ok(rx) && rx.stat("viewsKept") == 0 && t.advancing() && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a thread made between two snapshots: kept by the rewind to the first, back at the second's
+    t.S.o.reapWorkers = true;
+    Result a = snapshotAs(t.S, "a");
+    CHECK(ok(a) && t.cmd(C_THREAD_NEW));
+    Result b = snapshotAs(t.S, "b");
+    CHECK(ok(b) && b.stat("threads") == a.stat("threads") + 1);
+    ULONG64 kteb = 0;  // the new thread's TEB, and its TLS vector at b (the toy has static TLS, as the game)
+    for (auto& o : t.S.s.threads) { bool inA = false; for (auto& x : t.S.shelf.at("a").s.threads) inA |= x.tid == o.tid; if (!inA) kteb = o.teb; }
+    const DWORD tlsAtB = kteb ? rd<DWORD>(t.S.p, kteb + 0x2000 + 0x2C) : 0;
+    CHECK(kteb && tlsAtB);
+    Result ra = rewindTo(t.S, "a", false); ra.print();
+    CHECK(ok(ra) && ra.stat("threadsKept") == 1 && ra.stat("workersReaped") == 0 && t.S.stash.size() == 1 && t.advancing() && t.audit());
+    CHECK(rd<DWORD>(t.S.p, kteb + 0x2000 + 0x2C) == 0);  // its vector is a heap block of b: cleared while kept
+    Result c = snapshotAs(t.S, "c");  // taken while the thread is kept: it is not part of this state
+    CHECK(ok(c) && c.stat("threadsKeptOut") == 1 && c.stat("threads") == a.stat("threads"));
+    // a DLL with static TLS loaded while the thread is kept: every thread's vector is swapped and the old ones freed
+    // (game run 4: the probe's re-attach crashed in LdrpHandleTlsData -> RtlFreeHeap on the kept thread's old vector)
+    bool tlsDll = false;
+    CHECK(t.cmd(C_LOAD_TLS));
+    for (auto& v : viewsOf(t.S.p, regions(t.S.p))) tlsDll |= baseName(v.file) == "rewind-tls.dll";
+    CHECK(tlsDll && t.advancing() && t.audit());
+    Result rb = rewindTo(t.S, "b", false); rb.print();
+    CHECK(ok(rb) && rb.stat("threadsBack") == 1 && t.S.stash.empty() && t.advancing() && t.audit());
+    CHECK(rd<DWORD>(t.S.p, kteb + 0x2000 + 0x2C) == tlsAtB);  // its TEB back from b's copy
+    Result rc = rewindTo(t.S, "c", false);  // c does not have it, b still does: kept again
+    CHECK(ok(rc) && rc.stat("threadsKept") == 1 && t.advancing() && t.audit());
+    CHECK(ok(rewindTo(t.S, "b", false)) && t.advancing());  // and back once more
+    CHECK(ok(dropAs(t.S, "b")));
+    Result rx = rewindTo(t.S, "a", false);  // no held snapshot has it any more: ended, as a single snapshot does
+    CHECK(ok(rx) && rx.stat("workersReaped") == 1 && rx.stat("threadsKept") == 0 && t.S.stash.empty() && t.advancing() && t.audit()); }
+  { Toy t; if (!t.start(exe, "")) return;  // two snapshots of one run: each rewind lands on its own state, in any order
+    Result a = snapshotAs(t.S, "a");
+    CHECK(ok(a) && a.stat("held") == 1);
+    Sleep(200);  // the toy runs on: counter, RNG and blocks move
+    Result b = snapshotAs(t.S, "b");
+    CHECK(ok(b) && b.stat("held") == 2 && t.S.shelf.count("a") == 1);
+    uint32_t ta = t.S.shelf.at("a").s.tick, tb = t.S.s.tick;
+    CHECK(tb > ta);
+    Sleep(200);
+    Result r = rewindTo(t.S, "a", false, N); r.print();
+    CHECK(ok(r) && r.stat("hashEqual") == 1 && t.S.cur == "a" && t.parkedAt(ta + N) && t.state().tick == ta + N);
+    r = rewindTo(t.S, "b", false, N);
+    CHECK(ok(r) && r.stat("hashEqual") == 1 && t.S.cur == "b" && t.parkedAt(tb + N) && t.state().tick == tb + N);
+    CHECK(ok(rewindTo(t.S, "a", false)) && t.advancing() && t.audit());
+    Result l = listHeld(t.S); l.print();
+    CHECK(ok(l) && l.stat("held") == 2 && l.notes.size() == 2);
+    CHECK(ok(dropAs(t.S, "a")) && heldCount(t.S) == 1);
+    CHECK(refused(rewindTo(t.S, "a", false), "no snapshot a is held") && t.advancing());
+    Result rb = rewindTo(t.S, "b", false);
+    bool adv = t.advancing(), aud = t.audit();
+    if (!adv || !aud) printf("  debug: advancing %d audit %d bad %x\n", adv, aud, t.state().bad);
+    CHECK(ok(rb) && adv && aud); }
+  { Toy t; if (!t.start(exe, "")) return;  // a version 1 bridge client: the server keeps one state, so a new snapshot drops the others
+    CHECK(t.cmd(C_BRIDGE_ON));
+    Result a = snapshotAs(t.S, "a");
+    CHECK(ok(a) && a.stat("bridgeKept") == 1 && a.stat("slot") == 0);  // op 1, no slot bits
+    Result b = snapshotAs(t.S, "b");
+    CHECK(ok(b) && b.stat("dropped") == 1 && b.stat("held") == 1 && b.stat("bridgeSlotsDropped") == 0);
+    CHECK(refused(rewindTo(t.S, "a", false), "no snapshot a is held") && t.advancing());
+    CHECK(ok(rewindTo(t.S, "b", false)) && t.advancing()); }
+  { Toy t; if (!t.start(exe, "")) return;  // a version 2 client: each id gets a slot, sent in bits 8-15 of the op
+    CHECK(t.cmd(C_BRIDGE_V2));
+    Result a = snapshotAs(t.S, "a"); a.print();
+    CHECK(ok(a) && a.stat("slot") == 1 && a.stat("bridgeKept") == (1 | 1 << 8));
+    Result b = snapshotAs(t.S, "b");
+    CHECK(ok(b) && b.stat("slot") == 2 && b.stat("bridgeKept") == (1 | 2 << 8) && b.stat("held") == 2);
+    Result r = rewindTo(t.S, "a", false);
+    CHECK(ok(r) && r.stat("bridgeKept") == (3 | 1 << 8) && r.stat("bridgeRewound") == 1 && t.advancing());  // the plan op of slot 1
+    Result d = dropAs(t.S, "b");
+    CHECK(ok(d) && d.stat("bridgeSlotsDropped") == 1 && rd<uint32_t>(t.S.p, t.S.coop + offsetof(RewindCoop, bridgeStats)) == (4 | 2 << 8));
+    Result c = snapshotAs(t.S, "c");
+    CHECK(ok(c) && c.stat("slot") == 2 && t.advancing()); }  // slot 2 is free again
+  { Toy t; if (!t.start(exe, "")) return;  // the budget drops the least recently used snapshot
+    CHECK(ok(snapshotAs(t.S, "a")) && ok(snapshotAs(t.S, "b")) && ok(snapshotAs(t.S, "c")));
+    CHECK(ok(rewindTo(t.S, "a", false)) && t.advancing());  // a is now used last, b first
+    t.S.o.keepMB = 1;  // under one toy snapshot: every held one goes before the new one
+    Result d = snapshotAs(t.S, "d"); d.print();
+    CHECK(ok(d) && d.stat("dropped") == 3 && d.stat("held") == 1 && d.notes.size() >= 3 && d.notes[0] == "dropped b");
+    t.S.o.keepMB = 0;
+    CHECK(ok(snapshotAs(t.S, "e")) && heldCount(t.S) == 2 && ok(rewindTo(t.S, "d", false)) && t.audit()); }
+}
 static ULONG_PTR accessAt;  // the 4-page allocation caseAccess changes between the snapshot's map and its copy
 static void accessChange(Sess& S) {
   DWORD old;
@@ -707,12 +922,69 @@ static void caseAccess(const char* exe) {  // pages that stop reading after the 
   VirtualProtectEx(t.S.p, (void*)(accessAt + 0x1000), 0x1000, PAGE_READWRITE, &old);
   CHECK(rd<uint32_t>(t.S.p, accessAt + 0x1000) == 0x41414141);
 }
+static ULONG_PTR freedPriv, freedView;  // caseFreed: a 2-region private allocation and a mapped view, freed in the middle of the copy
+static void freeMidRead(Sess& S, ULONG_PTR base) {  // the tool's thread frees while the target stays frozen (live: a view unmapped, docs/270 §48)
+  if (base == freedPriv + 0x1000) VirtualFreeEx(S.p, (void*)freedPriv, 0, MEM_RELEASE);  // its first region is copied already
+  if (base == freedView) NtUnmapViewOfSection_(S.p, (void*)freedView);
+}
+static void caseFreed(const char* exe) {  // whole allocations freed between the map and their read (live: error 299, page now state 10000)
+  Toy t; if (!t.start(exe, "")) return;
+  DWORD old;
+  freedPriv = (ULONG_PTR)VirtualAllocEx(t.S.p, nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+  CHECK(freedPriv && VirtualProtectEx(t.S.p, (void*)(freedPriv + 0x1000), 0x1000, PAGE_READONLY, &old));  // two regions, one allocation
+  HANDLE sec = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 0x2000, nullptr);
+  PVOID vb = nullptr; SIZE_T vs = 0;
+  CHECK(sec && NtMapViewOfSection_(sec, t.S.p, &vb, 0, 0, nullptr, &vs, 2, 0, PAGE_READWRITE) >= 0);
+  freedView = (ULONG_PTR)vb;
+  testBeforeRead = freeMidRead;
+  Result s = snapshot(t.S);
+  testBeforeRead = nullptr;
+  s.print();
+  CHECK(ok(s) && s.stat("allocsFreedDuringCopy") == 2);
+  MEMORY_BASIC_INFORMATION m{};
+  // the reverse: memory at both places after the snapshot, where the snapshot holds free space; the rewind frees it again
+  CHECK(VirtualAllocEx(t.S.p, (void*)freedPriv, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) == (void*)freedPriv);
+  vb = (void*)freedView; vs = 0;
+  CHECK(NtMapViewOfSection_(sec, t.S.p, &vb, 0, 0, nullptr, &vs, 2, 0, PAGE_READWRITE) >= 0 && (ULONG_PTR)vb == freedView);
+  CloseHandle(sec);
+  CHECK(wr<uint32_t>(t.S.p, freedPriv, 0x5A5A5A5Au) && wr<uint32_t>(t.S.p, freedView, 0x5A5A5A5Au));
+  Result r = rewind(t.S, false); r.print();
+  CHECK(ok(r) && t.audit() && r.stat("allocsFreed") == 1 && r.stat("viewsUnmapped") == 1);
+  CHECK(!VirtualQueryEx(t.S.p, (void*)freedPriv, &m, sizeof m) || m.State == MEM_FREE || rd<uint32_t>(t.S.p, freedPriv) != 0x5A5A5A5Au);  // the toy runs again after a rewind and may reuse the free space: the marker must be gone
+  CHECK(!VirtualQueryEx(t.S.p, (void*)freedView, &m, sizeof m) || m.State == MEM_FREE || rd<uint32_t>(t.S.p, freedView) != 0x5A5A5A5Au);  // the toy runs again after a rewind and may reuse the free space: the marker must be gone
+  CHECK(ok(rewind(t.S, false)) && t.audit());  // a second rewind of the same snapshot: still nothing mapped back
+  CHECK(!VirtualQueryEx(t.S.p, (void*)freedView, &m, sizeof m) || m.State == MEM_FREE || rd<uint32_t>(t.S.p, freedView) != 0x5A5A5A5Au);  // the toy runs again after a rewind and may reuse the free space: the marker must be gone
+  { Toy u; if (!u.start(exe, "")) return;  // the space taken again by memory of another kind (a reserved view where the private block was) stays refused
+    freedPriv = (ULONG_PTR)VirtualAllocEx(u.S.p, nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    CHECK(freedPriv && VirtualProtectEx(u.S.p, (void*)(freedPriv + 0x1000), 0x1000, PAGE_READONLY, &old));
+    freedView = 0;
+    testBeforeRead = [](Sess& S, ULONG_PTR base) {
+      if (base != freedPriv + 0x1000) return;
+      VirtualFreeEx(S.p, (void*)freedPriv, 0, MEM_RELEASE);
+      HANDLE h = CreateFileMappingA(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE | SEC_RESERVE, 0, 0x2000, nullptr);  // reserved pages: the read fails
+      PVOID b = (void*)freedPriv; SIZE_T n = 0;
+      NtMapViewOfSection_(h, S.p, &b, 0, 0, nullptr, &n, 2, 0, PAGE_READWRITE);
+      CloseHandle(h);
+    };
+    Result x = snapshot(u.S);
+    testBeforeRead = nullptr;
+    CHECK(refused(x, "the map changed beyond the allocation") && x.stat("allocsFreedDuringCopy") == 0 && u.advancing()); }
+  { Toy u; if (!u.start(exe, "")) return;  // a thread made after the freeze (made suspended here, so it never runs) refuses
+    static HANDLE late = nullptr;
+    testBeforeCopy = [](Sess& S) { NtCreateThreadEx_(&late, THREAD_ALL_ACCESS, nullptr, S.p, (PVOID)0x1000, nullptr, 1, 0, 0, 0, nullptr); };
+    Result x = snapshot(u.S);
+    testBeforeCopy = nullptr;
+    x.print();
+    CHECK(late && refused(x, "started after the freeze and ran during the copy") && x.stat("threadsStartedDuringCopy") == 1);
+    if (late) { TerminateThread(late, 0); WaitForSingleObject(late, 5000); CloseHandle(late); late = nullptr; }
+    CHECK(ok(snapshot(u.S)) && u.advancing()); }
+}
 static int selftest(const char* exe, const char* only) {
   struct { const char* name; void (*fn)(const char*); } cases[] = {
     {"basic", caseBasic}, {"views", caseViews}, {"files", caseFiles}, {"waits", caseWaits}, {"threads", caseThreads}, {"keepalive", caseKeepalive},
     {"memory", caseMemory}, {"refusals", caseRefusals}, {"parked", caseParked}, {"writewatch", caseWriteWatch},
     {"rearm", caseRearm}, {"catch", caseCatch}, {"workerpark", caseWorkerPark}, {"watchdog", caseWatchdog}, {"gui", caseGui}, {"access", caseAccess},
-    {"speed", caseSpeed},
+    {"multi", caseMulti}, {"freed", caseFreed}, {"speed", caseSpeed},
   };
   for (auto& c : cases) {
     if (*only ? strcmp(only, c.name) != 0 : !strcmp(c.name, "speed")) continue;

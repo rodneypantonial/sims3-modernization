@@ -104,6 +104,32 @@ export function rewindGroups<J>(jobs: J[], on: (j: J) => boolean, block: (j: J) 
   return out;
 }
 
+// queue key rewindMulti: true (docs/270 §49.4): a run is a stretch of eligible jobs whose game starts differ only by world (proc:
+// the start key without save and menu prefix). One game process runs it: the tool holds one snapshot per start key, a later job
+// of a key rewinds to it, a key not held loads its world in this process (cycle.ts --switch). A stretch where no key comes
+// again saves nothing and is no run (fresh starts as without the key).
+export function rewindRuns<J>(jobs: J[], on: (j: J) => boolean, block: (j: J) => string, key: (j: J) => string, proc: (j: J) => string): Map<J, number> {
+  const out = new Map<J, number>();
+  let g = 0;
+  for (let i = 0; i < jobs.length;) {
+    let e = i + 1;
+    if (on(jobs[i]) && !block(jobs[i])) { const p = proc(jobs[i]); while (e < jobs.length && on(jobs[e]) && !block(jobs[e]) && proc(jobs[e]) === p) e++; }
+    const ks = jobs.slice(i, e).map(key);
+    if (new Set(ks).size < ks.length) { g++; for (let x = i; x < e; x++) out.set(jobs[x], g); }
+    i = e;
+  }
+  return out;
+}
+
+// docs/270 §49.4: a menu prefix after a world switch starts at this process's second main menu, where EA's "Mod Scripts Found"
+// dialog does not come again. 109 of 111 menu repros (12-07) begin with a step that waits for it (until auto_dialog, maxS 330):
+// the prefix starts after the last such step before load_world.
+export function switchFrom(steps: any[], cut: number): number {
+  let from = 0;
+  for (let i = 0; i < Math.min(cut, steps.length); i++) { const s = steps[i]; if (s?.cmd === 'load_world') break; if (s?.until?.cmd === 'auto_dialog') from = i + 1; }
+  return from;
+}
+
 // queue key rewindGroupBySave: true (docs/272 §3; the dry-run census found 773 of 1900 neighbouring job pairs differing only by
 // save): a stable reorder so jobs with the same start key sit next to each other. Barriers keep their place and are never crossed:
 // a job that cannot start from a rewind (it restarts, saves, travels or quits), a stopQueueOnFail gate (later jobs wait on its
@@ -151,7 +177,8 @@ export function rewindReady(x: { exe: boolean | 'stale'; conf: string | null; br
 // the agent's game speed names (time / game_state "speed") as set_speed arguments
 const SPEED: Record<string, string> = { Pause: 'pause', Normal: 'normal', Double: 'fast', Triple: 'ultra' };
 export const speedArg = (s: unknown) => SPEED[String(s)] ?? 'normal';
-export type Io = { agent: (cmd: string, args?: object) => Promise<any>; get: (path: string, timeoutMs?: number) => Promise<any>; log: (m: string) => void; settleS?: number; settleBusy?: boolean; later?: number };
+export type Io = { agent: (cmd: string, args?: object) => Promise<any>; get: (path: string, timeoutMs?: number) => Promise<any>; log: (m: string) => void; settleS?: number; settleBusy?: boolean; later?: number;
+  flags?: string[] }; // flags: more tool switches, e.g. --game-folder (rewind-multi.ts)
 // code 0 = done and verified; 2 = refused before any change (game as it was); 3 = failed after a change or the game does not answer
 export type Op = { code: number; why: string[]; ms: number; row?: Row };
 // a rewind counts only with code 0 and, when the tool reports it, the memory hash equal to the snapshot's
@@ -179,6 +206,9 @@ export const pingBudgetS = (later = 1) => Math.max(0, Math.min(PING_S, Math.roun
 // snapshot precondition (docs/270 §40): with the game paused and the probe agent out, no thread may start or end for
 // STEADY_WINDOW_S in a row (transient workers end first), at most STEADY_S; else refused with the threads named, no snapshot
 export const STEADY_S = 60, STEADY_WINDOW_S = 10;
+// before the pause for a snapshot, with the game running: TS3W's movie decode thread ends at most BRIEF_S later. Alive at the
+// snapshot, it ends in the play after it and every rewind to that snapshot is refused; paused, it never ends (docs/270 §49.6)
+export const BRIEF_S = 180;
 const sum = (x: number[]) => x.reduce((a, b) => a + b, 0);
 // dry run (plan) or end of a run (with rewinds/fresh: what happened, saved against this run's own fresh starts when it had any)
 export function rewindSummary(x: { groups: number; members: number; jobs: number; rewinds?: number[]; fresh?: number[]; refused?: number; failed?: number }): string {
@@ -195,9 +225,10 @@ export const startLine = (op: Op | null) => !op ? 'fresh' : op.code === 0 ? `rew
 export const bridgeGivenUp = (log64: string) => log64.split(/\r?\n/).filter(l => l.includes('[Rewind] The snapshot is given up')).pop()?.trim() ?? '';
 
 export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000 }) {
-  const s = dep.serve(pid, MODES['bridge-apply'].flags);
+  const s = dep.serve(pid, [...MODES['bridge-apply'].flags, ...(io.flags ?? [])]);
   let speed = 'normal', ap: string | undefined; // game speed and the autopilot's speed target before the snapshot (set_speed changes the target)
-  const op = async (c: 'snapshot' | 'rewind'): Promise<Op> => {
+  // id: a held snapshot of the tool (docs/270 §49); none = the tool's single snapshot "0", as before
+  const op = async (c: 'snapshot' | 'rewind', id?: string): Promise<Op> => {
     const t0 = Date.now(), why: string[] = [];
     const settleS = io.settleS ?? SETTLE_S;
     if (c === 'snapshot' && settleS > 0) { // combase's RPC cache workers end after 30 s idle: snapshot after they did (docs/270 §32)
@@ -213,6 +244,10 @@ export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000
       }
     }
     if (c === 'snapshot') { speed = speedArg((await io.agent('time'))?.result?.speed); ap = (await io.agent('autopilot'))?.result?.speed; }
+    if (c === 'snapshot' && speed !== 'pause') {
+      const b = await s.cmd(`brief ${BRIEF_S}`, BRIEF_S + 30);
+      if ((b.stats?.briefMs ?? 0) >= 1000 || b.notes?.length) io.log(`rewind: ${b.notes?.length ? b.notes.join('; ') : `short-lived thread ended after ${(b.stats!.briefMs / 1000).toFixed(1)} s`}`);
+    }
     const p = await s.cmd('park', 30); // before the pause: a route job waits for script ticks (docs/270 §21); held until the op ends
     if (p.code) why.push(`park: ${p.why.join('; ')}`);
     const ps = await io.agent('set_speed', { speed: 'pause' });
@@ -224,10 +259,12 @@ export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000
     const g = await s.cmd(`gone ${GONE_S}`, GONE_S + 30);
     io.log(`rewind: probe agent out (${!d?.detached ? `detach: ${d?.error ?? 'no answer'}` : g.code ? g.why.join('; ') : `unloaded after ${((g.stats?.goneMs ?? 0) / 1000).toFixed(1)} s`})`);
     const sd = c === 'snapshot' && !g.code ? await s.cmd(`steady ${STEADY_S} ${STEADY_WINDOW_S}`, STEADY_S + 30) : null;
-    if (sd) io.log(`rewind: thread set ${sd.code ? `not steady: ${sd.why.join('; ')}` : `steady after ${((sd.stats?.steadyMs ?? 0) / 1000).toFixed(1)} s (${sd.stats?.threads ?? '?'} threads)`}`);
+    if (sd) io.log(`rewind: thread set ${sd.code ? `not steady: ${sd.why.join('; ')}` : `steady after ${((sd.stats?.steadyMs ?? 0) / 1000).toFixed(1)} s (${sd.stats?.threads ?? '?'} threads)${sd.notes?.length ? `; ${sd.notes.join('; ')}` : ''}`}`);
     const stop = g.code ? g : sd?.code ? sd : null;
     if (stop) await s.cmd('plan', 300);
-    const row = stop ? { ...stop, code: 2 } : await s.cmd(c, 300); // the tool's frida-agent module guard stays as the last check
+    // a rewind may change world and household: the mode watcher (queue.ts, game-alive.ts modeExit) counts it as requested
+    else if (c === 'rewind') await io.get('statenote?cmd=rewind');
+    const row = stop ? { ...stop, code: 2 } : await s.cmd(id ? `${c} ${id}` : c, 300); // the tool's frida-agent module guard stays as the last check
     // code 3: the tool ended the game (TerminateProcess); an attach then only adds STATUS_PROCESS_IS_TERMINATING noise (0xc000010a)
     const a = row.code === 3 ? { attached: true } : await io.get('fridaattach', 60000);
     const ok = c === 'snapshot' ? row.code === 0 : rewindOk(row);
@@ -243,7 +280,8 @@ export function rewindSession(pid: number, io: Io, dep = { serve, settleMs: 1000
     return { code, why: [...(code ? why : []), ...row.why], ms: Date.now() - t0, row };
   };
   // docs/270 §43: snapshot handles the game closed since; the tool's pin keeps each one open (read-only, no freeze)
-  return { snapshot: () => op('snapshot'), rewind: () => op('rewind'), closed: () => s.cmd('closed', 60), quit: () => s.quit() };
+  return { snapshot: (id?: string) => op('snapshot', id), rewind: (id?: string) => op('rewind', id), list: () => s.cmd('list', 60),
+    closed: () => s.cmd('closed', 60), quit: () => s.quit() };
 }
 
 async function selfCheck() {
@@ -253,6 +291,18 @@ async function selfCheck() {
   const gs = rewindGroups(js, () => true, j => rewindBlock(j), j => j.k);
   assert.deepEqual(js.map(j => gs.get(j) ?? 0), [1, 1, 0, 0, 2, 2, 0, 0], 'a+b, e+f; c opts out, d and h alone, g a script');
   assert.equal(rewindGroups(js, () => false, j => rewindBlock(j), j => j.k).size, 0, 'rewind off: no groups');
+  // rewindMulti runs: k = start key, p = proc key (k without the world); a run needs a key that comes again
+  const M = (id: string, k: string, p = 'P', x: any = {}) => J(id, k, { p, ...x });
+  const ms = [M('bp1', 'bp'), M('sv1', 'sv'), M('bp2', 'bp'), M('ip1', 'ip'), M('x', 'bp', 'Q'), M('y', 'sv', 'Q'), M('s', 'bp', 'P', { run: { script: ['x.ts'] } }), M('bp3', 'bp'), M('bp4', 'bp')];
+  const rs = rewindRuns(ms, () => true, j => rewindBlock(j), j => j.k, j => j.p);
+  assert.deepEqual(ms.map(j => rs.get(j) ?? 0), [1, 1, 1, 1, 0, 0, 0, 2, 2], 'bp1-ip1 one process (bp again); x+y other asi, no key again; the script job splits');
+  assert.equal(rewindRuns(ms, () => false, j => rewindBlock(j), j => j.k, j => j.p).size, 0, 'rewind off: no runs');
+  // switchFrom: the first menu's dialog wait is skipped after a world switch; a dialog wait after load_world is not
+  const dlg = { cmd: 'game_state', until: { cmd: 'auto_dialog', args: { accept: true }, all: [{ path: 'title' }], maxS: 330 } };
+  const lw = { cmd: 'load_world', args: { file: 'Sunset Valley.world' } }, pp = { cmd: 'picker_play' };
+  assert.equal(switchFrom([dlg, { cmd: 'game_state', waitS: 8 }, lw, pp], 4), 1, 'atlas/clouded form: step 0 skipped');
+  assert.equal(switchFrom([lw, dlg, pp], 3), 0, 'start-picker form: nothing before the load');
+  assert.equal(switchFrom([dlg, lw, pp], 0), 0, 'no prefix: nothing skipped');
   assert.equal(rewindGroups([J('a', 'A')], () => true, () => '', j => j.k).size, 0, 'one job: nothing to share');
   // rewindGroupBySave: the re-baseline block form (bp/ip/sv alternate) groups per save; barriers stay and are never crossed
   const bar = (j: any) => rewindBlock(j) || (j.stopQueueOnFail ? 'stopQueueOnFail' : '') || (/smoke/i.test(j.id) ? 'smoke job' : '');
@@ -352,7 +402,7 @@ async function selfCheck() {
   // the op sequence on fakes: park, pause, detach, op, attach, speed back, game_state; and the fallback paths
   const run = async (rows: Row[], o: { attach?: boolean; inWorld?: boolean; pause?: boolean; settleS?: number; settleBusy?: boolean; gone?: Row; steady?: Row } = {}) => {
     const calls: string[] = [];
-    const fake = (_pid: number, _f: string[]) => ({ cmd: async (c: string) => { calls.push(`tool ${c}`); return c === 'park' ? { op: 'park', code: 0, why: [] } : c.startsWith('settle') ? { op: 'settle', code: 0, why: [], stats: { settleMs: 31000, settleLeft: 0 } } : c.startsWith('gone') ? (o.gone ?? { op: 'gone', code: 0, why: [], stats: { goneMs: 400 } }) : c.startsWith('steady') ? (o.steady ?? { op: 'steady', code: 0, why: [], stats: { steadyMs: 10000, threads: 60 } }) : c === 'plan' ? { op: 'plan', code: 0, why: [] } : rows.shift()!; }, quit: async () => 0 });
+    const fake = (_pid: number, _f: string[]) => ({ cmd: async (c: string) => { calls.push(`tool ${c}`); return c === 'park' ? { op: 'park', code: 0, why: [] } : c.startsWith('settle') ? { op: 'settle', code: 0, why: [], stats: { settleMs: 31000, settleLeft: 0 } } : c.startsWith('gone') ? (o.gone ?? { op: 'gone', code: 0, why: [], stats: { goneMs: 400 } }) : c.startsWith('steady') ? (o.steady ?? { op: 'steady', code: 0, why: [], stats: { steadyMs: 10000, threads: 60 } }) : c.startsWith('brief') ? { op: 'brief', code: 0, why: [], stats: { briefMs: 0 } } : c === 'plan' ? { op: 'plan', code: 0, why: [] } : rows.shift()!; }, quit: async () => 0 });
     const io: Io = { settleS: o.settleS, settleBusy: o.settleBusy, log: () => {}, get: async (p: string) => { calls.push(p); return p === 'fridadetach' ? { detached: true } : { attached: o.attach !== false }; },
       agent: async (c: string, a?: any) => { calls.push(`${c}${a?.speed ? ` ${a.speed}` : ''}`); return c === 'time' ? { ok: true, result: { speed: 'Triple' } } : c === 'autopilot' ? { ok: true, result: { speed: 'none' } } : c === 'game_state' ? { ok: true, result: { in_world: o.inWorld !== false } } : { ok: c !== 'set_speed' || a.speed !== 'pause' || o.pause !== false, error: 'game speed is locked' }; } };
     const s = rewindSession(1, io, { serve: fake as any, settleMs: 0 });
@@ -361,7 +411,10 @@ async function selfCheck() {
   const snapRow = parseRow('result {"op":"snapshot","code":0,"why":[],"ms":{"park":150.3,"freeze":37.9,"copy":1645.7,"handles":5.1,"views":953.5,"resume":0.5},"stats":{}}')!;
   const a = await run([snapRow, good]);
   assert.deepEqual([a.snap.code, a.rew!.code], [0, 0]);
-  assert.deepEqual(a.calls.slice(0, 13), ['tool settle 40', 'time', 'autopilot', 'tool park', 'set_speed pause', 'fridadetach', `tool gone ${GONE_S}`, `tool steady ${STEADY_S} ${STEADY_WINDOW_S}`, 'tool snapshot', 'fridaattach', 'set_speed ultra', 'autopilot none', 'game_state'], 'speed and autopilot target read first, put back after');
+  assert.equal(a.calls.indexOf('statenote?cmd=rewind'), a.calls.indexOf('tool rewind') - 1, 'the mode watcher is told just before a rewind');
+  { let f: string[] = []; rewindSession(1, { agent: async () => ({}), get: async () => ({}), log: () => {}, flags: ['--game-folder'] }, { serve: ((_p: number, x: string[]) => (f = x, {})) as any, settleMs: 0 });
+    assert.deepEqual(f, [...MODES['bridge-apply'].flags, '--game-folder'], 'io.flags go after the mode flags'); }
+  assert.deepEqual(a.calls.slice(0, 14), ['tool settle 40', 'time', 'autopilot', `tool brief ${BRIEF_S}`, 'tool park', 'set_speed pause', 'fridadetach', `tool gone ${GONE_S}`, `tool steady ${STEADY_S} ${STEADY_WINDOW_S}`, 'tool snapshot', 'fridaattach', 'set_speed ultra', 'autopilot none', 'game_state'], 'speed and autopilot target read first, put back after');
   assert.deepEqual((await run([{ ...snapRow }, refused])).rew!.code, 2, 'refused: fresh, nothing changed');
   assert.ok(!(await run([{ ...snapRow }, good], { settleS: 0 })).calls.some(c => c.startsWith('tool settle')), 'combase patched: no settle');
   const busy = (await run([{ ...snapRow }, good], { settleS: 0, settleBusy: true })).calls;
