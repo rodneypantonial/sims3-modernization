@@ -73,3 +73,28 @@ The list above is done. Code f1ac3791fc, queue commit 813b7c43e4, build ts3fixes
 Counters 9680-9687 (`fixes-9680`; `fixes-9622` released). Chain pet-recreate-rerun6-1223 running (TS3_PROPAGATE=0).
 Next: `verdict.ts pet-recreate-rerun6-1223`; on FAIL look for the `desimsave: pet` lines of that job (`log-lines.ts`).
 Open: docs/registry.md row (third fold moves it), attention.ts ack of rerun4/5 and repairlostsim-once-1223.
+
+## Triage of rerun6 (2026-12-23, stopped at the context limit; no code changed, no rerun queue)
+
+Class: ours/EA not separated. The repro is not hollow: the tick ran (its trace lines are in the ts3native log).
+
+Verified (`log-lines.ts` on the job's `-0659-ts3native` log), in order:
+- `make threw NullReferenceException sim=Dusty Dog repair`, `body incomplete part=returned ... repair`
+- many `preset rejected why=CC part 034aeecb:48xxxxxx:... in Everyday`
+- `make threw ExecutionEngineException sim=Dusty Dog recreate`, `body incomplete part=returned ... recreate`
+- no `recreate failed`, `pet try failed` or `pet left` after it; petwait stays 1, `sDsRe[1]`=0.
+
+Separate finding (verified): the rejected instances checked (9794719c64953884, 16b092d1793e50c6, 792a377665c41fed) are
+EA parts in `EP5/.../FullBuild0_p10.package`, group 0x48000000, while the runtime key has nonzero low group bits.
+So `DownloadContent.IsCustomContent` calls EA pet parts CC. Inferred: the low group bits cause it (mask with
+0xFF000000 before the call; not proven, check live or in the native function). `DsHumanStock` uses the same test.
+This review's earlier point 1 ("cannot happen") was wrong: it checked only the group byte.
+
+Inferred: after the ExecutionEngineException the drop/cleanup after `body incomplete ... recreate` never returns (the
+script task dies or blocks), so the `finally` in `DsPetTick` never runs. Not known: whether the exception comes from
+`DsPetStock` (SimBuilder) or `d.Instantiate` (both sit inside the one build delegate, `DesimSave.cs:715-722`).
+
+Next:
+1. Trace lines in that delegate (before and after `aside()`, after `Instantiate`) and after `DsDropBody`; log the
+   exception message and stack of `make threw`; log `IsCustomContent` for the raw and the masked key once.
+2. Then fix, build, rerun dog-on. A smoke job of about 8 min.
