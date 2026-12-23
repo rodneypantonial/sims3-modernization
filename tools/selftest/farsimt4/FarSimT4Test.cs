@@ -16,12 +16,12 @@ static class FarSimT4Test
     {
         public readonly HashSet<ulong> Sims = new HashSet<ulong>();
         public readonly List<ulong> Forgot = new List<ulong>();
-        public bool Broken, Lie;   // Lie: Rebuild reports success but no Sim appears
+        public bool Broken, Lie, Destroyed;   // Lie: Rebuild reports success but no Sim appears; Destroyed: EA destroys the new Sim at once
         public int Rebuilds;
         public bool HasSim(ulong id) { return Sims.Contains(id); }
         public ulong Doomed;   // destroyed, EA's Dispose not run yet: HasSim still answers true
         public bool Going(ulong id) { return id == Doomed; }
-        public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); return !Broken; }
+        public bool Rebuild(ulong id) { Rebuilds++; if (!Broken && !Lie) Sims.Add(id); if (Destroyed) Doomed = id; return !Broken; }
         public readonly List<ulong> Claimed = new List<ulong>();
         public bool LostThrows, LostLate;   // LostLate: a claim after Forget, when the game side has no description any more
         public void Lost(ulong id) { if (Forgot.Contains(id)) LostLate = true; Claimed.Add(id); if (LostThrows) throw new Exception("claim"); }
@@ -107,6 +107,11 @@ static class FarSimT4Test
         o.Broken = false; o.Lie = true; t.Held(7, 0);
         Check(t.Wake(7, C.KStory, o) == 2 && t.Conflicts == 3, "a rebuild that says ok but leaves no Sim is a conflict (ok && HasSim)");
         o.Lie = false;
+        {
+            C td = new C(); Ops od = new Ops(); od.Destroyed = true;
+            td.Held(41, 0);
+            Check(td.Wake(41, C.KStory, od) == 2 && string.Join(",", od.Claimed) == "41" && td.Restores == 0, "a new Sim that EA destroys at once is lost, not rebuilt: claimed");
+        }
 
         // a failed rebuild in the save flush is claimed before Forget, so the save makes the Sim or refuses by name: 31 with a home, 32 without
         for (int mode = 0; mode < 3; mode++)   // 0: the rebuild fails, 1: it says ok but leaves no Sim, 2: the claim throws too

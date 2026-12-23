@@ -378,6 +378,18 @@ namespace Ts3Fixes
             if (hasSim || skip) return kHhNone;
             return held ? kHhWait : kHhMake;
         }
+        // the tick after a make that left no Sim: 1, 2, 4 .. 60 s for that claim. Never dropped, and the save asks no time
+        // mutant: ["switch retry: no back-off","long us = 1000000L << System.Math.Min(fails - 1, 6);","long us = 1000000L;"]
+        // mutant: ["switch retry: no ceiling","return System.Math.Min(us, 60000000L);","return us;"]
+        public static long HhRetryUs(int fails)
+        {
+            long us = 1000000L << System.Math.Min(fails - 1, 6);
+            return System.Math.Min(us, 60000000L);
+        }
+        // is this claim the one to make now? Its wait is over and it has waited since before the best so far (never failed = 0 = first)
+        // mutant: ["switch retry: made before its time","return next <= now && next < best;","return next < best;"]
+        // mutant: ["switch retry: a failed claim starves the others","return next <= now && next < best;","return next <= now && best == long.MaxValue;"]
+        public static bool HhNext(long next, long now, long best) { return next <= now && next < best; }
         // the save's make pass over our claims: claim = HouseholdClaim with nothing held, asked again after the make. Returns the members
         // the file would miss: still fading or doomed, not made, or the claim or the make threw. kHhNone = EA's or has its Sim.
         public delegate void SaveAct(ulong id);

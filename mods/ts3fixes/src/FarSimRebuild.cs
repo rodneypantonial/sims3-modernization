@@ -226,6 +226,7 @@ namespace Ts3Fixes
             if (!ClwHas(d)) return;
             ulong id = d.SimDescriptionId, was = sDrMaking;
             Sim s = null;
+            DsRec had = DsRecOf(id);
             sNoYield++;
             try
             {
@@ -237,7 +238,7 @@ namespace Ts3Fixes
                 s = d.Instantiate(at);
             }
             catch (Exception) { }
-            finally { sDrMaking = was; sNoYield--; }
+            finally { sDrMaking = was; sNoYield--; DsKeep(d, had); }
             FrbAdd(s != null ? 3 : 4);
             FrbNote("claim " + (s != null ? "woken" : "wake FAILED, stays a claim") + " sim=" + d.FullName + " age=" + d.Age + " before=" + (kind >= 0 && kind < FarSimT4Core.kK ? FarSimT4Core.kKName[kind] : "liveness"));
         }

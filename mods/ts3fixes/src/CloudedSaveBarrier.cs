@@ -266,9 +266,9 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
-            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = false; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            bool copy = noSim != null && sCnCopy, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
-            if (noSim != null && !copy && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
+            bool copy = noSim != null && sCnCopy, go = noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
+            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -280,6 +280,9 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };
+            // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
+            SaveBarrierCore.Write linked = ea;
+            if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
             // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
             write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
@@ -328,6 +331,12 @@ namespace Ts3Fixes
                 CarryReset();   // docs/1001: carry marks live for one save
             }
             if (r == 0) sCn.Written();
+            if (go)
+            {
+                string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);
+                if (r == 0) SgNotice(ClearNpcCore.GoText(noSim, sCnGoRes == 1));
+                else if (sCnGoRes == -1) { carried = 0; DsRefuse(false, noSim); }   // no copy: nothing written, and not written again
+            }
             if (copy)
             {
                 carried = 0;   // the refusal is meant: SbRunRedo must not write it again

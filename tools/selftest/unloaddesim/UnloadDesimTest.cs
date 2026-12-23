@@ -355,6 +355,12 @@ static class UnloadDesimTest
 
         // F9: a claim whose description the player plays now (active, fading, doomed, hasSim, skip, held)
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, true, false, true, false, false), "switch: an NPC's fade runs on");
+        Eq(1000000L, UnloadDesimCore.HhRetryUs(1), "switch retry: first after 1 s");
+        Eq(4000000L, UnloadDesimCore.HhRetryUs(3), "switch retry: doubles");
+        Eq(60000000L, UnloadDesimCore.HhRetryUs(1000), "switch retry: ceiling 60 s, never dropped");
+        Eq(false, UnloadDesimCore.HhNext(11, 10, long.MaxValue), "switch retry: waits");
+        Eq(true, UnloadDesimCore.HhNext(0, 10, 5), "switch retry: a never failed claim goes before a failed one");
+        Eq(false, UnloadDesimCore.HhNext(5, 10, 0), "switch retry: a failed one goes behind");
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(false, false, false, false, false, false), "switch: an NPC with no Sim is the return's");
         Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, false, false), "switch: the fade of a household Sim ends");
         Eq(UnloadDesimCore.kHhEnd, UnloadDesimCore.HouseholdClaim(true, true, false, true, true, true), "switch: ends in Edit Town too, whatever the Sim");

@@ -42,7 +42,7 @@ Seal (with native build and test), repairs a, b, c, d, their switch, selftests a
 
 ## Agent 3 (2026-12-22): steps 1-6 built
 - Save stamp: `played: seal|sealis <clock>`, last line of the sidecar; bad, cut or full set loses mark 1 (970d83c5a1). Travel saves are not stamped, so a travelled town counts as incomplete from then on (errs to never remove). [inferred] clock at load equals clock at save.
-- Switch `repairlostsim` (`kRepairLostSim`, OFF): `DesimSave.cs` `DsRepair`, only on attempt 2 after the normal try. Frame `ClearNpcCore.Repair`. Link, outfit, lot-corner spot, reset; one log line per Sim (84cacafce4 .. 57e4fbfffa).
+- Switch `repairlostsim` (`kRepairLostSim`, ON by default since 2026-12-23, Rodney; was OFF when built): Smoke PASS 2026-12-23 in both arms (one never-played NPC, injected fault only, EA Instantiate skipped). Not tested: natural causes; household, selected or played Sims and their copy-first path; travel saves; outfit, home, career and relationships after reload. `DesimSave.cs` `DsRepair`, only on attempt 2 after the normal try. Frame `ClearNpcCore.Repair`. Link, outfit, lot-corner spot, reset; one log line per Sim (84cacafce4 .. 57e4fbfffa).
 - Stale body: old Sim disposed before the build, then its private `mSimDescription` cleared by reflection [inferred safe: a second Dispose may throw after skipping the description block]. Needs a static check or game run.
 - Career/school repair: left out, unconfirmed.
 - Passed: ts3fixes build, clearnpc selftest, source shape 31/31, native selftest (step 1).
@@ -211,3 +211,9 @@ Still to do: fix ledger rows, PLAN.md line, builds.json entry (register the pack
 - Selftests passed: unloaddesim (142 shape), directsave (38/38), farrepro, farsimt4, desimrefs (35/35), belongings (21/21), deadrefs; `builds.ts --self-check` ok.
 - `pr-preflight --base c12459cb1b --maintainer --no-prs`: no problems; only the report-only log-sinks note over all queues.
 - Left: static review, selftest-all, gate, game run, merge.
+
+## Refuse once (2026-12-23, `bugfix/repairlostsim-refuse-once-1223`)
+
+- Answers the "failed repair keeps every save refused" open item for NPCs (Rodney 2026-12-23). An NPC (never played) that cannot be repaired refuses one save with a warning; the next save attempt writes without that Sim after a safety copy of the old save; no copy = stays refused. Household, selected, played and unknown-scope Sims: unchanged.
+- Copies pile up: `<save>.sims3.keep-<UTC second>` (savewrite.cpp:505), never deleted or rotated (savewrite.cpp:433), no count limit; same second reuses the file (:507).
+- Queue `repairlostsim-once-smoke-1223`, not run. Design: docs/handoff/repairlostsim-refuse-once-1223.md.

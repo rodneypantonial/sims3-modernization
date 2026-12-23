@@ -59,11 +59,14 @@ namespace Ts3Fixes
         // as EA's LiveModeState.SaveFileNameExists
         static bool CnExists(string name)
         {
+            // EA's save name (info.ID) carries ".sims3" (CloudedSaveGuardCore.TripSave): bare on both sides, or no save is ever found
+            string want = name.ToLower();
+            if (want.EndsWith(".sims3")) want = want.Substring(0, want.Length - 6);
             foreach (string f in new WorldFileSearch(1u))
             {
                 string s = f.ToLower();
                 if (s.EndsWith(".sims3")) s = s.Substring(0, s.Length - 6);
-                if (s == name.ToLower()) return true;
+                if (s == want) return true;
             }
             return false;
         }
@@ -260,7 +263,7 @@ namespace Ts3Fixes
             }
             // Rodney 2026-12-22: with repairlostsim a broken Sim is never removed; a failed repair keeps the save refused
             int plan = sCn.Recheck(sCn.Plan(CnKill() != null && !ShortcutOn("repairlostsim"), true, sure ? sCnName : null, blocked), CloudedIc.Carry);
-            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0)
+            string l = "clearnpc: " + (plan == CN.kCopy ? "copy" : plan == CN.kClear ? "clear" : "refuse") + " lost=" + lost.Count + " sure=" + (sure ? 1 : 0) + " save=" + (sCnName ?? "?")
                 + " blocked=" + string.Join(",", blocked.ConvertAll(delegate(string b) { return b ?? "no"; }).ToArray());
             ShortcutLog(l); DiagLine(l);
             if (plan == CN.kClear) CnClear(lost, desc);
@@ -271,7 +274,7 @@ namespace Ts3Fixes
         static uint CnCopy(SaveBarrierCore.Write ea)
         {
             bool done;
-            uint r = sCn.CopyRun(sCnName, CloudedIc.Carry, delegate { return ea(); }, out done);
+            uint r = sCn.CopyRun(sCnName, CnCarry(), delegate { return ea(); }, out done);
             sCnAsk = done;
             string l = "clearnpc: copy " + (done ? "ok" : "FAILED") + " r=" + r + (r == 0 ? " (the game WROTE the save without the Sim)" : "");
             ShortcutLog(l); DiagLine(l);

@@ -27,7 +27,7 @@ const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-pa
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
-  repairlostsim: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): OFF, not run in the game; rules in tools/selftest/clearnpc',
+  repairlostsim: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): ON (Rodney 2026-12-23); smoke queue repairlostsim-smoke-1223; rules in tools/selftest/clearnpc',
   clearnpc: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): review, static analysis and leak check, no game test of its own; rules in tools/selftest/clearnpc',
   cloudedtokenprune: 'memory only (docs/370 §242, docs/1056 H15): drops our own bookkeeping (re-cloud tokens no out page can name, dead seen-set ids, world-quit memo maps), no Sim decision to force; rule and wiring in tools/selftest/tokenprune, judged by a 2 h trigger soak (live KB, tokens= / pruned= / deadkept= lines)',
   hhbodiless: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): review, static analysis and leak check, no game test of its own; rules in tools/selftest/unloaddesim',

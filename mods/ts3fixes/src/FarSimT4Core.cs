@@ -71,6 +71,7 @@ namespace Ts3Fixes
 
         // F4: approach wakes (KNear), one per real second. A clock that went back does not block.
         // mutant: ["near wake: no rate limit","nowUs - lastUs >= kNearGapUs","nowUs - lastUs >= 0"]
+        // mutant: ["a destroyed new Sim counts as rebuilt","ops.HasSim(id) && !ops.Going(id);","ops.HasSim(id);"]
         // mutant: ["near wake: never the first","lastUs < 0 || ",""]
         // mutant: ["near wake: clock going back blocks","nowUs < lastUs || ",""]
         public const long kNearGapUs = 1000000;
@@ -114,7 +115,7 @@ namespace Ts3Fixes
             if (ops.HasSim(id)) { Built(id, ops); return 0; }
             bool ok;
             try { ok = ops.Rebuild(id); } catch (Exception) { ok = false; Errors++; }
-            ok = ok && ops.HasSim(id);
+            ok = ok && ops.HasSim(id) && !ops.Going(id);   // EA can destroy the new Sim at once: that is no Sim either
             mPh.Remove(id);
             // the claim: without it the save's list has no trace of this Sim and the file is written without it
             if (!ok) { try { ops.Lost(id); } catch (Exception) { Errors++; } }

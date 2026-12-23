@@ -38,7 +38,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['what is armed needs no Sim', /far\.RemoveAll\([^]{0,80}sDv\.Ids\.Contains/.test(d) && /gone\.RemoveAll\([^]{0,80}sDv\.Ids\.Contains/.test(d)],
     ['items: switch off by default', /kDirectSimItems = false;/.test(rd('Instantiator.cs')) && /ShortcutOn\("directsimitems"\)/.test(g)],
     ['items: the sort asks', /DV\.ItemsBlock\(sUdStash\.Has\(id\), DvItemsOn\(\), DvFamily\(d\) != null\)/.test(g)],
-    ['items: granted noted before the own items come back, only for a Sim just made', /bool had = [^;]*CreatedSim != null;\s+Sim s = PosOrig/.test(u) && /!had\) DvGrant\([^]{0,140}UdRestore\(s\)/.test(u)],
+    ['items: granted noted before the own items come back, only for a Sim just made', /bool had = [^;]*CreatedSim != null;[^]{0,700}s = PosOrig/.test(u) && /!had\) DvGrant\([^]{0,140}UdRestore\(s\)/.test(u)],
     ['items: household, selected, unknown scope never noted', /DvItemsOn\(\) && !IsPlayerDesc\(d\) && [^;]*sDvGranted\[/.test(g)],
     ['items: an old note goes first', /sDvGranted\.Remove\(d\.SimDescriptionId\);\s+if/.test(g)],
     ['items: starter copies are not stashed', /!DirectSaveCore\.ItemStash\(DvItemsOn\(\), DvGranted\([^;]*continue;/.test(u)],
