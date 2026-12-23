@@ -79,6 +79,9 @@ static class PetStockTest
         PetStockCore.MakeFn<string> own = (i, u) => i == 2 ? null : "cat" + i;
         Is("CC swimsuit: clean Everyday stays", Join(PetStockCore.CleanCopy<string>(4, own, (i, m) => i != 1)), "cat0,cat3");
         Is("CC Everyday: not this donor", PetStockCore.CleanCopy<string>(4, own, (i, m) => i != 0), null);
+        Is("first failed try keeps the pet", PetStockCore.Again(1), true);
+        Is("second too", PetStockCore.Again(2), true);
+        Is("third is the last", PetStockCore.Again(3), false);
         Console.WriteLine("petstock: " + (sBad == 0 ? "PASS" : sBad + " FAIL"));
         return sBad == 0 ? 0 : 1;
     }

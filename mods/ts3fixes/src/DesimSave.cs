@@ -68,7 +68,7 @@ namespace Ts3Fixes
         // destroyed, but EA's Dispose (it clears CreatedSim) only runs in the next script tick's drain (docs/51 V-631-10): not a Sim for a save
         static bool DsDoomed(SimDescription d) { Sim s = d.CreatedSim; return s != null && !Sims3.SimIFace.Objects.IsValid(s.ObjectId); }
         static bool DsHasSim(SimDescription d) { return d.CreatedSim != null && !DsDoomed(d); }
-        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); sDsPetWait.Clear(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
+        static void DsReset() { sDsNoActive = 0; sDs.Clear(); sDsResume.Clear(); sDsBuilds.Late = false; sDsWatch.Clear(); sDsShort.Clear(); sDsBeds.Clear(); sDsDeselected = null; sDsReselect = null; sDsWishes.Clear(); DsPetReset(); sDsHhUs = 0; sDsHhLines = 0; sCn.Reset(GameStates.IsTravelling); DvReset(); HeldReset(); }
 
         // every Sim build of a save goes through DsBuild (UD.SaveBuilds): the late Dispose of a failed body must not unlink the good one
         static readonly UD.SaveBuilds sDsBuilds = new UD.SaveBuilds();
@@ -374,7 +374,7 @@ namespace Ts3Fixes
                 string name = DsName(d), l;
                 if (o == UD.kHbRepaired || o == UD.kHbReset)
                 {
-                    try { if (sFt4Desc.ContainsKey(id)) { sFt4.Drop(id, sFt4Ops); DsCareer(id, d); } }
+                    try { if (sFt4Desc.ContainsKey(id)) { sFt4.Drop(id, sFt4Ops); if (sFt4Desc.ContainsKey(id)) sFt4Ops.Forget(id); DsCareer(id, d); } }
                     catch (Exception x) { ShortcutLog("hhbodiless: far record threw " + x.GetType().Name + " sim=" + name); }
                     l = "hhbodiless: " + (o == UD.kHbReset ? "reset" : "repaired") + " sim=" + name;
                     if (o == UD.kHbReset) SgNotice(name + " lost their body and was reset at home.");
@@ -599,6 +599,7 @@ namespace Ts3Fixes
         {
             ulong id = r.D.SimDescriptionId;
             sFt4.Drop(id, sFt4Ops);   // the record ends, its car goes to the new Sim
+            if (sFt4Desc.ContainsKey(id)) sFt4Ops.Forget(id);   // a take without a record
             try { DsCareer(id, r.D); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + DsName(r.D)); }
             r.Old = r.D.CreatedSim; sDsResume[id] = r;
         }
@@ -691,8 +692,8 @@ namespace Ts3Fixes
             ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (cannot ? "the native cannot confirm the copy" : wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
         }
 
-        // counters: fixes slots 9622-9629
-        const int kDsRe = 9622, kDsReTried = 0, kDsReOk = 1, kDsReFailed = 2, kDsReOutfit = 3, kDsReJob = 4, kDsReDrop = 5, kDsReRefused = 6, kDsReNoCopy = 7;
+        // counters: fixes slots 9680-9687
+        const int kDsRe = 9680, kDsReTried = 0, kDsReOk = 1, kDsReFailed = 2, kDsReOutfit = 3, kDsReJob = 4, kDsReDrop = 5, kDsReRefused = 6, kDsReNoCopy = 7;
         static readonly int[] sDsRe = new int[8];
         static void DsCount(int i) { PatchCounters()[kDsRe + i] = ++sDsRe[i]; }
 

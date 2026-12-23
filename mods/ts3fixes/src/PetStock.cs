@@ -24,27 +24,55 @@ namespace Ts3Fixes
 
         static void DsPetQueue(SimDescription d) { if (!sDsPetWait.Contains(d)) sDsPetWait.Add(d); }
 
-        // one pet a frame, one try each; a pet that stays broken is queued again by the next save
+        static int sDsPetFailed, sDsPetGap;   // of the pet at the head of the queue
+
+        // one pet a frame; a failed try keeps it queued (PetStockCore.Again), after that the next save queues it again.
+        // Every way out of the queue logs one line with its reason
         static void DsPetTick()
         {
             if (sDsPetWait.Count == 0) return;
+            if (sDsPetGap > 0) { sDsPetGap--; return; }
             SimDescription d = sDsPetWait[0];
-            sDsPetWait.RemoveAt(0);
             // a far record is no reason to skip: the save that would hand it back is refused until this pet is built
-            sDsTrace = true;   // every silent way out of the rebuild shows in the log
+            sDsTrace = true;   // the reason of a failed try (no copy, preset rejected, make threw, body incomplete) shows in the log
+            bool failed = true;
+            string name = "?";
             try
             {
+                name = DsName(d);
                 bool gone = DsShortGone(d), has = !gone && DsHasSim(d);
-                ShortcutLog("desimsave: pet tick sim=" + DsName(d) + " gone=" + gone + " body=" + has);
-                if (gone || has) return;
-                bool ok = DsRepair(d, Vector3.Zero, false), far = sFt4Desc.ContainsKey(d.SimDescriptionId);
-                ShortcutLog("desimsave: pet tick repaired=" + ok + " far=" + far);
-                if (!ok || !far) return;
+                if (gone || has)
+                {
+                    failed = false;
+                    ShortcutLog("desimsave: pet left sim=" + name + " why=" + (gone ? "counted as gone" : "already has a body"));
+                    return;
+                }
+                if (!DsRepair(d, Vector3.Zero, false)) { ShortcutLog("desimsave: pet try failed sim=" + name + " why=not rebuilt repairlostsim=" + ShortcutOn("repairlostsim")); return; }
+                failed = false;
+                bool far = sFt4Desc.ContainsKey(d.SimDescriptionId);
+                ShortcutLog("desimsave: pet left sim=" + name + " why=rebuilt far=" + far);
+                if (!far) return;
                 DsRec r = new DsRec(); r.D = d; r.Far = true; r.HasAt = sFt4Pos.TryGetValue(d.SimDescriptionId, out r.At);
                 DsHandBack(r);
             }
-            catch (Exception x) { ShortcutLog("desimsave: pet tick threw " + x.GetType().Name + " " + x.Message); }
-            finally { sDsTrace = false; }
+            catch (Exception x) { ShortcutLog("desimsave: pet try failed sim=" + name + " why=" + x.GetType().Name + " " + x.Message); }
+            finally
+            {
+                if (failed && PetStockCore.Again(++sDsPetFailed)) sDsPetGap = PetStockCore.kGap;
+                else
+                {
+                    if (failed) ShortcutLog("desimsave: pet left sim=" + name + " why=gave up after " + sDsPetFailed + " tries");
+                    sDsPetWait.Remove(d);
+                    sDsPetFailed = 0;
+                }
+                sDsTrace = false;
+            }
+        }
+
+        static void DsPetReset()
+        {
+            if (sDsPetWait.Count > 0) DiagLine("desimsave: pet queue dropped why=world reset count=" + sDsPetWait.Count);
+            sDsPetWait.Clear(); sDsPetFailed = 0; sDsPetGap = 0;
         }
 
         static List<KeyValuePair<OutfitCategories, ResourceKey>> DsPetStock(SimDescription d, out string from)
@@ -267,9 +295,10 @@ namespace Ts3Fixes
             foreach (KeyValuePair<OutfitCategories, ResourceKey> e in l.Made)
             {
                 CASPart[] parts = new SimOutfit(e.Value).Parts;
-                if (parts == null || parts.Length == 0) return false;
+                if (parts == null || parts.Length == 0) { ShortcutLog("desimsave: preset rejected why=no parts in " + e.Key); return false; }
                 foreach (CASPart p in parts)
-                    if (DownloadContent.IsCustomContent(p.Key) || l.Source != null && !l.Source.ContainsKey(p.Key) && p.Key.GroupId >> 24 != ep5) return false;
+                    if (DownloadContent.IsCustomContent(p.Key) || l.Source != null && !l.Source.ContainsKey(p.Key) && p.Key.GroupId >> 24 != ep5)
+                    { ShortcutLog("desimsave: preset rejected why=" + (DownloadContent.IsCustomContent(p.Key) ? "CC part " : "part outside the preset ") + p.Key + " in " + e.Key); return false; }
             }
             return true;
         }

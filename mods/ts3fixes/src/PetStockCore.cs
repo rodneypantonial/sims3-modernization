@@ -10,6 +10,10 @@ namespace Ts3Fixes
     {
         public const int kSteps = 5, kSeeded = 5;
 
+        public const int kTries = 3, kGap = 60;   // tries of one queued pet, frames between them
+        // mutant: ["a failed pet is retried for ever","return failed < kTries;","return true;"]
+        public static bool Again(int failed) { return failed < kTries; }
+
         public delegate T MakeFn<T>(int step, int index) where T : class;   // null = that candidate is not there
         public delegate bool CleanFn<T>(int step, T made) where T : class;  // false = a part of it is CC
         public delegate void ThrewFn(int step, Exception x);
