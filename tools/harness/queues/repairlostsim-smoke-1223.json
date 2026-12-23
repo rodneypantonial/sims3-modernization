@@ -1,5 +1,5 @@
 {
- "note": "NOT RUN. Smoke for repairlostsim ON (Rodney 2026-12-23): merge to master only after j-on passes. FAIL = find the cause and fix it, do not switch off.",
+ "note": "Smoke for repairlostsim ON (Rodney 2026-12-23): merge to master only after j-on passes. PASS 2026-12-23 both arms (one never-played NPC, injected fault only). FAIL = find the cause and fix it, do not switch off.",
  "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
  "gateBranch": "bugfix/repairlostsim-on-1223",
  "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",
@@ -36,6 +36,14 @@
    ],
    "noMatch": [
     "ts3fixes: repairtest: skipped=2 picked=1 exists=0 body=0 sim=?"
+   ]
+  },
+  "^ts3fixes: desimsave: save REFUSED, no Sim for ": {
+   "match": [
+    "ts3fixes: desimsave: save REFUSED, no Sim for Ann Lee"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: TRAVEL save written with no Sim for Ann Lee"
    ]
   },
   "^ts3fixes: desimsave: repair failed for": {
@@ -95,10 +103,11 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: desimsave: held [0-9]+ made [0-9]+ refused [0-9]+ simless-by-us [1-9]": 1,
-    "^ts3fixes: desimsave: repaired sim=": 1
+    "^ts3fixes: desimsave: repaired sim=": 1,
+    "^ts3fixes: desimsave: save REFUSED, no Sim for ": 1
    },
    "expectFail": true,
-   "expectFailSeen": "^ts3fixes: desimsave: held [0-9]+ made [0-9]+ refused [0-9]+ simless-by-us [1-9]"
+   "expectFailSeen": "^ts3fixes: desimsave: save REFUSED, no Sim for "
   }
  ]
 }

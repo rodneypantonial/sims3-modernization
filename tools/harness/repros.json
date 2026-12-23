@@ -396216,8 +396216,8 @@
             "status"
           ]
         },
-        "mustMatch": "picked=1 exists=1",
-        "note": "the Sim still exists after save and reload"
+        "mustMatch": "picked=1 exists=1 body=1",
+        "note": "the Sim still exists, with a body, after save and reload"
       }
     ]
   },
@@ -396350,6 +396350,12 @@
           "maxS": 600,
           "sameMaxS": 300
         }
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Ff]alse",
+        "note": "the save was refused"
       },
       {
         "cmd": "reflect_call",
