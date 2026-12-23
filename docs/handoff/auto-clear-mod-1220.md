@@ -283,7 +283,7 @@ Next, in this order (one scenario at a time, low priority, output to a file):
 5. Decide the `STATUS.md` heading risk above. Pipe the handoff turn's Read, Write and Edit calls through the orchestrator guard (never done).
 
 ## State 10: hook v2, guard and token counts run live (tenth agent)
-**Ready for a first install on trial, not for unattended trust**, see the open points. Installing needs Rodney's OK. All runs: 2.1.353, Haiku, mode `acceptEdits`, scratch folder, up to three at once.
+**Ready for a first install on trial, not for unattended trust**, see the open points. Installing needs the user's OK. All runs: 2.1.353, Haiku, mode `acceptEdits`, scratch folder, up to three at once.
 `tsc` is clean for mod and probe, 2 unit tests and the trim self-check pass. `claude plugin validate` passes with two warnings, no author and no icon: neither matters for a local mod.
 
 Trim: with two or more blocks, every `### ` heading under `## Now` must start with `### YYYY-MM-DD HH:MM UTC`. If one does not (no time, or `PHT`), the file stays untouched and the reason is given. Tests added to the self-check.
@@ -307,11 +307,11 @@ Not proven:
 - A loop that fires around the clear: run 2 used `*/2 * * * *`, but no turn of that loop was seen in its log. Why was not checked.
 - Opus as the main model; `autonohook` on hook v2 (not run); Ubuntu and macOS; the mod in the real checkout. The trim's open points of State 8 also stand.
 
-Next: rerun `autoreal` with `CRON='*/1 * * * *'` and read why run 2 saw no tick; `autonohook`; then ask Rodney about an install in one session.
+Next: rerun `autoreal` with `CRON='*/1 * * * *'` and read why run 2 saw no tick; `autonohook`; then ask the user about an install in one session.
 Leftovers: `~/.claude/projects/*-scratchpad-acm-runs-*` (test sessions only) and the scratch folder; agents may not delete them.
 
 ## State 11: placed for a supervised trial (eleventh agent, 2026-12-20 ~15:15 PHT)
-Rodney approved a SUPERVISED trial in one session of the main checkout (~15:10 PHT). Not approved: unattended use, all sessions, push, merge to master.
+The user approved a SUPERVISED trial in one session of the main checkout (~15:10 PHT). Not approved: unattended use, all sessions, push, merge to master.
 **No session has the mod yet:** it starts with the next launch that names it. This section replaces the install and off lines of State 2.
 
 - Copy of e4b58b162f, code unchanged, in `~/.claude/trial-mods/auto-clear-1220/auto-clear`. A copy, because work in this worktree could otherwise reload the mod in the live session.
@@ -337,7 +337,7 @@ Not checked: an interactive `--resume` with the mod, anything in the real checko
 The `.gitignore` line for `.claude/status-archive-*` is only on this branch: on master an archive shows as untracked. Do not commit it.
 
 ## State 12: outcome counters and self-stop, DESIGNED, NOT BUILT (twelfth agent, stopped at the context limit, 2026-12-20)
-**No code changed, no test or live run done, trial copy untouched (still State 11: no counters, no self-stop).** Rodney asked for both on 2026-12-20 so the mod can run unattended in his session.
+**No code changed, no test or live run done, trial copy untouched (still State 11: no counters, no self-stop).** The user asked for both on 2026-12-20 so the mod can run unattended in his session.
 At ~15:16 PHT the only `claude.exe` (pid 9856) had no `--plugin-dir`, so no session had the trial copy loaded. Check again before overwriting it.
 
 To save context: read this section and `hooks/auto-clear.ts` only. Do not read `drive.ts`, `status-trim.ts` or the type file in full, and do not load `plugin-authoring` again unless needed.
@@ -347,7 +347,7 @@ To save context: read this section and `hooks/auto-clear.ts` only. Do not read `
   (`[ScheduledTasks] scheduled ... for`) for 07:02:28.9, so 29 s of scheduler offset after 07:02:00. At 07:02:09 the driver started its last turn (`git log`), which hung and kept the REPL busy until the end.
   `next_fire_at` was the same before and after the clear. To confirm: `CRON='*/1 * * * *'`, idle for 3 minutes after the handoff turn, before the CronList question.
 - **`$.store` is shared by all sessions of the user**, also between scratch runs and the trial copy (one file, `~/.claude/plugins/store/auto-clear_inline-<hash>.json`, holds `off`). A self-stop kept there by a scratch run could switch off
-  Rodney's session, and `/auto-clear on` in a scratch run could switch it on again. So keep the self-stop in the per-project record file, not in the store.
+  the user's session, and `/auto-clear on` in a scratch run could switch it on again. So keep the self-stop in the per-project record file, not in the store.
 - `classic.Stop` gives `session_crons` with `id, schedule, recurring, prompt, next_fire_at` and `background_tasks`. Prompts are cut at 1000 characters with `... [+N chars]`; the hook's state json has the full (redacted) prompt by loop id.
 - `prompt.submit` has `origin.kind` `scheduled-trigger` and `task-notification` [docs; the second seen live]. `crypto.subtle` and `TextEncoder` exist in a hooks module [docs]. `$.fs.write` makes folders, `$.fs.rename` exists [docs].
 
@@ -393,14 +393,14 @@ A refusal by a PreToolUse settings hook reaches the mod as `isError` with the te
 
 Trial copy `~/.claude/trial-mods/auto-clear-1220/auto-clear` refreshed from this code (no running `claude.exe` had it loaded; 11 of 11 tests pass there). Start command as in State 11.
 
-Not proven: the counts of refusals and firings live; a prompt over 1000 characters live (Rodney's present loop has 218); a lost loop live (unit test only); Opus; a real 140k crossing.
+Not proven: the counts of refusals and firings live; a prompt over 1000 characters live (the user's present loop has 218); a lost loop live (unit test only); Opus; a real 140k crossing.
 Known limits: a duplicate made after the `/handoff` turn is not seen; a loop deleted in a UI during the clear counts as lost and stops the mod, and so would a recurring loop that expires in that window.
 
 Loop firing (`autoreal`, `CRON='*/1 * * * *'`, `IDLE=200`, 1 run): record PASS, and the loop fired three times in the new conversation (07:28:27, 07:29:27, 07:30:27), 40 s after the `/handoff` turn for the first time.
 So the loop does run on after a clear; the tick missing in State 10 fits the busy session. None of the three fell between the handoff request and the end of `/handoff`, so the firing count stayed 0.
 
 ## State 14: installed for the main checkout only (fourteenth agent, 2026-12-20 ~16:10 PHT)
-Rodney approved a project install in real mode with the limit 140k. Not approved: user-wide install, push, merge. No mod code changed. This replaces the start line of States 11 and 13: no `--plugin-dir` any more.
+The user approved a project install in real mode with the limit 140k. Not approved: user-wide install, push, merge. No mod code changed. This replaces the start line of States 11 and 13: no `--plugin-dir` any more.
 
 **Changed**
 - `.claude/settings.local.json` of the main checkout (gitignored): `enabledPlugins["auto-clear@ts3-local"] = true` and `extraKnownMarketplaces["ts3-local"]` (the trial folder). All other keys compared, identical. Backup next to it: `settings.local.json.bak-auto-clear-1220`.
@@ -549,3 +549,14 @@ Branch `feature/auto-clear-hard-limit-1220`. Setting `AUTO_CLEAR_HARD_TOKENS`, d
 - A crash between the clear and the sending: the messages are in "## Arrived late" of the handoff and in the held file, but a fresh session does not send them by itself.
 - A kept message is taken off the disk only after its submit call settles, so a crash in between can send it twice.
 - Not run live: the real auto-handoff hook with the hard limit, real model answers, a picture or a typed command in the handoff turn, the 60 s retry, a reload, several agents at once, loops that fire in the window.
+
+## State 21: size limits (0.3.1, 2026-12-22), unit tests only, NOT run live
+- Limits: handoff-live.md `liveCap` (default raised 4096 to 8192; loops, agents and open questions alone were about 3.6 KB), status file `statusCap` 12288. The mod reads them and `statusSections` from .claude/claude-autoclear.json; its defaults mirror hooks/config.ts.
+- Request states the limits and asks to replace the current block (the old "edit in place, never grow" text conflicted with the size guard, which denies growing an oversized file).
+- Before each request the mod copies the status file to `.claude/status-archive-<time>-full.md`; an oversized old handoff goes to `handoff-live-archive-<time>.md`.
+- After READY both are measured; too big: one extra request, then the clear goes on whatever came of it.
+- status-trim.ts is unchanged except that the mod passes `statusCap` (a single oversized block is already in the full copy).
+
+**Fixed (2026-12-22):** the three second-request cases ended with "postponed, the session is in use". Cause (logged in the test engine): the extra request is sent from the `turn.complete` hook and comes back through the mod's own `prompt.submit` hook (origin plugin `auto-clear`), so `foreign()` raised `seq`; `turn.start` did recognise the turn. Over the hard limit the same path would also have kept the request as a message (new test fails on the old hook: 1 request instead of 2). The hook lets its own marked request through. 45 of 45 mod tests pass (two new: user message during the extra request postpones; over the hard limit the request is sent). Not run live.
+
+**Review fixes (2026-12-22), unit tests only:** without `statusSections` the status file is only edited in place, with no size limit and no trim. A rewrite after the extra request is undone when the text of "## Loops" or "## Open questions" changed in more than white space, also when Esc, a message or a foreign turn ended the attempt; when the undo cannot be written, there is no clear. The /handoff args name the full first version after a shortening. A foreign turn before the extra request postpones the clear, also over the hard limit; the next try starts with a full request.
