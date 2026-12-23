@@ -18,6 +18,8 @@ namespace Ts3Fixes
     // regular age-up, and a flag left on would age the Sim a second time. All scopes (docs/1024 §4).
     // Other exceptions pass. [2037] seen (also with the switch off), [2038] caught. [9845] deferred age-up reached
     // PreInstantiateSim, [9846]/[9847] flag cleared, household/selected/unknown scope or NPC.
+    // Second fault, same switch, all Sims (bug fix): a deferred age-up that EA does finish here leaves the aging alarm armed,
+    // so the Sim ages again. After a normal return the alarms are cancelled, as AgeUp.RunNonPersistable does (docs/512 §6).
     public static partial class Fixes
     {
         static readonly FieldInfo sAuTask = typeof(AgingState).GetField("SimBuilderTask", kInstAll);
@@ -32,10 +34,15 @@ namespace Ts3Fixes
             {
                 CASAgeGenderFlags lsfAge = LsfAgeBefore((AgingState)(object)this);  // npcageoccult (LifeStageFix.cs, docs/2037): None unless it may act
                 AgingState st = (AgingState)(object)this;
-                if (sAuDeferred != null && (bool)sAuDeferred.GetValue(st)) PatchCounters()[AgeUpAbortCore.kAbortSlots]++;
+                bool wasDeferred = sAuDeferred != null && (bool)sAuDeferred.GetValue(st);
+                if (wasDeferred) PatchCounters()[AgeUpAbortCore.kAbortSlots]++;
                 SimDescription before = sAuDesc != null ? sAuDesc.GetValue(st) as SimDescription : null;
                 string age = before != null ? before.Age.ToString() : "?";
-                try { PreOrig(ref outfitKey); }
+                try
+                {
+                    PreOrig(ref outfitKey);
+                    if (wasDeferred && AgeUpAbortCore.CancelLeftover(wasDeferred, (bool)sAuDeferred.GetValue(st), ShortcutOn("ageupabort"))) AuCancelLeftover(st, before);
+                }
                 catch (Exception e)
                 {
                     if (sAuTask == null || sAuDeferred == null) throw; // field not found: EA's exception goes on unchanged
@@ -124,7 +131,13 @@ namespace Ts3Fixes
             }
             public void PreOrig(ref ResourceKey outfitKey) { } // receives AgingState.PreInstantiateSim's original header
         }
-        static int sAuLines, sAuPassLines;
+        static int sAuLines, sAuPassLines, sAuCancelLines;
+
+        static void AuCancelLeftover(AgingState st, SimDescription sd)
+        {
+            string result = AgeUpAbortCore.TryCancel(delegate { ((DrCancelAgingFn)Bind(typeof(DrCancelAgingFn), AgingManager.Singleton, sCancelAging))(st); });
+            if (sAuCancelLines++ < 5) ShortcutLog("ageupabort: " + (sd != null ? sd.FullName : "a Sim") + ": deferred age-up done at instantiation, leftover aging alarm " + result);
+        }
 
         // Agent checks for docs/512 (repro age-up-abort-check). The race of the report, built on a townie that is not
         // instantiated (so a lost race cannot age an instantiated Sim):

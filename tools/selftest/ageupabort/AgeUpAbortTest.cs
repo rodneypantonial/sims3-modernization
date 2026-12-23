@@ -18,6 +18,39 @@ static class AgeUpAbortTest
         return age;
     }
 
+    // Model of one instantiation with a repeating aging alarm left armed by a day pass, then the alarm firing.
+    // Stages: 0 teen, 1 young adult, 2 adult, 3 elder, 4 dead. EA's alarm callback checks neither age nor days [EA 1.69 IL].
+    static int StageAfterAlarm(int stage, bool deferred, bool aborted, bool on, bool cancelThrows, out string result)
+    {
+        bool before = deferred, armed = true;
+        result = null;
+        if (aborted) deferred = false;                  // ageupabort's catch: cleared, not aged, no cancel call on that path
+        else
+        {
+            if (deferred) { stage++; deferred = false; }
+            if (AgeUpAbortCore.CancelLeftover(before, deferred, on))
+                result = AgeUpAbortCore.TryCancel(delegate { if (cancelThrows) throw new InvalidOperationException(); armed = false; });
+        }
+        if (armed) stage++;
+        return stage;
+    }
+
+    static void Leftover()
+    {
+        string r;
+        int[] from = { 0, 2, 3 };
+        string[] names = { "teen", "adult", "elder" };
+        for (int i = 0; i < from.Length; i++)
+        {
+            Check(StageAfterAlarm(from[i], true, false, true, false, out r) == from[i] + 1 && r == "cancelled", names[i] + ": deferred age-up, leftover alarm cancelled, ages once");
+            Check(StageAfterAlarm(from[i], true, false, false, false, out r) == from[i] + 2 && r == null, names[i] + ": switch off, EA ages twice");
+        }
+        Check(StageAfterAlarm(2, true, true, true, false, out r) == 3 && r == null, "caught abort keeps the alarm: the regular age-up runs");
+        Check(StageAfterAlarm(2, false, false, true, false, out r) == 3 && r == null, "no deferred flag: no cancel");
+        Check(!AgeUpAbortCore.CancelLeftover(true, true, true), "still deferred: no cancel");
+        Check(StageAfterAlarm(0, true, false, true, true, out r) == 2 && r == "not cancelled: InvalidOperationException", "a cancel that throws is swallowed and reported");
+    }
+
     static void Main()
     {
         Exception[] es = { new NullReferenceException(), new InvalidOperationException(), new OperationCanceledException(), null };
@@ -59,6 +92,7 @@ static class AgeUpAbortTest
             Check(AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kAbortSlots, player) == (i < 3 ? 9846 : 9847), names[i] + ": abort counter");
             Check(AgeUpAbortCore.ActedSlot(AgeUpAbortCore.kDropSlots, player) == (i < 3 ? 9849 : 9850), names[i] + ": drop counter");
         }
+        Leftover();
         Console.WriteLine(sFails == 0 ? "ageupabort selftest: ok" : "ageupabort selftest: " + sFails + " FAIL");
         Environment.Exit(sFails == 0 ? 0 : 1);
     }

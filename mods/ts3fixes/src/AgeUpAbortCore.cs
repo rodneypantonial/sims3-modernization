@@ -24,6 +24,19 @@ namespace Ts3Fixes
 
         public static bool ClearDeferred(int decision) { return decision == kCaught; }
 
+        // EA's PreInstantiateSim does a deferred age-up without cancelling the aging alarm a later day pass re-armed
+        // [verified, IL]; left armed it ages the Sim a second time, and kills one who just became an Elder. Only after
+        // EA returned normally: on a caught abort the regular age-up still needs the alarm.
+        public static bool CancelLeftover(bool deferredBefore, bool deferredAfter, bool on) { return on && deferredBefore && !deferredAfter; }
+
+        // A failed cancel must not break the instantiation.
+        public delegate void CancelFn();
+        public static string TryCancel(CancelFn cancel)
+        {
+            try { cancel(); return "cancelled"; }
+            catch (Exception e) { return "not cancelled: " + e.GetType().Name; }
+        }
+
         // ageupkeepoutfits kept the old outfits of a failed build. PreInstantiateSim does not read Failed: with a new Everyday
         // outfit in NewOutfits it sets the next age. Dropping the partial outfits makes it throw before that, as after an early failure.
         public static bool DropPartial(bool failed, bool hasSim) { return failed && !hasSim; }

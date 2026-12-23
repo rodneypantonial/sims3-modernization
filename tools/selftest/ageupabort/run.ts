@@ -16,4 +16,6 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // the hooks use the decisions the test covers
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
 if (!/ClearDeferred\(d\);\s+if \(cleared\) sAuDeferred\.SetValue\(st, false\)/.test(src('AgeUpAbort.cs'))) throw new Error('AgeUpAbort.cs: deferred flag not cleared on a catch');
+// the cancel sits after EA's call, inside the try: a throw or a caught abort never reaches it
+if (!/PreOrig\(ref outfitKey\);\s+if \(wasDeferred && AgeUpAbortCore\.CancelLeftover\([^\n]+AuCancelLeftover\(st, before\);\s+\}\s+catch/.test(src('AgeUpAbort.cs'))) throw new Error('AgeUpAbort.cs: leftover aging alarm not cancelled after a normal return');
 if (!/d != null && AgeUpAbortCore\.DropPartial\(failed, d\.CreatedSim != null\)\)\s+\{\s+outfits\.Clear\(\)/.test(src('EaFixes.cs'))) throw new Error('EaFixes.cs: partial outfits not dropped');
