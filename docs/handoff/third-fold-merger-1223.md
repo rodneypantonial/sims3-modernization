@@ -30,3 +30,18 @@ Refused three commands that read no game log (compound git/node commands, one na
 - DECIDED BY RODNEY 2026-12-23: the child/beeper code stays in the third fold. Issues found later are fixed in later folds.
 - Rodney 2026-12-23: non-game tests go to Duet or Redemptor where the gate accepts their records. Duet has the 17 `*Core.cs` files (PR #3 7985897378); 17 `.ts` mutation files from the end of the list and 21 slow selftests were asked in 7986611693. Do not repeat a file whose record is in the store.
 - No TIMING on this PC until the coordinator says so (claims-tied rerun19 runs here).
+
+## Leg 3 (second worktree `.claude/worktrees/third-fold-fixes-1223`, branch `bugfix/third-fold-mutants-1223`)
+
+Done (commit 7203be9169 and the builds.json commit after it):
+
+- `tools/default-branch.ts`: 4 killed, 0 survived. `tools/harness/audit/pins.ts`: 10 killed, 0 survived with `--check "node tools/harness/test-audit.ts --self-check"`; the store and the local record are replaced. `tools/selftest/desimrefs/run.ts`: 35/35.
+- Set `thirdfold1223-steam167` (asi, ini, ts3fixes, ts3agent): TEST build for the claims-tied run. Built from 7203be9169; `mods/`, `native/` and `tools/setup` are identical to 4354871f70. `builds.ts check` 4/4, refs-resolve 0 unresolved (Steam 1.67), native selftest ok. The asi keeps the version string `0.36.375-secfold1223c` of the second fold (log text, comments and one `inline` differ), so tell them apart by sha256. `builds.ts register` (auto repin) was NOT run.
+
+Next:
+
+1. Pid 41068 (mutation run in the merge worktree, below-normal priority) may still edit files there. Wait for it, or stop it between two files once the store has the rest.
+2. Then: merge worktree clean and no mutant left, merge this branch into `merge/third-fold-1223`, publish the local-only records, push. For the store, fetch `records/mutation` with the personal login first.
+3. Store count at 17:35: 14 changed core files have a valid record, 75 do not. Many of those have local records only, 17 `.cs` and 17 `.ts` files are with Duet. 24 `*Core.cs` files and `tools/release/evidence.ts` have no `// mutant:` line, so `--run-mutants-missing` skips them; the gate row will report them unless a record exists. Ask the coordinator before adding markers or a waiver.
+4. log-guard refused a script that read the local records directly, so the local-only list was not made and nothing was published from it. `run-mutants.ts <file> --publish` writes both copies but reruns the mutants. No repo tool publishes an existing local record.
+5. All gate rows, final builds from the fold head, Lenovo reference check on the ts3fixes package. Then report "only TIMING and gate left".
