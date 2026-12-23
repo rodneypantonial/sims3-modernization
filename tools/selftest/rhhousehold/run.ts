@@ -12,8 +12,19 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const test = join(import.meta.dirname, 'RhHouseholdTest.cs');
 const deps = [join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')];
-const build = (core: string, exe: string, stdio: 'inherit' | 'ignore') =>
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio });
+// csc of a mutant failed once in selftest-all (12-22), fine alone: a scanner can hold the just-run .exe that the next csc writes. The
+// cloudinggates retry: only a csc write fault or a start without a status; a real compile error or a test exit never retries.
+const transient = (e: any) => e?.status == null || /CS0016|being used by another process|cannot access the file/i.test(String(e?.stderr ?? '') + String(e?.stdout ?? ''));
+function retrying(f: () => void): void {
+  for (let i = 1; ; i++) {
+    try { f(); return; } catch (e: any) {
+      if (i < 4 && transient(e)) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500 * i); continue; }
+      console.log('csc: ' + String(e?.stdout ?? '').slice(0, 600)); throw e;
+    }
+  }
+}
+const build = (core: string, exe: string, stdio: 'inherit' | 'pipe') =>
+  retrying(() => execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, test, core, ...deps], { stdio }));
 const exe = join(out, 'rhhousehold-test.exe');
 build(join(SRC, 'CloudedRhHouseholdCore.cs'), exe, 'inherit');
 execFileSync(exe, [], { stdio: 'inherit' });
@@ -142,7 +153,7 @@ for (const [name, from, to] of mutants) {
   if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedRhHouseholdCore.mutant.cs'), me = join(out, 'rhhousehold-mutant.exe');
   writeFileSync(mf, core.replace(from, to));
-  build(mf, me, 'ignore');
+  build(mf, me, 'pipe');
   try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
 }
 console.log(`rhhousehold: shape ${fails ? 'FAIL' : 'ok'}, mutations killed ${killed}/${mutants.length}`);
@@ -151,8 +162,8 @@ if (fails || killed !== mutants.length) process.exit(1);
 // ---- docs/370 sec. 159 occupation gate (park-all careers): core matrix + branch coverage, core mutants, game-code shape + mutants ----
 const gTest = join(import.meta.dirname, 'RhGateTest.cs');
 const gDeps = [join(SRC, 'CloudedRhLiveCore.cs'), join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')];
-const gBuild = (core: string, exe: string, stdio: 'inherit' | 'ignore') =>
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, gTest, core, ...gDeps], { stdio });
+const gBuild = (core: string, exe: string, stdio: 'inherit' | 'pipe') =>
+  retrying(() => execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, gTest, core, ...gDeps], { stdio }));
 const gExe = join(out, 'rhgate-test.exe');
 gBuild(join(SRC, 'CloudedRhGateCore.cs'), gExe, 'inherit');
 execFileSync(gExe, [], { stdio: 'inherit' });
@@ -222,7 +233,7 @@ for (const [name, from, to] of gCoreMutants) {
   if (!gCore.includes(from)) { console.log('FAIL gate core mutant anchor missing: ' + name); process.exit(1); }
   const mf = join(out, 'CloudedRhGateCore.mutant.cs'), me = join(out, 'rhgate-mutant.exe');
   writeFileSync(mf, gCore.replace(from, to));
-  gBuild(mf, me, 'ignore');
+  gBuild(mf, me, 'pipe');
   try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL gate core mutant survived: ' + name); } catch { gKilled++; }
 }
 

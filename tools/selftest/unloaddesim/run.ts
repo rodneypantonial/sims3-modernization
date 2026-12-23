@@ -29,6 +29,8 @@ const born = rdn(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const t4 = rdn(join(SRC, 'FarSimT4.cs'), 'utf8');
 const ft = rdn(join(SRC, 'FarTake.cs'), 'utf8'), fp = rdn(join(SRC, 'FarSimPark.cs'), 'utf8'), inst = rdn(join(SRC, 'Instantiator.cs'), 'latin1');
 const ds = rdn(join(SRC, 'DesimSave.cs'), 'utf8');
+const dsv = rdn(join(SRC, 'DirectSave.cs'), 'utf8');
+const rcl13 = rdn(join(SRC, 'CloudedRecloud.cs'), 'utf8'), fpo13 = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'utf8'), trg13 = rdn(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8');
 const frb = rdn(join(SRC, 'FarSimRebuild.cs'), 'utf8').replace(/^\s*\/\/ mutant:.*$/gm, ''), fhs = rdn(join(SRC, 'FarHoldSims.cs'), 'utf8'), fpo = rdn(join(SRC, 'CloudedFrozenPageOut.cs'), 'latin1');
 const dr = rdn(join(SRC, 'DesimReturn.cs'), 'utf8'), rcl = rdn(join(SRC, 'CloudedRecloud.cs'), 'latin1');
 // the live IdleHook body (up to the next method) calls FpIdle(me) after QwIdleAfter(me)
@@ -57,7 +59,7 @@ const shape: [string, boolean][] = [
     && t4.includes('catch (Exception) { a = UnloadDesimCore.kPhKeep; }') && t4.includes('if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }\n                sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;')
     && t4.includes('return keep == 0;')],
   ['G1 belt: orphan rule with exact type, own object, age-up, Sim or record, scope', t4.includes('if (!UnloadDesimCore.PlaceholderOrphan(p.GetType() == typeof(Sim.Placeholder), d != null, d != null && sFt4Ph.TryGetValue(id, out own) && own == p,')
-    && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }')],
+    && t4.includes('d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;') && t4.includes('if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; UhHomeOutAtHold(id); }')],
   ['G1 belt: after both page-in checks and before the load pass asks UdAway', born.includes('PcFinish(k, pf0, pf1, pfr, pfr); if (lot != null) Ft4Orphans(lot, "page-in"); return true; }')
     && born.includes('PcFinish(k, pf0, pf1, pf2, CbNowUs());\n            if (lot != null) Ft4Orphans(lot, "page-in");') && ud.indexOf('Ft4Orphans(null, "load");') > ud.indexOf('static void UdReinstate()') && ud.indexOf('Ft4Orphans(null, "load");') < ud.indexOf('int r = UdRsDecide(d, home);')],
   ['G1: counters 5558 / 5559', t4.includes('k[kFt4 + 18] = sFt4PhTakes; k[kFt4 + 19] = sFt4Orphans;')],
@@ -69,8 +71,19 @@ const shape: [string, boolean][] = [
   ['claim wake: scope, dead, odd, away through ClaimWakes before Instantiate', /if \(!UD\.ClaimWakes\(d\.CreatedSim != null, GameStates\.IsGameShuttingDown \|\| GameStates\.IsWorldShuttingDown, DrReturnable\(d\), home != null && UdAway\(d, home\)\)\) return;[\s\S]*?s = d\.Instantiate\(at\);/.test(frb)],
   ['claim wake: switch and claims asked first', frb.includes('static bool ClwAny() { return sDs.Count != 0 && ShortcutOn("clouddesimwake") && UdOn(); }') && frb.includes('if (!ClwHas(d)) return;')],
   ['gap2-rerun12: a visitor take waits for its take lot to be out, then the home-in wake', ft.includes('if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;')
-    && t4.includes('if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }')
+    && t4.includes('if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0, RcSlicing(from))) { sUhHomeOut[id] = true; sUhFrom.Remove(id); sUhOutFrom[id] = from; }')
     && !ft.includes('sUhHomeOut[t.Id] = true') && ft.includes('sUhFrom.Clear();') && t4.includes('sUhHomeOut.Remove(id); sUhFrom.Remove(id);')],
+  ['claims-tied r15 gap: load, orphan-placeholder and home-not-in takes count as out at the hold; a placeholder take elsewhere is a visitor take', ft.includes('if (t.HomeNotIn) UhHomeOutAtHold(t.Id);')
+    && ft.includes('UhHomeOutAtHold(id);\n            PatchCounters()[kUhLoadHeld]++;') && dsv.includes('UhHomeOutAtHold(id);') && t4.includes('sUhNoPh[id] = true; UhHomeOutAtHold(id); }')
+    && t4.includes('if (UD.VisitorTake(h != null ? h.LotId : 0, lot.LotId)) sUhFrom[e.Key] = lot.LotId;') && t4.includes('hOut || busy, sUhHomeOut.ContainsKey(id)')],
+  ['far-claims-tied rerun13: the home wake records the take lot that went out (tied-control), cleared per Sim and per world', t4.includes('if (hw) { ulong of; sUhWokeFrom[id] = sUhOutFrom.TryGetValue(id, out of) ? of : 0; sUhOutFrom.Remove(id);')
+    && t4.includes('sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);') && ft.includes('sUhOutFrom.Clear();\n            sUhWokeFrom.Clear();')
+    && (t4.match(/sUhWokeFrom\[/g) ?? []).length === 3],
+  ['refusal release: every try, the ended wait, the frozen cancel and the pre-check', rcl13.includes('while (it.MoveNext()) yield return it.Current;\n            UhRefused(id, ans[0], false);') && rcl13.includes('UhRefused(CloudedLimits.LimitLot(op, r), r, true);')
+    && fpo13.includes('sFpoIt = RcOutTry(') && fpo13.includes('UhRefused(id, "recloud: REFUSED frozen lot cancelled (') && trg13.includes('UhRefused(id, "refused: " + why, false);')],
+  ['refusal release: asked before the takes, cleared per Sim and per world', rcl13.indexOf('why = RcBeforeTakes(id);') > 0 && rcl13.indexOf('why = RcBeforeTakes(id);') < rcl13.indexOf('!ClearArea(lot, "recloud"')
+    && ft.includes('sUhRelease.Taken(id, lotId, CbNowUs());') && ft.includes('sUhRelease.Reset();') && t4.includes('sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id);') && t4.includes('if (rw) { sUhRelease.Gone(id);') && inst.includes('kRecloudRefusalRelease = true;')],
+  ['refusal release: stale takes asked once a second, never beside a job', t4.includes('Ft4DropHomeLost(); UhStale(us); }') && ft.includes('if (sRcJob != null || sRcSlice != null || sFpoIt != null || !ShortcutOn("recloudrefusalrelease")) return;\n            foreach (ulong lot in sUhRelease.Lots())')],
   ['claim wake: reached from the far hooks', t4.includes('if (sFt4.Count == 0 || !sFt4.Has(d.SimDescriptionId)) { ClwWake(d, kind); return; }') && t4.includes('(owner == d && ClwHas(d))') && fhs.includes('sFt4.Count != 0 || ClwAny(); }') && fhs.includes('(sFt4.Count != 0 || ClwAny())) Ft4DueNote(o, t);')],
   ['claim wake: elder back, scope first', frb.includes('if (!ShortcutOn("clouddesimwake") || IsPlayerDesc(d) || !d.Elder') && ds.includes('ClwElder(d);')],
   ['tied: switch first, no household or an error = tied', /static int UdTieWhy\(Sim s\)\s*\{\s*if \(!ShortcutOn\("clouddesimtied"\) \|\| !UdOn\(\)\) return 0;[\s\S]*?if \(d == null \|\| hh == null\) return UD\.kTieUnknown;\s*return UD\.TieWhy\(d\.IsPregnant, TieRomance\(d\), TieGuest\(s, d, hh\), TiePhone\(hh\)\);\s*\}\s*catch \(Exception\) \{ return UD\.kTieUnknown; \}/.test(frb)],
@@ -228,7 +241,12 @@ const shape: [string, boolean][] = [
   ['far park: the frozen IdleHook_v034 has no FpIdle (v0.3.4 body)', !frozenIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8'))],
   ['far park pin: FpIdle in the frozen body is caught (mutant)', frozenIdleFp(rdn(join(SRC, 'LoopIdleHook.cs'), 'utf8').replace(/(public void IdleHook_v034\(\)[\s\S]*?QwIdleAfter\(me\);)/, '$1 FpIdle(me);'))],
   ['farnpc: UhPlaceNpc asks UhHomeRefusal before it prepares the home, farnpc-visit again after the visitor', /string refused = UhHomeRefusal\(lot\);\r?\n\s*if \(refused != null\) \{ sRcNpcPrepared = 0; return "clouded-desim: farnpc " \+ at \+ " none accepted \(" \+ refused \+ "\)"; \}/.test(ft)
-    && ft.indexOf('string refused = UhHomeRefusal(lot);') < ft.indexOf('sRcNpcPrepared = id;') && ft.includes('string after = UhHomeRefusal(lot);') && ft.includes('if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;')],
+    && ft.indexOf('string refused = UhHomeRefusal(lot);') < ft.indexOf('sRcNpcPrepared = id;') && ft.includes('string after = UhHomeRefusal(lot);') && ft.includes('if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick && held == null)) return null;')],
+  // far-claims-tied rerun14 (12-22): farnpc picked a home under the refusal-release hold; the tied re-cloud answered the hold, not the tie
+  ['far-claims-tied rerun14: the NPC home pick and farnpc refuse a home under the release hold, as the re-cloud does before ClearArea',
+    rcl13.includes('string held = pickOk ? RcBeforeTakes(lot.LotId) : null;') && rcl13.includes('bool keep = pickOk && held == null && UdOn() && UdKeepers(lot, out kr);')
+    && rcl13.includes('return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, held, keep, kr);')
+    && ft.includes('string held = pick ? RcBeforeTakes(lot.LotId) : null;') && ft.includes(': own == hh ? "household home" : held ?? CloudedCore.Name(d)')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -346,12 +364,33 @@ if (process.argv.includes('--mutate')) {
     ['hold at load: switch', '&& on && gateOpen && ageCareerOk;', '&& gateOpen && ageCareerOk;', 'core'],
     ['hold at load: gate', '&& on && gateOpen && ageCareerOk;', '&& on && ageCareerOk;', 'core'],
     ['hold at load: age/career', '&& on && gateOpen && ageCareerOk;', '&& on && gateOpen;', 'core'],
+    ['refusal release: a retry is final', 'return timedOut || !(answer.Contains("(retry)") || answer.Contains(" in flight"));', 'return true;', 'core'],
+    ['refusal release: (retry) is final', '!(answer.Contains("(retry)") || answer.Contains(" in flight"))', '!answer.Contains(" in flight")', 'core'],
+    ['refusal release: in flight is final', '!(answer.Contains("(retry)") || answer.Contains(" in flight"))', '!answer.Contains("(retry)")', 'core'],
+    ['refusal release: an ended wait is no end', 'return timedOut || !(', 'return !(', 'core'],
+    ['refusal release: a lot that is out', 'return loaded && UnloadDesimCore.FinalRefusal', 'return UnloadDesimCore.FinalRefusal', 'core'],
+    ['refusal release: every lot', 'if (t.Value == lot) ids.Add', 'ids.Add', 'core'],
+    ['refusal release: released again', '{ mLot.Remove(s); mFree[s] = true; }', '{ mFree[s] = true; }', 'core'],
+    ['refusal release: no hold after it (wake loop)', 'if (ids.Count > 0) mAt[lot] = nowUs;', '', 'core'],
+    ['refusal release: hold with nothing released', 'if (ids.Count > 0) mAt[lot] = nowUs;', 'mAt[lot] = nowUs;', 'core'],
+    ['refusal release: wakes while the home is out', 'return noPh && !homeOut && mFree', 'return noPh && mFree', 'core'],
+    ['refusal release: wakes again', '{ mLot.Remove(sim); mFree.Remove(sim); }', '{ mLot.Remove(sim); }', 'core'],
+    ['refusal release: stale at once', 'return nowUs - t >= kStaleUs ? Free', 'return nowUs >= t ? Free', 'core'],
+    ['refusal release: stale never', 'return nowUs - t >= kStaleUs ? Free(lot, nowUs) : 0;', 'return 0;', 'core'],
+    ['refusal release: a newer take restarts the clock', 'if (!mSince.ContainsKey(lot)) mSince[lot] = nowUs;', 'mSince[lot] = nowUs;', 'core'],
+    ['refusal release: out lot keeps its marks', 'foreach (ulong s in Of(lot)) mLot.Remove(s);', '', 'core'],
+    ['refusal release: out lot keeps its clock', '                mSince.Remove(lot);\n                return 0;', '                return 0;', 'core'],
+    ['refusal release: release keeps the clock', 'List<ulong> ids = Of(lot);\n            mSince.Remove(lot);', 'List<ulong> ids = Of(lot);', 'core'],
+    ['refusal release: reset keeps the clock', 'mSince.Clear(); ', '', 'core'],
     ['home wake: only with the switch', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && homeId != 0 && !homeOut && wasOut; }', 'core'],
     ['home wake: not while the home is out', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && on && homeId != 0 && wasOut; }', 'core'],
     ['home wake: only after the home was out', '{ return noPh && on && homeId != 0 && !homeOut && wasOut; }', '{ return noPh && on && homeId != 0 && !homeOut; }', 'core'],
+    ['visitor wake: only after the take lot is out', '{ return visitor && fromOut && !fromDropping; }', '{ return visitor && !fromDropping; }', 'core'],
+    ['visitor wake: not while the take lot\'s drop runs (rerun13)', '{ return visitor && fromOut && !fromDropping; }', '{ return visitor && fromOut; }', 'core'],
     ['home: active household refused', '            if (active) return "active household";\n', '', 'core'],
     ['home: pick refusal kept', 'if (!pickOk) return pickWhy', 'if (false) return pickWhy', 'core'],
     ['home: keepers refused', 'if (keepers) return "a household', 'if (false) return "a household', 'core'],
+    ['home: a released (held) home is picked (far-claims-tied rerun14)', '    if (held != null) return held;', '    ', 'core'],
     ['lift gated by DesimClear', 'if (f.DesimClear == kYes && UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'if (UnloadDesimCore.Lifts(rule[i])) continue;   // docs', 'cloud'],
   ];
   let survived = 0;

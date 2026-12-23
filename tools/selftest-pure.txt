@@ -656,6 +656,7 @@ tools/selftest/householdexempt/run.ts TIMING
 tools/selftest/identitykeep/run.ts PURE
 tools/selftest/keepidentity/run.ts PURE
 tools/selftest/keepkinds/run.ts PURE
+tools/selftest/cscshim/run.ts PURE
 tools/selftest/livecensus/run.ts PURE
 tools/selftest/eventcrowd/run.ts PURE
 tools/selftest/liveness/run.ts PURE

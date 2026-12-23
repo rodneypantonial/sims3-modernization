@@ -2,17 +2,25 @@
 // Windows (.NET Framework csc).
 //   node tools/selftest/cloudedidentity/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
-const out = join(ROOT, 'build', 'selftest');
+// Own folder per process and own files per mutant, as keepkinds: 71 csc runs over one just-run exe failed now and then (a held exe = CS0016).
+const out = join(ROOT, 'build', 'selftest', `cloudedidentity-${process.pid}`);
 mkdirSync(out, { recursive: true });
+process.on('exit', () => { try { rmSync(out, { recursive: true, force: true }); } catch { /* a scanner still holds a file: build/ is ignored */ } });
+// The mutants run in SHARDS child processes (69 s of the 75 s limit in one process).
+const SHARDS = 4;
+const shard = process.argv.find(a => a.startsWith('--shard='))?.slice(8).split('/').map(Number);   // child: [index, count]
 const test = join(import.meta.dirname, 'CloudedIdentityTest.cs'), coreFile = join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedIdentityCore.cs');
 const exe = join(out, 'cloudedidentity-test.exe');
 const recloudCore = join(ROOT, 'mods', 'ts3fixes', 'src', 'RecloudCore.cs');   // docs/389 S3: the walk's Leaf / Fields rules
-execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, coreFile, recloudCore], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit' });
+if (!shard) {
+  execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, coreFile, recloudCore], { stdio: 'inherit' });
+  execFileSync(exe, [], { stdio: 'inherit' });
+}
 
 // glue shape (game DLLs not loadable here)
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n'); // a CRLF checkout: pins span lines
@@ -147,7 +155,7 @@ if (bu.indexOf('Dictionary<ulong, bool> claimed = null;') < bu.indexOf('if (!BuO
 const rel = glue.indexOf('string why = CloudedIdentityCore.Refuse('), set = glue.indexOf('sCiCareerLoc.SetValue(c, null)');
 if (rel < 0 || set < rel) { console.log('FAIL release before the refusal check'); bad++; }
 if (bad) process.exit(1);
-console.log(`glue shape ok (${need.length + 1})`);
+if (!shard) console.log(`glue shape ok (${need.length + 1})`);
 
 // mutations: each must turn the selftest red
 const core = readFileSync(coreFile, 'utf8');
@@ -224,13 +232,21 @@ const mutants: [string, string, string][] = [
   ['§220.1 key: lot dropped', 'return ownerLot.ToString("X16") + "/" + (int)Math.Round(ox)', 'return "/" + (int)Math.Round(ox)'],
   ['§220.1 any combo counts', 'if (ownerLot == lot || (piece && proxyLot == lot)) return', 'if (ownerLot == lot || piece) return'],
 ];
-let killed = 0;
-for (const [name, from, to] of mutants) {
-  if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
-  const mf = join(out, 'CloudedIdentityCore.mutant.cs'), me = join(out, 'cloudedidentity-mutant.exe');
-  writeFileSync(mf, core.replace(from, to));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf, recloudCore], { stdio: 'ignore' });
-  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); } catch { killed++; }
+if (!shard) {
+  const codes = await Promise.all(Array.from({ length: SHARDS }, (_, k) => new Promise<number>(done =>
+    spawn(process.execPath, [...process.execArgv, import.meta.filename, `--shard=${k}/${SHARDS}`], { stdio: 'inherit', windowsHide: true }).on('error', () => done(-1)).on('close', c => done(c ?? -1)))));
+  if (codes.some(c => c !== 0)) { console.log('FAIL mutant shards exit ' + codes.join(',')); process.exit(1); }
+  console.log(`mutations killed ${mutants.length}/${mutants.length}`);
+  process.exit(0);
 }
-if (killed !== mutants.length) process.exit(1);
-console.log(`mutations killed ${killed}/${mutants.length}`);
+let survived = 0;
+for (const [i, [name, from, to]] of mutants.entries()) {
+  if (i % shard[1] !== shard[0]) continue;
+  if (!core.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
+  const mf = join(out, `CloudedIdentityCore.mutant-${i}.cs`), me = join(out, `cloudedidentity-mutant-${i}.exe`);
+  writeFileSync(mf, core.replace(from, to));
+  try { execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${me}`, test, mf, recloudCore], { stdio: 'pipe' }); }
+  catch (e: any) { console.log(`FAIL mutant does not compile: ${name}: status ${e.status} ${e.code ?? ''} ${String(e.stdout ?? '')}`); process.exit(1); }
+  try { execFileSync(me, [], { stdio: 'ignore' }); console.log('FAIL mutant survived: ' + name); survived++; } catch { /* killed */ }
+}
+if (survived) process.exit(1);

@@ -2538,6 +2538,7 @@ namespace Ts3Fixes
                 case "clouddesimreturn": return Instantiator.kCloudedDesimReturn;  // DesimReturn.cs: NPCs the unload stub removed come back
                 case "farrebuildunseen": return Instantiator.kFarRebuildUnseen;  // FarSimRebuild.cs
                 case "clouddesimwake": return Instantiator.kCloudedDesimWake;  // FarSimRebuild.cs
+                case "cloudedrecloudroutewait": return Instantiator.kCloudedRecloudRouteWait;  // CloudedRecloud.cs
                 case "clouddesimtied": return Instantiator.kCloudedDesimTied;  // FarSimRebuild.cs
                 case "desimrefs": return Instantiator.kDesimRefs;  // DesimRefs.cs: removed NPC bodies leave EA's exited situations and ownerless wish timers
                 case "desimsitkeep": return Instantiator.kDesimSitKeep;  // DesimRefs.cs: an NPC in a running party or welcome wagon keeps its body
@@ -2546,6 +2547,7 @@ namespace Ts3Fixes
                 case "farsimsearch": return Instantiator.kFarSimSearch;  // FarSimSearch.cs: a household opportunity search may make one far Sim live
                 case "farsimbuffs": return Instantiator.kFarSimBuffs;  // FarBuff.cs: Sims with plain timed moodlets may go far
                 case "farsimoccult": return Instantiator.kFarSimOccult;  // FarSimWho.cs: ON lets occults and aliens go far
+                case "recloudrefusalrelease": return Instantiator.kRecloudRefusalRelease;  // FarTake.cs UhRefused: a final re-cloud refusal gives the lot's far takes back
                 case "unloaddesimhomewake": return Instantiator.kUnloadDesimHomeWake;  // FarSimT4.cs Ft4Frame: a held clouding take whose home is in wakes (gap2-rerun4, docs/405 §23), off
                 case "unloaddesimfarwake": return Instantiator.kUnloadDesimFarWake;  // FarSimT4.cs Ft4Frame + FarTake.cs: clouding takes wake on the clouding radius (docs/410 S3)
                 case "unloaddesimfarblock": return Instantiator.kUnloadDesimFarBlock;  // FarTake.cs UhTick: taken visitors held at home (docs/410 S4); OFF: S4 needs a liveness check (docs/1002 G4)

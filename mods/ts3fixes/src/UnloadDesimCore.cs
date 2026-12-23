@@ -1,7 +1,64 @@
+using System;
 using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
+    // far-claims-tied rerun13: the far takes of a lot whose re-cloud ends in a final refusal are released once, so its Sims come back.
+    // Loop guard: after a release no re-cloud takes that lot's Sims again for kHoldUs (the refusal it meets there is final too).
+    public sealed class RefusalRelease
+    {
+        public const long kHoldUs = 600000000L;   // = RecloudTriggerCore.kCooldownS
+        readonly Dictionary<ulong, ulong> mLot = new Dictionary<ulong, ulong>();   // take -> the lot it was taken for
+        readonly Dictionary<ulong, bool> mFree = new Dictionary<ulong, bool>();    // released, wakes once held
+        public const long kStaleUs = 300000000L;   // takes of a lot that stays loaded come back after this, whatever the job answered (real time, a pause counts)
+        readonly Dictionary<ulong, long> mSince = new Dictionary<ulong, long>();   // lot -> its first take not yet given back
+        readonly Dictionary<ulong, long> mAt = new Dictionary<ulong, long>();      // lot -> its last release
+        public void Taken(ulong sim, ulong lot, long nowUs)
+        {
+            Gone(sim);
+            if (lot == 0) return;
+            mLot[sim] = lot;
+            if (!mSince.ContainsKey(lot)) mSince[lot] = nowUs;
+        }
+        public int Refused(ulong lot, bool loaded, string answer, bool timedOut, long nowUs)
+        {
+            return loaded && UnloadDesimCore.FinalRefusal(answer, timedOut) ? Free(lot, nowUs) : 0;
+        }
+        public ulong[] Lots() { ulong[] l = new ulong[mSince.Count]; mSince.Keys.CopyTo(l, 0); return l; }
+        // asked once a second while no re-cloud job runs: a job that ended in "(retry)" (or threw) and was not asked again
+        public int Stale(ulong lot, bool loaded, long nowUs)
+        {
+            long t;
+            if (!mSince.TryGetValue(lot, out t)) return 0;
+            if (!loaded)   // it went out: these takes are the clouding's, a later page-in is not ours
+            {
+                foreach (ulong s in Of(lot)) mLot.Remove(s);
+                mSince.Remove(lot);
+                return 0;
+            }
+            return nowUs - t >= kStaleUs ? Free(lot, nowUs) : 0;
+        }
+        List<ulong> Of(ulong lot)
+        {
+            List<ulong> ids = new List<ulong>();
+            foreach (KeyValuePair<ulong, ulong> t in mLot) if (t.Value == lot) ids.Add(t.Key);
+            return ids;
+        }
+        int Free(ulong lot, long nowUs)
+        {
+            List<ulong> ids = Of(lot);
+            mSince.Remove(lot);
+            foreach (ulong s in ids) { mLot.Remove(s); mFree[s] = true; }
+            if (ids.Count > 0) mAt[lot] = nowUs;
+            return ids.Count;
+        }
+        // a released take wakes as an approach does, never while its home is out (that would page the home in)
+        public bool Wakes(ulong sim, bool noPh, bool homeOut) { return noPh && !homeOut && mFree.ContainsKey(sim); }
+        public bool Holds(ulong lot, long nowUs) { long t; return mAt.TryGetValue(lot, out t) && nowUs - t < kHoldUs; }
+        public void Gone(ulong sim) { mLot.Remove(sim); mFree.Remove(sim); }
+        public void Reset() { mLot.Clear(); mFree.Clear(); mSince.Clear(); mAt.Clear(); }
+    }
+
     // docs/370 §42 Sim-blocked unload, every unload path (born clouding, re-cloud, street cloud, Atlas tiles and paging;
     // kCloudedDesimStub, default off; Rodney 2026-12-05; far-Sims replace it). Pure rules, no game types, so
     // tools/selftest/unloaddesim runs them offline. UnloadDesim.cs applies them to live Sims (ClearArea / BeforeEnter).
@@ -122,6 +179,10 @@ namespace Ts3Fixes
         // mutant: ["home wake: only with the switch","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && homeId != 0 && !homeOut && wasOut;"]
         // mutant: ["home wake: not while the home is out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && wasOut;"]
         // mutant: ["home wake: only after the home was out","return noPh && on && homeId != 0 && !homeOut && wasOut;","return noPh && on && homeId != 0 && !homeOut;"]
+        // claims-tied r15 (12-22): Thornton Wolff, woken while his home's sliced page-in ran (born row already gone), was taken again by
+        // the arrival guard (reason 6) and held for good: home in, never seen out again. Loading counts as not in.
+        // mutant: ["home wake: a paging-in home is in","return born || loading;","return born;"]
+        public static bool HomeNotIn(bool born, bool loading) { return born || loading; }
         public static bool HomeInWake(bool noPh, bool on, ulong homeId, bool homeOut, bool wasOut) { return noPh && on && homeId != 0 && !homeOut && wasOut; }
         // gap2-rerun7 (claims-tied 12-20: Molly French taken as a visitor from a lot that went out, her own home never out, never woken):
         // a take from another lot than the home starts as "was out" (the home is not what keeps it held); a take from the home itself
@@ -131,8 +192,19 @@ namespace Ts3Fixes
         // gap2-rerun12 (claims-tied rerun11 12-21: Gus Hart taken as a visitor from a lot whose re-cloud was still in flight, woken
         // the next frame at his home, walked back, and his arrival cancelled the re-cloud: first-arrive-deferred): a visitor take
         // counts as "was out" only once the lot it was taken from is out (clouded), not at the take.
-        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut;","return visitor;"]
-        public static bool VisitorOut(bool visitor, bool fromOut) { return visitor && fromOut; }
+        // far-claims-tied rerun13 (12-22: Molly French taken as a visitor from 0x6C11001CBF267060, far-wake-home 8 log lines before that
+        // lot's "recloud out"): the row is written at OutWrite and the drop then runs in slices (CloudedRecloud.cs sRcSlice), so the take
+        // lot reads out (CbIndex >= 0) while its re-cloud is still in flight. Out = row written and the drop ended (not slicing).
+        // mutant: ["visitor wake: only after the take lot is out","return visitor && fromOut && !fromDropping;","return visitor && !fromDropping;"]
+        // mutant: ["visitor wake: not while the take lot's drop runs","return visitor && fromOut && !fromDropping;","return visitor && fromOut;"]
+        public static bool VisitorOut(bool visitor, bool fromOut, bool fromDropping) { return visitor && fromOut && !fromDropping; }
+        // far-claims-tied rerun13 (recloudrefusalrelease): the end of a re-cloud try. A final refusal keeps the lot loaded, so its takes
+        // come back; "(retry)" and " in flight" are asked again (takes stay), unless the op gave up waiting (timedOut).
+        public static bool FinalRefusal(string answer, bool timedOut)
+        {
+            if (answer == null || answer.IndexOf("refused", StringComparison.OrdinalIgnoreCase) < 0) return false;
+            return timedOut || !(answer.Contains("(retry)") || answer.Contains(" in flight"));
+        }
         public static int WakeCm(bool noPh, bool cloudRule, int farCm, int cldCm) { return noPh && cloudRule ? cldCm : farCm; }
 
         // docs/410 S4 (unloaddesimfarblock): a taken visitor is held at its next far block, its home, instead of its spot on the
@@ -504,12 +576,17 @@ namespace Ts3Fixes
         // mutant: ["home: active household refused","if (active) return \"active household\";",""]
         // mutant: ["home: pick refusal kept","if (!pickOk) return","if (false) return"]
         // mutant: ["home: keepers refused","if (keepers) return","if (false) return"]
-        public static string HomeRefusal(bool npcHome, bool active, bool clouded, bool pickOk, string pickWhy, bool keepers, string keepRefs)
+        // far-claims-tied rerun14 (12-22: farnpc picked Connor Frio's home 10 min after its takes were released, refusal-release
+        // "still in after 300 s"; the tied re-cloud then answered the release hold, not the tie, lots kept +0): held = the
+        // recloudrefusalrelease hold text (RcBeforeTakes), which the re-cloud asks before ClearArea; a held home is not picked.
+        // mutant: ["home: a released (held) home is picked","if (held != null) return held;",""]
+        public static string HomeRefusal(bool npcHome, bool active, bool clouded, bool pickOk, string pickWhy, string held, bool keepers, string keepRefs)
         {
             if (!npcHome) return "not an NPC home";
             if (active) return "active household";
             if (clouded) return "already out";
             if (!pickOk) return pickWhy ?? "refused";
+            if (held != null) return held;
             if (keepers) return "a household lives here (desim kept: " + keepRefs + ")";
             return null;
         }

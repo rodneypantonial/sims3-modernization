@@ -348,7 +348,7 @@ namespace Ts3Fixes
             bool frozen = FpoBegin(id);
             if (frozen && sliced)   // S2: RcOutIter drives in RcStep slices; null = F goes on or the drop was started (as RcOutBody's sliced answer)
             {
-                sFpoAns = new string[1]; sFpoIt = RcOutIter(id, true, sFpoAns, true); sFpoItId = id; sFpoCancelWhy = null;
+                sFpoAns = new string[1]; sFpoIt = RcOutTry(id, true, sFpoAns, true); sFpoItId = id; sFpoCancelWhy = null;
                 PatchCounters()[kFpo + 19]++;
                 return FpoFDrive();
             }
@@ -576,6 +576,7 @@ namespace Ts3Fixes
             if (sFpoRunning) { sFpoCancelWhy = why == "run" || why == "queue" ? "household" : why; return; }
             string w = why == "run" || why == "queue" ? "household" : why;
             FpoFClear(); FpoCancel(id, w); PatchCounters()[kFpo + 13]++;
+            UhRefused(id, "recloud: REFUSED frozen lot cancelled (" + w + ")", false);
             RcAnswer(sRcJob, "recloud: REFUSED frozen lot cancelled (" + w + ")"); sRcJob = null; sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
             RcStageDone();
         }

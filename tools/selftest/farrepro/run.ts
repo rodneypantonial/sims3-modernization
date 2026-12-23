@@ -27,6 +27,9 @@ has(c, 'IsPlayerSim(s), s.SimInRabbitHolePosture', 'the far pick asks the shared
 has(c, '&& !IsPlayerDesc(s.SimDescription) && Ft4AgeOk(s.SimDescription)', 'the far pick asks the description scope too');
 has(c, 'if (r.D == null || IsPlayerDesc(r.D) || r.D.CreatedSim != null || DrFar(r) || !DrReturnable(r.D)) continue;', 'the claim pick is NPC only');
 has(c, 's.LotCurrent == lot && !UdPlayer(s) && !IsPlayerSim(s)', 'the tied pick is NPC only');
+has(c, 'FnrRelBack(sFnrSim.SimDescription); sUhWokeFrom.Remove(sFnrId);', 'rerun13: the control counts only a home wake after the tie is cleared');
+has(c, 'bool woke = mode == "tied-control" && sUhWokeFrom.TryGetValue(sFnrId, out wf) && wf == sFnrLot;', 'rerun13: only a home wake from the tied lot, only in the control');
+assert.equal((src('FarSimT4.cs').match(/sUhWokeFrom\[id\] =/g) ?? []).length + (take.match(/sUhWokeFrom\[/g) ?? []).length + (c.match(/sUhWokeFrom\[/g) ?? []).length, 1, 'rerun13: sUhWokeFrom is written by the home wake only');
 has(c, 'if (d != null && d.CreatedSim == null && !IsPlayerDesc(d)) l.Add(d);', 'party hosts offered are NPC only');
 has(c, 'if (h == null || h == Household.ActiveHousehold || h.IsSpecialHousehold) return "WRONG', 'the switch target is never the active household');
 has(c, 'if (sFt4.Has(id) || sDs.ContainsKey(id) || Fp.Parked(id) || sFbHeld.ContainsKey(id) || sEc.Has(id)) n++;', 'household-held reads every table');

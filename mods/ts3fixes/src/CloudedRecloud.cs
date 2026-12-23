@@ -920,6 +920,28 @@ namespace Ts3Fixes
             return wait > 0 ? "route cancel in flight " + wait + " (retry)" : null;
         }
 
+        // cloudedrecloudroutewait: the Sims RcRouteClear cancelled that still hold the lot. One that stopped leaves the list for good: a
+        // new route of any Sim is the commit's question (RtNpcHold, fresh scan). last = the 2 s are over: a near Sim passes as in RouteStep
+        // unless its route crosses the lot (the commit would refuse it). A reach Sim is never faded here: its walk is old, the retry reads it again.
+        const int kRcRw = 9668;   // 9668 waits, 9669 waits that cleared, 9670 waits that ended in the retry
+        static int RcRoutersLeft(Lot lot, List<Sim> left, bool last)
+        {
+            RtMovers scan = null;
+            left.RemoveAll(s =>
+            {
+                try
+                {
+                    if (s.HasBeenDestroyed) return true;
+                    SimRoutingComponent rc = s.SimRoutingComponent;
+                    if (rc == null) return false;   // unreadable: holds
+                    if (!rc.IsRouting) return true;
+                    return last && !sRcRouters.Exists(x => x.S == s && x.Reach) && !(RtCrossOn() && RtCrossesOp(s, lot, ref scan));
+                }
+                catch (Exception) { return false; }
+            });
+            return left.Count;
+        }
+
         static string RcSimName(Sim s) { try { return s.FullName; } catch (Exception) { return "?"; } }
 
         // the routing Sims of the last RcFacts, household ones only (the refusal names them; unknown scope counts as household)
@@ -946,6 +968,20 @@ namespace Ts3Fixes
             bool k;
             if (!sRcKnownAsm.TryGetValue(t, out k)) sRcKnownAsm[t] = k = Array.IndexOf(kRcGameplay, t.Assembly.GetName().Name) >= 0;
             return k;
+        }
+
+        // the refusing object's class and current lot, for the refusal line
+        static string RcObjText(GameObject g)
+        {
+            string l;
+            try { l = g.LotCurrent == null ? "none" : "0x" + g.LotCurrent.LotId.ToString("X16"); } catch (Exception x) { l = "threw " + x.GetType().Name; }
+            return " [" + g.GetType().FullName + " lot=" + l + "]";
+        }
+
+        // recloudrefusalrelease loop guard: a lot whose Sims were released after a final refusal is not taken from again for a while
+        static string RcBeforeTakes(ulong lot)
+        {
+            return ShortcutOn("recloudrefusalrelease") && sUhRelease.Holds(lot, CbNowUs()) ? "its Sims were released after a final refusal, asked again later" : null;
         }
 
         // Atlas ObjectsRefusal: every object the native lot vector holds, one by one: this is the set the drop destroys
@@ -990,15 +1026,15 @@ namespace Ts3Fixes
                 bool generic = !RcKnownAsm(g.GetType());
                 if (generic && !GnOn()) return at + "class of unknown scope (" + g.GetType().FullName + ")";
                 if (g.HasBeenDestroyed) return at + "already destroyed";
-                if (g.LotCurrent != lot) return at + "its current lot is another lot";
-                if (g.InUse) return at + "in use";
+                if (g.LotCurrent != lot) return at + "its current lot is another lot" + RcObjText(g);
+                if (g.InUse) return at + "in use" + RcObjText(g);
                 int hops = 0;
                 for (IGameObject q = g.Parent; q != null; q = q.Parent)
                 {
-                    if (q is Sim) return at + "held by a Sim";
-                    if (++hops > 32) return at + "parent chain too long (unknown scope)";
+                    if (q is Sim) return at + "held by a Sim" + RcObjText(g);
+                    if (++hops > 32) return at + "parent chain too long (unknown scope)" + RcObjText(g);
                 }
-                if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory";
+                if (g.ItemComp != null && g.ItemComp.InventoryParent != null && g.ItemComp.InventoryParent.Owner is Sim) return at + "in a Sim's inventory" + RcObjText(g);
                 if (generic) { CloudedCore.Behaviour b = GnJudge(g, lot, true); if (b.Pins) return at + "generic " + b.Why; }   // docs/376 GC-2
             }
             return null; // objects outside the vector are kept live by the page set, never a reason to refuse
@@ -1495,9 +1531,17 @@ namespace Ts3Fixes
         static string RcOutBody(ulong id, bool sliced)
         {
             string[] ans = new string[1];
-            IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);
+            IEnumerator<bool> it = RcOutTry(id, sliced, ans, false);
             while (it.MoveNext()) { }
             return ans[0];
+        }
+
+        // every try of a lot ends here with its answer (null = out, the drop goes on): a final refusal gives the takes back
+        static IEnumerator<bool> RcOutTry(ulong id, bool sliced, string[] ans, bool stepped)
+        {
+            IEnumerator<bool> it = RcOutIter(id, sliced, ans, stepped);
+            while (it.MoveNext()) yield return it.Current;
+            UhRefused(id, ans[0], false);
         }
 
         static IEnumerator<bool> RcOutIter(ulong id, bool sliced, string[] ans, bool stepped)
@@ -1623,6 +1667,7 @@ namespace Ts3Fixes
                     string refs;
                     if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
+                    if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(id);
                     if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
@@ -1632,6 +1677,25 @@ namespace Ts3Fixes
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRcOp = keepF; }
+            // docs/handoff/gap2-faraway15-1221.md, cause B: wait here for the cancelled routes instead of a new 10 s walk per retry
+            if (sw != null && why != null && why.StartsWith("route cancel in flight") && ShortcutOn("cloudedrecloudroutewait"))
+            {
+                List<Sim> left = new List<Sim>();
+                foreach (RcRouter x in sRcRouters) if (sRcRouteCancel.ContainsKey(x.S)) left.Add(x.S);
+                long rw0 = CbNowUs(); int rwAll = left.Count, rw;
+                do { yield return false; long rwt = CbNowUs() - rw0; rw = RecloudCore.RouteWaitStep(RcRoutersLeft(lot, left, rwt >= RecloudCore.kRtCeilingUs), rwt); } while (rw == RecloudCore.kRwWait);
+                c[kRcRw]++; c[rw == RecloudCore.kRwGo ? kRcRw + 1 : kRcRw + 2]++;
+                DiagLine("recloud route-wait lot=0x" + id.ToString("X16") + " sims=" + rwAll + " left=" + left.Count + " ms=" + (CbNowUs() - rw0) / 1000 + " end=" + (rw == RecloudCore.kRwGo ? "go" : "retry"));
+                if (rw == RecloudCore.kRwGo)
+                {
+                    string st = RcStale(id, vector, swGen);   // household scope, Sims on the lot, camera, objects: as before the facts
+                    if (st != null) { ans[0] = st; yield break; }
+                    sRcOp = sw.W;
+                    try { why = RcObjectsRefusal(lot, rkDrop); }
+                    catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
+                    finally { sRcOp = keepF; }
+                }
+            }
             if (stepped && why == null) yield return true;   // F step 4: the facts / desim answer
             // docs/370 §106 kCloudedSpawnGate: a lot that will page out loses its gated spawns first, then the census is taken again
             if (why == null && SgClear(lot, null, "recloud") > 0)
@@ -2916,6 +2980,7 @@ namespace Ts3Fixes
             // the same op on the next steps for up to 60 s real time; urn ghosts too (docs/370 §65.11, any op)
             long waited = CbNowUs() - sRcNpcT0;
             if (r != null && r.Contains(" in flight") && !CloudedLimits.Over(waited / 1000, CloudedLimits.kRetryMs)) { sRcJob = op; sRcRetryAt = CbNowUs() + RecloudCore.RetryGapUs(waited); sRcRetries++; return; }   // desim / route cancel (§11.9)
+            if (r != null && r.Contains(" in flight")) UhRefused(CloudedLimits.LimitLot(op, r), r, true);   // the wait is over: final
             if (r != null && r.Contains(" in flight")) LimitHit("queued-take-out", CloudedLimits.LimitLot(op, r), waited / 1000, CloudedLimits.kRetryMs, "refused");   // AW33: the op's lot (was the trigger's pending lot, 0 for any other job)
             sRcRetryAt = 0;
             sRcRouteCancel.Clear(); sRcRouteFaded.Clear();
@@ -3180,8 +3245,9 @@ namespace Ts3Fixes
             bool active = npcHome && lot.Household == hh, clouded = npcHome && CbIndex(lot.LotId) >= 0;
             int d; string obj = null; bool pickOk = false;
             if (npcHome && !active && !clouded) { pickOk = RcPickOk(lot, out d, out obj); if (!pickOk && obj == null) obj = CloudedCore.Name(d); }
-            string kr = ""; bool keep = pickOk && UdOn() && UdKeepers(lot, out kr);
-            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, keep, kr);
+            string held = pickOk ? RcBeforeTakes(lot.LotId) : null;   // far-claims-tied rerun14: the release hold refuses before ClearArea
+            string kr = ""; bool keep = pickOk && held == null && UdOn() && UdKeepers(lot, out kr);
+            return UnloadDesimCore.HomeRefusal(npcHome, active, clouded, pickOk, obj, held, keep, kr);
         }
 
         // harness recloud-kind:<rabbithole|npccar|venue|cemetery> (docs/370 sec. 65 queue clouded-ids-1205): a loaded, not born lot of

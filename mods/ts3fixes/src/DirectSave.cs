@@ -203,6 +203,7 @@ namespace Ts3Fixes
                         sFt4Pos[id] = Service.GetPositionInRandomLot(DsHome(d));   // the footpath beside its home (DsMake)
                         sFt4Desc[id] = d; sUhNoPh[id] = true;
                         sFt4.Held(id, SimClock.CurrentTicks);
+                        UhHomeOutAtHold(id); sUhWhy[id] = "load-direct";
                         sFcDue = true;
                         UdLog("clouded-desim: far-held sim=" + d.FullName + " why=load");
                     }

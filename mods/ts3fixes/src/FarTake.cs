@@ -40,14 +40,45 @@ namespace Ts3Fixes
             UhTimeout = 7, UhCancel = 8, UhConfirm = 9, UhMust0 = 10, UhErrors = 11, kUhN = 12;
         static readonly int[] sUhN = new int[kUhN];
 
-        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut; public List<FbRec> Buffs; }
+        sealed class UhTake { public Sim S; public SimDescription D; public ulong Id, Lot; public Lot L; public Vector3 At; public float T0; public Vehicle Car; public bool WasOut, HomeNotIn; public List<FbRec> Buffs; }
         static readonly List<UhTake> sUhTakes = new List<UhTake>();
         static int sUhOrdered, sUhOrderBad;   // order check: an unload take confirmed while its lot was still loaded / paged out first (must be 0)
         static readonly Dictionary<ulong, bool> sUhNoPh = new Dictionary<ulong, bool>();   // held by FS-16 with no placeholder (taken for an unload)
         static readonly Dictionary<ulong, bool> sUhHomeOut = new Dictionary<ulong, bool>();   // no HashSet in the game's mscorlib/System   // gap2-rerun5: held takes whose home was seen out (clouded) since the take
         static readonly Dictionary<ulong, ulong> sUhFrom = new Dictionary<ulong, ulong>();   // gap2-rerun12: held visitor takes -> the lot taken from (counts as out once that lot is out)
+        static readonly Dictionary<ulong, ulong> sUhOutFrom = new Dictionary<ulong, ulong>();   // rerun13: held visitor takes whose take lot went out -> that lot (until the home wake)
+        static readonly Dictionary<ulong, ulong> sUhWokeFrom = new Dictionary<ulong, ulong>();   // rerun13, read by FarReproChecks tied-control only: Sims the home wake woke -> the take lot that went out first (0 = a home out -> in); cleared per world
+
+        static readonly RefusalRelease sUhRelease = new RefusalRelease();
+        const int kUhRelease = 9678;   // 9678 final refusals that released takes, 9679 Sims woken by it (fixes-9678)
 
         static bool UhOn() { return UhGate() == 0; }
+
+        // recloudrefusalrelease: a re-cloud try of this lot ended; a final refusal gives its takes back (woken by Ft4Frame, one a second)
+        static void UhRefused(ulong lot, string answer, bool timedOut)
+        {
+            try
+            {
+                if (!ShortcutOn("recloudrefusalrelease")) return;
+                UhReleased(lot, sUhRelease.Refused(lot, CbIndex(lot) < 0, answer, timedOut, CbNowUs()), answer);
+            }
+            catch (Exception) { UhCount(UhErrors); }
+        }
+
+        static void UhReleased(ulong lot, int n, string why)
+        {
+            if (n == 0) return;
+            PatchCounters()[kUhRelease]++;
+            CbLogBoth("clouded-desim: refusal-release lot=0x" + lot.ToString("X16") + " sims=" + n + " why=" + why);
+        }
+
+        // once a real second (Ft4Frame), never beside a re-cloud job: takes of a lot that stayed in and was not asked again to an end
+        static void UhStale(long us)
+        {
+            if (sRcJob != null || sRcSlice != null || sFpoIt != null || !ShortcutOn("recloudrefusalrelease")) return;
+            foreach (ulong lot in sUhRelease.Lots())
+                UhReleased(lot, sUhRelease.Stale(lot, CbIndex(lot) < 0, us), "still in after " + RefusalRelease.kStaleUs / 1000000 + " s (stale)");
+        }
 
         // docs/410 S1 gate truth: every far-first input in order, the first one off closes the gate. FS-5 (farsimoneinst) and
         // FS-14 (farsimnraas, needed only while NRaas StoryProgression is loaded) are in it: without them a take can be built twice,
@@ -103,9 +134,25 @@ namespace Ts3Fixes
             if (sFt4.Has(id)) return true;
             sFt4Desc[id] = d; sFt4Pos[id] = home.EntryPoint(); sUhNoPh[id] = true;
             sFt4.Held(id, SimClock.CurrentTicks);
+            sUhWhy[id] = "load"; UhHomeOutAtHold(id);
             PatchCounters()[kUhLoadHeld]++;
             UdLog("clouded-desim: far-held-load sim=" + d.FullName + " lot=0x" + home.LotId.ToString("X16"));
             return true;
+        }
+
+        // claims-tied r15 gap: a hold with no out -> in page-in left to wait for counts as "was out" from the start, so the home wake
+        // takes it once the home is in (false = set at the hold, not seen out by a frame): a load hold, an orphan placeholder, a take
+        // made while the home was not in.
+        static void UhHomeOutAtHold(ulong id) { sUhHomeOut[id] = false; }
+
+        // Test read-back for the npc-ledger diff line (agent npc_records, by reflection): which maker holds the Sim and since when.
+        static readonly Dictionary<ulong, string> sUhWhy = new Dictionary<ulong, string>();
+        public static string FarHoldState(ulong id)
+        {
+            if (sFt4 == null || !sFt4.Has(id)) return "not held";
+            string why; SimDescription d; bool homeOut = false;
+            try { if (sFt4Desc.TryGetValue(id, out d) && d != null && d.LotHome != null) homeOut = UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)); } catch (Exception) { }
+            return "held why=" + (sUhWhy.TryGetValue(id, out why) ? why : "?") + " age-min=" + (int)SimClock.ConvertFromTicks(SimClock.CurrentTicks - sFt4.HeldAt(id), TimeUnit.Minutes) + " home-out=" + (homeOut ? 1 : 0) + " noph=" + (sUhNoPh.ContainsKey(id) ? 1 : 0);
         }
 
         static bool UhTaken(Sim s) { foreach (UhTake t in sUhTakes) if (t.S == s) return true; return false; }
@@ -135,6 +182,7 @@ namespace Ts3Fixes
                 if (DhKeeps(s)) { UhCount(UhRefExcl); refuse = UD.kRefExcl; return FarTake.Refused; }   // desimsitkeep (K2): a running situation names it; the unload scan keeps the lot, the arrival guard pages in, the teleport gate lets EA's trip run
                 UhTake t = new UhTake(); t.S = s; t.D = d; t.Id = d.SimDescriptionId; t.Lot = lotId; t.L = s.LotCurrent; t.At = s.Position;
                 t.T0 = SimClock.ElapsedTime(TimeUnit.Minutes); t.WasOut = CbIndex(lotId) >= 0;
+                try { Lot h = d.LotHome; t.HomeNotIn = h != null && UnloadDesimCore.HomeNotIn(CbIndex(h.LotId) >= 0, SpiLoading(h.LotId)); } catch (Exception) { }   // an arrival take (reason 6) before the confirm
                 ulong id = t.Id;
                 if (sFpCore != null && Fp.Parked(id)) { Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id); }   // no T3 park left on the lot (docs/385 §4)
                 FbCount(s);
@@ -149,6 +197,7 @@ namespace Ts3Fixes
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)
                 s.FadeOut(false, true);
                 sUhTakes.Add(t);
+                sUhRelease.Taken(id, lotId, CbNowUs());
                 UhCount(UhPending);
                 UdLog("clouded-desim: far-take sim=" + s.FullName + " lot=0x" + lotId.ToString("X16") + " reason=" + reason);
                 return FarTake.Pending;
@@ -229,9 +278,10 @@ namespace Ts3Fixes
                         if (UD.HoldAtHome(ShortcutOn("unloaddesimfarblock"), home != null ? home.LotId : 0, from)) { t.At = home.EntryPoint(); PatchCounters()[kUhAtHome]++; }
                         sFt4Desc[t.Id] = t.D; sFt4Pos[t.Id] = t.At; sUhNoPh[t.Id] = true;
                         if (UD.VisitorTake(home != null ? home.LotId : 0, from)) sUhFrom[t.Id] = from;   // gap2-rerun7/12: unloaddesimhomewake may wake it once the take lot is out and its home is in
+                        if (t.HomeNotIn) UhHomeOutAtHold(t.Id);   // the home may be in again before the first frame sees it out
                         if (t.Car != null) sFt4Car[t.Id] = t.Car;
                         if (t.Buffs != null) sFbHeld[t.Id] = t.Buffs;
-                        sFt4.Held(t.Id, SimClock.CurrentTicks);
+                        sFt4.Held(t.Id, SimClock.CurrentTicks); sUhWhy[t.Id] = "take";
                         UhCount(UhHeld);
                         UdLog("clouded-desim: far-held sim=" + t.D.FullName + " lot=0x" + (t.L != null ? t.L.LotId : 0).ToString("X16"));
                     }
@@ -248,8 +298,11 @@ namespace Ts3Fixes
             foreach (UhTake t in sUhTakes.ToArray()) FarSurface.UnloadCancelled(t.Lot);
             sUhTakes.Clear();
             sUhNoPh.Clear();
-            sUhHomeOut.Clear();
+            sUhHomeOut.Clear(); sUhWhy.Clear();
             sUhFrom.Clear();
+            sUhOutFrom.Clear();
+            sUhWokeFrom.Clear();
+            sUhRelease.Reset();
             sFbHeld.Clear();
             sUhGateLast = -1; sUhGateLines = 0;   // each world logs its gate once
         }
@@ -318,8 +371,9 @@ namespace Ts3Fixes
                 Household hh = Household.ActiveHousehold, own = lot.Household;
                 int d = CloudedCore.kCloudable; string obj = null;
                 bool npc = own != null && !lot.IsWorldLot && CbIndex(lot.LotId) < 0, pick = npc && hh != null && own != hh && RcPickOk(lot, out d, out obj);
-                if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick)) return null;
-                return !npc ? "no loaded NPC home" : hh == null ? "unknown scope: no active household" : own == hh ? "household home" : CloudedCore.Name(d) + (obj != null ? ": " + obj : "");
+                string held = pick ? RcBeforeTakes(lot.LotId) : null;   // far-claims-tied rerun14: a home under the release hold answers that, not its tie
+                if (UD.PlaceHomeOk(npc, own != null && own == hh, hh == null, pick && held == null)) return null;
+                return !npc ? "no loaded NPC home" : hh == null ? "unknown scope: no active household" : own == hh ? "household home" : held ?? CloudedCore.Name(d) + (obj != null ? ": " + obj : "");
             }
             catch (Exception e) { return "unknown scope: " + e.GetType().Name; }
         }

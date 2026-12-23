@@ -23,7 +23,9 @@ static class FarReproTest
 
         T(C.TiedOk(true, true, false, 1, 1, 0), "tied Sim kept");
         T(!C.TiedOk(true, true, true, 1, 1, 0) && !C.TiedOk(false, true, false, 1, 1, 0) && !C.TiedOk(true, false, false, 1, 1, 0) && !C.TiedOk(true, true, false, 0, 1, 0), "tied: taken, no body, lot out, not counted");
-        T(C.TiedControlOk(false, true, 0) && !C.TiedControlOk(true, true, 0) && !C.TiedControlOk(false, false, 0), "tied control");
+        T(C.TiedControlOk(false, true, false, 0) && !C.TiedControlOk(true, true, false, 0) && !C.TiedControlOk(false, false, false, 0) && !C.TiedControlOk(false, true, false, 1), "tied control");
+        T(C.TiedControlOk(false, false, true, 0), "tied control: taken, then woken home once the lot was out (rerun13 Molly French)");
+        T(!C.TiedControlOk(true, false, true, 0) && !C.TiedControlOk(false, false, true, 1), "tied control: a home wake with the lot still loaded, or household held");
 
         T(C.PartyOff(false, 0) && !C.PartyOff(false, 1) && !C.PartyOff(true, 0), "party off");
         T(C.PartyOk(true, 2, 0, 0) && !C.PartyOk(true, 0, 0, 0) && !C.PartyOk(true, 2, 1, 0) && !C.PartyOk(false, 2, 0, 0) && !C.PartyOk(true, 2, 0, 1), "party put-back");

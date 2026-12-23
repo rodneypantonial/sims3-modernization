@@ -202,3 +202,5 @@ Conflicts with any mod that replaces the same methods: `GoHome.Run`, `VisitCommu
 `node tools/setup/build-fixes.ts` (Windows; needs the game's assemblies extracted with `tools/extract-assemblies.ts`). Or install with `node tools/setup/install-fixes.ts install --only stutter-fixes`.
 
 Details and measurements: `docs/04-re-findings.md` F8-F13, `docs/10`, `docs/11`, `docs/12`.
+
+- claims-tied r15 (2026-12-23, `unloaddesimhomewake`): a held Sim is woken once its home is really in (not while it pages in); holds made at load, from an orphan placeholder or while the home was not in wake too. One approach or home wake per real second.

@@ -366,13 +366,17 @@ static class UnloadDesimTest
         Eq(UnloadDesimCore.kHhNone, UnloadDesimCore.HouseholdClaim(true, false, false, true, false, false), "switch: has a Sim that does not fade");
 
         // gap2-rerun4: the NPC home pick and recloud-would share one answer; household, festival and tie refusals stay
-        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, false, ""), "home: NPC home accepted");
-        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, false, ""), "home: active household refused");
-        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, false, ""), "home: world lot / no household");
-        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, false, ""), "home: already clouded");
-        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", false, ""), "home: pick refusal (festival) kept");
-        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, false, ""), "home: pick refusal without a reason");
-        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+        Eq(null, UnloadDesimCore.HomeRefusal(true, false, false, true, null, null, false, ""), "home: NPC home accepted");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, null, false, ""), "home: active household refused");
+        Eq("not an NPC home", UnloadDesimCore.HomeRefusal(false, false, false, true, null, null, false, ""), "home: world lot / no household");
+        Eq("already out", UnloadDesimCore.HomeRefusal(true, false, true, true, null, null, false, ""), "home: already clouded");
+        Eq("festival", UnloadDesimCore.HomeRefusal(true, false, false, false, "festival", null, false, ""), "home: pick refusal (festival) kept");
+        Eq("refused", UnloadDesimCore.HomeRefusal(true, false, false, false, null, null, false, ""), "home: pick refusal without a reason");
+        Eq("a household lives here (desim kept: keep Justine Keaton; )", UnloadDesimCore.HomeRefusal(true, false, false, true, null, null, true, "keep Justine Keaton; "), "home: pregnant / unknown-scope keeper refused");
+        // far-claims-tied rerun14 (12-22): a home under the refusal-release hold is not picked; it answers the hold, before any keeper
+        Eq("its Sims were released after a final refusal, asked again later", UnloadDesimCore.HomeRefusal(true, false, false, true, null, "its Sims were released after a final refusal, asked again later", true, "keep Connor Frio; "), "home: released (held) home refused, before the keepers (rerun14 Connor Frio)");
+        Eq("its Sims were released after a final refusal, asked again later", UnloadDesimCore.HomeRefusal(true, false, false, true, null, "its Sims were released after a final refusal, asked again later", false, ""), "home: released (held) home refused, no keepers");
+        Eq("active household", UnloadDesimCore.HomeRefusal(true, true, false, true, null, "its Sims were released after a final refusal, asked again later", false, ""), "home: the household refusal comes before the hold");
 
         Eq(true, UnloadDesimCore.HomeInWake(true, true, 5UL, false, true), "home wake: held take, home in");
         Eq(false, UnloadDesimCore.HomeInWake(true, false, 5UL, false, true), "home wake: switch off");
@@ -380,12 +384,63 @@ static class UnloadDesimTest
         Eq(false, UnloadDesimCore.HomeInWake(false, true, 5UL, false, true), "home wake: placeholder take is T4's");
         Eq(false, UnloadDesimCore.HomeInWake(true, true, 0UL, false, true), "home wake: no home");
         Eq(false, UnloadDesimCore.HomeInWake(true, true, 5UL, false, false), "home never out (refused re-cloud): no wake");
+        Eq(true, UnloadDesimCore.HomeNotIn(false, true), "home wake: a paging-in home is not in");
+        Eq(true, UnloadDesimCore.HomeNotIn(true, false), "home wake: a born home is not in");
+        Eq(false, UnloadDesimCore.HomeNotIn(false, false), "home wake: a loaded home is in");
+        // the wait ends in every case; the wake is asked again every frame, "was out" stays set. born / loading per frame:
+        // page-in ok, cancelled while queued (row stays), failed (row stays), a later retry, a save flush (all activated)
+        foreach (bool[] fr in new bool[][] { new bool[] { true, false, false }, new bool[] { false, true, false }, new bool[] { false, false, true } })
+            Eq(fr[2], UnloadDesimCore.HomeInWake(true, true, 5UL, UnloadDesimCore.HomeNotIn(fr[0], fr[1]), true), "home wake: born / loading wait, loaded (end or flush) wakes");
+        Eq(true, UnloadDesimCore.HomeNotIn(true, false), "cancelled or failed page-in: the row stays, the home is still out, the next page-in retries");
         Eq(true, UnloadDesimCore.VisitorTake(5UL, 7UL), "visitor take (other lot): counts as out");
         Eq(false, UnloadDesimCore.VisitorTake(5UL, 5UL), "take from its own home: waits for a real out");
         Eq(false, UnloadDesimCore.VisitorTake(0UL, 7UL), "homeless: no home wake");
-        Eq(false, UnloadDesimCore.VisitorOut(true, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
-        Eq(true, UnloadDesimCore.VisitorOut(true, true), "visitor take, take lot out: counts as out");
-        Eq(false, UnloadDesimCore.VisitorOut(false, true), "not a visitor take: never out by the take lot");
+        Eq(false, UnloadDesimCore.VisitorOut(true, false, false), "visitor take, take lot still in (re-cloud in flight): no wake (rerun11 Gus Hart)");
+        Eq(true, UnloadDesimCore.VisitorOut(true, true, false), "visitor take, take lot out and its drop ended: counts as out");
+        Eq(false, UnloadDesimCore.VisitorOut(false, true, false), "not a visitor take: never out by the take lot");
+        Eq(false, UnloadDesimCore.VisitorOut(true, true, true), "visitor take, row written but the sliced drop still runs: no wake yet (rerun13 Molly French)");
+
+        // recloudrefusalrelease (rerun12: home 6C11001D6BAE29A0)
+        const string fin = "recloud: recloud refused lot=0x05: object 01: its current lot is another lot", rty = "recloud: recloud refused lot=0x05: a Sim walks (retry)", fly = "recloud: recloud refused lot=0x05: occupied (desim kept: desim in flight 2)";
+        Eq(true, UnloadDesimCore.FinalRefusal(fin, false), "refusal: final");
+        Eq(false, UnloadDesimCore.FinalRefusal(rty, false), "refusal: (retry)");
+        Eq(false, UnloadDesimCore.FinalRefusal(fly, false), "refusal: in flight");
+        Eq(true, UnloadDesimCore.FinalRefusal(fly, true), "refusal: in flight past the limit is final");
+        Eq(false, UnloadDesimCore.FinalRefusal(null, true) || UnloadDesimCore.FinalRefusal("recloud: recloud out lot=0x05", false), "refusal: out is none");
+        RefusalRelease rr = new RefusalRelease();
+        rr.Taken(1, 5, 0); rr.Taken(2, 5, 0); rr.Taken(3, 6, 0);
+        Eq(0, rr.Refused(5, true, rty, false, 0) + rr.Refused(5, true, fly, false, 0), "release: a retry gives nothing back");
+        Eq(false, rr.Wakes(1, true, false) || rr.Holds(5, 0), "release: a retry wakes nobody, holds nothing");
+        Eq(0, rr.Refused(5, false, fin, false, 0), "release: not a lot that is out");
+        Eq(2, rr.Refused(5, true, fin, false, 0), "release: final gives both back");
+        Eq(0, rr.Refused(5, true, fin, false, 1), "release: a second final refusal gives nothing back");
+        Eq(true, rr.Wakes(1, true, false) && rr.Wakes(2, true, false) && !rr.Wakes(3, true, false), "release: only that lot's Sims");
+        Eq(false, rr.Wakes(1, true, true) || rr.Wakes(1, false, false), "release: not while the home is out, not a placeholder");
+        rr.Gone(1); Eq(false, rr.Wakes(1, true, false), "release: wakes once");
+        rr.Taken(2, 7, 0); Eq(false, rr.Wakes(2, true, false), "release: a new take drops the old mark");
+        Eq(true, rr.Holds(5, RefusalRelease.kHoldUs - 1) && !rr.Holds(5, RefusalRelease.kHoldUs) && !rr.Holds(6, 0), "release: the lot is held");
+        rr.Reset(); Eq(false, rr.Holds(5, 0), "release: a world reset clears it");
+        int wakes = 0;   // one hour, asked every 30 s, refused after the takes each time
+        for (long t = 0; t < 3600000000L; t += 30000000L)
+        {
+            if (rr.Holds(5, t)) continue;
+            rr.Taken(1, 5, t); rr.Refused(5, true, fin, false, t);
+            if (rr.Wakes(1, true, false)) { wakes++; rr.Gone(1); }
+        }
+        Eq(6, wakes, "release: no wake loop (once per 10 min at most)");
+        // a job that ended in "(retry)" and is not asked again
+        const long st = RefusalRelease.kStaleUs;
+        rr.Reset(); rr.Taken(1, 5, 0); rr.Taken(2, 5, 100); rr.Taken(3, 6, 100); rr.Refused(5, true, rty, false, 200);
+        Eq(0, rr.Stale(5, true, st - 1), "stale: not before the limit");
+        Eq(2, rr.Stale(5, true, st), "stale: both back, counted from the first take");
+        Eq(true, rr.Wakes(1, true, false) && rr.Wakes(2, true, false) && !rr.Wakes(3, true, false) && rr.Holds(5, st), "stale: that lot's Sims, the lot is held");
+        Eq(0, rr.Stale(5, true, 2 * st), "stale: once");
+        Eq(1, rr.Lots().Length, "stale: only the other lot is left");
+        Eq(0, rr.Stale(6, false, st + 100) + rr.Lots().Length, "stale: a lot that went out is not asked again");
+        Eq(0, rr.Stale(6, true, 3 * st) + rr.Refused(6, true, fin, false, 3 * st), "stale: a lot that went out keeps its takes, also after a later page-in");
+        Eq(true, !rr.Wakes(3, true, false) && rr.Lots().Length == 0, "stale: nothing left to ask");
+        rr.Taken(4, 6, 4 * st); Eq(0, rr.Stale(6, true, 4 * st + 1), "stale: a new take starts a new clock");
+        rr.Reset(); Eq(0, rr.Lots().Length, "stale: a world reset clears it");
 
         // R2: a fade that throws at any stage gives items, car and claim back; one undo step that throws does not stop the others,
         // but with the destroy alarm still on (step 0 threw) the Sim is shown again and gets nothing back

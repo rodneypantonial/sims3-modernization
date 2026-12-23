@@ -115,7 +115,8 @@ function pins(s: Record<string, string>, xml: string): string[] {
   // ---- S2 ----
   const fo = s['FarObj.cs'], sg = s['CloudedSpawnGate.cs'];
   const iter = rc.slice(rc.indexOf('static IEnumerator<bool> RcOutIter'), rc.indexOf('// ---- sliced drop (docs/370'));
-  need(rc.includes('IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);\n            while (it.MoveNext()) { }') || rc.includes('IEnumerator<bool> it = RcOutIter(id, sliced, ans, false);\r\n            while (it.MoveNext()) { }'), 'RcOutBody drives the iterator to its end (one body for both ways)');
+  need(/IEnumerator<bool> it = RcOutTry\(id, sliced, ans, false\);\r?\n            while \(it\.MoveNext\(\)\) \{ \}/.test(rc), 'RcOutBody drives the iterator to its end (one body for both ways)');
+  need(/static IEnumerator<bool> RcOutTry\(ulong id, bool sliced, string\[\] ans, bool stepped\)\s*\{\s*IEnumerator<bool> it = RcOutIter\(id, sliced, ans, stepped\);\s*while \(it\.MoveNext\(\)\) yield return it\.Current;\s*UhRefused\(id, ans\[0\], false\);\s*\}/.test(rc), 'RcOutTry: passes every step of the one body on, then asks the refusal release');
   need((iter.match(/if \(stepped[^\n]*yield return true;/g) ?? []).length >= 4 && !/\breturn\b[^;\n]*;/.test(iter.replace(/yield return (true|false);|yield break;/g, '')), 'RcOutIter: F steps yield only when stepped, no plain return left');
   need(iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') > 0 && iter.indexOf('FrozenPageOutCore.SameIds(vector, now)') < iter.indexOf('RhRecloudGate(lot)') && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('RhRecloudGate(lot)'), 'census guard and Global release come before the gates that change the world');
   need(iter.indexOf('FpoGlobalHold(vector)') > iter.indexOf('RcCensus(id, vector)') && iter.indexOf('FpoGlobalRelease(id, true)') > 0 && iter.indexOf('FpoGlobalRelease(id, true)') < iter.indexOf('AcCapture(lot, id, rkDrop)'), 'Global hold after the census, release before AcCapture');
@@ -125,7 +126,7 @@ function pins(s: Record<string, string>, xml: string): string[] {
   const fcw = fp.slice(fp.indexOf('static string FpoFCancelWhy()'), fp.indexOf('static void FpoFCancel('));
   need(fcw.includes('FarLotExempt(lot)) return "household";') && fcw.includes('SaveInProgress()) return "save";') && fcw.includes('TimedOut(sFpoUs, CbNowUs())) return "frozen-timeout";'), 'F cancel check: household exemption re-read, save, cap');
   need(/Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\), [\s\S]*?FpoFCancelWhy, out why, out steps\)/.test(fp), 'FpoFDrive: 10 ms budget (1 ms for a triggered job, docs/416) with the cancel check');
-  need(/frozen && sliced\)[\s\S]*?RcOutIter\(id, true, sFpoAns, true\)[\s\S]*?return FpoFDrive\(\);/.test(fp), 'RcOut: a frozen sliced op steps its F');
+  need(/frozen && sliced\)[\s\S]*?RcOutTry\(id, true, sFpoAns, true\)[\s\S]*?return FpoFDrive\(\);/.test(fp), 'RcOut: a frozen sliced op steps its F');
   need(/if \(sFpoRunning\) \{ sFpoCancelWhy = /.test(fp) && fp.includes('string late = sFpoCancelWhy;'), 'a cancel asked while a step runs waits for the step');
   need(fo.indexOf('public void ReactHook(float timePassed, bool simulateFullLot)') > 0 && /ReactHook\(float timePassed, bool simulateFullLot\)\s*\{ if \(FpoReactSkip\(\(Lot\)\(object\)this\)\) return;/.test(fo), 'FoLotHook.ReactHook skips the frozen lot first (O6: FarObj owns the body)');
   need(fp.slice(fp.indexOf('static bool FpoReactSkip(Lot lot)'), fp.indexOf('static bool FpoReactSkip(Lot lot)') + 260).includes('sFpoId != lot.LotId || FarLotExempt(lot)) return false;'), 'reactions skip only the frozen lot and never an exempt one');
@@ -461,7 +462,8 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'flush any does not cancel F', 'if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice', 'if (sRcSlice'],
     ['CloudedRecloud.cs', 'Global release after AcCapture', 'FpoGlobalRelease(id, true);\n            }', '}'],
     ['CloudedRecloud.cs', 'Global hold dropped', 'if (stepped) { FpoGlobalHold(vector); yield return true; }', 'if (stepped) { yield return true; }'],
-    ['CloudedRecloud.cs', 'RcOutBody steps', 'RcOutIter(id, sliced, ans, false)', 'RcOutIter(id, sliced, ans, true)'],
+    ['CloudedRecloud.cs', 'RcOutBody steps', 'RcOutTry(id, sliced, ans, false)', 'RcOutTry(id, sliced, ans, true)'],
+    ['CloudedRecloud.cs', 'RcOutTry never steps', 'RcOutIter(id, sliced, ans, stepped)', 'RcOutIter(id, sliced, ans, false)'],
     ['CloudedRecloud.cs', 'reset step dropped', 'IEnumerator<bool> rs = FpoResetIter(lot, vector, rw, rn);', 'IEnumerator<bool> rs = new List<bool>().GetEnumerator();'],
     ['CloudedRecloud.cs', 'reset step on the one-call path', 'if (stepped)\n            {\n                // F step 6', 'if (true)\n            {\n                // F step 6'],
     ['CloudedRecloud.cs', 'reset step own yield dropped', 'while (rs.MoveNext()) yield return true;', 'while (rs.MoveNext()) { }'],

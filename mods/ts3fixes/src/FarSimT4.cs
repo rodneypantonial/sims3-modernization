@@ -11,6 +11,7 @@ using Sims3.SimIFace;
 using Sims3.SimIFace.CAS;
 using FM = Ts3Fixes.FarSimModel;
 using T4 = Ts3Fixes.FarSimT4Core;
+using UD = Ts3Fixes.UnloadDesimCore;
 
 namespace Ts3Fixes
 {
@@ -138,7 +139,7 @@ namespace Ts3Fixes
                     catch (Exception) { sFt4.Errors++; }
                 }
                 FbForget(id, sFt4Desc.TryGetValue(id, out d) ? d : null);   // FarBuff.cs: timed moodlets back on the Sim
-                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id);
+                sFt4Ph.Remove(id); sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); sUhOutFrom.Remove(id); sUhRelease.Gone(id); sUhWhy.Remove(id);
             }
         }
 
@@ -262,7 +263,7 @@ namespace Ts3Fixes
                 long us = CbNowUs();
                 bool near = T4.NearMay(us, sFt4NearUs);
                 // K4 rest (docs/handoff/cand-review-1213.md): no approach wake for a household the player evicted; once a real second
-                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); }
+                if (T4.NearMay(us, sFt4LostUs)) { sFt4LostUs = us; Ft4DropHomeLost(); UhStale(us); }
                 foreach (ulong id in sFt4.Ids())
                 {
                     if (sFt4.Skips(id, us)) continue;
@@ -282,22 +283,26 @@ namespace Ts3Fixes
                         bool cld = sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimfarwake");
                         int k = T4.MustWake(d != null && d.IsValidDescription, IsPlayerDesc(d), Ft4AgeOk(d),   // IsPlayerDesc: null, no household and no active household count as household (12-08 fix)
                             live && World.IsObjectOnScreen(p.ObjectId), FsDistCm(at), UnloadDesimCore.WakeCm(sUhNoPh.ContainsKey(id), cld, sFs.C.FarRadiusCm, kUhCldCm));
-                        bool hw = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
+                        bool hw = false, atHold = false;   // gap2-rerun4 (unloaddesimhomewake): a held clouding take whose home is in wakes like an approach
                         if (k < 0 && d != null && sUhNoPh.ContainsKey(id) && ShortcutOn("unloaddesimhomewake"))
                         {
                             ulong hid = 0; try { Lot h = d.LotHome; if (h != null) hid = h.LotId; } catch (Exception) { }
-                            bool hOut = hid != 0 && CbIndex(hid) >= 0;
+                            bool hOut = hid != 0 && UnloadDesimCore.HomeNotIn(CbIndex(hid) >= 0, SpiLoading(hid));   // claims-tied r15: a paging-in home is not in yet (arrival there takes the Sim again)
                             if (hOut) sUhHomeOut[id] = true;   // gap2-rerun5: wake only on a real out -> in page-in (a refused re-cloud keeps the home in: no wake loop)
                             ulong from;   // gap2-rerun12: a visitor take is "out" only once the lot it was taken from is out (its re-cloud done, not in flight)
-                            if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0)) { sUhHomeOut[id] = true; sUhFrom.Remove(id); }
-                            if (UnloadDesimCore.HomeInWake(true, true, hid, hOut, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; }
+                            if (sUhFrom.TryGetValue(id, out from) && UnloadDesimCore.VisitorOut(true, CbIndex(from) >= 0, RcSlicing(from))) { sUhHomeOut[id] = true; sUhFrom.Remove(id); sUhOutFrom[id] = from; }   // rerun13: not while its drop runs
+                            bool busy = sRcJob != null && sRcClearLot == hid;   // settled: no wake while a re-cloud job clears the home
+                            if (UnloadDesimCore.HomeInWake(true, true, hid, hOut || busy, sUhHomeOut.ContainsKey(id))) { k = T4.KNear; hw = true; atHold = !sUhHomeOut[id]; }
                             else if (hid != 0 && !hOut && !sUhHomeOut.ContainsKey(id)) PatchCounters()[kUhWakeHomeNoOut]++;
                         }
+                        bool rw = false;   // recloudrefusalrelease: its lot stayed in (final re-cloud refusal)
+                        if (k < 0 && d != null && ShortcutOn("recloudrefusalrelease") && sUhRelease.Wakes(id, sUhNoPh.ContainsKey(id), d.LotHome != null && UnloadDesimCore.HomeNotIn(CbIndex(d.LotHome.LotId) >= 0, SpiLoading(d.LotHome.LotId)))) { k = T4.KNear; rw = true; }
                         if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;   // farrebuildunseen
                         if (k < 0 || (k == T4.KNear && !near)) continue;
                         if (k == T4.KNear) { near = false; sFt4NearUs = us; }
-                        if (k == T4.KNear && cld && !hw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
-                        if (hw) { sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)"); }
+                        if (k == T4.KNear && cld && !hw && !rw) PatchCounters()[kUhWakeCld]++;   // [Steam docs/410 S3]
+                        if (hw) { ulong of; sUhWokeFrom[id] = sUhOutFrom.TryGetValue(id, out of) ? of : 0; sUhOutFrom.Remove(id); sUhHomeOut.Remove(id); sUhFrom.Remove(id); PatchCounters()[kUhWakeHome]++; UdLog("clouded-desim: far-wake-home sim=" + (d != null ? d.FullName : "?") + " (home in, unloaddesimhomewake)" + (atHold ? " at-hold" : "") + (sUhWokeFrom[id] != 0 ? " take-lot=0x" + sUhWokeFrom[id].ToString("X16") + " out" : "")); }
+                        if (rw) { sUhRelease.Gone(id); PatchCounters()[kUhRelease + 1]++; UdLog("clouded-desim: refusal-release-wake sim=" + d.FullName); }
                         Ft4Wake(d, k);
                         if (d == null) sFt4.Built(id, sFt4Ops);  // no description: nothing to rebuild, the refs go
                     }
@@ -361,7 +366,7 @@ namespace Ts3Fixes
                 f.SetValue(p, d);  // as RunDematerialize
                 sFt4Desc[id] = d; sFt4Ph[id] = p; sFt4Pos[id] = s.Position;
                 Fp.Drop(id, FpOpsFor(s)); sFpSims.Remove(id);  // unhide, SimUpdate back, FS-8 row released while the object id is valid
-                sFt4.Held(id, now);
+                sFt4.Held(id, now); sUhWhy[id] = "placeholder";
                 FocNoteHeld(id, now);  // FarOccultCheck: the armed occult Sim was held (a due alarm may rebuild it minutes later)
                 // EA's Sim.Dispose hands the Sim's reserved vehicle to OnReservingSimDisposed: an owned car, bike or boat is parked
                 // on the home lot or, with no free space, sold: SellBase pays the ACTIVE household and destroys it [verified,
@@ -439,6 +444,8 @@ namespace Ts3Fixes
                 if (a == UnloadDesimCore.kPhTake) { try { p.Destroy(); } catch (Exception) { sFt4.Errors++; a = UnloadDesimCore.kPhKeep; } }
                 if (a == UnloadDesimCore.kPhKeep) { keep++; continue; }
                 sFt4Ph.Remove(e.Key); sUhNoPh[e.Key] = true; sFt4PhTakes++;
+                sUhWhy[e.Key] = "placeholder-take";
+                try { Lot h = d != null ? d.LotHome : null; if (UD.VisitorTake(h != null ? h.LotId : 0, lot.LotId)) sUhFrom[e.Key] = lot.LotId; } catch (Exception) { }   // as a visitor take (UhTick)
                 if (sFt4PhLines++ < 60) { string l = "farsimt4: placeholder to take sim=" + (d != null ? d.FullName : "?") + " lot=0x" + lot.LotId.ToString("X16"); ShortcutLog(l); DiagLine(l); }
             }
             if (keep > 0) refs += "far placeholder of household or unknown scope " + keep;
@@ -523,7 +530,8 @@ namespace Ts3Fixes
                             d != null && Ft4AgeUpNamed(d), d != null && d.CreatedSim != null, rec, IsPlayerDesc(d))) continue;
                         ulong at = p.LotCurrent != null ? p.LotCurrent.LotId : 0;
                         CbDestroyGated(p);
-                        if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; }
+                        if (rec) { sFt4Ph.Remove(id); sUhNoPh[id] = true; UhHomeOutAtHold(id); }
+                        if (rec) sUhWhy[id] = "orphan-placeholder";
                         sFt4Orphans++;
                         if (sFt4PhLines++ < 60) { string l = "farsimt4: orphan placeholder destroyed sim=" + d.FullName + " lot=0x" + at.ToString("X16") + " why=" + why + " record=" + rec; ShortcutLog(l); DiagLine(l); }
                     }

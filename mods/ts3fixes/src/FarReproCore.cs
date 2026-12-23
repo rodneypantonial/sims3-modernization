@@ -21,8 +21,12 @@ namespace Ts3Fixes
         {
             return body && lotLoaded && !taken && lotsKept >= 1 && romanceLots >= 1 && hhHeld == 0;
         }
-        // without the tie the same lot goes out and the Sim is taken (far record or claim)
-        public static bool TiedControlOk(bool lotLoaded, bool taken, int hhHeld) { return !lotLoaded && taken && hhHeld == 0; }
+        // without the tie the same lot goes out and the Sim is taken (far record or claim). far-claims-tied rerun13: with unloaddesimhomewake a
+        // visitor take is woken at its own home once its take lot is out (docs/405 §29), often before this check runs; a home wake from
+        // this very lot, after the tie was cleared, proves the take too (wokeFromLot).
+        // mutant: ["tied control: a home wake from the lot counts as taken","return !lotLoaded && (taken || wokeFromLot) && hhHeld == 0;","return !lotLoaded && taken && hhHeld == 0;"]
+        // mutant: ["tied control: the lot must be out","return !lotLoaded && (taken || wokeFromLot) && hhHeld == 0;","return (taken || wokeFromLot) && hhHeld == 0;"]
+        public static bool TiedControlOk(bool lotLoaded, bool taken, bool wokeFromLot, int hhHeld) { return !lotLoaded && (taken || wokeFromLot) && hhHeld == 0; }
 
         public static bool PartyOff(bool on, int back) { return !on && back == 0; }
         public static bool PartyOk(bool on, int back, int player, int hhHeld) { return on && back >= 1 && player == 0 && hhHeld == 0; }
