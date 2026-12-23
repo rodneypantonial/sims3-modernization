@@ -37,3 +37,10 @@ Open:
 - Repros `repairlostsim-once-bp` (arm-norepair: desim_save saved=false, desim_save again saved=true, copy present, reload, status `picked=1 exists=1`; body=0 is expected) and `repairlostsim-nocopy-bp` (arm-nocopy: saved=false twice). Copy from `repairlostsim-off-bp` in `tools/harness/repros.json`; queue from `repairlostsim-smoke-1223.json` with `gateBranch` `bugfix/repairlostsim-refuse-once-1223` and `gateWaived`. First read `mods/ts3agent/src/plugin/Handlers/DesimSaveHandlers.cs` for what `saved` means on a refused and on a written save (a second desim_save on the same name), and whether a dialog blocks the next step while paused. Status `body` after reload for a lost NPC is unread: do not require it. Log lines to match: `desimsave: save REFUSED, no Sim for `, `desimsave: save goes on without a Sim for .* copy=1 r=0`, `repairtest: repair failed on purpose`, `clearnpc: copy ok`.
 - Records: CHANGELOG, docs/1024 (rows ~136-139), `docs/handoff/lostsim-repair-1222.md`, PLAN.md, docs/index.md, AGENTS.md line (design step 8).
 - No background runs of this lane are alive.
+
+## Finish pass (2026-12-23)
+- Remote = local was confirmed at b7dc2ba51e (needs the personal token helper; plain ls-remote says "not found"). The earlier push preflight warnings were NOT re-read.
+- Log line "save goes on" now also via ShortcutLog (3e463c07f2). Build `ts3fixes.package.repairlostonce-1223-steam167` sha256 be12e4148979, lineage repairlost, no repin. refs-resolve-check skipped by the build script (worktree has no game-copy). ts3agent unchanged: secfold1223e.
+- Repros `repairlostsim-once-bp` / `-nocopy-bp` (each saves once before arming, else the first save has no known file and is plainly refused). Queue dry-run exit 0; 2 WARN (format-string match on the clearnpc copy lines); test-audit printed nothing. Not armed.
+- Owed: `node tools/selftest-all.ts` (second fold was registering/repinning), gate-check, game run.
+- No background runs of this lane are alive.

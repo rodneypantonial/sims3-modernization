@@ -211,3 +211,9 @@ Still to do: fix ledger rows, PLAN.md line, builds.json entry (register the pack
 - Selftests passed: unloaddesim (142 shape), directsave (38/38), farrepro, farsimt4, desimrefs (35/35), belongings (21/21), deadrefs; `builds.ts --self-check` ok.
 - `pr-preflight --base c12459cb1b --maintainer --no-prs`: no problems; only the report-only log-sinks note over all queues.
 - Left: static review, selftest-all, gate, game run, merge.
+
+## Refuse once (2026-12-23, `bugfix/repairlostsim-refuse-once-1223`)
+
+- Answers the "failed repair keeps every save refused" open item for NPCs (Rodney 2026-12-23). An NPC (never played) that cannot be repaired refuses one save with a warning; the next save attempt writes without that Sim after a safety copy of the old save; no copy = stays refused. Household, selected, played and unknown-scope Sims: unchanged.
+- Copies pile up: `<save>.sims3.keep-<UTC second>` (savewrite.cpp:505), never deleted or rotated (savewrite.cpp:433), no count limit; same second reuses the file (:507).
+- Queue `repairlostsim-once-smoke-1223`, not run. Design: docs/handoff/repairlostsim-refuse-once-1223.md.
