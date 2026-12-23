@@ -270,7 +270,8 @@ namespace Ts3Agent
             Sim s = d.CreatedSim;
             if (s != null) s.Destroy();
             Dictionary<string, object> r = PetState(a) as Dictionary<string, object>;
-            if ((bool)r["body"] || (bool)r["outfit_valid"]) throw new McpException("pet_break: not broken, body=" + r["body"] + " outfit=" + r["outfit_valid"]);
+            // Sim.Destroy takes effect later: the repro reads body=false with pet_state afterwards.
+            if ((bool)r["outfit_valid"]) throw new McpException("pet_break: not broken, outfit still valid");
             r["broken"] = true;
             return r;
         }
