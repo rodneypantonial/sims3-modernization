@@ -216,7 +216,7 @@ const shape: [string, boolean][] = [
   ['timeout = stub', /UdStart\(t\.S, t\.L\)/.test(ft)],
   ['key log lines', ['far-take sim=', 'far-held sim=', 'far-confirm lot=', 'far-cancel sim=', 'far-fallback sim='].every(x => ft.includes(x) || ud.includes(x))],
   ['FS-7 restore on a clouded lot pages in (must 0)', /UhRestoreCheck\(s\);/.test(fp)],
-  ['take: near (inside R_far + gap) refused, both rule callers', /Ft4CareerOk\(d\), !TownieUnseen\(s, null\), !UhHoldStays\(s\)\);/.test(ft)
+  ['take: near (inside R_far + gap) refused, both rule callers', /(?:Ft4CareerOk\(d\)|FbpCareerOk\(d, true\)), !TownieUnseen\(s, null\), !UhHoldStays\(s\)\);/.test(ft)
     && /UD\.HoldStays\(FsDistCm\(s\.Position\), UhWakeCm\(\), kFt4GapCm\)/.test(ft)],
   ['switch defaults on', /public static bool kUnloadDesimFar = true;/.test(inst)],
   // docs/370 §42.4 reinstate at load
