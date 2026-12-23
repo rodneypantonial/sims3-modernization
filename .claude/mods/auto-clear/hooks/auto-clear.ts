@@ -489,7 +489,7 @@ async function ask($: any, isIdle = false) {
   const list = jobs === null ? '- not known: call CronList and ListAgents' : jobs.map(j => `- ${j.what}: ${j.id}`).join('\n') || '- none'
   const text = `${isIdle ? 'This session has been idle for a long time and its prompt cache is about to expire.' : 'The context is nearly full.'} Save a handoff now: this conversation will be cleared right after it, and a new one continues from the file only.
 Use only Read, Write and Edit (plus CronList and ListAgents, and ToolSearch if one of them must be loaded first), no other tools and no agents.
-1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). At most ${liveCap} bytes (a longer write may be refused); do not repeat what ${statusName} says, and put details of waiting work into ${p.memory}/lanes/<topic>.md with one pointer line here. Loops with full prompts, running ids and open questions always stay in this file. Its first line is exactly:
+1. Write ${p.live} (if it exists, Read it first with limit 200, then replace all of it). At most ${liveCap} bytes (a longer write may be refused); do not repeat what ${statusName} says, and keep waiting work to one line each, pointing at the repo doc or handoff file that holds its details. Loops with full prompts, running ids and open questions always stay in this file. Its first line is exactly:
 ${marker}
 Then these ${HEADINGS.length} headings, in this order, each with content or "none": ${HEADINGS.map(h => `"## ${h}"`).join(', ')}.
 Loops: id, schedule, the full exact prompt, end condition. Agents: id, task, branch or files it owns, what to do with its result. Half-done: work in progress with paths, branches and shas. Dead ends: attempts that failed and causes ruled out, each with why, so nobody tries them again. Next: the next steps in order, and decisions the user made.
@@ -517,15 +517,15 @@ async function shorten($: any, big: string): Promise<boolean> {
   const file = `${p.memory}/handoff-live-archive-${stamp()}.md`
   if (!(await keep($, file, firstSaved))) return false
   if ((await keepStatus($)) === '') return false
+  if (phase !== 'asked') return true // cancelled during the awaits: ask for nothing more
   archive = file
   isShortening = true
   shortWrote = undefined
   isOwnPrompt = true
   deadline = Date.now() + 60_000
-  seqAtAsk = seq
   const text = `${marker}
 The handoff is saved, but too big: ${big}. Shorten it once, with Read, Write and Edit only, then answer READY. The clear goes on either way, and full copies are already kept.
-${p.live}: the line above stays its first line; keep every heading and every running id; copy the sections "## Loops" and "## Open questions" word for word, or the rewrite is undone; do not repeat ${statusName}; move details of waiting work to ${p.memory}/lanes/<topic>.md with one pointer line each.${big.includes(`${statusName} is `) ? `\n${statusName}: one short current block. ${sectionRule()}` : ''}`
+${p.live}: the line above stays its first line; keep every heading and every running id; copy the sections "## Loops" and "## Open questions" word for word, or the rewrite is undone; do not repeat ${statusName}; cut waiting work to one line each, pointing at ${file}, the full copy.${big.includes(`${statusName} is `) ? `\n${statusName}: one short current block. ${sectionRule()}` : ''}`
   $.prompt.submit({ text }).catch(() => {
     if (phase === 'asked') void settle($)
   })
