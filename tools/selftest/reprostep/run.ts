@@ -27,6 +27,9 @@ const code2 = (f: string) => readFileSync(join(import.meta.dirname, '..', '..', 
 assert.match(code2('profile-world.ts'), /const vf = verdictFail\(reproEntry\.expect, r\);\s*if \(vf\) await reproFail\(vf\);/);
 assert.match(code2('repro.ts'), /const vf = verdictFail\(r\.expect, resF\);\s*if \(vf\) await bad\(/);
 assert.match(code2('repro.ts'), /if \(same && await bad\(/);
+// a clouded_sweep with a FAILed lot reads as that failure, never as hollow; a save that did not reach the disk fails the step
+assert.match(code2('repro.ts'), /const sweepHollow = s\.cmd === 'clouded_sweep' && !res\.rows\?\.some\(\(x: any\) => x\.kind === 'FAIL'\);/);
+assert.match(code2('profile-world.ts'), /if \(v\.error\) await reproFail\(`save not written: /);
 // gap2-epvenue 2026-12-19: repro.ts sent value_mark to the agent (unknown command)
 assert.match(code2('repro.ts'), /s\.cmd === 'value_mark' \|\| s\.cmd === 'value_check'[^?]*\?\s*await valueWindowStep\(\{ \.\.\.s, args \}, [^\n]*valueMarks\)/);
 assert.match(code2('repro.ts'), /if \(s\.cmd === 'value_check' && \/\^hollow repro: \/\.test\(String\(res\.error\)\)\) await bad\(s, stepNo, `FAIL: \$\{res\.error\}`\); else if \(walkHollow\)/);
