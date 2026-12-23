@@ -401,6 +401,7 @@ tools/selftest/overwatchspread/run.ts SLOW
 tools/selftest/replanlog/run.ts SLOW
 tools/selftest/routesrc/run.ts SLOW
 tools/selftest/savecomplete/run.ts SLOW
+tools/selftest/showtimeleads/run.ts SLOW
 tools/selftest/standwait/run.ts SLOW
 tools/selftest/stepaside/run.ts SLOW
 tools/selftest/unloaddesim/run.ts SLOW
