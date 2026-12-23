@@ -30,3 +30,11 @@ Branch `bugfix/third-fold-selftests-1224` from ac73f94668. Stopped on the contex
 
 ## Worktree
 `game-copy` here is a junction to the main checkout: remove only with `tools/worktree-clean.ts`. Run with `TS3_REF_DIR=<main>/game-copy/assemblies`.
+
+## Second agent (2026-12-24)
+- householdexempt: keeper line listed, PASS. Duet 4329e1f333 re-pins another line, nothing taken.
+- proven-fixes: self-check ok. No default changed.
+- 193cc57d23 merged (c4a710c042). savebarrier, savehold, rhhousehold PASS; ts3fixes compiles (waitinglocals build). No release build registered, no selftest-all, no game run.
+- waitinglocals: 43 new and 10 stale left, no career hook among them. Parallel triage decides.
+- Invalid workplace id: the code path is in master 20b72d2f94 (CloudedRabbitHoleHousehold.cs:897, :909-913, switches ON) and v0.3.6 (:843, :855-859, switches OFF). Not seen in a game.
+- Open: repairlostsim ON commit 1ba0755203 says merge to master only after queue repairlostsim-smoke-1223 passes.
