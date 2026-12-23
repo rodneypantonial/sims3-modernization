@@ -65,7 +65,7 @@ static class T {
   ['refusal-unbooked', swap(two, '{ CarryRedoRefuse(r, carried, broke); return r; }', '{ return r; }')], ['refusal-skipped', swap(two, 'if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) {', 'if (false) {')]]);
 wiring('g22-native', (s: string[]) => {
   const e: string[] = [];
-  if (!s[0].includes('static int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }')) e.push('no hooks or a step entered = not untouched');
+  if (!s[0].includes('static inline int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }')) e.push('no hooks or a step entered = not untouched');
   for (const h of ['SaveBackupHook(', 'SaveCopyHook(', 'SaveFinalHook(']) if (!method(s[0], 'static DWORD __fastcall ' + h).includes('SaveSpanEnd();')) e.push(h + ' does not mark the entry');
   if (!s[1].includes('what == 101 ? (DWORD)SaveNotReplaced()')) e.push('op 101 not answered');
   return e;
