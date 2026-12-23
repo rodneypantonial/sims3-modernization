@@ -7,7 +7,7 @@ Marks: **[verified]** = code read end to end; **[inferred]** = follows from the 
 
 Switch `straycap`, default on. Code: `mods/ts3fixes/src/StrayCap.cs`, rules in `StrayCapCore.cs`, self-check
 `tools/selftest/straycap` (26 rows; EA's behaviour as mutants: the herd tick respawning all horses, a cap of 0 still
-spawning, a deer keeping its role at cap 0), repro `straycap-check`, status op `StrayCapCheck`. No counters, nothing
+spawning, a deer keeping its role at cap 0), repro `straycap-check`, status op `StrayCapCheck`. Counters 23520-23541, nothing
 saved, no save format change. Acts on pet-household animals only, so there is no `hh` switch (section 5).
 
 Player report: strays keep appearing even with them turned off in tuning or in NRaas.
@@ -149,9 +149,18 @@ members already out (instantiated, leaving ones too; deer and raccoons: or holdi
   `unset` = no settings yet.
 - `skipped=` animals left because a player Sim was busy with them.
 
+Counters (block 23520-23559, `PatchCounters`): 23520 would, 23521 fixed (blocked + sent home + orphans), 23522 errors,
+23523 skipped; 23524-23529 blocked, 23530-23535 sent home, 23536-23541 orphans, per type. With the switch off the four
+spawn gates make the same read-only test and count an over-cap spawn EA makes as would; the trims stay on-only.
+`StrayCapCheck("result")` logs `straycap result (switch on|off): would 23520=n, fixed 23521=n, errors 23522=n, skipped 23523=n`.
+
+Forced repro `straycap-force`, queue `tools/harness/queues/force-pr1128-1221.json`: EA's `GetStrayForLot` on a
+community lot with `kMaxStraysInWorld` 0 for the one call. Off: EA picks a stray (would). On: no stray (fixed).
+Run in game 2026-12-21 (Bridgeport): off would 1, on fixed 1, errors 0.
+
 ## 8. Not checked
 
-- Not run in game. Whether the four swaps go in is untested; the repro reads it.
+- Only the stray gate was forced in game; the wild horse, unicorn and deer / raccoon gates were not.
 - The order of Register's `AlterPetPool` against the load pass **[inferred]**.
 - That `MakeSimGoHome` sends a pet-household wild horse off the map like a stray (GoToVirtualHome) **[inferred]**.
 - P7, animals saved in the world after leaving a pool, is from the report and was not seen in a save **[inferred]**.
