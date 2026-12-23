@@ -3022,6 +3022,8 @@ namespace Ts3Fixes
                 case "rhentryrelax": return Instantiator.kRhEntryRelax;  // docs/627 §4 (RhEntry627.cs), unseen NPC relaxed rabbit hole entry, off
                 case "rhentryrelaxnear": return Instantiator.kRhEntryRelaxNear;  // docs/627 §4 (RhEntry627.cs), middle tier sub-key, off
                 case "playerfirst": return Instantiator.kPlayerFirst;  // docs/631 §2 (Responsive631.cs), player-ordered routes and replays first, off
+                case "npmfuzzy": return Instantiator.kNpmFuzzy;  // docs/643 §7 (NoPathMemoSwitches.cs), ts3native fuzzy no-path answers, off
+                case "npmhousehold": return Instantiator.kNpmHousehold;  // docs/643 §7 (NoPathMemoSwitches.cs), no-path memo for household scope too, off
                 case "zoomtier": return Instantiator.kZoomTier;  // docs/631 §3 (Responsive631.cs), on-screen but too small counts as off screen for tier 2, off
                 case "tipsnpcend": return Instantiator.kTipsNpcEnd;  // docs/613 §3 (StuckJobs83.cs), EA bug fix, off
                 case "barputdownwait": return Instantiator.kBarPutDownWait;  // docs/614 §1 (Scan84.cs), EA bug fix, off

@@ -3684,6 +3684,7 @@ static volatile LONG64 g_nextLog;
 
 static void PrLog();  // planrepeat.cpp
 static void EoLogCounters();  // earlyout.cpp
+static void NpmLogCounters();  // nopathmemo.cpp (docs/643)
 static void MwLogCounters();  // movedwait.cpp
 static void P6wLogCounters();  // p6wait.cpp
 static void KdLogCounters();   // plandeadline.cpp (docs/197)
@@ -3710,6 +3711,8 @@ static void PfaLogCounters();  // discourage.cpp (docs/670 §16)
 static void ScLogCounters();   // smoothcut.cpp (docs/676 §15)
 static void UbLogCounters();   // unseenband.cpp (docs/322)
 static void PccLogCounters();  // plancand.cpp (docs/644)
+static void FmLogCounters();   // floodmemo.cpp (docs/667)
+static void CsLogCounters();   // cellspeed.cpp (docs/669 §8-§10)
 
 static void DiscRfLog();  // discourage.cpp (docs/89 §18)
 // docs/183 §7 (jobyield.cpp): [RouteAsync] JobYieldFollowed and the minute line's counts (the sim thread writes them)
@@ -3794,6 +3797,7 @@ static void MaybeLogCounters(ULONGLONG now) {
             c.avFb[7], c.avFb[8], c.avFb[9], c.avTripAv, c.avShadowRuns, c.avShadowMismatch, c.avShadowMismatchB,
             c.avShadowQueryMismatch, c.avShadowOrder, c.avShadowSimScan, c.avSimWriteInRo);
     if (c.eoReady) EoLogCounters();
+    NpmLogCounters();  // docs/643: one line when [RouteAsync] NoPathMemo is on
     if (c.mwReady || c.gvReady || c.ikReady) MwLogCounters();  // docs/178 §9
     if (c.p6wReady) P6wLogCounters();  // docs/189 phase 0
     RsLogCounters();   // docs/663 (nothing until NeighbourMemo is installed)
@@ -3809,6 +3813,8 @@ static void MaybeLogCounters(ULONGLONG now) {
     CnLogCounters();   // docs/670 §15 (nothing until [ConnRoomsRO] is installed)
     GvhLogCounters();   // docs/670 §11 (nothing until [GoalValidRO] Hits is installed)
     PccLogCounters();  // docs/644 (nothing until a part is on)
+    FmLogCounters();   // docs/667 (nothing until FloodMemo is installed)
+    CsLogCounters();   // docs/669 §8-§10 (nothing until ClassMemo / OpenHint is installed)
     if (ts3native_readydrain.mode)
         Log("route ready drain: budget %ld us, frame %ld us, gap %ld us, polls %ld, calls served past the first %ld, done in the same "
             "poll %ld, budget ends %ld, idle stops %ld, frames at the frame budget %ld, max %ld us", ts3native_readydrain.budgetUs,
@@ -4598,7 +4604,9 @@ static void ServeInvoke(int site) {
     SetEvent(g_invDone);
 }
 
-// docs/644 (plancand.cpp PCC_HOST): the candidate split's host frame (the worker's wait in Proxy, or the script itself on the sim thread)
+// docs/667 / docs/669 §8: a managed call ran on this thread (FloodMemo, #687, and ClassMemo drop their records: the script
+// may have changed routing inputs); the candidate split's host frame (plancand.cpp PCC_HOST: the worker's wait in Proxy, or the script itself on the sim thread)
+static __declspec(thread) LONG t_fmHostSeq;
 static bool PccHostEnter(const void* mark);
 static void PccHostLeave(const void* mark);
 // [RouteJobPhases] (routephases.cpp, docs/150 §7): job and host-wait frames on the worker
@@ -4653,6 +4661,7 @@ static void* Proxy(InvokeJob& v) {
 static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** exc) {
     QlSharedTrip(SLD_MANAGED);
     if (t_snapRun) P4Abort(P4_AB_MANAGED);  // P4 tripwire (§12.4.3): served as without us so the game does not hang
+    t_fmHostSeq++;  // docs/667
     if (!ForCaller()) return g_invokeOrig(method, obj, params, exc);
     InvokeJob v = {{method, obj, params, exc}, NULL, NULL};
     return Proxy(v);
@@ -4662,8 +4671,9 @@ static void* __cdecl InvokeHook(void* method, void* obj, void** params, void** e
 static void* __fastcall HostCallHook(void* self, void* edx, void* out, void* a2, void* a3, void* a4) {
     QlSharedTrip(SLD_MANAGED);
     if (t_snapRun) P4Abort(P4_AB_MANAGED);
+    t_fmHostSeq++;  // docs/667
     const void* const mark = _AddressOfReturnAddress();
-    const bool timed = PccHostEnter(mark);  // docs/644 CandidateSplit: split column "host" (false outside a planner call)
+    const bool timed = PccHostEnter(mark);  // docs/667 §2: split column "host" (false outside a planner call)
     void* r;
     if (!ForCaller()) {
         r = g_hostCallOrig(self, edx, out, a2, a3, a4);
@@ -5425,10 +5435,15 @@ static void PrEnd(bool on, const PrTok& t, const int* outList, u8 r);
 static void WhPlEnter();              // workerhold.cpp (docs/673 §9): the detour's outermost call on the worker in a job
 static void WhPlLeave();
 static void PelPlanEnd(DWORD ret);    // tailunlock.cpp ([RouteAsync] PlanEndLend, docs/673 §9)
+// docs/643 [RouteAsync] NoPathMemo (nopathmemo.cpp): the return address of this thread's current Route_PlanLocked, and whether
+// the memo answered it (read once by the PlanCommon result stub, NpmPcFix)
+static __declspec(thread) DWORD t_npmRet;
+static __declspec(thread) bool t_npmServed;
 // noinline: P10 reads this frame's own return slot (selftest calls it directly)
 static __declspec(noinline) u8 __fastcall PlanLockedHook(void* world, void* edx, int* outList, int* starts, int* goals,
                                                          DWORD agent, DWORD doPlan, u8* opts, int* out1, int* out2,
                                                          DWORD guidLo, DWORD guidHi) {
+    t_npmRet = (DWORD)(uintptr_t)_ReturnAddress(), t_npmServed = false;  // docs/643 NoPathMemo: which caller, a fresh answer
     if (t_p6.act) t_p6.plans++;  // P6 split: planner calls per job (count only)
     if (t_kdCam == 1) KdCamPlanArgs(starts, goals);
     t_dsPlDepth++;  // docs/674: door asks by part of the job (counting only)
@@ -6599,6 +6614,7 @@ static const u8 kGetOptionPrologue[] = {0x8B, 0x0D, 0xC4, 0x40, 0x1D, 0x01};    
 static const u8 kLockAcquirePrologue[] = {0x53, 0x55, 0x56, 0x8B, 0xF1, 0x80, 0x7E, 0x24, 0x00};  // push ebx/ebp/esi; mov esi,ecx; cmp byte [esi+24h],0
 
 // [RouteAsync]: returns the start value of the switch, or -1 when off.
+static void ReadNoPathMemo(const wchar_t* ini);  // nopathmemo.cpp (docs/643)
 static int ReadRouteAsync(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"RouteAsync", L"Enabled", 0, ini)) { Log("route async disabled (Enabled=0)"); return -1; }
     g_invokePrologueAtLoad = Readable((const void*)(uintptr_t)g_invokeExpect, sizeof(kInvokePrologue)) &&
@@ -6627,6 +6643,7 @@ static int ReadRouteAsync(const wchar_t* ini) {
     g_rlOn = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"ReplanLog", 0, ini), 0, 1);  // docs/261 §6 L1, read by ts3fixes (q 10)
     Log("route async: ReplanLog=%d (docs/261, ts3fixes replanlog lines)", g_rlOn);
     ReadPlanDeadline(ini);  // docs/164 §7 (plandeadline.cpp): PlanDeadlineMs / PlanDeadlineOwnMs / FailMemo
+    ReadNoPathMemo(ini);  // docs/643 (nopathmemo.cpp): NoPathMemo / NoPathMemoMinutes
     return Clamp(GetPrivateProfileIntW(L"RouteAsync", L"Mode", 1, ini), 0, 1);
 }
 
@@ -7007,6 +7024,7 @@ static void RewindPoolParkInit(const wchar_t* ini) {
 #include "plancand.cpp"      // docs/644: [RouteAsync] CandidateCut / WaterGoalCheck, [RouteJobPhases] CandidateSplit (after plandeadline.cpp)
 #include "workerhold.cpp"    // docs/673: [RouteJobPhases] HoldProbe (after plancand.cpp: PCC_*, g_pccSplit)
 #include "worldpre.cpp"      // docs/676: [WorldPrecompute] (after waterjps.cpp: WjCtx, WJ_CALL; plancand.cpp: PccScopeNow, g_pccSplit)
+#include "nopathmemo.cpp"    // docs/643: [RouteAsync] NoPathMemo (after earlyout.cpp: CallPlanEo; after plandeadline.cpp: g_kdScope*)
 #include "unseenfb.cpp"      // docs/202: [UnseenFallback] (after plandeadline.cpp: PdSess, the exits)
 #include "jobyield.cpp"      // docs/183 §7: JOBBUSY and the records of a sleeping plan (after plandeadline.cpp: g_kdScope*; unseenfb.cpp)
 #include "unseenfbc.cpp"     // docs/202 §3.4: [UnseenFallback] Sites C1-C4 (after unseen.cpp, rtoro.cpp, fgro.cpp)
@@ -7029,9 +7047,11 @@ static bool CostStubsWanted(bool routeBudget, int asyncMode) {
 #include "syncphases.cpp"  // docs/164: [RouteJobPhases] SyncPlans (needs routephases.cpp)
 #include "cellmemo.cpp"
 #include "routespeed.cpp"  // docs/663: [RouteSpeed] NeighbourMemo (after routesnap.cpp: g_snTreeSeq; plandeadline.cpp: t_pd.scope)
+#include "cellspeed.cpp"   // docs/669 §8-§10: [RouteSpeed] ClassMemo / OpenHint (after routespeed.cpp: the Q clear stub; routesnap.cpp: g_snWriteSeq; plancand.cpp: PccScopeNow)
 #include "smoothcut.cpp"   // docs/676 §15: [WorldPrecompute] SmoothCut (no dependencies beyond the helpers above)
 #include "doorshare.cpp"   // docs/674: [RouteSnap] DoorShare (before hostcalls.cpp: the door stub calls it)
 #include "doorfast.cpp"   // docs/548: [DoorFast] (after snap.cpp: the door tables; before hostcalls.cpp: its door stub calls it)
+#include "floodmemo.cpp"   // docs/667: [RouteSpeed] FloodMemo (after routespeed.cpp: the Q clear stub; nopathmemo.cpp: NpmCmdHandle; plancand.cpp: the cell A* stubs)
 #include "hostcalls.cpp"
 #include "lanea.cpp"  // docs/321 §10 [LaneA] CP-3/CP-4 consumers of the lot hub (after autshadow, snap, replandedupe, earlyout, hostcalls)
 #include "fgrender.cpp"  // docs/162 §7: [Harness] ForegroundRender (TEST ONLY)
@@ -7182,7 +7202,8 @@ static void Run(HMODULE self) {
         // [PlanRepeat] (planrepeat.cpp) counts inside this detour
         const bool budget = CostStubsWanted(ApplyRouteBudget(ini), asyncMode);
         const bool earlyOut = ReadEarlyOut(ini);  // docs/142: its request scope lives in this detour
-        keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini));
+        keepLog = InstallPlanDetour(cache, worker, budget, gate || earlyOut || GetPrivateProfileIntW(L"PlanRepeat", L"Enabled", 0, ini) ||
+                                    g_npmOn);  // docs/643: NoPathMemo sits in CallPlan
         if (earlyOut) InstallEarlyOut(keepLog);
         if ((ts3native_counters.fbCapUs || ts3native_counters.fbjcCapUs) && !ts3native_counters.budgetReady)
             Log("FAIL route async: SyncCapMs / FbJobCapMs need the cost-function stubs, no cap");
@@ -7327,9 +7348,11 @@ static void Run(HMODULE self) {
         keepLog = ApplyHitchSum(ini) || keepLog;        // docs/666 §5: after [RouteJobPhases] (SyncPlans) and [HitchAttr] Holders (log only, off)
         keepLog = ApplyAdaptDiag(ini) || keepLog;       // docs/316: after hitch summary / stall watch / ModTime / PcCheck (turns their thresholds; off)
         InstallRouteSpeed(ini);  // docs/663: after [RouteSnap] (tree-write sequence) and [RouteGate] (the Q table clear stub)
+        InstallCellSpeed(ini);   // docs/669 §8-§10: after InstallRouteSpeed (the Q table clear stub) and [RouteSnap] (the write sequence)
         InstallSmoothCut(ini);   // docs/676 §15: one call site of its own (0x6676CE), nobody else's
         InstallWorkerHold(ini);  // docs/673: after InstallPlanCand (g_pccSplit) and [RouteAsync] (g_lockOrig)
         InstallWorldPre(ini);    // docs/676: after ApplyWaterJps (the jump hook), InstallPlanCand and InstallTailUnlock (it chains its sites)
+        InstallFloodMemo(ini);   // docs/667: after InstallPlanCand (cell A* entry hook, loop stub) and InstallRouteSpeed
         keepLog = ApplyHostCalls(ini) || keepLog;       // docs/159: after [RouteJobPhases] (rjpReady) and P4 / [ProbeValues] (door chain)
         keepLog = ApplyVerify(ini) || keepLog;  // last: probes skip whatever another section already hooked
         P5Snapshot();                           // P5 M2-1: the code bytes of every site the clone run passes, after every install
