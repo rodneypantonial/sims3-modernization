@@ -699,6 +699,7 @@ namespace Ts3Fixes
             ApplyQueueWake();          // docs/686 §23 (QueueWake.cs): queuewake, off by default (counts either way); LoopIdle step in LoopIdleHook.cs, swaps InteractionInstance.OnAddedToQueue (stacked)
             ApplyAutQueue();           // docs/983 (AutQueue.cs): autqueuehh / autqueuelog; swaps AutonomyManager.GetNextAutonomyQueue only when the package has kAutQueueHh or kAutQueueLog True
             ApplyPartnerPull();        // docs/686 §21 (PartnerPull.cs): partnerpull, off by default (counts either way); a 0.5 sim-minute alarm started at world load, no swap
+            ApplyHandoffWake();        // docs/935 �4.1 (HandoffWake.cs): handoffwake / handoffwakehh; swaps Sim.WaitForExitReason only when the package has kHandoffWake, kHandoffWakeHh or kIdleGapLog True
             ApplyLineSwitch();         // docs/686 §25 (LineSwitch.cs): lineswitch / lineswitchhh, off by default (counts either way); swaps SimQueue.WaitForExitReasonOnSim, the line hook is ApplyShareLanes's
             ApplySibHits();            // docs/967 (SibHits.cs): tvdisclisten(hh), fryertarget(hh), weatherstonestuck(hh), fertilitybuff(hh), off by default; swaps TV.SetDataDiscDisposedListener, DeepFryerVegas.OnFritterGotIceCream, WeatherStone.OnMidnightReset, MassageTable.HighFertilityStore.OnAddition
             ApplyUnseenSkip();         // docs/686 §37 (UnseenSkip.cs): rhskipunseen, bookskipunseen, gymtwin, lineswitchpc, slidehang and their household opt-ins; rhskipunseen, bookskipunseen, gymtwin ON by default since the 2026-11-27 import, the rest off (counts either way); swaps Bookshelf_ReadSomething.Run; the rest rides ObjShare's, ShareLanes' and LineSwitch's hooks
@@ -3463,6 +3464,12 @@ namespace Ts3Fixes
                 case "queuewake": return Instantiator.kQueueWake;  // QueueWake.cs (docs/686 §23): the first entry of an idle household or selected Sim wakes its loop at once, ON (2026-11-29 decision)
                 case "autqueuehh": return Instantiator.kAutQueueHh;  // AutQueue.cs (docs/983): a waiting household or selected Sim is searched before the NPCs in the autonomy manager's queue (NPC turn after kAutQueueHhRun in a row), off
                 case "autqueuelog": return Instantiator.kAutQueueLog;  // AutQueue.cs (docs/983): queue wait census only (household / NPC), off
+                case "idlegaplog": return Instantiator.kIdleGapLog;  // IdleGap.cs (docs/935): household dead-time census, off
+                case "linewake": return Instantiator.kLineWake;  // LineWake.cs (docs/935): an NPC in an object's line steps up when the Sim before it leaves, off
+                case "repickhh": return Instantiator.kRepickHh;  // NextPlan.cs (docs/935): a household Sim whose nextplan pass found nothing joins the autonomy manager now instead of after EA's delay, off
+                case "handoffwake": return Instantiator.kHandoffWake;  // HandoffWake.cs (docs/935): an NPC's hand-off poll (fire put-out, picnic, fire pit, hot tub, Murphy bed, seesaw, deliver) ends when the hand-off happened, off
+                case "handoffwakehh": return Instantiator.kHandoffWakeHh;  // HandoffWake.cs (docs/935): the same for household and selected Sims, off
+                case "linewakehh": return Instantiator.kLineWakeHh;  // LineWake.cs (docs/935): the same for household and selected Sims, off
                 case "queuewakelog": return Instantiator.kQueueWakeLog;  // QueueWake.cs (docs/686 §23): one line per wake, off
                 case "partnerpull": return Instantiator.kPartnerPull;  // PartnerPull.cs (docs/686 §21): a Sim waiting on a partner whose linked half is queued behind an autonomous action gets the half moved up and the action ended (EA's prioritize), NPC partners, ON (2026-11-29 decision; household and selected partners kept since #785)
                 case "partnerpullhh": return Instantiator.kPartnerPullHh;  // PartnerPull.cs (docs/686 §21): household and selected Sims too, off
