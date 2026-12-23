@@ -407,7 +407,7 @@ namespace Ts3Fixes
         static bool DsRepair(SimDescription d, Vector3 at, bool haveAt)
         {
             if (!ShortcutOn("repairlostsim")) return false;
-            if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { ShortcutLog("repairtest: repair failed on purpose sim=" + DsName(d)); return false; }
+            if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { string rl = "repairtest: repair failed on purpose sim=" + DsName(d); ShortcutLog(rl); DiagLine(rl); return false; }
             ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
                 && !(sHhbGame && (sCn.Covered(d.SimDescriptionId) || CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry))))
