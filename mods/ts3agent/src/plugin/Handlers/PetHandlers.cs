@@ -269,11 +269,24 @@ namespace Ts3Agent
             }
             Sim s = d.CreatedSim;
             if (s != null) s.Destroy();
+            // The save repairs only a body our code lost: book the pet as a far take without a record (FarTake.cs), else the save ignores it.
+            ((Dictionary<ulong, SimDescription>)FarBook("sFt4Desc"))[d.SimDescriptionId] = d;
+            ((Dictionary<ulong, bool>)FarBook("sUhNoPh"))[d.SimDescriptionId] = true;
             Dictionary<string, object> r = PetState(a) as Dictionary<string, object>;
             // Sim.Destroy takes effect later: the repro reads body=false with pet_state afterwards.
             if ((bool)r["outfit_valid"]) throw new McpException("pet_break: not broken, outfit still valid");
             r["broken"] = true;
+            r["claimed"] = true;
+            r["valid_desc"] = d.IsValidDescription;   // false: the save skips the pet, a hollow run
             return r;
+        }
+
+        static object FarBook(string field)
+        {
+            Type t = Handlers.FindType("Ts3Fixes.Fixes");
+            FieldInfo f = t == null ? null : t.GetField(field, BindingFlags.Static | BindingFlags.NonPublic);
+            if (f == null) throw new McpException("pet_break: no Ts3Fixes.Fixes." + field);
+            return f.GetValue(null);
         }
 
         // pet_state {}: read only, the same pet looked up by id in the active household (also after a reload).
