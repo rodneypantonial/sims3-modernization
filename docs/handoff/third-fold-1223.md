@@ -156,3 +156,11 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Ran: ts3fixes build (tools/setup/build-fixes.ts, rc 0), selftests clearnpc, unloaddesim, directsave, deadrefs, farcareer, farsimt4, farsimsearch, builds.ts --self-check, check-docs-code, registry check: all pass.
 - Owed after the fold lands: the follow-up's fix-ledger row (text in docs/handoff/repairlostsim-refuse-once-1223.md). propagate.ts not run.
 - Still owed: full selftest, gate, final build, atlas waiver (Rodney), pet recreate (triage). WT/repairlostsim-refuse-once-1223 still has its uncommitted result docs (committed on the follow-up branch).
+
+## Leg 10 (2026-12-23): Atlas work out of the fold
+- Rodney, 2026-12-23: "we pause atlas game runs or caw runs now. we only do atlas work if it doesn't stop the tests for clouding".
+- "Third fold 7" (d324af41ae, bugfix/edittown-save-prompt-1222) is reverted. It served Atlas only: the Edit Town changes to repros atlas-hs1-t1a-strip-8192, atlas-hs1-t1b-squeeze-8192 and atlas-tp-strip-8192, the repro.ts AtlasStrip guard, the queue.ts atlas-oop.dll refusal, five atlas-paint-proof queues and their results and handoffs. No clouding or far-sim queue used them.
+- The work is kept on feature/atlas-repro-edittown-1223 (69be029a46, on dev). Bringing it back: revert this revert commit; a plain re-merge brings nothing in.
+- atlas-hs1-terrain-1126 and atlas-tile-pager-1126 STILL FAIL a dry run on their current pinned build (no "edittown" log format). They are not fixed, only no longer selected by this fold, and are owed when Atlas work resumes. The Atlas paint pager proof is owed too.
+- No Atlas waiver is needed now (Leg 8 options are moot for these two rows). The mutation debt is unchanged.
+- No other Atlas or CAW queue is changed against master, so the gate's selection asks for no Atlas or CAW game run.
