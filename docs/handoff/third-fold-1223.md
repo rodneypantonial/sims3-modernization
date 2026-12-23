@@ -39,3 +39,4 @@ Open: `registry.ts check` fails: 9618 (recloud-scripttask, not merged) overlaps 
 
 ## Leg 3
 registry: recloud-scripttask moved off far take's range. Branch bugfix/recloud-scripttask-refuse-1222 (lane worktree recloud-scripttask-1222, unmerged, not edited) still uses the old numbers in mods/ts3fixes/src/CloudedRecloud.cs:89-90, its handoff and queues; renumber before its merge: 9618 to 9657 (kRcTask), 9619 to 9658 (kRcTaskWalks), 9620 to 9659 (kRcTaskUsMax), 9621 to 9660 (kRcTaskUs). Its registry rows then resolve to ours.
+Also inside far take's range and moved the same way (both branches unmerged, not edited, renumber before their merge): bugfix/lostsim-recreate-1222 9622-9629 to 9680-9687 (DesimSave.cs kDsRe = 9622, to 9680); bugfix/save-trip-hold-1222 9630-9632 to 9688-9690, 9633-9635 to 9691-9693, 9636-9638 to 9694-9696 (CloudedBornUrn.cs 9636/9637 literals and the branch's other constants in that range).
