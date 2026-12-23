@@ -33,6 +33,16 @@ export const BANNED: [string, RegExp][] = [
   ['personal name', /\brodney\b(?!\s+pantonial)/i], ['home path', /[A-Za-z]:[\\/]+Users(?![\\/]+(?:x\b|someone\b|<user>|Public|Default))[\\/]+/], ['session link', /claude\.ai\/code\/session_/i], ['trailer', /Co-Authored-By/i],
 ];
 
+// mutant: ["walk enters .git", "d.name === '.git' ? []", "false ? []"]
+// mutant: ["map not copied", "cpSync(join(root, s), join(out, d), { recursive: true });", "void d;"]
+// mutant: ["missing source accepted", "if (!existsSync(join(root, s))) throw", "if (false) throw"]
+// mutant: ["no scrub", "if (n !== t) writeFileSync(join(out, f), n);", "void n;"]
+// mutant: ["banned words not checked", "for (const [k, re] of banned) if (re.test", "for (const [k, re] of []) if (re.test"]
+// mutant: ["private banned list ignored", "...(strip.banned ? [", "...(false ? ["]
+// mutant: ["license holder banned", "(?!\\s+pantonial)", ""]
+// mutant: ["home path not banned", "['home path', /[A-Za-z]", "['home path', /^$/, /[A-Za-z]"]
+// mutant: ["placeholder home path banned", "(?![\\\\/]+(?:x\\b|someone\\b|<user>|Public|Default))", ""]
+// mutant: ["trailer not banned", "['trailer', /Co-Authored-By/i]", "['trailer', /^$/]"]
 export function walk(dir: string, base = dir): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(d => d.isDirectory() ? (d.name === '.git' ? [] : walk(join(dir, d.name), base)) : [relative(base, join(dir, d.name)).replace(/\\/g, '/')]);
 }
@@ -114,6 +124,14 @@ function selfCheck() {
     writeFileSync(join(out, 'README.md'), 'xx secretword');
     assert.deepEqual(hits(out, files, { banned: 'secretword' }), ['README.md: private banned list'], 'private banned list');
     assert.throws(() => build(join(t, 'none'), join(t, 'out2')), /./, 'missing source refused');
+    writeFileSync(join(out, 'README.md'), 'C:\\' + 'Users\\bob\\x and Co-Authored-' + 'By: y');
+    assert.deepEqual(hits(out, files, {}).filter(h => !/publish guard|personal name, machine/.test(h)), ['README.md: home path', 'README.md: trailer'], 'home path and trailer banned');
+    writeFileSync(join(out, 'README.md'), 'C:\\' + 'Users\\someone\\x and C:/Users/Public/y');
+    assert.deepEqual(hits(out, files, {}), [], 'placeholder and public home paths allowed');
+    const r2 = join(t, 'root2'); cpSync(root, r2, { recursive: true }); rmSync(join(r2, MAP[1][0]));
+    assert.throws(() => build(r2, join(t, 'out3')), /source missing/, 'a missing mapped source refused');
+    mkdirSync(join(out, '.git'), { recursive: true }); writeFileSync(join(out, '.git', 'HEAD'), 'x');
+    assert.ok(!walk(out).some(f => f.startsWith('.git')), '.git not walked');
   } finally { rmSync(t, { recursive: true, force: true }); }
   console.log('export-plugins self-check ok');
 }

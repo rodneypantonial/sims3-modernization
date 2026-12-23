@@ -57,6 +57,21 @@ export function registryRows(t: string | null) {
   return { fixes, native };
 }
 
+// mutant: ["doc on the base not a clash", "if (on || twice) {", "if (twice) {"]
+// mutant: ["open PR number given as free", "while (taken.has(next) || x.openClaims.has(next)) next++;", "while (taken.has(next)) next++;"]
+// mutant: ["index line not flagged", "bad('index',", "ok('index',"]
+// mutant: ["slot overlap missed", "a <= d && c <= b", "a < c && d < b"]
+// mutant: ["status edit is a claim", "mbR.fixes.has(line) || mbSlots.has(`${a}-${b}`)", "mbR.fixes.has(line)"]
+// mutant: ["native version clash missed", "baseNat.find(([, w]) => w === v)", "baseNat.find(([, w]) => w !== w)"]
+// mutant: ["version behind accepted", "if (bumped && cmpVer(vHead, vBase) <= 0 && !x.ranges)", "if (false)"]
+// mutant: ["behind-base rule on in contributor mode", "&& !x.ranges) bad('version'", "&& true) bad('version'"]
+// mutant: ["contributor doc range off", "if (!inRanges(n, dr)) { nd = contribFrom", "if (false) { nd = contribFrom"]
+// mutant: ["straddling slots in a block", "a >= x0 && b <= x1", "a >= x0 || b <= x1"]
+// mutant: ["author block ignored", "dr = docRanges(x.author)", "dr = docRanges(undefined)"]
+// mutant: ["conflicts not reported", "if (x.conflicts.length) bad('conflict'", "if (false) bad('conflict'"]
+// mutant: ["merge-tree exit read wrong", "mt.status === 1 ? mt.stdout", "mt.status === 0 ? mt.stdout"]
+// mutant: ["regexCases not checked", "bad('check', `regexCases: ${e}`)", "void e"]
+// mutant: ["remote of the base ignored", "return remotes.includes(remote) ? remote :", "return false ? remote :"]
 export function analyze(x: Input): Finding[] {
   const out: Finding[] = [], bad = (kind: Kind, text: string) => out.push({ kind, problem: true, text }), ok = (kind: Kind, text: string) => out.push({ kind, problem: false, text });
   // docs/NNN numbers

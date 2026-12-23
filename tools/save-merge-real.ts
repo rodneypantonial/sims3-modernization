@@ -1,10 +1,13 @@
 // Tests the offline save merge (native/savemerge, docs/1005 section 8) on COPIES of real saves. Never give it the Saves folder: it
 // refuses one, and writes only next to the copy.
 //   node tools/save-merge-real.ts <savemerge-test.exe> <copy.nhd> [lots]
+//   node tools/save-merge-real.ts --self-check   the pure helpers (index write/read, resource compare, class table walk) on synthetic buffers; no save, no exe
 // 1. zero lots: every resource of the output equals the original's. 2. Up to [lots] lots: takes a lot's records out of the copy,
 // writes them as a page, merges the page back and compares with the original, with tools/save-objs.ts as the reader.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { openObjs, parseRecord, T_OBJS, TAG, type Objs, type Site } from './save-objs.ts';
 import { readIndex, refpack } from './extract-assemblies.ts';
 import { readLot, type Lot } from './save-lot-records.ts';
@@ -25,13 +28,13 @@ function save(p: string, head: Buffer, res: Res[]) {
   writeFileSync(p, Buffer.concat([...body, ix]));
 }
 const plain = (r: { type: number; group: number; inst: bigint }, raw: Buffer): Res => ({ type: r.type, group: r.group, inst: r.inst, raw, mem: raw.length, comp: 0 });
-const tmp = file.replace(/\.nhd$/, ''), work = `${tmp}-work.nhd`, page = `${tmp}-page.bin`, jobFile = `${tmp}-job.txt`, out = `${work}.merge`;
+const tmp = (file ?? '').replace(/\.nhd$/, ''), work = `${tmp}-work.nhd`, page = `${tmp}-page.bin`, jobFile = `${tmp}-job.txt`, out = `${work}.merge`;
 function run(lines: string[]) {
   rmSync(out, { force: true }); writeFileSync(jobFile, ['savemerge 2', `work ${work}`, `out ${out}`, ...lines, 'end', ''].join('\n'));
-  const t = Date.now(); let s: string; try { s = execFileSync(exe, ['job', jobFile], { encoding: 'utf8', windowsHide: true }); } catch (e) { s = String((e as { stdout?: string }).stdout) + ((e as { status?: number }).status ?? 'killed'); }
+  const t = Date.now(); let s: string; try { s = execFileSync(exe, ['job', jobFile], { encoding: 'utf8', windowsHide: true }); } catch (e) { s = String((e as { stdout?: string }).stdout) + ((e as { status?: number }).status ?? 'killed'); } // selftest-pure-ok: job time for the manual run's log; the self-check never calls run()
   // the writer's offset table spill (<out>.offs) is deleted by the system when the writer closes it or dies
   if (existsSync(`${out}.offs`)) { rmSync(`${out}.offs`, { force: true }); finding('the writer left its spill file'); }
-  return `${s.trim()} (${((Date.now() - t) / 1000).toFixed(1)} s)`;
+  return `${s.trim()} (${((Date.now() - t) / 1000).toFixed(1)} s)`; // selftest-pure-ok: printed only
 }
 let findings = 0; const finding = (s: string) => { findings++; console.log(`  FINDING ${s}`); };
 // the class table's raw entries: [start, end of type, end]
@@ -47,6 +50,65 @@ const same = (a: Res[], b: Res[], skip: Set<string>) => {
   for (const r of a) { const x = m.get(id(r)); if (!x || (!skip.has(id(r)) && !bytes(x).equals(bytes(r)))) { bad++; if (bad < 4) finding(`resource ${id(r)} ${x ? 'differs' : 'missing'}`); } }
   return bad;
 };
+
+// --self-check: the pure helpers above on synthetic buffers (no save file, no savemerge exe); run() and the lot pass need a real save copy
+// mutant: ["negative u32 not wrapped", "x >>> 0", "x"]
+// mutant: ["inst halves swapped", "Number(r.inst >> 32n), Number(r.inst & 0xffffffffn)", "Number(r.inst & 0xffffffffn), Number(r.inst >> 32n)"]
+// mutant: ["size without the extended-entry bit", "r.raw.length | 0x80000000", "r.raw.length"]
+// mutant: ["entry without the committed flag", "0x10000 | r.comp", "r.comp"]
+// mutant: ["index count not written", "h.writeUInt32LE(res.length, 36);", "void 36;"]
+// mutant: ["index size not written", "h.writeUInt32LE(ix.length, 44);", "void 44;"]
+// mutant: ["index offset not written", "h.writeUInt32LE(at, 64);", "void 64;"]
+// mutant: ["compressed body not unpacked", "r.comp ? refpack(r.raw) : r.raw", "r.raw"]
+// mutant: ["plain keeps no memory size", "mem: raw.length, comp: 0", "mem: 0, comp: 0"]
+// mutant: ["count mismatch ignored", "a.length === b.length ? 0 : 1", "0"]
+// mutant: ["skip list ignored", "(!skip.has(id(r)) && !bytes(x)", "(!bytes(x)"]
+// mutant: ["name length one byte", "s += 7; } while (b & 128); p += v;", "s += 8; } while (b & 128); p += v;"]
+// mutant: ["0x1N type not one nested type", "(b & 0xf0) === 16", "(b & 0xf0) === 32"]
+// mutant: ["generic arity off by one", "i <= (b & 15)", "i < (b & 15)"]
+// mutant: ["field count base", "nf = nf * 128 + (b & 127)", "nf = nf * 2 + (b & 127)"]
+// mutant: ["no-field marker read as a count", "if (nf !== 127)", "if (true)"]
+// mutant: ["field type byte not skipped", "for (; nf; nf--) { str(); p++; }", "for (; nf; nf--) { str(); }"]
+function selfCheck() {
+  const ok = (c: boolean, w: string) => { if (!c) { console.error(`save-merge-real self-check FAILED: ${w}`); process.exit(1); } };
+  ok(u32(1, -1, 0x80000000).equals(Buffer.from([1, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 128])), 'u32: little-endian, negatives wrapped');
+  ok(id({ type: T_LOT, group: 0, inst: 0x1000000abn }) === '4d1a5589:0:1000000ab', 'id: hex type:group:inst');
+  const pl = plain({ type: 1, group: 2, inst: 3n }, Buffer.from('abcd'));
+  ok(pl.mem === 4 && pl.comp === 0 && pl.raw.toString() === 'abcd', 'plain: memory size = body size, not compressed');
+  // RefPack of "abc": flags, magic, 3-byte size, stop command with 3 literals
+  const packed = Buffer.from([0x10, 0xfb, 0, 0, 3, 0xff, 0x61, 0x62, 0x63]);
+  ok(bytes({ ...pl, raw: packed, comp: 0x5a42 }).toString() === 'abc' && bytes(pl).toString() === 'abcd', 'bytes: a compressed body is unpacked, a plain one kept');
+  const d = mkdtempSync(join(tmpdir(), 'save-merge-real-'));
+  try {
+    const head = Buffer.alloc(96); head.write('DBPF', 0, 'latin1');
+    const a = plain({ type: 0x0333406c, group: 2, inst: 0x123456789abcdefn }, Buffer.from('hello')), b = { ...plain({ type: T_LOT, group: 0, inst: 7n }, packed), mem: 3, comp: 0x5a42 };
+    const f = join(d, 'x.nhd'); save(f, head, [a, b]);
+    const raw = readFileSync(f), L = load(f), ix = L.head.readUInt32LE(64);
+    ok(L.res.length === 2 && L.res.map(id).join() === [a, b].map(id).join(), 'save + load: both resources, ids kept (inst high half first)');
+    ok(L.res[0].raw.equals(a.raw) && L.res[1].raw.equals(b.raw) && L.res[1].mem === 3 && L.res[1].comp === 0x5a42 && bytes(L.res[1]).toString() === 'abc', 'save + load: bodies, memory size and compression kept');
+    ok(L.head.readUInt32LE(36) === 2 && L.head.readUInt32LE(44) === 4 + 32 * 2 && ix === 96 + 5 + 9 && raw.length === ix + 4 + 64, 'header: count, index size, index offset');
+    ok(raw.readUInt32LE(ix) === 0 && raw.readUInt32LE(ix + 4 + 20) >>> 31 === 1 && raw.readUInt16LE(ix + 4 + 30) === 1, 'index entry: no shared fields, size with its high bit, committed flag');
+    findings = 0; const log = console.log; console.log = () => {}; // same() reports each bad resource as a FINDING line
+    try {
+    ok(same(L.res, [a, b], new Set()) === 0, 'same: equal sets');
+    ok(same([a, b], [a], new Set()) === 2, 'same: a missing resource and the count both count');
+    ok(same([a, b], [a, { ...b, raw: Buffer.from([0x10, 0xfb, 0, 0, 3, 0xff, 0x61, 0x62, 0x64]) }], new Set()) === 1, 'same: unpacked bytes compared');
+    ok(same([a, b], [a, { ...b, raw: Buffer.from([0x10, 0xfb, 0, 0, 3, 0xff, 0x61, 0x62, 0x64]) }], new Set([id(b)])) === 0, 'same: a skipped resource is only looked up');
+    ok(findings === 2, `same: a missing and a differing resource are findings, a skipped one is not (${findings})`);
+    } finally { console.log = log; findings = 0; }
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  // class table: nc at 8, table start at 16; a name is a LE varint length + bytes, a field count a BE varint (127 = no field list)
+  const nameA = Buffer.alloc(130, 0x46), parts = [
+    Buffer.from([0, 0x82, 0x01]), nameA, Buffer.from([2, 1, 0x61, 7, 1, 0x62, 7]),          // A: name of 130 bytes, 2 fields
+    Buffer.from([1, 4, 2, 0x48, 0x69, 127]),                                                  // B: one nested type, no field list
+    Buffer.from([0x22, 0, 1, 0x41, 0, 1, 0x42, 0, 1, 0x43, 0, 1, 0x44, 0x81, 0]), Buffer.alloc(256).map((_, i) => i % 2 ? 7 : 0), // C: generic of 3 args, 128 fields
+    Buffer.from([0x10, 0, 0, 0]),                                                             // D: 0x1N wraps one type, 0 fields
+  ], hdr = Buffer.alloc(20); hdr.writeInt32LE(4, 8); hdr.writeInt32LE(20, 16);
+  const cr = classRaw(Buffer.concat([hdr, ...parts, Buffer.alloc(8)]));
+  ok(JSON.stringify(cr) === JSON.stringify([{ at: 20, t: 153, end: 160 }, { at: 160, t: 165, end: 166 }, { at: 166, t: 179, end: 437 }, { at: 437, t: 440, end: 441 }]), `classRaw: ${JSON.stringify(cr)}`);
+  console.log('save-merge-real self-check ok');
+}
+if (process.argv.includes('--self-check')) { selfCheck(); process.exit(0); }
 
 // ---- 1. zero lots
 const orig = load(file); writeFileSync(work, readFileSync(file));

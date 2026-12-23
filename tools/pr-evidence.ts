@@ -33,6 +33,23 @@ const MAX_BODY = 70_000; // GitHub's own limit is 65,536 characters
 const isOn = (v: string) => !/^(?:0*|false)$/i.test(v);
 const safe = (s: string) => s.replace(/[^\w .:/[\]-]/g, '?').slice(0, 160);
 
+// mutant: ["zero reads as on", "const isOn = (v: string) => !/^(?:0*|false)$/i.test(v);", "const isOn = (v: string) => !/^(?:false)$/i.test(v);"]
+// mutant: ["binary diff accepted", "throw new Error('binary diff of a file", "void ('binary diff of a file"]
+// mutant: ["switch turned off asks for evidence", "isOn(v) && !isOn(old)) found.set", "!isOn(old)) found.set"]
+// mutant: ["removed line not checked by hand", "for (const k of minus.keys()) if (!plus.has(k)) hand(where.get(k));", "void minus;"]
+// mutant: ["tuning false asks for evidence", "collect(tuning, field, v => /^true$/i.test(v));", "collect(tuning, field, () => true);"]
+// mutant: ["ini switch not read", "collect(ini, key, isOn);", "void ini;"]
+// mutant: ["errors cell ignored", "if (/^\\d{1,15}$/.test(e)) row.errors.push(+e, ...errorsIn(line));", "if (/^\\d{1,15}$/.test(e)) row.errors.push(...errorsIn(line));"]
+// mutant: ["hedged repro accepted", "!none && /[a-z0-9]{3}/.test(cell('repro')) && !HEDGE.test(cell('repro'))", "!none && /[a-z0-9]{3}/.test(cell('repro'))"]
+// mutant: ["off and on swapped verdict", "row.verdict = was === 'broken' && is === 'fixed';", "row.verdict = was === 'fixed' && is === 'broken';"]
+// mutant: ["not-triggered line counted", "row.skip = /^(?:-force)?", "row.skip = false && /^(?:-force)?"]
+// mutant: ["nonzero errors accepted", "else if (r.errors.some(n => n !== 0)) out.push(", "else if (false) out.push("]
+// mutant: ["would counter counts as a difference", "if (!shared.some(s => !would(s) && off.get(s) !== on.get(s)))", "if (!shared.some(s => off.get(s) !== on.get(s)))"]
+// mutant: ["owner PR needs evidence", "if (pr.author && pr.owner && pr.author.toLowerCase() === pr.owner.toLowerCase()) return", "if (false) return"]
+// mutant: ["bot PR needs evidence", "if (pr.bot) return", "if (false) return"]
+// mutant: ["later line not checked by hand", "doubts++;", "doubts += 0; m.push('x');"]
+// mutant: ["household twin not following", "&& names.includes(s.name.slice(0, -2)) && !pick(s.name)", "&& false"]
+// mutant: ["long body accepted", "if (body.length > MAX_BODY) throw", "if (false) throw"]
 // Switches the diff adds or turns on, files with changes this tool cannot read, and counter slot -> switch from ts3agent's `r["<switch>_would"] = c[<slot>]` lines.
 export function switchesOf(diff: string, fixesCs = ''): { switches: Switch[]; slotOf: Slots; byHand: string[] } {
   type Side = Map<string, string>;
@@ -390,6 +407,11 @@ function selfCheck() {
   // a slow regex on hostile text shows as a timeout of this self-check
   for (const s of ['<!-- ', '| ', '1', '1 ', 'errors ', 'a ', '. broken; ', '1=']) for (const start of ['', '- Off: ', '- foofix-force (q1): off broken, on fixed, errors max 0: proven. counters: off: ', HEAD + '| foofix | q | ']) assert.equal(run(start + s.repeat(60_000 / s.length)).missing, 1);
   assert.throws(() => run('x'.repeat(MAX_BODY + 1)), /too long/);
+  // an off switch that stays off (comment edit, or a tuning item set false) asks for nothing; tuning true does
+  const quiet = (r: Result) => { assert.equal(r.missing, 0, r.lines.join('\n')); assert.deepEqual(r.lines, ['READY: no switch, selftests only']); };
+  quiet(run('', inst('-        [Tunable] public static bool kFooFix = false;  // old', '+        [Tunable] public static bool kFooFix = false;  // new')));
+  quiet(run('', file(TUNING, '+    <kFooFix value="false" />')));
+  bad(run('', file(TUNING, '+    <kFooFix value="true" />')), /^MISSING foofix \(default on\)/);
   console.log('pr-evidence self-check: ok');
 }
 
